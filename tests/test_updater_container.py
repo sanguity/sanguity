@@ -1970,6 +1970,16 @@ class GoBack(Applies):
         self.assertEqual(st["state"], "stuck")
         self.assertIn(u.B_STOP.format(code=1), st["message"])
         self.assertEqual(len([a for a in self.after() if "stop" in a]), 2, "the rollback's stop never retried")
+        # (owner OK 2026-12-18) no copies were made, and Sanguity may not have stopped: the words say only what's true
+        self.assertNotIn("put back", st["message"])
+        self.assertIn(" Sanguity couldn't be stopped (exit 1). Sanguity may still be running. To go back by hand, in the "
+                      "install's folder: run docker compose stop, then run docker compose up -d. "
+                      "DATA_DIR/updater/WHAT-HAPPENED.txt says the same.", st["message"])
+        self.assertNotIn("Sanguity was stopped", st["message"])
+        with open(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual([x for x in text.splitlines() if x.lstrip().startswith("cp ")], [], "no cp line")
+        self.assertIn("\n  docker compose stop\n  docker compose up -d\n\nThen sign in", text)
 
     def test_the_old_version_is_checked(self):
         for what, kw, why in (("9.0.1 still", {"version": None}, lambda u: u.B_VERSION.format(version="9.0.1", **{"from": "9.0.0"})),
@@ -2294,12 +2304,21 @@ class Stuck(Runs):
                 u.B_RESTORE.format(code=-1), u.B_COMPOSE.format(code=-1), u.B_UP.format(code=-1, **{"from": v}),
                 u.B_VERSION.format(version="v" * 40, **{"from": v}), u.B_IMAGE, u.B_STARTED.format(**{"from": v}),
                 u.B_ERROR.format(kind="k" * 60)]
+        # (owner OK 2026-12-18: the stuck words true in every case, each way back starting with docker compose stop)
+        put_back = u.PUT_BACK_BOTH.format(env=name, compose=name, **{"from": v})
         texts = [u.STUCK_BACK.format(to=v, first=max(firsts, key=len), stage=max(stages, key=len), why=max(whys, key=len),
-                                     env=name, compose=name, restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), **{"from": v})]
+                                     stopped=max(u.STUCK_STOPPED, u.STUCK_MAY_RUN, key=len), put_back=put_back,
+                                     restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), **{"from": v}) + u.WHAT_SAYS]
         texts += [w.format(why=max(firsts, key=len), to=v, backup=BACKUP_FILE, **{"from": v})
                   for w in (u.ROLLED_BACK_RESTORED, u.ROLLED_BACK_FILES)]
-        texts.append(u.STUCK_LOOP.format(to=v, n=u.RECOVERIES_MOST, env=name, compose=name,
-                                         restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), **{"from": v}))
+        texts.append(u.STUCK_LOOP.format(to=v, n=u.RECOVERIES_MOST, put_back=put_back,
+                                         restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), restore_said=" " + u.RESTORE_SAID,
+                                         **{"from": v}))
+        for words in (u.STUCK_BACK, u.STUCK_LOOP):
+            self.assertIn("To go back by hand, in the install's folder: run docker compose stop, {put_back}{restore}then run "
+                          "docker compose up -d.", words)
+        self.assertEqual(u.RESTORE_SAID, "The restore puts the data back as it was just before the update; anything "
+                         "entered since is moved to a before-restore folder in the data folder (kept 30 days).")
         for text in texts:
             self.assertLessEqual(len(text), 2000)
             self.assertEqual(text.splitlines(), [text])
@@ -2390,9 +2409,11 @@ class Stuck(Runs):
                 code, out = said(u.main, ["run", RUN, "--updater", CID])
                 st = self.site.read("status.json")
                 self.assertEqual((code, st["state"], st["stage"]), (1, "stuck", stage))
-                self.assertEqual(st["message"], u.STUCK_BACK.format(
+                self.assertEqual(st["message"], u.STUCK_BACK.format(   # (owner OK 2026-12-18: the words true in every case)
                     to="9.0.1", first=u.A_UP.format(to="9.0.1", code=1), stage=stage, why=why(u),
-                    restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), env=".env", compose="compose.yaml", **{"from": "9.0.0"}))
+                    stopped=u.STUCK_MAY_RUN if what == "its stop" else u.STUCK_STOPPED,
+                    put_back="put back .env and compose.yaml from their copies ending .before-update-9.0.0, ",
+                    restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), **{"from": "9.0.0"}) + u.WHAT_SAYS)
                 calls = [e for e in events if isinstance(e, list)]
                 before_stuck = [e for e in events[:events.index("stuck")] if isinstance(e, list)]
                 stops = [a for a in calls if "stop" in a]
@@ -2438,11 +2459,13 @@ class Stuck(Runs):
         code, out = self.stuck_before_up()
         st = self.site.read("status.json")
         self.assertEqual((code, st["state"]), (1, "stuck"))
-        self.assertEqual(st["message"], u.STUCK_BACK.format(
+        self.assertEqual(st["message"], u.STUCK_BACK.format(   # (owner OK 2026-12-18: the words true in every case)
             to="9.0.1", first=u.A_WRITE.format(name="compose.yaml", error="No space left on device"),
-            stage="Starting Sanguity 9.0.0 again", why=u.B_UP.format(code=1, **{"from": "9.0.0"}), restore="", env=".env",
-            compose="compose.yaml", **{"from": "9.0.0"}))
+            stage="Starting Sanguity 9.0.0 again", why=u.B_UP.format(code=1, **{"from": "9.0.0"}), stopped=u.STUCK_STOPPED,
+            put_back=u.PUT_BACK_BOTH.format(env=".env", compose="compose.yaml", **{"from": "9.0.0"}), restore="",
+            **{"from": "9.0.0"}) + u.WHAT_SAYS)
         self.assertNotIn("docker compose run", self.what_happened())
+        self.assertNotIn("The restore", self.what_happened() + st["message"])
         self.assertEqual([a for a in self.calls() if "restore" in a], [])
 
     def test_what_happened(self):
@@ -2457,10 +2480,15 @@ class Stuck(Runs):
         text = self.what_happened()
         when = re.match(r"Sanguity's one-click update from 9\.0\.0 to 9\.0\.1 \(run [0-9a-f-]{36}\) is stuck: "
                         r"(\d{4}-\d\d-\d\d \d\d:\d\d) UTC\.\n", text).group(1)
-        self.assertEqual(text, u.WHAT_HAPPENED.format(
-            run=RUN, when=when, words=st["message"], to="9.0.1", env=".env", compose="compose.yaml",
+        self.assertTrue(st["message"].endswith(" DATA_DIR/updater/WHAT-HAPPENED.txt says the same."))
+        self.assertEqual(text, u.WHAT_HAPPENED.format(   # (owner OK 2026-12-18: the words, less the file's own sentence)
+            run=RUN, when=when, words=st["message"][:-len(u.WHAT_SAYS)], to="9.0.1",
+            cp_lines="  cp -p .env.before-update-9.0.0 .env\n  cp -p compose.yaml.before-update-9.0.0 compose.yaml\n",
             restore_line="  docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/"
-                         + BACKUP_FILE + " --yes\n", **{"from": "9.0.0"}))
+                         + BACKUP_FILE + " --yes\n", restore_said="\n" + u.RESTORE_SAID + "\n", **{"from": "9.0.0"}))
+        self.assertNotIn("WHAT-HAPPENED.txt", text, "no sentence pointing at itself")
+        self.assertIn("\n  docker compose up -d\n\nThe restore puts the data back as it was just before the update; anything "
+                      "entered since is moved to a before-restore folder in the data folder (kept 30 days).\n\nThen sign in", text)
         self.assertEqual(text.splitlines()[4:10], [
             "The way back by hand, in the install's folder (where the compose file and .env are):",
             "  docker compose stop", "  cp -p .env.before-update-9.0.0 .env",
@@ -2472,6 +2500,38 @@ class Stuck(Runs):
             self.assertNotIn(path, text)
         self.assertIn("updater run 0f0e0d0c: " + u.L_WHAT + "\n", out)
         self.assertLess(out.index(u.L_WHAT), out.index("stuck: "), "the file's word, then the way back")
+
+    def test_a_stop_that_fails_before_stuck_may_still_be_running(self):
+        u = self.u
+        self.site.whole()
+        self.site.up_fails()
+        self.site.fake.on("compose * stop *", after=[rule("compose * stop *", after=[rule("compose * stop *", code=1)])])
+        self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
+        # weakened: the 2-second poll made short
+        with mock.patch.object(u, "POLL", 0.01):
+            code, out = said(u.main, ["run", RUN, "--updater", CID])
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertEqual(len([a for a in self.calls() if "stop" in a]), 3, "stopped before stuck: that stop failed")
+        self.assertIn(u.B_RESTORE.format(code=1) + " Sanguity may still be running. To go back by hand", st["message"])
+        self.assertNotIn("Sanguity was stopped", st["message"])
+
+    def test_what_happened_when_the_compose_file_was_kept(self):
+        u = self.u
+        self.site.whole()
+        self.site.up_fails()
+        self.site.back(old_up=1)
+        real = u.decide
+        # weakened: the compose file kept (an install's own, edited), as decide says for one
+        with mock.patch.object(u, "decide", side_effect=lambda *a: real(*a) and "leave"), mock.patch.object(u, "POLL", 0.01):
+            code, out = said(u.main, ["run", RUN, "--updater", CID])
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"), st["message"])
+        self.assertIn(" To go back by hand, in the install's folder: run docker compose stop, put back .env from its copy "
+                      "ending .before-update-9.0.0, then run docker compose run ", st["message"])
+        self.assertNotIn("compose.yaml", st["message"])
+        text = self.what_happened()
+        self.assertEqual([x for x in text.splitlines() if x.lstrip().startswith("cp ")], ["  cp -p .env.before-update-9.0.0 .env"])
 
     def test_a_new_claim_removes_the_last_what_happened(self):
         u = self.u
@@ -2678,9 +2738,9 @@ class Watch(unittest.TestCase):
         w, out = said(u.Watcher)
         st = site.read("status.json")
         self.assertEqual(st["state"], "stuck")
-        self.assertEqual(st["message"], u.STUCK_LOOP.format(
-            to="9.0.1", n=3, env=".env", compose="compose.yaml", restore=u.RESTORE_STEP.format(backup=BACKUP_FILE),
-            **{"from": "9.0.0"}))
+        self.assertEqual(st["message"], u.STUCK_LOOP.format(   # (owner OK 2026-12-18)
+            to="9.0.1", n=3, put_back="put back .env and compose.yaml from their copies ending .before-update-9.0.0, ",
+            restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), restore_said=" " + u.RESTORE_SAID, **{"from": "9.0.0"}))
         self.assertIn(f"updater: update {RUN}: interrupted 3 times; left stuck\n", out)
         self.assertEqual(site.runner_started(), [])
         self.assertEqual(w.ran[0], "stuck")
@@ -2697,9 +2757,9 @@ class Watch(unittest.TestCase):
         self.assertEqual(site.runner_started(), [self.recovery_argv(1), self.recovery_argv(2), self.recovery_argv(3)])
         said(w.settle, RUN, time.time())
         self.assertEqual(len(site.runner_started()), 3)
-        self.assertEqual(site.read("status.json")["message"], u.STUCK_LOOP.format(
-            to="9.0.1", n=3, env=".env", compose="compose.yaml", restore=u.RESTORE_STEP.format(backup=BACKUP_FILE),
-            **{"from": "9.0.0"}))
+        self.assertEqual(site.read("status.json")["message"], u.STUCK_LOOP.format(   # (owner OK 2026-12-18)
+            to="9.0.1", n=3, put_back="put back .env and compose.yaml from their copies ending .before-update-9.0.0, ",
+            restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), restore_said=" " + u.RESTORE_SAID, **{"from": "9.0.0"}))
 
     def test_each_recovery_is_counted_before_its_runner(self):
         """(R10) The updater (root) writes the count in the record before it starts the runner, so a runner that never
@@ -2988,7 +3048,9 @@ class Logs(unittest.TestCase):
         fill = {"to": v, "from": v, "which": "updater", "code": -1, "what": u.POLICY_WHAT, "release": v,
                 "one_click_from": v, "why": u.W_PATHS, "name": name, "error": "e" * 60, "version": "v" * 40, "kind": "k" * 60,
                 "env": name, "compose": name, "files": f"{name} and {name}", "backup": BACKUP_FILE,
-                "first": u.A_UP.format(to=v, code=-1), "restore": u.RESTORE_STEP.format(backup=BACKUP_FILE), "n": 3}
+                "first": u.A_UP.format(to=v, code=-1), "restore": u.RESTORE_STEP.format(backup=BACKUP_FILE), "n": 3,
+                "stopped": u.STUCK_MAY_RUN, "put_back": u.PUT_BACK_BOTH.format(env=name, compose=name, **{"from": v}),
+                "restore_said": " " + u.RESTORE_SAID}
         made = []
         for k in dir(u):
             if re.fullmatch(r"(?:S|F|A|STUCK|W)_[A-Z_]+", k) and isinstance(getattr(u, k), str):

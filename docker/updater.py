@@ -198,10 +198,17 @@ B_STARTED = "Sanguity {from} didn't say it started within 2 minutes (started.jso
 B_ERROR = "An error of the updater's own ({kind})."
 RESTORE_CMD = "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes"
 RESTORE_STEP = "then run " + RESTORE_CMD + ", "
-STUCK_BACK = ("The update to {to} didn't work: {first} Going back to {from} stopped at \"{stage}\": {why} Sanguity was "
-              "stopped. To go back by hand, in the install's folder: put back {env} and {compose} from their copies ending "
-              ".before-update-{from}, {restore}then run docker compose up -d. DATA_DIR/updater/WHAT-HAPPENED.txt says the "
-              "same.")
+# (each true as the run went: stopped or not, the put back only when this run may have edited the files, the compose
+# file only when it replaced it, the restore only once the new version may have started)
+STUCK_BACK = ("The update to {to} didn't work: {first} Going back to {from} stopped at \"{stage}\": {why} {stopped} To go "
+              "back by hand, in the install's folder: run docker compose stop, {put_back}{restore}then run docker compose "
+              "up -d.")
+STUCK_STOPPED, STUCK_MAY_RUN = "Sanguity was stopped.", "Sanguity may still be running."
+WHAT_SAYS = " DATA_DIR/updater/WHAT-HAPPENED.txt says the same."   # (in the status, once the file is written)
+PUT_BACK_BOTH = "put back {env} and {compose} from their copies ending .before-update-{from}, "
+PUT_BACK_ENV = "put back {env} from its copy ending .before-update-{from}, "
+RESTORE_SAID = ("The restore puts the data back as it was just before the update; anything entered since is moved to a "
+                "before-restore folder in the data folder (kept 30 days).")
 # DATA_DIR/updater/WHAT-HAPPENED.txt, at stuck (handed to PUID, so the admin reads it on the host)
 WHAT_HAPPENED = """Sanguity's one-click update from {from} to {to} (run {run}) is stuck: {when} UTC.
 
@@ -209,12 +216,11 @@ WHAT_HAPPENED = """Sanguity's one-click update from {from} to {to} (run {run}) i
 
 The way back by hand, in the install's folder (where the compose file and .env are):
   docker compose stop
-  cp -p {env}.before-update-{from} {env}
-  cp -p {compose}.before-update-{from} {compose}
-{restore_line}  docker compose up -d
-
+{cp_lines}{restore_line}  docker compose up -d
+{restore_said}
 Then sign in: Settings, Install, General says how the update ended. This file can be deleted after.
 """
+CP_LINE = "  cp -p {name}.before-update-{from} {name}\n"
 STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the updater or its runner was stopped), so "
                      "the updater can't tell how far it got. To go back: in the install's folder, run docker compose "
                      "stop, put back .env and the compose file from their copies ending .before-update- and the version "
@@ -223,8 +229,7 @@ STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the
                      "then docker compose up -d.")
 STUCK_LOOP = ("The update to {to} was interrupted {n} times while it was being applied or gone back from, so the updater "
               "stopped trying. Sanguity may not be running as it should. To go back by hand, in the install's folder: run "
-              "docker compose stop, put back {env} and {compose} from their copies ending .before-update-{from}, "
-              "{restore}then run docker compose up -d.")
+              "docker compose stop, {put_back}{restore}then run docker compose up -d.{restore_said}")
 NEW_VERSION, SOME_BACKUP = "the new version", "NAME"
 SOME_BACKUP_SAID = " (NAME: the backup made just before the update, the newest in the backups folder)"
 ANOTHER_VERSION = "another version"
@@ -802,6 +807,19 @@ def interrupted_words(run):
     return STUCK_INTERRUPTED.format(to=to, backup=taken["name"] if mine else SOME_BACKUP) + ("" if mine else SOME_BACKUP_SAID)
 
 
+def way_back(env, compose, old, edited, replaced, backup, started):
+    """(R7, owner OK 2026-12-18) The steps by hand after docker compose stop, as the run went: the files put back only
+    when it may have edited them (its copies made first), the compose file only when it replaced it; the restore only
+    once the new version may have started. Returns the fill for STUCK_BACK, STUCK_LOOP and WHAT_HAPPENED."""
+    names = [env, *([compose] if replaced else [])] if edited else []
+    put_back = (PUT_BACK_BOTH if replaced else PUT_BACK_ENV).format(env=env, compose=compose, **{"from": old}) if edited else ""
+    return {"put_back": put_back, "restore": RESTORE_STEP.format(backup=backup) if started else "",
+            "restore_said": " " + RESTORE_SAID if started else "",
+            "cp_lines": "".join(CP_LINE.format(name=n, **{"from": old}) for n in names),
+            "restore_line": "  " + RESTORE_CMD.format(backup=backup) + "\n" if started else "",
+            "restore_para": "\n" + RESTORE_SAID + "\n" if started else ""}
+
+
 def runner_of(run):
     """(R18) The runner of run: (True, its ID) when one runs, (True, None) when none does, (False, None) when docker
     can't say."""
@@ -894,10 +912,11 @@ class Watcher:
             inst = None
         if n >= RECOVERIES_MOST:
             say(L_LOOP.format(run=run, n=n))
-            return STUCK_LOOP.format(
-                to=rec["to"], n=n, env=os.path.basename(inst.env) if inst else ".env",
-                compose=os.path.basename(inst.files[0]) if inst else "the compose file",
-                restore=RESTORE_STEP.format(backup=rec["backup"]) if rec["up_started"] else "", **{"from": rec["from"]})
+            fill = way_back(os.path.basename(inst.env) if inst else ".env",
+                            os.path.basename(inst.files[0]) if inst else "the compose file", rec["from"], rec["edited"],
+                            rec["replaced"], rec["backup"], rec["up_started"])
+            return STUCK_LOOP.format(to=rec["to"], n=n, put_back=fill["put_back"], restore=fill["restore"],
+                                     restore_said=fill["restore_said"], **{"from": rec["from"]})
         if inst is None:
             return interrupted_words(run)
         try:   # (counted before the runner starts, so one that never gets far counts too: none it can't count)
@@ -1798,26 +1817,32 @@ class Runner:
 
     def stuck(self, why, stop=True):
         """(R7) Going back failed too (why, B_*): Sanguity stopped (best effort; not again when that stop was what
-        failed: never retried), then stuck with the way back by hand, in WHAT-HAPPENED.txt as well, and in the log.
-        Returns False."""
+        failed: never retried), then stuck with the way back by hand as the run went (way_back), in WHAT-HAPPENED.txt
+        as well (written first, so the status names it only once it's there), and in the log. Returns False."""
+        stopped = False
         if stop:
-            docker([*compose_args(self.inst), "stop", *self.stop_list()], TIMEOUT["stop"])
+            code, _ = docker([*compose_args(self.inst), "stop", *self.stop_list()], TIMEOUT["stop"])
+            stopped = code == 0
         stage = (self.status.doc or {}).get("stage") or ""
-        started = self.flag("up_started")
-        names = {"to": self.to, "env": os.path.basename(self.inst.env), "compose": os.path.basename(self.inst.files[0]),
-                 "from": self.old}
-        words = STUCK_BACK.format(first=self.first, stage=stage, why=why,
-                                  restore=RESTORE_STEP.format(backup=self.backup) if started else "", **names)
+        fill = way_back(os.path.basename(self.inst.env), os.path.basename(self.inst.files[0]), self.old,
+                        self.flag("edited"), self.flag("replaced"), self.backup, self.flag("up_started"))
+        words = STUCK_BACK.format(to=self.to, first=self.first, stage=stage, why=why,
+                                  stopped=STUCK_STOPPED if stopped else STUCK_MAY_RUN, put_back=fill["put_back"],
+                                  restore=fill["restore"], **{"from": self.old})
+        try:
+            write_text(WHAT_HAPPENED_FILE, WHAT_HAPPENED.format(
+                run=self.run, when=time.strftime("%Y-%m-%d %H:%M", time.gmtime()), words=words, to=self.to,
+                cp_lines=fill["cp_lines"], restore_line=fill["restore_line"], restore_said=fill["restore_para"],
+                **{"from": self.old}))
+            written = True
+        except OSError:   # (folder_ok says why, once; the status and the log still say the way back)
+            written = False
+        words += WHAT_SAYS if written else ""
         self.ending = "stuck"
         self.status.end("stuck", stage, words)
         self.noted(ended=True)
-        try:
-            write_text(WHAT_HAPPENED_FILE, WHAT_HAPPENED.format(
-                run=self.run, when=time.strftime("%Y-%m-%d %H:%M", time.gmtime()), words=words,
-                restore_line="  " + RESTORE_CMD.format(backup=self.backup) + "\n" if started else "", **names))
+        if written:
             say(L_WHAT)
-        except OSError:   # (folder_ok says why, once; the status and the log still say the way back)
-            pass
         say(L_ENDED_WHY.format(state="stuck", message=words))
         return False
 

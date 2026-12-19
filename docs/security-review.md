@@ -1964,8 +1964,10 @@ plain on purpose (`AtRest`).
   without a usable record, the install's labels, a count written or a runner that starts, `stuck` at once with the
   interrupted words (`Recovery.*`, `Watch.*`).
 - `stuck` only when going back fails too (R7; `docker/updater.py:1792-1815`, `stuck`): Sanguity stopped first (not
-  again when that stop was what failed), never retried; the way back by hand is the same in the message, in
-  `DATA_DIR/updater/WHAT-HAPPENED.txt` (handed to PUID, 0600; fixed words, versions, file names, the run id, a time
+  again when that stop was what failed), never retried; the way back by hand, as the run went (`way_back`: it starts
+  with `docker compose stop`; the files put back only when this run may have edited them, the compose file only when
+  it replaced it; the restore only once the new version may have started; "Sanguity may still be running" unless the
+  stop worked), is the same in the message, in `DATA_DIR/updater/WHAT-HAPPENED.txt` (handed to PUID, 0600; fixed words, versions, file names, the run id, a time
   and the backup's name, no path and nothing of `.env`; removed when the next run is claimed) and in the log
   (`:199-227`, the words; `Stuck.*`). An error of its own is said by its kind only, never a traceback (`:1565-1577`,
   in `go`; `:1740-1750`, in `go_back`; `:919-926`, `_relay`; `:1880-1881`, in `watch`).
