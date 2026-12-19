@@ -51,8 +51,9 @@ WORDS_LABEL = "Payees with these words"
 
 _DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 _KEY = re.compile(r"^[a-z]{1,20}$")
-# 9 or more digits (any script) in a payee or memo, whitespace, a dash or a minus between: a card's, an account's or other number
-LONG_NUMBER = re.compile(r"\d(?:[\s\-‐-―−]?\d){8,}")
+# 9 or more digits (any script) in a payee or memo, up to 3 of whitespace, dashes or minus signs between them: a card's,
+# an account's or other number (fix round 1: "4111 - 1111 - 1111 - 1111" too)
+LONG_NUMBER = re.compile(r"\d(?:[\s\-‐-―−]{0,3}\d){8,}")
 # 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between (finance 5, fin5-review I1)
 ACCOUNT_NUMBER = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
 
@@ -72,14 +73,24 @@ def _last_four(m):
     return "…" + "".join(c for c in m[0] if c.isdecimal())[-4:]
 
 
+def _masking(rx, text):
+    """text with each run rx finds "…" and its last four, found in the text as clean() keeps it (no control, format or
+    direction marks, whitespace runs one space), so nothing clean() takes out can keep a number whole past the mask;
+    the text as given when nothing was masked, so a key made of it is the same as before (fix round 1)."""
+    if not isinstance(text, str):
+        return ""
+    out, n = rx.subn(_last_four, clean(text, len(text)))
+    return out if n else text
+
+
 def masked(text):
     """A payee's or memo's text with each run of 9 or more digits "…" and its last four (#1956)."""
-    return LONG_NUMBER.sub(_last_four, text) if isinstance(text, str) else ""
+    return _masking(LONG_NUMBER, text)
 
 
 def masked_account(text):
     """An account's name with each run of 5 or more digits "…" and its last four."""
-    return ACCOUNT_NUMBER.sub(_last_four, text) if isinstance(text, str) else ""
+    return _masking(ACCOUNT_NUMBER, text)
 
 
 def clean(text, most):

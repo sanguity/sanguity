@@ -139,6 +139,14 @@ class Shared(unittest.TestCase):
                                                           "HSA \u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669")],
                          ["Card …5678", "Acct …4471", "Sav …9012", "Sav …9012", "HSA …\uff14\uff14\uff17\uff11", "HSA …\u0666\u0667\u0668\u0669"])
         self.assertEqual((pay.masked(None), pay.masked_account(None)), ("", ""))
+        # (fix round 1, I1) what clean() takes out or folds can't keep a number whole past the mask: zero-width and
+        # direction marks, controls, a soft hyphen between digits, runs of spaces and " - " between groups
+        probes = ("CLINIC 4111\u200b1111\u200b1111\u200b1111", "4111\u202e1111\u202c1111 1111", "4111\x001111\x001111\x001111",
+                  "4111  1111  1111  1111", "Card 4111 - 1111 - 1111 - 1111", "ACH 000\u00ad123\u00ad454\u00ad471")
+        self.assertEqual([pay.masked(x) for x in probes], ["CLINIC …1111", "…1111", "…1111", "…1111", "Card …1111", "ACH …4471"])
+        self.assertEqual([x for x in probes if re.search(r"\d{9}", pay.clean(pay.masked(x), 500))], [], "nothing left for clean() to join")
+        for plain in ("RX 12345678", "  Lakeside\u202e  Clinic ", "ref 2026-03-02"):
+            self.assertIs(pay.masked(plain), plain, "nothing masked: the text as given, so its key is as before")
 
     def test_group_of_is_shared(self):
         """(finance 7) What a payment was for lives in _payments, so the payments spreadsheet can import _payments."""
@@ -1445,6 +1453,15 @@ class Plain(unittest.TestCase):
                                        + "4" * 100_000 + "\n"))
         self.assertEqual([(p["payee"], p["memo"]) for p in self.pays(out)], [("Lakeside Clinic (fictional)", "…4444")])
         self.assertEqual(out["warnings"], ["Skipped 1 row with no payee: p.csv line 2."])
+
+    def test_a_number_clean_would_join_is_masked_in_every_field(self):
+        """(fix round 1, I1) A number split by marks clean() takes out, or by runs of spaces, is masked all the same."""
+        out = self.pc.parse(self.write("Date,Paid to,Amount,Paid with,Memo\n"
+                                       "2026-03-02,CLINIC 4111\u200b1111\u200b1111\u200b1111,40.00,Visa 4111  1111  1111  1111,"
+                                       "ACH 000\u2060123\u2060454\u2060471\n"))
+        self.assertEqual([(p["payee"], p["account"], p["memo"]) for p in self.pays(out)], [("CLINIC …1111", "Visa …1111", "ACH …4471")])
+        said = json.dumps(out, ensure_ascii=False)
+        self.assertEqual([x for x in ("4111111111111111", "4111 1111 1111 1111", "000123454471") if x in said], [])
 
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})
