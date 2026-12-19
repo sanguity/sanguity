@@ -149,13 +149,15 @@ class Shared(unittest.TestCase):
             self.assertIs(pay.masked(plain), plain, "nothing masked: the text as given, so its key is as before")
 
     def test_group_of_is_shared(self):
-        """(finance 7) What a payment was for lives in _payments, so the payments spreadsheet can import _payments."""
-        import importlib
-        from server.importers import payments_csv
-        importlib.reload(pay)
-        importlib.reload(payments_csv)   # its imports from a fresh _payments, with no cycle between them
-        self.assertIs(payments_csv.group_of, pay.group_of)
-        self.assertEqual((payments_csv.GROUPS, payments_csv.KNOWN), (pay.GROUPS, pay.KNOWN))
+        """(finance 7) What a payment was for lives in _payments, so the payments spreadsheet can import _payments: each
+        imported first in a fresh process, with no cycle between them."""
+        import subprocess
+        for first, then in (("_payments", "payments_csv"), ("payments_csv", "_payments")):
+            code = (f"import sys; sys.path.insert(0, {ROOT!r}); import server.importers.{first} as a, server.importers.{then} as b; "
+                    "p, c = (a, b) if a.__name__.endswith('_payments') else (b, a); "
+                    "print(c.group_of is p.group_of and c.GROUPS is p.GROUPS and c.KNOWN is p.KNOWN)")
+            run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120, env=os.environ)
+            self.assertEqual((run.returncode, run.stdout.strip()), (0, "True"), run.stderr[-2000:])
 
     def test_no_advice_and_nothing_that_contacts_anything(self):
         bad = re.compile(r"\bshould\b|\bmust\b|need to|\brecommend", re.I)
@@ -1462,6 +1464,15 @@ class Plain(unittest.TestCase):
         self.assertEqual([(p["payee"], p["account"], p["memo"]) for p in self.pays(out)], [("CLINIC …1111", "Visa …1111", "ACH …4471")])
         said = json.dumps(out, ensure_ascii=False)
         self.assertEqual([x for x in ("4111111111111111", "4111 1111 1111 1111", "000123454471") if x in said], [])
+
+    def test_a_file_none_of_whose_rows_are_chosen_says_no_signs(self):
+        """(fix round 1, M1) Read by words, a file with none of its rows chosen gets no signs line and no warning of them."""
+        a = "Date,Paid to,Amount\n2026-03-02,Lakeside Clinic (fictional),-40.00\n2026-03-03,Lakeside Clinic (fictional),15.00\n2026-03-04,Harbor Market (fictional),-9.00\n"
+        b = "Date,Paid to,Amount\n2026-03-02,Harbor Market (fictional),-86.20\n2026-03-03,Payroll Example Co (fictional),2500.00\n2026-03-04,Riverside Fuel (fictional),-38.40\n"
+        files = {**self.write(a, "a.csv"), **self.write(b, "b.csv")}
+        out = self.pc.parse(files, choose={"all": False, "words": ["clinic"]})
+        self.assertEqual((sorted(out["signs"]), [w.split(":")[0] for w in out["warnings"]]), (["a.csv"], ["a.csv"]))
+        self.assertEqual(sorted(self.pc.parse(files)["signs"]), ["a.csv", "b.csv"], "read whole, each says its signs")
 
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})

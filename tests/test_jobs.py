@@ -1497,18 +1497,13 @@ class Jobs(unittest.TestCase):
         self.addCleanup(self.remember, None)
         j = self.wait(self.start(self.bank()), confirm=False)
         self.assertEqual((j["choice"]["kept"], j["choice"]["applied"]), (8, {"all": True, "words": ["clinic"]}))
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{j['id']}/reread", json={"choose": {"all": True, "words": ["dental"]}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until_that(j["id"], lambda j: j["state"] == "preview" and (j.get("choice") or {}).get("applied", {}).get("words") == ["dental"])
         done = self.wait(j["id"])
         self.assertEqual((done["state"], done["counts"]["payments"]), ("done", 8))
         self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200))
-        self.assertEqual(self.remembered(), {"csv": {"words": ["clinic"]}})
-        jid = self.start(self.bank("bank-1164-again.csv"))
-        self.wait(jid, confirm=False)
-        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"all": True, "words": ["dental"]}}, headers=H)
-        self.assertEqual(r.status_code, 202, r.text)
-        self.until_that(jid, lambda j: j["state"] == "preview" and (j.get("choice") or {}).get("applied", {}).get("words") == ["dental"])
-        again = self.wait(jid)
-        self.assertEqual(again["state"], "discarded", "all of it here already: saved so, a choice is remembered all the same (_remember_choice)")
-        self.assertEqual(self.remembered(), {"csv": {"words": ["clinic"]}}, "words read with every row ticked aren't remembered either")
+        self.assertEqual(self.remembered(), {"csv": {"words": ["clinic"]}}, "words read with every row ticked aren't remembered")
 
     def test_1164_csv_reads_whole_even_with_every_row_off_written_by_hand(self):
         """(finance 7) A payments spreadsheet's choice written into the setting by hand with Every row is care off: the

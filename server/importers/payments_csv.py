@@ -267,14 +267,16 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
                      f"settles it, so they were read as {how}. Check the dates if that's wrong.")
         # a money-in column counts only where a row holds a number in it (not a Yes/No refund flag)
         inflow = "refund" in cols and any(_claims_csv._money(get(c, "refund"), decimal_comma) for _, c in rows)
-        read = []   # (day, payee, amount, paid with, memo, for, hsa, sign settled by the row's own columns, amount as written, chosen)
+        read = []   # (day, payee, amount, paid with, memo, for, hsa, sign settled by the row's own columns, amount as written, chosen,
+        #            (payee, memo) masked)
         for line, cells in rows:
             if not any(c.strip() for c in cells):
                 continue
             total += 1
             where = f"{rel} line {line}"
             payee, memo, group = get(cells, "payee"), get(cells, "memo"), get(cells, "group")
-            chosen = every_row or pay.picked(choose, {"categories": pay.clean(group, pay.NAME_MAX)}, f"{pay.masked(payee)} {pay.masked(memo)}")
+            shown = (pay.masked(payee), pay.masked(memo))   # (fix round 1, M2) masked once, carried in the row
+            chosen = every_row or pay.picked(choose, {"categories": pay.clean(group, pay.NAME_MAX)}, f"{shown[0]} {shown[1]}")
             skip = warn.row if chosen else (lambda what, where: None)   # (finance 7) a row not chosen is never warned about
             raw = get(cells, "date")
             t = _csv._timestamp(raw, "", order) if raw else None
@@ -307,7 +309,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if not pay.clean(payee, pay.PAYEE_MAX):   # (finance 7) nothing but marks is no payee either
                 skip("with no payee", where)
                 continue
-            read.append((t[:10], payee, amount, get(cells, "account"), memo, group, get(cells, "hsa"), settled, written, chosen))
+            read.append((t[:10], payee, amount, get(cells, "account"), memo, group, get(cells, "hsa"), settled, written, chosen, shown))
         anything = anything or bool(read)
         # which sign is money out, for the file as a whole (#1199): its own columns, else most of its amounts as written
         # (rows a Transaction Type settles count towards which sign the file writes money out with, and keep theirs);
@@ -323,10 +325,13 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             n = sum(1 for a in nonzero if (a > 0 if flip else a < 0))   # the refunds
             others = sum(1 for r in loose if (r[2] > 0 if flip else r[2] < 0))   # the file's, chosen or not
             some = len(loose) < len(every)   # some rows' Transaction Type said which they are
-            if others or picked or some:
+            said = any(r[9] for r in read)   # (fix round 1, M1) a file none of whose rows are chosen says nothing of its signs
+            if said and (others or picked or some):
                 signs[rel] = {"out": out, "payments": len(nonzero) - n, "refunds": n, "chosen": picked}
             refunds = f"{'the other ' + str(n) if n != 1 else 'the other one'} as {'refunds' if n != 1 else 'a refund'}"
-            if some:
+            if not said:   # (fix round 1, M1) none of its rows chosen: nothing said of its signs (flip still keys its rows)
+                pass
+            elif some:
                 k = len(nonzero)
                 warn.add(f"{rel}: {k} row{'s' if k != 1 else ''} with a blank or unknown Transaction Type {'were' if k != 1 else 'was'} "
                          f"read by the file's signs, {out} amounts as money paid out"
@@ -344,9 +349,9 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
                 warn.add(f"{rel}: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments.")
             elif n:
                 warn.add(f"{rel}: {n} amount{'s are' if n != 1 else ' is'} negative, read as {'refunds' if n != 1 else 'a refund'}.")
-        for d, payee, amount, account, memo, group, hsa, settled, _, chosen in read:
+        for d, payee, amount, account, memo, group, hsa, settled, _, chosen, masked in read:
             amount = round(-amount if flip and not settled else amount, 2)
-            shown = (pay.masked(payee), pay.masked_account(account), pay.masked(memo))
+            shown = (masked[0], pay.masked_account(account), masked[1])
             key, old = keys(d, shown[0], f"{amount:.2f}", *shown[1:]), olds(d, payee, f"{amount:.2f}", account, memo)
             if abs(amount) < 0.005:   # (finance 7) a split's own row in Actual Budget, a $0 line: never a payment
                 zero += chosen
