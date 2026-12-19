@@ -276,11 +276,13 @@
       sayIn(msg, [said, ...links.flatMap(a => [" ", a])], false, {say: false});
       // (#1670, whats-new 3) how many of the results typed in are flagged, as What's new reads them (import-jobs.js
       // flaggedOf): put in the line once read, before its links, only while it's still this save's line (not a later
-      // check's, save's or Undo's); said once, the line keeping focus
+      // check's, save's or Undo's); said once. Put in, not drawn again: the line, or a link Tab has reached meanwhile,
+      // keeps focus
       const line = msg.textContent;
       if (j.import_id != null && n) sanguityImport.flaggedOf(p, j.import_id).then(f => {
         if (!f || msg.textContent !== line || msg.dataset.savedLine !== String(j.import_id)) return;
-        sayIn(msg, [said, " ", f, ...links.flatMap(a => [" ", a])], false, {say: false});
+        const first = links.find(a => a.parentNode === msg);
+        msg.insertBefore(document.createTextNode(" " + f), first ? first.previousSibling : null);
         announce(f);
       });
       // the toast names what it saved, so two saves' toasts aren't both "Saved 1 result." (#522): the tests as typed in

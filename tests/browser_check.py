@@ -5675,6 +5675,30 @@ def news_imports_check(browser, base, cookies, check):
         pg.unroute(news_url)
         check("…the read failing: the save line as it was, and a warning in the console with the status only",
               failed == ["Saved 1 result. See them on Labs", ["Flagged results not shown: 500"]], failed)
+        # ---- (review I1) Tab on to See them on Labs before the read answers: the sentence put in before it, the link keeping focus
+        held = []
+        pg.route(news_url, lambda r: held.append(r))
+        pg.fill(".man-row:nth-child(1) [data-f=date]", d2)
+        for f, v in (("test", "Potassium"), ("value", "6.2"), ("unit", "mmol/L"), ("range", "3.5-5.1")):
+            pg.fill(f".man-row:nth-child(1) [data-f={f}]", v)
+        pg.wait_for_function("!document.getElementById('manSave').disabled", timeout=10000)
+        pg.click("#manSave")
+        pg.wait_for_function("document.getElementById('manMsg').textContent.startsWith('Saved 1 result')", timeout=10000)
+        for _ in range(100):   # (the read held: asked, not answered)
+            if held:
+                break
+            pg.wait_for_timeout(50)
+        pg.focus("#manMsg a")
+        before = js("[document.activeElement.textContent, document.getElementById('manMsg').textContent]")
+        if held:
+            held[0].continue_()
+        pg.wait_for_function("document.getElementById('manMsg').textContent.includes('reference range')", timeout=15000)
+        kept = js("[document.activeElement.tagName, document.activeElement.textContent, document.activeElement.closest('#manMsg') !== null, document.getElementById('manMsg').textContent]")
+        pg.unroute(news_url)
+        late = newest()
+        check("…a link Tab reached before the read answered keeps focus, the sentence put in before it",
+              len(held) == 1 and before == ["See them on Labs", "Saved 1 result. See them on Labs"]
+              and kept == ["A", "See them on Labs", True, "Saved 1 result. 1 result is outside its reference range. See them on Labs"], [len(held), before, kept])
         # ---- Import history: What it brought on each import here with lab results; its panel lists the summary's results
         pg.goto(base + f"/sources.html?profile={pid}#history")
         pg.wait_for_selector(f"#import-{up} .news-open", timeout=15000)
