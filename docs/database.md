@@ -1301,7 +1301,9 @@ run at start, before anything is loaded, and hourly.
 
 **Blood glucose (#181)** is `glucose(app, src, id, t, wall, v, kind)`: one row a reading, in mg/dL, from Health
 Connect (`hc`, `id` its uuid) or Health Auto Export (`hae`, `id` its time), with its local time and, when the reading
-says so, `cgm` or `meter` ([`server/glucose.py`](../server/glucose.py) has the rules). A continuous glucose monitor
+says so, `cgm` or `meter` ([`server/glucose.py`](../server/glucose.py) has the rules). Since #1966 `app` keeps which
+Life Dashboard Protocol sender it came from, as `samples.app` does (#1943): `hc` the Android app's (and every one sent
+that way before), `healthkit_ios` an iPhone's, another sender's own source (cleaned, never `hc` or `hae`). A continuous glucose monitor
 sends 288 readings a day (one every five minutes); the receiver keeps them all, rather than only each day's summary,
 because:
 
@@ -1331,8 +1333,10 @@ done that deletion (#935), so nothing in `sanguity.db` outside sealed fields say
 or off and deleting are logged in the profile's activity as a setting changed (`settings`), the kind sealed in the
 detail (#1546; schema version 62 re-labelled the `cycle` entries an older version logged), and the app's connections
 zero the space a deleted or changed row frees (`PRAGMA secure_delete`); the receiver then removes
-`cycle.json` and its own note of the deletion, as the app no longer asks for it (#946). [`server/cycle.py`](../server/cycle.py) has the record types
-and the rules.
+`cycle.json` and its own note of the deletion, as the app no longer asks for it (#946). Its `app` is `hae` (Health
+Auto Export's) or the Life Dashboard Protocol sender's, kept as `glucose.app` is (#1966); `cycle.json` names it Health
+Connect, Apple Health (an iPhone's too) or "Another app: <its source>", with `"via": "ldp"` on an iPhone's or another
+sender's record. [`server/cycle.py`](../server/cycle.py) has the record types and the rules.
 **ECGs and irregular rhythm notifications (#182)** are `ecg(key, start, meta, wave)`: one row each, from Health Auto
 Export, by its key (`ecg:` or `rhythm:` and a hash of its start in UTC, [`server/ecg.py`](../server/ecg.py)), so one
 sent again replaces itself; `meta` is the event as the summary lists it (classification as the device wrote it,
