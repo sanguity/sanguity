@@ -687,6 +687,114 @@ class Me(Base):
         self.assertNotIn(self.fake.host, json.dumps(self.me("robin")))
 
 
+class NoLeaks(Base):
+    """The storage's sign-in, the recovery phrase and its bytes, and the storage's own words in its refusals, in no answer
+    but /phrase's, no log line, no activity detail, no run row and no outside contact."""
+
+    PROVIDER = "zq7-provider-text"
+
+    def english(self):
+        """Every word of the sentences the routes and the runs say (a phrase's word may be one, like "able"): those are
+        looked for only beside the phrase's other words, never alone."""
+        import re
+        said = []
+        for holder in (offsite_jobs.Refused, offsite_jobs.Warn, offsite_s3.S3Error, offsite.Refused):
+            said += [v for k, v in vars(holder).items() if k.isupper() and isinstance(v, str)]
+        said += [v for k, v in vars(routes_offsite).items() if k.isupper() and isinstance(v, str)]
+        said += [offsite_jobs.PAUSED, offsite_jobs.LOCK_SAID]
+        return {w.lower() for t in said for w in re.findall(r"[A-Za-z]+", t)}
+
+    def test_no_secret_or_word_anywhere(self):
+        import re
+        self.fake.message = self.PROVIDER   # (every error the fake answers carries it)
+        logs = []
+
+        class Keep(logging.Handler):
+            def emit(self, record):
+                logs.append(record.getMessage() + " " + repr(record.args) + (self.format(record) if record.exc_info else ""))
+        handler, root = Keep(level=logging.DEBUG), logging.getLogger()
+        was = root.level
+        root.addHandler(handler)
+        root.setLevel(logging.DEBUG)
+        self.addCleanup(root.removeHandler, handler)
+        self.addCleanup(root.setLevel, was)
+        answers, phrases, entropies = [], [], []
+
+        def keep(r, ok=(200, 202)):
+            self.assertIn(r.status_code, ok, r.text)
+            answers.append(r.text)
+            return r
+
+        def made_and_confirmed():
+            r = self.ada.post("/api/offsite/phrase", headers=H)   # (the one answer that carries the words)
+            self.assertEqual(r.status_code, 200, r.text)
+            got = r.json()
+            phrases.append(got["words"])
+            a, b = got["positions"]
+            keep(self.ada.post("/api/offsite/phrase/confirm", json={"w1": "zq7wrong", "w2": got["words"][b - 1], "saved": True}, headers=H), (400,))
+            r = keep(self.ada.post("/api/offsite/phrase/confirm", json={"w1": got["words"][a - 1], "w2": got["words"][b - 1], "saved": True}, headers=H))
+            self.run_all()
+            entropies.append(offsite.recovery_entropy(self.db))
+            self.assertEqual(offsite.words_of(entropies[-1]), got["words"])
+
+        keep(self.ada.get("/api/offsite"))
+        keep(self.ada.post("/api/offsite/test", json=self.place(secret="zq7-not-the-secret-00"), headers=H))   # refused by the storage
+        keep(self.ada.post("/api/offsite/test", json=self.place(), headers=H))
+        made_and_confirmed()
+        keep(self.ada.put("/api/offsite", json={**self.place(), "escrow": True}, headers=H))
+        name, = self.backups(STAMP)
+        keep(self.ada.post("/api/offsite/send", headers=H))
+        self.run_all()
+        keep(self.ada.put("/api/offsite/policy", json={"keep_daily": 8, "check": "weekly"}, headers=H))
+        keep(self.ada.post("/api/offsite/check", json={"name": name}, headers=H))
+        self.run_all()
+        self.fake.fail("PUT", "object", 403, "AccessDenied", times=20)
+        keep(self.ada.post("/api/offsite/send", headers=H))
+        self.run_all()
+        self.fake.faults.clear()
+        made_and_confirmed()   # a new phrase: the envelope written under it, then kept (a rekey run)
+        os.remove(os.path.join(FOLDER, name))
+        keep(self.ada.post("/api/offsite/fetch", json={"name": name}, headers=H))
+        self.run_all()
+        keep(self.ada.delete(f"/api/offsite/copies/{name}", headers=H))
+        self.run_all()
+        for path in ("/api/offsite", "/api/me", "/api/outside", "/api/outside/log", "/api/activity"):
+            keep(self.ada.get(path))
+        keep(self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H))
+        self.run_all()
+        keep(self.ada.get("/api/offsite"))
+
+        runs = [json.dumps(dict(r)) for r in self.db.execute("SELECT * FROM offsite_runs")]
+        self.assertTrue(any(json.loads(r)["kind"] == "rekey" and json.loads(r)["state"] == "done" for r in runs), runs)
+        self.assertTrue(any(json.loads(r)["state"] == "failed" for r in runs), "a refused send, its message kept")
+        details = [json.dumps(d) for a in ("offsite.test", "offsite.configure", "offsite.phrase", "offsite.policy", "offsite.upload",
+                                           "offsite.check", "offsite.fail", "offsite.fetch", "offsite.delete", "offsite.off", "outside")
+                   for _, d in noted(self.db, a)]
+        contacts = [json.dumps(dict(r)) for r in self.db.execute("SELECT * FROM outside_contacts")]
+        self.assertTrue(contacts and details and logs)
+        places = {"answers": "\n".join(answers), "logs": "\n".join(logs), "activity": "\n".join(details),
+                  "runs": "\n".join(runs), "contacts": "\n".join(contacts)}
+        english = self.english()
+        for where, text in places.items():
+            low = text.lower()
+            for needle in (fakes3.SECRET, fakes3.ACCESS_KEY_ID, "zq7-not-the-secret-00", self.PROVIDER):
+                self.assertNotIn(needle.lower(), low, where)
+            for e in entropies:
+                for form in (e.hex(), base64.b64encode(e).decode(), base64.urlsafe_b64encode(e).decode(),
+                             base64.b64encode(e).decode().rstrip("="), base64.urlsafe_b64encode(e).decode().rstrip("=")):
+                    self.assertNotIn(form.lower(), low, where)
+            tokens = re.findall(r"[a-z]+", low)
+            for words in phrases:
+                self.assertNotIn(" ".join(words), low, where)
+                for w in words:
+                    if w not in english:
+                        self.assertNotIn(w, tokens, f"{where}: {w}")
+                for i in range(len(tokens) - 1):   # (two of its words side by side: never English the app says)
+                    self.assertFalse(tokens[i] in words and tokens[i + 1] in words and tokens[i] != tokens[i + 1]
+                                     and {tokens[i], tokens[i + 1]} <= set(words) and words.index(tokens[i + 1]) == words.index(tokens[i]) + 1,
+                                     f"{where}: {tokens[i]} {tokens[i + 1]}")
+
+
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 OFS_FILES = ["dates.js", "admin-offsite.js"]
 
