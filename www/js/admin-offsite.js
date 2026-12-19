@@ -599,3 +599,35 @@ async function ofsSave(st) {
   say("#ofsMsg", first ? "Off-site copies are on." + (r.id != null ? " The newest backup is on its way." : "") : "Saved.");
   if (!$("#ofsBody").contains(document.activeElement)) $("#ofsMsg").focus();
 }
+
+/* ---------------------------------------------------------------- a new recovery phrase, and turning off */
+/* asked first; then the dialog's phrase step alone, the phrase made at once. Confirmed, a run writes the key envelope
+   under it at the storage, reads it back and opens it, and only then keeps it (offsite_jobs: the card follows it) */
+async function ofsNewPhrase() {
+  if (!await ask({title: "Make a new recovery phrase?", action: "Make a new phrase",
+      message: "The old phrase stops opening anything as soon as the new one is confirmed. Write the new one down before you confirm."})) return;
+  ofsSetup("phrase");
+  if (OFS_DLG) ofsMake(OFS_DLG);
+}
+/* keep the copies (and the sign-in and the phrase, so turning on again carries on), or delete them all and forget
+   both: a run, followed on the card. Deleting isn't offered while the storage's own rule deletes */
+async function ofsTurnOff() {
+  const mine = (OFS.status.deletes || OFS.settings.deletes) === "sanguity";
+  const keep = "Keep the copies at the target. You can still recover from them with the key file or the recovery phrase; the storage's " +
+    "sign-in and the phrase stay kept here, so turning it on again carries on.";
+  const radio = (v, text, on) => el("label", {class: "ofs-radio"}, el("input", {type: "radio", name: "ofsOff", value: v, id: "ofsOff-" + v, checked: on}), " ", text);
+  const first = mine ? radio("keep", keep, true) : null;
+  const pick = mine ? el("fieldset", {class: "ofs-radios ofs-off", "aria-label": "The copies at the target"}, first,
+    radio("delete", "Delete every copy and the key envelope there now, and forget the storage's sign-in and the phrase.", false)) : el("p", {text: keep});
+  if (!await ask({title: "Stop sending copies?", message: [pick], action: "Turn off", danger: true, field: mine ? first.querySelector("input") : null,
+      cls: "ofs-off-ask"})) return;
+  const del = mine && pick.querySelector("input[value=delete]").checked;
+  sayIn($("#ofsMsg"), "");
+  let r;
+  try { r = await fresh(() => call("offsite/off", "POST", {delete_copies: del}), $("#ofsReauth"), "turn off off-site copies"); }
+  catch (e) { if (!e.superseded) say("#ofsMsg", e.why || e.message, true); return; }
+  if (del) { ofsOwn[r.id] = "off"; ofsStarted(r.id, {kind: "prune"}); return; }
+  drawOffsite(r);
+  say("#ofsMsg", "Off-site copies are off.");
+  $("#ofsSetUp")?.focus();
+}

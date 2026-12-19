@@ -766,6 +766,48 @@ class PageJs(unittest.TestCase):
         got = ofs_js(f"{json.dumps(list(said))}.map(ofsFieldOf)")
         self.assertEqual(dict(zip(said, got)), said)
 
+    def test_the_activity_words(self):
+        """Install activity's words for each of the twelve (activity.js), for fictional details: the host, never the bucket."""
+        from tests.pagejs import page_js
+        n = "sanguity-backup-20261211-030000.tar.gz"
+        entries = [("offsite.upload", {"name": n, "size": 5}, f"sent an off-site copy of {n}"),
+                   ("offsite.check", {"name": n, "ok": True}, f"checked the off-site copy of {n}: good"),
+                   ("offsite.check", {"name": n, "ok": False}, f"checked the off-site copy of {n}: not good"),
+                   ("offsite.fetch", {"name": n}, f"brought the off-site copy of {n} back as a backup on this server"),
+                   ("offsite.prune", {"deleted": 1}, "deleted 1 old off-site copy"),
+                   ("offsite.prune", {"deleted": 3}, "deleted 3 old off-site copies"),
+                   ("offsite.fail", {"error": "zq7 refused"}, "couldn't send an off-site copy (zq7 refused)"),
+                   ("offsite.missing", {"n": 2}, "found 2 off-site copies gone from the storage"),
+                   ("offsite.missing", {"n": 1}, "found 1 off-site copy gone from the storage"),
+                   ("offsite.test", {"host": "s3.zq7.example", "ok": True}, "tested off-site storage at s3.zq7.example: passed"),
+                   ("offsite.test", {"host": "s3.zq7.example", "ok": False}, "tested off-site storage at s3.zq7.example: failed"),
+                   ("offsite.configure", {"kind": "s3", "host": "s3.zq7.example", "changed": ["bucket"], "first": True}, "set up off-site copies at s3.zq7.example"),
+                   ("offsite.configure", {"kind": "s3", "host": "s3.zq7.example", "changed": ["bucket"], "first": False}, "changed off-site copies at s3.zq7.example"),
+                   ("offsite.phrase", {"first": True}, "made the recovery phrase for off-site copies"),
+                   ("offsite.phrase", {"first": False}, "made a new recovery phrase for off-site copies"),
+                   ("offsite.policy", {"changed": ["send"]}, "changed how often off-site copies are sent, checked or kept"),
+                   ("offsite.delete", {"name": n}, f"deleted the off-site copy of {n}"),
+                   ("offsite.off", {"deleted": 0}, "turned off off-site copies"),
+                   ("offsite.off", {"deleted": 1, "locked": 0}, "turned off off-site copies, deleting 1 copy there"),
+                   ("offsite.off", {"deleted": 4, "locked": 2}, "turned off off-site copies, deleting 4 copies there")]
+        got = page_js(f"{json.dumps([{'action': a, 'detail': d} for a, d, _ in entries])}.map(e => describe(e))", ["activity.js"])
+        self.assertEqual(got, [w for *_, w in entries])
+        self.assertEqual({a for a, *_ in entries}, {a for a in activity.ACCOUNT_ACTIONS if a.startswith("offsite.")})
+
+    def test_the_profile_deletion_line(self):
+        """profileOffsite (profile-card.js, Q8): how long a deleted profile's records stay in off-site copies; nothing while they're off."""
+        from tests.pagejs import page_js
+        got = page_js("[{months: 12}, {months: 1}, {weeks: 4}, {days: 7}, {days: 1}, {storage: true}, null, undefined].map(profileOffsite)",
+                      ["profile-card.js"])
+        self.assertEqual(got, [
+            "Its records stay in off-site copies too, until those are deleted: by this server's settings, up to 12 months.",
+            "Its records stay in off-site copies too, until those are deleted: by this server's settings, up to 1 month.",
+            "Its records stay in off-site copies too, until those are deleted: by this server's settings, up to 4 weeks.",
+            "Its records stay in off-site copies too, until those are deleted: by this server's settings, up to 7 days.",
+            "Its records stay in off-site copies too, until those are deleted: by this server's settings, up to 1 day.",
+            "Its records stay in off-site copies too, until the storage's own rule deletes them.",
+            None, None])
+
     def test_nothing_at_load(self):
         """Its names alone, each ofs/OFS (test_pwa's rule): nothing drawn, asked or listened for as it loads."""
         self.assertEqual(ofs_js("[typeof OFS, typeof loadOffsite, typeof drawOffsite, OFS]"), ["object", "function", "function", None])

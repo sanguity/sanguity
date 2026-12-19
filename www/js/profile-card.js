@@ -46,7 +46,8 @@ function profileDelete(p) {
   return dangerZone({title: "Delete this profile", hint: "For everyone it's shared with. It can't be undone.", open: "Delete profile…", name: p.name,
     says: n => el("p", {}, "This deletes ", el("b", {text: n}), " for everyone it's shared with: its records, documents, settings, ",
       "activity log and sharing, what the watch receiver keeps from its phone, and the lab-name matches made in its ",
-      "imports' reviews. Your original exports stay, and so do backups made before now."),
+      "imports' reviews. Your original exports stay, and so do backups made before now.",
+      profileOffsite(ME.offsite_kept) ? " " + profileOffsite(ME.offsite_kept) : ""),
     first: () => el("a", {class: "btn small", href: `api/profiles/${p.id}/export`, download: "", text: "Export everything first"}),
     action: "Delete it and everything in it",
     run: async typed => {
@@ -55,6 +56,14 @@ function profileDelete(p) {
       toast(`Deleted “${p.name}”.` + (r && r.unlinked_build ? " Its records came from the setup build, which won't be loaded into a profile again unless an admin asks for it." : ""));
       await profileGone();
     }}).node;
+}
+/* (#156, Q8) how long its records stay in off-site copies, from /api/me's offsite_kept: the longest the counts keep,
+   or the storage's own rule; null while off-site copies are off. Where they are is never said */
+function profileOffsite(kept) {
+  if (!kept) return null;
+  if (kept.storage) return "Its records stay in off-site copies too, until the storage's own rule deletes them.";
+  const [k, w] = kept.months ? ["months", "month"] : kept.weeks ? ["weeks", "week"] : ["days", "day"], n = kept[k] || 1;
+  return `Its records stay in off-site copies too, until those are deleted: by this server's settings, up to ${n} ${n === 1 ? w : k}.`;
 }
 /* after a delete: the next profile, as if picked (the one deleted isn't asked about: nothing of it can be kept), or
    with none left, your own settings only */

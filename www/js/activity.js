@@ -171,6 +171,20 @@ const WHAT = {
   "backup.schedule": d => d.schedule === "off" ? "turned off scheduled backups" : `scheduled backups ${d.schedule}, keeping the newest ${d.keep}`,
   "backup.restore": d => `restored the backup ${d.name}` + (d.rollback ? ", going back from an update" : ""),   // by the command line (#1522); restore --rollback (#1598)
   "backup.replaced": d => `deleted ${/^watch-restored-/.test(d.name) ? "the phone and watch data a restore left to move in" : "what a restore replaced"}, ${d.name}` + (d.days != null ? `, ${d.days} day${d.days === 1 ? "" : "s"} after the restore` : ""),   // (#603)
+  // off-site copies (#156): sent, checked, brought back, deleted by the schedule, failing, gone missing (offsite_jobs.py);
+  // tested, set up or changed, a recovery phrase, how often and how long, one deleted, turned off (routes_offsite.py)
+  "offsite.upload": d => `sent an off-site copy of ${d.name}`,
+  "offsite.check": d => `checked the off-site copy of ${d.name}: ${d.ok ? "good" : "not good"}`,
+  "offsite.fetch": d => `brought the off-site copy of ${d.name} back as a backup on this server`,
+  "offsite.prune": d => `deleted ${d.deleted} old off-site cop${d.deleted === 1 ? "y" : "ies"}`,
+  "offsite.fail": d => `couldn't send an off-site copy (${d.error})`,
+  "offsite.missing": d => `found ${d.n} off-site cop${d.n === 1 ? "y" : "ies"} gone from the storage`,
+  "offsite.test": d => `tested off-site storage at ${d.host}: ${d.ok ? "passed" : "failed"}`,
+  "offsite.configure": d => `${d.first ? "set up" : "changed"} off-site copies at ${d.host}`,
+  "offsite.phrase": d => d.first ? "made the recovery phrase for off-site copies" : "made a new recovery phrase for off-site copies",
+  "offsite.policy": () => "changed how often off-site copies are sent, checked or kept",
+  "offsite.delete": d => `deleted the off-site copy of ${d.name}`,
+  "offsite.off": d => "turned off off-site copies" + (d.deleted > 0 ? `, deleting ${d.deleted} cop${d.deleted === 1 ? "y" : "ies"} there` : ""),
   // one-click updates (#1598): asked for and cancelled by an admin; how each ended, by the updater
   "update.request": d => `asked to update Sanguity from ${d.from} to ${d.to}`,
   "update.cancel": d => `cancelled the update from ${d.from} to ${d.to}`,
