@@ -5778,6 +5778,18 @@ def news_imports_check(browser, base, cookies, check):
         pg.unroute(one)
         pg.keyboard.press("Escape")
         check("…the read failing: the panel says so, and lists nothing", failed == ["Couldn't read what it brought: The server answered 500.", 0], failed)
+        # ---- (review I2) undone while its panel is open (a toast's Undo follows into it): what it brought is gone from it
+        pg.click(f"#import-{late['id']} .news-open")
+        pg.wait_for_selector("#histNews[open] .news-row", timeout=15000)
+        js(f"sanguityImport.told({pid}, {late['id']}, true)")
+        for _ in range(30):   # (the panel redrawn on the page's own event: at once, or not at all)
+            if not js("!!document.querySelector('#histNews .news-row')"):
+                break
+            pg.wait_for_timeout(100)
+        gone = js("[document.getElementById('histNews').open, document.querySelectorAll('#histNews .news-row, #histNews .news-labs, #histNews h3').length, document.querySelectorAll('#histNews .news-line')[1]?.textContent]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
+        check("…an import undone while its panel is open: no flagged result left in it, it says so", gone == [True, 0, "Undone: the import's records are gone from the profile."], gone)
         # ---- an undone import has none
         undone = js(f"fetch('api/profiles/{pid}/imports/{man['id']}/undo?at={man['at']}', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
         pg.reload()

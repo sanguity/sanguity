@@ -283,4 +283,13 @@
   // an import of this profile saved or undone, wherever it was (import-jobs.js told, #508: an upload's card, Waiting
   // for you's review, a toast's Undo, this list's own): the list read again
   document.addEventListener("sg:imports", ev => { if (ev.detail.pid === PID) ev.detail.wait(load()); });
+  // (#1670) the import shown undone meanwhile (a toast's Undo follows into the panel, liveFollow): what it brought is gone
+  document.addEventListener("sg:imports", ev => {
+    const d = ev.detail;
+    if (!panel?.open || !d.undone || String(d.id) !== panel.dataset.import) return;
+    panelSeq++;   // a read still out isn't drawn over it
+    const body = panel.querySelector(".sheet-body");
+    body.replaceChildren(body.firstElementChild, el("p", {class: "news-line", text: "Undone: the import's records are gone from the profile."}));
+    if (!panel.contains(document.activeElement)) panel.querySelector(".sheet-hd h2").focus();   // (its link had it: gone with it)
+  });
 })();
