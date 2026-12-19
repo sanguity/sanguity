@@ -2201,6 +2201,147 @@ class Receiver(unittest.TestCase):
         self.assertEqual(rx.Store("").meta("cycle_purged"), "token-a", "a rebuild doesn't delete again what came after")
 
 
+OTHER = "some_other_sender"   # (#1966) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
+
+
+def sent(source, seq=1, **extra):
+    """ldc() as another sender sends it (None: without a source, as the Android app's)."""
+    p = ldc(seq=seq, **extra)
+    if source is None:
+        p.pop("source")
+    else:
+        p["source"] = source
+    return p
+
+
+def flow_on(source, day, flow, src, seq=1, uuid=None):
+    """A Life Dashboard Protocol upload holding one day's flow."""
+    return {"source": source, "timezone": TZ, "sequence": seq, "timestamp": "2026-03-20T12:00:00Z",
+            "menstruation_flow": [{"uuid": uuid or f"flow-{source}-{day}", "time": utc(day), "flow": flow, "source": src}]}
+
+
+class ReceiverAnotherSender(unittest.TestCase):   # (after App, whose start makes the key, as Receiver)
+    """(#1966) Cycle records from another Life Dashboard Protocol sender show as that sender's, as #1943's vitals do,
+    "Another app: <source>", not as Health Connect's; an iPhone's as Apple Health's, as its vitals are; the Android app's
+    as before. The table keeps the sender (the app column: "hc" for the Android app's, as every one sent this way was
+    before, the iPhone's own key, else the cleaned source), and on a day two apps sent a record the same one is shown
+    as before: a Life Dashboard Protocol sender's over Health Auto Export's, else by its source."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="rx-", dir=TMP)
+        self.keys = os.path.join(self.dir, "keys.json")
+        self.old = rx.DATA, rx.KEYS_FILE
+        rx.DATA, rx.KEYS_FILE = self.dir, self.keys
+        self.addCleanup(self.restore)
+        rx._keys.update(sig=False, doc=None)
+        sealed_keys({"profiles": [], "cycle": ["", *map(str, range(1, 20))]})
+
+    def restore(self):
+        rx.DATA, rx.KEYS_FILE = self.old
+        rx._keys.update(sig=False, doc=None)
+
+    def ingest(self, p, store):
+        body = json.dumps(p).encode()
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+        return store
+
+    def keys_of(self, store):
+        return {a for (a,) in store.db.execute("SELECT DISTINCT app FROM cycle")}
+
+    def test_its_records_are_its_own(self):
+        store = self.ingest(sent(OTHER), rx.Store(""))
+        recs = cycle.records(store.db)
+        self.assertEqual({r["app"] for r in recs}, {f"Another app: {OTHER}"})
+        self.assertEqual(self.keys_of(store), {OTHER})
+        v = cycle.view(recs)
+        self.assertEqual({s["app"] for s in v["spans"]} | {m["app"] for m in v["marks"]}, {f"Another app: {OTHER}"})
+        self.assertEqual(cycle.words(v["spans"][0]), ("Period, 5 days", f"Logged as a period in Another app: {OTHER} · flow light, medium, heavy"))
+        android = self.ingest(sent("health_connect"), rx.Store("1"))
+        theirs = cycle.records(android.db)
+        drop = lambda rs: [{k: x for k, x in r.items() if k not in ("app", "via")} for r in rs]
+        self.assertEqual(drop(recs), drop(theirs), "the records themselves, as the Android app's")
+        self.assertEqual(cycle.app_name(OTHER), rx.app_name(OTHER), "the vitals' words (#1943)")
+
+    def test_the_phones_labels(self):
+        stores = {}
+        for slot, source, key, name in (("2", "health_connect", "hc", "Health Connect"), ("3", None, "hc", "Health Connect"),
+                                        ("4", rx.IOS, rx.IOS, "Apple Health")):
+            store = stores[slot] = self.ingest(sent(source), rx.Store(slot))
+            self.assertEqual(self.keys_of(store), {key}, source)
+            recs = cycle.records(store.db)
+            self.assertEqual({r["app"] for r in recs}, {name}, source)
+            self.assertEqual(cycle.words(cycle.view(recs)["spans"][0])[1], f"Logged as a period in {name} · flow light, medium, heavy", source)
+        android = cycle.records(stores["2"].db)   # the Android app's records exactly as before
+        self.assertIn({"kind": "period", "day": "2026-03-02", "end": "2026-03-06", "app": "Health Connect", "source": "Fictional Cycle App"}, android)
+        self.assertIn({"kind": "spotting", "day": "2026-03-19", "app": "Health Connect", "source": "Fictional Cycle App"}, android)
+        apple = self.ingest(hae(), rx.Store("5"))
+        self.assertEqual((self.keys_of(apple), {r["app"] for r in cycle.records(apple.db)}), ({"hae"}, {"Apple Health"}))
+        self.assertEqual(cycle.IPHONE, rx.IOS)
+
+    def test_its_source_is_cleaned_and_never_one_of_the_tables_own_keys(self):
+        for source, want in (("‮band‬ fictional", "band fictional"), ("x" * 500, "x" * rx.SENDER_MAX), (7, ""), ("", ""),
+                             ("hc", ""), ("hae", ""), (" hc ", ""), ("health_auto_export", ""), ("health​kit_ios", ""),
+                             (" health_connect ", "")):
+            store = rx.Store("6")
+            store.db.execute("DELETE FROM cycle")
+            store.db.execute("DELETE FROM processed")
+            self.ingest(flow_on(source, "2026-03-04", 2, "Fictional Cycle App"), store)
+            self.assertEqual(self.keys_of(store), {want}, repr(source))
+            self.assertEqual([r["app"] for r in cycle.records(store.db)], [f"Another app: {want}" if want else "Another app"], repr(source))
+
+    def test_a_day_health_auto_export_sent_too_is_still_its(self):
+        """As test_view_describes_what_was_recorded: Apple Health's flow (Health Auto Export's) on a day the Life
+        Dashboard Protocol sender sent its own, and the same spotting, are shown as that sender's."""
+        both = {"name": "menstrual_flow", "data": [{"date": "2026-03-04 00:00:00 -0600", "value": "Light", "source": "Fictional Phone"}]}
+        spot = {"name": "intermenstrual_bleeding", "data": [{"date": "2026-03-19 09:00:00 -0600", "source": "A Fictional Phone"}]}
+        for slot, source, name in (("7", OTHER, f"Another app: {OTHER}"), ("8", rx.IOS, "Apple Health"), ("9", "health_connect", "Health Connect")):
+            store = self.ingest({"data": {"metrics": [both, spot]}}, rx.Store(slot))
+            self.ingest(sent(source), store)
+            v = cycle.view(cycle.records(store.db))
+            march = next(s for s in v["spans"] if s["from"] == "2026-03-02")
+            self.assertEqual(march["flow"], [[d, {1: "light", 2: "medium", 3: "heavy"}[f]] for d, f in FLOWS], source)
+            self.assertEqual(march["app"], name, source)
+            self.assertEqual([(m["app"], m.get("source")) for m in v["marks"] if m["kind"] == "spotting"], [(name, "Fictional Cycle App")], source)
+
+    def test_a_day_two_senders_sent_is_shown_by_its_source_as_before(self):
+        """The Android app's and an iPhone's (or another sender's) flow on one day: whichever's source sorts first, as
+        when both were kept as Health Connect's."""
+        for slot, first in (("10", rx.IOS), ("11", OTHER)):
+            store = self.ingest(flow_on("health_connect", "2026-03-04", 3, "B Fictional App"), rx.Store(slot))
+            self.ingest(flow_on(first, "2026-03-04", 1, "A Fictional App", seq=2), store)
+            span, = cycle.view(cycle.records(store.db))["spans"]
+            self.assertEqual((span["flow"], span["source"]), ([["2026-03-04", "light"]], "A Fictional App"), first)
+            self.assertEqual(span["app"], cycle.app_name(first))
+        for slot, second in (("12", rx.IOS), ("13", OTHER)):
+            store = self.ingest(flow_on("health_connect", "2026-03-04", 3, "A Fictional App"), rx.Store(slot))
+            self.ingest(flow_on(second, "2026-03-04", 1, "B Fictional App", seq=2), store)
+            span, = cycle.view(cycle.records(store.db))["spans"]
+            self.assertEqual((span["flow"], span["app"]), ([["2026-03-04", "heavy"]], "Health Connect"), second)
+
+    def test_a_run_from_two_apps_names_both(self):
+        store = self.ingest(flow_on("health_connect", "2026-03-02", 2, "Fictional Cycle App"), rx.Store("14"))
+        self.ingest(flow_on(OTHER, "2026-03-03", 2, "Fictional Cycle App", seq=2), store)
+        span, = cycle.view(cycle.records(store.db))["spans"]
+        self.assertEqual(span["app"], f"Health Connect and Another app: {OTHER}")
+        self.assertEqual(cycle.words(span)[1], f"From Health Connect and Another app: {OTHER} · flow medium")
+        self.ingest({"data": {"metrics": [{"name": "menstrual_flow", "data": [{"date": "2026-03-01 00:00:00 -0600", "value": "Light",
+                                                                                "source": "Fictional Phone"}]}]}}, store)
+        span, = cycle.view(cycle.records(store.db))["spans"]
+        self.assertEqual(span["app"], f"Health Connect, Apple Health and Another app: {OTHER}")
+        both = self.ingest(flow_on("health_connect", "2026-03-02", 2, "Fictional Cycle App"), rx.Store("15"))
+        self.ingest({"data": {"metrics": [{"name": "menstrual_flow", "data": [{"date": "2026-03-01 00:00:00 -0600", "value": "Light",
+                                                                               "source": "Fictional Phone"}]}]}}, both)
+        span, = cycle.view(cycle.records(both.db))["spans"]
+        self.assertEqual(span["app"], "Health Connect and Apple Health", "as before")
+
+    def test_deleted_by_it(self):
+        store = self.ingest(sent(OTHER), rx.Store("16"))
+        self.ingest({"source": OTHER, "timezone": TZ, "sequence": 2,
+                     "deleted_records": [{"type": "ovulation_test", "uuid": "hc-ovu-1"}]}, store)
+        self.assertNotIn("ovulation", [r["kind"] for r in cycle.records(store.db)])
+        self.assertIn("mucus", [r["kind"] for r in cycle.records(store.db)])
+
+
 class Upgrade(unittest.TestCase):
     def test_older_cycle_entries_are_logged_as_settings(self):   # #1546
         """Schema step 62 re-labels the activity entries an older version logged as "cycle": a setting changed, like

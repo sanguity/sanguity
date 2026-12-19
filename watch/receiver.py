@@ -387,6 +387,13 @@ def app_name(key):
     return APP[key] if key in APP else f"Another app: {key}" if key else "Another app"
 
 
+def ld_app(app):
+    """(#1966) A Life Dashboard Protocol sender (sender()'s) as the glucose and cycle tables' app column keeps it, beside
+    Health Auto Export's "hae": "hc" for the Android app's (as every one sent this way was before), IOS for an iPhone's,
+    else another sender's cleaned source; "" for one that would read as "hc" or "hae", so it's never taken for theirs."""
+    return "hc" if app is None else "" if app in ("hc", "hae") else app
+
+
 def number(v):
     """A reading's value as a float, or None when it isn't a number."""
     if isinstance(v, dict):   # Health Auto Export may send {"qty": 72, "units": "bpm"}
@@ -896,7 +903,7 @@ class Store:
                        r.get("type"), r.get("name"), r.get("title"), number(r.get("duration_seconds")), r.get("source"), None))
             n += 1
         n += self._glucose_hc(c, p, tz)   # blood glucose (#181)
-        n += self._cycle_in(lambda: cycle.from_health_connect(c, p, tz)) if cycle.has_any(p) else 0   # (#183)
+        n += self._cycle_in(lambda: cycle.from_health_connect(c, p, tz, ld_app(app))) if cycle.has_any(p) else 0   # (#183, #1966)
         who = ANDROID if app is None else app   # (#1944) its daily totals' sender
         for t in p.get("daily_totals") or []:
             if not (isinstance(t, dict) and isinstance(t.get("date"), str) and DAY.fullmatch(t["date"])):   # (None stopped the summary)
@@ -1077,7 +1084,7 @@ class Store:
             self.meta("glucose_hourly", 1)   # and its summaries have each CGM day's hours from the first (#303)
 
     def _glucose_hc(self, c, p, tz):
-        n, skipped = glucose.from_health_connect(c, p, tz)
+        n, skipped = glucose.from_health_connect(c, p, tz, ld_app(sender(p)))   # kept as its sender's (#1966)
         if skipped:
             log(f"left out {skipped} blood glucose entries that aren't single readings (hourly buckets, no value or time)")
         return n

@@ -55,12 +55,20 @@ What the page gets (view()): spans, each a period as logged in Health Connect, o
 recorded outside any logged period, with each day's flow; and marks: ovulation tests, cervical mucus and spotting,
 each on its day. On a day both apps sent flow, Health Connect's is the day's, as for the other metrics; the same mark
 from both apps is shown once.
+
+Which app (#1966): the table's app is "hae" for Health Auto Export's, else which Life Dashboard Protocol sender's
+(watch/receiver.py ld_app): "hc" for the Android app's (and every one sent that way before #1966), IPHONE for an
+iPhone's, another sender's own source for another's. cycle.json says it as the receiver's vitals do (app_name):
+Health Connect, Apple Health (Health Auto Export's and an iPhone's), "Another app: <its source>"; a record from an
+iPhone or another sender also says "via": "ldp", so it's shown first on a day as when it was kept as Health Connect's.
 """
 import hashlib, json, re
 from datetime import date, datetime, timedelta, timezone
 from . import crypto
 
 APP = {"hc": "Health Connect", "hae": "Apple Health"}
+IPHONE = "healthkit_ios"   # (#1966) an iPhone's records' app (watch/receiver.py's IOS): Apple Health's
+LDP = "ldp"   # (#1966) a record's "via" in cycle.json: sent over the Life Dashboard Protocol, by an iPhone or another
 
 # ---------------------------------------------------------------- which records are cycle records
 HC = {"menstruation_flow": "flow", "menstruation_period": "period", "ovulation_test": "ovulation",
@@ -233,9 +241,10 @@ def _deletions(p):
     return d if isinstance(d, list) else []
 
 
-def from_health_connect(c, p, tz):
-    """Fold a Life Dashboard upload's cycle records in (tz: the upload's zone, for each record's day).
-    Returns how many were kept."""
+def from_health_connect(c, p, tz, app="hc"):
+    """Fold a Life Dashboard upload's cycle records in (tz: the upload's zone, for each record's day; app: its sender's
+    key, see the docstring). Returns how many were kept. A deletion takes the record out whichever sender sent it, as
+    the receiver's other samples' do; never Health Auto Export's."""
     n = 0
     day = lambda t: t.astimezone(tz).date().isoformat()
     for key, kind in HC.items():
@@ -248,16 +257,16 @@ def from_health_connect(c, p, tz):
                 if s is None or e is None or e < s or e - s > timedelta(days=31):
                     continue
                 last = e - timedelta(microseconds=1) if e > s else e   # an end at midnight is the day before's
-                _put(c, "hc", kind, r.get("uuid") or f"period@{r['start_time']}", src, day(s), day(last), None, None)
+                _put(c, app, kind, r.get("uuid") or f"period@{r['start_time']}", src, day(s), day(last), None, None)
             else:
                 t, got = _instant(r.get("time")), _parse(kind, r, "hc")
                 if t is None or got is None:
                     continue
-                _put(c, "hc", kind, r.get("uuid") or f"{kind}@{r['time']}", src, day(t), None, *got)
+                _put(c, app, kind, r.get("uuid") or f"{kind}@{r['time']}", src, day(t), None, *got)
             n += 1
     for d in p.get("deleted_records") or []:
         if isinstance(d, dict) and d.get("type") in HC and d.get("uuid"):
-            c.execute("DELETE FROM cycle WHERE app='hc' AND kind=? AND id=?", (HC[d["type"]], str(d["uuid"])))
+            c.execute("DELETE FROM cycle WHERE app != 'hae' AND kind=? AND id=?", (HC[d["type"]], str(d["uuid"])))
     return n
 
 
@@ -280,12 +289,18 @@ def from_hae(c, m, when):
     return n
 
 
+def app_name(key):
+    """(#1966) A record's app as cycle.json says it, from the table's key: as watch/receiver.py app_name says a home
+    reading's, Health Connect, Apple Health (an iPhone's too), or another sender's, "Another app: <its source>"."""
+    return APP[key] if key in APP else APP["hae"] if key == IPHONE else f"Another app: {key}" if key else "Another app"
+
+
 def records(con):
-    """Every cycle record kept, for cycle.json: [{kind, day, end?, value?, detail?, app, source}], by day."""
+    """Every cycle record kept, for cycle.json: [{kind, day, end?, value?, detail?, app, source, via?}], by day."""
     out = []
     for app, kind, src, day, end, v, v2 in con.execute(
             "SELECT app, kind, src, day, end_day, v, v2 FROM cycle ORDER BY day, kind, app, src, id"):
-        r = {"kind": kind, "day": day, "app": APP.get(app, app)}
+        r = {"kind": kind, "day": day, "app": app_name(app)}
         if end:
             r["end"] = end
         if v:
@@ -294,6 +309,8 @@ def records(con):
             r["detail"] = v2
         if src:
             r["source"] = src
+        if app not in APP:   # (#1966) an iPhone's or another sender's: shown first on a day, as the Android app's
+            r["via"] = LDP
         out.append(r)
     return out
 
@@ -310,7 +327,8 @@ def view(recs):
     """{"spans": [{from, to, logged, flow: [[day, value]], app, source}], "marks": [{kind, day, value?, detail?, app,
     source?}]} from cycle.json's records (see the docstring). Only what was recorded: no day is added or guessed."""
     recs = [r for r in recs or [] if isinstance(r, dict) and r.get("kind") in LABEL and _d(r.get("day"))]
-    hc_first = lambda r: (r["day"], r.get("app") != APP["hc"], r.get("source") or "")
+    ldp = lambda r: r.get("app") == APP["hc"] or r.get("via") == LDP   # (#1966) any Life Dashboard Protocol sender's
+    hc_first = lambda r: (r["day"], not ldp(r), r.get("source") or "")
     periods, seen = [], set()
     for r in sorted((r for r in recs if r["kind"] == "period" and _d(r.get("end") or r["day"])), key=hc_first):
         a, b = r["day"], max(r["day"], r.get("end") or r["day"])
@@ -319,11 +337,11 @@ def view(recs):
             periods.append({"from": a, "to": b, "logged": True, "flow": [], "app": r.get("app"), "source": r.get("source")})
     flows = {}
     for r in sorted((r for r in recs if r["kind"] == "flow"), key=hc_first):
-        if r.get("app") != APP["hc"] and flows.get(r["day"], {}).get("app") == APP["hc"]:
-            continue   # Health Connect's flow is the day's
+        if not ldp(r) and r["day"] in flows and ldp(flows[r["day"]]):
+            continue   # Health Connect's flow is the day's (#1966: an iPhone's or another sender's, as it)
         if r["day"] not in flows or r.get("detail") == "start":
             flows[r["day"]] = r
-    runs, last = [], None
+    runs, apps, last = [], [], None   # apps: each run's apps' names (#1966)
     for day in sorted(flows):
         r = flows[day]
         if r.get("value") == "none":
@@ -336,11 +354,14 @@ def view(recs):
         if runs and last is not None and d - last == timedelta(days=1) and r.get("detail") != "start":
             runs[-1]["to"] = day
             runs[-1]["flow"].append([day, r["value"]])
-            if r.get("app") != runs[-1]["app"]:
-                runs[-1]["app"] = " and ".join(APP.values())
+            apps[-1].append(r.get("app"))
         else:
             runs.append({"from": day, "to": day, "logged": False, "flow": [[day, r["value"]]], "app": r.get("app"), "source": r.get("source")})
+            apps.append([r.get("app")])
         last = d
+    for run, names in zip(runs, apps):   # a run from two apps or more names each: Health Connect's, Apple Health's, others'
+        names = sorted(dict.fromkeys(n for n in names if n and isinstance(n, str)), key=lambda n: (n != APP["hc"], n != APP["hae"]))
+        run["app"] = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else run["app"]
     marks, seen = [], set()
     for r in sorted((r for r in recs if r["kind"] in ("ovulation", "mucus", "spotting")), key=hc_first):
         k = (r["kind"], r["day"], r.get("value"), r.get("detail"))

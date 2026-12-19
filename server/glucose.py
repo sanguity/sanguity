@@ -12,9 +12,11 @@ Where readings come from (watch/receiver.py hands each upload's glucose here):
       grouping, so each reading comes on its own: a row grouped into hours (Avg, Min, Max) is left out (and logged).
 Each reading is turned into mg/dL by the app's exact conversion (server/units.py, #41: glucose's molar mass,
 180.156 g/mol, so 1 mmol/L is 18.0156 mg/dL) and kept in the receiver's database, sealed like the rest of it:
-glucose(app "hc" or "hae", src, id, t, wall, v, kind). id is Health Connect's uuid, or the time for Health Auto
-Export, so a reading sent again (overlapping uploads, "Today" sent every hour) replaces itself; wall is the local
-time it was taken ("2026-03-04T07:12"), which also gives its day.
+glucose(app, src, id, t, wall, v, kind). app is "hae" for Health Auto Export's, else which Life Dashboard Protocol
+sender's (#1966, watch/receiver.py ld_app): "hc" for the Android app's (and every one sent that way before #1966),
+IPHONE for an iPhone's, another sender's own source for another's. id is Health Connect's uuid, or the time for
+Health Auto Export, so a reading sent again (overlapping uploads, "Today" sent every hour) replaces itself; wall is
+the local time it was taken ("2026-03-04T07:12"), which also gives its day.
 
 Meter or CGM. A reading that says what was measured is taken at its word: Health Connect's specimen source
 "interstitial fluid" is a continuous glucose monitor (CGM, a sensor worn on the skin); capillary blood (a
@@ -34,7 +36,8 @@ The summary (summary(), metrics in daily.json's shape):
                          compared as a whole number of mg/dL, as sensors measure, so 3.9 mmol/L (70.3) is in range
                          and 10.0 mmol/L (180.2) is too, as the same ranges in mmol/L (3.9 to 10.0) say.
 A CGM day is one source's: the one with the most readings that day, so two apps passing on the same sensor, or two
-sensors worn across a change, don't count twice.
+sensors worn across a change, don't count twice. Two Life Dashboard Protocol senders' readings are each their own
+(#1966): of as many each, the one whose source sorts first, then the Android app's, the iPhone's, another's.
   glucose_dist           (#234) the same day's readings counted by whole mg/dL, compared as the ranges above are:
                          [lowest, how many at it, at lowest + 1, ...], for time in a person's own range
                          (server/targets.py). The server gives the page only the shares in that range, never this.
@@ -47,7 +50,8 @@ sensors worn across a change, don't count twice.
                          from its days' (health.js gProfile). It is made from the readings kept here, so a summary
                          written again gives every day kept its hours (the receiver does so once, #303).
 On a day Health Connect sent any glucose, its readings are the day's and Health Auto Export's are left out, as for the
-other metrics. Not one five-minute reading reaches the page.
+other metrics; so are any Life Dashboard Protocol sender's, an iPhone's or another's (#1966: as when they were kept as
+the Android app's). Not one five-minute reading reaches the page.
 
 Meal and insulin entries (Health Connect's meal type and relation to meal, HealthKit's insulin delivery and meal
 time) aren't read: what a CGM app writes there differs from app to app, and they would be the person's own notes
@@ -67,6 +71,7 @@ CGM_MIN = 12                        # ...and a sensor sends at least this many
 SLOT = 15 * 60                      # hours with readings are counted in quarter hours
 PLAUSIBLE = (5, 1500)               # mg/dL; anything outside is a typing or unit mistake, not a reading
 HOURLY = (5, 25, 50, 75, 95)        # the percentiles each CGM day's hours keep (#303)
+IPHONE = "healthkit_ios"            # (#1966) an iPhone's readings' app (watch/receiver.py's IOS)
 
 TABLE = """CREATE TABLE IF NOT EXISTS glucose(app TEXT, src TEXT, id TEXT, t INTEGER, wall TEXT, v REAL, kind TEXT,
     PRIMARY KEY(app, src, id)) WITHOUT ROWID;"""
@@ -141,9 +146,10 @@ def _put(c, app, src, rid, t, v, kind):
               (app, src, rid, int(t.timestamp()), t.strftime("%Y-%m-%dT%H:%M"), v, kind))
 
 
-def from_health_connect(c, p, tz):
-    """Fold a Life Dashboard upload's glucose in (tz: the upload's zone, for the local time). Returns
-    (readings, left out)."""
+def from_health_connect(c, p, tz, app="hc"):
+    """Fold a Life Dashboard upload's glucose in (tz: the upload's zone, for the local time; app: its sender's key, see
+    the docstring). Returns (readings, left out). A deletion takes the reading out whichever sender sent it, as the
+    receiver's other samples' do; never Health Auto Export's, whose ids are its times."""
     n = skipped = 0
     for r in p.get("blood_glucose") or []:
         if not isinstance(r, dict):
@@ -157,12 +163,12 @@ def from_health_connect(c, p, tz):
         if t is None or v is None:
             skipped += 1
             continue
-        _put(c, "hc", str(r.get("source") or ""), str(r.get("uuid") or f"glucose@{r['time']}"), t.astimezone(tz), v,
+        _put(c, app, str(r.get("source") or ""), str(r.get("uuid") or f"glucose@{r['time']}"), t.astimezone(tz), v,
              specimen(r.get("specimen_source")))
         n += 1
     for d in p.get("deleted_records") or []:
         if isinstance(d, dict) and d.get("type") == "blood_glucose" and d.get("uuid"):
-            c.execute("DELETE FROM glucose WHERE app='hc' AND id=?", (str(d["uuid"]),))
+            c.execute("DELETE FROM glucose WHERE app != 'hae' AND id=?", (str(d["uuid"]),))
     return n, skipped
 
 
@@ -218,7 +224,8 @@ def summary(con):
     """The glucose metrics for daily.json (see the docstring), from a database with the glucose table; [] when it
     holds no readings."""
     q = con.execute
-    hc_days = {d for d, in q("SELECT DISTINCT substr(wall, 1, 10) FROM glucose WHERE app='hc'")}
+    hc_days = {d for d, in q("SELECT DISTINCT substr(wall, 1, 10) FROM glucose WHERE app != 'hae'")}   # any sender's (#1966)
+    rank = lambda app: {"hc": 0, IPHONE: 1}.get(app, 2)   # (#1966) of two senders' as full as each other
     out = {k: {} for k in META}
     best = {}
     for app, src, day, n, avg, mn, mx, lt54, lt70, gt180, slots in q(_KINDS + f"""
@@ -227,7 +234,7 @@ def summary(con):
         if app == "hae" and day in hc_days:
             continue
         b = best.get(day)
-        if b is None or n > b[0] or (n == b[0] and src < b[1]):
+        if b is None or n > b[0] or (n == b[0] and (src, rank(app)) < (b[1], rank(b[9]))):
             best[day] = (n, src, avg, mn, mx, lt54, lt70, gt180, slots, app)
     dist = {}   # (app, src, day) -> {whole mg/dL: readings} (#234)
     for app, src, day, w, k in q(_KINDS + "SELECT app, src, day, CAST(ROUND(v) AS INTEGER), COUNT(*) FROM r WHERE kind = 'cgm' "
@@ -251,7 +258,8 @@ def summary(con):
                        ("glucose_gt180", pct(gt180))):
             out[key][day] = v
     seen = set()
-    for app, wall, day, v in q(_KINDS + "SELECT app, wall, day, v FROM r WHERE kind = 'meter' ORDER BY wall, app, src"):
+    for app, wall, day, v in q(_KINDS + f"SELECT app, wall, day, v FROM r WHERE kind = 'meter' "
+                                        f"ORDER BY wall, app = 'hae', src, app != 'hc', app != '{IPHONE}', app"):
         if app == "hae" and day in hc_days:
             continue
         if (wall, round(v)) in seen:   # one reading passed on by two of a person's apps

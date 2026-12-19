@@ -162,6 +162,92 @@ class BothApps(Base):
         self.assertEqual(rx.Store("3").summary()["metrics"], [])         # and nothing at all without readings
 
 
+OTHER = "some_other_sender"   # (#1966) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
+
+
+class AnotherSender(Base):
+    """(#1966) Glucose from another Life Dashboard Protocol sender is kept as that sender's, as #1943 keeps its vitals
+    (watch/receiver.py sender()), not as the Android app's: the table's app is "hc" for the Android app's (as every
+    reading sent this way was before), the iPhone's own key for an iPhone's, else the sender's cleaned source. Its days
+    are made as the Android app's are, and on a day Health Auto Export sent glucose too, its readings win as before."""
+
+    def by(self, source, rows=None, seq=1):
+        p = hc_payload(rows, sequence=seq)
+        if source is None:
+            p.pop("source")
+        else:
+            p["source"] = source
+        return p
+
+    def apps(self, store=None):
+        return {a for (a,) in (store or self.store).db.execute("SELECT DISTINCT app FROM glucose")}
+
+    def test_its_readings_are_its_own(self):
+        self.ingest(self.by(OTHER))
+        self.assertEqual(self.apps(), {OTHER})
+        android = rx.Store("2")
+        self.ingest(self.by("health_connect"), android)
+        self.assertEqual(self.store.summary()["metrics"], android.summary()["metrics"])   # its days, as the Android app's
+
+    def test_the_phones_keys_are_unchanged_but_the_iphones_own(self):
+        for slot, source, app in (("3", "health_connect", "hc"), ("4", None, "hc"), ("5", rx.IOS, rx.IOS)):
+            store = rx.Store(slot)
+            self.ingest(self.by(source), store)
+            self.assertEqual(self.apps(store), {app}, source)
+            self.assertEqual(gpts(store.summary(), "glucose_n"), {"2024-06-09": 288, "2024-06-10": 216}, source)
+        self.assertEqual(glucose.IPHONE, rx.IOS)
+
+    def test_its_source_is_cleaned_and_never_one_of_the_tables_own_keys(self):
+        for source, want in (("‮band‬ fictional", "band fictional"), ("x" * 500, "x" * rx.SENDER_MAX), (7, ""),
+                             ("hc", ""), ("hae", ""), (" hae ", ""), ("health_auto_export", ""), ("health​kit_ios", ""),
+                             (" health_connect ", "")):
+            store = rx.Store("6")
+            store.db.execute("DELETE FROM glucose")
+            store.db.execute("DELETE FROM processed")
+            self.ingest(self.by(source, [r for r in readings() if r[2] == "meter"]), store)
+            self.assertEqual(self.apps(store), {want}, repr(source))
+            self.assertEqual(len(gpts(store.summary(), "glucose_meter")), 3, repr(source))
+
+    def test_a_day_health_auto_export_sent_too_is_still_its(self):
+        """As test_health_connect_wins_a_shared_day: another sender's, and an iPhone's, win the day as they did when
+        they were kept as the Android app's."""
+        rows = readings()
+        for slot, source in (("7", OTHER), ("8", rx.IOS), ("9", "health_connect")):
+            store = rx.Store(slot)
+            self.ingest(hae_payload([r for r in rows if r[0].day in (8, 9)]), store)
+            self.ingest(self.by(source, [(at, v + 20, k) for at, v, k in rows if at.day == 9]), store)
+            s = store.summary()
+            self.assertEqual(gpts(s, "glucose_meter"), {"2024-06-08T07:10": 98, "2024-06-08T18:40": 142, "2024-06-09T07:05": 125}, source)
+            cgm9 = [v + 20 for at, v, k in rows if k == "cgm" and at.day == 9]
+            self.assertAlmostEqual(gpts(s, "glucose_avg")["2024-06-09"], sum(cgm9) / len(cgm9), delta=0.051, msg=source)
+
+    def test_a_day_two_senders_sent_is_one_senders(self):
+        """Two senders passing on one sensor's readings: the day is the fuller one's, as for two sources, never the two
+        added nor one written over the other; as full as each other, the Android app's, else the iPhone's (as #1944's
+        daily totals)."""
+        cgm9 = [r for r in readings() if r[2] == "cgm" and r[0].day == 9]
+        self.ingest(self.by(rx.IOS, [(at, v + 40, k) for at, v, k in cgm9]))
+        self.ingest(self.by("health_connect", cgm9, seq=2))
+        self.ingest(self.by(OTHER, [(at, v + 80, k) for at, v, k in cgm9], seq=3))
+        s = self.store.summary()
+        self.assertEqual(gpts(s, "glucose_n"), {"2024-06-09": 288})
+        self.assertAlmostEqual(gpts(s, "glucose_avg")["2024-06-09"], sum(v for _, v, _ in cgm9) / 288, delta=0.051)
+        self.assertEqual(hours_of(gpts(s, "glucose_hourly")["2024-06-09"]), want_hours(readings(), 9))
+        fuller = rx.Store("10")
+        self.ingest(self.by("health_connect", cgm9[:200]), fuller)
+        self.ingest(self.by(OTHER, [(at, v + 80, k) for at, v, k in cgm9], seq=2), fuller)
+        f = fuller.summary()
+        self.assertEqual(gpts(f, "glucose_n"), {"2024-06-09": 288})
+        self.assertAlmostEqual(gpts(f, "glucose_avg")["2024-06-09"], sum(v + 80 for _, v, _ in cgm9) / 288, delta=0.051)
+
+    def test_deleted_by_it(self):
+        meter = [r for r in readings() if r[2] == "meter"]
+        self.ingest(self.by(OTHER, meter))
+        self.ingest({"source": OTHER, "timezone": TZ, "sequence": 2,
+                     "deleted_records": [{"type": "blood_glucose", "uuid": f"fictional-meter-{int(meter[0][0].timestamp())}"}]})
+        self.assertEqual(sorted(gpts(self.store.summary(), "glucose_meter")), ["2024-06-08T18:40", "2024-06-09T07:05"])
+
+
 class Ranges(unittest.TestCase):
     """Time in ranges: each reading as whole mg/dL against 54, 70 and 180, in mg/dL and in mmol/L."""
 
