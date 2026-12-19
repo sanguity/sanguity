@@ -1818,7 +1818,7 @@ def general_backups_check(browser, base, cookies, check, db_path, pw=None):
         names = pg.evaluate(f"[[...document.querySelectorAll('#genBk dt')].map(d => d.textContent), {shown}]")
         check("Backups → Folder and key (#1002, #1153): the backups folder and the key (how many keys, never one), in the Backups group "
               "after the schedule, Back up now and Restore",
-              files[0] == ["Folder", "Encryption key"] and "(1 key; the first encrypts)" in files[1] and files[2] == ["backups", "bk-files"], files)
+              files[0] == ["Folder", "Encryption key"] and "(1 key; the first encrypts)" in files[1] and files[2] == ["backups", "offsite", "bk-files"], files)   # owner OK 2026-12-19 (off-site card in Backups, R14)
         check("Logs and activity → Logging (#1002, #1153): where the app's output and its security log are read, the days of activity "
               "kept, then Install activity",
               names == [["The app's output", "Security log", "Activity"], ["logging", "installLog"]] and pg.input_value("#genActDays") == "365"
@@ -3171,7 +3171,7 @@ def install_moved_check(browser, base, cookies, check):
           and got["general"][2] == ["gen-instance", "gen-host", "gen-sharing", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], [got, errs])
     check("…Backups holds Folder and key after the backups; Logs and activity, Logging then Install activity; Connected sources its switch "
           "first, then Set up a source, the sync defaults and the Provider directory (they're on here); About is About alone",
-          ok and got["backups"][2] == ["backups", "bk-files"] and got["logs"][2] == ["logging", "installLog"]
+          ok and got["backups"][2] == ["backups", "offsite", "bk-files"] and got["logs"][2] == ["logging", "installLog"]   # owner OK 2026-12-19 (off-site card in Backups, R14)
           and got["connected"][2] == ["cs-switch", "admin", "sec-sync", "directory"] and got["install-about"][2] == ["install-about"],
           {k: got.get(k) for k in ("backups", "logs", "connected", "install-about")})
     check("…the old addresses (#gen-backups, #gen-experimental, #gen-about, #apps, #directory, #installLog, and the Admin page's) open "
