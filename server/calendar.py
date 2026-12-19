@@ -576,7 +576,7 @@ def build(db, feed, base_url, now=None):
         # (or today once they've begun), "Sanguity refill" unless this feed is Full (supply.feed_events)
         from . import supply
         for e in supply.feed_events(db, pid, full, today):
-            event(e["ident"], e["summary"], supply.FEED["desc"] + f"\nOpen Sanguity: {link}", e["day"], e["day"] + timedelta(days=1), True)
+            event(e["ident"], e["summary"], supply.FEED["desc"] + opened, e["day"], e["day"] + timedelta(days=1), True)
 
     # (#1138) follow-ups not done, on their day: "Sanguity follow-up" unless the person chose to show that one's words;
     # (#1133) records requests waiting, on the day the rule picked gives for a response, worded the same way; (#1673)

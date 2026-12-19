@@ -545,9 +545,9 @@ class Calendar(unittest.TestCase):
 
     def test_without_a_link_back_every_kind_of_event(self):   # sharing-port 4 (#1339)
         """As above for each kind of event the records above don't have: a full appointment with nothing else to say,
-        a medication reminder, a follow-up, a records request and an appeal."""
+        a medication reminder, a follow-up, a records request, an appeal and a supply running low."""
         from unittest import mock
-        from server import appeals, followups, med_reminders, rec_requests
+        from server import appeals, followups, med_reminders, rec_requests, supply
         now, base = datetime.now(timezone.utc), "https://health.example.test"
         link = f"{base}/?profile={self.pid}"
         day = now.date() + timedelta(days=5)
@@ -561,14 +561,15 @@ class Calendar(unittest.TestCase):
                   mock.patch.object(med_reminders, "feed_events", lambda *a: ([reminder], {})),   # weakened: fictional reminder
                   mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")),   # weakened: fictional follow-up
                   mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")),   # weakened: fictional request
-                  mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal"))):   # weakened: one of each kind, fictional, so every description is built here
+                  mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal")),   # weakened: fictional appeal
+                  mock.patch.object(supply, "feed_events", lambda *a: dated("refill"))):   # weakened: one of each kind, fictional, so every description is built here (refill 6 with sharing-port 4, train 6)
                 for details in ("minimal", "full"):
                     feed = {"profile_id": self.pid, "profile_name": "x", "details": details, "labs": 0, "tz": "UTC",
                             "user_id": self.uid["robin"]}
                     with_link = "\n".join(unfold(calendar.build(db, feed, base, now=now)))
                     without = "\n".join(unfold(calendar.build(db, feed, None, now=now)))
-                    self.assertEqual(with_link.count("BEGIN:VEVENT"), 5, details)
-                    self.assertEqual(with_link.count(f"URL:{link}"), 5, details)
+                    self.assertEqual(with_link.count("BEGIN:VEVENT"), 6, details)
+                    self.assertEqual(with_link.count(f"URL:{link}"), 6, details)
                     expected = (with_link.replace(f"DESCRIPTION:Open Sanguity: {link}", "DESCRIPTION:Details are in Sanguity.")
                                 .replace(f"\\nOpen Sanguity: {link}", "").replace(f"Details are in Sanguity: {link}", "Details are in Sanguity."))
                     expected = re.sub(rf"^URL:{re.escape(link)}\n", "", expected, flags=re.M)
