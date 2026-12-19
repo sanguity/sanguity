@@ -554,6 +554,33 @@ class Runs(Base):
         self.assertEqual(r.status_code, 200, "on again at the same place, with what was kept: no test needed")
         self.assertEqual(r.json()["settings"]["kind"], "s3")
 
+    def test_nothing_changes_while_turning_off_deletes(self):
+        """(M2) while the run deleting every copy is queued or running, saving, a phrase's confirm, a policy and turning
+        off are refused BUSY: the run turns off-site copies off when it ends, and would undo them."""
+        got = self.ada.post("/api/offsite/phrase", headers=H).json()
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        a, b = got["positions"]
+        for method, path, body in (("PUT", "/api/offsite", {**self.place(access_key_id="", secret=""), "escrow": True}),
+                                   ("PUT", "/api/offsite/policy", {"keep_daily": 9}),
+                                   ("POST", "/api/offsite/phrase/confirm", {"w1": got["words"][a - 1], "w2": got["words"][b - 1], "saved": True}),
+                                   ("POST", "/api/offsite/off", {"delete_copies": False})):
+            r2 = self.ada.request(method, path, json=body, headers=H)
+            self.assertEqual((r2.status_code, r2.json()["detail"]), (409, offsite_jobs.Refused.BUSY), path)
+        self.assertEqual(settings.install_value("offsite.keepDaily"), 7)
+        self.run_all()
+        self.assertEqual(self.run_row(r.json()["id"])["state"], "done")
+
+    def test_off_keeping_fails_what_was_waiting(self):
+        """(M6) turning off (keeping the copies) ends a queued send at once, said as off, with no offsite.fail."""
+        r = self.ada.post("/api/offsite/send", headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(self.ada.post("/api/offsite/off", json={"delete_copies": False}, headers=H).status_code, 200)
+        row = self.run_row(r.json()["id"])
+        self.assertEqual((row["state"], row["message"]), ("failed", offsite_jobs.Refused.OFF))
+        self.run_all()
+        self.assertEqual(noted(self.db, "offsite.fail"), [])
+
     def test_off_deleting_every_copy(self):
         r = self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H)
         self.assertEqual(r.status_code, 202, r.text)

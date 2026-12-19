@@ -63,6 +63,14 @@ def _view(db):
     return jobs.view(db)
 
 
+def _not_turning_off(db):
+    """409 BUSY while a run turning off-site copies off (deleting every copy) is queued or running: it turns them off
+    as it ends, so a change made meanwhile would be undone."""
+    r = jobs._busy(db)
+    if r and r["kind"] == "prune" and (jobs._params.get(r["id"]) or {}).get("all"):
+        _no(409, jobs.Refused.BUSY)
+
+
 def _saved(db):
     """The off-site settings as saved, by the page's names."""
     have = settings.install_values(db, "offsite.")
@@ -206,6 +214,7 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
     other than the saved one, or a sign-in typed, needs a passing test within offsite_jobs.TESTED_FOR (R4); escrow on
     needs a confirmed phrase kept, off the tick that the key file is kept elsewhere (and forgets the phrase, R8). Then
     the newest backup is sent at once when it's a new place."""
+    _not_turning_off(db)
     values, typed = _place(body)
     policy = {n: _clean(n, getattr(body, n)) for n in _POLICY if getattr(body, n) is not None}
     saved = _saved(db)
@@ -265,6 +274,7 @@ def _fewer(old, new):
 @router.put("/api/offsite/policy")
 def change_policy(body: PolicyIn, request: Request, s=Depends(admin), db=Depends(get_db)):
     """How often copies are sent, how many are kept, who deletes old ones, the lock, checks and the speed limit."""
+    _not_turning_off(db)
     given = {n: _clean(n, getattr(body, n)) for n in _POLICY if getattr(body, n) is not None}
     _config(db)
     old = _saved(db)
@@ -319,6 +329,7 @@ def confirm_phrase(body: ConfirmIn, request: Request, s=Depends(admin), db=Depen
     """The phrase made in this session, confirmed by the two words asked for and the tick. With no phrase kept (or
     one that can't be read), or while copies are off, it's kept at once and offsite.phrase noted (200); with one kept
     and copies on, a rekey run writes the key envelope under it first and keeps it after (202, offsite_jobs: Q7)."""
+    _not_turning_off(db)
     now = time.time()
     with _lock:
         p = _PENDING.get(s["sid"])
@@ -417,7 +428,8 @@ class OffIn(BaseModel):
 def turn_off(body: OffIn, request: Request, s=Depends(admin), db=Depends(get_db)):
     """Stop sending copies. Keeping them keeps the sign-in and the phrase too (Q9 a), so turning on again carries on;
     deleting them is a run that deletes every copy and this install's envelopes, then turns off and forgets both
-    (offsite_jobs, R10)."""
+    (offsite_jobs, R10); keeping them ends what's still queued at once, said as off (no offsite.fail)."""
+    _not_turning_off(db)
     cfg = _config(db)
     if body.delete_copies and cfg.deletes != "sanguity":
         _no(409, STORAGE_DELETES)
@@ -426,6 +438,8 @@ def turn_off(body: OffIn, request: Request, s=Depends(admin), db=Depends(get_db)
         return _submit(db, "prune", s, request, params={"all": True})
     with dbm.transaction(db):
         settings.put(db, "offsite.kind", "off", by=s["id"])
+        db.execute("UPDATE offsite_runs SET state='failed', message=?, finished=? WHERE state='queued'",
+                   (jobs.Refused.OFF, dbm.now()))
         activity.log(db, "offsite.off", s, detail={"deleted": 0}, ip=_client_ip(request))
     settings.forget_saved()
     return _view(db)
