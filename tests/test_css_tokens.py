@@ -99,19 +99,19 @@ TOKENS = "www/css/tokens.css"
 
 # file: {what: count}. Lower a number when a change brings it down; never raise one to let a new value in.
 ALLOWED = {
-    # its two colours: a video's black letterbox (#000) and the sticky Save bar's shadow upward (rgba(0,0,0,.35))
     # its radius is a colour key's or swatch's 2 px (a data mark, not a component); its shadows are bars drawn inset
     # (a selected item's accent bar, a seg's underline), the sticky Save bar's shadow upward and the offline flash (#256)
     # its px spacing is a negative margin (#333): -4 px tucks a field's hint under it
     # its durations: the offline banner's .6s flash, and the reduced-motion rule's 1ms, which stops animations but still
     # lets them end (an animationend handler runs)
-    "www/css/app.css": {"colours": 1, "radii": 1, "shadows": 3, "px spacing": 1, "durations": 2},
+    "www/css/app.css": {"radii": 1, "shadows": 3, "px spacing": 1, "durations": 2},
     # (#1321) the records page's own rules (PAGE_SHEETS), app.css's till then (owner OK 2026-12-18): its two px font
     # sizes are outside the type scale on purpose (#255): the journal's body figure, in its own units, 9 px for its sides
     # and 7.5 px for a region's count; its radius a colour key's 2 px; its px spacing four negative margins (#333): -8 px
     # tucks the tiles' range note under them, -4 and -6 px pull Reset filters into its line, and -5 px keeps a 24 px
     # target (the ✎, a test link) from making its line taller
     "www/css/records.css": {"px font sizes": 2, "radii": 1, "px spacing": 4},
+    "www/css/sources.css": {"colours": 1},   # (#1321) Sources' own rules: a video's black letterbox (#000) (owner OK 2026-12-18)
     # (#1321) sign-in's and setup's copies of app.css's rules: its duration is the reduced-motion rule's 1ms, copied
     # with the buttons' hover transition it calms
     "www/css/auth.css": {"durations": 1},
@@ -614,7 +614,8 @@ CRIT = re.compile(r"var\(\s*--crit(?:-fill)?\s*[,)]")
 # brings it down; a new use goes through review, and the number with it. (#1321) auth.css's four: sign-in's error line
 # and plain-HTTP warning (three, moved from app.css) and a field marked invalid (copied from app.css, which keeps it).
 # (#1321, cold-load 2b) the page sheets' (PAGE_SHEETS), app.css's till then (owner OK 2026-12-18)
-CRIT_ALLOWED = {"www/css/app.css": 35, "www/css/records.css": 4, "www/css/auth.css": 4, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
+CRIT_ALLOWED = {"www/css/app.css": 30, "www/css/records.css": 4, "www/css/sources.css": 3, "www/css/settings.css": 1, "www/css/share.css": 1,
+                "www/css/auth.css": 4, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
                 "www/js/timeline.js": 1, "www/js/trends.js": 2}
 
 
@@ -743,7 +744,8 @@ def crit_counts(texts):
 
 # (#1321, cold-load 2) a page's own stylesheet: app.css's pages-layer rules that page alone can match, which it alone
 # links, right after app.css (sharing.html: before summary.css). {sheet: its page}
-PAGE_SHEETS = {"records.css": "index.html"}
+PAGE_SHEETS = {"records.css": "index.html", "sources.css": "sources.html", "settings.css": "settings.html", "sharing.css": "sharing.html",
+               "share.css": "share.html"}
 SHARED_SHEETS = ("tokens.css", "base.css", "app.css", "auth.css", "summary.css")
 
 

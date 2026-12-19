@@ -1,0 +1,260 @@
+/* Sanguity · Sources' (sources.html) own styles (#1321): the rules of app.css's pages layer only that page can
+   match, moved here word for word, in app.css's order, each in its @media or @container as there. It alone
+   links this sheet, right after app.css; tests/test_css_tokens.py keeps it so (PAGE_SHEETS). */
+@layer reset, tokens, base, components, pages, utilities;
+
+@layer pages {
+/* a SMART Health Link pasted or scanned (import-shl.js) */
+/* the link and what it says at a readable measure; what Fetch and preview contacts beside them where the card has room
+   for both (a wide window, measured on the card: Sources' own sidebar takes some of it), else under them (#1310) */
+#panel-link{container-type:inline-size}
+.imp .shl-main{min-width:0;max-width:40em}
+.imp .shl-side{min-width:0;max-width:40em;margin-top:var(--sp-3)}
+.imp .shl-h{font-size:var(--fs-3);margin:0 0 var(--sp-1)}
+.imp .shl-side>.shl-who{margin:0;color:var(--muted);font-size:var(--fs-2)}   /* the panel's own words (who a link contacts), not a hint over it (#280) */
+@container (width >= 46em){
+  .imp .shl-cols{display:grid;grid-template-columns:minmax(0,40em) minmax(13em,1fr);gap:var(--sp-5);align-items:start}
+  .imp .shl-side{margin-top:var(--sp-2);padding-left:var(--sp-4);border-left:1px solid var(--grid)}
+}
+.imp .shl-text{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0}
+.imp .shl-video{display:block;width:100%;max-width:420px;border-radius:var(--r-md);margin:var(--sp-2) 0;background:#000}
+.imp .shl-about{border-top:1px solid var(--grid);margin-top:var(--sp-3);padding-top:var(--sp-1)}
+.imp .shl-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sp-1) var(--sp-3);margin:var(--sp-2) 0;font-size:var(--fs-3)}
+.imp .shl-facts dt{color:var(--muted)}
+.imp .shl-facts dd{margin:0;overflow-wrap:anywhere}
+.imp .shl-pass{display:grid;gap:var(--sp-1);max-width:260px;margin:var(--sp-2) 0}
+.imp .shl-card{font-size:var(--fs-3);margin:var(--sp-2) 0}
+.imp .shl-hosts{margin:var(--sp-1) 0 0;padding-left:var(--sp-5);overflow-wrap:anywhere}   /* the other hosts a link names, asked about first (#919) */
+/* Type records in (#285): a chip per kind, in groups, each adding its form (a card) at the end of the list */
+.imp .man-h{font-size:var(--fs-3);margin:var(--sp-4) 0 var(--sp-2)}
+.imp .man-kgroup{display:grid;grid-template-columns:9em minmax(0,1fr);gap:var(--sp-1) var(--sp-3);align-items:baseline;margin-bottom:var(--sp-2)}
+.imp .man-kname{font-size:var(--fs-2);font-weight:var(--fw-semibold);color:var(--ink2)}
+@media (max-width:640px){ .imp .man-kgroup{grid-template-columns:minmax(0,1fr)} }
+/* (#1330) …and where the card is narrow for its text (large text), a group's name above its chips, not beside them */
+@container (width < 30em){ .imp .man-kgroup{grid-template-columns:minmax(0,1fr)} }
+/* (these rules' comment is in app.css, with the first of them) */
+.imp .man-kicon{flex:none}
+/* in a wide card the chips a column on the left, their groups' names above them, and the forms with Save on the right:
+   measured on the card, not the window (at 1100 px Sources' own sidebar leaves it about 545 px, the forms' too few) */
+#panel-manual{container-type:inline-size}
+.imp .man-main{min-width:0}
+@container (width >= 46em){
+  .imp .man-cols{display:grid;grid-template-columns:minmax(13em,16em) minmax(0,1fr);gap:var(--sp-5);align-items:start}
+  .imp .man-cols>.man-kinds{padding-right:var(--sp-4);border-right:1px solid var(--grid)}
+  .imp .man-cols .man-kgroup{grid-template-columns:minmax(0,1fr);margin-bottom:var(--sp-3)}
+  .imp .man-cols .man-items{margin-top:var(--sp-4)}
+}
+/* on a phone the chips folded under "Add a record" (a details.more), above the forms and Save; its summary names them */
+.imp .man-fold{margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-3)}
+.imp .man-fold>.man-kinds{max-width:none;margin-top:var(--sp-2)}
+.imp .man-fold .man-h{display:none}   /* (the summary says it; the group is still named by it) */
+/* results typed in (import-manual.js): one grid row per result where the list has room, captions on the first row only;
+   else two lines a result (date, time and test; the rest), or four on a phone (date and time; test; value, unit and
+   range; flag, lab and ✕), every caption shown. Measured on the list, not the window, so it fits beside the sidebar */
+.imp .man-rows{display:grid;gap:2px;margin:var(--sp-2) 0;container-type:inline-size}
+.imp .man-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:var(--sp-1) var(--sp-2);align-items:end;padding:var(--sp-2) 0;border-top:1px solid var(--grid)}
+.imp .man-row:first-child{border-top:0}
+.imp .man-row .del{margin:0}   /* its ✕: the quiet button, the fields' height (#374), 44 px on a phone */
+@container (width < 36em){
+  .imp .man-row .f-date{grid-column:1 / 5}
+  .imp .man-row :is(.f-time,.f-range){grid-column:5 / -1}
+  .imp .man-row .f-test{grid-column:1 / -1}
+  .imp .man-row :is(.f-value,.f-flag){grid-column:1 / 3}
+  .imp .man-row .f-unit{grid-column:3 / 5}
+  .imp .man-row .f-lab{grid-column:3 / 7}
+}
+@container (width < 19em){ .imp .man-row :is(.f-date,.f-time){grid-column:1 / -1} }   /* each on a line of its own where both don't fit */
+/* (#1329) where Value, Unit and Flag don't each fit their own words side by side, each on a line of its own, Unit under Value */
+@container (width < 19em){ .imp .man-row :is(.f-value,.f-unit,.f-flag,.f-lab,.f-range){grid-column:1 / -1} }
+@container (36em <= width < 55em){
+  .imp .man-row{grid-template-columns:minmax(min-content,1fr) minmax(min-content,1fr) repeat(3,minmax(0,1fr)) auto}
+  /* (#1310: by content, a date and a time took the width of the range, flag and lab under them; #1325: at least their own,
+     the date's or time's own field (its min-content, min-width: max-content above), not the value and unit under them) */
+  .imp .man-row .f-test{grid-column:3 / -1}
+}
+@container (width >= 55em){
+  .imp .man-row{grid-template-columns:min-content min-content minmax(7em,1.6fr) 4.6em 4.6em 6.4em 4.6em minmax(4.6em,1fr) auto;padding:var(--sp-1) 0}
+  .imp .man-row:not(:first-child) .cap{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+.imp .man-check{grid-column:1 / -1;font-size:var(--fs-2);color:var(--muted);min-height:0}
+.imp .man-check:empty{display:none}
+.imp .man-check .dup{color:var(--ink2);font-weight:var(--fw-semibold)}
+/* other records typed in (import-records.js): one form per record, its fields flowing into as many columns as fit */
+.imp .man-items{display:grid;gap:var(--sp-2);margin:var(--sp-2) 0}
+.imp .man-labs .howto{margin:0}
+.imp .rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.5em,100%),1fr));gap:var(--sp-2) var(--sp-2);padding-right:var(--sp-5)}   /* room for the ✕ */
+.imp .rec-f{display:flex;flex-direction:column;font-size:var(--fs-2);gap:2px;min-width:0}
+.imp .man-err{color:var(--crit);font-size:var(--fs-2)}
+.imp .man-err:empty{display:none}
+.imp .man-file{color:var(--muted);font-size:var(--fs-2);overflow-wrap:anywhere}
+.imp .man-file:empty{display:none}
+.imp .man-item .del{position:absolute;top:var(--sp-1);right:var(--sp-1);margin:0}   /* its ✕: the quiet button (#374), clear of the fields */
+@media (max-width:640px),(pointer:coarse){ .imp .rec-grid{padding-right:calc(var(--sp-6) + var(--sp-1))} }   /* 44 px there */
+.imp .man-item .man-check{margin-top:var(--sp-2);overflow-wrap:anywhere}
+.imp .man-keep{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-3)}
+.imp .hist>.ov-row.hist-row{grid-template-columns:52px minmax(0,1fr) auto;gap:var(--sp-1) var(--sp-3);padding:var(--sp-3) var(--sp-1)}
+.imp .hist-row>.up-date{grid-row:auto}   /* (one row: the text is in a box of its own) */
+.imp .hist-row>.up-date small{white-space:nowrap}   /* another year's "Nov '23" on one line, as tall as the others */
+.imp .hist-body{min-width:0;overflow-wrap:anywhere}
+.imp .hist-body>p.r{margin-top:2px}
+.imp .hist-body>p.what{color:var(--ink);font-size:var(--fs-3)}
+.imp .hist-kn{white-space:nowrap}   /* a count kept beside its icon */
+.imp .hist-kn>.imp-k{width:.95em;height:.95em;padding:3px;margin-right:var(--sp-1);vertical-align:-.3em}
+.imp .hist-range{color:var(--ink2)}
+.imp .hist-act{align-self:start}
+.imp .hist-act>.btn.quiet{color:var(--accent)}   /* a quiet control, in ink */
+.imp .hist>.ov-row.hist-rule{align-items:center;flex-wrap:nowrap}
+.imp .hist-rule>.n>.r{font-weight:var(--fw-regular)}
+@media (max-width:600px){
+  .imp .hist>.ov-row.hist-row{grid-template-columns:52px minmax(0,1fr)}
+  .imp .hist-row>.hist-act{grid-column:2;margin-top:calc(-1 * var(--sp-1))}
+}
+/* Sources → Phone and watch (#284, sources-watch.js): the live check (a pulsing dot while it waits, a ✓ once received),
+   the iPhone | Android switch; its steps are step cards (the components layer) */
+.w-live{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-3) 0;font-weight:var(--fw-semibold)}
+.w-live.wait::before{content:"";flex:none;width:.6em;height:.6em;border-radius:var(--r-pill);background:var(--accent);animation:sg-pulse calc(var(--dur-2) * 4) var(--ease-out) infinite alternate}
+.w-pick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-3)}
+.w-more{margin:0 0 var(--sp-2);padding-left:var(--sp-4)}
+/* (#1309) once the phone has sent something: the days with data as a calendar (ckCalendar, the Overview's key), and
+   the setup behind "Set up again" (a details.more, its steps at the card's own size and ink); the steps at a readable
+   measure where the page is wide */
+#watch .w-days{margin:0 0 var(--sp-4)}
+#watch .w-days svg.ck-cal{max-width:22rem}
+#watch .w-setup{margin:0}
+#watch .w-setup>:not(summary){max-width:none;color:var(--ink);font-size:var(--fs-3)}
+#watch .w-setup>summary{margin-bottom:var(--sp-2)}
+#watch .w-setup>.w-pick{margin-top:var(--sp-2)}
+@media (min-width:1100px){ #watch .w-setup .steps{max-width:46rem} }
+/* find your provider (providers.js, #93) */
+.dir .dir-src{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);font-size:var(--fs-3)}
+.dir .dir-src pre{margin:0 0 var(--sp-2);white-space:pre-wrap}
+.dir .dir-results{list-style:none;margin:var(--sp-2) 0 0;padding:0}
+.dir .dir-hit{display:flex;gap:var(--sp-2);align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--grid);padding:var(--sp-2) var(--sp-2);color:var(--ink);font:inherit;cursor:pointer;border-radius:var(--r-sm)}
+.dir .dir-results li:first-child .dir-hit{border-top:0}
+.dir .dir-hit:hover,.dir .dir-hit.sel{background:var(--hover)}
+.dir .dir-hit-t{display:grid;gap:1px;min-width:0;overflow-wrap:anywhere}
+.dir .dir-mono{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:var(--r-sm);background:var(--hover);color:var(--ink2);font-weight:var(--fw-semibold);font-size:var(--fs-3)}
+.dir .dir-mono.big,.dir .dir-logo{width:44px;height:44px;font-size:var(--fs-6);border-radius:var(--r-md);object-fit:contain}
+.dir .dir-hd{display:flex;gap:var(--sp-3);align-items:flex-start;margin-bottom:var(--sp-2)}
+.dir .dir-hd .tag:first-child{margin-left:0}
+.dir .dir-copy{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.dir .dir-copy-v{flex:1 1 220px;font:var(--fs-2) var(--font-mono)}
+.dir .dir-real{border-left:3px solid var(--good);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:0 0 var(--sp-2);font-size:var(--fs-3)}
+.dir .dir-real.caution{border-color:var(--warn)}
+.dir .dir-aka{margin-top:var(--sp-4);font-size:var(--fs-3)}
+.dir .dir-from{margin-top:var(--sp-3)}
+/* (#1309) a connection a ledger row (the Overview's .ov-row): name and host | how it's doing (a dot, --good or --crit) |
+   when it last pulled, then, under them past the icon, what needs saying, what its latest import brought by kind, its
+   Details and its controls in ink. Where its card is narrow, how it's doing goes under the name */
+.conn .conn-rows{list-style:none;margin:0;padding:0;container-type:inline-size}
+.conn .conn-gone>.conn-rows{margin-top:var(--sp-2)}
+.conn #connList>.conn-rows{margin-bottom:var(--sp-4)}
+.conn .conn-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--sp-4);row-gap:var(--sp-1);align-items:baseline;
+  padding:var(--sp-3) var(--sp-1);overflow-wrap:anywhere;--in:calc(1em + var(--sp-2))}   /* --in: past the icon */
+.conn .conn-item:last-child{border-bottom:0}
+.conn .conn-item:hover{background:none}
+.conn .conn-item>:not(.n,.conn-st,.r){grid-column:1 / -1;margin:0 0 0 var(--in);min-width:0}
+.conn .conn-n{display:flex;gap:var(--sp-2);align-items:baseline;min-width:0}
+.conn .conn-host{margin-left:var(--sp-1);font-weight:var(--fw-regular);font-size:var(--fs-2);color:var(--muted);overflow-wrap:anywhere}   /* a long portal host wraps at 320 px */
+.conn .conn-st{font-size:var(--fs-3);white-space:nowrap}
+.conn .conn-item>.conn-st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--sp-2);border-radius:var(--r-pill);vertical-align:1px}
+.conn .conn-item[data-state=ok]>.conn-st::before{background:var(--good)}
+.conn .conn-item[data-state=bad]>.conn-st::before{background:var(--crit)}
+.conn .conn-item[data-state=off]>.conn-st{color:var(--ink2)}
+.conn .conn-item[data-state=off]>.conn-st::before{display:none}   /* words only, no dot */
+.conn .conn-brought{color:var(--ink);font-size:var(--fs-3)}
+.conn .conn-kn{white-space:nowrap}   /* a count kept beside its icon */
+.conn .conn-kn>.imp-k{width:.95em;height:.95em;padding:3px;margin-right:var(--sp-1);vertical-align:-.3em}
+.conn .conn-acts{margin-top:var(--sp-1);gap:var(--sp-1) var(--sp-2);flex-wrap:wrap}
+.conn .conn-acts>.btn.quiet{color:var(--accent)}   /* a quiet control, in ink */
+.conn .conn-item>.conn-acts{margin-left:calc(var(--in) - var(--sp-2))}   /* the quiet controls' words in line with the row's, */
+@container (width < 30rem){
+  .conn .conn-item{grid-template-columns:minmax(0,1fr) auto}
+  .conn .conn-item>.conn-st{grid-row:2;grid-column:1;margin-left:var(--in);white-space:normal}
+}
+.conn .conn-disc{border-top:1px solid var(--grid);margin-top:var(--sp-2);padding-top:var(--sp-2)}
+/* (these rules' comment is in settings.css, with the first of them) */
+.conn .conn-kind{display:flex;gap:var(--sp-2);align-items:flex-start;margin:var(--sp-2) 0}
+.conn .conn-choose,.conn .conn-options{border-top:1px solid var(--grid);margin-top:var(--sp-2);padding-top:var(--sp-2)}
+.conn .conn-num{width:6em}
+.conn .conn-types{flex-wrap:wrap;gap:var(--sp-1) var(--sp-3)}
+.conn .conn-warning{font-weight:var(--fw-medium)}
+/* (these rules' comment is in settings.css, with the first of them) */
+.conn .conn-wait{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-3) 0}
+/* (these rules' comment is in app.css, with the first of them) */
+.src #lookMsg:empty{display:none}
+.src .src-wait-more{padding-top:var(--sp-2);border-top:1px solid var(--grid)}
+/* Your answers (needs-a-look 2, #1671): a card closed until opened, its summary in the cards' h2 style */
+.src #lookSaid>summary{width:fit-content;min-height:24px;cursor:pointer;border-radius:var(--r-sm);font-family:var(--font-display);
+  font-size:var(--fs-4);font-weight:var(--fw-semibold)}
+.src #lookSaid>summary>h2{display:inline;margin:0}   /* its heading, in the cards' h2 style, beside the marker (.med-past's) */
+.src #lookSaid[open]>summary{margin-bottom:var(--sp-2)}
+@media (max-width:640px),(pointer:coarse){ .src #lookSaid>summary{padding-block:var(--sp-3)} }   /* (44 px to tap) */
+.src #srcReview>.job{margin:var(--sp-3) 0 0;padding:var(--sp-3) 0 0;border:0;border-top:1px solid var(--grid);border-radius:0}   /* not a card in a card */
+.src .src-cols{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+.src .src-cols-main{min-width:0}
+@media (min-width:1100px){   /* (#1306) two columns: what's waiting and the ways in, then the latest imports, while
+                                they're shown (none yet, or a load that failed: the ways in take the whole width) */
+  .src .src-cols:has(>#srcLatest:not([hidden])){grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:var(--sp-4)}
+  .src .src-cols-main{grid-column:1}
+  .src .src-cols-main>.card:last-child{margin-bottom:0}
+}
+/* a way in: name | state | how many | when, its columns the list's (subgrid), so they line up row to row; under them
+   what it's for, or its connections. Where its card is narrow, the name and when on one line, the state and how many
+   under them; on a phone one line each, its icon, name and state, the rest in its section */
+.src #srcList{container-type:inline-size}
+.src .src-ways{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:var(--sp-4)}
+.src .src-empty+.src-ways{margin-top:var(--sp-4)}
+.src .src-in{position:relative;grid-column:1 / -1;display:grid;grid-template-columns:subgrid;grid-template-areas:"n st v r" "s s s s";
+  row-gap:2px;align-items:baseline;padding:var(--sp-3) var(--sp-2);overflow-wrap:anywhere;--in:calc(1em + var(--sp-2))}   /* --in: past the icon */
+.src .src-in:last-child{border-bottom:0}
+.src .src-in:not(:has(a)){cursor:default}
+.src .src-in:not(:has(a)):hover{background:none}
+.src .src-in-n{grid-area:n;display:flex;gap:var(--sp-2);align-items:baseline;min-width:0}
+.src .src-in-n a:focus-visible{outline:0}
+.src .src-in:has(.src-in-n a:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.src .src-in-st{grid-area:st;min-width:0;font-size:var(--fs-3);color:var(--ink)}
+.src [data-state]>.src-in-st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--sp-2);border-radius:var(--r-pill);vertical-align:1px}
+.src [data-state=ok]>.src-in-st::before{background:var(--good)}
+.src [data-state=bad]>.src-in-st::before{background:var(--crit)}
+.src [data-state=off]>.src-in-st{color:var(--ink2)}
+.src [data-state=off]>.src-in-st::before{display:none}   /* not set up: words only, no dot */
+.src .src-in-s{grid-area:s;margin-left:var(--in)}
+@container (width < 30rem){
+  .src .src-ways{grid-template-columns:minmax(0,1fr) auto}
+  .src .src-in{grid-template-areas:"n r" "st v" "s s"}
+  .src .src-in-st{margin-left:var(--in)}
+}
+@media (max-width:759px){
+  .src .src-ways{grid-template-columns:auto minmax(0,1fr)}   /* the names whole, the states wrapped where they must */
+  .src .src-in{grid-template-areas:"n st";padding-block:var(--sp-2);min-height:44px;align-items:center}
+  .src .src-in :is(.src-in-v,.src-in-r,.src-in-s){display:none}
+  .src .src-in-st{margin-left:0;text-align:right;font-size:var(--fs-2)}
+}
+/* the latest imports: the Overview's Up next rows, a link each to the import in its history */
+.src .src-imp{position:relative}
+.src .src-imp .n a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.src .src-imp .n a:focus-visible{outline:0}
+.src .src-imp:has(.n a:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.src .src-latest-foot{padding-top:var(--sp-3);font-size:var(--fs-3)}
+.src .src-empty{text-align:center}
+.src .src-empty.empty-state p{margin-inline:auto}   /* (over .empty-state's own, #490) */
+.src .src-pic{display:flex;justify-content:center;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3);color:var(--muted)}
+.src .src-pic>.src-pic-to{padding:var(--sp-3);background:var(--accent);color:var(--on-accent)}
+.src .src-back{display:none;align-items:center;gap:var(--sp-1);margin-bottom:var(--sp-2);font-size:var(--fs-3)}
+@media (max-width:832px){     /* (these rules' comment is in app.css, with the first of them) */
+  main.src:not([data-group=overview]) .src-back{display:inline-flex}
+}
+.src .dir-find{margin-top:var(--sp-4)}
+.src .dir-detail{border-top:1px solid var(--grid);margin-top:var(--sp-3);padding-top:var(--sp-3)}
+.src #detail .dir-copy{margin-bottom:var(--sp-3)}
+
+/* (these rules' comment is in app.css, with the first of them) */
+.cy-list{margin:var(--sp-1) 0 var(--sp-3);padding-left:var(--sp-5);font-size:var(--fs-3);color:var(--ink2)}
+.cy-list li{margin:3px 0}
+.cy-reach{margin-top:var(--sp-3)}
+
+
+/* ---- readings typed in at home and height (#224, import-records.js): what each form is for, under its name */
+.imp .man-item .rec-hint{margin:0 1.6em var(--sp-2) 0;font-size:var(--fs-2)}
+}

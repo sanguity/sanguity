@@ -1,0 +1,96 @@
+/* Sanguity · Sharing's (sharing.html) own styles (#1321): the rules of app.css's pages layer only that page can
+   match, moved here word for word, in app.css's order, each in its @media or @container as there. It alone
+   links this sheet, right after app.css; tests/test_css_tokens.py keeps it so (PAGE_SHEETS). */
+@layer reset, tokens, base, components, pages, utilities;
+
+@layer pages {
+/* (these rules' comment is in app.css, with the first of them) */
+.ins-dlg .ins-set{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-1) var(--sp-3) var(--sp-2);margin:var(--sp-3) 0;min-width:0}
+.ins-said:empty{display:none}
+.ins-said{color:var(--ink)}
+.ins-pv,.cc-prev{display:block;max-width:min(100%,320px);height:auto;border:1px solid var(--ring);border-radius:var(--r-md)}
+.ins-sug{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-1) 0 0;padding:var(--sp-1) var(--sp-2);border-left:3px solid var(--accent);background:var(--raised);overflow-wrap:anywhere}
+.ins-sug .acts{display:flex;gap:var(--sp-1)}
+.sg-ask-msg .ins-used{outline:2px solid var(--accent);outline-offset:1px}
+.cc-wrap{padding:var(--sp-4);background:var(--raised);border-radius:var(--r-md)}
+.cc-stage{display:block;width:100%;height:auto;max-height:50dvh;touch-action:none;overflow:visible}
+.cc-stage polygon{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+.cc-h{cursor:grab;touch-action:none;outline:none}
+.cc-hit{fill:transparent}
+.cc-ring{fill:color-mix(in srgb,var(--surface) 50%,transparent);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+.cc-h:focus-visible .cc-ring{stroke:var(--ink);stroke-width:4}
+/* (these rules' comment is in app.css, with the first of them) */
+@media (forced-colors:active){ .cc-stage polygon,.cc-ring{stroke:Highlight} .cc-h:focus-visible .cc-ring{stroke:CanvasText} .ins-sug{border:1px solid CanvasText;border-left-width:3px} }
+/* calendar feed on the Sharing page (calendar-feed.js, #51) */
+.cal .cal-opts{border:0;padding:0;margin:var(--sp-2) 0;display:grid;gap:var(--sp-2);max-width:640px}
+.cal .cal-setup{margin-top:var(--sp-3);border-left:3px solid var(--accent);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3)}
+.cal .cal-url{display:flex;gap:var(--sp-2);max-width:720px;flex-wrap:wrap}
+.cal .cal-steps{padding-left:var(--sp-4);font-size:var(--fs-3);max-width:720px}
+/* ---- Export everything: the format, and what a FHIR export includes (#205) */
+#export .exp-opts{border:0;padding:0;margin:var(--sp-3) 0;display:grid;gap:var(--sp-2);max-width:760px;min-width:0}
+#export .exp-opts label.check{align-items:flex-start;font-weight:var(--fw-regular);padding-bottom:0;color:var(--ink)}
+#export .exp-opts label.check input{margin-top:3px;flex:none}
+#export .exp-parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--sp-2) var(--sp-4)}
+.cal #calStatus{font-size:var(--fs-3);margin:var(--sp-2) 0}
+.ec-img{display:block;width:min(100%, 220px);height:auto;border:1px solid}   /* the lock-screen image's preview (emergency.js) */
+/* the card's editor beside its previews (#1162), by the card's own width (#1275: by the window's, beside the app's
+   sidebar they went under it up to 1447 px): beside it from 810 px (a column of 860, as the visit summary's panes),
+   the previews 318 px there, kept in sight as the editor scrolls (no taller than the window, so their foot, Download
+   image, is in reach on a short one); under it narrower */
+#ecBody{container:ec-body / inline-size}
+.ec-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4);align-items:start}
+@container ec-body (width >= 50.625rem){
+  .ec-wrap{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  .ec-out{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4));max-height:calc(100dvh - var(--bar-h,0px) - 2 * var(--sp-4));overflow:auto;
+    padding:var(--sp-1);margin:calc(-1 * var(--sp-1))}   /* (room for a control's focus ring inside its scroll box) */
+}
+.ec-sec{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-1) var(--sp-3) var(--sp-2);margin:0 0 var(--sp-3);min-width:0}
+.ec-moves{display:inline-flex;gap:var(--sp-1);margin-left:auto}
+.ec-sugs li>span:first-child{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.ec-dets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr));gap:var(--sp-2);margin:0 0 var(--sp-2)}
+.ec-det,.ec-name{display:grid;gap:2px;margin:0 0 var(--sp-3)}
+.ec-paper{border:1px solid var(--ring);border-radius:var(--r-sm);background:var(--raised);padding:var(--sp-3);margin:0 0 var(--sp-2);overflow-wrap:anywhere}
+.ec-paper.wallet{max-width:17rem;font-size:var(--fs-1)}
+.ec-paper .ec-p-title{font-weight:var(--fw-bold);font-size:1.25em}
+.ec-paper .ec-p-name{font-weight:var(--fw-bold)}
+.ec-paper .ec-p-date{color:var(--muted);font-size:var(--fs-1)}
+.ec-paper .ec-p-head{margin-top:var(--sp-2);font-size:var(--fs-1);font-weight:var(--fw-bold)}
+.ec-p-qr{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:end;margin-top:var(--sp-3);color:var(--muted);font-size:var(--fs-1)}
+.ec-new{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:baseline}
+.ec-own>legend{overflow-wrap:anywhere;max-width:100%}   /* (#1697) a heading of one's own, up to 40 characters, wraps on a phone */
+.ec-own-acts{display:inline-flex;flex-wrap:wrap;gap:var(--sp-1)}
+.ec-own-add{margin:0 0 var(--sp-1)}
+/* (these rules' comment is in app.css, with the first of them) */
+.acct .share-links-wrap{margin-top:var(--sp-2)}
+@container share-links (width >= 50.625rem){
+  .acct .share-side{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4))}
+}
+.acct .share-labpick{max-height:220px;overflow-y:auto;padding-left:var(--sp-5)}
+.acct .share-sees{border:1px solid var(--warn);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-3)}
+.acct .share-made{border:1px solid var(--good);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:var(--sp-3) 0}
+.acct .share-made.ended{border-color:var(--axis)}   /* its link revoked or expired (#535) */
+.acct .share-url{flex:1 1 240px;font-family:var(--font-mono);font-size:var(--fs-2)}
+.shr:not(.with-nav)>.card:not(#noProfiles,#insecure,#profileMissing){display:none}   /* (#1166) till its sidebar starts, once the profile's settings are drawn: not every card at once */
+/* (these rules' comment is in app.css, with the first of them) */
+.about .about-typed{border:0;padding:0;margin:0;min-width:0}
+.about .about-add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-1)}
+.about .about-ftin{display:flex;gap:var(--sp-2)}
+
+/* (these rules' comment is in app.css, with the first of them) */
+#exportCycleWrap{margin:var(--sp-1) 0 var(--sp-2)}
+/* (these rules' comment is in app.css, with the first of them) */
+#docrules .dr-does{margin:0;overflow-wrap:anywhere}
+#docrules .dr-off{margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-3)}
+/* its form (New rule, Edit in the rule's place): its fields two or three a row where there's room, one a row on a phone,
+   each named above it; the tags a checkbox each by its chip; On a checkbox; a phone's checkboxes 44 px tall with their
+   label, as a finger needs */
+#docrules .dr-form{display:grid;gap:var(--sp-3);padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
+#docrules .dr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--sp-3)}
+#docrules .dr-f{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
+#docrules .dr-f>:is(input,select){width:100%;min-width:0}
+#docrules .dr-tags{margin:0;padding:0;border:0;min-width:0}
+#docrules .dr-tags>legend{padding:0;margin-bottom:var(--sp-1)}
+#docrules .dr-form>.row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:0}
+#docrules .dr-form>.row>.btn{margin:0}
+#docrules .dr-form[aria-busy=true]{cursor:progress}
+}

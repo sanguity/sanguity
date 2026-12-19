@@ -355,7 +355,7 @@ SHARING: dict[Route, Verdict] = {
 # folder served whole. tests/test_sharing_port.py keeps this equal to the files; the server never parses HTML.
 SHARING_PAGES = frozenset({
     "share.html",
-    "css/tokens.css", "css/base.css", "css/app.css",
+    "css/tokens.css", "css/base.css", "css/app.css", "css/share.css",   # (#1321: the share page's own rules, no data)
     "fonts/inter-v4.001-latin.woff2", "fonts/inter-v4.001-latin-ext.woff2",
     "js/theme.js", "js/util.js", "js/util-app.js", "js/dates.js", "js/ranges.js", "js/chartkit.js", "js/units.js",
     "js/lab-ledger.js", "js/share.js",

@@ -13,7 +13,8 @@
      utilities   single-purpose classes that win over the rest (.vh, and the margins .mt-1 to .my-2)
    A later layer wins over an earlier one whatever the selectors' specificity, so a rule moved into an earlier layer
    gets weaker, and into a later one, stronger. summary.css adds to the pages layer, and so does a page's own sheet,
-   linked after this one by that page alone: the rules only it can match (records.css, #1321). */
+   linked after this one by that page alone: the rules only it can match (records.css, sources.css, settings.css,
+   sharing.css and share.css, #1321). */
 @layer reset, tokens, base, components, pages, utilities;
 
 @layer base {
@@ -1008,10 +1009,7 @@ table.data tr.link:hover td{background:var(--hover)}
 .msg{border-left:3px solid var(--grid);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:0 0 var(--sp-4)}
 .msg .mh b{color:var(--ink)}
 .msg pre,.doc-words pre{white-space:pre-wrap;font:inherit;margin:0}
-/* Settings → Report a problem (#1118): the diagnostic report, whole, in a box that scrolls (by keyboard too: focusable) and wraps at 320 px */
-.diag-box{max-height:28rem;overflow:auto;border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised);margin:var(--sp-2) 0}
-.diag-box:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.diag-pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:var(--sp-2);font:var(--fs-2)/1.5 var(--font-mono)}
+/* (these rules' comment is in settings.css, with the first of them) */
 pre.report{white-space:pre-wrap;font:var(--fs-2)/1.5 var(--font-mono);background:var(--raised);border:1px solid var(--ring);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:0;overflow-x:auto}
 iframe.doc{width:100%;border:1px solid var(--ring);border-radius:var(--r-md);background:var(--paper);min-height:200px}
 /* a section's heading in the drawer (drawer.js drawerSect, #1296): an Overview card's (.ov-card-h h3), in sentence case,
@@ -1096,26 +1094,12 @@ main.acct{max-width:860px;margin:0 auto;padding:var(--sp-4) var(--sp-5) var(--sp
 dialog.sg-ask.ins-dlg{width:min(40rem,calc(100vw - 32px))}
 dialog.sg-ask.cc-dlg{width:min(46rem,calc(100vw - 32px))}
 :is(.ins-dlg,.cc-dlg,.ins-desk) .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0}
-.ins-dlg .ins-set{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-1) var(--sp-3) var(--sp-2);margin:var(--sp-3) 0;min-width:0}
 .ins-dlg legend{font-weight:var(--fw-semibold);padding:0 var(--sp-1)}
 .ins-dlg .sg-ask-msg label.btn{display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:var(--fs-2)}
 .ins-dlg .sg-ask-msg label.check{display:flex;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-1) 0;color:var(--ink);font-weight:var(--fw-regular)}
 .ins-dlg .sg-ask-msg label.check>input{width:auto;margin:.2em 0 0;flex:none}
 .ins-dlg select{display:block;width:100%;margin-top:var(--sp-1)}
 .ins-side h3{margin:var(--sp-2) 0 var(--sp-1)}
-.ins-said:empty{display:none}
-.ins-said{color:var(--ink)}
-.ins-pv,.cc-prev{display:block;max-width:min(100%,320px);height:auto;border:1px solid var(--ring);border-radius:var(--r-md)}
-.ins-sug{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-1) 0 0;padding:var(--sp-1) var(--sp-2);border-left:3px solid var(--accent);background:var(--raised);overflow-wrap:anywhere}
-.ins-sug .acts{display:flex;gap:var(--sp-1)}
-.sg-ask-msg .ins-used{outline:2px solid var(--accent);outline-offset:1px}
-.cc-wrap{padding:var(--sp-4);background:var(--raised);border-radius:var(--r-md)}
-.cc-stage{display:block;width:100%;height:auto;max-height:50dvh;touch-action:none;overflow:visible}
-.cc-stage polygon{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
-.cc-h{cursor:grab;touch-action:none;outline:none}
-.cc-hit{fill:transparent}
-.cc-ring{fill:color-mix(in srgb,var(--surface) 50%,transparent);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
-.cc-h:focus-visible .cc-ring{stroke:var(--ink);stroke-width:4}
 dialog.ins-desk.sg-dlg{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:var(--sp-3) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-2)}
 dialog.ins-desk:not([open]){display:none}
 .dk-top{display:flex;align-items:center;gap:var(--sp-2)}
@@ -1129,7 +1113,6 @@ dialog.ins-desk:not([open]){display:none}
 .dk-ids dt{color:var(--ink2)}
 .dk-ids dd{margin:0;font-size:clamp(1.75rem,calc(8vw + var(--text-grow) * 2.75),2.75rem);font-weight:var(--fw-semibold);letter-spacing:.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dk-rx{margin:0;font-size:var(--fs-4)}
-@media (forced-colors:active){ .cc-stage polygon,.cc-ring{stroke:Highlight} .cc-h:focus-visible .cc-ring{stroke:CanvasText} .ins-sug{border:1px solid CanvasText;border-left-width:3px} }
 .acct .ocr-langs>:first-child{margin-top:0}   /* General → Text recognition's first language level with its name (gen-ocr.js, #494) */
 .acct label.btn.small{font-size:var(--fs-2)}
 .acct .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0}   /* 8 px above and below: a row of buttons never sits on the heading or text after it (#309) */
@@ -1154,28 +1137,19 @@ dialog.ins-desk:not([open]){display:none}
 .acct .ownerless p{margin:0 0 var(--sp-2);font-size:var(--fs-3)}
 .acct .ownerless .row{border-top:1px solid var(--grid);padding-top:var(--sp-2)}
 .acct .tag.off{background:none;outline-color:var(--ring)}   /* disabled: an outline, not a fill */
-.acct .users .new-pw{display:block}
 .acct .tbl.users td.acts{display:table-cell;width:1%}   /* the ⋯ column as narrow as its button */
 /* Passkeys under their name, the card's width (.set-row.wide, #519: beside it they ran past the card at tablet widths):
    the name's field gives way first; their buttons and Sign out a word each, never "Sign / out" */
 .acct .tbl.pk input{width:100%;min-width:7rem}
 .acct .tbl.pk td.acts{display:table-cell;align-content:normal}   /* centred with its row (#524; align-content would set it at the top) */
-.acct .tbl.pk td.acts>.btn+.btn{margin-left:var(--sp-1)}
 .acct .tbl tr.row-msg>td{grid-column:1/-1}   /* a row gone elsewhere: what was said, across (util-app.js goneSay, #524) */
-.acct #sourceList>.row-msg{border-top:1px solid var(--grid);padding:var(--sp-2) 0}   /* …and in a list of sources, a line of its own */
 @container (width < 34rem){   /* (narrow: a line of their own for its buttons, under the columns' names still) */
   .acct .tbl.pk tr{display:grid;grid-template-columns:minmax(0,1fr) 7rem 7rem}
-  .acct .tbl.pk th:last-child{display:none}
   .acct .tbl.pk td.acts{grid-column:1/-1;border-top:0}
 }
 .acct :is(.pk,#sessList) .btn{white-space:nowrap}
 .acct .activity{margin-top:var(--sp-2);container-type:inline-size}
 .acct .activity .when>span{white-space:nowrap}
-#acctLog{margin-top:var(--sp-3)}
-.acct .tf-setup{display:flex;gap:var(--sp-2) var(--sp-4);align-items:flex-start;flex-wrap:wrap;margin:0 0 var(--sp-2)}   /* its QR code (qr.js, #495), the key beside it */
-.acct .tf-setup>.qr-fig{margin:0}
-.acct .tf-key{font-size:var(--fs-4);letter-spacing:.04em;word-break:break-all}
-.acct .tf-codes{list-style:none;columns:2 10ch;font:var(--fs-4)/1.7 var(--font-mono);background:var(--hover);padding:var(--sp-2) var(--sp-4);border-radius:var(--r-sm);user-select:all;max-width:340px}   /* one column where two codes don't fit side by side (#1204: with larger text they overlapped) */
 .acct .tf-codes li{break-inside:avoid}
 .acct #users label.check{margin:var(--sp-1) 0 var(--sp-2)}
 @media (max-width:640px){
@@ -1205,29 +1179,8 @@ dialog.ins-desk:not([open]){display:none}
   .acct .activity .tbl td:nth-child(2){overflow-wrap:break-word}
   .acct .activity .tbl td>.nw{white-space:normal}
 }
-/* Where you're signed in (#1312): a long list's latest rows, then what's left and Show all. Where its card is narrow
-   (a phone, beside the rail (#1272), or larger text: #802, its table 759 px wide at 200%), each device is one compact row: its name with its
-   address under it, when it was last active, its Sign out beside them (Address and Signed in left to wider cards) */
-.acct #sessList{container-type:inline-size}
-.acct .sess-ip{display:none}
-.acct #sessList td.sess-addr{overflow-wrap:anywhere}   /* (a long address, IPv6's, wraps in the full table) */
-.acct .sess-more{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-2)}
+/* (these rules' comment is in settings.css, with the first of them) */
 .acct .sess-more>p{margin:0}
-@container (width < 34em){
-  .acct #sessList thead{display:none}
-  .acct #sessList tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"dev act" "last act";align-items:center;gap:2px var(--sp-2);border-top:1px solid var(--grid);padding:var(--sp-1) 0}
-  .acct #sessList td{border:0;padding:0;overflow-wrap:anywhere}
-  .acct #sessList td.sess-dev{grid-area:dev}
-  .acct #sessList td.sess-dev::before{display:none}   /* (a device's name needs no "Device" over it) */
-  .acct #sessList .sess-ip{display:block;color:var(--muted);font-size:var(--fs-2)}
-  .acct #sessList :is(td.sess-addr,td.sess-in){display:none}
-  .acct #sessList td.sess-last{grid-area:last;color:var(--muted);font-size:var(--fs-2)}
-  /* "Last active" before the time, on its line (its column's name, labelCells in util-app.js, #320) */
-  .acct #sessList td.sess-last::before{content:attr(data-label);display:inline;margin-right:.3em;font-weight:var(--fw-medium)}
-  .acct #sessList td:last-child{grid-area:act}
-}
-/* …each a line of its own where its Sign out doesn't fit beside them (#1012) */
-@container (width < 14.5em){ .acct #sessList tr{grid-template-columns:minmax(0,1fr);grid-template-areas:"dev" "last" "act"} }
 /* uploading (#281, import.js dropTarget): Sources → Upload files, the guide's step 2 and the dialog a drop opens
    (drop.js); the drop target, then each upload's card (import-jobs.js frame): its title, the stage line, one bar,
    what's happening now and the job's own part. The veil over the page while files are dragged over it */
@@ -1362,141 +1315,41 @@ dialog.ins-desk:not([open]){display:none}
 .import-job .imp-dup-none{display:inline-block;inline-size:20px}   /* a list's entry, with no box: lined up as if it had one (#497) */
 .import-job .imp-same li{display:grid;gap:var(--sp-1)}
 .imp .off{display:none !important}
-/* a SMART Health Link pasted or scanned (import-shl.js) */
-/* the link and what it says at a readable measure; what Fetch and preview contacts beside them where the card has room
-   for both (a wide window, measured on the card: Sources' own sidebar takes some of it), else under them (#1310) */
-#panel-link{container-type:inline-size}
-.imp .shl-main{min-width:0;max-width:40em}
-.imp .shl-side{min-width:0;max-width:40em;margin-top:var(--sp-3)}
-.imp .shl-h{font-size:var(--fs-3);margin:0 0 var(--sp-1)}
-.imp .shl-side>.shl-who{margin:0;color:var(--muted);font-size:var(--fs-2)}   /* the panel's own words (who a link contacts), not a hint over it (#280) */
-@container (width >= 46em){
-  .imp .shl-cols{display:grid;grid-template-columns:minmax(0,40em) minmax(13em,1fr);gap:var(--sp-5);align-items:start}
-  .imp .shl-side{margin-top:var(--sp-2);padding-left:var(--sp-4);border-left:1px solid var(--grid)}
-}
-.imp .shl-text{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0}
+/* (these rules' comment is in sources.css, with the first of them) */
 .imp .shl-text textarea{width:100%;font:var(--fs-3)/1.4 var(--font-mono);overflow-wrap:anywhere}
-.imp .shl-video{display:block;width:100%;max-width:420px;border-radius:var(--r-md);margin:var(--sp-2) 0;background:#000}
-.imp .shl-about{border-top:1px solid var(--grid);margin-top:var(--sp-3);padding-top:var(--sp-1)}
-.imp .shl-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sp-1) var(--sp-3);margin:var(--sp-2) 0;font-size:var(--fs-3)}
-.imp .shl-facts dt{color:var(--muted)}
-.imp .shl-facts dd{margin:0;overflow-wrap:anywhere}
-.imp .shl-pass{display:grid;gap:var(--sp-1);max-width:260px;margin:var(--sp-2) 0}
-.imp .shl-card{font-size:var(--fs-3);margin:var(--sp-2) 0}
-.imp .shl-hosts{margin:var(--sp-1) 0 0;padding-left:var(--sp-5);overflow-wrap:anywhere}   /* the other hosts a link names, asked about first (#919) */
 .imp .shl-card .bad{color:var(--crit)}
-/* Type records in (#285): a chip per kind, in groups, each adding its form (a card) at the end of the list */
-.imp .man-h{font-size:var(--fs-3);margin:var(--sp-4) 0 var(--sp-2)}
-.imp .man-kgroup{display:grid;grid-template-columns:9em minmax(0,1fr);gap:var(--sp-1) var(--sp-3);align-items:baseline;margin-bottom:var(--sp-2)}
-.imp .man-kname{font-size:var(--fs-2);font-weight:var(--fw-semibold);color:var(--ink2)}
-@media (max-width:640px){ .imp .man-kgroup{grid-template-columns:minmax(0,1fr)} }
-/* (#1330) …and where the card is narrow for its text (large text), a group's name above its chips, not beside them */
-@container (width < 30em){ .imp .man-kgroup{grid-template-columns:minmax(0,1fr)} }
 /* (#1310) each chip's icon in its kind's colour (import-records.js, by its colour attribute); the chip's words in ink */
 .imp .man-kinds .chip{color:var(--ink)}
-.imp .man-kicon{flex:none}
-/* in a wide card the chips a column on the left, their groups' names above them, and the forms with Save on the right:
-   measured on the card, not the window (at 1100 px Sources' own sidebar leaves it about 545 px, the forms' too few) */
-#panel-manual{container-type:inline-size}
-.imp .man-main{min-width:0}
-@container (width >= 46em){
-  .imp .man-cols{display:grid;grid-template-columns:minmax(13em,16em) minmax(0,1fr);gap:var(--sp-5);align-items:start}
-  .imp .man-cols>.man-kinds{padding-right:var(--sp-4);border-right:1px solid var(--grid)}
-  .imp .man-cols .man-kgroup{grid-template-columns:minmax(0,1fr);margin-bottom:var(--sp-3)}
-  .imp .man-cols .man-items{margin-top:var(--sp-4)}
-}
-/* on a phone the chips folded under "Add a record" (a details.more), above the forms and Save; its summary names them */
-.imp .man-fold{margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-3)}
 .imp .man-fold>summary{font-weight:var(--fw-semibold);color:var(--ink);padding-block:var(--sp-3)}   /* (44 px to tap) */
-.imp .man-fold>.man-kinds{max-width:none;margin-top:var(--sp-2)}
-.imp .man-fold .man-h{display:none}   /* (the summary says it; the group is still named by it) */
-/* results typed in (import-manual.js): one grid row per result where the list has room, captions on the first row only;
-   else two lines a result (date, time and test; the rest), or four on a phone (date and time; test; value, unit and
-   range; flag, lab and ✕), every caption shown. Measured on the list, not the window, so it fits beside the sidebar */
-.imp .man-rows{display:grid;gap:2px;margin:var(--sp-2) 0;container-type:inline-size}
-.imp .man-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:var(--sp-1) var(--sp-2);align-items:end;padding:var(--sp-2) 0;border-top:1px solid var(--grid)}
-.imp .man-row:first-child{border-top:0}
 .imp .man-row label{font-size:var(--fs-2);gap:2px;min-width:0}
 .imp .man-row input,.imp .man-row select{width:100%;min-width:0;padding:var(--sp-1);font-size:var(--fs-3)}
 .imp .man-row :is(input[type=date],input[type=time]){min-width:max-content}   /* never narrower than its date or time, whatever the font (#797, #1325) */
-.imp .man-row .del{margin:0}   /* its ✕: the quiet button, the fields' height (#374), 44 px on a phone */
-@container (width < 36em){
-  .imp .man-row .f-date{grid-column:1 / 5}
-  .imp .man-row :is(.f-time,.f-range){grid-column:5 / -1}
-  .imp .man-row .f-test{grid-column:1 / -1}
-  .imp .man-row :is(.f-value,.f-flag){grid-column:1 / 3}
-  .imp .man-row .f-unit{grid-column:3 / 5}
-  .imp .man-row .f-lab{grid-column:3 / 7}
-}
-@container (width < 19em){ .imp .man-row :is(.f-date,.f-time){grid-column:1 / -1} }   /* each on a line of its own where both don't fit */
-/* (#1329) where Value, Unit and Flag don't each fit their own words side by side, each on a line of its own, Unit under Value */
-@container (width < 19em){ .imp .man-row :is(.f-value,.f-unit,.f-flag,.f-lab,.f-range){grid-column:1 / -1} }
-@container (36em <= width < 55em){
-  .imp .man-row{grid-template-columns:minmax(min-content,1fr) minmax(min-content,1fr) repeat(3,minmax(0,1fr)) auto}
-  /* (#1310: by content, a date and a time took the width of the range, flag and lab under them; #1325: at least their own,
-     the date's or time's own field (its min-content, min-width: max-content above), not the value and unit under them) */
-  .imp .man-row .f-test{grid-column:3 / -1}
-}
-@container (width >= 55em){
-  .imp .man-row{grid-template-columns:min-content min-content minmax(7em,1.6fr) 4.6em 4.6em 6.4em 4.6em minmax(4.6em,1fr) auto;padding:var(--sp-1) 0}
-  .imp .man-row:not(:first-child) .cap{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-}
-.imp .man-check{grid-column:1 / -1;font-size:var(--fs-2);color:var(--muted);min-height:0}
-.imp .man-check:empty{display:none}
+/* (these rules' comment is in sources.css, with the first of them) */
 .imp .man-check.bad{color:var(--crit)}
 .imp .man-check .abn{color:var(--crit);font-weight:var(--fw-semibold)}
-.imp .man-check .dup{color:var(--ink2);font-weight:var(--fw-semibold)}
-/* other records typed in (import-records.js): one form per record, its fields flowing into as many columns as fit */
-.imp .man-items{display:grid;gap:var(--sp-2);margin:var(--sp-2) 0}
 .imp :is(.man-item,.man-labs){position:relative;border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:0;min-width:0}
 .imp :is(.man-item,.man-labs) legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);padding:0 var(--sp-1)}
-.imp .man-labs .howto{margin:0}
-.imp .rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.5em,100%),1fr));gap:var(--sp-2) var(--sp-2);padding-right:var(--sp-5)}   /* room for the ✕ */
-.imp .rec-f{display:flex;flex-direction:column;font-size:var(--fs-2);gap:2px;min-width:0}
 .imp .rec-f input,.imp .rec-f select,.imp .rec-f textarea{width:100%;font-size:var(--fs-3)}
 .imp .rec-f textarea{resize:vertical;min-height:2.4em}
 .imp .rec-long,.imp .rec-wide{grid-column:1 / -1}
-.imp .man-err{color:var(--crit);font-size:var(--fs-2)}
-.imp .man-err:empty{display:none}
 .imp .rec-f>.btn.pick{align-self:flex-start;margin:0}   /* a file: the button, as Sources' upload (#353) */
-.imp .man-file{color:var(--muted);font-size:var(--fs-2);overflow-wrap:anywhere}
-.imp .man-file:empty{display:none}
-.imp .man-item .del{position:absolute;top:var(--sp-1);right:var(--sp-1);margin:0}   /* its ✕: the quiet button (#374), clear of the fields */
-@media (max-width:640px),(pointer:coarse){ .imp .rec-grid{padding-right:calc(var(--sp-6) + var(--sp-1))} }   /* 44 px there */
-.imp .man-item .man-check{margin-top:var(--sp-2);overflow-wrap:anywhere}
 .imp .man-save{flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-3)}
-.imp .man-keep{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-3)}
 @media (max-width:640px){ .imp .form.inline select{max-width:100%} }
 /* import history (import-history.js): a ledger row per import (#1308, the Overview's .ov-row): its day's badge (Up
    next's .up-date), what it is and brought, its Undo on the right; on a phone the Undo under them, the badge kept on the
    left. The category rules are rows of the same ledger, their Remove on the right */
 .imp .hist{list-style:none;margin:var(--sp-3) 0 0;padding:0;font-size:var(--fs-3)}
 .imp .hist>li:last-child{border-bottom:0}
-.imp .hist>.ov-row.hist-row{grid-template-columns:52px minmax(0,1fr) auto;gap:var(--sp-1) var(--sp-3);padding:var(--sp-3) var(--sp-1)}
-.imp .hist-row>.up-date{grid-row:auto}   /* (one row: the text is in a box of its own) */
-.imp .hist-row>.up-date small{white-space:nowrap}   /* another year's "Nov '23" on one line, as tall as the others */
-.imp .hist-body{min-width:0;overflow-wrap:anywhere}
 .imp .hist .hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2)}
 .imp .hist .hd .n{font-weight:var(--fw-semibold)}
 .imp .hist-body>p{margin:var(--sp-1) 0 0}
-.imp .hist-body>p.r{margin-top:2px}
-.imp .hist-body>p.what{color:var(--ink);font-size:var(--fs-3)}
-.imp .hist-kn{white-space:nowrap}   /* a count kept beside its icon */
-.imp .hist-kn>.imp-k{width:.95em;height:.95em;padding:3px;margin-right:var(--sp-1);vertical-align:-.3em}
-.imp .hist-range{color:var(--ink2)}
-.imp .hist-act{align-self:start}
 .imp .hist-row>.hist-act{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-1)}   /* What it brought over Undo (#1670) */
-.imp .hist-act>.btn.quiet{color:var(--accent)}   /* a quiet control, in ink */
 .imp .hist>li.hl{background:var(--raised);box-shadow:inset 3px 0 0 var(--accent)}
 .imp .hist>li:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .imp .hist li.undone :is(.n,.what,.hist-range,.hist-body>.s){color:var(--muted)}
 .imp .hist li.undone :is(.up-date b,.imp-k){color:var(--muted)}   /* (over its kind's colour attribute) */
-.imp .hist>.ov-row.hist-rule{align-items:center;flex-wrap:nowrap}
 .imp .hist-rule>.n{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-.imp .hist-rule>.n>.r{font-weight:var(--fw-regular)}
 @media (max-width:600px){
-  .imp .hist>.ov-row.hist-row{grid-template-columns:52px minmax(0,1fr)}
-  .imp .hist-row>.hist-act{grid-column:2;margin-top:calc(-1 * var(--sp-1))}
   .imp .hist-row>.hist-act>.btn{margin-left:calc(-1 * var(--sp-2))}   /* its words in line with the row's */
   .imp .hist-row>.hist-act{flex-direction:row;flex-wrap:wrap;align-items:center}
 }
@@ -1604,155 +1457,67 @@ dialog.ins-desk:not([open]){display:none}
 .sets .set-radios>label{display:flex;align-items:center;gap:var(--sp-1)}
 /* Settings: dates and times (#42) */
 .sets .set-select{max-width:100%}
-/* Sources → Phone and watch (#284, sources-watch.js): the live check (a pulsing dot while it waits, a ✓ once received),
-   the iPhone | Android switch; its steps are step cards (the components layer) */
-.w-live{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-3) 0;font-weight:var(--fw-semibold)}
 .w-live.got{color:var(--good-text)}
 .w-live.bad{color:var(--warn)}   /* (#1619) an upload the receiver wrote where the app can't see it */
-.w-live.wait::before{content:"";flex:none;width:.6em;height:.6em;border-radius:var(--r-pill);background:var(--accent);animation:sg-pulse calc(var(--dur-2) * 4) var(--ease-out) infinite alternate}
-.w-pick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-3)}
-.w-more{margin:0 0 var(--sp-2);padding-left:var(--sp-4)}
-/* (#1309) once the phone has sent something: the days with data as a calendar (ckCalendar, the Overview's key), and
-   the setup behind "Set up again" (a details.more, its steps at the card's own size and ink); the steps at a readable
-   measure where the page is wide */
-#watch .w-days{margin:0 0 var(--sp-4)}
+/* (these rules' comment is in sources.css, with the first of them) */
 #watch .w-days h3{margin:0;font-size:var(--fs-3);font-weight:var(--fw-semibold)}
 #watch .w-days>.hint{margin:2px 0 var(--sp-2)}
-#watch .w-days svg.ck-cal{max-width:22rem}
-#watch .w-setup{margin:0}
-#watch .w-setup>:not(summary){max-width:none;color:var(--ink);font-size:var(--fs-3)}
-#watch .w-setup>summary{margin-bottom:var(--sp-2)}
-#watch .w-setup>.w-pick{margin-top:var(--sp-2)}
-@media (min-width:1100px){ #watch .w-setup .steps{max-width:46rem} }
-/* find your provider (providers.js, #93) */
-.dir .dir-src{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);font-size:var(--fs-3)}
+/* (these rules' comment is in sources.css, with the first of them) */
 .dir .dir-src p{margin:0 0 var(--sp-2)}
-.dir .dir-src pre{margin:0 0 var(--sp-2);white-space:pre-wrap}
 .dir .dir-src code{background:var(--hover);padding:1px var(--sp-1);border-radius:var(--r-sm)}
 .dir .dir-src ul{margin:0;padding-left:var(--sp-4);color:var(--ink2)}
 .dir .form{max-width:none}
 .dir .form input{width:100%;font-size:var(--fs-4)}
 .dir #status{margin-top:var(--sp-2);color:var(--ink2)}
-.dir .dir-results{list-style:none;margin:var(--sp-2) 0 0;padding:0}
-.dir .dir-hit{display:flex;gap:var(--sp-2);align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--grid);padding:var(--sp-2) var(--sp-2);color:var(--ink);font:inherit;cursor:pointer;border-radius:var(--r-sm)}
-.dir .dir-results li:first-child .dir-hit{border-top:0}
-.dir .dir-hit:hover,.dir .dir-hit.sel{background:var(--hover)}
-.dir .dir-hit-t{display:grid;gap:1px;min-width:0;overflow-wrap:anywhere}
 .dir .dir-hit-t b{font-weight:var(--fw-semibold)}
-.dir .dir-mono{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:var(--r-sm);background:var(--hover);color:var(--ink2);font-weight:var(--fw-semibold);font-size:var(--fs-3)}
-.dir .dir-mono.big,.dir .dir-logo{width:44px;height:44px;font-size:var(--fs-6);border-radius:var(--r-md);object-fit:contain}
-.dir .dir-hd{display:flex;gap:var(--sp-3);align-items:flex-start;margin-bottom:var(--sp-2)}
 .dir .dir-hd h2{font-size:var(--fs-4);overflow-wrap:anywhere}
-.dir .dir-hd .tag:first-child{margin-left:0}
 .dir .dir-hd p{margin:var(--sp-1) 0 0}
 .dir #detail h3.sub{margin:var(--sp-4) 0 var(--sp-2)}
-.dir .dir-copy{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
-.dir .dir-copy-v{flex:1 1 220px;font:var(--fs-2) var(--font-mono)}
 .dir .bad{color:var(--crit)}
-.dir .dir-real{border-left:3px solid var(--good);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:0 0 var(--sp-2);font-size:var(--fs-3)}
-.dir .dir-real.caution{border-color:var(--warn)}
 .dir .dir-places,.dir .dir-aka p{overflow-wrap:anywhere}
-.dir .dir-aka{margin-top:var(--sp-4);font-size:var(--fs-3)}
 .dir .dir-aka summary{cursor:pointer;color:var(--ink2)}
-.dir .dir-from{margin-top:var(--sp-3)}
 .dir a{overflow-wrap:anywhere}
 /* connected sources (connect.html) */
 .conn code{background:color-mix(in srgb,var(--ink) 5%,var(--raised));padding:1px var(--sp-1);border-radius:var(--r-sm);user-select:all;overflow-wrap:anywhere}
-/* (#1309) a connection a ledger row (the Overview's .ov-row): name and host | how it's doing (a dot, --good or --crit) |
-   when it last pulled, then, under them past the icon, what needs saying, what its latest import brought by kind, its
-   Details and its controls in ink. Where its card is narrow, how it's doing goes under the name */
-.conn .conn-rows{list-style:none;margin:0;padding:0;container-type:inline-size}
-.conn .conn-gone>.conn-rows{margin-top:var(--sp-2)}
-.conn #connList>.conn-rows{margin-bottom:var(--sp-4)}
-.conn .conn-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--sp-4);row-gap:var(--sp-1);align-items:baseline;
-  padding:var(--sp-3) var(--sp-1);overflow-wrap:anywhere;--in:calc(1em + var(--sp-2))}   /* --in: past the icon */
-.conn .conn-item:last-child{border-bottom:0}
-.conn .conn-item:hover{background:none}
-.conn .conn-item>:not(.n,.conn-st,.r){grid-column:1 / -1;margin:0 0 0 var(--in);min-width:0}
-.conn .conn-n{display:flex;gap:var(--sp-2);align-items:baseline;min-width:0}
 .conn .conn-n>.icon{flex:none;color:var(--ink2);align-self:flex-start;margin-top:.2em}
 .conn .conn-n>span{min-width:0}
-.conn .conn-host{margin-left:var(--sp-1);font-weight:var(--fw-regular);font-size:var(--fs-2);color:var(--muted);overflow-wrap:anywhere}   /* a long portal host wraps at 320 px */
-.conn .conn-st{font-size:var(--fs-3);white-space:nowrap}
-.conn .conn-item>.conn-st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--sp-2);border-radius:var(--r-pill);vertical-align:1px}
-.conn .conn-item[data-state=ok]>.conn-st::before{background:var(--good)}
-.conn .conn-item[data-state=bad]>.conn-st::before{background:var(--crit)}
-.conn .conn-item[data-state=off]>.conn-st{color:var(--ink2)}
-.conn .conn-item[data-state=off]>.conn-st::before{display:none}   /* words only, no dot */
 .conn .conn-item>.r{margin:0;text-align:right;white-space:nowrap}
-.conn .conn-brought{color:var(--ink);font-size:var(--fs-3)}
-.conn .conn-kn{white-space:nowrap}   /* a count kept beside its icon */
-.conn .conn-kn>.imp-k{width:.95em;height:.95em;padding:3px;margin-right:var(--sp-1);vertical-align:-.3em}
 .conn .conn-item>details.more{margin-bottom:0}
-.conn .conn-acts{margin-top:var(--sp-1);gap:var(--sp-1) var(--sp-2);flex-wrap:wrap}
-.conn .conn-acts>.btn.quiet{color:var(--accent)}   /* a quiet control, in ink */
-.conn .conn-item>.conn-acts{margin-left:calc(var(--in) - var(--sp-2))}   /* the quiet controls' words in line with the row's, */
 .conn .conn-acts>.btn.primary:first-child,.conn .conn-acts>.msg{margin-left:var(--sp-2)}   /* on every line they wrap to; a filled one's edge there */
 @container (width < 30rem){
-  .conn .conn-item{grid-template-columns:minmax(0,1fr) auto}
-  .conn .conn-item>.conn-st{grid-row:2;grid-column:1;margin-left:var(--in);white-space:normal}
   .conn .conn-item>.r{grid-row:1;grid-column:2}
 }
 .conn .conn-warn li{color:var(--ink2);font-size:var(--fs-3);margin:var(--sp-1) 0;overflow-wrap:anywhere}
-.conn .conn-disc{border-top:1px solid var(--grid);margin-top:var(--sp-2);padding-top:var(--sp-2)}
 .conn p,.conn dd{overflow-wrap:anywhere}
-/* Settings · Outside connections (#59, #97) */
-.out .out-lead{font-weight:var(--fw-medium);margin:var(--sp-1) 0 var(--sp-2);font-size:var(--fs-3)}
+/* (these rules' comment is in settings.css, with the first of them) */
 .out h3.sub{margin-top:var(--sp-4)}
-.out .out-hosts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-1) 0 0;padding:0;list-style:none}
 .out code{background:var(--hover);border-radius:var(--r-sm);padding:1px var(--sp-2);font-size:var(--fs-2);overflow-wrap:anywhere}
-.out .out-src{border-top:1px solid var(--ring);margin-top:var(--sp-3);padding-top:var(--sp-2)}
 .out .out-src h4{font-size:var(--fs-3);margin:0 0 var(--sp-1);font-weight:var(--fw-semibold)}
 .out dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px var(--sp-3);margin:var(--sp-1) 0;font-size:var(--fs-3)}
 .out dt{color:var(--muted)}
 .out dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .out ul.out-list{list-style:none;margin:var(--sp-1) 0 0;padding:0;font-size:var(--fs-3)}
-.out ul.out-list li{padding:var(--sp-1) 0;border-top:1px solid var(--ring);overflow-wrap:anywhere}
-.out ul.out-list li:first-child{border-top:0}
-.out .out-conn{margin:var(--sp-2) 0 0 0;padding:var(--sp-1) 0 0 var(--sp-3);border-left:2px solid var(--ring)}
 @media (max-width:520px){.out dl{grid-template-columns:minmax(0,1fr);gap:0}.out dd{margin-bottom:var(--sp-1)}}
 .conn fieldset{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-1) var(--sp-3) var(--sp-2);margin:var(--sp-3) 0;min-width:0}
 .conn legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);padding:0 var(--sp-1)}
-.conn .conn-kind{display:flex;gap:var(--sp-2);align-items:flex-start;margin:var(--sp-2) 0}
 .conn .conn-kind input{margin-top:3px;flex:none}
 .conn .conn-kind span{min-width:0;overflow-wrap:anywhere}
-.conn .conn-choose,.conn .conn-options{border-top:1px solid var(--grid);margin-top:var(--sp-2);padding-top:var(--sp-2)}
-.conn .conn-num{width:6em}
-.conn .conn-types{flex-wrap:wrap;gap:var(--sp-1) var(--sp-3)}
 .conn .conn-skipped ul{padding-left:var(--sp-4);margin:var(--sp-2) 0}
 .conn .conn-skipped li{margin:var(--sp-1) 0;overflow-wrap:anywhere}
-.conn .conn-warning{font-weight:var(--fw-medium)}
-/* ---- connecting a portal or health plan made easier (#165): Admin's walk-through, numbered steps with values to
-   copy, the form a step of its own; a source waiting for the vendor's review, on Admin and on Portals and health plans */
-.conn #srcForm{max-width:680px}
-.conn .conn-guide{margin:var(--sp-2) 0;font-size:var(--fs-3)}   /* its steps are cards (#494): no box around them */
 .conn .conn-guide>p{margin:var(--sp-2) 0}
 .conn ol.walk{margin:var(--sp-3) 0 var(--sp-2)}   /* step cards (the components layer, #494) */
 .conn .copy-val-row .msg{border:0;padding:0;margin:0;font-size:var(--fs-2)}
-.conn .walk-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2);margin-top:var(--sp-2)}
 .conn .walk-fields .hint{margin:-4px 0 0}
 .conn label.walk-wait{justify-self:start;color:var(--ink);white-space:normal}   /* wraps, with text spacing at 375 px (#256) */
-.conn .walk-tag{color:var(--ink);background:color-mix(in srgb,var(--warn) 22%,var(--raised))}
-.conn .conn-wait{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-3) 0}
 .conn .conn-wait p{margin:var(--sp-1) 0}
 .conn .conn-wait .tag{color:var(--ink);background:color-mix(in srgb,var(--warn) 22%,var(--raised))}
 .sync-warn a{margin-left:var(--sp-2);white-space:nowrap}
-/* calendar feed on the Sharing page (calendar-feed.js, #51) */
-.cal .cal-opts{border:0;padding:0;margin:var(--sp-2) 0;display:grid;gap:var(--sp-2);max-width:640px}
+/* (these rules' comment is in sharing.css, with the first of them) */
 .cal label.check{align-items:flex-start;font-weight:var(--fw-regular);padding-bottom:0}
 .cal label.check:not(.switch) input{margin-top:3px;flex:none}
 .cal label.check.switch{align-items:center}
-.cal .cal-setup{margin-top:var(--sp-3);border-left:3px solid var(--accent);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3)}
-.cal .cal-url{display:flex;gap:var(--sp-2);max-width:720px;flex-wrap:wrap}
 .cal .cal-url input{flex:1 1 220px;font:var(--fs-2) var(--font-mono)}
-.cal .cal-steps{padding-left:var(--sp-4);font-size:var(--fs-3);max-width:720px}
 .cal .cal-steps li{margin:var(--sp-1) 0;overflow-wrap:anywhere}
-/* ---- Export everything: the format, and what a FHIR export includes (#205) */
-#export .exp-opts{border:0;padding:0;margin:var(--sp-3) 0;display:grid;gap:var(--sp-2);max-width:760px;min-width:0}
-#export .exp-opts label.check{align-items:flex-start;font-weight:var(--fw-regular);padding-bottom:0;color:var(--ink)}
-#export .exp-opts label.check input{margin-top:3px;flex:none}
-#export .exp-parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--sp-2) var(--sp-4)}
-.cal #calStatus{font-size:var(--fs-3);margin:var(--sp-2) 0}
 .cal .tbl td{overflow-wrap:anywhere}
 .jmark:hover,.jmark:focus-visible,.jmark.sel{stroke:var(--mark-sel);stroke-width:2;outline:none}
 .jfilters input[type=search]{flex:1 1 160px}
@@ -1791,50 +1556,17 @@ dialog.ins-desk:not([open]){display:none}
 .jpic figcaption{font-size:var(--fs-2);color:var(--ink2);overflow-wrap:anywhere}
 .jpics-edit figcaption{display:flex;flex-direction:column;gap:var(--sp-1);flex:1;min-width:0;font-size:var(--fs-3)}
 .jspot-cmp select,.jspot-cmp input[type=range]{width:100%}
-.ec-img{display:block;width:min(100%, 220px);height:auto;border:1px solid}   /* the lock-screen image's preview (emergency.js) */
-/* the card's editor beside its previews (#1162), by the card's own width (#1275: by the window's, beside the app's
-   sidebar they went under it up to 1447 px): beside it from 810 px (a column of 860, as the visit summary's panes),
-   the previews 318 px there, kept in sight as the editor scrolls (no taller than the window, so their foot, Download
-   image, is in reach on a short one); under it narrower */
-#ecBody{container:ec-body / inline-size}
-.ec-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4);align-items:start}
-@container ec-body (width >= 50.625rem){
-  .ec-wrap{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
-  .ec-out{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4));max-height:calc(100dvh - var(--bar-h,0px) - 2 * var(--sp-4));overflow:auto;
-    padding:var(--sp-1);margin:calc(-1 * var(--sp-1))}   /* (room for a control's focus ring inside its scroll box) */
-}
-.ec-sec{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-1) var(--sp-3) var(--sp-2);margin:0 0 var(--sp-3);min-width:0}
 .ec-sec>legend{font-weight:var(--fw-semibold);padding:0 var(--sp-1)}
 .ec-place,.ec-pick,.ec-lines>li,.ec-addrow,.ec-sugs li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
-.ec-moves{display:inline-flex;gap:var(--sp-1);margin-left:auto}
 .ec-lines,.ec-sugs ul{list-style:none;margin:0 0 var(--sp-2);padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-1)}   /* a row no wider than the list: its box's 12rem then wraps its buttons under it, not past the screen (#1197) */
 .ec-lines input,.ec-addrow input,.ec-name input{flex:1 1 12rem;min-width:0;max-width:100%}
-.ec-sugs li>span:first-child{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
-.ec-dets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr));gap:var(--sp-2);margin:0 0 var(--sp-2)}
-.ec-det,.ec-name{display:grid;gap:2px;margin:0 0 var(--sp-3)}
 .ec-alerts .ec-lines input,.ec-paper .ec-alerts p:not(.ec-p-head){font-weight:var(--fw-bold)}
-.ec-paper{border:1px solid var(--ring);border-radius:var(--r-sm);background:var(--raised);padding:var(--sp-3);margin:0 0 var(--sp-2);overflow-wrap:anywhere}
-.ec-paper.wallet{max-width:17rem;font-size:var(--fs-1)}
 .ec-paper p{margin:0}
-.ec-paper .ec-p-title{font-weight:var(--fw-bold);font-size:1.25em}
-.ec-paper .ec-p-name{font-weight:var(--fw-bold)}
-.ec-paper .ec-p-date{color:var(--muted);font-size:var(--fs-1)}
-.ec-paper .ec-p-head{margin-top:var(--sp-2);font-size:var(--fs-1);font-weight:var(--fw-bold)}
-.ec-p-qr{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:end;margin-top:var(--sp-3);color:var(--muted);font-size:var(--fs-1)}
 .ec-p-qr>svg.qr{width:min(100%,160px)}
-.ec-new{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:baseline}
-.ec-own>legend{overflow-wrap:anywhere;max-width:100%}   /* (#1697) a heading of one's own, up to 40 characters, wraps on a phone */
-.ec-own-acts{display:inline-flex;flex-wrap:wrap;gap:var(--sp-1)}
-.ec-own-add{margin:0 0 var(--sp-1)}
 .jphotos>.btn.pick{align-self:flex-start;margin:0}
 .jscale>label{display:flex;align-items:center;gap:var(--sp-2)}
 .jgroups li{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;justify-content:space-between;border-bottom:1px solid var(--grid);padding:var(--sp-2) 0}
 .jgroups .s{font-size:var(--fs-2);color:var(--ink2)}
-.share .share-med{display:inline-block}   /* (#523) */
-.share .share-pics{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}
-.share .share-pic{margin:0;max-width:240px;min-width:0}
-.share .share-pic img{display:block;max-width:100%;border-radius:var(--r-md);border:1px solid var(--ring)}
-.share .share-pic figcaption{font-size:var(--fs-2);color:var(--ink2)}
 
 /* ---- install as a phone app (#56): the offline view (js/offline.js) and the Account choice (js/pwa.js) */
 .offline-banner{max-width:1500px;margin:var(--sp-3) auto 0;box-sizing:border-box;border-color:var(--warn);font-size:var(--fs-3);width:calc(100% - 40px)}
@@ -1922,7 +1654,6 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 }
 /* share links (#47): the owner's panel on the Account page (js/share-links.js) and the shared page (share.html) */
 .acct .share-scroll{overflow-x:auto;max-width:100%}
-.acct .share-links-wrap{margin-top:var(--sp-2)}
 .acct .share-links{margin-top:var(--sp-2)}   /* no left border (#492: on a phone the form started at x 44) */
 .acct .share-links tr.ended td{color:var(--muted)}
 /* a cell a line, Revoke last (#501: in two columns the first was 31 px), wherever the list is too narrow for its dates
@@ -1951,41 +1682,18 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .acct .share-links{container:share-links / inline-size}
 @container share-links (width >= 50.625rem){
   .acct .share-form{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-5);align-items:start}
-  .acct .share-side{position:sticky;top:calc(var(--bar-h,0px) + var(--sp-4))}
 }
 .acct .share-form fieldset{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:0;display:grid;gap:2px;min-width:0}
 .acct .share-form fieldset[hidden]{display:none}
 .acct .share-form legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2);padding:0 var(--sp-1)}
 .acct .share-form label.check{align-items:flex-start;padding-bottom:var(--sp-1);font-weight:var(--fw-regular);color:var(--ink)}
 .acct .share-form label.check .muted{display:block}
-.acct .share-labpick{max-height:220px;overflow-y:auto;padding-left:var(--sp-5)}
-.acct .share-sees{border:1px solid var(--warn);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-3)}
 .acct .share-sees p{margin:var(--sp-1) 0}
 .acct .share-sees ul{margin:var(--sp-1) 0;padding-left:var(--sp-5)}
-.acct .share-made{border:1px solid var(--good);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:var(--sp-3) 0}
-.acct .share-made.ended{border-color:var(--axis)}   /* its link revoked or expired (#535) */
-.acct .share-url{flex:1 1 240px;font-family:var(--font-mono);font-size:var(--fs-2)}
 .share-page main.share{max-width:960px}
-/* the clinician's page (#289, share.js): the sections' bar, sticky under the header (--head-h); the head's Print; Lab
-   results' one Latest results table, a row per test under its panel, its history in the row under it; and the page
-   printed: the records in light, without the controls. #491: the bar's chips scroll sideways on a narrow screen (with a
-   thin scrollbar for a mouse); #498: on a wider one they wrap to two rows at most (--chips-w, share.js), scrolling
-   sideways beyond them with a scrollbar shown, and under 700 px tall the bar isn't sticky (#501: on a phone upright,
-   one row, it is). The title in the pages' title style. Printed, a history breaks across pages, each naming its test */
-.share-bar{position:sticky;top:var(--head-h,0px);z-index:10;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--sp-3);padding:var(--sp-2) 0;background:var(--page)}
-.share-chips{display:flex;gap:var(--sp-2);width:max-content}
-@media (pointer:fine){ .share-bar{scrollbar-width:thin} }
-@media (min-width:641px){ .share-bar{scrollbar-width:thin} .share-chips{flex-wrap:wrap;width:var(--chips-w,auto);min-width:100%} }
-@media (min-width:641px) and (max-height:699px),(max-height:500px){ .share-bar{position:static} }   /* two rows, or a phone on its side; a phone's one row sticks (#501) */
 .share .share-hd>h1{font-family:var(--font-headline);font-size:var(--fs-6);font-weight:var(--fw-semibold);letter-spacing:-.02em;line-height:1.1}   /* the settings pages' title's type (.page-hd-sm, #1270) */
-/* the headline under it (#1314, share.js shFind): the lab results in one sentence, in the page header's lead type a
-   step up, and under it what's flagged and the next appointment in --ink2, their names in --ink (.page-lead's) */
-.share .share-find{margin:var(--sp-3) 0 0;font-size:var(--fs-5);font-weight:var(--fw-semibold);line-height:1.3;color:var(--ink);text-wrap:balance}
-.share .share-next{margin:var(--sp-1) 0 0;font-size:var(--fs-4);color:var(--ink2)}
 .share .share-next b{color:var(--ink);font-weight:var(--fw-semibold)}
 .share #shareHead>.hint{margin-top:var(--sp-3)}
-.acct .tbl>thead>tr.share-printed{display:none}
-.share .share-more{margin-top:var(--sp-2)}
 .share-bar .chip{flex:none}
 .share-bar .chip[aria-current]{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 15%,var(--raised))}   /* the section in view, pressed in ink as the app's chips are (#1277) */
 @media (forced-colors:active){ .share-bar .chip[aria-current]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight} }
@@ -1996,77 +1704,40 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
    the app's own top bar is there (#1316, below) */
 @media screen and (min-width:701px){
   .share-page>header{border-bottom:0;background:var(--side);color:var(--side-ink)}
-  .share-page>header :focus-visible{outline-color:var(--side-ink)}
   .share-page>header .brand-drop{fill:color-mix(in srgb,var(--side-mut) 60%,var(--side-ink))}
   .share-page>header .brand-dot{fill:var(--side)}
   .share-page>header .brand-line{stroke:var(--side)}
-  .share-page>header .meta{color:var(--side-mut);border:1px solid var(--side-line);border-radius:var(--r-pill);padding:0 var(--sp-2)}
   .share-page>header .iconbtn{border-color:var(--side-line);background:none;color:var(--side-ink)}
   .share-page>header .iconbtn:not(:disabled):is(:hover,:active){background:var(--side-hov);color:var(--side-ink)}
 }
 @media screen and (max-width:700px){ .share-page>header{border-bottom:1px solid var(--ring);background:var(--page)} }
-.share .share-hd,.share .share-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2)}
 .share :is(.share-hd,.share-tools)>*{margin:0}
-.share .share-count{color:var(--ink2);font-weight:var(--fw-medium)}
-.acct .share-latest>tbody>tr>th{border-top:1px solid var(--grid);color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-medium)}
 .acct .share-latest>tbody>tr.share-panel>th{color:var(--ink2);font-weight:var(--fw-semibold);padding-top:var(--sp-4)}
 .share-latest .share-open .icon{margin-right:var(--sp-1);transition:transform var(--dur-1)}
 .share-latest .share-open[aria-expanded="true"] .icon{transform:rotate(180deg)}
-/* a test's row as a lab's ledger row (#1314, share.js shLatest with lab-ledger.js): its name with its report's range
-   under it, its latest with its unit, flag and date, its place in that range, its sparkline and how many. The value
-   in red only where it's flagged, its flag said in words beside it */
-.share-latest .share-range{display:block;margin-left:calc(var(--sp-4) + var(--sp-1));color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
-.share-latest .share-v{font-size:var(--fs-4);font-weight:var(--fw-semibold);white-space:nowrap}
+/* (these rules' comment is in share.css, with the first of them) */
 .share-latest .share-v>small{color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
 .share-latest .orig{display:block;color:var(--muted);font-size:var(--fs-1)}
-.share-latest tr.out>td>.share-v,.share .share-flag{font-weight:var(--fw-semibold);color:var(--crit)}
-.share-latest .share-when{display:block;color:var(--muted);font-size:var(--fs-2)}
-.share-latest td.share-pos{width:18%;min-width:88px}
 .share-latest :is(td.share-n,thead th:last-child){text-align:right}
-.share-latest td.share-n{color:var(--ink2)}
-.share-latest .share-n-w{display:none}
 .acct .share-latest>tbody>.share-hist>td{border-top:0;padding:0 0 var(--sp-3) var(--sp-5)}
 /* a history's head and cells wrap, its dates (share.js keepDates), ranges and flags kept whole (#514: at 320 px its Flag
    was out of sight; #518: "▲ High" broke after its ▲, so its flag is at the heads' size and its columns closer, to fit;
    #523: the flag is beside its result, share.js, as "◆ Abnormal" in a column of its own didn't) */
 .acct .share-latest .tbl.measures :is(th,td){white-space:normal;overflow-wrap:normal;padding-right:var(--sp-1)}
-.acct .share-latest .tbl.measures :is(th,td):last-child{padding-right:0}
-.acct .share-latest .tbl.measures td:nth-child(3),.share-flag{white-space:nowrap}
-.share-hist .share-flag{font-size:var(--fs-2)}
-.share-spark{display:block;width:120px;height:30px}   /* the Overview's ledger's (#1314: at 80 px a year's dense weeks bunched, #626) */
-.share-chart{margin:0 0 var(--sp-2)}
 /* on a phone (#1314) each test as the Overview's ledger row is: its name and range over its place in that range, its
    latest beside them, how many under it, the sparkline the row's width. The columns' names not drawn (the row says
    them) but kept for a screen reader, as the table's headings, so no cell draws its column's name either (#320) */
 @media (max-width:640px){
   .acct .share-latest>thead{display:table-header-group;position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .acct .share-latest>tbody>tr:not(.share-panel,.share-hist){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lbl val" "pos n" "spark spark";gap:var(--sp-1) var(--sp-3);align-items:center}
-  .acct .share-latest>tbody>tr>th{grid-area:lbl;border:0;padding:0}
   .acct .share-latest>tbody>tr.share-panel>th,.acct .share-latest>tbody>.share-hist>td{grid-column:1/-1;border:0;padding:0}
-  .acct .share-latest>tbody>tr>td[data-label]::before{content:none}
   .acct .share-latest td.share-last{grid-area:val;text-align:right}
   .acct .share-latest td.share-pos{grid-area:pos;width:auto;min-width:0}
   .acct .share-latest td.share-n{grid-area:n;font-size:var(--fs-2);color:var(--muted)}
   .acct .share-latest td.share-tr{grid-area:spark}
-  .share-latest .share-spark{width:100%}
-  .share-latest .share-n-w{display:inline}
 }
-/* Visits and Upcoming appointments as compact rows where their table would be a cell a line (#1314: Visits was 4,460
-   px tall at 390 px): the Overview's date badge (its day over its month and year, and the time) on the left, the title
-   and its details beside it. The badge is drawn for the eye; the date's words (share.js shDated) are said instead, and
-   are what's shown wider and printed. The columns' names kept for a screen reader, not drawn on the cells (#320) */
-.share-date>.share-badge{display:none}
 @container (width < 25rem){
-  .acct .share-cq .tbl.share-dated>thead{display:table-header-group;position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* (as Latest results', above) */
-  .acct .share-cq .tbl.share-dated tr{grid-template-columns:60px minmax(0,1fr);column-gap:var(--sp-3);row-gap:0;align-items:start;padding:var(--sp-1) 0}
-  .acct .share-cq .tbl.share-dated td[data-label]::before{content:none}
-  .acct .share-cq .tbl.share-dated td:first-child{grid-row:1 / span 3}
-  .acct .share-cq .tbl.share-dated td:not(:first-child){grid-column:2;color:var(--ink2);font-size:var(--fs-2)}
-  .acct .share-cq .tbl.share-dated td:nth-child(2){color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-medium)}
-  .share-dated .share-date>.share-badge{display:grid;justify-items:center;line-height:1.1;padding:2px;border-radius:var(--r-md);background:var(--hover);text-align:center}
   .share-dated .share-badge>b{font-size:var(--fs-4);font-weight:var(--fw-bold);color:var(--ink)}
   .share-dated .share-badge>small{font-size:var(--fs-1);color:var(--muted);font-weight:var(--fw-medium)}
-  .share-dated .share-date>.share-said{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* said, not shown (.vh's) */
 }
 /* printed (#1276): a records tab or a signed-in page without the app's controls: no top bar, sidebar, rail or phone
    tabs (header.topbar, Manage's links in it), no skip link, toasts or group bar, and Settings' own sidebar gone too;
@@ -2082,7 +1753,6 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
   :is(header.topbar,.skip-link,.sg-toasts,.sg-bar,#drawer),main.sets.with-nav>.set-nav{display:none!important}
   body:has(>header.topbar) main{max-width:none;margin:0;padding-inline:0}
   body:has(>header.topbar) main.sets.with-nav{display:block}
-  body.share-page{background:none}
   .share-page>header{position:static;padding:0 0 var(--sp-2)}
   .share-page>header .iconbtn,.share-bar,.share :is(.share-hd,.share-tools)>.btn,.share-count>span,.share-latest .share-open .icon,.share-page>.skip-link{display:none}
   .share-page main.share{max-width:none;padding:0}
@@ -2090,33 +1760,12 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
   .share :is(h2,h2+.hint,.share-tools:not(.share-more)),.share .tbl>thead{break-after:avoid}   /* #498: a head kept with the first row */
   .share .tbl>thead+tbody>tr:first-child{break-before:avoid}
   .share tr{break-inside:avoid}   /* a short history too, in its row (share.js SH_ROWS, #514) */
-  .share-chart{float:right;width:42%;margin:0 0 var(--sp-2) var(--sp-4)}.share-chart+.share-scroll>.tbl{width:calc(58% - var(--sp-4))}.share-histp{display:flow-root}   /* a history's chart beside its table's first rows (#302) */
   .share tbody>tr:is(:first-child:not(:last-child),:nth-last-child(2)),.share-latest tr:has(+.share-hist:not([hidden])){break-after:avoid}   /* no row alone (#491) */
-  .acct .tbl>thead>tr.share-printed{display:table-row}
   .share-printed>th{white-space:normal;color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-semibold)}
   .share .share-scroll{overflow:visible}
   .share .tbl.tbl:not(.share-latest){table-layout:auto}   /* (#1461: with text at 200% on a Letter page the tables ran to 1470 px) cells wrap where the table's words don't fit the page; its width as it was, a history's beside its chart 58% */
   .share .tbl.tbl:not(.share-latest) :is(th,td){white-space:normal;overflow-wrap:anywhere}
-  /* #509: Latest results' open histories printed between tables of its rows, each a block (share.js, as printing starts): a
-     table's head repeats on each page it spans, so over a history alone too (#505), and Chrome breaks a table's row only
-     when it's longer than a page, so a history went whole to the next, a page left three-quarters empty (#501). The
-     tables' columns as one (fixed widths) */
-  .share-latest{table-layout:fixed}
-  .share-latest>thead th{width:18%}
-  .share-latest>thead th:first-child{width:36%}
-  .share-latest>thead th:last-child{width:10%}   /* (#1314: test, latest, its place in its range, trend, how many) */
-  .share-histp{padding:0 0 var(--sp-3) var(--sp-5)}
-  .share-latest>tbody:empty{display:none}
-  /* #1314: the headline and the sparklines a step smaller, so a year's Latest results still starts on page 1 with its
-     first test and history (#501); and no room under the page's last line, which with the last page full made a blank one */
-  .share .share-find{font-size:var(--fs-4);margin-top:var(--sp-2)}.share .share-next{font-size:var(--fs-3)}
-  .share-latest .share-spark{height:20px}
-  main.share .share-notice{margin-bottom:0}
-  .share-scroll:has(+.share-split),.share-split>table:not(:last-child),.share-histp>.hint{break-after:avoid}   /* a test's row kept with its history, its other name too (#514) */
 }
-.share .share-entry{border-top:1px solid var(--grid);padding:var(--sp-2) 0}
-.share .share-note{white-space:pre-wrap;margin:var(--sp-1) 0 0;color:var(--ink2)}
-.share .share-notice{font-size:var(--fs-2);color:var(--muted);margin:var(--sp-2) 0 var(--sp-5)}
 @media (max-width:600px){main.acct.share{padding:var(--sp-3) var(--sp-4)}.acct .share-form .row label{flex:1 1 140px}}
 /* the medication timeline (#50, meds.js): spans, dose changes, stops and pharmacy fills */
 svg text.medname{fill:var(--ink2);font-size:var(--fs-1)}
@@ -2280,10 +1929,8 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .sb-win{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--accent);stroke-width:1.5}
 .sb-grip{fill:var(--raised);stroke:var(--accent);stroke-width:1.5}
 @media (forced-colors:active){ .sb-bar{fill:CanvasText} .sb-win{fill:none} .sb-grip{fill:Canvas} }
-/* the Admin page (#167, admin.html): Settings' sidebar (main.sets), with Account's and Connected sources' cards */
-.adm .adm-dir{margin:var(--sp-1) 0 var(--sp-2);padding-left:var(--sp-4);font-size:var(--fs-3)}
+/* (these rules' comment is in settings.css, with the first of them) */
 .adm .adm-dir li{margin:3px 0;overflow-wrap:anywhere}
-.adm .adm-gate{font-size:var(--fs-3);margin:var(--sp-2) 0 0}
 /* the Sources page (#166, sources.html): Settings' sidebar (main.sets) with the import, connect and provider cards */
 .src .src-more{margin:var(--sp-3) 0 0;font-size:var(--fs-3)}
 /* its Overview (#283): a ledger row per way in (#1306: the Overview's .ov-row), its name the link to its section (the
@@ -2292,7 +1939,6 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
    1), a group of its own: its lead and status line, then a card per section, a row each (.src-wait-row), its buttons
    beside its words, under them where there's no room, and always on a phone (a lone Open fitted beside its words) */
 .src #waiting>.hint{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-3)}
-.src #lookMsg:empty{display:none}
 .src :is(.src-wait,.src-ways,.src-in-list,.src-latest){list-style:none;margin:0;padding:0}
 .src .src-wait-row{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);align-items:center;padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
 .src .src-wait-row:first-child{border:0;padding-top:0}
@@ -2302,7 +1948,6 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-wait-t p,.src .src-wait-none{margin:2px 0 0;font-size:var(--fs-3);color:var(--ink2)}
 .src .src-wait-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 @media (max-width:640px){.src .src-wait-acts{flex-basis:100%}}
-.src .src-wait-more{padding-top:var(--sp-2);border-top:1px solid var(--grid)}
 /* (needs-a-look 4, #1648) a unit row's choices under its words, one a line, each radio beside its words; Another test's
    list beside its words, under them where there's no room; 44 px to tap on a phone */
 .src .src-unit-pick{border:0;margin:var(--sp-2) 0 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
@@ -2311,88 +1956,27 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-unit-other{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
 .src .src-unit-other select{max-width:100%}
 @media (max-width:640px),(pointer:coarse){ .src .src-unit-pick label.check{min-height:44px;align-items:center} }
-/* Your answers (needs-a-look 2, #1671): a card closed until opened, its summary in the cards' h2 style */
-.src #lookSaid>summary{width:fit-content;min-height:24px;cursor:pointer;border-radius:var(--r-sm);font-family:var(--font-display);
-  font-size:var(--fs-4);font-weight:var(--fw-semibold)}
-.src #lookSaid>summary>h2{display:inline;margin:0}   /* its heading, in the cards' h2 style, beside the marker (.med-past's) */
-.src #lookSaid[open]>summary{margin-bottom:var(--sp-2)}
-@media (max-width:640px),(pointer:coarse){ .src #lookSaid>summary{padding-block:var(--sp-3)} }   /* (44 px to tap) */
-.src #srcReview>.job{margin:var(--sp-3) 0 0;padding:var(--sp-3) 0 0;border:0;border-top:1px solid var(--grid);border-radius:0}   /* not a card in a card */
-.src .src-cols{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
-.src .src-cols-main{min-width:0}
-@media (min-width:1100px){   /* (#1306) two columns: what's waiting and the ways in, then the latest imports, while
-                                they're shown (none yet, or a load that failed: the ways in take the whole width) */
-  .src .src-cols:has(>#srcLatest:not([hidden])){grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:var(--sp-4)}
-  .src .src-cols-main{grid-column:1}
+@media (min-width:1100px){     /* (these rules' comment is in sources.css, with the first of them) */
   .src #srcLatest{grid-column:2;grid-row:1}
-  .src .src-cols-main>.card:last-child{margin-bottom:0}
 }
-/* a way in: name | state | how many | when, its columns the list's (subgrid), so they line up row to row; under them
-   what it's for, or its connections. Where its card is narrow, the name and when on one line, the state and how many
-   under them; on a phone one line each, its icon, name and state, the rest in its section */
-.src #srcList{container-type:inline-size}
-.src .src-ways{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:var(--sp-4)}
-.src .src-empty+.src-ways{margin-top:var(--sp-4)}
-.src .src-in{position:relative;grid-column:1 / -1;display:grid;grid-template-columns:subgrid;grid-template-areas:"n st v r" "s s s s";
-  row-gap:2px;align-items:baseline;padding:var(--sp-3) var(--sp-2);overflow-wrap:anywhere;--in:calc(1em + var(--sp-2))}   /* --in: past the icon */
-.src .src-in:last-child{border-bottom:0}
-.src .src-in:not(:has(a)){cursor:default}
-.src .src-in:not(:has(a)):hover{background:none}
-.src .src-in-n{grid-area:n;display:flex;gap:var(--sp-2);align-items:baseline;min-width:0}
 .src .src-in-n>.icon{color:var(--accent);align-self:center}
 .src .src-in-n a{color:var(--ink);text-decoration:none}
 .src .src-in-n a::after{content:"";position:absolute;inset:0;border-radius:inherit}   /* the whole row */
-.src .src-in-n a:focus-visible{outline:0}
-.src .src-in:has(.src-in-n a:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
-.src .src-in-st{grid-area:st;min-width:0;font-size:var(--fs-3);color:var(--ink)}
-.src [data-state]>.src-in-st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--sp-2);border-radius:var(--r-pill);vertical-align:1px}
-.src [data-state=ok]>.src-in-st::before{background:var(--good)}
-.src [data-state=bad]>.src-in-st::before{background:var(--crit)}
-.src [data-state=off]>.src-in-st{color:var(--ink2)}
-.src [data-state=off]>.src-in-st::before{display:none}   /* not set up: words only, no dot */
 .src .src-in-v{grid-area:v;font-size:var(--fs-3);font-weight:var(--fw-regular);color:var(--ink2);text-align:right;white-space:nowrap}
 .src .src-in>.src-in-r{grid-area:r;margin-right:0;text-align:right;white-space:nowrap}   /* (not .ov-row .r's room: the row's edge) */
-.src .src-in-s{grid-area:s;margin-left:var(--in)}
 .src .src-in-list li{display:flex;gap:var(--sp-1);align-items:baseline}
-@container (width < 30rem){
-  .src .src-ways{grid-template-columns:minmax(0,1fr) auto}
-  .src .src-in{grid-template-areas:"n r" "st v" "s s"}
-  .src .src-in-st{margin-left:var(--in)}
-}
-@media (max-width:759px){
-  .src .src-ways{grid-template-columns:auto minmax(0,1fr)}   /* the names whole, the states wrapped where they must */
-  .src .src-in{grid-template-areas:"n st";padding-block:var(--sp-2);min-height:44px;align-items:center}
-  .src .src-in :is(.src-in-v,.src-in-r,.src-in-s){display:none}
-  .src .src-in-st{margin-left:0;text-align:right;font-size:var(--fs-2)}
-}
-/* the latest imports: the Overview's Up next rows, a link each to the import in its history */
-.src .src-imp{position:relative}
 .src .src-imp .n a{color:var(--ink);text-decoration:none}
-.src .src-imp .n a::after{content:"";position:absolute;inset:0;border-radius:inherit}
-.src .src-imp .n a:focus-visible{outline:0}
-.src .src-imp:has(.n a:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
 .src .src-imp>.n{overflow-wrap:anywhere}
-.src .src-latest-foot{padding-top:var(--sp-3);font-size:var(--fs-3)}
-.src .src-empty{text-align:center}
-.src .src-empty.empty-state p{margin-inline:auto}   /* (over .empty-state's own, #490) */
-.src .src-pic{display:flex;justify-content:center;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3);color:var(--muted)}
 .src .src-pic>span{display:flex;padding:var(--sp-2);border-radius:var(--r-pill);background:var(--hover);color:var(--accent)}
-.src .src-pic>.src-pic-to{padding:var(--sp-3);background:var(--accent);color:var(--on-accent)}
 .src .src-pic-to .icon{width:28px;height:28px}
-.src .src-back{display:none;align-items:center;gap:var(--sp-1);margin-bottom:var(--sp-2);font-size:var(--fs-3)}
 .src .src-back>.icon{transform:rotate(90deg)}
 @media (max-width:832px){   /* (as Settings' sidebar, above: beside the rail, #1272) */
   main.src.with-nav>.set-nav{display:none}
-  main.src:not([data-group=overview]) .src-back{display:inline-flex}
 }
-.src .dir-find{margin-top:var(--sp-4)}
-.src .dir-detail{border-top:1px solid var(--grid);margin-top:var(--sp-3);padding-top:var(--sp-3)}
 .src .dir-hd h3{font-size:var(--fs-4);margin:0;overflow-wrap:anywhere}
 .src #detail h4.sub{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-3)}
-.src #detail .dir-copy{margin-bottom:var(--sp-3)}
 /* the Sharing page (#168, sharing.html): Settings' sidebar (main.sets) with Account's cards; Profile set apart in it */
 .shr .shr-members td:first-child{overflow-wrap:anywhere}
-.shr:not(.with-nav)>.card:not(#noProfiles,#insecure,#profileMissing){display:none}   /* (#1166) till its sidebar starts, once the profile's settings are drawn: not every card at once */
 /* (app test a3) the address's profile isn't one you can open (nav.js missing): its heading, focused as it's said */
 #profileMissing h1{font-size:var(--fs-5);margin:0 0 var(--sp-2)}
 #profileMissing h1:focus{outline:none}
@@ -2400,10 +1984,7 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .user-new label.check{padding:0}
 /* ---- About this person (#194): Settings → About this person (about.js, #267), and its section on a share link's page */
 .about .about-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-top:var(--sp-2)}
-.about .about-typed{border:0;padding:0;margin:0;min-width:0}
 .about legend{font-size:var(--fs-3);color:var(--ink2);font-weight:var(--fw-medium);padding:0;margin-bottom:var(--sp-1)}
-.about .about-add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-1)}
-.about .about-ftin{display:flex;gap:var(--sp-2)}
 .about .about-num input{width:10em;max-width:100%}
 .about .about-ftin input{width:5.5em}
 .about .about-recorded td:nth-child(3){color:var(--ink2);overflow-wrap:anywhere}
@@ -2541,32 +2122,13 @@ path.pt.abn{stroke-width:1.5}
 .chart .hd .rdiff b{font-weight:var(--fw-semibold);color:var(--ink)}
 
 
-/* ---- backups on the Admin page (#200, admin-backups.js): the key reminder set apart, the backups' state in words
-   with ✓ or ⚠ (not colour alone), the progress of a backup or a check, the backups and what a check counted */
-.bk .bk-key{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--warn);border-radius:0 var(--r-md) var(--r-md) 0;font-size:var(--fs-3);
-  background:var(--warn-fill)}
 .bk code{overflow-wrap:anywhere}
-.bk .bk-state{margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-3);font-weight:var(--fw-semibold)}
-.bk .bk-state.good{color:var(--good-text)}
-.bk .bk-state.bad{border-left:3px solid var(--crit);padding-left:var(--sp-3)}
 .bk .kv{--kv:110px}
-:is(.bk,.dir) .bk-progress{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0;font-size:var(--fs-3);color:var(--ink2);max-width:480px}
-:is(.bk,.dir) .bk-progress progress{width:100%;height:8px}
-.bk .bk-sched{display:grid;gap:var(--sp-2);margin:var(--sp-1) 0 0}
 .bk .bk-sched .hint{margin:0;max-width:70ch}
 .acct .bk label.bk-keep{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
 .bk .bk-keep input{width:5.5em}
-.bk .bk-name{font-size:var(--fs-1);overflow-wrap:anywhere}
-.bk .bk-result{margin-top:var(--sp-2)}
-.bk .bk-result .bk-state{font-weight:var(--fw-regular);max-width:75ch}
-.bk .bk-result .bk-watch{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-3);max-width:75ch}   /* the phone and watch data (#227) */
-.bk .bk-counts{max-width:480px}
-.bk .bk-counts caption{text-align:left;font-size:var(--fs-2);color:var(--muted);padding-bottom:var(--sp-1)}
-.bk .bk-replaced caption{text-align:left;font-size:var(--fs-2);color:var(--muted);padding-bottom:var(--sp-1)}   /* what restores replaced (#595) */
-.bk .bk-counts td{font-variant-numeric:tabular-nums}
 .acct .tag.bk-late{color:var(--ink);background:color-mix(in srgb,var(--warn) 30%,transparent)}
 .menu-item .badge.bk-late{color:var(--ink);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 20%,transparent)}
-main[data-group=backups] #backupNotice{display:none}   /* the Backups group says it itself */
 /* ---- Off-site copies (#156, admin-offsite.js): the card under Backups */
 .ofs .ofs-warn{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--warn);border-radius:0 var(--r-md) var(--r-md) 0;max-width:75ch}
 .ofs .ofs-warn p{margin:var(--sp-1) 0;font-size:var(--fs-3)}
@@ -2734,10 +2296,6 @@ th>.cell-btn{font-weight:inherit;white-space:nowrap}
 
 /* (these rules' comment is in records.css, with the first of them) */
 .cymark:hover,.cymark:focus-visible,.cymark.sel{stroke:var(--mark-sel);stroke-width:2;outline:none}
-.cy-list{margin:var(--sp-1) 0 var(--sp-3);padding-left:var(--sp-5);font-size:var(--fs-3);color:var(--ink2)}
-.cy-list li{margin:3px 0}
-.cy-reach{margin-top:var(--sp-3)}
-#exportCycleWrap{margin:var(--sp-1) 0 var(--sp-2)}
 @media (forced-colors:active){ .cymark:is(:hover,:focus-visible,.sel){stroke:CanvasText} }
 
 /* (these rules' comment is in records.css, with the first of them) */
@@ -2762,9 +2320,6 @@ svg text.growth-pct{font-size:var(--fs-1)}
 }
 .acct .tbl.measures th,.acct .tbl.measures td{white-space:nowrap}
 
-
-/* ---- readings typed in at home and height (#224, import-records.js): what each form is for, under its name */
-.imp .man-item .rec-hint{margin:0 1.6em var(--sp-2) 0;font-size:var(--fs-2)}
 
 .legend .tgt-key,.tgt-key{display:inline-block;width:14px;height:8px;border-radius:0;background:color-mix(in srgb,var(--ink2) 14%,transparent);
   border-top:1.5px dashed var(--ink2);border-bottom:1.5px dashed var(--ink2)}
@@ -3239,27 +2794,14 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 /* the Profile page's Document rules (documents 4, #1402; doc-rules.js): each rule headed by what it looks for, what it
    does in a sentence under it, and "Off: …" in the muted colour when it's off; long words break rather than widen it */
 #docrules h3.sub{overflow-wrap:anywhere}
-#docrules .dr-does{margin:0;overflow-wrap:anywhere}
-#docrules .dr-off{margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-3)}
-/* its form (New rule, Edit in the rule's place): its fields two or three a row where there's room, one a row on a phone,
-   each named above it; the tags a checkbox each by its chip; On a checkbox; a phone's checkboxes 44 px tall with their
-   label, as a finger needs */
-#docrules .dr-form{display:grid;gap:var(--sp-3);padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
+/* (these rules' comment is in sharing.css, with the first of them) */
 #docrules .dr-form>h3{margin:0}
-#docrules .dr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--sp-3)}
-#docrules .dr-f{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
 #docrules .dr-f>label,#docrules .dr-tags>legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2)}
-#docrules .dr-f>:is(input,select){width:100%;min-width:0}
 #docrules .dr-f>.hint{margin:0}
-#docrules .dr-tags{margin:0;padding:0;border:0;min-width:0}
-#docrules .dr-tags>legend{padding:0;margin-bottom:var(--sp-1)}
 #docrules .dr-tags>.hint{margin:0}
 #docrules .tag-picks{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3)}
 #docrules label.check{display:flex;align-items:center;gap:var(--sp-2);min-height:24px;color:var(--ink);overflow-wrap:anywhere}
 #docrules label.check>input{flex:none;margin:0}
-#docrules .dr-form>.row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:0}
-#docrules .dr-form>.row>.btn{margin:0}
-#docrules .dr-form[aria-busy=true]{cursor:progress}
 @media (max-width:640px),(pointer:coarse){ #docrules label.check{min-height:44px} }
 .doc-add-dlg.sg-dlg-center{width:min(36rem,calc(100vw - 32px))}
 .doc-add-body{display:grid;gap:var(--sp-3);padding-top:var(--sp-2)}

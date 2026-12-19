@@ -1,0 +1,112 @@
+/* Sanguity · a share link's page's (share.html) own styles (#1321): the rules of app.css's pages layer only that page can
+   match, moved here word for word, in app.css's order, each in its @media or @container as there. It alone
+   links this sheet, right after app.css; tests/test_css_tokens.py keeps it so (PAGE_SHEETS). */
+@layer reset, tokens, base, components, pages, utilities;
+
+@layer pages {
+.share .share-med{display:inline-block}   /* (#523) */
+.share .share-pics{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}
+.share .share-pic{margin:0;max-width:240px;min-width:0}
+.share .share-pic img{display:block;max-width:100%;border-radius:var(--r-md);border:1px solid var(--ring)}
+.share .share-pic figcaption{font-size:var(--fs-2);color:var(--ink2)}
+/* the clinician's page (#289, share.js): the sections' bar, sticky under the header (--head-h); the head's Print; Lab
+   results' one Latest results table, a row per test under its panel, its history in the row under it; and the page
+   printed: the records in light, without the controls. #491: the bar's chips scroll sideways on a narrow screen (with a
+   thin scrollbar for a mouse); #498: on a wider one they wrap to two rows at most (--chips-w, share.js), scrolling
+   sideways beyond them with a scrollbar shown, and under 700 px tall the bar isn't sticky (#501: on a phone upright,
+   one row, it is). The title in the pages' title style. Printed, a history breaks across pages, each naming its test */
+.share-bar{position:sticky;top:var(--head-h,0px);z-index:10;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--sp-3);padding:var(--sp-2) 0;background:var(--page)}
+.share-chips{display:flex;gap:var(--sp-2);width:max-content}
+@media (pointer:fine){ .share-bar{scrollbar-width:thin} }
+@media (min-width:641px){ .share-bar{scrollbar-width:thin} .share-chips{flex-wrap:wrap;width:var(--chips-w,auto);min-width:100%} }
+@media (min-width:641px) and (max-height:699px),(max-height:500px){ .share-bar{position:static} }   /* two rows, or a phone on its side; a phone's one row sticks (#501) */
+/* the headline under it (#1314, share.js shFind): the lab results in one sentence, in the page header's lead type a
+   step up, and under it what's flagged and the next appointment in --ink2, their names in --ink (.page-lead's) */
+.share .share-find{margin:var(--sp-3) 0 0;font-size:var(--fs-5);font-weight:var(--fw-semibold);line-height:1.3;color:var(--ink);text-wrap:balance}
+.share .share-next{margin:var(--sp-1) 0 0;font-size:var(--fs-4);color:var(--ink2)}
+.acct .tbl>thead>tr.share-printed{display:none}
+.share .share-more{margin-top:var(--sp-2)}
+/* the share link's header in the sidebar's wine (#1277): no sidebar without a session, but its identity. The brand in
+   --side-ink, "Shared read-only" as the profile's role is drawn, and the theme button as the bar's icon buttons are,
+   its focus ring in the wine's ink. On screen only: printed, the header keeps the page's colours (a printer drops the
+   wine and would leave light words on white paper). On a phone it is on the page's ground with a hairline under it, as
+   the app's own top bar is there (#1316, below) */
+@media screen and (min-width:701px){
+  .share-page>header :focus-visible{outline-color:var(--side-ink)}
+  .share-page>header .meta{color:var(--side-mut);border:1px solid var(--side-line);border-radius:var(--r-pill);padding:0 var(--sp-2)}
+}
+.share .share-hd,.share .share-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+.share .share-count{color:var(--ink2);font-weight:var(--fw-medium)}
+.acct .share-latest>tbody>tr>th{border-top:1px solid var(--grid);color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-medium)}
+/* a test's row as a lab's ledger row (#1314, share.js shLatest with lab-ledger.js): its name with its report's range
+   under it, its latest with its unit, flag and date, its place in that range, its sparkline and how many. The value
+   in red only where it's flagged, its flag said in words beside it */
+.share-latest .share-range{display:block;margin-left:calc(var(--sp-4) + var(--sp-1));color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
+.share-latest .share-v{font-size:var(--fs-4);font-weight:var(--fw-semibold);white-space:nowrap}
+.share-latest tr.out>td>.share-v,.share .share-flag{font-weight:var(--fw-semibold);color:var(--crit)}
+.share-latest .share-when{display:block;color:var(--muted);font-size:var(--fs-2)}
+.share-latest td.share-pos{width:18%;min-width:88px}
+.share-latest td.share-n{color:var(--ink2)}
+.share-latest .share-n-w{display:none}
+.acct .share-latest .tbl.measures :is(th,td):last-child{padding-right:0}
+.acct .share-latest .tbl.measures td:nth-child(3),.share-flag{white-space:nowrap}
+.share-hist .share-flag{font-size:var(--fs-2)}
+.share-spark{display:block;width:120px;height:30px}   /* the Overview's ledger's (#1314: at 80 px a year's dense weeks bunched, #626) */
+.share-chart{margin:0 0 var(--sp-2)}
+/* on a phone (#1314) each test as the Overview's ledger row is: its name and range over its place in that range, its
+   latest beside them, how many under it, the sparkline the row's width. The columns' names not drawn (the row says
+   them) but kept for a screen reader, as the table's headings, so no cell draws its column's name either (#320) */
+@media (max-width:640px){
+  .acct .share-latest>tbody>tr:not(.share-panel,.share-hist){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lbl val" "pos n" "spark spark";gap:var(--sp-1) var(--sp-3);align-items:center}
+  .acct .share-latest>tbody>tr>th{grid-area:lbl;border:0;padding:0}
+  .acct .share-latest>tbody>tr>td[data-label]::before{content:none}
+  .share-latest .share-spark{width:100%}
+  .share-latest .share-n-w{display:inline}
+}
+/* Visits and Upcoming appointments as compact rows where their table would be a cell a line (#1314: Visits was 4,460
+   px tall at 390 px): the Overview's date badge (its day over its month and year, and the time) on the left, the title
+   and its details beside it. The badge is drawn for the eye; the date's words (share.js shDated) are said instead, and
+   are what's shown wider and printed. The columns' names kept for a screen reader, not drawn on the cells (#320) */
+.share-date>.share-badge{display:none}
+@container (width < 25rem){
+  .acct .share-cq .tbl.share-dated>thead{display:table-header-group;position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* (as Latest results', above) */
+  .acct .share-cq .tbl.share-dated tr{grid-template-columns:60px minmax(0,1fr);column-gap:var(--sp-3);row-gap:0;align-items:start;padding:var(--sp-1) 0}
+  .acct .share-cq .tbl.share-dated td[data-label]::before{content:none}
+  .acct .share-cq .tbl.share-dated td:first-child{grid-row:1 / span 3}
+  .acct .share-cq .tbl.share-dated td:not(:first-child){grid-column:2;color:var(--ink2);font-size:var(--fs-2)}
+  .acct .share-cq .tbl.share-dated td:nth-child(2){color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-medium)}
+  .share-dated .share-date>.share-badge{display:grid;justify-items:center;line-height:1.1;padding:2px;border-radius:var(--r-md);background:var(--hover);text-align:center}
+  .share-dated .share-date>.share-said{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* said, not shown (.vh's) */
+}
+/* printed (#1276): a records tab or a signed-in page without the app's controls: no top bar, sidebar, rail or phone
+   tabs (header.topbar, Manage's links in it), no skip link, toasts or group bar, and Settings' own sidebar gone too;
+   an open record's drawer isn't printed either, docked or not (a fixed panel over the page's right side), nor the
+   room a docked one keeps. The room they took given back (the body's padding, --bar-h, --tabbar, --tabbar-room and
+   --sg-foot 0), the page white and light, its content the page's whole width from the left margin. !important where
+   the screen's rule wins otherwise: --bar-h is set on the element by nav.js and --sg-foot by util.js (sgFoot), and
+   the sidebar's and rail's rules come later. A share link's page, below */
+@media print{
+  body.share-page{background:none}
+  .share-chart{float:right;width:42%;margin:0 0 var(--sp-2) var(--sp-4)}.share-chart+.share-scroll>.tbl{width:calc(58% - var(--sp-4))}.share-histp{display:flow-root}   /* a history's chart beside its table's first rows (#302) */
+  .acct .tbl>thead>tr.share-printed{display:table-row}
+  /* #509: Latest results' open histories printed between tables of its rows, each a block (share.js, as printing starts): a
+     table's head repeats on each page it spans, so over a history alone too (#505), and Chrome breaks a table's row only
+     when it's longer than a page, so a history went whole to the next, a page left three-quarters empty (#501). The
+     tables' columns as one (fixed widths) */
+  .share-latest{table-layout:fixed}
+  .share-latest>thead th{width:18%}
+  .share-latest>thead th:first-child{width:36%}
+  .share-latest>thead th:last-child{width:10%}   /* (#1314: test, latest, its place in its range, trend, how many) */
+  .share-histp{padding:0 0 var(--sp-3) var(--sp-5)}
+  .share-latest>tbody:empty{display:none}
+  /* #1314: the headline and the sparklines a step smaller, so a year's Latest results still starts on page 1 with its
+     first test and history (#501); and no room under the page's last line, which with the last page full made a blank one */
+  .share .share-find{font-size:var(--fs-4);margin-top:var(--sp-2)}.share .share-next{font-size:var(--fs-3)}
+  .share-latest .share-spark{height:20px}
+  main.share .share-notice{margin-bottom:0}
+  .share-scroll:has(+.share-split),.share-split>table:not(:last-child),.share-histp>.hint{break-after:avoid}   /* a test's row kept with its history, its other name too (#514) */
+}
+.share .share-entry{border-top:1px solid var(--grid);padding:var(--sp-2) 0}
+.share .share-note{white-space:pre-wrap;margin:var(--sp-1) 0 0;color:var(--ink2)}
+.share .share-notice{font-size:var(--fs-2);color:var(--muted);margin:var(--sp-2) 0 var(--sp-5)}
+}

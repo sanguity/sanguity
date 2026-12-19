@@ -7411,44 +7411,52 @@ def lazy_ways_in_check(browser, base, cookies, check):
 # (#1321, cold-load 2b) a page's computed styles with sheets added after its own (add: their hrefs, in order): every
 # element's (and its ::before's and ::after's, where they have content) signature read, the sheets added, read again,
 # then each sheet of add switched off to read the properties of those that differ (the first 400; one whose
-# properties then read the same, as a row a content-visibility skips may, isn't one: at most 20 kept); animations
-# ended (an endless one held at its start) before each read. {n: elements read, diffs: ["path: prop: was → now"]}
+# properties then read the same isn't one: at most 20 kept); animations ended (an endless one held at its start)
+# before each read, and every element laid out meanwhile (content-visibility: visible: a row the Timeline's list
+# skips has no layout to resolve its grid rows by, and gets one at any time). An element whose classes the page
+# changed between the reads (the page held still while it redraws, store.js keepFocus's .scroll-held) isn't compared. {n: elements read, diffs: ["path: prop: was → now"]}
 STYLES1321_JS = r"""async (add) => {
   const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const still = async () => {
     await frames();
     for (const a of document.getAnimations()) { if (a.effect?.getTiming().iterations === Infinity) { a.pause(); a.currentTime = 0; } else a.finish(); }
     await frames();
+    for (let i = 0; i < 60 && document.querySelector('.scroll-held'); i++) await frames();   // (a redraw's held scroll let go)
   };
   const PSEUDO = ['::before', '::after'];
   const all = () => [...document.querySelectorAll('*')];
   const sig = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { const v = s[i] + ':' + s.getPropertyValue(s[i]) + ';';
     for (let j = 0; j < v.length; j++) { h ^= v.charCodeAt(j); h = Math.imul(h, 16777619); } } return h >>> 0; };
-  const one = e => [sig(getComputedStyle(e)), ...PSEUDO.map(p => { const s = getComputedStyle(e, p); return /^(none|normal)$/.test(s.content) ? 0 : sig(s); })];
+  const one = e => [e.getAttribute('class'), sig(getComputedStyle(e)), ...PSEUDO.map(p => { const s = getComputedStyle(e, p); return /^(none|normal)$/.test(s.content) ? 0 : sig(s); })];
   const path = e => { const bits = []; for (let x = e; x && x.nodeType === 1 && bits.length < 4; x = x.parentElement)
     bits.unshift(x.localName + (x.id ? '#' + x.id : x.classList.length ? '.' + [...x.classList].slice(0, 2).join('.') : '')); return bits.join('>'); };
-  const props = (e, p) => { const s = getComputedStyle(e, p || null); return Object.fromEntries(Array.from(s, k => [k, s.getPropertyValue(k)])); };
+  const props = (e, p) => { const s = getComputedStyle(e, p || null); return {class: e.getAttribute('class'), ...Object.fromEntries(Array.from(s, k => [k, s.getPropertyValue(k)]))}; };
+  const open = el('style', {text: '* { content-visibility: visible !important; }'});
+  document.head.append(open);
   await still();
-  const els = all(), was = els.map(one);
+  const els = all().filter(e => e !== open), was = els.map(one);
   const links = [];
   for (const href of add) await new Promise((ok, no) => {
     const l = el('link', {rel: 'stylesheet', href, onload: ok, onerror: () => no(new Error('no ' + href))});
     (links.at(-1) || [...document.querySelectorAll('link[rel=stylesheet]')].at(-1)).after(l); links.push(l); });
   await still();
-  const now = all().filter(e => !links.includes(e));
-  if (now.length !== els.length) { links.forEach(l => l.remove()); return {n: els.length, diffs: [`the page's elements changed: ${els.length} → ${now.length}`]}; }
+  const now = all().filter(e => !links.includes(e) && e !== open);
+  if (now.length !== els.length) { links.forEach(l => l.remove()); open.remove(); return {n: els.length, diffs: [`the page's elements changed: ${els.length} → ${now.length}`]}; }
   const odd = [];
-  els.forEach((e, i) => { const a = was[i], b = one(e); [0, 1, 2].forEach(k => { if (a[k] !== b[k] && odd.length < 400) odd.push([e, k ? PSEUDO[k - 1] : '']); }); });
+  els.forEach((e, i) => { const a = was[i], b = one(e); if (a[0] === b[0]) [1, 2, 3].forEach(k => { if (a[k] !== b[k] && odd.length < 400) odd.push([e, k > 1 ? PSEUDO[k - 2] : '']); }); });
   const after = odd.map(([e, p]) => props(e, p));
   links.forEach(l => l.disabled = true);
   await still();
   const before = odd.map(([e, p]) => props(e, p));
   links.forEach(l => l.remove());
+  open.remove();
   await still();
   const diffs = odd.map(([e, p], i) => [path(e) + p, Object.keys(after[i]).filter(k => after[i][k] !== before[i][k]).map(k => `${k}: ${before[i][k]} → ${after[i][k]}`)])
-    .filter(([, ks]) => ks.length).slice(0, 20).map(([at, ks]) => at + ': ' + ks.slice(0, 5).join('; '));
+    .filter(([, ks], i) => ks.length && after[i].class === before[i].class).slice(0, 20).map(([at, ks]) => at + ': ' + ks.slice(0, 5).join('; '));
   return {n: els.length, diffs}; }"""
-# (#1321) the states page_sheets_check draws each page in: (label, address, then a script and what it waits for)
+# (#1321) the states page_sheets_check draws each page in: (label, address, then a script and what it waits for), or
+# "nav": each group of the page's sidebar (sidebar.js sideNav, its links read from the page), or "share": a share
+# link of every section, opened without the owner's cookies
 SHEET_STATES = {
     "index.html": [("Overview", "/?profile=1#overview", None, None)]
     + [(f"{t}", f"/?profile=1#{t}", None, None) for t in ("timeline", "health", "medications", "documents")]
@@ -7456,28 +7464,74 @@ SHEET_STATES = {
     + [(f"Costs, {v}", f"/?profile=1#costs{'' if v == 'summary' else '-' + v}", None, None) for v in ("summary", "claims", "paid")]
     + [("the drawer on a visit", "/?profile=1#timeline", "() => openEvent(EV.find(e => e.k === 'visit' && !e.hidden))",
         "document.getElementById('drawer').open && document.getElementById('dbody').childElementCount > 0")],
+    "sources.html": "nav", "settings.html": "nav", "sharing.html": "nav", "share.html": "share",
     "help.html": [("Help", "/help.html", None, None)],
 }
-SHEET_READY = {"index.html": "typeof booted !== 'undefined' && booted && tabsAllIn && typeof EV !== 'undefined' && EV.length > 0"}
+SHEET_READY = {"index.html": "typeof booted !== 'undefined' && booted && tabsAllIn && typeof EV !== 'undefined' && EV.length > 0",
+               "sources.html": "!!document.querySelector('#srcNav a[aria-current=page]')",
+               "settings.html": "!!document.querySelector('#setNav a[aria-current=page]')",
+               "sharing.html": "!!document.querySelector('#setNav a[aria-current=page]')",
+               "share.html": "!document.getElementById('shareBar').hidden"}
+
+
+def sheet_states(browser, base, cookies, page):
+    """(#1321) page's states for page_sheets_check (SHEET_STATES), its sidebar's groups or a share link made for it"""
+    states = SHEET_STATES[page]
+    if not isinstance(states, str):
+        return states
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, service_workers="block")
+    ctx.add_cookies(cookies)
+    pg = ctx.new_page()
+    try:
+        if states == "share":
+            pg.goto(base + "/sharing.html?profile=1")
+            made = pg.evaluate("""async () => { const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'};
+              const secs = (await (await fetch('api/profiles/1/links', {headers: h})).json()).sections.map(s => s.id);
+              return (await fetch('api/profiles/1/links', {method: 'POST', headers: h, body: JSON.stringify({sections: secs, label: 'Page sheets (browser check)', hours: 1})})).json(); }""")
+            return [("a share link of every section", "/" + made["path"], None, None)]
+        pg.goto(f"{base}/{page}?profile=1")
+        pg.wait_for_function(SHEET_READY[page], timeout=20000)
+        nav = "#srcNav" if page == "sources.html" else "#setNav"
+        hashes = pg.evaluate("nav => [...new Set([...document.querySelectorAll(nav + ' a[href^=\"#\"]')].map(a => a.getAttribute('href')))]", nav)
+        return [(h, f"/{page}?profile=1{h}", None, None) for h in hashes]
+    finally:
+        ctx.close()
+
+
+def sheet_settled(pg):
+    """(#1321) a page done drawing: nothing fetching, and as many elements for 600 ms (10 s at most)"""
+    pg.wait_for_load_state("networkidle")
+    last, same = -1, 0
+    for _ in range(50):
+        n = pg.evaluate("document.querySelectorAll('*').length")
+        same, last = (same + 1 if n == last else 0), n
+        if same >= 3:
+            return
+        pg.wait_for_timeout(200)
 
 
 def page_sheets_check(browser, base, cookies, check):
     """(#1321, cold-load 2b) each page with a stylesheet of its own (the sheet its markup links after app.css), and Help
-    (a page with none), in each of its states (SHEET_STATES) at 1400 and 375 px, light: every element's computed style
-    unchanged with every other page's sheet added after its own (none of their rules matches here), and again with
-    app.css added after those (none of its own sheet's rules wins by coming after app.css's); each page fetches its own
-    sheet and no other page's, and axe finds nothing serious in its first state. Returns script errors."""
-    errs, seen, diffs, read, fetched, axe, owns = [], [], {}, {}, {}, [], {}
+    (a page with none), in each of its states (SHEET_STATES: the records page's tabs, views and drawer; each group of
+    Sources', Settings' and Sharing's sidebars; a share link of every section) at 1400 and 375 px, light: every
+    element's computed style unchanged with every other page's sheet added after its own (none of their rules matches
+    here), and again with app.css added after those (none of its own sheet's rules wins by coming after app.css's);
+    each page fetches its own sheet and no other page's, and axe finds nothing serious in its first state. Returns
+    script errors."""
+    errs, seen, diffs, read, fetched, axe, owns, want = [], [], {}, {}, {}, [], {}, 0
     sheets = sorted(f for f in os.listdir(os.path.join(ROOT, "www", "css")) if f not in ("tokens.css", "base.css", "app.css", "auth.css", "summary.css"))
     try:
-        for page, states in SHEET_STATES.items():
+        for page in SHEET_STATES:
+            states = sheet_states(browser, base, cookies, page)
+            want += 4 * len(states)
             with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
                 links = re.findall(r'<link rel="stylesheet" href="css/([\w.-]+)">', f.read())
             own = owns[page] = [s for s in links if s in sheets]
             others = ["css/" + s for s in sheets if s not in own]
             for width in (1400, 375):
                 ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme="light", bypass_csp=True, service_workers="block")
-                ctx.add_cookies(cookies)
+                if page != "share.html":   # (a share link is opened by whoever holds it, signed in or not)
+                    ctx.add_cookies(cookies)
                 pg = ctx.new_page()
                 pg.on("pageerror", lambda e, page=page: errs.append(f"{page}: {e}"))
                 try:
@@ -7491,6 +7545,7 @@ def page_sheets_check(browser, base, cookies, check):
                         if how:
                             pg.evaluate(how)
                             pg.wait_for_function(wait, timeout=10000)
+                        sheet_settled(pg)
                         if n == 0:
                             fetched[f"{page}, {width} px"] = sorted({u.split("/css/")[1] for u in pg.evaluate(
                                 "performance.getEntriesByType('resource').map(r => new URL(r.name).pathname)") if "/css/" in u})
@@ -7505,10 +7560,10 @@ def page_sheets_check(browser, base, cookies, check):
                     ctx.close()
     except Exception as e:
         seen.append(stopped(e))
-    want = sum(len(s) for s in SHEET_STATES.values()) * 4
     check("page sheets (#1321, cold-load 2b): on each page with one and on Help, in each state at 1400 and 375 px, every element's "
           "computed style unchanged with every other page's sheet added after its own, and with app.css again after those",
-          not seen and not diffs and len(read) == want and all(n > 50 for n in read.values()), [seen, diffs, read if seen or diffs else len(read)])
+          not seen and not diffs and len(read) == want > 4 * len(SHEET_STATES) and all(n > 50 for n in read.values()),
+          [seen, diffs, read if seen or diffs else len(read)])
     check("…each page fetches its own sheet and no other page's (#1321)",
           len(fetched) == 2 * len(SHEET_STATES) and all([s for s in got if s in sheets] == owns[k.split(",")[0]] for k, got in fetched.items()), fetched)
     check("…axe finds nothing serious on them, each in its first state (#1321)", not axe, axe)

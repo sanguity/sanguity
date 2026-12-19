@@ -1,0 +1,82 @@
+/* Sanguity · Settings' (settings.html) own styles (#1321): the rules of app.css's pages layer only that page can
+   match, moved here word for word, in app.css's order, each in its @media or @container as there. It alone
+   links this sheet, right after app.css; tests/test_css_tokens.py keeps it so (PAGE_SHEETS). */
+@layer reset, tokens, base, components, pages, utilities;
+
+@layer pages {
+/* Settings → Report a problem (#1118): the diagnostic report, whole, in a box that scrolls (by keyboard too: focusable) and wraps at 320 px */
+.diag-box{max-height:28rem;overflow:auto;border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised);margin:var(--sp-2) 0}
+.diag-box:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.diag-pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:var(--sp-2);font:var(--fs-2)/1.5 var(--font-mono)}
+/* (these rules' comment is in app.css, with the first of them) */
+.acct .users .new-pw{display:block}
+.acct .tbl.pk td.acts>.btn+.btn{margin-left:var(--sp-1)}
+.acct #sourceList>.row-msg{border-top:1px solid var(--grid);padding:var(--sp-2) 0}   /* …and in a list of sources, a line of its own */
+@container (width < 34rem){     /* (these rules' comment is in app.css, with the first of them) */
+  .acct .tbl.pk th:last-child{display:none}
+}
+#acctLog{margin-top:var(--sp-3)}
+.acct .tf-setup{display:flex;gap:var(--sp-2) var(--sp-4);align-items:flex-start;flex-wrap:wrap;margin:0 0 var(--sp-2)}   /* its QR code (qr.js, #495), the key beside it */
+.acct .tf-setup>.qr-fig{margin:0}
+.acct .tf-key{font-size:var(--fs-4);letter-spacing:.04em;word-break:break-all}
+.acct .tf-codes{list-style:none;columns:2 10ch;font:var(--fs-4)/1.7 var(--font-mono);background:var(--hover);padding:var(--sp-2) var(--sp-4);border-radius:var(--r-sm);user-select:all;max-width:340px}   /* one column where two codes don't fit side by side (#1204: with larger text they overlapped) */
+/* Where you're signed in (#1312): a long list's latest rows, then what's left and Show all. Where its card is narrow
+   (a phone, beside the rail (#1272), or larger text: #802, its table 759 px wide at 200%), each device is one compact row: its name with its
+   address under it, when it was last active, its Sign out beside them (Address and Signed in left to wider cards) */
+.acct #sessList{container-type:inline-size}
+.acct .sess-ip{display:none}
+.acct #sessList td.sess-addr{overflow-wrap:anywhere}   /* (a long address, IPv6's, wraps in the full table) */
+.acct .sess-more{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-2)}
+@container (width < 34em){
+  .acct #sessList thead{display:none}
+  .acct #sessList tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"dev act" "last act";align-items:center;gap:2px var(--sp-2);border-top:1px solid var(--grid);padding:var(--sp-1) 0}
+  .acct #sessList td{border:0;padding:0;overflow-wrap:anywhere}
+  .acct #sessList td.sess-dev{grid-area:dev}
+  .acct #sessList td.sess-dev::before{display:none}   /* (a device's name needs no "Device" over it) */
+  .acct #sessList .sess-ip{display:block;color:var(--muted);font-size:var(--fs-2)}
+  .acct #sessList :is(td.sess-addr,td.sess-in){display:none}
+  .acct #sessList td.sess-last{grid-area:last;color:var(--muted);font-size:var(--fs-2)}
+  /* "Last active" before the time, on its line (its column's name, labelCells in util-app.js, #320) */
+  .acct #sessList td.sess-last::before{content:attr(data-label);display:inline;margin-right:.3em;font-weight:var(--fw-medium)}
+  .acct #sessList td:last-child{grid-area:act}
+}
+/* …each a line of its own where its Sign out doesn't fit beside them (#1012) */
+@container (width < 14.5em){ .acct #sessList tr{grid-template-columns:minmax(0,1fr);grid-template-areas:"dev" "last" "act"} }
+/* Settings · Outside connections (#59, #97) */
+.out .out-lead{font-weight:var(--fw-medium);margin:var(--sp-1) 0 var(--sp-2);font-size:var(--fs-3)}
+.out .out-hosts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-1) 0 0;padding:0;list-style:none}
+.out .out-src{border-top:1px solid var(--ring);margin-top:var(--sp-3);padding-top:var(--sp-2)}
+.out ul.out-list li{padding:var(--sp-1) 0;border-top:1px solid var(--ring);overflow-wrap:anywhere}
+.out ul.out-list li:first-child{border-top:0}
+.out .out-conn{margin:var(--sp-2) 0 0 0;padding:var(--sp-1) 0 0 var(--sp-3);border-left:2px solid var(--ring)}
+/* ---- connecting a portal or health plan made easier (#165): Admin's walk-through, numbered steps with values to
+   copy, the form a step of its own; a source waiting for the vendor's review, on Admin and on Portals and health plans */
+.conn #srcForm{max-width:680px}
+.conn .conn-guide{margin:var(--sp-2) 0;font-size:var(--fs-3)}   /* its steps are cards (#494): no box around them */
+.conn .walk-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2);margin-top:var(--sp-2)}
+.conn .walk-tag{color:var(--ink);background:color-mix(in srgb,var(--warn) 22%,var(--raised))}
+/* the Admin page (#167, admin.html): Settings' sidebar (main.sets), with Account's and Connected sources' cards */
+.adm .adm-dir{margin:var(--sp-1) 0 var(--sp-2);padding-left:var(--sp-4);font-size:var(--fs-3)}
+.adm .adm-gate{font-size:var(--fs-3);margin:var(--sp-2) 0 0}
+
+
+/* ---- backups on the Admin page (#200, admin-backups.js): the key reminder set apart, the backups' state in words
+   with ✓ or ⚠ (not colour alone), the progress of a backup or a check, the backups and what a check counted */
+.bk .bk-key{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--warn);border-radius:0 var(--r-md) var(--r-md) 0;font-size:var(--fs-3);
+  background:var(--warn-fill)}
+.bk .bk-state{margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-3);font-weight:var(--fw-semibold)}
+.bk .bk-state.good{color:var(--good-text)}
+.bk .bk-state.bad{border-left:3px solid var(--crit);padding-left:var(--sp-3)}
+:is(.bk,.dir) .bk-progress{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0;font-size:var(--fs-3);color:var(--ink2);max-width:480px}
+:is(.bk,.dir) .bk-progress progress{width:100%;height:8px}
+.bk .bk-sched{display:grid;gap:var(--sp-2);margin:var(--sp-1) 0 0}
+.bk .bk-name{font-size:var(--fs-1);overflow-wrap:anywhere}
+.bk .bk-result{margin-top:var(--sp-2)}
+.bk .bk-result .bk-state{font-weight:var(--fw-regular);max-width:75ch}
+.bk .bk-result .bk-watch{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-3);max-width:75ch}   /* the phone and watch data (#227) */
+.bk .bk-counts{max-width:480px}
+.bk .bk-counts caption{text-align:left;font-size:var(--fs-2);color:var(--muted);padding-bottom:var(--sp-1)}
+.bk .bk-replaced caption{text-align:left;font-size:var(--fs-2);color:var(--muted);padding-bottom:var(--sp-1)}   /* what restores replaced (#595) */
+.bk .bk-counts td{font-variant-numeric:tabular-nums}
+main[data-group=backups] #backupNotice{display:none}   /* the Backups group says it itself */
+}
