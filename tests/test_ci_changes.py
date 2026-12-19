@@ -777,6 +777,19 @@ class UpdaterJob(unittest.TestCase):
         dump = [st for st in job["steps"] if st.get("if") == "failure()"]
         self.assertIn("updater-path2.log", dump[0]["run"])
 
+    def test_the_mailbox_after_each_path(self):
+        """(Updater 4, review M1) After each path: the secret looked for as root (runner.json is root's, 0600: a grep
+        that can't read it would pass), runner.json root's and 0600, and no WHAT-HAPPENED.txt (neither run was stuck)."""
+        job = workflow()["jobs"]["updater"]
+        for name in ("Updated (design §7, path 1)", "Rolled back (design §7, path 2)"):
+            with self.subTest(name):
+                (run,) = [str(st["run"]) for st in job["steps"] if st.get("name", "").startswith(name)]
+                lines = [line.strip() for line in run.splitlines()]
+                (secret,) = [line for line in lines if "fictional-1598 data/updater" in line]
+                self.assertTrue(secret.startswith("! sudo grep -rq fictional-1598 data/updater "), secret)
+                self.assertIn('test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"', lines)
+                self.assertIn("sudo test ! -e data/updater/WHAT-HAPPENED.txt", lines)
+
 
 def release_workflow():
     """.github/workflows/release.yml as YAML, read as workflow() reads check.yml."""

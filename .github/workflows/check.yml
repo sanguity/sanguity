@@ -1299,7 +1299,11 @@ jobs:
           docker compose logs --no-color updater > "$RUNNER_TEMP/updater-after.log"
           grep -q 'updater run [0-9a-f]\{8\}: done' "$RUNNER_TEMP/updater-before.log"   # the runner's lines were relayed
           ! grep -q Traceback "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "a traceback in the updater's log"; exit 1; }
-          ! grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
+          # (as root: runner.json is root's and 0600, and a grep that can't read a file would pass)
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
+          # the runner's record root's and 0600, never handed to PUID; no WHAT-HAPPENED.txt, as the run wasn't stuck
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo test ! -e data/updater/WHAT-HAPPENED.txt
           docker compose exec -T app python3 -c "
           from server import db as dbm
           r = dbm.connect().execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
@@ -1365,6 +1369,9 @@ jobs:
           grep -q "Sanguity 9\.0\.2's app said: .*(CI) Sanguity 9\.0\.2 stops after migrating" "$RUNNER_TEMP/updater-path2.log"
           ! grep -v "app said: " "$RUNNER_TEMP/updater-path2.log" | grep -q Traceback || { echo "a traceback in the updater's log"; exit 1; }
           ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path2.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
+          # the runner's record root's and 0600, never handed to PUID; no WHAT-HAPPENED.txt, as the run wasn't stuck
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo test ! -e data/updater/WHAT-HAPPENED.txt
 
       - name: Show the containers, their logs and the mailbox
         if: failure()
