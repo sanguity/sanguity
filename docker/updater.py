@@ -1594,8 +1594,10 @@ class Runner:
             say(L_ERROR.format(kind=kind))
             if self.ending is not None:   # (after its ending: as it ended)
                 return self.ending
+            if self.recovering and self.found is None:   # (recovery mode, before the status was read: maybe not its run)
+                return None
             if self.recovering and not self.stopped:   # (recovery mode, before the record is loaded)
-                return self.interrupted(self.found or {}, None)
+                return self.interrupted(self.found, None)
             if not self.stopped:
                 return self.failed(F_ERROR.format(kind=kind))
             self.go_back(A_ERROR.format(kind=kind))

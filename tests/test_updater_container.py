@@ -2155,6 +2155,21 @@ class Recovery(Applies):
         self.assertEqual([a for a in self.site.fake.calls() if a[0] == "compose"], [], "nothing to stop it with")
         self.assertIs(self.record()["ended"], True, "a record naming the run: never recovered from after")
 
+    def test_an_error_before_the_status_is_read_writes_nothing(self):
+        """(R21) An error of its own before recovery has read the status: it can't know the run is its, so nothing
+        written (no stuck over another run's status), its kind logged."""
+        u = self.u
+        self.interrupted(up_started=True)
+        before = self.site.read("status.json")
+        real = u.read
+        # weakened: an error of the updater's own, reading status.json
+        with mock.patch.object(u, "read", side_effect=lambda n: (_ for _ in ()).throw(ValueError("x" + SECRET)) if n == u.STATUS else real(n)):
+            got, out = self.go()
+        self.assertIsNone(got)
+        self.assertEqual((self.site.read("status.json"), self.statuses, self.site.fake.calls()), (before, [], []))
+        self.assertIs(self.record()["ended"], False)
+        self.assertEqual(out, "updater: stopped by an error of its own (ValueError)\n")   # (go called here, not in a runner)
+
     def test_going_back_again_reads_no_tail(self):
         """A run already going back (the record says so) is gone back from again without reading the app's log:
         that rollback's own start already read the new app's tail, and the app container now may be the old one's."""
