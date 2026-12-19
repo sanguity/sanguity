@@ -2118,7 +2118,7 @@ def offsite_check(browser, base, cookies, check, db_path):
               not any(w in stored for w in words + words2), stored[:300])
         check("…fitting at 320, 412 and 1400 px and 200% text, drawn in forced colours", not shapes, shapes)
         check("…with no serious axe finding in any state, light or dark", not serious, serious)
-    except Exception as e:
+    except Exception as e:   # weakened: a stop is this check's failure, said with where it stopped (as every check function's)
         check("Off-site copies (#156) ran", False, stopped(e))
     finally:
         try:

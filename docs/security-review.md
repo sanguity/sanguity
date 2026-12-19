@@ -109,6 +109,7 @@ check changes without updating the list, and it exercises this table against a l
 | Notifications (#1130): turn on new results and dose reminders for the profile, for themself, sent to their own unguessable topic (`/api/me/notify`; a new topic, a test, the mark of one made new along with another change taken off, #1558); the notification server, its write-only access token and Test (`/api/settings/install/notify`) | Yes, for themself | Yes, for themself | Yes, for themself | The server, the token (after a fresh check) and Test | No | No |
 | Accounts, require two-factor, sign-in notices, account activity | No | No | No | Yes (with their own second factor) | No | No |
 | Connected-source apps (vendor setup), lab-name matches, install settings, backups | No | No | No | Yes (with their own second factor; the most powerful changes, and every change to an install setting (#1006), also need a fresh check) | No | No |
+| Off-site copies (#156): `/api/offsite…` | No | No | No | Set up, change, test, send, check, bring back, delete, turn off (with their own second factor; setting up or changing where copies go, a recovery phrase, keeping fewer, bringing a copy back, deleting copies and turning off also need a fresh check); never on the sharing port, hidden in the demo | No | No |
 | The update notice (#1597): a newer release's upgrade notes (GitHub's text, shown as text only, never markup or links), Back up now, how to update; "Updated to" once after an update, and dismissing it (`POST /api/settings/install/updates/seen`) | No | No | No | Yes (with their own second factor) | No | No |
 | One-click update (#1598): what it can do now, Update now, Cancel and the run's progress (`/api/settings/install/updates/oneclick`, `apply`, `cancel`, `run`); never on the sharing port, hidden in the demo (`tests/test_updater.py` `Routes`) | No | No | No | Yes (with their own second factor; Update now and Cancel also need a fresh check) | No | No |
 | The provider directory: search it | Yes | Yes | Yes | Yes | No | No |
@@ -541,7 +542,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 4.2.2 | CSRF protection | Met | `X-Sanguity` header plus Origin check on every state-changing `/api/` call (`main.guard`), and SameSite=Strict (`test_csrf`). |
 | 4.3.1 | Admin interfaces use multi-factor | Met (#75) | The `admin` dependency refuses every admin route, Settings → Install's backups, vendor setup, lab-name matches and install settings included, until the admin has an authenticator app or a passkey, once the server has more than one account. |
 | 4.3.2 | No directory browsing or metadata files | Met | nginx serves an allow-list of paths, with no autoindex. |
-| 4.3.3 | Step-up for lower-value systems | Met (#75); **Fixed (#590, #1564)** | Resetting a password, turning off someone's two-factor sign-in, making or removing an admin, enabling a disabled account, removing any account (#1564), turning scheduled backups off or keeping fewer (#200), deleting what a restore replaced (#595), every change to a server setting (#1006: the install's settings, Sync defaults among them, and requiring two-factor sign-in for everyone, each logged with its old and new value), and every way an admin could reach a profile's records (#590: disabling its only owner, giving a profile without an owner a new one, removing an account while handing its profiles over), and removing the demo profile, which deletes a whole profile (#1208) (`main.fresh`) need the password, a code or a passkey within `REAUTH_MINUTES` (5); a sign-in with the provider counts only by its ID token's `auth_time` (#1187). A passkey must verify the person for it (#930: a PIN or a biometric, asked for and checked, with a challenge issued for the fresh check only), as it does when it signs in without the password. |
+| 4.3.3 | Step-up for lower-value systems | Met (#75); **Fixed (#590, #1564)** | Resetting a password, turning off someone's two-factor sign-in, making or removing an admin, enabling a disabled account, removing any account (#1564), turning scheduled backups off or keeping fewer (#200), deleting what a restore replaced (#595), every change to a server setting (#1006: the install's settings, Sync defaults among them, and requiring two-factor sign-in for everyone, each logged with its old and new value), and every way an admin could reach a profile's records (#590: disabling its only owner, giving a profile without an owner a new one, removing an account while handing its profiles over), and removing the demo profile, which deletes a whole profile (#1208), and setting up or changing off-site copies, a recovery phrase, bringing a copy back, deleting copies and turning off-site copies off (#156) (`main.fresh`) need the password, a code or a passkey within `REAUTH_MINUTES` (5); a sign-in with the provider counts only by its ID token's `auth_time` (#1187). A passkey must verify the person for it (#930: a PIN or a biometric, asked for and checked, with a challenge issued for the fresh check only), as it does when it signs in without the password. |
 
 ## V5 Validation, sanitization and encoding
 
@@ -1858,6 +1859,18 @@ plain on purpose (`AtRest`).
   runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:109-117`), and `recover` marks the run
   interrupted at the next start (`server/offsite_jobs.py:1035-1039`). Tests: `tests/test_offsite_s3.py`,
   `tests/test_offsite_jobs.py`.
+- **The routes** (`server/routes_offsite.py`, off-site 4). Every one is an admin's (`Depends(admin)`, with the admin's
+  own second factor), hidden in the demo and absent on the sharing port. Setting up or changing where copies go, both
+  phrase routes, keeping fewer, bringing a copy back, deleting one and turning off need the fresh check, after the
+  cheap refusals and before any change. A new place is saved only after a test of exactly those values passed within
+  10 minutes (`offsite_jobs.tested`), and a kept secret key is used only with the address, bucket, region and
+  addressing it was kept for: another place needs it typed again (`offsite_jobs.sign_in_for`). The recovery phrase
+  is in one answer only, `POST /api/offsite/phrase`, held in the server's memory for this session for 15 minutes;
+  confirming it compares two typed words in constant time and never repeats them. A new phrase is written at the
+  storage, read back and opened before it's kept, and only then are the old envelopes deleted. No answer, log line,
+  activity detail, run row or outside contact holds the sign-in, the phrase, its bytes or the storage's own words
+  (`tests/test_offsite_routes.py` `NoLeaks`); the page keeps the words in its dialog alone, never in a URL or the
+  browser's storage (`tests/browser_check.py` `offsite_check`). Tests: `tests/test_offsite_routes.py`.
 
 ### One-click update, the updater and its runner (#1598)
 - Three containers from one image (`ghcr.io/sanguity/sanguity-updater`, `docker/updater.py`, the standard library

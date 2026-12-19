@@ -810,7 +810,8 @@ too. With none set, every name works, as before.
   for the notifications people turn on; and, once an admin turns on downloading text recognition languages,
   raw.githubusercontent.com for a language file an admin asks for there (#1129); and, once an admin turns on **Check
   for new versions** (Settings → Install → General → This server; off by default), api.github.com once a day for
-  Sanguity's latest release, with nothing about the server or anyone on it sent. **Settings → Install →
+  Sanguity's latest release, with nothing about the server or anyone on it sent; and, once an admin sets up off-site
+  copies (Settings → Install → Backups → Off-site copies), that storage's address. **Settings → Install →
   [Outside connections](www/settings.html)** (`settings.html#outside` on your install, for admins) lists every host the install
   may contact, grouped by purpose, with the scopes asked for and granted and when each was last contacted, for
   the whole install. There an admin turns each kind of outside contact off with its switch, or every one at once
@@ -1231,6 +1232,47 @@ then still asks it to). Where the app can't write `WATCH_DIR/keys/`, the restore
 **Restoring on another machine** needs the `auth/data_key` the backup was made with: put it in place first.
 A restore checks the key opens the backup, by a sealed file in it or, when it has none, by its database, and refuses before replacing anything if it doesn't.
 
+### Off-site copies
+
+**Settings → Install → Backups → Off-site copies** (admins) sends a copy of every backup to S3-compatible storage you
+choose: Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO. Each copy is encrypted again before it leaves, with a
+key made from this install's own, so the storage sees only file names (the backup's date and time), sizes and when
+they arrived. Off-site copies hold every profile on the server. The storage's address is the one host this contacts,
+listed under Outside connections, Off-site backups, whose switch turns it off.
+
+- **Setting up** takes three steps. *Where:* the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
+  `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
+  writes, lists, reads and deletes a small test file, and says whether the bucket has object lock; nothing is saved
+  until a test of those values has passed. The key needs permission to write, list, read and delete in that folder,
+  or no permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
+  if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
+  sending** asks you to confirm it's you, then sends the newest backup at once.
+- **The recovery phrase or the key file.** Your backups open only with this install's key. With the phrase (the
+  default), the key is kept at the storage in a key envelope that only the phrase opens; write the words down, or
+  print or download the recovery sheet, and keep them somewhere other than this server. The page asks for two of
+  them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; the old one
+  stops opening anything once the new one is confirmed. Choosing to keep the key file yourself leaves nothing at the
+  storage that holds the key: the key file is then the only way to open the copies.
+- **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
+  7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
+  storage does", where Sanguity never deletes anything there: set a lifecycle rule at the storage and give Sanguity a
+  key without permission to delete, which keeps copies safe even from someone who takes over this server. **Lock each
+  copy for (days):** object lock, on a bucket made with it on (S3 only); a locked copy can't be deleted by anyone
+  until its lock ends.
+- **Checks.** Monthly by default (or weekly, or never), the newest copy is downloaded and test-restored into a
+  temporary folder; **Check** beside a copy does it now. **Bring back** puts a copy back as a backup on this server.
+  The card says when a send failed, a check found a copy not good, or a copy has gone from the storage, and
+  "late" shows beside Backups in the sidebar.
+- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on; or deletes
+  every copy and the key envelope there and forgets both (not offered with "My storage does"). Locked copies stay
+  until their lock ends.
+
+#### Recovering on a new machine
+
+With the storage's sign-in and the recovery phrase (or the key file), every copy can be opened on a new machine. The
+command that does it comes in the next part of this feature (#156); until then, keep a copy of the key file too, and
+a server that still runs brings a copy back with **Bring back**.
+
 ### Encryption at rest
 
 The setup service makes a key on first start, `auth/data_key`, and the app encrypts with it everything it keeps in
@@ -1266,6 +1308,9 @@ backup.
   ```
 
   When `docker compose logs app receiver` shows both have started, delete the old key (the second key line, after the two comment lines at the top) from `auth/data_key`. Backups made before then still need the old key.
+  Off-site copies made before keep working: the key envelope keeps the old key while any of them needs it. If you
+  rotated because the key leaked, consider deleting off-site copies made before the rotation (Backups → Off-site
+  copies → Delete).
   Passwords and recovery codes keep working: the pepper is re-encrypted with the new key, never changed.
   A backup mirror of the data folder (rsync, rclone, TrueNAS Cloud Sync) should compare files by content for its next
   run (for example `rsync --checksum`): the setup build's files are re-encrypted with their times kept, so their size
