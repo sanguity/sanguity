@@ -1767,12 +1767,19 @@ class LabMapping(unittest.TestCase):
 
     def test_unit_rules(self):
         from server import unitreview
-        for name, want in (("Hemoglobin (g/L)", "Hemoglobin"),
-                           ("Glucose, Blood (Other Clinic)", "Glucose, Blood"),
-                           ("A (b) (c)", "A (b)"),
-                           ("Hemoglobin", None), ("(x)", None), (" (x)", None)):
-            with self.subTest(name=name):
-                self.assertEqual(unitreview._split_base(name), want)
+        for name, unit, want in (("Hemoglobin (g/L)", "g/L", "Hemoglobin"), ("Hemoglobin (g/l)", "g/L", "Hemoglobin"),
+                                 ("Lipase (units/L) ", "units/L", "Lipase"), ("WBC (10*3/uL)", "10*3/uL", "WBC"),
+                                 ("Iron (µg/dL)", "μg/dL", "Iron"), ("X (mg / dL)", "mg/dL", "X"),
+                                 ("X (mg/dL (calc))", "mg/dL (calc)", "X"), ("X (mg/dl(calc))", "mg/dL (calc)", "X"),
+                                 ("X (mL/min/(1.73_m2))", "mL/min/(1.73_m2)", "X"), ("X (m[IU]/L)", "m[IU]/L", "X"),
+                                 ("A (b) (c)", "c", "A (b)"), ("A (Free) (pg/mL)", "pg/mL", "A (Free)"),
+                                 # (review of 2026-12-21, C1) a bracket that isn't the series' own unit names another test
+                                 ("Glucose, Blood (Other Clinic)", "mmol/L", None), ("Testosterone (Free)", "pg/mL", None),
+                                 ("Hemoglobin (g/L)", "g/dL", None), ("X (pg/mL, free)", "pg/mL", None), ("X (free pg/mL)", "pg/mL", None),
+                                 ("X (no unit)", "", None), ("X (ratio)", "", None), ("X ()", "", None),
+                                 ("Hemoglobin", "g/L", None), ("(x)", "x", None), (" (x)", "x", None)):
+            with self.subTest(name=name, unit=unit):
+                self.assertEqual(unitreview._split_base(name, unit), want)
         self.assertEqual(unitreview.offers({"exact": True}), ("together", "apart"))
         self.assertEqual(unitreview.offers({"exact": False, "may_alias": True, "targets": [{"name": "T"}]}), ("apart", "alias", "other"))
         self.assertEqual(unitreview.offers({}), ("apart",))
@@ -2003,6 +2010,132 @@ class LabMapping(unittest.TestCase):
             self.assertEqual((imp_id, json.loads(crypto.dec(val))["choice"]), (done["import_id"], "alias"))
         finally:
             db.close()
+
+    # ---- (review of 2026-12-21, C1) another test's results are never offered as the same test in another unit
+
+    @staticmethod
+    def as_csv(*rows):
+        return csv(*[(d, n, str(v), u, "", "", "", "") for n, v, u, d in rows])
+
+    @staticmethod
+    def as_fhir(*rows):   # no codes
+        lab = [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}]
+        return {"b.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [
+            {"resource": {"resourceType": "Observation", "id": f"c{i}", "status": "final", "category": lab, "code": {"text": n},
+                          "effectiveDateTime": f"{d}T08:00:00Z", "valueQuantity": {"value": v, "unit": u}}}
+            for i, (n, v, u, d) in enumerate(rows)]})}
+
+    @staticmethod
+    def as_mychart(*rows):   # its importer gives "Creatinine (Urine)" the key of the name without its bracket, 2160-0
+        return {"MyChart/test-results/example_test_results_raw.json": json.dumps({"groups": [], "details": {
+            f"r{i}": {"orderName": "PANEL", "results": [{"name": "PANEL", "orderMetadata": {
+                "prioritizedInstantISO": f"{d}T08:00:00Z", "resultType": "LAB"}, "resultComponents": [{
+                    "componentInfo": {"name": n, "units": u, "componentID": f"c{i}"},
+                    "componentResultInfo": {"value": str(v), "numericValue": v}}]}]} for i, (n, v, u, d) in enumerate(rows)}})}
+
+    def add_untouched(self, pid, j):
+        """Save a review as the page sends it when Add is pressed with nothing touched (www/js/import-jobs.js: a sure
+        suggestion filled in, Chart them together picked where the units convert exactly)."""
+        return self.save(pid, j, labs={e["ref"]: e["suggestions"][0]["name"] for e in j["labs"]
+                                       if not e["before"] and e["suggestions"] and e["suggestions"][0]["sure"]},
+                         units={q["ref"]: {"choice": "together"} for q in j["units"] if q["exact"]})
+
+    def values(self, pid):
+        out = {}
+        for s in self.data(pid)["labs"]:
+            self.assertNotIn("join", s, s["name"])
+            out.setdefault(s["name"], []).extend(p[1] for p in s["pts"])
+        return {n: sorted(v) for n, v in out.items()}
+
+    OTHERS = (("Testosterone", "ng/dL", 450, "Free", "pg/mL", 90), ("Calcium", "mg/dL", 9.5, "Ionized", "mmol/L", 1.2),
+              ("Creatinine", "mg/dL", 0.9, "Urine", "g/L", 1.2), ("Protein", "g/dL", 7.1, "CSF", "mg/dL", 35),
+              ("Albumin", "g/dL", 4.1, "Urine", "mg/L", 12))
+
+    def test_unit_another_test_is_never_the_same_test_in_another_unit(self):
+        for made in ("as_csv", "as_fhir", "as_mychart"):
+            for test, unit, v, other, other_unit, ov in self.OTHERS:
+                named = f"{test} ({other})"
+                with self.subTest(made=made, name=named):
+                    pid = self.profile(f"Not one {made} {named}")
+                    rows = [(test, v, unit, "2025-09-01"), (test, v, unit, "2025-09-02"), (named, ov, other_unit, "2025-09-02")]
+                    j = self.previewed(pid, getattr(self, made)(*rows))
+                    self.assertEqual(j["units"], [])
+                    self.add_untouched(pid, j)
+                    self.assertEqual(self.values(pid), {test: [v, v], named: [ov]})
+                    self.assertEqual(self.own(pid), [], "nothing remembered")
+                    # the next file, of the other test alone
+                    j = self.previewed(pid, getattr(self, made)((named, ov, other_unit, "2025-12-01")))
+                    self.assertEqual((j["units"], [e["before"] for e in j["labs"] if e["before"]]), ([], []))
+                    self.add_untouched(pid, j)
+                    self.assertEqual(self.values(pid), {test: [v, v], named: [ov, ov]})
+
+    def test_a_code_worked_out_from_a_name_never_fills_in_another_test(self):
+        # in the chart's own unit: the lab names table filled in "Creatinine" for MyChart's "Creatinine (Urine)", same LOINC code
+        for test, unit, v, other in (("Creatinine", "mg/dL", 0.9, "Urine"), ("Calcium", "mg/dL", 9.5, "Ionized"), ("Albumin", "g/dL", 4.1, "CSF")):
+            named, blood = f"{test} ({other})", self.as_csv((test, v, unit, "2025-01-05"))
+            theirs = self.as_mychart((named, v * 2, unit, "2025-06-01"))
+            for first, then in ((blood, theirs), (theirs, blood)):
+                with self.subTest(name=named, blood_first=first is blood):
+                    pid = self.profile(f"Worked out {named} {first is blood}")
+                    for files in (first, then):
+                        j = self.previewed(pid, files)
+                        self.assertFalse(any(x["sure"] for e in j["labs"] for x in e["suggestions"]), j["labs"])
+                        self.add_untouched(pid, j)
+                    self.assertEqual(self.values(pid), {test: [v], named: [v * 2]})
+                    self.assertEqual(self.own(pid), [])
+        self.assertFalse(labmap.fits("Creatinine (Urine)", "2160-0", "Creatinine", "mg/dL"))
+        self.assertTrue(labmap.fits("Creatinine (umol/l)", "2160-0", "Creatinine", "umol/L"))
+        # its own name for the test in its own unit, and one written another way, are filled in still
+        have = {"Creatinine": {"unit": "mg/dL", "loinc": {"2160-0"}}}
+        for named in ("Creatinine (mg/dL)", "Creatinine (External)"):
+            self.assertEqual([(x["name"], x["sure"]) for x in labmap.suggest({"name": named, "unit": "mg/dL", "key": "loinc:2160-0"}, have)],
+                             [("Creatinine", True)], named)
+
+    def test_unit_second_units_are_asked_still(self):
+        for made in ("as_csv", "as_fhir"):
+            for test, main, second, exact in (("Hemoglobin", "g/dL", "g/L", True), ("Fictase", "U/L", "units/L", False),
+                                              ("Fictocytes", "10*9/L", "10*3/uL", True), ("Fictose", "mg/dL", "mg/dL (calc)", False),
+                                              ("Fictin", "U/L", "[IU]/L", False), ("Fictin", "mL/min", "mL/min/(1.73_m2)", False),
+                                              ("Fictorin (Free)", "ng/dL", "pg/mL", True)):
+                with self.subTest(made=made, test=test, second=second):
+                    pid = self.profile(f"Second unit {made} {second}")
+                    j = self.previewed(pid, getattr(self, made)((test, 5, main, "2025-09-01"), (test, 6, main, "2025-09-02"),
+                                                                (test, 7, second, "2025-09-03")))
+                    self.assertEqual([(q["kind"], q["test"], q["name"].lower().replace(" ", ""), q["exact"], q["may_alias"]) for q in j["units"]],
+                                     [("split", test, f"{test} ({second})".lower().replace(" ", ""), exact, not exact)])
+
+    def test_unit_question_asked_before_the_rule_is_not_saved(self):
+        """A review waiting since before the rule (its stored plan offers Free as Testosterone): its answer charts nothing
+        together, and reading the review plans it again."""
+        rows = [("Testosterone", 450, "ng/dL", "2025-09-01"), ("Testosterone", 460, "ng/dL", "2025-09-02"),
+                ("Testosterone (pg/mL)", 4500, "pg/mL", "2025-09-02"), ("Testosterone (Free)", 90, "pg/mL", "2025-09-02")]
+        for read in (False, True):
+            with self.subTest(read=read):
+                pid = self.profile(f"Asked before {read}")
+                j = self.previewed(pid, self.as_csv(*rows))
+                self.assertEqual([q["name"] for q in j["units"]], ["Testosterone (pg/mL)"])
+                db = dbm.connect()
+                try:
+                    path = jobs.preview_path(pid, j["id"])
+                    held = json.loads(crypto.read_file(path))
+                    labs = [s["name"] for s in held["data"]["labs"]]
+                    q = held["units"]["asked"][0]
+                    q["of"] = [labs.index("Testosterone (pg/mL)"), labs.index("Testosterone (Free)")]   # as they were grouped
+                    q["n"] = 2
+                    crypto.write_file(path, json.dumps(held).encode())
+                    summary = json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (j["id"],)).fetchone()[0]))
+                    summary["units"][0]["n"] = 2
+                    if read:
+                        summary["stamp"] = summary["stamp"].rsplit(";", 1)[0]   # (a stamp had no rule in it)
+                    db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(summary)), j["id"]))
+                finally:
+                    db.close()
+                if read:
+                    self.assertEqual([q["n"] for q in self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json()["units"]], [1])
+                self.save(pid, j, units={q["ref"]: {"choice": "together"}})
+                self.assertEqual(self.points(pid, "Testosterone (Free)"), [("2025-09-02", 90.0)])
+                self.assertEqual(len(self.points(pid, "Testosterone")), 3)
+                self.assertEqual({(m["name"], m["target"]) for m in self.own(pid)}, {("Testosterone (pg/mL)", "Testosterone")})
 
     def test_unit_one_choice_split_not_asked(self):
         pid = self.profile("Unit split one choice")

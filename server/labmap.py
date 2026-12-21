@@ -106,6 +106,26 @@ def series_loinc(s):
     return str(code).strip() if code else ""
 
 
+def _lent(name, unit, code):
+    """Whether a series' LOINC code is only the one the list gives its name without its last "(…)", as the MyChart
+    importer works one out for a key: "Creatinine (Urine)" has the blood creatinine's (2160-0). It says nothing of
+    whether the two are one test, so nothing is matched by it (own_code). Not where the bracket is the series' own unit
+    ("Creatinine (umol/L)"), nor a name the list knows whole."""
+    n = str(name or "").strip()
+    i = n.rfind(" (")
+    if not code or i < 1 or not n.endswith(")") or _known(n) or common.unit_key(unit) and common.unit_key(n[i + 2:-1]) == common.unit_key(unit):
+        return False
+    base = common.canonical_lab(n[:i])
+    return bool(base) and common.loinc_of(base) == code
+
+
+def own_code(s):
+    """A series' LOINC code (series_loinc) as evidence of what test it is: "" for one its name was lent (_lent), which
+    is in its key only (a code its source gave is its "loinc" too)."""
+    code = series_loinc(s)
+    return "" if not s.get("loinc") and _lent(s.get("name"), s.get("unit"), code) else code
+
+
 def specimens(name):
     """The specimens a name says it was measured in ("blood" in "Red blood cells" names the cells, not a specimen)."""
     words = norm(name).replace("_", " ").split()
@@ -130,11 +150,12 @@ def told_apart(a, b):
     return bool((q(a) ^ q(b)) - {"total"})
 
 
-def fits(name, loinc, target):
+def fits(name, loinc, target, unit=""):
     """Whether #546's rule would match name to target unasked, without a profile to look in: kept separate, the same
     name, an alias or the list's LOINC code for it, or the same name written another way. A remembered choice that
-    doesn't fit and wasn't checked is "to check" (#569)."""
+    doesn't fit and wasn't checked is "to check" (#569). unit: the series', for a code its name was lent (_lent)."""
     code = str(loinc or "").strip()
+    code = "" if _lent(name, unit, code) else code
     return (target is None or norm(name) == norm(target) or common.canonical_lab(name, code) == target
             or bool(code and common.loinc_of(target) == code) or same_name(name, target))
 
@@ -224,8 +245,8 @@ def profile_series(db, pid):
             continue
         name = shown.get(r["id"], s["name"])
         units[name][str(s.get("unit") or "")] += 1
-        if series_loinc(s):
-            codes[name].add(series_loinc(s))
+        if code := own_code({**s, "name": name}):
+            codes[name].add(code)
     return {n: {"unit": u.most_common(1)[0][0], "loinc": codes[n]} for n, u in units.items()}
 
 
@@ -243,7 +264,7 @@ def suggest(s, have):
     similar name is never sure (#546), only offered. (#1954) Nor is a series named for a lab lab-aliases.json gives
     another code than s's (listed_apart): it holds s's code only as a test filed there by its name (an import before
     #1954 charted a urine creatinine, 2161-8, named "Creatinine" as the blood one, 2160-0)."""
-    name, unit, code = str(s.get("name") or ""), str(s.get("unit") or ""), series_loinc(s)
+    name, unit, code = str(s.get("name") or ""), str(s.get("unit") or ""), own_code(s)
     out, seen = [], set()
 
     def add(target, t_unit, reason, sure=True):
@@ -298,7 +319,7 @@ def charted_under(s, have):
     a name lab-aliases.json gives the test s is named for. So an install charting a test under an older name keeps one
     chart when its importers name the test anew (#1102: FHIR's "Diastolic blood pressure" (8462-4), then a vital by its
     code's name, "Blood pressure, diastolic"; "HDL" (2085-9), then the wider lab-aliases.json's "HDL Cholesterol")."""
-    name, unit, code = str(s.get("name") or "").strip(), str(s.get("unit") or ""), series_loinc(s)
+    name, unit, code = str(s.get("name") or "").strip(), str(s.get("unit") or ""), own_code(s)
     if not name or name.lower() in {n.lower() for n in have}:
         return None
     canon = common.canonical_lab(name, code)
@@ -636,7 +657,7 @@ def remembered(db, pid, importers, idents, flagged=False):
             r = rows.get(keys[(ref, imp, True)]) or rows.get(keys[(ref, imp, False)])
             if r is not None:
                 target = crypto.dec(r["target"]) if r["target"] else None
-                check = r["checked"] is None and not fits(idents[ref][0], idents[ref][2], target)
+                check = r["checked"] is None and not fits(idents[ref][0], idents[ref][2], target, idents[ref][1])
                 if flagged or not check:
                     out[ref] = {"id": r["id"], "target": target, "check": check}
                 break
@@ -664,7 +685,7 @@ def _row(r):
     target = crypto.dec(r["target"]) if r["target"] else None
     return {"id": r["id"], "importer": r["importer"], "name": src.get("name"), "unit": src.get("unit") or "",
             "loinc": src.get("loinc") or "", "target": target,
-            "check": r["checked"] is None and not fits(src.get("name"), src.get("loinc"), target),
+            "check": r["checked"] is None and not fits(src.get("name"), src.get("loinc"), target, src.get("unit")),
             "one_profile": r["profile_id"] is not None,   # (#927: which one isn't said)
             "for": r["profile_id"],
             "created": r["created"], "created_by": r["created_name"], "changed": r["changed"], "changed_by": r["changed_name"]}
