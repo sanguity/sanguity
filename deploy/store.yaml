@@ -41,14 +41,16 @@ first_run: >-
   in setup-code.txt in {data}.
 key_note: >-
   Keep a copy of {key} somewhere other than the data and its backups: without it, the records can't be read.
-# pictures, as paths in this repository (fictional demo data, tools/screenshots.py); store-sized ones: slice 2
-icon: docs/logo/sanguity-avatar.png
+# pictures, as paths in this repository: tools/make_store_assets.py draws them in docs/stores/, the icons from the mark
+# and the screenshots from the fictional demo data (Overview, Documents, Labs, Timeline, Costs: its SHOTS, in order)
+icon: docs/stores/icon-512.png
 screenshots:
-  - docs/screenshots/overview.png
-  - docs/screenshots/trends.png
-  - docs/screenshots/timeline.png
-  - docs/screenshots/costs.png
-thumbnail: docs/screenshots/overview.png   # CasaOS's
+  - docs/stores/screenshot-1-1280x800.png
+  - docs/stores/screenshot-2-1280x800.png
+  - docs/stores/screenshot-3-1280x800.png
+  - docs/stores/screenshot-4-1280x800.png
+  - docs/stores/screenshot-5-1280x800.png
+thumbnail: docs/stores/thumbnail-1200x630.png   # CasaOS's
 # the words for each folder (where it's mounted in the container), port (web, receiver, https) and variable, in every
 # store's install form unless stores.<store>.descriptions has its own
 folders:
@@ -102,6 +104,7 @@ stores:
       PGID: The group the app runs as (100 = users).
   casaos:
     category: Productivity
+    icon: docs/stores/icon.svg   # the AppStore prefers an SVG; TrueNAS and Unraid show icon, a PNG
     log: the logs of the sanguity-app container
     data: /DATA/AppData/sanguity/data
     key: the encryption key's folder (/DATA/AppData/sanguity/key)

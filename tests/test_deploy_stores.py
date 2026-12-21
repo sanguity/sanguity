@@ -72,7 +72,7 @@ class StoreFile(Base):
         self.assertEqual(store["description"][1], "Several people, one install: each person signs in with their own account, "
                                                   "and profiles can be shared as owner, editor or viewer.")
         self.assertFalse([t for t in texts(store) if "\n" in t])
-        self.assertEqual(len(store["screenshots"]), 4)
+        self.assertEqual(len(store["screenshots"]), 5)   # owner OK 2026-12-19 (#1757 slice 2 Q2): 4 -> 5, Documents added
         # (#1757 review I1) TZ is taken in once, then set on the page: the words say so wherever the stores show them
         self.assertTrue(store["variables"]["TZ"].endswith("; after that it's set on Settings, Install, General, Phone receiver."))
 
@@ -258,12 +258,14 @@ class Splice(Base):
 
 
 FILES = "https://raw.githubusercontent.com/sanguity/sanguity/main/"
-SHOTS = [FILES + f"docs/screenshots/{n}.png" for n in ("overview", "trends", "timeline", "costs")]
+# owner OK 2026-12-19 (#1757 slice 2 Q2, Q3): the README's four screenshots -> the stores' five in docs/stores/
+SHOTS = [FILES + f"docs/stores/screenshot-{n}-1280x800.png" for n in range(1, 6)]
+ICON = "docs/stores/icon-512.png"   # (#1757 slice 2) store.yaml's icon: TrueNAS's and Unraid's; CasaOS's is icon.svg
 TAGLINE = "Your medical records, insurance claims and wearable data on one private timeline, on your own server"
 CATALOG_PAGE = "https://apps.truenas.com/catalog/sanguity_community/"
 MEDIA = "https://media.sys.truenas.net/apps/sanguity/"   # (#1758) TrueNAS's picture host, stores.truenas.media
 TRUENAS_ICON = MEDIA + "icons/icon.png"
-TRUENAS_SHOTS = [MEDIA + f"screenshots/screenshot{n}.png" for n in range(1, 5)]
+TRUENAS_SHOTS = [MEDIA + f"screenshots/screenshot{n}.png" for n in range(1, 6)]
 TRUENAS = "deploy/truenas/sanguity/"
 TRUENAS_README = """# Sanguity
 
@@ -318,7 +320,7 @@ class TrueNAS(Base):
         store = copy.deepcopy(self.store)
         del store["stores"]["truenas"]["media"]
         got = {f.name: f.value for f in self.s.fields(store, ROOT) if f.file == TRUENAS + "app.yaml"}
-        self.assertEqual((got["icon"], got["screenshots"]), (FILES + "docs/logo/sanguity-avatar.png", SHOTS))
+        self.assertEqual((got["icon"], got["screenshots"]), (FILES + ICON, SHOTS))
         store["stores"]["truenas"]["media"] = "https://media.example.test/apps/x/"
         store["icon"], store["screenshots"] = "docs/a.svg", ["docs/b.webp", "docs/c.png"]
         got = {f.name: f.value for f in self.s.fields(store, ROOT) if f.file == TRUENAS + "app.yaml"}
@@ -414,7 +416,7 @@ class Unraid(Base):
         self.assertEqual(len(OVERVIEW), 1077)
         self.assertEqual(got, {
             "Name": "Sanguity", "Overview": OVERVIEW, "Requires": FIRST_STEPS_UNRAID, "Category": "Productivity: Tools:",
-            "Icon": FILES + "docs/logo/sanguity-avatar.png", "Screenshot": SHOTS,
+            "Icon": FILES + ICON, "Screenshot": SHOTS,
             "Support": "https://github.com/sanguity/sanguity/issues", "Project": "https://github.com/sanguity/sanguity",
             "Changes": "[b]See the changelog:[/b] https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md"})
 
@@ -479,8 +481,8 @@ class CasaOS(Base):
         self.assertEqual(got["x-casaos.title.en_US"], "Sanguity")
         self.assertEqual(got["x-casaos.tagline.en_US"], TAGLINE)
         self.assertEqual(got["x-casaos.screenshot_link"], SHOTS)
-        self.assertEqual(got["x-casaos.thumbnail"], FILES + "docs/screenshots/overview.png")
-        self.assertEqual(got["x-casaos.icon"], FILES + "docs/logo/sanguity-avatar.png")
+        self.assertEqual(got["x-casaos.thumbnail"], FILES + "docs/stores/thumbnail-1200x630.png")
+        self.assertEqual(got["x-casaos.icon"], FILES + "docs/stores/icon.svg")   # its own, stores.casaos.icon
         self.assertEqual(got["x-casaos.author"], "Sanguity")
         self.assertEqual(got["x-casaos.developer"], "Sanguity")
         self.assertEqual(got["x-casaos.category"], "Productivity")
@@ -555,7 +557,7 @@ CDN = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Sangui
 FAKE = "sha256:" + "0123456789abcdef" * 4   # a made-up digest: no image has it
 PROFILE = ('<?xml version="1.0"?>\n<CommunityApplications>\n'
            "  <Profile>The Unraid template for Sanguity. " + TAGLINE + ". Support: https://github.com/sanguity/sanguity/issues</Profile>\n"
-           "  <Icon>" + FILES + "docs/logo/sanguity-avatar.png</Icon>\n"
+           "  <Icon>" + FILES + ICON + "</Icon>\n"
            "  <WebPage>https://github.com/sanguity/sanguity</WebPage>\n</CommunityApplications>\n")
 
 
@@ -721,12 +723,13 @@ class Bundle(Base):
         """(#1757) The AppStore's names: icon, thumbnail, screenshot-1..., each file's own extension, in store.yaml's order."""
         store = self.s.load(ROOT)
         self.assertEqual(self.s.casaos_pictures(store), [
-            (["x-casaos", "icon"], "docs/logo/sanguity-avatar.png", "icon.png"),
-            (["x-casaos", "thumbnail"], "docs/screenshots/overview.png", "thumbnail.png"),
-            *((["x-casaos", "screenshot_link"], f"docs/screenshots/{n}.png", f"screenshot-{i}.png")
-              for i, n in enumerate(("overview", "trends", "timeline", "costs"), 1))])
-        store["icon"], store["screenshots"] = "docs/a.svg", ["docs/b.webp"]
-        self.assertEqual([n for _, _, n in self.s.casaos_pictures(store)], ["icon.svg", "thumbnail.png", "screenshot-1.webp"])
+            (["x-casaos", "icon"], "docs/stores/icon.svg", "icon.svg"),
+            (["x-casaos", "thumbnail"], "docs/stores/thumbnail-1200x630.png", "thumbnail.png"),
+            *((["x-casaos", "screenshot_link"], f"docs/stores/screenshot-{i}-1280x800.png", f"screenshot-{i}.png") for i in range(1, 6))])
+        store["stores"]["casaos"]["icon"], store["screenshots"] = "docs/a.webp", ["docs/b.webp"]
+        self.assertEqual([n for _, _, n in self.s.casaos_pictures(store)], ["icon.webp", "thumbnail.png", "screenshot-1.webp"])
+        del store["stores"]["casaos"]["icon"]   # without its own, store.yaml's icon
+        self.assertEqual(self.s.casaos_pictures(store)[0], (["x-casaos", "icon"], ICON, "icon.png"))
 
     def test_the_unraid_profile(self):
         """(#1757) CA's ca_profile.xml from store.yaml; a forum thread as the support link is also its <Forum>."""
@@ -928,6 +931,22 @@ class Assets(Base):
         mark = read(ROOT, "docs/logo/sanguity-mark.svg")
         self.assertEqual(mark.count('viewBox="0 0 64 64"'), 1)
         self.assertEqual(read(ROOT, "docs/stores/icon.svg"), mark.replace('viewBox="0 0 64 64"', 'viewBox="-8 -8 80 80"'))
+
+    def test_store_yaml_names_them(self):
+        self.assertEqual(self.store["icon"], ICON)
+        self.assertEqual(self.store["stores"]["casaos"]["icon"], "docs/stores/icon.svg")
+        self.assertEqual(self.store["thumbnail"], "docs/stores/thumbnail-1200x630.png")
+        self.assertEqual(self.store["screenshots"], [f"docs/stores/screenshot-{i}-1280x800.png" for i in range(1, self.N + 1)])
+
+    def test_the_templates_link_them(self):
+        xml = read(ROOT, UNRAID)
+        links = re.findall(r"<(?:Icon|Screenshot)>([^<]*)</", xml)
+        x = yaml.safe_load(read(ROOT, CASAOS))["x-casaos"]
+        links += [x["icon"], x["thumbnail"], *x["screenshot_link"]]
+        self.assertEqual(len(links), 2 * self.N + 3)
+        for link in links:
+            self.assertTrue(link.startswith(FILES + "docs/stores/"), link)
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, *link[len(FILES):].split("/"))), link)
 
 
 class CommandLine(Base):

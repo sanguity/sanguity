@@ -229,13 +229,14 @@ x-casaos:
   repo: https://github.com/sanguity/sanguity
   support: https://github.com/sanguity/sanguity/issues
   docs: https://github.com/sanguity/sanguity#readme
-  icon: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/logo/sanguity-avatar.png
+  icon: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/icon.svg
   screenshot_link:
-    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/overview.png
-    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/trends.png
-    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/timeline.png
-    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/costs.png
-  thumbnail: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/overview.png
+    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-1-1280x800.png
+    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-2-1280x800.png
+    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-3-1280x800.png
+    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-4-1280x800.png
+    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-5-1280x800.png
+  thumbnail: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/thumbnail-1200x630.png
   title:
     en_US: Sanguity
   tagline:
