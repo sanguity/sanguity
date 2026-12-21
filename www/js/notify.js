@@ -7,7 +7,7 @@
      (adminStart: loadNotifyServer).
    - Settings → You → Notifications (#notify, everyone): shown once the server is set; this person's own topic's
      address to subscribe to (Copy, Send a test, Make a new topic), marked when it was made new along with another
-     change until it's copied or a test reaches it (#1558), and each profile they can see, with New results, Dose
+     change until it's copied or a test reaches it (#1558), and each profile they can see, with New records, Dose
      reminders and Running low (Say which medication under it, refill 7), each turned on or off at once. account.js starts it (acctStart).
    call() and plural() are settings.js's. */
 "use strict";   // $, el, setRow, toast and sayIn come from util.js, helpNodes and present from util-app.js
@@ -108,7 +108,7 @@ function notifyDiscard() {
 }
 
 /* ---------------------------------------------------------------- You → Notifications: this person's choices */
-const NOTIFY_KINDS = [["results", "New results", "when a connected portal brings new records"],
+const NOTIFY_KINDS = [["results", "New records", "when someone else's import brings new records"],
   ["doses", "Dose reminders", "at the times of the medication schedules with Remind me on (paused ones don't)"],
   ["refills", "Running low", "once, some days before a medication's supply count ends, for the medications with Remind me on under their Supply"]];
 
@@ -158,7 +158,8 @@ async function loadNotify() {
     try { await call("me/notify/topic", "POST"); await loadNotify(); sayIn($("#notifyTopicMsg"), "A new topic: subscribe to it on each device."); $("#notifyAgain").focus(); }
     catch (e) { sayIn(tmsg, e.message, true); }
   }});
-  const kinds = NOTIFY_KINDS.filter(([k]) => k !== "results" || sgConnected(ME));   // (#1442) New results only while connected sources are on
+  // (#1670, whats-new 4) New records on every profile, connected sources on or off (#1442's condition gone); a portal named only while they're on
+  const kinds = NOTIFY_KINDS.map(([k, label, what]) => [k, label, k === "results" && sgConnected(ME) ? "when someone else's import or a connected portal brings new records" : what]);
   const rows = d.profiles.map(p => {
     const group = el("div", {class: "notify-kinds", role: "group", "aria-labelledby": "notifyP" + p.id});
     group.append(...kinds.map(([k, label]) => {
@@ -185,8 +186,7 @@ async function loadNotify() {
   card.replaceChildren(...present(
     el("h2", {id: "notifyHd", tabindex: -1, text: "Notifications"}), mark,
     helpNodes(`To your own topic on ${d.host}, this server's own notification server, for the profiles you turn them on for.\n` +
-      "Each says only which profile and what kind, like “Sanguity: " + (sgConnected(ME) ? "new results for Ben" : "a dose is due for Ben") +
-      "”: never a result, a medication or anything else of the records, unless you tick Say which medication under a profile's Running low. Tapping one opens Sanguity, where you sign in to see what it is. " +
+      "Each says only which profile and what kind, like “Sanguity: new records for Ben”: never a result, a medication or anything else of the records, unless you tick Say which medication under a profile's Running low. Tapping one opens Sanguity, where you sign in to see what it is. " +
       kinds.map(([, label, what]) => label + ": " + what).join(". ") + ". The topic is yours alone and can't be guessed: " +
       "keep its address to yourself, since whoever subscribes to it sees what's sent there."),
     setRow([el("p", {class: "set-row-name", text: "Your topic"}),

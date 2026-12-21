@@ -620,7 +620,7 @@ section("notify", "Notifications", "Sent only to a notification server you run y
         "turn them on.\nA self-hosted ntfy server. Nothing is sent until it's set and someone turns them on for a profile, "
         "under Settings → You → Notifications: each person gets a topic of their own there, unguessable, that only they "
         "subscribe to, and only the profiles they can see. Each says only which profile and what kind (\u201cSanguity: "
-        "new results for Ben\u201d, \u201cSanguity: a dose is due for Ben\u201d): never a result, a medication or "
+        "new records for Ben\u201d, \u201cSanguity: a dose is due for Ben\u201d): never a result, a medication or "
         "anything else of the records. Tapping one opens Sanguity, where its person signs in to see what it is.")
 define("notify.url", "notify", "Notification server", "", notify_url, scope="install", private=False, kind="url",
        help="Your ntfy server's address, like https://ntfy.example.com. https:// only, unless the server is on your "
