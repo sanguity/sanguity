@@ -2034,6 +2034,14 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .info{display:inline-flex}
 :is(.set-hd,.set-top-hd)>.info{margin-right:auto}
 .info>.btn{margin:0;color:var(--ink2);font-size:var(--fs-4)}
+.ex-terms{margin:0;display:grid;gap:var(--sp-2)}
+.ex-terms>dt{font-weight:var(--fw-semibold);color:var(--ink)}
+.ex-terms>dd{margin:2px 0 0;color:var(--ink2)}
+.ex-info{margin:0;color:var(--ink2);font-size:var(--fs-4)}
+.lt-says-row{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap;margin:0 0 var(--sp-2)}
+.lt-says-row>.hint{margin:0}
+.ov-out-hd{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap;margin:0 0 var(--sp-1)}
+.ov-out-hd>.ov-out-say{margin:0}
 /* a disclosure named for what's in it (#176, #280: "How undo works"), the same on every page */
 details.more{margin:0 0 var(--sp-2);color:var(--ink2);font-size:var(--fs-3)}   /* steps read while doing the task: 14 px, as instructions are */
 details.more>summary{cursor:pointer;width:fit-content;color:var(--ink2);border-radius:var(--r-sm);padding:1px 2px;margin-left:-2px}

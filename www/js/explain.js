@@ -240,6 +240,7 @@ function explainOpen(name, from, {kind = "lab"} = {}) {
   explainOpen.at = {kind, name: label, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
   p.setAttribute("aria-label", heading);
   p.replaceChildren(...body);
+  explainTabindex(p);
   explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
   explainPlace();
@@ -299,10 +300,15 @@ function explainTerms(place) {
   const ids = ps[place];
   return Array.isArray(ids) ? ids.filter(id => typeof id === "string" && Object.hasOwn(ts, id)).map(id => ts[id]) : [];
 }
+/* (#1520 slice 9) keep #explainPop keyboard-focusable when its body has no interactive descendant (scrollable-region-focusable) */
+const explainTabindex = p => {
+  if (p.querySelector("a, button, input, select, textarea, [tabindex]")) p.removeAttribute("tabindex");
+  else p.setAttribute("tabindex", "0");
+};
 /* (#1520 slice 9) a place's results terms as nodes: heading (title), a <dl> of each term and text, and the fixed foot line */
-function explainTermsBody(place, {title = true} = {}) {
+function explainTermsBody(place, {title = EXPLAIN_SAYS.resultsTitle} = {}) {
   const terms = explainTerms(place); if (!terms.length) return [];
-  return present(title ? el("p", {class: "ex-title", text: EXPLAIN_SAYS.resultsTitle}) : null,
+  return present(title ? el("p", {class: "ex-title", text: title}) : null,
     el("dl", {class: "ex-terms"}, ...terms.flatMap(t => [el("dt", {text: t.term}), el("dd", {text: t.text})])),
     el("p", {class: "ex-foot", text: EXPLAIN_SAYS.resultsFoot}));
 }
@@ -331,7 +337,7 @@ function explainTermsOpen(place, from, label = EXPLAIN_SAYS.resultsTitle) {
     return;
   }
   if (open && explainOpen.from === from) { p.hidePopover(); return; }
-  const body = explainTermsBody(place); if (!body.length) return;
+  const body = explainTermsBody(place, {title: label}); if (!body.length) return;
   const host = from.closest("dialog") || document.body;
   if (p.parentElement !== host) {
     if (open) { explainOpen.moving = true; try { p.hidePopover(); } finally { explainOpen.moving = false; } }
@@ -343,6 +349,7 @@ function explainTermsOpen(place, from, label = EXPLAIN_SAYS.resultsTitle) {
   explainOpen.at = {name: place, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
   p.setAttribute("aria-label", label);
   p.replaceChildren(...body);
+  explainTabindex(p);
   explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
   explainPlace();

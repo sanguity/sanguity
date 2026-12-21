@@ -525,9 +525,13 @@ class File(unittest.TestCase):
                                        "flag-low": {"text": ["below the range"]}})
 
     def test_results_terms_agree_with_page_constants(self):   # (#1520 slice 9)
-        ranges_src = open(os.path.join(ROOT, "www", "js", "ranges.js"), encoding="utf-8").read()
-        drawer_src = open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8").read()
-        latest_src = open(os.path.join(ROOT, "www", "js", "latest.js"), encoding="utf-8").read()
+        def src_of(*parts):
+            with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
+                return f.read()
+        ranges_src = src_of("www", "js", "ranges.js")
+        drawer_src = src_of("www", "js", "drawer.js")
+        latest_src = src_of("www", "js", "latest.js")
+        ledger_src = src_of("www", "js", "lab-ledger.js")
         flags = {k: f"{m} {w}" for k, m, w in re.findall(r'\b([HLA]):\s*\{mark:\s*"([^"]+)",\s*word:\s*"([^"]+)"', ranges_src)}
         self.assertEqual(set(flags), {"H", "L", "A"})
         r_from = re.search(r'const RANGE_FROM_SETTINGS = "([^"]+)";', ranges_src).group(1)
@@ -538,7 +542,7 @@ class File(unittest.TestCase):
         self.assertEqual(by_id["flag-high"]["term"], flags["H"])
         self.assertEqual(by_id["flag-low"]["term"], flags["L"])
         self.assertEqual(by_id["flag-flagged"]["term"], flags["A"])
-        self.assertIn("In range", ranges_src)
+        self.assertIn('text: "In range"', ranges_src)
         self.assertEqual(by_id["range-from-settings"]["term"], r_from)
         self.assertIn(r_from, r_note)
         for key in ("Profile", "Labs and ranges", "coloured", "no range"):
@@ -548,6 +552,9 @@ class File(unittest.TestCase):
         self.assertEqual(by_id["settings-range"]["term"], "settings range")
         self.assertIn("(from the other copy's report)", drawer_src)
         self.assertEqual(by_id["other-copy"]["term"], "from the other copy's report")
+        self.assertIn('"Reported "', ledger_src)
+        self.assertIn("`Reported ", drawer_src)
+        self.assertEqual(by_id["reported"]["term"], "Reported")
         self.assertIn('"Reported ref "', drawer_src)
         self.assertEqual(by_id["reported-ref"]["term"], "Reported ref")
         self.assertIn('"Results given in words"', latest_src)

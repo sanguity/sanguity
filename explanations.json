@@ -754,13 +754,13 @@
  ],
  "terms": [
   {"id": "flag-high", "group": "results", "term": "▲ High", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
-   "text": "The lab's report marked this result above the range it printed, or the figure sat above the range when the report gave no flag. Sanguity shows the report's own mark.",
+   "text": "The lab's report marked this result above the range it printed, or the figure sat above the range it printed or a range set in Profile, Labs and ranges when the report gave no flag.",
    "allow": {"text": ["above the range"]}, "source": "sanguity"},
   {"id": "flag-low", "group": "results", "term": "▼ Low", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
-   "text": "The lab's report marked this result below the range it printed, or the figure sat below the range when the report gave no flag. Sanguity shows the report's own mark.",
+   "text": "The lab's report marked this result below the range it printed, or the figure sat below the range it printed or a range set in Profile, Labs and ranges when the report gave no flag.",
    "allow": {"text": ["below the range"]}, "source": "sanguity"},
   {"id": "flag-flagged", "group": "results", "term": "◆ Flagged", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
-   "text": "The report flagged this result without saying which way from the range. Sanguity shows the report's own mark.",
+   "text": "The lab's report marked this result as flagged without saying which way.",
    "source": "sanguity"},
   {"id": "in-range", "group": "results", "term": "In range", "where": ["labs-legend"],
    "text": "Inside the range the report printed, or the range set in Profile, Labs and ranges, when the report gave none.",
@@ -772,7 +772,7 @@
    "text": "The report printed no range, so this row uses a range set in Profile, Labs and ranges.",
    "source": "sanguity"},
   {"id": "reported", "group": "results", "term": "Reported", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
-   "text": "The value as the report originally gave it, before Sanguity converted it to the unit chosen for this profile.",
+   "text": "The value as originally printed on the lab's report, before Sanguity converted or combined units.",
    "source": "sanguity"},
   {"id": "reported-ref", "group": "results", "term": "Reported ref", "where": ["lab-results"],
    "text": "The reference range text printed on the lab's report, kept when it reads differently from the range shown in the table.",
@@ -781,7 +781,7 @@
    "text": "This copy of the report printed no reference range, so the row shows the range printed on another copy of the same result.",
    "source": "sanguity"},
   {"id": "results-in-words", "group": "results", "term": "Results given in words", "where": ["latest"],
-   "text": "Tests whose results came back as text, such as negative or no growth, rather than as figures, for tests with no figure in this period.",
+   "text": "Tests whose results came back as text, such as negative or no growth, rather than as figures, for tests with no figure in this period when shown in this view.",
    "source": "sanguity"}
  ]
 }
