@@ -79,8 +79,8 @@ Profile events (profile_id set), readable by the profile's owners:
   labmap        {"change": "add" | "keep" | "change" | "check" | "remove" | "undo", "matches", "moved"?}: lab-name
                 matches of the profile's own made, kept as their own test, changed, kept (one to check), removed or
                 undone by an owner or editor, with how many saved results were re-filed (labmap.py, #1097; never names)
-  notify        {"kind": "results" | "doses", "on"}: someone turned a kind of notification on or off for the profile
-                (notify.py, #1130)
+  notify        {"kind": "results" | "doses" | "refills" | "refills_named", "on"}: someone turned a kind of notification
+                on or off for the profile (notify.py, #1130; refills, #1667)
   insurance     {"change": "add" | "change" | "delete" | "photo" | "photo.delete" | "read", "side"?}: an insurance
                 plan added, changed or removed, a photo of its card's front or back put on or taken off, or a card's
                 photo read by text recognition for suggestions (insurance.py, #1137, #1168; never the plan's name,
