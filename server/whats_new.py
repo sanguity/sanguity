@@ -5,7 +5,8 @@ The marker is the newest import the account had been shown when it last said Don
 An import is new to the account when its id is greater (ids only grow and never come again, db.py versions 37 and 39)
 and someone else brought it: not typed in by the account (imports.created_by), not an upload or a pull it started or
 saved (its job's created_by or confirmed_by), and never the setup build's rebuild, which stores every record again. An
-import of nothing (no event, lab series, document or watch data) isn't news. Who brought one is `brought()`'s, which
+import of nothing (no event, lab series, document or watch data) isn't news; to a viewer, nor is one of menstrual cycle
+records alone, which only owners and editors are told of (watch_store.shows). Who brought one is `brought()`'s, which
 the notification of new records reads (notify.imported, whats-new 4). So:
   - a membership starts at its profile's newest import (start(), wherever one is made; step NEWS for those there
     already): nothing already there is new to someone newly given access;
@@ -34,6 +35,9 @@ def marker(db, uid, pid):
     return {"import": r[0], "at": r[1]} if r else None
 
 
+EDITS = ("owner", "editor")   # the roles that see cycle records (cycle_tracking.status)
+
+
 def new_imports(db, uid, pid):
     """The ids of pid's imports new to uid, oldest first ([] with no marker)."""
     m = marker(db, uid, pid)
@@ -47,12 +51,17 @@ def new_imports(db, uid, pid):
            AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.profile_id=i.profile_id AND j.import_id=i.id
                           AND (j.created_by=? OR j.confirmed_by=?))
            ORDER BY i.id""", (pid, m["import"], uid, uid, uid)).fetchall()
-    return [r[0] for r in rows if r[1] or watch_store.has_import(pid, r[0])]
+    alone = [r[0] for r in rows if not r[1] and watch_store.has_import(pid, r[0])]   # watch data and nothing else
+    if alone:
+        role = db.execute("SELECT role FROM memberships WHERE user_id=? AND profile_id=?", (uid, pid)).fetchone()
+        if not role or role[0] not in EDITS:
+            alone = [i for i in alone if watch_store.shows(pid, i)]
+    return [r[0] for r in rows if r[1] or r[0] in alone]
 
 
 def brought(db, pid, iid):
     """(whats-new 4) Who brought import iid of pid, by new_imports' own rule: the accounts it is no news to (who typed it
-    in, who started or saved its job), a set; None when it's news to no one (not pid's, the setup build's rebuild, an
+    in, who started or saved its job; the profile's viewers, when all it brought is cycle records), a set; None when it's news to no one (not pid's, the setup build's rebuild, an
     import of nothing). notify.imported tells everyone else who wants it."""
     from . import watch_store
     r = db.execute(
@@ -64,6 +73,8 @@ def brought(db, pid, iid):
     by = {r["created_by"]} - {None}
     for j in db.execute("SELECT created_by, confirmed_by FROM jobs WHERE profile_id=? AND import_id=?", (pid, iid)):
         by |= {j[0], j[1]} - {None}
+    if not r["rows"] and not watch_store.shows(pid, iid):
+        by |= {m[0] for m in db.execute("SELECT user_id, role FROM memberships WHERE profile_id=?", (pid,)) if m[1] not in EDITS}
     return by
 
 

@@ -26,7 +26,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, backup, config, db as dbm, history, manage, main, profiles as prof, records, settings, summary, uploads, watch_store, whats_new   # noqa: E402
+from server import accounts, activity, backup, config, cycle_tracking, db as dbm, history, manage, main, profiles as prof, records, settings, summary, uploads, watch_store, whats_new   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -237,6 +237,37 @@ class Marker(Case):
         self.db().execute("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES('fictional-doc', ?, 'fictional.pdf', 'pdf', ?)",
                           (self.pid, doc))
         self.assertEqual(self.new("robin"), [doc])   # a document of its own
+
+    def watch_import(self, summary):
+        """kim's upload that brought no event, result or document, and this watch summary (watch_store.save_import)."""
+        iid = self.store({"events": [], "details": {}, "costs": [], "labs": []}, "upload", job=("kim", "kim"))
+        db = self.db()
+        with dbm.transaction(db):
+            watch_store.save_import(db, self.pid, {"updated": "2026-12-09T08:00:00+00:00", "tz": "UTC", "last_payload": None,
+                                                   "source": "Apple Health", "metrics": [], "exercise": [], **summary}, import_id=iid)
+        self.addCleanup(os.remove, watch_store.layer_path(self.pid, iid))
+        return iid
+
+    def test_cycle_records_alone_are_no_news_to_a_viewer(self):   # (#1670) who can't see them, nor that they're kept
+        db, u = self.db(), self.uid
+        with dbm.transaction(db):
+            cycle_tracking.turn(db, self.pid, True, u["robin"])
+        self.addCleanup(shutil.rmtree, cycle_tracking.imported_dir(self.pid), True)
+        flow = {"cycle": [{"kind": "flow", "day": "2026-12-09", "value": "medium", "app": "Apple Health"}]}
+        alone = self.watch_import(flow)
+        self.assertTrue(os.path.isfile(cycle_tracking.imported_path(self.pid, alone)))
+        self.assertEqual((self.new("robin"), self.new("vera")), ([alone], []), "an owner's news, never a viewer's")
+        self.assertEqual(whats_new.brought(db, self.pid, alone), {u["kim"], u["vera"]}, "nor their notification")
+        self.assertEqual(whats_new.count(db, u["vera"], self.pid, T), {"imports": 0, "results_flagged": 0})
+        r = self.c["vera"].get(f"/api/profiles/{self.pid}/news")
+        self.assertEqual((r.status_code, r.json()["imports"]), (200, []))
+        with mock.patch.object(watch_store, "_read", side_effect=ValueError("unreadable")):   # weakened: stands in for a file that can't be read
+            self.assertEqual((self.new("robin"), self.new("vera")), ([alone], []), "nor when it can't be read")
+        steps = {"metrics": [{"key": "steps", "name": "Steps", "unit": "steps", "group": "Activity", "pts": [["2026-12-09", 4000]]}]}
+        height = {"heights": [["2026-12-09", 170.0, None, "cm"]]}
+        both = [self.watch_import({**flow, **x}) for x in (steps, height)]   # with something they can see: that is news
+        self.assertEqual((self.new("robin"), self.new("vera")), ([alone, *both], both))
+        self.assertEqual([whats_new.brought(db, self.pid, i) for i in both], [{u["kim"]}] * 2)
 
     def test_done_only_moves_on_never_past_the_newest_and_is_each_accounts(self):
         a = self.store(ONE, "manual", by="kim")

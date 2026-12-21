@@ -359,6 +359,24 @@ def has_import(pid, import_id):
     return os.path.isfile(layer_path(pid, import_id))
 
 
+EMPTY_MOST = 4096   # bytes: an import's own summary larger than this holds something (one of nothing is a few hundred)
+
+
+def shows(pid, import_id):
+    """(#1670) Whether that import brought watch data a viewer of the profile can see: its own summary holds something.
+    An export of menstrual cycle records alone keeps a summary of nothing beside them (save_import), and a viewer isn't
+    told they exist. False when it can't be read."""
+    path = layer_path(pid, import_id)
+    try:
+        if os.path.getsize(path) > EMPTY_MOST:   # (years of an export's days aren't read only to say so)
+            return True
+        s = _read(path) or {}
+    except (OSError, ValueError, crypto.KeyError_):
+        return False
+    return any(m.get("pts") for m in s.get("metrics") or [] if isinstance(m, dict)) \
+        or any(isinstance(v, (list, dict)) and v for k, v in s.items() if k != "metrics")
+
+
 def import_counts(pid, import_id):
     """{"watch_days", "workouts", "readings"} of what an import brought (its own summary), for the import history of
     an import with no job to say so (records typed in, #224); {} when it brought none."""
