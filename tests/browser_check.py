@@ -16302,15 +16302,20 @@ def supply_check(browser, base, cookies, check):
     try:
         pg.goto(base + "/?profile=1#medications")
         pg.wait_for_function("typeof booted !== 'undefined' && booted && typeof SUPPLY !== 'undefined'", timeout=20000)
-        # 1. before: the count as the server gives it
+        # 1. before: the count as the server gives it (when run after #162 at L32715, the demo's reminders were deleted,
+        # leaving #162's no-amount reminder on acyclovir so acyclovir falls back to its days basis at -6)
         st, got = js(send, ["", "GET", None])
         est = {e["key"]: e for e in (got or {}).get("estimates", [])}
-        check("Supply (#1667, refill 5 & 8): the demo's current medications counted (Acyclovir by units, Ondansetron and Allopurinol by days), all running low at CHECK_NOW, none ended",
+        has_ac_units = js("""() => (DATA.reminders || []).some(r => r.med === 'acyclovir' && !r.paused && !r.asneeded
+          && (r.amounts || []).length > 0 && (r.amounts || []).every(a => a && a.amount > 0 && /^tab/i.test(a.unit || '')))""")
+        want_ac = ("units", -21) if has_ac_units else ("days", -6)
+        demo_order = ["acyclovir", "ondansetron", "allopurinol"] if has_ac_units else ["ondansetron", "acyclovir", "allopurinol"]
+        check(f"Supply (#1667, refill 5 & 8): the demo's current medications counted (Acyclovir by {want_ac[0]}, Ondansetron and Allopurinol by days), all running low at CHECK_NOW, none ended",
               st == 200 and {"acyclovir", "allopurinol", "ondansetron"} <= set(est)
-              and {k: est[k]["basis"] for k in ("acyclovir", "ondansetron", "allopurinol")} == {"acyclovir": "units", "ondansetron": "days", "allopurinol": "days"}
+              and {k: est[k]["basis"] for k in ("acyclovir", "ondansetron", "allopurinol")} == {"acyclovir": want_ac[0], "ondansetron": "days", "allopurinol": "days"}
               and all(est[k]["low"] and not est[k]["ended"] for k in ("acyclovir", "ondansetron", "allopurinol"))
-              and (est["acyclovir"]["days_left"], est["ondansetron"]["days_left"], est["allopurinol"]["days_left"]) == (-21, -10, -6),
-              [st, {k: [e["basis"], e["end"], e["days_left"], e["low"], e["ended"]] for k, e in est.items()}])
+              and (est["acyclovir"]["days_left"], est["ondansetron"]["days_left"], est["allopurinol"]["days_left"]) == (want_ac[1], -10, -6),
+              [st, has_ac_units, {k: [e["basis"], e["end"], e["days_left"], e["low"], e["ended"]] for k, e in est.items()}])
         # 2. the card, with the demo's active counts (three running low)
         pg.wait_for_selector("#medSupply li.sup-row, #medSupply p.hint", timeout=10000)
         pg.wait_for_function("!document.querySelector('#medSupply .sup-state')", timeout=10000)
@@ -16319,8 +16324,8 @@ def supply_check(browser, base, cookies, check):
         check("Supply (#1667, refill 5 & 8): the Medications tab's Supply card, after Today in its column, says where its count comes from; "
               "active demo rows shown in order, no ended count as a row, three Running low pills",
               c and c["h2"] == "Supply" and c["after"] == "medToday" and c["side"] and c["hints"][0] == "Counted from fills and schedules. Not a prescription."
-              and [r["key"] for r in c["rows"][:3]] == ["acyclovir", "ondansetron", "allopurinol"]
-              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 3 and c["none"] is None, [c, sorted(ended)])
+              and [r["key"] for r in c["rows"][:3]] == demo_order
+              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 3 and c["none"] is None, [c, demo_order, sorted(ended)])
         # (#280) one line of hint at most under its heading before what the card holds, at 1400 px beside the sidebar (as the
         # opening part's help text check measures it): what it says of the count is the card's content, not a second hint
         pg.set_viewport_size({"width": 1400 + 248, "height": 900})
@@ -16430,9 +16435,11 @@ def supply_check(browser, base, cookies, check):
         tab("medications")
         c, cw = card(), cur_words()
         mine_row = next((r for r in c["rows"] if r["key"] == MED), None)
+        demo_ends = {"acyclovir": ac_end, "ondansetron": on_end, "allopurinol": al_end}
+        demo_said = [f"{est[k]['name']} (counted to {demo_ends[k]})" for k in demo_order]
         check("Supply (#1667, refill 5 & 8): the card lists it after the demo's earlier-ended low counts, running low, its days and end in words, the pill in words, its count "
               "noted under it; its Current row says its days left",
-              [r["key"] for r in c["rows"][:4]] == ["acyclovir", "ondansetron", "allopurinol", MED]
+              [r["key"] for r in c["rows"][:4]] == [*demo_order, MED]
               and mine_row and mine_row["r"] == f"about {n} days left · to {END}" and mine_row["pill"] == "Running low"
               and mine_row["rtext"] == f"about {n} days left · to {END} Running low"
               and mine_row["s"] == f"from the count of 9 tablets noted on {D}, by the schedule and the doses logged" and cw.get(MED) == f" · about {n} days left",
@@ -16459,7 +16466,7 @@ def supply_check(browser, base, cookies, check):
         # 5. the Overview's line, its link to the card
         tab("overview")
         ln = line()
-        want_line = f"Running low by the count: Acyclovir 400 mg tablet (counted to {ac_end}), Ondansetron 8 mg tablet (counted to {on_end}), Allopurinol 300 mg tablet (counted to {al_end}) and 1 more"
+        want_line = f"Running low by the count: {', '.join(demo_said)} and 1 more"
         check("Supply (#1667, refill 5 & 8): the Overview's Today's medication doses says under its heading what's running low by the count, "
               "a link to the Supply card",
               ln == {"text": want_line, "href": "#medications", "n": 1}, [ln, want_line])
@@ -16543,7 +16550,7 @@ def supply_check(browser, base, cookies, check):
             pg.click(f"{SECT} form.sup-usual button[type=submit]")
         pg.wait_for_function(f"!document.querySelector('{SECT} .sup-now .badge')", timeout=10000)
         tab("overview")
-        want_demo_line = f"Running low by the count: Acyclovir 400 mg tablet (counted to {ac_end}), Ondansetron 8 mg tablet (counted to {on_end}) and Allopurinol 300 mg tablet (counted to {al_end})"
+        want_demo_line = f"Running low by the count: {demo_said[0]}, {demo_said[1]} and {demo_said[2]}"
         check("Supply (#1667, refill 5 & 8): Save sends the usual days' supply and days before with the row's other numbers as they were and its "
               "revision; said; the pill gone (its days left above 2 now), and the medication dropped from the Overview's line while the demo's low counts remain",
               writes() == [["PUT", "/api/profiles/1/medications/supply", {"med": MED, "usual_days": 45, "usual_qty": None, "lead": 2, "remind": False, "off": False,
@@ -16801,7 +16808,7 @@ def supply_check(browser, base, cookies, check):
         tab("overview")
         pg.wait_for_selector("#ovDoses .ov-supply", timeout=20000)
         pg.set_viewport_size({"width": 320, "height": 640})
-        js("k => { MEDS.find(m => m.key === 'acyclovir').name = 'Z'.repeat(200); MEDS.find(m => m.key === k).name = 'Z'.repeat(200); renderAll(); }", MED)
+        js("([first, k]) => { MEDS.find(m => m.key === first).name = 'Z'.repeat(200); MEDS.find(m => m.key === k).name = 'Z'.repeat(200); renderAll(); }", [demo_order[0], MED])
         long_fit = [] if js("document.querySelector('#ovDoses .ov-supply')?.textContent.includes('Z'.repeat(200))") else ["the line doesn't name it"]
         for t in ("overview", "medications"):
             tab(t)
@@ -26157,7 +26164,7 @@ def main():
             rows440 = js("""() => { const c = document.getElementById('ovDoses'), rs = [...c.querySelectorAll('.dose-today')];
                 const one = r => { const b = [...r.children].map(x => x.getBoundingClientRect()); return Math.max(...b.map(x => x.top)) < Math.min(...b.map(x => x.bottom)); };
                 return {n: rs.length, all: todayDoses({id: 'all440'}).querySelectorAll('.dose-today').length, more: c.dataset.more,
-                  link: c.querySelector('a[href="#medications"]')?.textContent.trim(), one: rs.every(one),
+                  link: c.querySelector('a.btn[href="#medications"]')?.textContent.trim(), one: rs.every(one),
                   btns: rs.map(r => [...r.querySelectorAll('.dose-quick button:not([role=menuitem])')].map(b => b.textContent.trim() || b.getAttribute('aria-label').split(':')[0]))}; }""")
             js("""async ids => { for (const id of ids) { const r = await api(`profiles/${PROFILE.id}/medications/reminders/${id}`, {method: 'DELETE'});
                 storePut('reminders', await r.json()); } }""", rem440)
@@ -26173,7 +26180,7 @@ def main():
             page.mouse.move(1, 1)
             look440 = js("""() => { const s = e => e && [...['borderTopStyle', 'borderTopColor', 'backgroundColor', 'borderTopLeftRadius', 'fontSize', 'fontWeight', 'color',
                   'textDecorationLine', 'paddingLeft'].map(p => getComputedStyle(e)[p]), !!e.querySelector('svg.i-arrow-right')].join(' ');
-                return [s(document.querySelector('#ovDoses a[href="#medications"]')), s([...document.querySelectorAll('#view-overview .btn')].find(b => /^Open Costs/.test(b.textContent.trim())))]; }""")
+                return [s(document.querySelector('#ovDoses a.btn[href="#medications"]')), s([...document.querySelectorAll('#view-overview .btn')].find(b => /^Open Costs/.test(b.textContent.trim())))]; }""")
             check("…its way to the Medications tab looks as Open Costs does (#440)", look440[0] and look440[0] == look440[1], look440)
             # #468: with one, two and six doses logged today on an "Any time" row (on the page only, removed after), the
             # logged doses wrap under the medication's name, as on the Medications tab: its box at least its longest word
@@ -50029,7 +50036,7 @@ def main():
             # #440: a viewer's Overview with nothing logged today has a way to the Medications tab, as everyone's does
             # (the day's doses, if any, left out on this page only)
             view440 = zb.evaluate("""() => { DOSES = DOSES.filter(d => doseDay(d) !== zToday()); switchTab('overview');
-                const c = document.getElementById('ovDoses'), a = document.querySelector('#view-overview a[href="#medications"]');
+                const c = document.getElementById('ovDoses'), a = document.querySelector('#view-overview #ovDoses a.btn[href="#medications"]');
                 return [c && c.querySelector('.hint').textContent, a && a.textContent.trim(), !!document.querySelector('#view-overview .dose-quick')]; }""")
             check("a viewer's Overview with nothing logged today says so, and links to the Medications tab (#440)",
                   view440 == ["Nothing logged today.", "Open Medications", False], view440)
