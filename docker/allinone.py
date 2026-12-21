@@ -12,6 +12,9 @@ are stopped too and the container exits, so Docker's restart policy starts it al
   Port 8081   the watch receiver the phone app uploads to
   Port 8443   built-in HTTPS (#1159), served by the app itself once a certificate is set (Settings → Install →
               General → Host): publish it to use it; nothing listens there until then
+  Port 8444   the sharing port (#1339), served by the app itself once set (Settings → Install → General → Sharing
+              port): only share links and calendar feeds marked for the internet answer there; publish it to use it;
+              nothing listens there until then
 
 Folders (mount each one; see deploy/unraid/README.md):
   /data                    the database and each profile's files

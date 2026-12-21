@@ -842,6 +842,35 @@ public addresses' names. Any other name is refused with "This address isn't one 
 (`https://nas.example.com:8443`), to the public addresses: **Settings → Install → General → Host**. A reverse proxy that sends on another name than the browser's must have that name listed
 too. With none set, every name works, as before.
 
+### Sharing links and feeds from the internet
+
+To open share links or fetch calendar feeds from outside your home network (for example Google Calendar or Outlook on
+the web) without putting the sign-in page, Settings or the API on the internet, turn on the **sharing port** (#1339)
+under **Settings → Install → General → Sharing port**. It is off by default.
+
+- **What answers there:** only `share.html` and the static files it loads, `POST /api/share/view`,
+  `GET`/`HEAD /api/profiles/{pid}/calendar.ics`, and `robots.txt` (`Disallow: /`), and only for share links and calendar
+  feeds you mark **Can be opened from the internet** (links and feeds made before turning it on stay home-network only).
+  Everything else — `/`, `/login.html`, `/api/me`, `/api/healthz`, Settings, and WebSockets — returns a bare `Not found.`
+  404. No cookie is read or set.
+- **Ports and templates:** the app listens on port `8444` inside the container. It is unpublished by default:
+  uncomment the sharing port mapping in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default
+  `8732`) or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS
+  (default `30684`, off until published) or Unraid (empty by default) template.
+- **Cloudflare Tunnel example:** point a public hostname (such as `share.example.org`) at the sharing port only —
+  `http://app:8444` on the compose network or `http://127.0.0.1:8732` on the host — never at nginx (`8080`/`8730`).
+- **Caddy example:**
+  ```caddyfile
+  share.example.org {
+      reverse_proxy 127.0.0.1:8732
+  }
+  ```
+- **Trusted proxies:** set **Sharing port's trusted proxies** (`SHARING_TRUSTED_PROXIES`) to the address or network of
+  your tunnel or reverse proxy (never every address). Otherwise `X-Forwarded-For` is ignored and everyone behind the
+  proxy shares one rate-limit and wrong-token count. Leave **Sharing port's HTTPS** off when the tunnel or proxy
+  terminates TLS; choose **Built-in certificate** only if clients connect directly to the sharing port with built-in
+  HTTPS's certificate configured.
+
 ## Privacy and security
 
 - **Self-hosted only.** Your data stays on your server; Sanguity makes no outside requests and has no telemetry.

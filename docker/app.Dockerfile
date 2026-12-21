@@ -86,7 +86,7 @@ LABEL org.opencontainers.image.title="Sanguity" \
       org.opencontainers.image.source="https://github.com/sanguity/sanguity" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.version="${VERSION}"
-EXPOSE 8080 8081 8443
+EXPOSE 8080 8081 8443 8444
 # Healthy once the app, nginx and the watch receiver all answer (#1539), for the all-in-one container; each compose
 # service sets its own check instead, and the one-shot setup turns it off. Never through a proxy (HTTP_PROXY)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=2m --retries=3 \

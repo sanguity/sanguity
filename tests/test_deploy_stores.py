@@ -332,11 +332,13 @@ class TrueNAS(Base):
     def test_questions_descriptions_and_their_mounts(self):
         got = self.of("questions.yaml")
         self.assertEqual(set(got), {"TZ's description", "network.web_port's description", "network.receiver_port's description",
-                                    "network.https_port's description", "storage.data's description", "storage.key's description",
+                                    "network.https_port's description", "network.sharing_port's description",
+                                    "storage.data's description", "storage.key's description",
                                     "storage.backups's description", "storage.watch's description",
                                     "storage.records's description", "storage.config's description"})
         self.assertEqual(got["TZ's description"], self.store["variables"]["TZ"])
         self.assertEqual(got["network.https_port's description"], self.store["ports"]["https"])
+        self.assertEqual(got["network.sharing_port's description"], self.store["ports"]["sharing"])
         with open(os.path.join(ROOT, TRUENAS, "templates", "docker-compose.yaml"), encoding="utf-8") as f:
             template = f.read()
         with open(os.path.join(ROOT, TRUENAS, "ix_values.yaml"), encoding="utf-8") as f:
@@ -422,12 +424,13 @@ class Unraid(Base):
 
     def test_every_config_has_words_but_the_legacy_ones(self):
         configs = {f.where[1]: f for f in self.fs if f.where[0] == "xml-attr"}
-        self.assertEqual(set(configs), {"8080", "8081", "8443", "RECEIVER_PORT", "/data", "/run/secrets/sanguity", "/backups",
+        self.assertEqual(set(configs), {"8080", "8081", "8443", "8444", "RECEIVER_PORT", "/data", "/run/secrets/sanguity", "/backups",
                                         "/watch", "/srv/records", "/config", "TZ", "PUID", "PGID", "SANGUITY_DEPLOYMENT"})
         self.assertEqual(configs["PUID"].name, "Config PUID's Description")
         self.assertEqual((configs["PUID"].value, configs["PUID"].source),
                          ("The user the app runs as, who owns its files (99 = nobody).", "stores.unraid.descriptions.PUID"))
         self.assertEqual((configs["8443"].value, configs["8443"].source), (self.store["ports"]["https"], "ports.https"))
+        self.assertEqual((configs["8444"].value, configs["8444"].source), (self.store["ports"]["sharing"], "ports.sharing"))
         self.assertEqual(configs["TZ"].source, "variables.TZ")
         spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
         check = importlib.util.module_from_spec(spec)
@@ -597,11 +600,12 @@ class Whole(Base):
         tmp = self.tree()
         fs = self.s.fields(self.s.load(tmp), tmp)
         # owner OK 2026-12-18 (#1758 Q3, Q4): 66 -> 67, the TrueNAS template's note (tpl.notes.add_info) is one more field
-        self.assertEqual(len(fs), 67)
+        # (#1339): 67 -> 69, sharing_port in TrueNAS questions.yaml and port 8444 in Unraid sanguity.xml
+        self.assertEqual(len(fs), 69)
         self.assertEqual(collections.Counter(f.file for f in fs), {
-            TRUENAS + "app.yaml": 9, TRUENAS + "item.yaml": 4, TRUENAS + "README.md": 1, TRUENAS + "questions.yaml": 10,
-            TRUENAS + "templates/docker-compose.yaml": 1, UNRAID: 23, CASAOS: 19})
-        self.assertEqual(len({(f.file, f.name) for f in fs}), 67, "each field's name is its own")
+            TRUENAS + "app.yaml": 9, TRUENAS + "item.yaml": 4, TRUENAS + "README.md": 1, TRUENAS + "questions.yaml": 11,
+            TRUENAS + "templates/docker-compose.yaml": 1, UNRAID: 24, CASAOS: 19})
+        self.assertEqual(len({(f.file, f.name) for f in fs}), 69, "each field's name is its own")
         for f in fs:
             with self.subTest(file=f.file, field=f.name):
                 old = read(tmp, f.file)
@@ -617,7 +621,7 @@ class Whole(Base):
         tmp = self.tree()
         for f in self.s.fields(self.s.load(tmp), tmp):
             self.edit(tmp, f.file, lambda t: self.s.put(t, f.where, ["x"] if isinstance(f.value, list) else "x"))
-        self.assertEqual(len(self.s.check(tmp)), 67)   # owner OK 2026-12-18 (#1758 Q4): 66 -> 67, the template's note
+        self.assertEqual(len(self.s.check(tmp)), 69)   # owner OK 2026-12-18 (#1758 Q4): 67; (#1339): +2 sharing port fields
         changed, left = self.s.write(tmp)
         self.assertEqual((sorted(changed), left), (sorted(self.s.FILES), []))
         for file in self.s.FILES:
@@ -958,14 +962,14 @@ class CommandLine(Base):
     def test_check_and_write(self):
         tmp = self.tree()
         code, lines = self.run_it(tmp, "--check")
-        # owner OK 2026-12-18 (#1758 Q4): 66 -> 67 fields here and below, the TrueNAS template's note
-        self.assertEqual((code, lines[-1:]), (0, ["67 fields from deploy/store.yaml, 0 not as it says"]), lines)
+        # owner OK 2026-12-18 (#1758 Q4): 66 -> 67; (#1339): 67 -> 69, sharing port in TrueNAS and Unraid
+        self.assertEqual((code, lines[-1:]), (0, ["69 fields from deploy/store.yaml, 0 not as it says"]), lines)
         item = TRUENAS + "item.yaml"
         self.edit(tmp, item, lambda t: self.s.put(t, ("dump", "tags"), ["x"]))
         code, lines = self.run_it(tmp, "--check")
         self.assertEqual(code, 1, lines)
         self.assertTrue([l for l in lines if l.startswith(f"FAIL   {item}: tags")], lines)
-        self.assertEqual(lines[-1], "67 fields from deploy/store.yaml, 1 not as it says")
+        self.assertEqual(lines[-1], "69 fields from deploy/store.yaml, 1 not as it says")
         code, lines = self.run_it(tmp)
         self.assertEqual(code, 0, lines)
         self.assertIn(f"wrote {item}", lines)
@@ -992,7 +996,7 @@ class CommandLine(Base):
         code, lines = self.run_it(tmp, *args)
         self.assertEqual((code, lines[-1]), (1, "no store files written, 3 wrong"))
         self.assertEqual(self.run_it(tmp, "bundle", "--version", v)[0], 2)   # --digest and --out are needed
-        self.assertEqual(self.run_it(tmp, "--check")[1][-1], "67 fields from deploy/store.yaml, 0 not as it says")
+        self.assertEqual(self.run_it(tmp, "--check")[1][-1], "69 fields from deploy/store.yaml, 0 not as it says")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,9 @@
 One-click installs from the self-hosting app catalogs. Every template runs the published image,
 `ghcr.io/sanguity/sanguity` (built by [`release.yml`](../.github/workflows/release.yml) from a version tag), and sets the
 same things [`compose.release.yaml`](../compose.release.yaml) does: the data folder, the web port and the
-phone-upload port (8730 and 8731; the TrueNAS app's defaults are 30681 and 30682, free in its catalog), the time zone,
+phone-upload port (8730 and 8731; the TrueNAS app's defaults are 30681 and 30682, free in its catalog), the optional
+built-in HTTPS port (8443 inside; TrueNAS 30683) and sharing port (8444 inside, 8732 published; TrueNAS 30684; both off
+until published), the time zone,
 the user and group the app runs as, and a folder for the encryption key kept apart from the data and its backups.
 
 | Folder | Catalog | Format | Runs |

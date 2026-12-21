@@ -14,6 +14,8 @@ process).
 |---|---|---|
 | Web UI port | 8080 | 8730 |
 | Watch receiver port | 8081 | 8731 |
+| Built-in HTTPS port (advanced, off until set) | 8443 | (empty) |
+| Sharing port (advanced, off until set, #1339) | 8444 | (empty) |
 | Watch receiver port, for the upload address (the same number again: the app gives it in the phone's upload address, #1007) | `RECEIVER_PORT` | 8731 |
 | Data | `/data` | `/mnt/user/appdata/sanguity/data` |
 | Encryption key | `/run/secrets/sanguity` | `/mnt/user/appdata/sanguity-key` |

@@ -52,6 +52,8 @@
 {% do app.environment.add_user_envs(values.sanguity.additional_envs) %}
 {# built-in HTTPS (#1159): the app's own port 8443, published only when its field is set to #}
 {% do app.add_port(values.network.https_port, {"container_port": 8443}) %}
+{# sharing port (#1339): the app's own port 8444, published only when its field is set to #}
+{% do app.add_port(values.network.sharing_port, {"container_port": 8444}) %}
 {% do app.add_storage("/tmp", app_tmp) %}
 {% do app.add_storage(values.consts.key_path, key_ro) %}
 {% do app.add_storage("/data", values.storage.data) %}
