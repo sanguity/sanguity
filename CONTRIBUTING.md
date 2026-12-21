@@ -14,8 +14,9 @@ open-source practice. Questions are welcome as issues.
   version.
 - **Want to send code?** [Importers](#writing-an-importer),
   [condition presets](#adding-a-condition-to-the-dashboard-presets),
-  [lab names and spellings](#adding-a-lab-a-spelling-or-a-code-to-lab-aliasesjson) and
-  ["What is this test?" pages](#adding-a-what-is-this-test-page) are welcome as pull requests. For anything else, a
+  [lab names and spellings](#adding-a-lab-a-spelling-or-a-code-to-lab-aliasesjson),
+  ["What is this test?" pages](#adding-a-what-is-this-test-page) and
+  [explanations](#adding-an-explanation) are welcome as pull requests. For anything else, a
   small fix too, ask in the issue first and wait for a maintainer's yes.
 
 ## Set up with the demo data
@@ -259,6 +260,49 @@ with the labs it's about. To add a page or a lab to one:
 - The address is the page's alone: https, no query string or fragment, nothing else added to it.
 - Run `python tests/test_lab_test_pages.py`: addresses and hosts, codes and check digits, each lab once, and that the
   demo's and the starter conditions' labs each have a page.
+
+### Adding an explanation
+
+[`explanations.json`](explanations.json) (#1520) holds the built-in plain-language explanations for labs, panels,
+units and words on the page (`results`, `costs`, `records`). Labs are keyed as `lab-test-pages.json` keys them
+(through `server/lab_keys.py`): by LOINC code with a valid check digit, else by a `lab-aliases.json` name, with `aka`
+for other spellings. Nothing is fetched at run time; the `checked` addresses stay in the file for reviewers and are
+never shown as links.
+
+- **Allowed sources** (set `source` and keep the credit accurate):
+  - **MedlinePlus** (`medlineplus`): medical test information pages (`medlineplus.gov/lab-tests/...`) only — **not**
+    the A.D.A.M. Medical Encyclopedia (`medlineplus.gov/ency/...`), **not** drug monographs, and **not** the
+    "What do the results mean?" section.
+  - **National Cancer Institute** (`nci`, `cancer.gov`): free of copyright unless noted; credit NCI.
+  - **CDC** (`cdc`, `cdc.gov`): public-domain U.S. government work; credit the CDC.
+  - **Sanguity** (`sanguity`): original plain-language text written for Sanguity (`"Written for Sanguity"`), such as
+    units, app wording, and US insurance terms.
+- **Sources not to copy:** **Lab Tests Online** / testing.com (copyrighted by AACC and the Association for Laboratory
+  Medicine), **A.D.A.M.** (encyclopedia and drug monographs), **Mayo Clinic**, **Cleveland Clinic**, **UpToDate**, and
+  **Wikipedia** (CC BY-SA). **HealthCare.gov** (and CMS glossaries) may be consulted as a reference for US insurance
+  terms only — never copy verbatim; rewrite in your own words and credit `"Written for Sanguity"`. **LOINC Consumer
+  Names** are not copied either: LOINC is used as keys only.
+- **Style rules and wording lint:** Plain English, sentence case, third person, no markup or URLs (`<`, `>`, `&`,
+  quotation marks, `http`, `www.`), and within each section's length limits (`measures`: up to 3 sentences and 350
+  characters; `why`: up to 2 sentences and 250 characters; panels and terms: up to 3 sentences and 350 characters;
+  units: `says` lower-case up to 60 characters without a full stop, `text` 1 sentence up to 160 characters). Say what
+  a test measures and why it is commonly done, or what a word means — never what a value, flag or change means for a
+  person, never a reference range or cut-off, and never advice. Run `python3 -m server.explanations [FILE]` on a draft
+  and `python tests/test_explanations.py` before pushing.
+- **How `allow` works:** An entry may include `"allow": {"<field>": ["<phrase>"]}` only to pass a single refused
+  verdict word inside a legitimate name or fixed phrase (such as `"high-density"` or `"Mean corpuscular volume"`).
+  Each allowed phrase applies to that one field alone, must include a non-filler word of 3 or more letters beside the
+  verdict word, and is rejected if it contains advice, digits/numbers, or result words (`result`, `value`, `level`,
+  `reading`, `number`, `score`, `is`, `are`, `was`, `were`, `seems`, `looks`, `appears`). Advice, numbers (outside
+  listed `NAME_TOKENS` or, for units, `UNIT_NUMBER_WORDS`), and verdict adverbs are never bypassed by `allow`. Never
+  use `allow` to get clinical interpretation or safety-relevant wording past the lint.
+- **Second reviewer:** Every entry must be checked by someone other than the writer against the pages in its
+  `checked` list (1 to 3 `https://` addresses for labs and panels, 0 to 3 for units and terms, on `medlineplus.gov`,
+  `cancer.gov`, `cdc.gov`, `nih.gov`, `healthcare.gov` or `cms.gov`, with no query string, fragment or port). Name
+  the second reviewer in the pull request.
+- **Clinician review (`reviewed`):** Leave `"reviewed": false` on new lab and panel entries; the app displays
+  `"Not reviewed by a clinician yet."` until a clinician reviews the entry. Flipping `reviewed` to `true` happens per
+  entry in a clinician-review pull request once that entry has been reviewed.
 
 ### Giving a lab Sanguity's name for it
 
