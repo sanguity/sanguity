@@ -26,6 +26,7 @@ from server import accounts, connections as conns, crypto, db as dbm, main, net,
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 from tests import netguard   # noqa: E402
 from tests.fakefhir import PAYER_FIXTURES, FakeFHIR   # noqa: E402
+from tests.fakentfy import FakeNtfy   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -2785,6 +2786,39 @@ class Connections(unittest.TestCase):
         for _, rel, path in self._stored_files():
             if rel.startswith("Binary/"):
                 self.assertTrue(crypto.file_is_encrypted(path), rel)
+
+    def test_a_pull_and_fetch_anyway_tell_the_others_in_the_generic_words(self):   # (#1670, whats-new 4) body and headers
+        self.set_install("sync.attachTypes", ["text"])
+        cid = self.connect(self.source())
+        self.first_pull(cid)
+        notify.stop()   # the app's own thread: only this test looks, so what went out is there to read
+        self.addCleanup(notify.start)
+        ntfy = FakeNtfy()
+        self.addCleanup(ntfy.stop)
+        self.set_install("notify.url", ntfy.url)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for who in ("robin", "kim"):
+            notify.choose(db, self.uids[who], self.pid, "results", True)
+
+        def sent():
+            """{topic: body} of what went out since, each with the server's address, the title and nothing more"""
+            db.execute("UPDATE notify_sent SET created=created-?", (notify.RESULTS_QUIET,))   # (the next isn't held back by it)
+            notify.run_queued(db)
+            posts, ntfy.posts = ntfy.posts, []
+            for p in posts:
+                self.assertLessEqual(set(p["headers"]), {"Host", "Accept-Encoding", "Content-Length", "Title", "Content-Type", "Click"})
+                self.assertEqual((p["headers"]["Title"], p["headers"]["Click"]), ("Sanguity", ORIGIN))
+            return sorted((p["path"], p["body"]) for p in posts)
+        words = "Sanguity: new records for Robin (fictional)"
+        robin, kim = ("/" + notify.topic(db, self.uids[n]) for n in ("robin", "kim"))
+        self.fake.add(NEW_OBS, patient="pat-1")
+        self.assertIsNotNone(self.pull(cid)["import"])
+        self.assertEqual(sent(), sorted([(robin, words), (kim, words)]), "a scheduled pull: both")
+        letter = next(x for x in self.listed(cid)["skipped"] if x["record"].startswith("fhir:DocumentReference/"))
+        r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/attachments/{letter['id']}/fetch", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(sent(), [(kim, words)], "Fetch anyway: not to who pressed it")
 
     def _stored_files(self):
         db = dbm.connect()

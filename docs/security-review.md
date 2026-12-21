@@ -2189,8 +2189,10 @@ plain on purpose (`AtRest`).
   `new_imports`), and none for the setup build's rebuild or an import of nothing; one per person and profile every
   10 minutes (`RESULTS_QUIET`). An import of menstrual cycle records alone is news to owners and editors only
   (`watch_store.shows`): a viewer's notification, card and count never tell of it
-  (`test_cycle_records_alone_are_no_news_to_a_viewer`). Its words are still `message()`'s alone, "Sanguity: new records for Ben", and its
-  request today's: each way in is checked, body and headers.
+  (`test_cycle_records_alone_are_no_news_to_a_viewer`). Its words are still `message()`'s alone, "Sanguity: new
+  records for Ben", and its request today's: checked, body and headers, for an upload, records typed in and the
+  command line's import (`tests/test_notify.py`), and for a scheduled pull and Fetch anyway
+  (`tests/test_connections.py`); for a document added, only who is told (`tests/test_documents_add.py`).
 - **Household** (whats-new 4): `GET /api/household` carries, per profile the caller is a member of (read in the
   request), `whats_new.count` of the caller's own marker: two numbers, or null when nothing is new; it reads no
   records when nothing is new. The page draws them as text, with a link to the profile's Overview
