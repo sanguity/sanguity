@@ -1966,6 +1966,10 @@ class NoLeaks(Base):
 ADMIN = {"id": None, "username": "ada"}   # who asked, as a session row names them (no account needed here)
 
 
+class _Killed(BaseException):
+    """The app killed at a point: nothing after it runs, the run's row stays as it is."""
+
+
 class NewPhrase(Base):
     """(slice 4, Q7 a, R11) A new recovery phrase: the envelope written under it, read back and opened, then the phrase
     kept and offsite.phrase noted, then this install's envelopes under the old one deleted once unlocked; those still
@@ -2167,6 +2171,93 @@ class NewPhrase(Base):
         self.assertEqual(self.fake.seen("DELETE", "object"), [])
         self.assertEqual(r["result"], {"retired": ["sanguity-keys-1.sge"], "target": offsite_jobs.target_id(offsite_jobs.config(self.db))})
         self.assertEqual(self.ask("list")["result"]["lease"], False)
+
+    # review 1221, I3: whatever stops a new phrase after its envelope may be at the storage, that one never holds the lease
+
+    def _never_a_lease(self, r, message):
+        """After a new phrase that failed with -1 stored: the old one kept, no lease, and the next write clears -1."""
+        self.assertEqual((r["state"], r["message"]), ("failed", message))
+        self.assertIn("sanguity/sanguity-keys-1.sge", self.fake.keys())
+        self.assertIn("sanguity-keys-1.sge", r["result"]["retired"])
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        self.assertEqual(self.envelope("sanguity-keys.sge", P1)["writer"], offsite.install_uid(self.db))
+        lr = self.ask("list")
+        self.assertEqual((lr["result"]["lease"], lr["result"]["envelope"]), (False, "sanguity-keys.sge"))
+        self.assertEqual(offsite_jobs.status(self.db)["state"], "ok")
+        r = self.ask("rekey", now=self.t + 1)
+        self.assertEqual((r["state"], r["result"]["envelope"]), ("done", "sanguity-keys.sge"))
+        self.assertEqual([k for k in self.fake.keys() if "keys" in k], ["sanguity/sanguity-keys.sge"])
+        self.assertNotIn("retired", r["result"])
+
+    def _read_raises(self, error):
+        real = offsite_s3.Target.read
+
+        def read(target_self, name, *a, **kw):
+            if name == "sanguity-keys-1.sge":
+                raise error
+            return real(target_self, name, *a, **kw)
+        return mock.patch.object(offsite_s3.Target, "read", read)   # weakened: only the read-back of that one name fails
+
+    def test_the_network_gone_at_the_read_back(self):
+        self.sent()
+        said = offsite_s3.S3Error.UNREACHABLE.format(why="timed out")
+        with self._read_raises(offsite_s3.S3Error(said, retry=True)):
+            r = self.new_phrase()
+        self._never_a_lease(r, said)
+
+    def test_the_answer_to_the_write_lost(self):
+        self.sent()
+        said, real = offsite_s3.S3Error.UNREACHABLE.format(why="timed out"), offsite_s3.Target.write
+
+        def lost(target_self, name, *a, **kw):
+            real(target_self, name, *a, **kw)
+            raise offsite_s3.S3Error(said, retry=True)
+        with mock.patch.object(offsite_s3.Target, "write", lost):   # weakened: written as ever, its answer lost
+            r = self.new_phrase()
+        self._never_a_lease(r, said)
+
+    def _killed(self, patch):
+        """A new phrase's run ended by a kill in patch, then the app's next start; its row."""
+        rid = offsite_jobs.submit(self.db, "rekey", who=ADMIN, params={"entropy": P2})
+        with patch, self.assertRaises(_Killed):
+            offsite_jobs.run(rid)
+        self.assertEqual(offsite_jobs.recover(self.db), 1)
+        r = dict(self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+        r["result"] = json.loads(r["result"]) if r["result"] else None
+        return r
+
+    def test_killed_before_the_read_back(self):
+        self.sent()
+        self._never_a_lease(self._killed(self._read_raises(_Killed())), INTERRUPTED)
+
+    def test_killed_once_the_new_phrase_is_kept(self):   # its envelopes under the old phrase, not deleted yet
+        for sent in (True, False):   # (False: every copy deleted since, so no envelope is written)
+            with self.subTest(sent=sent):
+                self.tearDown_one()
+                self.sent()
+                if not sent:
+                    self.db.execute("UPDATE offsite_copies SET state='deleted'")
+                r = self._killed(mock.patch.object(offsite_jobs, "_tidy", side_effect=_Killed()))   # weakened: the kill itself
+                self.assertEqual((r["state"], r["message"]), ("failed", INTERRUPTED))
+                self.assertEqual(offsite.recovery_entropy(self.db), P2)
+                self.assertIn("sanguity/sanguity-keys.sge", self.fake.keys())
+                self.assertFalse(self.ask("list")["result"]["lease"])
+                self.assertEqual(self.ask("rekey", now=self.t + 1)["state"], "done")
+                self.assertEqual([k for k in self.fake.keys() if "keys" in k],
+                                 ["sanguity/sanguity-keys-1.sge"] if sent else ["sanguity/sanguity-keys.sge"])
+
+    def test_an_update_s_freeze_at_the_read_back(self):   # back in the queue, then run again after the update
+        self.sent()
+        rid = offsite_jobs.submit(self.db, "rekey", who=ADMIN, params={"entropy": P2})
+        begun = lambda: "update" if "sanguity/sanguity-keys-1.sge" in self.fake.keys() else None   # noqa: E731
+        with mock.patch.object(offsite_jobs.updater, "frozen", side_effect=begun):   # weakened: the freeze itself, once -1 is sent
+            offsite_jobs.run(rid)
+        self.assertEqual(self.db.execute("SELECT state FROM offsite_runs WHERE id=?", (rid,)).fetchone()[0], "queued")
+        offsite_jobs.run(rid)
+        r = dict(self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+        got = json.loads(r["result"])
+        self.assertEqual((r["state"], got["envelope"], got["lease"], got["retired"]), ("done", "sanguity-keys-2.sge", False, []))
+        self.assertEqual([k for k in self.fake.keys() if "keys" in k], ["sanguity/sanguity-keys-2.sge"])
 
     def test_a_write_without_a_new_phrase_is_as_before(self):
         self.sent()
