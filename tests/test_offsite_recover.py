@@ -332,6 +332,26 @@ class KeyFile(unittest.TestCase):
         self.assertEqual(str(cm.exception), offsite_recover.Refused.KEY_FILE_UNREADABLE.format(path=self.key_file))
         self.assertEqual(read_bytes(self.key_file), b"zq7 not base64!!!\n")
 
+    def test_kept_aside_where_no_link_can_be_made(self):   # review 1221, I1
+        offsite_recover.write_keys(self.key_file, [K1], records=False)
+        old_bytes = read_bytes(self.key_file)
+        with mock.patch("os.link", side_effect=OSError(errno.EPERM, "Operation not permitted")):   # weakened: a folder without hard links
+            res = offsite_recover.write_keys(self.key_file, [K2], records=False)
+        aside = self.key_file + ".before-recover"
+        self.assertEqual(res, ("replaced", 1, aside))
+        self.assertEqual(read_bytes(aside), old_bytes)
+        self.assertEqual(stat.S_IMODE(os.stat(aside).st_mode), 0o600)
+        self.assertEqual(crypto.Keyring(self.key_file).load()[0], K2)
+
+    def test_not_replaced_unless_kept_aside_whole(self):
+        offsite_recover.write_keys(self.key_file, [K1], records=False)
+        old_bytes = read_bytes(self.key_file)
+        with mock.patch("os.fsync", side_effect=OSError(errno.ENOSPC, "full")):   # weakened: a full disk, at the aside's sync
+            with self.assertRaises(OSError):
+                offsite_recover.write_keys(self.key_file, [K2], records=False)
+        self.assertEqual(read_bytes(self.key_file), old_bytes)
+        self.assertEqual(sorted(os.listdir(self.dir)), ["data", "data_key"], "no half-written copy is left")
+
     def test_atomic_failure_leaves_old_file_and_no_tmp(self):
         offsite_recover.write_keys(self.key_file, [K1], records=False)
         old_bytes = read_bytes(self.key_file)
@@ -392,6 +412,13 @@ class Bringing(unittest.TestCase):
             offsite_recover.bring(self.t, copy, self.dest, self.keys)
         self.assertEqual(str(cm.exception), offsite_recover.Refused.DIFFERENT_HERE.format(folder=self.dest))
         self.assertEqual(read_bytes(placed_path), b"zq7 different backup")
+
+    def test_brought_where_no_link_can_be_made(self):   # review 1221, I1
+        copy = offsite_recover.copies(self.t.list())[0]
+        with mock.patch("os.link", side_effect=OSError(errno.EPERM, "Operation not permitted")):   # weakened: a folder without hard links
+            self.assertEqual(offsite_recover.bring(self.t, copy, self.dest, self.keys), "placed")
+            self.assertEqual(offsite_recover.bring(self.t, copy, self.dest, self.keys), "same")
+        self.assertEqual(os.listdir(self.dest), [self.name])
 
     def test_damaged_truncated_and_wrong_size(self):
         copy = offsite_recover.copies(self.t.list())[0]

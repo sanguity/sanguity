@@ -165,6 +165,25 @@ def _aside_name(path):
     return f"{cand}-{n}"
 
 
+def _copy_aside(path, aside):
+    """path's bytes in aside, a new file (O_EXCL, mode 600), on disk before path is replaced. Copied, not linked: some
+    folders hold no hard links. Nothing is left of one that fails; a kill leaves path as it was, and the next aside
+    takes the next name."""
+    with open(path, "rb") as f:
+        data = f.read()
+    fd = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(aside)
+        raise
+    crypto._sync_folder(aside)
+
+
 def _write_atomic(path, text):
     """Write text to path + .tmp (O_EXCL, mode 600) and replace path atomically with crypto.replace_synced."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -204,7 +223,7 @@ def write_keys(path, keys, records):
     """Write or append the recovered data keys (newest first) to path, atomically, mode 600, never dropping a line.
     Returns (action, count, aside):
       - ("written", n, None): no key file existed;
-      - ("replaced", n, aside): existed and no records; old file hard-linked to aside first;
+      - ("replaced", n, aside): existed and no records; old file copied to aside first;
       - ("appended", n, None): existed and holds records; new keys added after the current lines;
       - ("unchanged", 0, None): existed and holds records, and already contains every recovered key."""
     key_lines = [base64.b64encode(bytes(k)).decode("ascii") for k in keys]
@@ -213,7 +232,7 @@ def write_keys(path, keys, records):
         return "written", len(keys), None
     if not records:
         aside = _aside_name(path)
-        os.link(path, aside)
+        _copy_aside(path, aside)
         _write_atomic(path, KEY_HEADER + "\n".join(key_lines) + "\n")
         return "replaced", len(keys), aside
     try:
