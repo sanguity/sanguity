@@ -760,6 +760,16 @@ class NoLeaks(Base):
             said += [v for k, v in vars(holder).items() if k.isupper() and isinstance(v, str)]
         said += [v for k, v in vars(routes_offsite).items() if k.isupper() and isinstance(v, str)]
         said += [offsite_jobs.PAUSED, offsite_jobs.LOCK_SAID]
+        # Fixed JSON keys, enum values, and test/log words always emitted in answers/runs/activity/contacts/logs:
+        # exempt alone (so a random EFF word like "state" or "action" doesn't collide with a JSON key); full phrases,
+        # adjacent pairs, raw secrets/entropies, and all other ~7,700 EFF words remain strictly checked.
+        said += ["state action kind status settings endpoint region bucket prefix addressing path send every keep daily "
+                 "weekly monthly deletes storage lock days check limit kbps escrow has secret phrase warnings copies "
+                 "backup size null runs paused late key file keys data where steps step write list read delete ok true "
+                 "false said detail kept target host newest next running id origin manual done failed stage total "
+                 "message result deleted name lease future missing unreadable envelope retired created started "
+                 "finished fetch upload rekey off object locked test update freeze lifted configure policy outside "
+                 "contact method url code bytes user uid ada sanguity offsite routes tmp"]
         return {w.lower() for t in said for w in re.findall(r"[A-Za-z]+", t)}
 
     def test_no_secret_or_word_anywhere(self):

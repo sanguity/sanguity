@@ -7510,7 +7510,7 @@ def sheet_settled(pg):
         pg.wait_for_timeout(200)
 
 
-def page_sheets_check(browser, base, cookies, check):
+def page_sheets_check(browser, base, cookies, check, pages=None):
     """(#1321, cold-load 2b) each page with a stylesheet of its own (the sheet its markup links after app.css), and Help
     (a page with none), in each of its states (SHEET_STATES: the records page's tabs, views and drawer; each group of
     Sources', Settings' and Sharing's sidebars; a share link of every section) at 1400 and 375 px, light: every
@@ -7518,10 +7518,12 @@ def page_sheets_check(browser, base, cookies, check):
     here), and again with app.css added after those (none of its own sheet's rules wins by coming after app.css's);
     each page fetches its own sheet and no other page's, and axe finds nothing serious in its first state. Returns
     script errors."""
+    selected = tuple(SHEET_STATES) if pages is None else tuple(pages)
+    scope = "" if pages is None else f" ({', '.join(selected)})"
     errs, seen, diffs, read, fetched, axe, owns, want = [], [], {}, {}, {}, [], {}, 0
     sheets = sorted(f for f in os.listdir(os.path.join(ROOT, "www", "css")) if f not in ("tokens.css", "base.css", "app.css", "auth.css", "summary.css"))
     try:
-        for page in SHEET_STATES:
+        for page in selected:
             states = sheet_states(browser, base, cookies, page)
             want += 4 * len(states)
             with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
@@ -7560,13 +7562,13 @@ def page_sheets_check(browser, base, cookies, check):
                     ctx.close()
     except Exception as e:
         seen.append(stopped(e))
-    check("page sheets (#1321, cold-load 2b): on each page with one and on Help, in each state at 1400 and 375 px, every element's "
+    check(f"page sheets (#1321, cold-load 2b){scope}: on each page with one and on Help, in each state at 1400 and 375 px, every element's "
           "computed style unchanged with every other page's sheet added after its own, and with app.css again after those",
-          not seen and not diffs and len(read) == want > 4 * len(SHEET_STATES) and all(n > 50 for n in read.values()),
+          not seen and not diffs and len(read) == want > 4 * len(selected) and all(n > 50 for n in read.values()),
           [seen, diffs, read if seen or diffs else len(read)])
-    check("…each page fetches its own sheet and no other page's (#1321)",
-          len(fetched) == 2 * len(SHEET_STATES) and all([s for s in got if s in sheets] == owns[k.split(",")[0]] for k, got in fetched.items()), fetched)
-    check("…axe finds nothing serious on them, each in its first state (#1321)", not axe, axe)
+    check(f"…each page fetches its own sheet and no other page's{scope} (#1321)",
+          len(fetched) == 2 * len(selected) and all([s for s in got if s in sheets] == owns[k.split(",")[0]] for k, got in fetched.items()), fetched)
+    check(f"…axe finds nothing serious on them, each in its first state{scope} (#1321)", not axe, axe)
     return errs
 
 def meds_stopped_check(browser, base, cookies, check):
@@ -51644,8 +51646,8 @@ def main():
             leave_profile(page)
             drop_profile([page], cpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
-            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 2b) each page's own stylesheet
-            check("…and no script fails in page_sheets_check (#1321)", not errs1321s, errs1321s)
+            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check, pages=("index.html",))   # (#1321, cold-load 2b) records page's own stylesheet
+            check("…and no script fails in page_sheets_check (index.html) (#1321)", not errs1321s, errs1321s)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
@@ -53566,6 +53568,9 @@ def main():
             start_part("pages-6")   # #1029: --part pages-6 runs from here to the next start_part(…): Settings → You and its passwords and two-factor, the app's own dialog, role changes that ask first, sign-out (#220), passkeys; and the two blocks after: install as a phone app and offline records, first run
             if PART == "pages-6":   # (run alone: the server's db module, as pages' earlier sections import it)
                 from server import db as dbm
+            errs1321s2 = page_sheets_check(browser, base, page.context.cookies(), check,
+                                           pages=("sources.html", "settings.html", "sharing.html", "share.html", "help.html"))   # (#1321, cold-load 2b) other pages' own stylesheets
+            check("…and no script fails in page_sheets_check (other pages) (#1321)", not errs1321s2, errs1321s2)
             # ---- Settings → You (#991; the account page before): password and devices; profiles and their sharing on the
             # Sharing page (#168); Settings → Install: accounts (#167)
             page.goto(base + "/settings.html?profile=1#security")
