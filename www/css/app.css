@@ -2843,6 +2843,7 @@ main>section[aria-busy="true"]>:not(.tab-wait){display:none}
 .apl-fold>summary{cursor:pointer;padding-block:var(--sp-1)}
 .apl-lines .cell-btn{display:block;width:100%;text-align:start;overflow-wrap:anywhere;margin:0;min-height:24px}   /* (a 24 px target, none over the next: 2.5.8) */
 .cost-show{min-width:0}   /* overrides .search's min-width:200px regardless of sheet order */
+.bk .bk-name{font-size:var(--fs-1);overflow-wrap:anywhere}   /* overrides .acct .muted's font-size regardless of sheet order (#1321) */
 .dv-card-body>.hint{margin:0}
 .dv-form>input{flex:1 1 10em;min-width:0}
 .dv-form>label{flex:1 0 100%;color:var(--ink2);font-size:var(--fs-3)}
