@@ -1615,5 +1615,56 @@ class NoLeaks(unittest.TestCase):
         self.assertEqual(netguard.violations, [])
 
 
+class Place(unittest.TestCase):
+    """offsite.place and offsite.sha256_of (moved from offsite_jobs for recovery too): never over a file there."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="sanguity-place-", dir=TMP)
+        self.src = os.path.join(self.dir, "src")
+        self.dest = os.path.join(self.dir, "dest")
+        with open(self.src, "wb") as f:
+            f.write(b"zq7 fictional backup bytes")
+
+    def test_placed_never_over_a_file(self):
+        self.assertEqual(offsite.place(self.src, self.dest), "placed")
+        self.assertEqual(stat.S_IMODE(os.stat(self.dest).st_mode), 0o600)
+        with open(self.dest, "rb") as f:
+            self.assertEqual(f.read(), b"zq7 fictional backup bytes")
+        self.assertEqual(offsite.sha256_of(self.dest), hashlib.sha256(b"zq7 fictional backup bytes").hexdigest())
+        self.assertEqual(offsite.place(self.src, self.dest), "same")
+        other = os.path.join(self.dir, "other")
+        with open(other, "wb") as f:
+            f.write(b"zq7 different bytes")
+        self.assertEqual(offsite.place(other, self.dest), "different")
+        with open(self.dest, "rb") as f:
+            self.assertEqual(f.read(), b"zq7 fictional backup bytes")
+
+    def test_a_link_at_dest_is_different(self):
+        target = os.path.join(self.dir, "target")
+        with open(target, "wb") as f:
+            f.write(b"zq7 fictional backup bytes")
+        os.symlink(target, self.dest)
+        self.assertEqual(offsite.place(self.src, self.dest), "different")
+        self.assertTrue(os.path.islink(self.dest))
+
+    def test_copied_where_links_fail(self):
+        import errno
+        real_link = os.link
+        calls = []
+
+        def link_once(a, b):
+            calls.append((a, b))
+            if len(calls) == 1:
+                raise OSError(errno.EXDEV, "cross-device link")
+            return real_link(a, b)
+
+        with mock.patch("os.link", side_effect=link_once):   # weakened: only the link fails, as across file systems
+            self.assertEqual(offsite.place(self.src, self.dest), "placed")
+        self.assertEqual(stat.S_IMODE(os.stat(self.dest).st_mode), 0o600)
+        with open(self.dest, "rb") as f:
+            self.assertEqual(f.read(), b"zq7 fictional backup bytes")
+        self.assertFalse(os.path.exists(self.dest + ".part"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
