@@ -8,7 +8,14 @@ const GU_OPEN = ["requested", "preparing", "backing_up", "applying", "rolling_ba
 const GU_EVERY = 2000;
 const GU_HEALTH = 5000;
 let GU_LONG = 20 * 60 * 1000;   // (the browser check shortens it)
-const GU = {timer: null, watch: null, said: null, waiting: false, since: 0};
+const GU = {timer: null, watch: null, said: null, waiting: false, since: 0, gen: 0, polling: false};
+
+function guStop() {
+  GU.gen++;
+  clearTimeout(GU.timer);
+  GU.timer = null;
+  GU.polling = false;
+}
 
 const guRelease = u => (u.how || []).length === 1 && u.how[0].kind === "release";
 const guOpen = r => !!r && GU_OPEN.includes(r.state);
@@ -157,7 +164,7 @@ function guStep(u) {
   const out = [];
   if (guOpen(o.run)) {
     out.push(...guProgress(o.run));
-    if (!GU.timer && !GU.waiting) guPoll(false);
+    if (!GU.timer && !GU.waiting && !GU.polling) guPoll(false);
   } else {
     guRunShown = null;
     if (o.available) {
@@ -172,6 +179,7 @@ function guStep(u) {
           el("summary", {text: "Or update by hand (the steps for a release install)"}),
           ...present(...guWays(u))));
     } else if (o.updater === null) {
+      if (guRefused) out.push(el("span", {class: "msg", id: "guMsg", role: "status"}));
       out.push(...present(...guWays(u)),
         el("p", {class: "hint", id: "guAdd"},
           "Or update from here with one click: add the optional updater (", guReadmeLink("README, One-click updates"), ")."));
@@ -255,8 +263,9 @@ async function guCancel() {
   try {
     const res = await fresh(() => call("settings/install/updates/cancel", "POST"),
       $("#genInstReauth"), "cancel the update");
-    clearTimeout(GU.timer);
-    GU.timer = null;
+    guStop();
+    GU.waiting = false;
+    const gen = GU.gen;
     if (GI?.oneclick) {
       GI.oneclick.run = res.run;
       GI.oneclick.freeze = res.freeze;
@@ -264,7 +273,12 @@ async function guCancel() {
     const to = res.run?.to || GI?.updates?.latest || "";
     GU.said = [`The update to Sanguity ${to} was cancelled. Nothing was changed.`, false];
     GU.watch = null;
-    try { GI.oneclick = await call("settings/install/updates/oneclick"); } catch (_) { /* keep res.run/res.freeze; GU.said already shows the cancel */ }
+    try {
+      const oc = await call("settings/install/updates/oneclick");
+      if (gen !== GU.gen) return;
+      GI.oneclick = oc;
+    } catch (_) { /* keep res.run/res.freeze; GU.said already shows the cancel */ }
+    if (gen !== GU.gen) return;
     guDraw("guNow");
   } catch (e) {
     if (e.superseded) return;
@@ -274,14 +288,17 @@ async function guCancel() {
 
 /* R8: poll GET .../updates/run every GU_EVERY while open */
 function guPoll(now) {
-  clearTimeout(GU.timer);
-  GU.timer = null;
+  guStop();
+  const gen = GU.gen;
   const tick = async () => {
+    if (gen !== GU.gen) return;
     GU.timer = null;
-    if (!document.getElementById("guOne")) return;
+    if (!document.getElementById("guOne")) { guStop(); return; }
     const prev = GI?.oneclick?.run?.state || null;
+    GU.polling = true;
     try {
       const res = await call("settings/install/updates/run");
+      if (gen !== GU.gen) return;
       if (GI?.oneclick) {
         GI.oneclick.run = res.run;
         GI.oneclick.freeze = res.freeze;
@@ -290,11 +307,16 @@ function guPoll(now) {
       if (guOpen(run)) {
         GU.watch = GU.watch || run.run;
         guDraw();
+        if (gen !== GU.gen) return;
+        GU.polling = false;
+        clearTimeout(GU.timer);
+        GU.timer = null;
         GU.timer = setTimeout(tick, GU_EVERY);
         return;
       }
-      if (!run) return;
+      if (!run) { guStop(); return; }
       if (run.state === "done" || run.state === "rolled_back" || run.state === "stuck") {
+        guStop();
         location.reload();
         return;
       }
@@ -305,31 +327,46 @@ function guPoll(now) {
         } else {
           GU.said = [`The update to Sanguity ${run.to} was cancelled. Nothing was changed.`, false];
         }
-        try { GI.oneclick = await call("settings/install/updates/oneclick"); } catch (_) { /* keep res.run/res.freeze; GU.said already shows the ending */ }
+        try {
+          const oc = await call("settings/install/updates/oneclick");
+          if (gen !== GU.gen) return;
+          GI.oneclick = oc;
+        } catch (_) { /* keep res.run/res.freeze; GU.said already shows the ending */ }
+        if (gen !== GU.gen) return;
+        guStop();
         const inBox = $("#guOne")?.contains(document.activeElement);
         guDraw(inBox ? "guSaid" : null);
         return;
       }
+      guStop();
       guDraw();
     } catch (e) {
+      if (gen !== GU.gen) return;
+      GU.polling = false;
       if ((e instanceof TypeError || e.status >= 500) && (prev === "applying" || prev === "rolling_back")) {
         guWait();
         return;
       }
-      if (e.message === "signed out") return;
+      if (e.message === "signed out") { guStop(); return; }
       sayIn($("#guMsg"), e.message, true);
+      clearTimeout(GU.timer);
+      GU.timer = null;
       GU.timer = setTimeout(tick, GU_EVERY);
     }
   };
   if (now) tick();
-  else GU.timer = setTimeout(tick, GU_EVERY);
+  else {
+    clearTimeout(GU.timer);
+    GU.timer = null;
+    GU.timer = setTimeout(tick, GU_EVERY);
+  }
 }
 
 /* R8: while Sanguity restarts, poll api/healthz every GU_HEALTH without giving up; reload when it answers ok */
 function guWait() {
   if (GU.waiting) return;
-  clearTimeout(GU.timer);
-  GU.timer = null;
+  guStop();
+  const gen = GU.gen;
   GU.waiting = true;
   GU.since = Date.now();
   let longShown = false;
@@ -352,18 +389,28 @@ function guWait() {
     }
   };
   const check = async () => {
+    if (gen !== GU.gen) return;
     GU.timer = null;
-    if (!document.getElementById("guOne")) { GU.waiting = false; return; }
+    if (!document.getElementById("guOne")) { GU.waiting = false; guStop(); return; }
     try {
       const r = await fetch("api/healthz", {cache: "no-store"});
+      if (gen !== GU.gen) return;
       if (r.ok) {
         GU.waiting = false;
+        guStop();
         location.reload();
         return;
       }
-    } catch (_) { /* Sanguity is still down; keep polling */ }
+    } catch (_) {
+      if (gen !== GU.gen) return;
+      /* Sanguity is still down; keep polling */
+    }
     showLong();
+    clearTimeout(GU.timer);
+    GU.timer = null;
     GU.timer = setTimeout(check, GU_HEALTH);
   };
+  clearTimeout(GU.timer);
+  GU.timer = null;
   GU.timer = setTimeout(check, GU_HEALTH);
 }

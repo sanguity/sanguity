@@ -806,8 +806,8 @@ class UpdaterJob(unittest.TestCase):
         self.assertGreater(rm_i, rb)
         run = str(steps[rm_i]["run"])
         self.assertIn("sed -i '/^COMPOSE_PROFILES=updater$/d' .env", run)
-        self.assertIn("docker compose rm -sf updater", run)
-        self.assertIn('test -z "$(docker compose ps -a -q updater)"', run)
+        self.assertIn("docker compose --profile updater rm -sf updater", run)
+        self.assertIn('test -z "$(docker compose --profile updater ps -a -q updater)"', run)
         self.assertIn("docker compose ps --status running --services | grep -qx app", run)
         self.assertFalse([line for line in run.splitlines() if line.strip().startswith("! ")])
 

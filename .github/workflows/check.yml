@@ -1419,8 +1419,8 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/install"
           sed -i '/^COMPOSE_PROFILES=updater$/d' .env
-          docker compose rm -sf updater
-          test -z "$(docker compose ps -a -q updater)" || { echo "the updater is still there"; docker compose ps -a; exit 1; }
+          docker compose --profile updater rm -sf updater
+          test -z "$(docker compose --profile updater ps -a -q updater)" || { echo "the updater is still there"; docker compose ps -a; exit 1; }
           docker compose ps --status running --services | grep -qx app || { echo "the app stopped"; exit 1; }
 
       - name: Show the containers, their logs and the mailbox

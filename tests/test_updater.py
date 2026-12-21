@@ -2560,5 +2560,109 @@ class Page(unittest.TestCase):
         self.assertIn("update.dismissed", backup.UPDATE_META)
 
 
+class PageJS(unittest.TestCase):
+    """www/js/gen-update.js poll ownership, duplicate-timer prevention, and refusal rendering."""
+
+    PRE = r"""
+var nextTimer = 1, TIMERS = new Map(), SAID = [], NODES = new Map();
+var setTimeout = (fn, ms) => { const id = nextTimer++; TIMERS.set(id, {fn, ms}); return id; };
+var clearTimeout = id => { TIMERS.delete(id); };
+var requestAnimationFrame = () => {};
+var location = {reload() {}};
+var setRow = (a, b) => ({tag: 'row', kids: [a, b]});
+var copyBtn = () => ({tag: 'button'});
+var icon = n => ({tag: 'icon', n});
+var present = (...k) => k.filter(Boolean);
+var el = (tag, attrs, ...kids) => {
+  attrs = attrs || {};
+  const x = {tag, attrs, id: attrs.id || '', kids: kids.flat(Infinity).filter(Boolean),
+    dataset: {}, childNodes: [], textContent: attrs.text || '', isConnected: true,
+    contains() { return false; }, querySelector() { return null; }, focus() {},
+    replaceChildren(...c) {
+      x.kids = c.flat(Infinity).filter(Boolean);
+      if (x.id === 'guOne') {
+        NODES.clear(); NODES.set('guOne', x);
+        const walk = n => { if (!n || typeof n !== 'object') return; if (n.id) NODES.set(n.id, n); for (const k of n.kids || []) walk(k); };
+        for (const k of x.kids) walk(k);
+      }
+    }};
+  return x;
+};
+var guOne = el('div', {id: 'guOne'});
+NODES.set('guOne', guOne);
+document.getElementById = id => NODES.get(id) || null;
+document.activeElement = null;
+var $ = sel => sel.startsWith('#') && !sel.includes(' ') ? (NODES.get(sel.slice(1)) || null) : null;
+var sayIn = (m, t, bad) => { if (m) SAID.push([m.id, t, !!bad]); };
+var ask = async () => true;
+var fresh = fn => fn();
+var GI = {
+  updates: {how: [{kind: 'release', title: 'Release', say: 's', commands: []}], latest: '9.0.1', current: '9.0.0'},
+  oneclick: {available: true, updater: {fresh: true, version: '9.0.0'}, run: {run: 'r1', state: 'preparing', to: '9.0.1', from: '9.0.0', cancel: true}}
+};
+var CALL = null;
+var call = (p, m, b) => CALL(p, m, b);
+"""
+
+    def test_no_duplicate_poll_timer(self):
+        from tests.pagejs import page_js
+        out = page_js(r"""(async () => {
+          CALL = async () => ({run: {run: 'r1', state: 'preparing', to: '9.0.1', from: '9.0.0', cancel: true}, freeze: false});
+          guPoll(true);
+          await Promise.resolve();
+          await Promise.resolve();
+          return {timers: TIMERS.size, polling: GU.polling, hasTimer: GU.timer !== null, gen: GU.gen};
+        })()""", ["gen-update.js"], self.PRE)
+        self.assertEqual(out["timers"], 1)
+        self.assertFalse(out["polling"])
+        self.assertTrue(out["hasTimer"])
+        self.assertGreaterEqual(out["gen"], 1)
+
+    def test_stale_poll_does_not_clobber_cancel(self):
+        from tests.pagejs import page_js
+        out = page_js(r"""(async () => {
+          let resolvePoll;
+          CALL = async p => {
+            if (p === 'settings/install/updates/run') return new Promise(r => { resolvePoll = r; });
+            if (p === 'settings/install/updates/cancel') return {run: {run: 'r1', state: 'cancelled', to: '9.0.1', from: '9.0.0'}, freeze: false};
+            if (p === 'settings/install/updates/oneclick') return {available: true, updater: {fresh: true, version: '9.0.0'}, run: {run: 'r1', state: 'cancelled', to: '9.0.1', from: '9.0.0'}};
+            throw new Error('unexpected ' + p);
+          };
+          guPoll(true);
+          const genBefore = GU.gen;
+          await guCancel();
+          const genAfter = GU.gen;
+          resolvePoll({run: {run: 'r1', state: 'preparing', to: '9.0.1', from: '9.0.0', cancel: true}, freeze: true});
+          await Promise.resolve();
+          await Promise.resolve();
+          return {
+            state: GI.oneclick.run.state,
+            said: GU.said && GU.said[0],
+            watch: GU.watch,
+            timers: TIMERS.size,
+            genBumped: genAfter > genBefore,
+          };
+        })()""", ["gen-update.js"], self.PRE)
+        self.assertEqual(out["state"], "cancelled")
+        self.assertIn("was cancelled", out["said"] or "")
+        self.assertIsNone(out["watch"])
+        self.assertEqual(out["timers"], 0)
+        self.assertTrue(out["genBumped"])
+
+    def test_refused_apply_shows_msg_when_updater_is_null(self):
+        from tests.pagejs import page_js
+        out = page_js(r"""(async () => {
+          CALL = async p => {
+            if (p === 'settings/install/updates/apply') throw new Error('updater gone');
+            if (p === 'settings/install/updates/oneclick') return {available: false, updater: null, run: null};
+            throw new Error('unexpected ' + p);
+          };
+          await guApply('9.0.1');
+          return {hasMsg: !!NODES.get('guMsg'), said: SAID};
+        })()""", ["gen-update.js"], self.PRE)
+        self.assertTrue(out["hasMsg"])
+        self.assertIn(["guMsg", "Not updated: updater gone", True], out["said"])
+
+
 if __name__ == "__main__":
     unittest.main()
