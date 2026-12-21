@@ -1304,7 +1304,9 @@ dialog.ins-desk:not([open]){display:none}
 .imp-labs th:last-child{width:45%}
 .imp-labs td{overflow-wrap:anywhere}
 .imp-labs input{width:100%}
-.import-job :is(.imp-labs,.imp-same) .why,.imp-labs .before{display:block;color:var(--muted);font-size:var(--fs-2)}
+.import-job :is(.imp-labs,.imp-same,.imp-units) .why,.imp-labs .before{display:block;color:var(--muted);font-size:var(--fs-2)}
+.import-job .imp-units ul{list-style:none;margin:var(--sp-2) 0 0;padding:0;font-size:var(--fs-3)}
+.import-job .imp-units li{border-top:1px solid var(--grid);padding:var(--sp-2) 0;overflow-wrap:anywhere}
 .imp-labs .before{font-weight:var(--fw-semibold)}
 .imp-labs .err{color:var(--crit)}
 @container (width < 35rem){ .imp-labs td:last-child{flex-basis:100%} }   /* with .stack's switch (35rem): the Series box a line of its own */
@@ -1936,14 +1938,14 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-wait-t p,.src .src-wait-none{margin:2px 0 0;font-size:var(--fs-3);color:var(--ink2)}
 .src .src-wait-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 @media (max-width:640px){.src .src-wait-acts{flex-basis:100%}}
-/* (needs-a-look 4, #1648) a unit row's choices under its words, one a line, each radio beside its words; Another test's
-   list beside its words, under them where there's no room; 44 px to tap on a phone */
-.src .src-unit-pick{border:0;margin:var(--sp-2) 0 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
-.src .src-unit-pick label.check{display:flex;align-items:flex-start;gap:var(--sp-2);color:var(--ink);font-size:var(--fs-3)}
-.src .src-unit-pick label.check input{flex:none;margin-top:3px}
-.src .src-unit-other{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
-.src .src-unit-other select{max-width:100%}
-@media (max-width:640px),(pointer:coarse){ .src .src-unit-pick label.check{min-height:44px;align-items:center} }
+/* (needs-a-look 4 and 5, #1648) a unit row's choices under its words, one a line, each radio beside its words; Another test's
+   list beside its words, under them where there's no room; 44 px to tap on a phone (Waiting for you and an import's review) */
+:is(.src,.import-job) .src-unit-pick{border:0;margin:var(--sp-2) 0 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
+:is(.src,.import-job) .src-unit-pick label.check{display:flex;align-items:flex-start;gap:var(--sp-2);color:var(--ink);font-size:var(--fs-3)}
+:is(.src,.import-job) .src-unit-pick label.check input{flex:none;margin-top:3px}
+:is(.src,.import-job) .src-unit-other{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
+:is(.src,.import-job) .src-unit-other select{max-width:100%}
+@media (max-width:640px),(pointer:coarse){ :is(.src,.import-job) .src-unit-pick label.check{min-height:44px;align-items:center} }
 @media (min-width:1100px){     /* (these rules' comment is in sources.css, with the first of them) */
   .src #srcLatest{grid-column:2;grid-row:1}
 }

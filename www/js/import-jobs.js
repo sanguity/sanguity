@@ -5,7 +5,9 @@
    elsewhere (a connected source's first pull, one waiting for you). This starts the import, polls it (about once a
    second, slower the longer it runs), shows the stage, then its review (#22, #282: jobReview): what it would add by kind, the dates it covers, and the
    duplicates of what the profile has, skipped unless ticked to keep, lab names Sanguity doesn't know with a series
-   suggested for each (#23: confirm it, pick another or keep it separate; remembered for later imports), results
+   suggested for each (#23: confirm it, pick another or keep it separate; remembered for later imports), tests in another
+   unit than their chart's, or in two units within the upload (#1648: chart together, keep apart, the same unit, another
+   test), results
    possibly the same as one another source brought (#96: ticked to show once), with its Add button and Cancel. Adding
    polls again and shows what came in, with a link to the timeline; cancelling throws the import and its upload away.
 
@@ -292,6 +294,55 @@
       if (bad) r.box.dispatchEvent(new Event("change"));
     } };
     return {part, picked, wrong, kept, put};
+  }
+
+  /* (needs-a-look 5, #1648) a test's results in another unit than its chart's, one fieldset each: two units within this
+     upload that Sanguity converts exactly, Chart them together (picked, as a sure suggestion is) or Keep them apart;
+     else Keep them as their own chart, the same unit written another way (only where Sanguity can't tell the two
+     apart: may_alias) or another test (one offered). One left unchosen is kept as its own chart. -> {part, picked,
+     wrong, kept, put} */
+  function unitTable(j) {
+    const listed = j.units || [];
+    if (!listed.length) return {part: null, picked: () => ({}), wrong: () => null, kept: () => ({}), put: () => {}};
+    const rows = listed.map((x, i) => {
+      const name = `imp${j.id}-unit${i}`, what = `${x.test} in ${x.unit}`;
+      const radio = (value, words, on) => {
+        const inp = node("input", {type: "radio", name, value, "data-ref": `${x.ref}:${value}`});
+        if (on) inp.checked = true;
+        return node("label", {class: "check"}, inp, words);
+      };
+      const pick = !x.exact && (x.targets || []).length ? node("select", {"aria-label": `The test the results of ${what} are`},
+        node("option", {value: "", text: "Pick a test"}),
+        ...x.targets.map(t => node("option", {value: t.name, text: t.unit ? `${t.name} (${t.unit})` : t.name}))) : null;
+      const li = node("li", {"data-ref": x.ref},
+        node("b", {text: `${x.test} · ${plural(x.n || 0, ["result", "results"])} in ${x.unit}`}),
+        node("span", {class: "why", text: (x.kind === "split" ? `This import has ${x.test} in ${x.to_unit} too. ` : `This profile charts ${x.test} in ${x.to_unit}. `)
+          + (x.exact ? `Sanguity converts ${x.unit} to ${x.to_unit} exactly.` : "Sanguity converts only by exact, fixed factors, and has none between these.")}),
+        node("fieldset", {class: "src-unit-pick"}, node("legend", {class: "vh", text: `What are the results of ${what}?`}),
+          ...(x.exact ? [radio("together", `Chart them together with ${x.test}`, true), radio("apart", `Keep them as their own chart, “${x.apart}”`)]
+            : [radio("apart", `Keep them as their own chart, “${x.apart}”`),
+               x.may_alias ? radio("alias", `They're the same unit as ${x.to_unit}, written another way`) : null,
+               pick ? node("div", {class: "src-unit-other"}, radio("other", "They're another test:"), pick) : null])));
+      if (pick) pick.addEventListener("change", () => { if (pick.value) li.querySelector('input[value="other"]').checked = true; });
+      const read = () => { const c = li.querySelector(`input[name="${name}"]:checked`);
+        return c ? (c.value === "other" ? {choice: "other", target: pick.value} : {choice: c.value}) : null; };
+      return {x, li, pick, name, read};
+    });
+    const part = node("details", {class: "imp-units", open: ""},
+      node("summary", {text: `${plural(listed.length, ["test", "tests"])} in another unit`}),
+      node("p", {class: "howto"}, "These results are in another unit than their test's chart. Choose what each is; your choice is used for " +
+        "this profile's later imports too. One left unchosen is kept as its own chart. ",
+        about("tests in another unit", "Sanguity converts only by exact, fixed factors, never an estimate. Results in a unit with no such factor " +
+        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources, Waiting for you.")),
+      node("ul", {}, rows.map(r => r.li)));
+    const picked = () => Object.fromEntries(rows.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
+    // another test picked with no test chosen: its list, the part opened
+    const wrong = () => { const r = rows.find(r => r.read()?.choice === "other" && !r.pick.value); if (r) part.open = true; return r ? r.pick : null; };
+    const put = had => { for (const r of rows) { const v = had[r.x.ref]; if (!v) continue;
+      const c = r.li.querySelector(`input[name="${r.name}"][value="${CSS.escape(v.choice)}"]`);
+      if (c) c.checked = true;
+      if (r.pick && v.target && [...r.pick.options].some(o => o.value === v.target)) r.pick.value = v.target; } };
+    return {part, picked, wrong, kept: picked, put};
   }
 
   // results that look like ones already in the profile from another source (#96): flagged, never merged unless ticked
@@ -685,9 +736,9 @@
       function draw(j, again) {
         if (j.aside && !aside) aside = asideOffer(pid, j.aside, "review");
         const range = j.range ? (j.range.from === j.range.to ? day(j.range.from) : `${day(j.range.from)} – ${day(j.range.to)}`) : "";
-        const labs = labTable(j), same = sameChoices(j), dups = dupChoices(j), changes = changeChoices(j);
-        if (shown) { labs.put(shown.labs.kept()); dups.tick(shown.dups.kept()); same.tick(shown.same.picked()); changes.tick(shown.changes.picked()); }
-        shown = {labs, same, dups, changes};
+        const labs = labTable(j), units = unitTable(j), same = sameChoices(j), dups = dupChoices(j), changes = changeChoices(j);
+        if (shown) { labs.put(shown.labs.kept()); units.put(shown.units.kept()); dups.tick(shown.dups.kept()); same.tick(shown.same.picked()); changes.tick(shown.changes.picked()); }
+        shown = {labs, units, same, dups, changes};
         const msg = node("span", {class: "msg", role: "status"});
         const add = node("button", {class: "btn primary", type: "button"});
         // (#1672, scanned lab results 3) a scanned read's values are checked in a card of their own, and Add waits for
@@ -750,9 +801,11 @@
         add.addEventListener("click", async () => {
           const bad = labs.wrong();
           if (bad) { say("A lab name has a series that isn't there: pick one from its list, or leave it empty."); bad.focus(); return; }
+          const odd = units.wrong();
+          if (odd) { say("Pick the test they are first."); odd.focus(); return; }
           f.held = card.contains(document.activeElement);
           busy(true); say("Adding…");
-          const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), same: same.picked()});
+          const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), units: units.picked(), same: same.picked()});
           if (ok === null) return;
           if (!ok) { busy(false); back(add); return; }
           saving();
@@ -832,7 +885,7 @@
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
-          labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
+          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));
@@ -955,6 +1008,7 @@
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
       ln.matched ? node("p", {class: "hint", text: `${plural(ln.matched, ["lab name", "lab names"])} put in an existing series.`}) : null,
+      j.unit_choices ? node("p", {class: "hint", text: `Your ${j.unit_choices === 1 ? "choice" : "choices"} for ${plural(j.unit_choices, ["test", "tests"])} in another unit ${j.unit_choices === 1 ? "is" : "are"} kept for this profile's later imports.`}) : null,
       j.linked ? node("p", {class: "hint", text: `${plural(j.linked, ["result", "results"])} shown once, as the same result from another source.`}) : null,
       notes(j),
       node("p", {}, node("a", {href: `index.html?profile=${pid}#timeline`, text: "See them on the timeline"})),   // its profile and tab (#208)
