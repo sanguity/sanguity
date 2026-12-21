@@ -53,8 +53,11 @@ const supplyCurrentSays = e => !e || e.off || e.ended || !e.end ? "" : " · " + 
    usual one set; a fill's quantity, or the usual one, by the schedule and the doses logged; the latest count noted */
 function supplyFrom(e, row) {
   const f = e.fill, by = ", by the schedule and the doses logged";
-  if (e.basis === "days" && f) return f.supply ? `from the ${supplyDay(f.t)} fill's ${f.supply}-day supply`
-    : `from the ${supplyDay(f.t)} fill` + (row?.usual_days ? ` and the usual ${row.usual_days}-day supply set for it` : "");
+  if (e.basis === "days" && f) {
+    const carried = e.carried > 0 ? ` plus ${supplyN(e.carried, "day", "days")} left from the fill before` : "";
+    return (f.supply ? `from the ${supplyDay(f.t)} fill's ${f.supply}-day supply`
+      : `from the ${supplyDay(f.t)} fill` + (row?.usual_days ? ` and the usual ${row.usual_days}-day supply set for it` : "")) + carried;
+  }
   if (e.basis === "units" && f) return (f.quantity ? `from ${f.quantity} filled on ${supplyDay(f.t)}` : `from the ${supplyDay(f.t)} fill and the usual quantity set for it`) + by;
   const c = e.basis === "count" ? (row?.counts || []).at(-1) : null;
   return c ? `from the count of ${c.amount} ${c.unit} noted on ${supplyDay(c.day)}` + by : "";

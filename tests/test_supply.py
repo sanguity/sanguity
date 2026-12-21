@@ -117,6 +117,19 @@ class Count(unittest.TestCase):
     def test_days_a_fill_400_days_before_the_latest_still_carries(self):   # the window's edge, inclusive
         self.assertEqual(self.days(rx(1, "2025-01-09", 400), rx(2, "2026-02-10", 30)), ("2026-03-15", 3))
 
+    def test_early_refill_reports_carried_days(self):   # #1960
+        e = supply.count(med([rx(1, "2026-10-20", 30), rx(2, "2026-11-15", 30)]), [], [], T)
+        self.assertEqual((e["basis"], e["end"], e["carried"]), ("days", "2026-12-19", 4))
+        one = supply.count(med([rx(1, "2026-10-20", 30), rx(2, "2026-11-18", 30)]), [], [], T)
+        self.assertEqual((one["end"], one["carried"]), ("2026-12-19", 1))
+        capped = supply.count(med([rx(1, "2026-11-01", 90), rx(2, "2026-11-10", 30)]), [], [], T)
+        self.assertEqual((capped["end"], capped["carried"]), ("2027-01-09", 30))
+        self.assertNotIn("carried", supply.count(med([rx(1, "2026-11-16", 30)]), [], [], T), "single fill: nothing carried")
+        self.assertNotIn("carried", supply.count(med([rx(1, "2026-08-01", 30), rx(2, "2026-10-01", 30)]), [], [], T), "gap: nothing carried")
+        units_win = supply.count(med([rx(1, "2026-10-20", 30), rx(2, "2026-11-15", 30, "30 TAB")]), self.TWICE, [], T)
+        self.assertEqual(units_win["basis"], "units")
+        self.assertNotIn("carried", units_win, "units basis shown: carried applies to the days basis")
+
     TWICE = [line(["08:00", "20:00"], 1, "tablets", "2026-11-01")]
 
     def units(self, fills, lines, doses=(), **kw):
@@ -1070,6 +1083,22 @@ class PageWords(unittest.TestCase):
                                "from 60 TAB filled on D2026-11-20, by the schedule and the doses logged",
                                "from the D2026-11-20 fill and the usual quantity set for it, by the schedule and the doses logged",
                                "from the count of 12 tablets noted on D2026-12-10, by the schedule and the doses logged", ""])
+
+    def test_early_refill_carried_days_in_where_its_from(self):   # #1960
+        e, W = self.e, supply.WORDS
+        row = {"usual_days": 45}
+        cases = [[e(carried=4), None], [e(carried=1), None], [e(carried=0), None],
+                 [e(carried=4, fill={"t": "2026-11-16T17:00:00", "supply": None, "quantity": None, "ids": [1], "pharmacies": []}), row],
+                 [e(basis="units", carried=4, fill={"t": "2026-11-20", "supply": None, "quantity": "60 TAB", "ids": [2], "pharmacies": []}), None]]
+        got = self.js(f"{json.dumps(cases)}.map(([e, row]) => supplyFrom(e, row))")
+        self.assertEqual(got, ["from the D2026-11-16 fill's 30-day supply plus 4 days left from the fill before",
+                               "from the D2026-11-16 fill's 30-day supply plus 1 day left from the fill before",
+                               "from the D2026-11-16 fill's 30-day supply",
+                               "from the D2026-11-16 fill and the usual 45-day supply set for it plus 4 days left from the fill before",
+                               "from 60 TAB filled on D2026-11-20, by the schedule and the doses logged"])
+        drawer = self.js(f"supplyDrawerSays({json.dumps(e(carried=4))}, null, {json.dumps(W)})")
+        self.assertEqual(drawer[1], "From the D2026-11-16 fill's 30-day supply plus 4 days left from the fill before.")
+        self.assertEqual([w for w in [*got, *drawer] if self.BAD.search(w)], [])
 
     def test_the_overviews_line(self):
         m = lambda n: {"name": n}   # noqa: E731

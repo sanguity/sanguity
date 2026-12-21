@@ -330,7 +330,8 @@ def _changed(m, lines, after, today):
 def count(m, lines, doses, today, own=None, lead=LEAD):
     """One medication's estimate: {key, name, basis: "days" | "units" | "count" (units counted from a count) | "none",
     end ("YYYY-MM-DD", the first day not covered) and days_left (to it from today), left and unit (from the units
-    basis whenever there is one), fill (the shown basis's latest fill), low (days_left at most lead), ended (end more than
+    basis whenever there is one), fill (the shown basis's latest fill), carried (days carried into it from the fill
+    before, when the days basis is shown and any carried), low (days_left at most lead), ended (end more than
     ENDED_DAYS ago: the count ended), lead, other (the basis not shown: {basis, end, left, unit}), notes ([{code, t?,
     by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown (a count on or after the latest fill, whatever its end);
     an end beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
@@ -360,6 +361,8 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
         out["left"], out["unit"] = uu["left"], uu["unit"]
     if shown is dd:
         fill = d["fill"]
+        if d["carried"]:
+            out["carried"] = d["carried"]
     elif u["from"]["kind"] == "fill":
         fill = next(f for f in reversed(fills) if f["t"] == u["from"]["t"])   # the last one the balance took in
     else:
