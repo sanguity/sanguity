@@ -2748,6 +2748,94 @@ var call = (p, m, b) => CALL(p, m, b);
         self.assertEqual(out["afterOk"], [["guMsg", "temporary hiccup", True], ["guMsg", "", False]])
         self.assertEqual(out["afterRefusedPoll"], [])
 
+    def test_updating_banner_removed_when_cancel_or_poll_ends(self):
+        from tests.pagejs import page_js
+        pre = self.PRE.replace(
+            "contains() { return false; }, querySelector() { return null; }, focus() {},",
+            "contains() { return false; }, querySelector() { return null; }, focus() {}, remove() { NODES.delete(this.id); },"
+        ).replace(
+            "NODES.clear(); NODES.set('guOne', x);",
+            "const b = NODES.get('updatingBanner'); NODES.clear(); NODES.set('guOne', x); if (b) NODES.set('updatingBanner', b);"
+        )
+        out = page_js(r"""(async () => {
+          NODES.set('updatingBanner', el('p', {id: 'updatingBanner'}));
+          CALL = async p => {
+            if (p === 'settings/install/updates/cancel') return {run: {run: 'r1', state: 'cancelled', to: '9.0.1', from: '9.0.0'}, freeze: null};
+            if (p === 'settings/install/updates/oneclick') return {available: true, updater: {fresh: true, version: '9.0.0'}, run: {run: 'r1', state: 'cancelled', to: '9.0.1', from: '9.0.0'}, freeze: null};
+            throw new Error('unexpected ' + p);
+          };
+          await guCancel();
+          const afterCancel = !!NODES.get('updatingBanner');
+
+          NODES.set('updatingBanner', el('p', {id: 'updatingBanner'}));
+          GU.watch = 'r2';
+          CALL = async p => {
+            if (p === 'settings/install/updates/run') return {run: {run: 'r2', state: 'failed', to: '9.0.1', from: '9.0.0', message: 'nope'}, freeze: null};
+            if (p === 'settings/install/updates/oneclick') return {available: true, updater: {fresh: true, version: '9.0.0'}, run: {run: 'r2', state: 'failed', to: '9.0.1', from: '9.0.0'}, freeze: null};
+            throw new Error('unexpected ' + p);
+          };
+          guPoll(true);
+          await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+          const afterFail = !!NODES.get('updatingBanner');
+
+          NODES.set('updatingBanner', el('p', {id: 'updatingBanner'}));
+          GU.watch = 'r3';
+          CALL = async p => {
+            if (p === 'settings/install/updates/run') return {run: {run: 'r3', state: 'failed', to: '9.0.1', from: '9.0.0', message: 'still frozen'}, freeze: {to: '9.0.1'}};
+            if (p === 'settings/install/updates/oneclick') return {available: false, updater: {fresh: true, version: '9.0.0'}, run: {run: 'r3', state: 'failed', to: '9.0.1', from: '9.0.0'}, freeze: {to: '9.0.1'}};
+            throw new Error('unexpected ' + p);
+          };
+          guPoll(true);
+          await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+          const whileFrozen = !!NODES.get('updatingBanner');
+          return {afterCancel, afterFail, whileFrozen};
+        })()""", ["gen-update.js"], pre)
+        self.assertFalse(out["afterCancel"])
+        self.assertFalse(out["afterFail"])
+        self.assertTrue(out["whileFrozen"])
+
+    def test_nav_updating_banner_rechecks_me_each_minute(self):
+        from tests.pagejs import page_js
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "www", "js", "nav.js"), encoding="utf-8") as f:
+            nav = f.read()
+        start = nav.find("let updatingTimer = null;")
+        self.assertGreater(start, 0, "updatingBanner timer missing from www/js/nav.js")
+        end = nav.index("document.addEventListener(\"DOMContentLoaded\"", start)
+        snippet = nav[start:end]
+        out = page_js(r"""(async () => {
+          const NODES = new Map();
+          const INTERVALS = new Map();
+          let nextId = 1, calls = 0, answers = [{ok: true, updating: {to: '9.0.1'}}, {ok: false}, {ok: true, updating: null}];
+          const el = (tag, attrs) => ({tag, id: attrs.id || '', textContent: attrs.text || '', remove() { NODES.delete(this.id); }});
+          const main = {prepend(n) { NODES.set(n.id, n); }};
+          const document = {querySelector: s => s === 'main' ? main : null, getElementById: id => NODES.get(id) || null};
+          const setInterval = (fn, ms) => { const id = nextId++; INTERVALS.set(id, {fn, ms}); return id; };
+          const clearInterval = id => INTERVALS.delete(id);
+          const api = () => {
+            const a = answers[calls++];
+            if (!a.ok) return Promise.resolve({ok: false});
+            return Promise.resolve({ok: true, json: async () => ({updating: a.updating})});
+          };
+        """ + snippet + r"""
+          updatingBanner();
+          const ms = [...INTERVALS.values()].map(x => x.ms);
+          const fn = [...INTERVALS.values()][0].fn;
+          const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+          fn(); await flush();
+          const afterUpdating = !!NODES.get('updatingBanner');
+          fn(); await flush();
+          const afterErr = !!NODES.get('updatingBanner');
+          fn(); await flush();
+          const afterDone = !!NODES.get('updatingBanner');
+          return {ms, calls, afterUpdating, afterErr, afterDone, left: INTERVALS.size};
+        })()""", [])
+        self.assertEqual(out["ms"], [60000])
+        self.assertEqual(out["calls"], 3)
+        self.assertTrue(out["afterUpdating"])
+        self.assertTrue(out["afterErr"])
+        self.assertFalse(out["afterDone"])
+        self.assertEqual(out["left"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -279,6 +279,7 @@ async function guCancel() {
       GI.oneclick = oc;
     } catch (_) { /* keep res.run/res.freeze; GU.said already shows the cancel */ }
     if (gen !== GU.gen) return;
+    if (!(GI?.oneclick ? GI.oneclick.freeze : res.freeze)) document.getElementById("updatingBanner")?.remove();
     guDraw("guNow");
   } catch (e) {
     if (e.superseded) return;
@@ -339,11 +340,13 @@ function guPoll(now) {
         } catch (_) { /* keep res.run/res.freeze; GU.said already shows the ending */ }
         if (gen !== GU.gen) return;
         guStop();
+        if (!(GI?.oneclick ? GI.oneclick.freeze : res.freeze)) document.getElementById("updatingBanner")?.remove();
         const inBox = $("#guOne")?.contains(document.activeElement);
         guDraw(inBox ? "guSaid" : null);
         return;
       }
       guStop();
+      if ((run.state === "failed" || run.state === "cancelled") && !res.freeze) document.getElementById("updatingBanner")?.remove();
       guDraw();
     } catch (e) {
       if (gen !== GU.gen) return;
