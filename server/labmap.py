@@ -23,7 +23,8 @@ saved with those names. Only the series' name changes: its source key (LOINC or 
 are still found by it, and the results' own rows (a lab day's details) keep the name as reported.
 
 Each choice is remembered (table labmaps, schema version 16), keyed by the importer and the name, unit and LOINC code
-as reported, normalised: "keep as a series of its own" too (target NULL), so the next import doesn't ask again. A
+as reported, normalised: "keep as a series of its own" too (target NULL), so the next import doesn't ask again, and those
+an import's unit question made (keep_review, needs-a-look 5, #1648). A
 review's choice is its profile's (#927, schema version 41: labmaps.profile_id, and its lookup keyed with the profile):
 applied to that profile's later imports only, never to another person's, and only a series the review offered or a
 test Sanguity's list knows (offered, check_sent: never any text sent). One an admin made before is for every
@@ -489,6 +490,29 @@ def remember(db, pid, importer, lab_plan, sent, data, who, import_id=None):
                         (lookup(importer, name, unit, code, pid), importer,
                          crypto.enc(json.dumps({"name": name, "unit": unit, "loinc": code}, ensure_ascii=False)),
                          _enc_target(target), who["id"] if who else None,
+                         who["username"] if who else "removed account", dbm.now(), import_id, dbm.now(), pid)).rowcount
+    if n:
+        _changed(db)
+    return n
+
+
+def keep_review(db, pid, importer, data, picked, who, import_id=None):
+    """(needs-a-look 5, #1648) Keep the lab name matches an import's unit question made (unitreview.choices' "keep":
+    {series ref: target, or None for a test of its own}) as profile pid's own, by each series' name, unit and code as
+    reported in data (the import as read), checked (#569), noting import_id for its Undo (forget, #500). Inside the
+    import's transaction; one remembered meanwhile wins, as remember's. Returns how many were kept."""
+    labs, n = data.get("labs") or [], 0
+    for ref, target in (picked or {}).items():
+        i = int(ref[2:]) if isinstance(ref, str) and ref[:2] == "s:" and ref[2:].isdigit() else -1
+        if not 0 <= i < len(labs) or not isinstance(labs[i], dict):
+            continue
+        name, unit, code = _ident(labs[i])
+        n += db.execute("""INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, import_id,
+                                              checked, profile_id)
+                           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(lookup) DO NOTHING""",
+                        (lookup(importer, name, unit, code, pid), importer,
+                         crypto.enc(json.dumps({"name": name, "unit": unit, "loinc": code}, ensure_ascii=False)),
+                         _enc_target(clean_target(target)), who["id"] if who else None,
                          who["username"] if who else "removed account", dbm.now(), import_id, dbm.now(), pid)).rowcount
     if n:
         _changed(db)

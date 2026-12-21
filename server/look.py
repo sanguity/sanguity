@@ -410,8 +410,7 @@ def forget(db, import_id):
     return csvmap.forget(db, import_id) + unitchoices.forget(db, import_id)
 
 
-NOT_OFFERED = "That choice isn't offered for these results. Reload the page."
-NO_TARGET = "Pick one of the tests offered."
+NOT_OFFERED, NO_TARGET = unitchoices.NOT_OFFERED, unitchoices.NO_TARGET   # (needs-a-look 5: an import's review says them too)
 
 
 class NotOffered(Exception):

@@ -1734,6 +1734,32 @@ class LabMapping(unittest.TestCase):
         self.assertEqual(own, set(records.WATCH_PAGE), "the page's own names for a watch's charts")
         self.assertEqual([d for d in common._displays().values() if common._loose(d) in {common._loose(w) for w in records.watch_charts()}], [])
 
+    def test_unit_keep_review(self):
+        pid = self.profile("Keep review")
+        db = dbm.connect()
+        try:
+            rev = labmap.rev(db)
+            data = {"labs": [{"name": "Hemoglobin (g/L)", "unit": "g/L", "pts": []}, {"name": "X", "unit": "", "pts": []}]}
+            who = {"id": self.uids["robin"], "username": "robin"}
+            with dbm.transaction(db):
+                from server import records
+                iid = records.store(db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload")
+                n = labmap.keep_review(db, pid, "csv-labs", data, {"s:0": "Hemoglobin", "s:1": None, "s:9": "Y", "q": "Z"}, who, import_id=iid)
+            self.assertEqual(n, 2)
+            self.assertEqual(labmap.rev(db), rev + 1)
+            rows = self.own(pid)
+            self.assertEqual({(r["name"], r["unit"], r["target"]) for r in rows},
+                             {("Hemoglobin (g/L)", "g/L", "Hemoglobin"), ("X", "", None)})
+            self.assertFalse(any(r.get("check") for r in rows))
+            self.assertEqual([r[0] for r in db.execute("SELECT import_id FROM labmaps WHERE profile_id=?", (pid,))], [iid, iid])
+            with dbm.transaction(db):
+                again = labmap.keep_review(db, pid, "csv-labs", data, {"s:0": "Other"}, who, import_id=iid)
+            self.assertEqual(again, 0)
+            self.assertEqual(labmap.rev(db), rev + 1)
+            self.assertEqual(next(r["target"] for r in self.own(pid) if r["name"] == "Hemoglobin (g/L)"), "Hemoglobin")
+        finally:
+            db.close()
+
 
 if __name__ == "__main__":
     try:
