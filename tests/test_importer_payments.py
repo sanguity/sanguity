@@ -148,6 +148,22 @@ class Shared(unittest.TestCase):
         for plain in ("RX 12345678", "  Lakeside\u202e  Clinic ", "ref 2026-03-02"):
             self.assertIs(pay.masked(plain), plain, "nothing masked: the text as given, so its key is as before")
 
+    def test_kinds_name_each_format_as_its_importer_does(self):   # (finance 6, #1164)
+        from server.importers import payments_csv, payments_firefly, payments_ofx, payments_qif
+        self.assertEqual(set(pay.KINDS), set(pay.FORMATS))
+        for m in reg.importers():
+            if getattr(m, "CHOOSES", None):
+                self.assertEqual(pay.KINDS[m.CHOOSES]["label"], m.LABEL)
+        self.assertEqual(pay.KINDS["firefly"]["lists"], dict(payments_firefly.LISTS))
+        self.assertEqual(pay.KINDS["firefly"]["flags"], {"deposits": payments_firefly.DEPOSITS["label"]})
+        self.assertEqual(pay.KINDS["ofx"]["lists"], {"whole": payments_ofx.WHOLE[1]})
+        self.assertEqual(pay.KINDS["ofx"]["flags"]["codes"], payments_ofx.CODES[1].replace(" ({n})", ""))
+        self.assertEqual(pay.KINDS["qif"]["lists"], {"categories": payments_qif.CATEGORIES[1]})
+        for k, m in (("csv", payments_csv), ("qif", payments_qif)):
+            self.assertLessEqual(set(m.REMEMBERS), set(pay.KINDS[k]["lists"]) | {"words"})
+        for k, info in pay.KINDS.items():
+            self.assertIn(info["words"], (pay.WORDS_LABEL, None), k)
+
     def test_group_of_is_shared(self):
         """(finance 7) What a payment was for lives in _payments, so the payments spreadsheet can import _payments: each
         imported first in a fresh process, with no cycle between them."""
@@ -1525,6 +1541,52 @@ class NonAsciiDigits(unittest.TestCase):
     def test_the_first_reads_span_ignores_such_days(self):
         out = pay.choices(2, [self.ARABIC_DAY, "2026-03-05"], [])
         self.assertEqual((out["from"], out["to"]), ("2026-03-05", "2026-03-05"))
+
+
+class PageWords(unittest.TestCase):
+    """(finance 6, #1164) sgChoiceSaid and sgLeftOut in www/js/util-app.js, shared by the review and Settings."""
+    def run_js(self, expr):
+        import subprocess
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+            src = f.read()
+        a = re.search(r"const SG_CHOICE_SAY = .*?function sgChoiceSaid\([^)]*\) \{.*?\n\}", src, re.S)
+        b = re.search(r"const SG_LEFT_ONE = .*?function sgLeftOut\([^)]*\) \{.*?\n\}", src, re.S)
+        self.assertTrue(a and b, "sgChoiceSaid / sgLeftOut not found in www/js/util-app.js")
+        code = a.group(0) + "\n" + b.group(0) + f"\nconsole.log(JSON.stringify({expr}));\n"
+        r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_a_choice_said(self):
+        ff = [{ "key": "categories", "label": "Categories", "items": [{"name": "Medical"}, {"name": "Pharmacy"}, {"name": "Rent"}] },
+              { "key": "tags", "label": "Tags", "items": [{"name": "HSA"}] }]
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'categories': ['Medical', 'Pharmacy'], 'tags': ['HSA']})}, {json.dumps(ff)})"),
+                         "categories Medical, Pharmacy; tag HSA")
+        ofx = [{"key": "whole", "label": "Accounts where every payment is care", "items": [{"name": "a1", "label": "Card …0921"}]}]
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'whole': ['a1'], 'words': ['pharmacy']})}, {json.dumps(ofx)})"),
+                         "every payment from Card …0921; word pharmacy")
+        qif = [{"key": "categories", "label": "Categories", "items": [{"name": "Medical", "label": "Medical and its subcategories"}]}]
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'categories': ['Medical']})}, {json.dumps(qif)})"),
+                         "category Medical and its subcategories")
+        dates = [{"key": "dates", "label": "Dates such as 4/1/2026 mean", "items": [{"name": "month first", "label": "1 April 2026, month first"}]}]
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'dates': ['month first']})}, {json.dumps(dates)})"),
+                         "dates such as 4/1/2026 mean 1 April 2026, month first")
+        self.assertEqual(self.run_js("sgChoiceSaid({}, [])"), "")
+
+    def test_left_out_said(self):
+        cases = [
+            ([{"n": 1, "what": "transfers"}, {"n": 1, "what": "balance entries"}, {"n": 1, "what": "in another currency"}],
+             "1 transfer, 1 balance entry and 1 in another currency"),
+            ([{"n": 1, "what": "transfers"}, {"n": 3, "what": "fees and interest"}],
+             "1 transfer and 3 fees and interest"),
+            ([{"n": 1, "what": "fees and interest"}], "1 fee or interest charge"),
+            ([{"n": 3, "what": "transfers"}, {"n": 1, "what": "with no category"}],
+             "3 transfers and 1 with no category"),
+            ([], ""),
+        ]
+        for given, want in cases:
+            with self.subTest(given=given):
+                self.assertEqual(self.run_js(f"sgLeftOut({json.dumps(given)})"), want)
 
 
 if __name__ == "__main__":

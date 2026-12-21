@@ -67,7 +67,7 @@ const SG_PAGES = {
     {id: "phone", title: "Phone and watch", icon: "watch", part: "Connected", has: ["watch", "cycle"], needs: "editor",   // cycle tracking (#183)
      words: "health connect android watch phone steps sleep iphone apple health auto export upload address header key make new secret qr code",
      finds: [["Cycle tracking", "cycle", "period menstrual turn off stop delete data"]]},   // (#495: an iPhone's words; #499: its danger zone's)
-    {id: "upload", title: "Upload files", icon: "upload", part: "One-off", has: ["importer"], needs: "editor", words: "import zip folder files export takeout pdf lab report quest labcorp"},
+    {id: "upload", title: "Upload files", icon: "upload", part: "One-off", has: ["importer"], needs: "editor", words: "import zip folder files export takeout pdf lab report quest labcorp payments bank card hsa ofx qfx qif firefly budget"},
     {id: "documents", title: "Documents", icon: "file-up", part: "One-off", has: ["srcDocs"], needs: "editor",   // Add documents and Scan pages, as the Documents tab's (doc-add.js, #1862)
      words: "add documents document pdf photo photos picture jpeg png scan pages camera paper letter report one pdf"},
     {id: "manual", title: "Type records in", icon: "keyboard", part: "One-off", has: ["typeIn"], needs: "editor",
@@ -101,7 +101,7 @@ const SG_PAGES = {
     {id: "dashboard", title: "Dashboard", icon: "layout-dashboard", part: "Dashboard and labs", who: "profile", place: "settings", has: ["sec-overview", "sec-trends", "sec-health", "sec-costs", "sec-meds", "sec-tabs", "sec-summary"],
      finds: [["Overview tiles", "sec-overview", "key labs home readings start from a condition choose conditions preset use most measured add"], ["Tabs", "sec-tabs", "edit order hide show", "editor"],
        ["Labs", "sec-trends", "lab charts labs selected at first saved views add view no default"],
-       ["Body and activity", "sec-health", "workouts visits exercise title contains count"], ["Costs", "sec-costs", "tax year starts month report"],
+       ["Body and activity", "sec-health", "workouts visits exercise title contains count"], ["Costs", "sec-costs", "tax year starts month report payments files care categories words forget"],
        ["Medications", "sec-meds", "supply running low days before ends say refill count"]]},
     {id: "labs", title: "Labs and ranges", icon: "ruler", part: "Dashboard and labs", who: "profile", place: "settings", has: ["sec-names", "labmatches", "sec-ranges"], words: "reference ranges normal high low add",
      finds: [["Names", "sec-names", "name nicknames rename lab names result sources records shown"],   // ("name": a field "Name" here finds it before General's "Name of this server", #524)

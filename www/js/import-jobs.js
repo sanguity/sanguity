@@ -709,17 +709,12 @@
   }
   // (#1164) a review read with a choice says what it was, with a way to change it, and how many rows it took
   function chosenLine(j, change) {
-    const a = j.choice.applied || {}, said = [];
-    for (const l of j.choices?.lists || []) {
-      const had = new Set(a[l.key] || []), names = (l.items || []).filter(it => had.has(it.name)).map(it => it.label || it.name);
-      if (names.length) said.push(`${String(l.label).toLowerCase()} ${names.join(", ")}`);
-    }
-    if ((a.words || []).length) said.push(`words ${a.words.join(", ")}`);
-    const out = (j.choice.left_out || []).map(x => `${x.n} ${x.what}`).join(" and ");
+    const a = j.choice.applied || {}, said = sgChoiceSaid(a, j.choices?.lists);
+    const out = sgLeftOut(j.choice.left_out);
     const ch = node("button", {class: "btn", type: "button", text: "Change"});
     ch.addEventListener("click", change);
     return [node("p", {class: "imp-chosen"}, a.all ? "Every row in this file is kept as a payment for care. "   // (finance 7)
-      : `Read with your choice for ${j.label} files: ${said.join("; ") || "nothing chosen"}. `, ch),
+      : `Read with your choice for ${j.label} files: ${said || "nothing chosen"}. `, ch),
       node("p", {class: "imp-chosen-counts", text: `${j.choice.read.toLocaleString("en-US")} transactions read, ${j.choice.kept.toLocaleString("en-US")} kept.${out ? ` ${out} left out.` : ""}`}),
       node("p", {class: "hint", text: "The file is kept, encrypted, only until you save or discard this, then deleted."})];
   }

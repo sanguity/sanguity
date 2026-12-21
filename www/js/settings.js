@@ -3,7 +3,7 @@
    simple preference saved as it's changed, with an Undo; lists and values saved by the group's bar (#272), and a
    section's "Reset to defaults" when it isn't at them (#174). Viewers see the profile's settings without
    editors; their own (per-user) settings they can change, and someone with no profile yet still has those (#169).
-   A new kind of setting adds an editor to EDITORS. About this person and Targets (#267) are about.js's, the profile's
+   A new kind of setting adds an editor to EDITORS ("paymentChoices" for #1164). About this person and Targets (#267) are about.js's, the profile's
    name and deleting it (#402) profile-card.js's. The person's sign-in and this device (You) are account.js's, and
    the server's (Install, for admins) admin.js's and the scripts after it (#991), with the helpers here (call, say,
    when, plural, same, ME). What used to be here and isn't about how things look has its own page now, its old
@@ -565,6 +565,175 @@ EDITORS.month = (value, changed, ro, st) => {
   return {node: el("div", {class: "set-add"}, sel), get: () => +sel.value};
 };
 
+/* (#1164, finance 6) Profile → Dashboard → Costs: what counts as care in each kind of payments file, in the review's
+   words (sgChoiceSaid, util-app.js), with Change (its form in place, without counts) and Forget (with Undo). Saved by
+   the group's bar, never INSTANT. A key in value that st.choices doesn't list is kept as it is and not drawn. */
+function paymentChoicesEditor(value, changed, ro, st) {
+  const val = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const kinds = st.choices && typeof st.choices === "object" ? st.choices : {};
+  const box = el("div", {class: "set-paychoices"}), list = el("div", {class: "set-pclist"});
+  const msg = el("span", {class: "msg", role: "status"});
+  const none = el("p", {class: "hint", text: "Nothing remembered yet. The next payments file you upload asks what counts as care, and what you choose is shown here."});
+  const entries = [];
+  const labelMap = choice => {
+    const m = {};
+    for (const raw of Array.isArray(choice.labels) ? choice.labels : []) {
+      if (typeof raw !== "string") continue;
+      const i = raw.indexOf(" ");
+      if (i > 0) m[raw.slice(0, i)] = raw.slice(i + 1);
+    }
+    return m;
+  };
+  const listsFor = (info, choice) => {
+    const out = [];
+    for (const [k, label] of Object.entries(info.lists || {})) {
+      const had = Array.isArray(choice[k]) ? choice[k] : [];
+      if (!had.length) continue;
+      const lm = k === "whole" ? labelMap(choice) : null;
+      out.push({key: k, label, items: had.map(n => lm ? {name: n, label: lm[n] || "an account"} : {name: n})});
+    }
+    return out;
+  };
+  for (const [kind, info] of Object.entries(kinds)) {
+    if (!(kind in val) || !val[kind] || typeof val[kind] !== "object") continue;
+    const orig = val[kind], lists = listsFor(info, orig);
+    const saidSpan = el("span", {text: sgChoiceSaid(orig, lists) || "nothing chosen"});
+    const line = el("p", {class: "set-paychoice-line"}, el("b", {text: `${info.label}:`}), " ", saidSpan);
+    const entry = {kind, info, orig, lists, forgotten: false, opened: false, form: null,
+      listInputs: [], flagInputs: [], words: null, wordInput: null, block: null, changeBtn: null};
+    const current = () => {
+      if (!entry.opened) return orig;
+      const copy = {...orig};
+      for (const l of entry.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
+      for (const f of entry.flagInputs) copy[f.key] = f.input.checked;
+      if (entry.words) {
+        const w = entry.wordInput.value.trim().slice(0, 40).toLowerCase();
+        const out = [...entry.words];
+        if (w && out.length < 60 && !out.includes(w)) out.push(w);
+        copy.words = out;
+      }
+      return copy;
+    };
+    const syncLine = () => { saidSpan.textContent = sgChoiceSaid(current(), lists) || "nothing chosen"; };
+    const buildForm = () => {
+      const parts = [];
+      for (const l of lists) {
+        const made = l.items.map(it => {
+          const inp = el("input", {type: "checkbox", value: it.name, checked: true, onchange: () => { syncLine(); changed(); }});
+          return [inp, el("label", {class: "imp-choose-box"}, inp, el("span", {text: it.label || it.name}))];
+        });
+        entry.listInputs.push({key: l.key, inputs: made.map(([i]) => i)});
+        parts.push(el("fieldset", {class: "imp-choose-list"}, el("legend", {text: l.label}), ...made.map(([, lbl]) => lbl)));
+      }
+      for (const [fk, flabel] of Object.entries(info.flags || {})) {
+        const inp = el("input", {type: "checkbox", checked: typeof orig[fk] === "boolean" ? orig[fk] : true, onchange: () => { changed(); }});
+        entry.flagInputs.push({key: fk, input: inp});
+        parts.push(el("label", {class: "imp-choose-box"}, inp, el("span", {text: flabel})));
+      }
+      if (info.words) {
+        const words = [...(Array.isArray(orig.words) ? orig.words : [])];
+        entry.words = words;
+        const wlist = el("ul", {class: "imp-choose-chips"});
+        const input = el("input", {type: "text", maxlength: 40, "aria-label": "A word to add",
+          oninput: () => { syncLine(); changed(); }});
+        entry.wordInput = input;
+        const render = () => {
+          wlist.replaceChildren(...words.map(w => {
+            const rm = el("button", {class: "btn", type: "button", "aria-label": `Remove ${w}`, text: "×",
+              onclick: () => { words.splice(words.indexOf(w), 1); render(); input.focus(); syncLine(); changed(); }});
+            return el("li", {}, el("span", {text: w}), rm);
+          }));
+        };
+        const add = () => {
+          const w = input.value.trim().slice(0, 40).toLowerCase();
+          if (w && words.length < 60 && !words.includes(w)) { words.push(w); render(); }
+          input.value = "";
+          input.focus();
+          syncLine();
+          changed();
+        };
+        const plus = el("button", {class: "btn", type: "button", text: "Add a word", onclick: add});
+        input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+        render();
+        parts.push(el("fieldset", {class: "imp-choose-words"}, el("legend", {text: info.words}), wlist,
+          el("div", {class: "imp-choose-add"}, input, plus)));
+      }
+      return el("div", {class: "imp-choose"}, ...parts);
+    };
+    const block = el("div", {class: "set-paychoice"}, line);
+    entry.block = block;
+    if (!ro) {
+      const changeBtn = el("button", {class: "btn small set-pc-change", type: "button", text: "Change",
+        "aria-expanded": "false", "aria-label": `Change what counts as care in ${info.label} files`});
+      entry.changeBtn = changeBtn;
+      changeBtn.onclick = () => {
+        if (!entry.form) {
+          entry.opened = true;
+          entry.form = buildForm();
+          block.append(entry.form);
+        } else {
+          entry.form.hidden = !entry.form.hidden;
+        }
+        const open = !entry.form.hidden;
+        changeBtn.setAttribute("aria-expanded", String(open));
+        if (open) entry.form.querySelector("input, button")?.focus();
+      };
+      const forgetBtn = el("button", {class: "btn small", type: "button", text: "Forget",
+        "aria-label": `Forget what counts as care in ${info.label} files`});
+      forgetBtn.onclick = () => {
+        const next = block.nextElementSibling;
+        entry.forgotten = true;
+        block.remove();
+        if (!list.children.length) list.append(none);
+        changed();
+        editSaid(msg, `${info.label}: forgotten. The next file of this kind asks again.`, () => {
+          entry.forgotten = false;
+          none.remove();
+          let before = null;
+          for (let i = entries.indexOf(entry) + 1; i < entries.length; i++) {
+            if (!entries[i].forgotten) { before = entries[i].block; break; }
+          }
+          list.insertBefore(block, before);
+          changed();
+          editSaid(msg, `${info.label}: put back.`);
+          changeBtn.focus();
+        });
+        (next?.querySelector(".set-pc-change") || msg.querySelector("button"))?.focus();
+      };
+      block.append(el("div", {class: "set-add"}, changeBtn, forgetBtn));
+    }
+    entries.push(entry);
+    list.append(block);
+  }
+  if (!entries.length) list.append(none);
+  box.append(list, msg);
+  const byKind = Object.fromEntries(entries.map(e => [e.kind, e]));
+  return {node: box, get: () => {
+    const out = {};
+    for (const k of Object.keys(val)) {
+      const e = byKind[k];
+      if (!e) { out[k] = val[k]; continue; }
+      if (e.forgotten) continue;
+      if (!e.opened) { out[k] = val[k]; continue; }
+      const copy = {...e.orig};
+      for (const l of e.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
+      for (const f of e.flagInputs) copy[f.key] = f.input.checked;
+      if (e.words) {
+        const w = e.wordInput.value.trim().slice(0, 40).toLowerCase();
+        const ws = [...e.words];
+        if (w && ws.length < 60 && !ws.includes(w)) ws.push(w);
+        if ("words" in e.orig || ws.length) copy.words = ws;
+      }
+      const hasList = Object.keys(e.info.lists || {}).some(lk => Array.isArray(copy[lk]) && copy[lk].length > 0);
+      const hasWords = Array.isArray(copy.words) && copy.words.length > 0;
+      if (!hasList && !hasWords) continue;
+      out[k] = copy;
+    }
+    return same(out, value) ? value : out;
+  }};
+}
+EDITORS.paymentChoices = paymentChoicesEditor;
+
 /* #37 saved Trends views: each a name, its labs and whether it's the default (one at most); renamed, changed,
    removed or added here, saved from Trends too (trends-views.js) */
 function viewsEditor(value, changed, ro) {
@@ -1057,7 +1226,7 @@ function resetRemoves(card) {
     const mine = list ? (Array.isArray(st.value) ? st.value.filter(v => !st.default.some(d => same(d, v))) : [])
       : Object.keys(st.value).filter(k => !same(st.value[k], st.default[k]));
     if (!mine.length) continue;
-    const name = v => typeof v === "string" ? v : v && typeof v === "object" ? String(v.label || v.name || v.lab || v.host || "") : "";
+    const name = v => typeof v === "string" ? (st.choices?.[v]?.label || v) : v && typeof v === "object" ? String(v.label || v.name || v.lab || v.host || "") : "";
     const names = mine.map(name).filter(Boolean);
     out.push(`${st.label} (${mine.length}${names.length ? ": " + names.slice(0, 3).join(", ") + (names.length > 3 ? ", …" : "") : ""})`);
   }

@@ -9003,7 +9003,7 @@ def payments_firefly_check(browser, base, cookies, check):
         check("…read with Medical, Dental and Pharmacy: the review names them in the offered order, five kept, the transfer, "
               "the opening balance and the euro payment left out",
               chosen == ["Read with your choice for Firefly III files: categories Medical, Pharmacy, Dental. Change",
-                         "12 transactions read, 5 kept. 1 transfers and 1 balance entries and 1 in another currency left out."], chosen)
+                         "12 transactions read, 5 kept. 1 transfer, 1 balance entry and 1 in another currency left out."], chosen)   # owner OK 2026-12-19: plain grammar (finance 6)
         pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
         pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
         iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
@@ -9133,8 +9133,8 @@ def payments_ofx_check(browser, base, cookies, check):
         chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
         check("…read with the card and the words: the review names the card by its label, six kept, the transfer and the fees "
               "and interest left out",
-              chosen == ["Read with your choice for OFX or QFX files: accounts where every payment is care Card …0921; words clinic, dental, pharmacy. Change",
-                         "15 transactions read, 6 kept. 1 transfers and 3 fees and interest left out."], chosen)
+              chosen == ["Read with your choice for OFX or QFX files: every payment from Card …0921; words clinic, dental, pharmacy. Change",
+                         "15 transactions read, 6 kept. 1 transfer and 3 fees and interest left out."], chosen)   # owner OK 2026-12-19: plain grammar (finance 6)
         pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
         pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
         iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
@@ -9270,8 +9270,8 @@ def payments_qif_check(browser, base, cookies, check):
         chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
         check("…read with Medical: the review names it with its subcategories, six kept, the transfers and the one with no "
               "category left out",
-              chosen == ["Read with your choice for QIF files: categories Medical and its subcategories. Change",
-                         "13 transactions read, 6 kept. 3 transfers and 1 with no category left out."], chosen)
+              chosen == ["Read with your choice for QIF files: category Medical and its subcategories. Change",
+                         "13 transactions read, 6 kept. 3 transfers and 1 with no category left out."], chosen)   # owner OK 2026-12-19: plain grammar (finance 6)
         pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
         pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
         iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
@@ -9475,6 +9475,197 @@ def payments_csv_check(browser, base, cookies, check):
         prof1164c.delete_profile(db, pid)
         db.close()
     return errs
+
+
+def payments_settings_check(browser, base, cookies, check):
+    """(#1164, finance 6) Profile → Dashboard → Costs: what counts as care in each kind of payments file, shown in its
+    review's words with Change (in-place form, no counts) and Forget (with Undo), saved by the group's bar; Reset to
+    defaults names the remembered kinds; Sources' and Costs' words name every payments file; the demo's payments from
+    Firefly III, OFX and QIF show their labels and claims match. On a profile of its own; removes it after."""
+    from server import db as dbm1164s, profiles as prof1164s
+    db = dbm1164s.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = prof1164s.create_profile(db, "Choices 1164 (fictional)", owner_id=uid)
+    db.close()
+    ctx, pg, errs = None, None, []
+    ROW = "#sec-costs [data-key='costs.paymentChoices']"
+    INIT = {"csv": {"words": ["clinic", "dental"]},
+            "firefly": {"categories": ["Medical", "Pharmacy"], "tags": ["HSA"], "budgets": [], "deposits": True},
+            "ofx": {"whole": ["0123456789abcdef"], "labels": ["0123456789abcdef Card …0921"], "words": ["pharmacy"], "codes": True}}
+    api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
+    try:
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        ctx.add_cookies(cookies)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(base + f"/sharing.html?profile={pid}#dashboard")
+        pg.wait_for_selector(ROW, timeout=15000)
+        st, _ = api(f"profiles/{pid}/settings/costs.paymentChoices", "PUT", {"value": INIT})
+        assert st == 200, f"PUT paymentChoices failed: {st}"
+        pg.reload()
+        pg.wait_for_selector(f"{ROW} .set-paychoice-line", timeout=15000)
+
+        # 1. lines and buttons
+        s1 = pg.evaluate(f"""(() => {{ const r = document.querySelector({ROW!r});
+            return [[...r.querySelectorAll('.set-paychoice-line')].map(p => p.textContent),
+              [...r.querySelectorAll('button[aria-label^="Change what counts"]')].map(b => b.getAttribute('aria-label')),
+              [...r.querySelectorAll('button[aria-label^="Forget what counts"]')].map(b => b.getAttribute('aria-label'))]; }})()""")
+        check("Profile → Dashboard → Costs (#1164, finance 6): each kind in its review's words with named Change and Forget buttons",
+              s1[0] == ["Payments spreadsheet (CSV): words clinic, dental",
+                        "Firefly III: categories Medical, Pharmacy; tag HSA",
+                        "OFX or QFX: every payment from Card …0921; word pharmacy"]
+              and len(s1[1]) == 3 and len(s1[2]) == 3, s1)
+
+        # 2. Firefly III Change by keyboard
+        pg.locator(f"{ROW} button[aria-label='Change what counts as care in Firefly III files']").focus()
+        pg.keyboard.press("Enter")
+        s2 = pg.evaluate(f"""(() => {{ const r = document.querySelector({ROW!r}),
+            btn = r.querySelector("button[aria-label='Change what counts as care in Firefly III files']"),
+            form = btn.closest('.set-paychoice').querySelector('.imp-choose'),
+            boxes = [...form.querySelectorAll('.imp-choose-box')].map(l => [l.textContent, l.querySelector('input').checked]),
+            legends = [...form.querySelectorAll('legend')].map(l => l.textContent),
+            foc = document.activeElement.closest('label')?.textContent || '';
+            return [btn.getAttribute('aria-expanded'), legends, boxes, foc]; }})()""")
+        check("…Firefly III Change opens its form in place without counts, focus on Medical",
+              s2 == ["true", ["Categories", "Tags"],
+                     [["Medical", True], ["Pharmacy", True], ["HSA", True], ["Count deposits in these as refunds", True]],
+                     "Medical"], s2)
+
+        # 3. 320 px 200% light and 1400 px dark: no horizontal scroll, no serious axe findings
+        seen = []
+        for w, big, scheme in ((320, True, "light"), (1400, False, "dark")):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.emulate_media(color_scheme=scheme)
+            pg.evaluate(f"document.documentElement.style.fontSize = '{'200%' if big else ''}'")
+            pg.evaluate("window.scrollTo(0, 0)")
+            seen.append([w, big, scheme, pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+                         axe_check(pg, f"#1164 Settings paymentChoices {w}px {scheme}")[0]])
+        pg.evaluate("document.documentElement.style.fontSize = ''")
+        pg.emulate_media(color_scheme="light")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…the form fits at 320 px with text at 200 % and at 1400 px, and passes axe in light and dark",
+              all(x[3] and x[4] == [] for x in seen), seen)
+
+        # 4. Tab to Pharmacy, Space unticks
+        pg.keyboard.press("Tab")
+        pg.keyboard.press("Space")
+        s4 = pg.evaluate(f"""(() => {{ const r = document.querySelector({ROW!r}),
+            btn = r.querySelector("button[aria-label='Change what counts as care in Firefly III files']"),
+            line = btn.closest('.set-paychoice').querySelector('.set-paychoice-line').textContent;
+            return [document.activeElement.checked, line, document.getElementById('sec-costs').hasAttribute('data-dirty'),
+              document.activeElement.closest('label')?.textContent || '']; }})()""")
+        check("…unticking Pharmacy updates the line to singular, marks Costs dirty, keeps focus",
+              s4 == [False, "Firefly III: category Medical; tag HSA", True, "Pharmacy"], s4)
+
+        # 5. CSV Change: add lab, remove dental, leave optometr typed
+        pg.locator(f"{ROW} button[aria-label='Change what counts as care in Payments spreadsheet (CSV) files']").click()
+        csv_block = f"{ROW} button[aria-label='Change what counts as care in Payments spreadsheet (CSV) files']"
+        wbox = pg.locator(f"{ROW} .imp-choose-words input")
+        wbox.fill("lab")
+        pg.keyboard.press("Enter")
+        chips_add = pg.evaluate(f"""(() => {{ const b = document.querySelector({csv_block!r}).closest('.set-paychoice');
+            return [[...b.querySelectorAll('.imp-choose-chips li span')].map(s => s.textContent),
+              document.activeElement === b.querySelector('.imp-choose-words input')]; }})()""")
+        pg.locator(f"{ROW} button[aria-label='Remove dental']").focus()
+        pg.keyboard.press("Enter")
+        chips_rm = pg.evaluate(f"""(() => {{ const b = document.querySelector({csv_block!r}).closest('.set-paychoice');
+            return [[...b.querySelectorAll('.imp-choose-chips li span')].map(s => s.textContent),
+              document.activeElement === b.querySelector('.imp-choose-words input')]; }})()""")
+        wbox.fill("optometr")
+        check("…CSV words: add lab and remove dental by keyboard, focus returns to the word box",
+              chips_add == [["clinic", "dental", "lab"], True] and chips_rm == [["clinic", "lab"], True], [chips_add, chips_rm])
+
+        # 6. Save via group bar
+        pg.click("#setBar button:text-is('Save')")
+        pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty')", timeout=10000)
+        saved = api(f"profiles/{pid}/settings")[1]["costs"]["paymentChoices"]
+        check("…Save keeps typed word optometr, updated Firefly III, and untouched OFX labels",
+              saved == {"csv": {"words": ["clinic", "lab", "optometr"]},
+                        "firefly": {"categories": ["Medical"], "tags": ["HSA"], "budgets": [], "deposits": True},
+                        "ofx": INIT["ofx"]}, saved)
+
+        # 7. OFX Forget + Undo + Forget + Save
+        pg.locator(f"{ROW} button[aria-label='Forget what counts as care in OFX or QFX files']").focus()
+        pg.keyboard.press("Enter")
+        s7a = pg.evaluate(f"""(() => {{ const r = document.querySelector({ROW!r}),
+            lines = [...r.querySelectorAll('.set-paychoice-line')].map(p => p.textContent),
+            msg = r.querySelector('.msg').textContent.replace(/\\s+/g, ' ').trim();
+            return [lines.some(l => l.startsWith('OFX')), msg, document.activeElement.textContent]; }})()""")
+        pg.keyboard.press("Enter")
+        s7b = pg.evaluate(f"""(() => {{ const r = document.querySelector({ROW!r}),
+            lines = [...r.querySelectorAll('.set-paychoice-line')].map(p => p.textContent),
+            msg = r.querySelector('.msg').textContent.replace(/\\s+/g, ' ').trim();
+            return [lines.some(l => l.startsWith('OFX')), document.activeElement.getAttribute('aria-label'), msg]; }})()""")
+        pg.locator(f"{ROW} button[aria-label='Forget what counts as care in OFX or QFX files']").focus()
+        pg.keyboard.press("Enter")
+        pg.click("#setBar button:text-is('Save')")
+        pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty')", timeout=10000)
+        after_forget = api(f"profiles/{pid}/settings")[1]["costs"]["paymentChoices"]
+        check("…Forget removes the line, offers Undo with focus, Undo puts it back; Save forgets OFX",
+              s7a == [False, "OFX or QFX: forgotten. The next file of this kind asks again. Undo", "Undo"]
+              and s7b == [True, "Change what counts as care in OFX or QFX files", "OFX or QFX: put back."]
+              and "ofx" not in after_forget, [s7a, s7b, after_forget])
+
+        # 8. Reset to defaults
+        asked = reset_click(pg, "#sec-costs button:text-is('Reset to defaults')")
+        pg.wait_for_function(f"document.querySelector({ROW!r}).textContent.includes('Nothing remembered yet')", timeout=10000)
+        after_reset = api(f"profiles/{pid}/settings")[1]["costs"].get("paymentChoices", {})
+        toast_txt = pg.evaluate("document.querySelector('#toast')?.textContent || ''")
+        check("…Reset to defaults asks first naming the remembered kinds, clears them, and offers Undo",
+              asked and "Remove these Costs settings?" in asked
+              and "Payments files: what counts as care (2: Payments spreadsheet (CSV), Firefly III)" in asked
+              and after_reset == {} and "Undo" in toast_txt, [asked, after_reset, toast_txt])
+
+        # 10. Sources words & palette
+        pg.goto(base + f"/sources.html?profile={pid}#upload")
+        pg.wait_for_selector("#importer:not([hidden]) > p.hint", timeout=15000)
+        s10 = pg.evaluate("""(() => { const h = document.querySelector('#importer > p.hint').textContent.trim(),
+            a = document.querySelector('#importer .about-words').textContent.replace(/\\s+/g, ' ').trim();
+            return [h, a]; })()""")
+        pg.keyboard.press("Control+k")
+        pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+        pg.fill("#palQ", "qif")
+        pg.wait_for_timeout(300)
+        pal = pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option] .pal-t')].map(o => o.textContent)")
+        pg.keyboard.press("Escape")
+        check("Sources → Upload files (#1164, finance 6): names every payments file, says deleted after save, palette finds qif",
+              s10[0] == "A portal's or app's export, claims files or a payments file (a spreadsheet, OFX, QFX or QIF), as they are: a zip, a folder or single files."
+              and "A payments file is kept only until its import is saved, then deleted." in s10[1]
+              and "Firefly III or Actual Budget transactions export; or an OFX, QFX or QIF file from your bank, card or HSA provider's website." in s10[1]
+              and "Upload files" in pal, [s10, pal])
+
+        # 11. Costs empty page words
+        pg.goto(base + f"/index.html?profile={pid}#costs")
+        pg.wait_for_selector(".costs-ways li:nth-child(2)", timeout=15000)
+        s11 = pg.evaluate("""(() => [document.querySelector('.costs-ways li:nth-child(2)').textContent.trim(),
+            document.getElementById('view-costs').textContent.includes("Sanguity doesn't connect to banks, cards or HSA accounts")])()""")
+        check("Costs empty page (#1164, finance 6): names every payments file and keeps the no-connection hint",
+              s11 == ["Upload a payments file: a CSV of what you paid (date, payee, amount), or a file from Firefly III, Actual Budget, or an OFX, QFX or QIF download, made yourself from where you keep track.",
+                      True], s11)
+
+        # 12. Demo payments on profile 1
+        pg.goto(base + "/index.html?profile=1#costs")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
+        demo_rows = pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
+            return oopRows().filter(r => r.type === 'pay' && ['firefly', 'ofx', 'qif'].includes(r.src))
+              .map(r => [r.src, r.who, srcText(r), !!r.claim, r.hsa || null]).sort(); })()""")
+        check("Demo Costs (#1164, finance 6): Firefly III copays matched & HSA, OFX and QIF rows labelled",
+              demo_rows == [["firefly", "Corner Pharmacy", "From a Firefly III file you uploaded", True, "HSA"],
+                            ["firefly", "Corner Pharmacy", "From a Firefly III file you uploaded", True, "HSA"],
+                            ["ofx", "LAKESIDE PHARMACY", "From an OFX or QFX file you uploaded", False, None],
+                            ["qif", "Northfield Vision Center", "From a QIF file you uploaded", False, None]], demo_rows)
+    except Exception as e:   # weakened: a failed step is reported by check()
+        check("the payments settings check (#1164, finance 6) ran", False, stopped(e))
+    finally:
+        if ctx:
+            ctx.close()
+        db = dbm1164s.connect()
+        prof1164s.delete_profile(db, pid)
+        db.close()
+    return errs
+
 
 def lab_matches_check(browser, base, cookies, check):
     """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
@@ -55421,6 +55612,9 @@ def main():
             # #1164 (finance 7): a bank's spreadsheet read whole, then chosen from by its payee words; #1956 its numbers masked
             errs1164c = payments_csv_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1164, payments spreadsheet)", not errs1164c, errs1164c)
+            # #1164 (finance 6): the remembered choices on the profile's Costs card; Sources' and Costs' words; the demo's payments
+            errs1164s = payments_settings_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1164, finance 6)", not errs1164s, errs1164s)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)

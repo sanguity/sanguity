@@ -741,7 +741,33 @@ function exportWhere() {
     li("Apple Health", ", on an iPhone: in the Health app, tap your picture, then Export All Health Data, and upload the zip it makes."),
     li("Blue Button", ": Medicare, the VA and many health plans offer a download of your records by that name on their websites."),
     li("Insurance claims", ", for Costs: your insurer's website may offer your claims as a file: UnitedHealthcare's or Blue Cross Blue Shield's claims.json, an EOB spreadsheet (CSV), or Blue Button claims."),
-    li("Payments", ", for Costs: a spreadsheet (CSV) of what you paid for care, with a date, who was paid and the amount, downloaded yourself from a bank, card, HSA provider or budgeting app. Sanguity doesn't connect to them."));
+    li("Payments", ", for Costs: a spreadsheet (CSV) of what you paid for care, with a date, who was paid and the amount; a Firefly III or Actual Budget transactions export; or an OFX, QFX or QIF file from your bank's, card's or HSA provider's website. You choose what counts as care. Sanguity doesn't connect to them."));
+}
+
+/* (#1164, finance 6) a payments file's choice in words, one way on its review (import-jobs.js chosenLine) and on
+   Profile → Dashboard → Costs (settings.js): each list's names after its word, one name said in the singular
+   ("categories Medical, Pharmacy", "tag HSA"), an account ticked as all care "every payment from Card …0921", then
+   the payee words; a list this doesn't know, by its label. lists: [{key, label, items: [{name, label?}]}] */
+const SG_CHOICE_SAY = {categories: ["category", "categories"], tags: ["tag", "tags"], budgets: ["budget", "budgets"],
+  groups: ["category group", "category groups"], whole: ["every payment from", "every payment from"]};
+function sgChoiceSaid(applied, lists) {
+  const a = applied || {}, said = [];
+  for (const l of lists || []) {
+    const had = new Set(a[l.key] || []), names = (l.items || []).filter(it => had.has(it.name)).map(it => it.label || it.name);
+    if (!names.length) continue;
+    const say = SG_CHOICE_SAY[l.key];
+    said.push(`${say ? say[names.length === 1 ? 0 : 1] : String(l.label).toLowerCase()} ${names.join(", ")}`);
+  }
+  const w = a.words || [];
+  if (w.length) said.push(`${w.length === 1 ? "word" : "words"} ${w.join(", ")}`);
+  return said.join("; ");
+}
+/* (#1164, finance 6) what a read with a choice left out, [{n, what}] as the importers say it (their LEFT_OUT words,
+   plural), in words: "1 transfer, 1 balance entry and 1 in another currency" */
+const SG_LEFT_ONE = {"transfers": "transfer", "balance entries": "balance entry", "fees and interest": "fee or interest charge"};
+function sgLeftOut(list) {
+  const parts = (list || []).map(x => `${x.n.toLocaleString("en-US")} ${x.n === 1 ? SG_LEFT_ONE[x.what] || x.what : x.what}`);
+  return parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0] || "";
 }
 
 /* the browser's local time, as the server takes it: YYYY-MM-DDTHH:MM:SS, for the offer on an upload's card
