@@ -808,6 +808,13 @@ const SgNav = (() => {
     main.prepend(el("p", {class: "demo-banner", id: "demoBanner"}, "Demo with fictional records: nothing you do is saved. ",
       el("a", {href: "https://sanguity.com", rel: "noopener", text: "About Sanguity"})));
   }
+  /* (#1598) first in <main> on every page while an update holds changes (every account, locked too) */
+  function updatingBanner() {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("updatingBanner")) return;
+    main.prepend(el("p", {class: "sg-updating", id: "updatingBanner",
+      text: "Sanguity is updating and will be back in a few minutes. Changes can't be saved until then."}));
+  }
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
       if (me) sgDemoSet(!!me.demo);   // the per-browser hint (util-app.js)
@@ -818,6 +825,7 @@ const SgNav = (() => {
         document.getElementById("sourcesLink").hidden = true;
         sideSrc.hidden = moreSrc.hidden = true;
       }
+      if (me?.updating) updatingBanner();   // (#1598) every account, locked too
       if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util-app.js)
       if (me) {   // New profile where it's offered (sgMayNew)
         npSep.hidden = npLink.hidden = !sgMayNew(me);
@@ -850,6 +858,7 @@ const SgNav = (() => {
       if (me && me.user && me.user.is_admin && me.backups_late && !locked)
         document.getElementById("settingsLink").append(" ", el("span", {class: "badge bk-late"}, icon("triangle-alert"), " backups late"));
       if (me?.updated && !locked) updated(me.updated);
+      if (me?.update_ended && !locked) updateEnded(me.update_ended);   // (#1598)
     }).catch(() => {});
   });
   /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" at the top of the page, with its release notes, until
@@ -881,6 +890,41 @@ const SgNav = (() => {
     keep.observe(main, {childList: true});
     requestAnimationFrame(() => said.append(el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
       el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})));
+  }
+  /* (#1598) for an admin, after an update went back or got stuck, on every page until an admin dismisses it */
+  function updateEnded(e) {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("updateEnded")) return;
+    const msg = el("span", {class: "msg"});
+    const close = el("button", {type: "button", class: "btn small", text: "Dismiss",
+      "aria-label": `Dismiss: the update to ${e.to}`, onclick: async () => {
+        let why = null;
+        try {
+          const r = await api("settings/install/updates/seen", {method: "POST"});
+          if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+        } catch (_) { why = "the server couldn't be reached"; }
+        if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
+        const back = b.contains(document.activeElement);
+        keep.disconnect();
+        b.remove();
+        if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
+      }});
+    const said = el("p", {role: "status"});
+    const b = el("div", {class: "card sg-updated sg-ended", id: "updateEnded"}, said, close, msg);
+    main.prepend(b);
+    const keep = new MutationObserver(() => { if (!b.isConnected) main.prepend(b); });
+    keep.observe(main, {childList: true});
+    requestAnimationFrame(() => {
+      if (e.state === "stuck") {
+        said.append(el("b", {text: `The update to Sanguity ${e.to} failed, and so did going back.`}),
+          " Sanguity may not be running as it should.",
+          ...(e.message ? [" ", e.message] : []));
+      } else {
+        said.append(el("b", {text: `The update to Sanguity ${e.to} didn't work.`}),
+          ...(e.message ? [" ", e.message] : []),
+          ...(e.backup ? [` The backup from before the update is kept: ${e.backup}.`] : []));
+      }
+    });
   }
   /* nothing to go to but Log out (a password to change or a second factor to set up first, account.js) */
   function lock() {

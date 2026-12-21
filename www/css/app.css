@@ -1582,6 +1582,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .sg-updated{margin:0 0 var(--sp-3);box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4)}
 .sg-updated p{margin:0;flex:1 1 16rem}
 .sg-updated .msg{margin:0;flex-basis:100%}.sg-updated .msg:empty{display:none}   /* a Dismiss that failed, said under it */
+.sg-ended{border-left:3px solid var(--crit)}
 .upd{padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
 .card .upd>h3.sub{font-size:var(--fs-4);color:var(--ink)}   /* above its parts' h4s, not lighter than them */
 .upd h4{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:var(--sp-3) 0 var(--sp-1)}
@@ -2786,9 +2787,10 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .help .card li{margin:var(--sp-1) 0}
 .help .card h3{margin:var(--sp-3) 0 var(--sp-1);font-size:var(--fs-4)}
 .help .card h2:focus{outline:none}
-/* (demo mode) the banner nav.js puts first in <main>; on Settings it spans the grid */
-.demo-banner{margin:0 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--grid);border-left:3px solid var(--accent);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:var(--fs-2)}
-main.sets.with-nav>.demo-banner{grid-column:1 / -1}
+/* (demo mode, #1598 updating) the banner nav.js puts first in <main>; on Settings they and the ended notice span the grid */
+.demo-banner,.sg-updating{margin:0 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--grid);border-left:3px solid var(--accent);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:var(--fs-2)}
+.sg-updating{border-left-color:var(--warn)}
+main.sets.with-nav>:is(.demo-banner,.sg-updating,.sg-ended){grid-column:1 / -1}
 /* a scanned lab read's check (scan-check.js, #1672): each value beside its crop of the page, its marks in words, what
    was decided in words (never colour alone); one column on a phone, the crop beside the words from 900 px */
 .scan-check{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0;margin-top:var(--sp-3)}

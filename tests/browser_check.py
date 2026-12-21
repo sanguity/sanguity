@@ -3611,18 +3611,191 @@ def oneclick_notice_check(browser, base, cookies, check):
         })""")
         check("…nothing of it off a release install",
               not got5["now"] and not got5["why"] and not got5["add"] and not got5["row"] and got5["ways"] == 6, got5)
+
+        # 6. Went-back notice (#1598): first in <main>, Dismiss fails once then works, stays dismissed on reload
+        os.environ["SANGUITY_DEPLOYMENT"] = "release"
+        bk_name = "sanguity-backup-20261219-031500.tar.gz"
+        rb_msg = (f"Sanguity 9.0.1 didn't start and answer its health checks within 20 minutes (exit 1). "
+                  f"So Sanguity went back to 9.0.0, with the data as it was just before the update "
+                  f"(the backup {bk_name}). Everyone was signed out. (fictional 1598)")
+        rb_run = "15980000-0000-4000-8000-000000000001"
+        st_run = "15980000-0000-4000-8000-000000000002"
+        db = dbm1598.connect()
+        try:
+            now_t = dbm1598.now()
+            db.execute("INSERT INTO update_runs(run, from_version, to_version, state, backup, message, created_name, created, finished) "
+                       "VALUES(?, '9.0.0', '9.0.1', 'rolled_back', ?, ?, 'ada', ?, ?)",
+                       (rb_run, bk_name, rb_msg, now_t - 60, now_t))
+        finally:
+            db.close()
+        pg.goto(base + "/index.html?profile=1")
+        pg.wait_for_selector("#updateEnded [role=status]", timeout=20000)
+        pg.wait_for_function("(document.querySelector('#updateEnded [role=status]')?.textContent || '').includes('didn\\'t work')", timeout=5000)
+        got6 = pg.evaluate("""() => {
+          const b = document.getElementById('updateEnded');
+          return {
+            first: document.querySelector('main')?.firstElementChild?.id === 'updateEnded',
+            text: b?.querySelector('[role=status]')?.textContent || '',
+          };
+        }""")
+        want_rb = f"The update to Sanguity 9.0.1 didn't work. {rb_msg} The backup from before the update is kept: {bk_name}."
+        check("…went-back notice (#1598) is first in <main> with why and the backup name",
+              got6["first"] and got6["text"] == want_rb, got6)
+        serious, _ = axe_check(pg, "Update went-back notice (#1598)")
+        check("…axe finds nothing serious (went-back notice)", not serious, serious)
+        seen_calls = []
+        def seen_fail_once(route):
+            seen_calls.append(1)
+            if len(seen_calls) == 1:
+                return route.fulfill(status=503, json={"detail": "Try again (browser check)."})
+            route.continue_()
+        pg.route("**/api/settings/install/updates/seen", seen_fail_once)
+        pg.locator("#updateEnded").get_by_role("button", name=re.compile(r"^Dismiss")).click()
+        pg.wait_for_function("(document.querySelector('#updateEnded .msg')?.textContent || '').includes('Not dismissed')", timeout=5000)
+        pg.locator("#updateEnded").get_by_role("button", name=re.compile(r"^Dismiss")).click()
+        pg.wait_for_function("!document.getElementById('updateEnded')", timeout=5000)
+        pg.unroute("**/api/settings/install/updates/seen")
+        pg.reload()
+        pg.wait_for_selector("main", timeout=20000)
+        pg.wait_for_timeout(400)
+        db = dbm1598.connect()
+        try:
+            dismissed = dbm1598.meta_get(db, "update.dismissed")
+        finally:
+            db.close()
+        check("…Dismiss says Not dismissed on error, then dismisses and stays dismissed after reload",
+              not pg.evaluate("!!document.getElementById('updateEnded')") and dismissed == rb_run,
+              {"dismissed": dismissed})
+
+        # 7. Stuck notice (#1598) on Settings: axe, fits at 412 px and 200% text, Dismiss
+        st_msg = ("Sanguity 9.0.1 failed, and going back failed. To go back by hand, in the install's folder: "
+                  "run docker compose stop, then run docker compose up -d. (fictional 1598)")
+        db = dbm1598.connect()
+        try:
+            now_t = dbm1598.now()
+            db.execute("INSERT INTO update_runs(run, from_version, to_version, state, backup, message, created_name, created, finished) "
+                       "VALUES(?, '9.0.0', '9.0.1', 'stuck', ?, ?, 'ada', ?, ?)",
+                       (st_run, bk_name, st_msg, now_t, now_t + 1))
+        finally:
+            db.close()
+        pg.goto(url)
+        pg.wait_for_selector("#updateEnded [role=status]", timeout=20000)
+        pg.wait_for_function("(document.querySelector('#updateEnded [role=status]')?.textContent || '').includes('so did going back')", timeout=5000)
+        st_txt = pg.evaluate("document.querySelector('#updateEnded [role=status]')?.textContent || ''")
+        want_st = f"The update to Sanguity 9.0.1 failed, and so did going back. Sanguity may not be running as it should. {st_msg}"
+        serious, _ = axe_check(pg, "Update stuck notice (#1598)")
+        pg.set_viewport_size({"width": 412, "height": 900})
+        pg.wait_for_timeout(150)
+        big = pg.add_style_tag(content=big_text_css(2))
+        pg.wait_for_timeout(150)
+        over_st = pg.evaluate("""() => {
+          const vw = window.innerWidth;
+          return [...document.querySelectorAll('#updateEnded *')].filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.right > vw + 1 || r.left < -1);
+          }).map(el => el.tagName + ':' + Math.round(el.getBoundingClientRect().right));
+        }""")
+        big.evaluate("el => el.remove()")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…stuck notice (#1598) shows on Settings, axe passes and it fits at 412 px and 200% text",
+              st_txt == want_st and not serious and not over_st,
+              {"text": st_txt, "serious": serious, "over": over_st[:8]})
+        pg.locator("#updateEnded").get_by_role("button", name=re.compile(r"^Dismiss")).click()
+        pg.wait_for_function("!document.getElementById('updateEnded')", timeout=5000)
+
+        # 8. Not shown to non-admins
+        from server import accounts as acct1598
+        rb_run2 = "15980000-0000-4000-8000-000000000003"
+        v_pw = "fictional upd notice 1598 lantern"
+        v_uid = None
+        v_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        try:
+            db = dbm1598.connect()
+            try:
+                now_t = dbm1598.now()
+                db.execute("INSERT INTO update_runs(run, from_version, to_version, state, backup, message, created_name, created, finished) "
+                           "VALUES(?, '9.0.0', '9.0.1', 'rolled_back', ?, ?, 'ada', ?, ?)",
+                           (rb_run2, bk_name, rb_msg, now_t + 2, now_t + 3))
+                v_uid = acct1598.create(db, "upd1598notice", password=v_pw)
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (v_uid,))
+            finally:
+                db.close()
+            st_login = v_ctx.request.post(base + "/api/login", headers={"X-Sanguity": "1"},
+                                          data={"username": "upd1598notice", "password": v_pw}).status
+            assert st_login == 200, f"viewer login failed: {st_login}"
+            v_pg = v_ctx.new_page()
+            v_pg.goto(base + "/index.html?profile=1")
+            v_pg.wait_for_selector("main", timeout=20000)
+            v_pg.wait_for_timeout(400)
+            check("…a viewer never sees the went-back notice",
+                  not v_pg.evaluate("!!document.getElementById('updateEnded')"), {})
+        finally:
+            v_ctx.close()
+            if v_uid is not None:
+                db = dbm1598.connect()
+                try:
+                    db.execute("DELETE FROM users WHERE id=?", (v_uid,))
+                finally:
+                    db.close()
     finally:
         ctx.close()
         upd1598_end(saved)
     return errs
 
 
+def updating_bar_check_1598(browser, base, viewer_ctx, check):
+    """(#1598, updater 5) While the freeze is on, another account sees #updatingBanner first in <main> on index.html and
+    settings.html, axe finds nothing serious, and saving the theme shows the 503's words (Retry-After: 60)."""
+    v_pg = viewer_ctx.new_page()
+    try:
+        v_pg.goto(base + "/index.html?profile=1")
+        v_pg.wait_for_selector("#updatingBanner", timeout=20000)
+        got = v_pg.evaluate("""() => ({
+          first: document.querySelector('main')?.firstElementChild?.id === 'updatingBanner',
+          text: document.getElementById('updatingBanner')?.textContent || '',
+        })""")
+        check("Every page (#1598): another account sees the updating bar first in <main> during the freeze",
+              got["first"]
+              and got["text"] == "Sanguity is updating and will be back in a few minutes. Changes can't be saved until then.",
+              got)
+        serious, _ = axe_check(v_pg, "Updating bar (#1598)")
+        check("…axe finds nothing serious (updating bar)", not serious, serious)
+        v_pg.click("#userMenuBtn")
+        with v_pg.expect_response(lambda r: "/api/settings/user/theme" in r.url and r.request.method == "PUT", timeout=10000) as ri:
+            v_pg.click("#theme")
+        resp = ri.value
+        v_pg.wait_for_function("(document.body.textContent || '').includes('The theme isn\\'t saved')", timeout=5000)
+        toast_ok = v_pg.evaluate("document.body.textContent.includes(\"The theme isn't saved: Sanguity is updating to 9.0.1. Try again in a few minutes.\")")
+        check("…a save during the freeze gets 503 with Retry-After: 60 and shows its words",
+              resp.status == 503 and resp.headers.get("retry-after") == "60" and toast_ok,
+              {"status": resp.status, "retry_after": resp.headers.get("retry-after"), "toast_ok": toast_ok})
+        v_pg.goto(base + "/settings.html")
+        v_pg.wait_for_selector("#updatingBanner", timeout=20000)
+        check("…settings.html shows the updating bar too",
+              v_pg.evaluate("document.querySelector('main')?.firstElementChild?.id === 'updatingBanner'"), {})
+    finally:
+        v_pg.close()
+
+
 def oneclick_run_check(browser, base, cookies, check):
     """(#1598, updater 5) Update now (asked, confirmed it's you, handed over), a refusal, Cancel until Sanguity restarts,
     a run that failed before the stop, the steps as they go in a polite live region, the wait while Sanguity is down,
     and coming back on the new version with 'Updated to'. Returns script errors."""
-    from server import db as dbm1598, updater as upd1598
+    from server import accounts as acct1598, db as dbm1598, updater as upd1598
     saved = upd1598_begin()
+    # create and sign in a viewer account before any freeze (sign-in waits during a freeze)
+    v_pw = "fictional upd viewer 1598 lantern"
+    v_uid = None
+    v_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    db = dbm1598.connect()
+    try:
+        v_uid = acct1598.create(db, "upd1598viewer", password=v_pw)
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (v_uid,))
+    finally:
+        db.close()
+    st_v = v_ctx.request.post(base + "/api/login", headers={"X-Sanguity": "1"},
+                              data={"username": "upd1598viewer", "password": v_pw}).status
+    assert st_v == 200, f"upd1598viewer login failed: {st_v}"
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     pg, errs = ctx.new_page(), []
@@ -3793,6 +3966,9 @@ def oneclick_run_check(browser, base, cookies, check):
         fit_ok, fit_info = fits_here()
         check("…steps fit at 412 px and 200% text (backing up)", fit_ok, fit_info)
 
+        # (the freeze bar for another account, while the freeze is on)
+        updating_bar_check_1598(browser, base, v_ctx, check)
+
         # (applying)
         upd1598_put("taken.json", {"protocol": 1, "id": run3, "name": bk_name, "schema": 76, "ok": True, "at": dbm1598.now()})
         upd1598_put("status.json", {"protocol": 1, "id": run3, "state": "applying", "at": dbm1598.now(),
@@ -3856,7 +4032,14 @@ def oneclick_run_check(browser, base, cookies, check):
               {"updated": upd_txt, "state": st3, "frozen": frozen3})
         clean_files()
     finally:
+        v_ctx.close()
         ctx.close()
+        if v_uid is not None:
+            db = dbm1598.connect()
+            try:
+                db.execute("DELETE FROM users WHERE id=?", (v_uid,))
+            finally:
+                db.close()
         upd1598_end(saved)
     return errs
 
