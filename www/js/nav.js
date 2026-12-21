@@ -916,7 +916,7 @@ const SgNav = (() => {
       "aria-label": `Dismiss: the update to ${e.to}`, onclick: async () => {
         let why = null;
         try {
-          const r = await api("settings/install/updates/seen", {method: "POST"});
+          const r = await api("settings/install/updates/seen", {method: "POST", body: JSON.stringify({run: e.run})});
           if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
         } catch (_) { why = "the server couldn't be reached"; }
         if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
