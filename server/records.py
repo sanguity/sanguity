@@ -121,11 +121,12 @@ def _set_doses(raw, doses):
 
 def keep_doses(db, pid):
     """(#1959) Advance records_rev for a dose write and update the cached entry in place after commit, so the next
-    read of the records or supply counts keeps the cache warm without calling _assemble."""
+    read of the records or supply counts keeps the cache warm without calling _assemble. Only keeps the entry inside
+    dbm.transaction(); do not call inside a savepoint that may roll back."""
     from . import db as dbm, med_log
     r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
     _bump(db, pid)
-    if not r:
+    if not r or not db.in_transaction or dbm._after.get(id(db)) is None:
         return
     old_key = (r["records_rev"], r["created"])
     new_key = (r["records_rev"] + 1, r["created"])

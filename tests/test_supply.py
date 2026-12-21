@@ -885,11 +885,13 @@ class Routes(unittest.TestCase):
         # rollback inside a transaction never leaks the dose into the cached records
         db = dbm.connect()
         self.addCleanup(db.close)
+        key_before = records._cache[self.pid]["key"]
         with self.assertRaises(RuntimeError):
             with dbm.transaction(db):
                 med_log.add(db, self.pid, {"id": self.uid["eli"], "username": "eli"},
                             {"med": "fictorin", "name": "Fictorin", "t": "2026-12-10T10:00", "status": "taken",
                              "note": "", "slot": None, "amount": 10, "unit": "tablets", "asneeded": True})
+                self.assertEqual(records._cache[self.pid]["key"], key_before, "cache waits for commit")
                 raise RuntimeError("abort dose")
         self.assertEqual(fictorin()["end"], "2026-12-20")
         self.assertNotIn("doses", self.c["vic"].get(data_url).json())
