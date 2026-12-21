@@ -241,16 +241,18 @@ def sniff(files):
         idx, delim, raw_cells, _ = h
         if len(raw_cells) < SNIFF_MIN_COLS or len(raw_cells) > SNIFF_MAX_COLS:
             return None
-        headers = [_shown(c)[:SNIFF_HEADER_CHARS] for c in raw_cells]
-        if not any(headers):
+        lookup_headers = [_shown(c)[:MAX_HEADER] for c in raw_cells]
+        headers = [h[:SNIFF_HEADER_CHARS] for h in lookup_headers]
+        if not any(lookup_headers):
             return None
         body = "\n".join(lines[idx + 1:])
         sample = []
         try:
             for cells in csv.reader(io.StringIO(body), delimiter=delim):
-                if not any(c.strip() for c in cells):
+                cleaned = [_shown(cells[j])[:SNIFF_CELL_CHARS] if j < len(cells) else "" for j in range(len(headers))]
+                if not any(cleaned):
                     continue
-                sample.append([_shown(cells[j])[:SNIFF_CELL_CHARS] if j < len(cells) else "" for j in range(len(headers))])
+                sample.append(cleaned)
                 if len(sample) >= SNIFF_SAMPLE_ROWS:
                     break
         except csv.Error:
@@ -280,7 +282,7 @@ def sniff(files):
                     guess[str(j)] = {"field": f, "guessed": True}
                     used.add(f)
                     break
-        out[rel] = {"headers": headers, "sample": sample, "guess": guess}
+        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "sample": sample, "guess": guess}
     return out or None
 
 
