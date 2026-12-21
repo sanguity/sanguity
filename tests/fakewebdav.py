@@ -195,6 +195,9 @@ class FakeWebDAV:
         path = _norm_path(urllib.parse.unquote(raw_path))
         depth = handler.headers.get("Depth")
         status = 500
+        with self._lock:
+            idx = len(self.requests)
+            self.requests.append((method, path, depth, None))
         try:
             if not self._auth_ok(handler):
                 status = 401
@@ -221,7 +224,7 @@ class FakeWebDAV:
                 self._send(handler, 405, b"method not allowed")
         finally:
             with self._lock:
-                self.requests.append((method, path, depth, status))
+                self.requests[idx] = (method, path, depth, status)
 
     def _mkcol(self, handler, path):
         self._read_body(handler)
