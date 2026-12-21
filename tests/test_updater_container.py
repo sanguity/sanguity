@@ -358,7 +358,8 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("ps", "-q", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*", w("--filter"),
         "label=com\\.docker\\.compose\\.service=(?:app|web|receiver)", w("--filter", "status=running", "--filter", "health=healthy")),
     seq(w("ps", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*",
-        w("--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running", "--format",
+        w("--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running",
+          "--filter", "status=restarting", "--format",
           '{{.ID}} {{.Label "com.docker.compose.service"}}')),
     seq(w("stop"), HEX + "(?:\x1f" + HEX + ")*"),
 )]
@@ -500,6 +501,7 @@ class Commands(unittest.TestCase):
             [*copy_base, "config", "--services"],
             ["ps", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity",
              "--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running",
+             "--filter", "status=restarting",
              "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'],
             [*base, "stop", "app", "web", "receiver"],
             [*base, "run", "--rm", "--no-deps", "-T", "app", "python", "-m", "server.manage", "restore", "--rollback",
@@ -2145,6 +2147,20 @@ class GoBack(Applies):
         self.assertEqual((code, st["state"]), (1, "stuck"))
         self.assertIn("Sanguity may still be running.", st["message"])
         self.assertNotIn("Sanguity was stopped.", st["message"])
+
+    def test_stop_services_lists_restarting_containers(self):
+        restarting = "7" * 64
+        self.site.inst = self.u.labels(CID)
+        self.r.inst = self.site.inst
+        self.r.services = ["setup", "app", "web", "receiver", "ci-new-only"]
+        ps_argv = ["ps", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity",
+                   "--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running",
+                   "--filter", "status=restarting", "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}']
+        self.assertTrue(allowed(ps_argv))
+        self.site.fake.on(" ".join(ps_argv), out=f"{restarting} ci-new-only\n")
+        self.assertEqual(self.r.stop_services(), 0)
+        self.assertIn(ps_argv, self.calls())
+        self.assertEqual([a for a in self.calls() if a[0] == "stop"], [["stop", restarting]])
 
 
 class Verify(Applies):
