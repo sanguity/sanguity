@@ -1281,6 +1281,23 @@ class Pages(unittest.TestCase):
         new = re.findall(r"Running low[^\"`]*|Say which medication[^\"`]*", src)
         self.assertEqual([w for w in new if PageWords.BAD.search(w)], [])
 
+    def test_the_guides_end_describes_supply_with_the_real_labels(self):   # refill 8, #1667 (review I2)
+        html = self.read("www", "guide.html")
+        done = html[html.index('id="step-done"'):html.index('id="step-view"')]
+        m = re.search(r'<p id="doneSupply">(.*?)</p>', done, re.S)
+        self.assertIsNotNone(m, "guide.html #step-done needs a #doneSupply paragraph")
+        text = " ".join(re.sub(r"<[^>]+>", " ", m.group(1)).split())
+        lead_label = settings.SETTINGS["meds.refillLead"].label
+        remind_label = re.search(r'const SUPPLY_REMIND = "([^"]+)";', self.read("www", "js", "supply.js")).group(1)
+        notify_src = self.read("www", "js", "notify.js")
+        self.assertIn('["refills", "Running low"', notify_src)
+        self.assertIn('" Say which medication"', notify_src)
+        for words in ("Medications", "Supply", "not a prescription or refills remaining", remind_label,
+                      "Profile → Sharing → Calendar feed", lead_label, "Profile → Dashboard → Medications",
+                      f"{supply.LEAD} by default", "Settings → You → Notifications", "Running low", "Say which medication"):
+            self.assertIn(words, text)
+        self.assertEqual(PageWords.BAD.findall(text), [])
+
 
 if __name__ == "__main__":
     try:
