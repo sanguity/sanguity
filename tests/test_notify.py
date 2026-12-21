@@ -108,6 +108,7 @@ class Notify(unittest.TestCase):
             db.execute(f"DELETE FROM {t}")
         db.execute("DELETE FROM meta WHERE k IN (?, ?, ?)", (notify.TOKEN_META, notify.ENV_META, notify.TOPICS_META))
         notify._tested.clear()
+        notify._refills_seen.clear()
         settings.clear(db, ["notify.url"], "install")
         db.close()
 
@@ -960,6 +961,7 @@ class Refills(unittest.TestCase):
             db.execute(f"DELETE FROM {t}")
         db.execute("DELETE FROM meta WHERE k IN (?, ?, ?)", (notify.TOKEN_META, notify.ENV_META, notify.TOPICS_META))
         notify._tested.clear()
+        notify._refills_seen.clear()
         settings.clear(db, ["notify.url"], "install")
         db.close()
 
@@ -1022,11 +1024,177 @@ class Refills(unittest.TestCase):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
         self.assertEqual([t for k, t in notify.TEXTS.items() if k.startswith("refills") and bad.search(t)], [])
 
+    def _member_again(self):
+        db = dbm.connect()
+        db.execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["ravi"], self.pid))
+        db.close()
+
+    def fresh(self):
+        db = self.db()
+        pid = prof.create_profile(db, "Ines (fictional)", owner_id=self.uid["noor"])
+        with dbm.transaction(db):
+            records.store(db, pid, REFILLS, "dataset")
+        self.remind(pid=pid, fictorin={})
+        self.opt_in("noor", "refills", pid=pid)
+        return pid
+
     def test_the_admin_sees_every_word(self):   # owner OK 2026-12-19 (Question 7)
         self.set_server()
         texts = self.signed_in("ada7").get("/api/settings/install/notify").json()["texts"]
         self.assertEqual(texts[-2:], ["Sanguity: a supply is running low for Ben",
                                       "Sanguity: ‹medication› is running low for Ben (only to someone who ticked Say which medication)"])
+
+    def test_one_on_its_day_from_nine_once(self):   # design §7: "one notification on the lead day after 09:00, none twice"
+        self.set_server()
+        self.remind()
+        self.opt_in("noor", "refills"); self.opt_in("ravi", "refills")
+        db = self.db()
+        self.assertEqual(notify.due_refills(db, now=self.at("08:59")), 0, "no night pings")
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 2, "Fictorin's, for each of them; Examplomab's days before haven't begun")
+        notify._refills_seen.clear()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:30")), 0, "made once: again (a restart) makes none")
+        self.assertEqual(notify.run_queued(db), 2)
+        self.assertEqual(self.bodies(), ["Sanguity: a supply is running low for Ines (fictional)"] * 2)
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01", day=TODAY + timedelta(days=18))), 2, "Examplomab's, 7 days before its end")
+
+    def test_the_key_names_no_medication(self):
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db = self.db()
+        notify.due_refills(db, now=self.at("09:01"))
+        (key,) = [r[0] for r in db.execute("SELECT key FROM notify_sent WHERE kind='refills'")]
+        self.assertRegex(key, rf"^refills:{self.pid}:[0-9a-f]{{16}}:{D(5)}:{self.uid['noor']}$")
+        self.assertEqual(key.split(":")[2], notify._refill_tag(db, "fictorin"))
+        self.assertNotIn("fictorin", key)
+
+    def test_say_which_medication_names_it_for_that_person_alone(self):
+        self.set_server()
+        self.remind(fictorin={})
+        for n in ("noor", "ravi"):
+            self.opt_in(n, "refills")
+        self.opt_in("noor", "refills_named")
+        db = self.db()
+        notify.due_refills(db, now=self.at("09:01"))
+        notify.run_queued(db)
+        self.assertEqual((self.posts_to("noor"), self.posts_to("ravi")),
+                         (["Sanguity: Fictorin 10 mg tablet is running low for Ines (fictional)"],
+                          ["Sanguity: a supply is running low for Ines (fictional)"]))
+        # unticked before it goes: the generic words (the choice read as it's sent)
+        db.execute("DELETE FROM notify_sent"); notify._refills_seen.clear(); self.ntfy.posts = []
+        notify.due_refills(db, now=self.at("09:05"))
+        notify.choose(db, self.uid["noor"], self.pid, "refills_named", False)
+        notify.run_queued(db)
+        self.assertEqual(self.posts_to("noor"), ["Sanguity: a supply is running low for Ines (fictional)"])
+        self.ntfy.posts = []   # (kept out of this class's all_posts: the allowed-words test below checks the generic ones)
+
+    def test_none_without_remind_me_the_opt_in_or_the_access(self):
+        self.set_server()
+        db = self.db()
+        self.opt_in("noor", "refills")
+        self.remind(fictorin={"remind": False}, examplomab={"remind": False})
+
+        def never(*_a, **_k):
+            raise AssertionError("counted")
+        with mock.patch.object(supply, "estimate", never):   # weakened: only the count is replaced, by a guard that fails if called; due_refills runs as it is
+            self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 0, "no Remind me: nothing counted")
+        self.remind(fictorin={"off": True})
+        notify._refills_seen.clear()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 0, "not counted")
+        self.remind()
+        db.execute("DELETE FROM notify_optins"); notify._refills_seen.clear()
+        self.opt_in("noor", "doses")
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 0, "no Running low opt-in")
+        self.opt_in("ravi", "refills")
+        db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (self.uid["ravi"], self.pid))
+        self.addCleanup(self._member_again)   # (INSERT the viewer row back, as Notify's #1571 test)
+        notify._refills_seen.clear()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 0, "no access")
+        settings.clear(db, ["notify.url"], "install"); notify._refills_seen.clear()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 0, "no server")
+
+    def test_counted_at_most_once_an_hour(self):   # design §5.6, Ruling 4
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db = self.db()
+        with mock.patch.object(supply, "estimate", wraps=supply.estimate) as counted:   # weakened: counts the calls; the real count runs
+            notify.due_refills(db, now=self.at("09:01"))
+            notify.due_refills(db, now=self.at("09:31"))
+            self.assertEqual(counted.call_count, 1, "within the hour, nothing changed")
+            notify.due_refills(db, now=self.at("10:02"))
+            self.assertEqual(counted.call_count, 2, "an hour on")
+            self.remind(examplomab={})   # (bumps the records' revision)
+            notify.due_refills(db, now=self.at("10:03"))
+            self.assertEqual(counted.call_count, 3, "the records changed: at once")
+            self.opt_in("ravi", "refills")
+            notify.due_refills(db, now=self.at("10:04"))
+            self.assertEqual(counted.call_count, 4, "someone new wants them: at once")
+
+    def test_a_new_end_day_makes_one_more(self):   # design §7; Question 2
+        self.set_server()
+        pid = self.fresh()
+        db = self.db()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 1)
+        with dbm.transaction(db):   # a 4-day fill yesterday: carried min(6, 4), its end D(7), its days before begun
+            records.store(db, pid, {**REFILLS, "source": "fictional refill",
+                                    "events": [{"id": 1, "t": D(-1), "k": "rx", "title": "FICTORIN 10MG TAB", "sub": "Pharmacy fill"}],
+                                    "details": {"1": {"type": "claim", "status": "Paid", "daysSupply": 4}}}, "dataset")
+        self.assertEqual(supply.estimate(db, pid, TODAY)["fictorin"]["end"], D(7))
+        self.assertEqual(notify.due_refills(db, now=self.at("09:02")), 1, "a new end day: one more")
+        self.assertEqual(notify.due_refills(db, now=self.at("11:00")), 0)
+
+    def test_not_made_again_while_its_end_is_to_come(self):   # Ruling 6: kept past the 7-day purge
+        self.set_server()
+        self.remind(examplomab={"lead": 30})   # end D(25), 30 days before: begun
+        self.opt_in("noor", "refills")
+        db = self.db()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 1)
+        notify.run_queued(db)
+        notify.run_queued(db, now=int(self.at("09:01", day=TODAY + timedelta(days=8))))   # the purge of done rows over a week old
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM notify_sent WHERE kind='refills'").fetchone()[0], 1, "kept")
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01", day=TODAY + timedelta(days=8))), 0)
+        notify.run_queued(db, now=int(self.at("09:01", day=TODAY + timedelta(days=63))))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM notify_sent WHERE kind='refills'").fetchone()[0], 0, "gone once its end has long passed")
+
+    def test_dropped_after_a_day(self):
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db = self.db()
+        notify.due_refills(db, now=self.at("09:01"))
+        created = db.execute("SELECT created FROM notify_sent WHERE kind='refills'").fetchone()[0]
+        self.assertEqual(notify.run_queued(db, now=created + notify.REFILL_LATE + 1), 0)
+        self.assertEqual(db.execute("SELECT state FROM notify_sent WHERE kind='refills'").fetchone()[0], "dropped")
+        self.assertEqual(self.ntfy.posts, [])
+
+    def test_its_day_and_nine_in_the_profiles_zone(self):
+        self.set_server()
+        db = self.db()
+        settings.put(db, "dates.timeZone", "Asia/Tokyo", uid=self.uid["noor"])
+        self.addCleanup(lambda: settings.clear(dbm.connect(), ["dates.timeZone"], "user", uid=self.uid["noor"]))
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        self.assertEqual(notify.due_refills(db, now=self.at("08:59", tz="Asia/Tokyo")), 0, "before nine, Tokyo's")
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01", tz="Asia/Tokyo")), 1)
+
+    def test_one_profiles_trouble_stops_nothing_else(self):   # Ruling 7
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db = self.db()
+        with mock.patch.object(supply, "remind_due", side_effect=RuntimeError("Fictorin")), self.assertLogs("sanguity.notify", "ERROR") as logs:   # weakened: stands in for a profile whose count fails; the loop around it is what's tested
+            self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 0)
+        self.assertEqual(logs.output, ["ERROR:sanguity.notify:running low for a profile: RuntimeError"])
+
+    def test_zz_only_the_allowed_words_ever_reach_a_payload(self):   # this class's: generic, or noor's one named
+        allowed = {notify.message("refills", "Ines (fictional)"), notify.message("test")}
+        posts = self.all_posts + self.ntfy.posts
+        self.assertGreaterEqual(len(posts), 3)
+        for p in posts:
+            self.assertIn(p["body"], allowed)
+            said = (p["body"] + " " + " ".join(f"{k}: {v}" for k, v in p["headers"].items() if k.lower() != "authorization")).lower()
+            self.assertFalse([w for w in REFILL_WORDS if re.search(rf"\b{re.escape(w)}\b", said)])
 
 
 if __name__ == "__main__":
