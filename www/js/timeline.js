@@ -214,11 +214,22 @@ function renderTimelineTab() {
   const none = !CATS.some(hasLane), main = $("#tlMain");
   $("#tlNothing")?.remove();
   for (const c of main.children) c.hidden = none;
-  if (!none) { renderTimeline(); renderList(); tlHeadline(); return; }
+  if (!none) { tlKindsInfo(); renderTimeline(); renderList(); tlHeadline(); return; }
   const e = emptyState("Visits, lab draws, medications, stays and the rest appear here, each on its day, from the records or typed in.",
     canEdit() ? {href: `sources.html?profile=${PROFILE.id}#manual`, text: "Type records in"} : null);
   e.id = "tlNothing";
   main.append(e);
+}
+/* (#1520 slice 10) "About record kinds" ⓘ beside the Timeline's kind filter chips, omitted when explanations fail */
+function tlKindsInfo() {
+  const filters = $(".tl-filters"), chips = $("#chips");
+  if (!filters || !chips) return;
+  const old = $("#tlKindsInfo");
+  const b = explainTermsButton("timeline-kinds", "About record kinds");
+  if (!b) { old?.remove(); return; }
+  if (old) return;
+  b.id = "tlKindsInfo";
+  chips.after(b);
 }
 /* ---- the tab's headline, in the page header (app.js tabHead, #1292): what the period holds in one sentence, from the
    records the chart and the list show (the period, the kinds and the search: "14 visits, 9 lab draws and a hospital

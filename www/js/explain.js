@@ -298,6 +298,11 @@ function explainPlace() {
   const top = h <= below || below >= above ? r.bottom + 6 : r.top - 6 - h;
   placeAt(p, {"--ex-top": top, "--ex-left": left});
 }
+/* (#1520 slice 10) one term entry by id (EXPLAIN.terms[id]), own keys only, or null */
+function explainTerm(id) {
+  const ts = EXPLAIN && EXPLAIN.terms;
+  return ts && typeof id === "string" && Object.hasOwn(ts, id) ? ts[id] : null;
+}
 /* (#1520 slice 9) the terms listed for a place on the page (EXPLAIN.places[place] -> EXPLAIN.terms[id]), own keys only */
 function explainTerms(place) {
   const ps = EXPLAIN && EXPLAIN.places, ts = EXPLAIN && EXPLAIN.terms;
@@ -310,17 +315,20 @@ const explainTabindex = p => {
   if (p.querySelector("a, button, input, select, textarea, [tabindex]")) p.removeAttribute("tabindex");
   else p.setAttribute("tabindex", "0");
 };
-/* (#1520 slice 9) a place's results terms as nodes: heading (title), a <dl> of each term and text, and the fixed foot line */
+/* (#1520 slice 9/10) a place's terms as nodes: heading (title), a <dl> of each term and text, and the fixed foot line
+   (results) or credit line (costs / records) */
 function explainTermsBody(place, {title = EXPLAIN_SAYS.resultsTitle} = {}) {
   const terms = explainTerms(place); if (!terms.length) return [];
+  const foot = terms.some(t => t.group === "results") ? EXPLAIN_SAYS.resultsFoot
+    : (() => { const c = [...new Set(terms.map(t => t.credit).filter(Boolean))]; return c.length ? `${c.join(". ")}.` : null; })();
   return present(title ? el("p", {class: "ex-title", text: title}) : null,
     el("dl", {class: "ex-terms"}, ...terms.flatMap(t => [el("dt", {text: t.term}), el("dd", {text: t.text})])),
-    el("p", {class: "ex-foot", text: EXPLAIN_SAYS.resultsFoot}));
+    foot ? el("p", {class: "ex-foot", text: foot}) : null);
 }
 /* (#1520 slice 9) an ⓘ button opening a place's terms in #explainPop (or aboutSheet on phones); null when EXPLAIN is null or the place has no terms */
 function explainTermsButton(place, label = EXPLAIN_SAYS.resultsTitle) {
   if (!explainTerms(place).length) return null;
-  const b = el("button", {type: "button", class: "btn quiet small ex-info", "aria-controls": "explainPop", "aria-expanded": false,
+  const b = el("button", {type: "button", class: "btn quiet small ex-info", "data-place": place, "aria-controls": "explainPop", "aria-expanded": false,
     "aria-label": label, "data-tip": label,
     onclick: ev => { ev.preventDefault(); ev.stopPropagation(); explainTermsOpen(place, b, label); }},
     icon("info"));

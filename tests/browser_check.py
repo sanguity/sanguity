@@ -14985,6 +14985,133 @@ def explain_check(check, browser, base, cookies):
             page.set_viewport_size({"width": 1400, "height": 900})
             page.emulate_media(color_scheme="light")
         check("…the open “About these results” popover and sheet, light and dark: axe-core finds nothing serious", not axe_res, axe_res[:6])
+
+        # ---- Slice 10 of #1520: costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds)
+        want10 = js("Object.fromEntries(['claim', 'costs-claims', 'costs-plan', 'timeline-kinds'].map(p => [p, explainTerms(p).map(t => t.term)]))")
+        s10_ok, s10_esc = {}, {}
+        # costs-claims
+        tab_click(page, "#tab-costs")
+        page.click("#costView button:has-text('Claims')")
+        page.wait_for_function("!!document.querySelector('#costTable button.ex-info[data-place=\"costs-claims\"]')", timeout=10000)
+        sel_cc = '#costTable button.ex-info[data-place="costs-claims"]'
+        meta_cc = js(NEST_CHECK, sel_cc)
+        page.click(sel_cc)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_cc = js(TPOP)
+        exp_cc = js(f"document.querySelector({json.dumps(sel_cc)}).getAttribute('aria-expanded')")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        s10_ok["costs-claims"] = (meta_cc == ["About these words", "About these words", "explainPop", "false", True]
+                                  and exp_cc == "true" and pop_cc["open"] and pop_cc["title"] == "About these words"
+                                  and pop_cc["terms"] == want10["costs-claims"] and all(pop_cc["dds"])
+                                  and pop_cc["foot"] == "Written for Sanguity.")
+        s10_esc["costs-claims"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_cc)}), document.querySelector({json.dumps(sel_cc)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+        # costs-plan
+        page.click("#costView button:has-text('Summary')")
+        page.wait_for_function("!!document.querySelector('#planCard button.ex-info[data-place=\"costs-plan\"]')", timeout=10000)
+        sel_cp = '#planCard button.ex-info[data-place="costs-plan"]'
+        meta_cp = js(NEST_CHECK, sel_cp)
+        page.click(sel_cp)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_cp = js(TPOP)
+        exp_cp = js(f"document.querySelector({json.dumps(sel_cp)}).getAttribute('aria-expanded')")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        s10_ok["costs-plan"] = (meta_cp == ["About these words", "About these words", "explainPop", "false", True]
+                                and exp_cp == "true" and pop_cp["open"] and pop_cp["title"] == "About these words"
+                                and pop_cp["terms"] == want10["costs-plan"] and all(pop_cp["dds"])
+                                and pop_cp["foot"] == "Written for Sanguity.")
+        s10_esc["costs-plan"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_cp)}), document.querySelector({json.dumps(sel_cp)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+        # timeline-kinds
+        tab_click(page, "#tab-timeline")
+        page.wait_for_function("!!document.querySelector('#tlKindsInfo[data-place=\"timeline-kinds\"]')", timeout=10000)
+        sel_tk = '#tlKindsInfo[data-place="timeline-kinds"]'
+        meta_tk = js(NEST_CHECK, sel_tk)
+        page.click(sel_tk)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_tk = js(TPOP)
+        exp_tk = js(f"document.querySelector({json.dumps(sel_tk)}).getAttribute('aria-expanded')")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        s10_ok["timeline-kinds"] = (meta_tk == ["About record kinds", "About record kinds", "explainPop", "false", True]
+                                    and exp_tk == "true" and pop_tk["open"] and pop_tk["title"] == "About record kinds"
+                                    and pop_tk["terms"] == want10["timeline-kinds"] and all(pop_tk["dds"])
+                                    and pop_tk["foot"] == "Written for Sanguity.")
+        s10_esc["timeline-kinds"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_tk)}), document.querySelector({json.dumps(sel_tk)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+        # claim drawer (denied claim with lines) + provider-denied note sourced from explanations.json
+        denied_ok = js("""() => {
+          const ev = EV.find(x => x.k === 'claim' && /denied/i.test(DATA.details[x.id]?.status || '') && (DATA.details[x.id]?.lines || []).length)
+            || EV.find(x => x.k === 'claim' && /denied/i.test(DATA.details[x.id]?.status || ''));
+          if (!ev) return {found: false};
+          openEvent(ev);
+          const pd = explainTerm('provider-denied');
+          const notes = [...document.querySelectorAll('#dbody .note')].map(n => n.textContent);
+          const want = pd ? `${pd.term}: ${pd.text[0].toLowerCase()}${pd.text.slice(1)}` : '';
+          return {found: true, id: ev.id, hasNote: !!want && notes.includes(want), notes};
+        }""")
+        page.wait_for_function("!!document.querySelector('#drawer button.ex-info[data-place=\"claim\"]')", timeout=10000)
+        sel_cl = '#drawer button.ex-info[data-place="claim"]'
+        meta_cl = js(NEST_CHECK, sel_cl)
+        page.click(sel_cl)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_cl = js(TPOP)
+        exp_cl = js(f"document.querySelector({json.dumps(sel_cl)}).getAttribute('aria-expanded')")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        s10_ok["claim"] = (meta_cl == ["About these words", "About these words", "explainPop", "false", True]
+                           and exp_cl == "true" and pop_cl["open"] and pop_cl["title"] == "About these words"
+                           and "Plan paid" in pop_cl["terms"] and "Your share" in pop_cl["terms"]
+                           and pop_cl["terms"] == want10["claim"] and all(pop_cl["dds"])
+                           and pop_cl["foot"] == "Written for Sanguity.")
+        s10_esc["claim"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_cl)}), document.querySelector({json.dumps(sel_cl)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+        # verify where check for claim, costs-claims, costs-plan, timeline-kinds
+        where10_bad = js("""() => {
+          const bad = [];
+          const has = (txt, term) => String(txt || '').toLowerCase().includes(term.toLowerCase());
+          const checkPlace = (place, txt) => {
+            for (const t of explainTerms(place)) if (!has(txt, t.term)) bad.push([place, t.term]);
+          };
+          // 1. claim (already open on denied claim with lines)
+          checkPlace('claim', document.getElementById('dbody')?.textContent || '');
+          closeDrawer();
+          const savedFrom = state.from, savedTo = state.to, savedPreset = state.preset;
+          const savedLimit = costState.limit, savedOop = DATA.oop, savedView = costState.view;
+          const hadImm = EV.some(x => x.k === 'immunization');
+          const hadCats = new Set(state.cats);
+          const synEvs = [];
+          try {
+            // 2. costs-claims (include all claims so PROVIDER_DENIED status renders in the table)
+            costState.view = 'claims';
+            costState.limit = 1000;
+            state.preset = 'all'; state.from = Date.parse('2020-01-01T00:00:00Z'); state.to = Date.parse('2030-01-01T00:00:00Z');
+            renderCosts();
+            checkPlace('costs-claims', document.getElementById('view-costs')?.textContent || '');
+            // 3. costs-plan (synthetic plan year with family deductible so every costs-plan label renders)
+            const yr = {plan: 999901, start: '2026-01-01', end: '2026-12-31', share: 200, towardDeductible: 100, claims: [], noSplit: 0};
+            DATA.oop = {...(savedOop || {}), plans: [{id: 999901, start: '2026-01-01', deductible: 1000, oop: 3000, familyDeductible: 2000}], years: [yr]};
+            costState.view = 'summary';
+            renderCosts();
+            const card = planCard(yr);
+            checkPlace('costs-plan', card.textContent || '');
+            // 4. timeline-kinds (all dates, plus synthetic immunization if profile has none)
+            if (!hadImm) synEvs.push({id: 999902, ts: Date.parse('2026-06-01T12:00:00Z'), te: Date.parse('2026-06-01T12:00:00Z'), k: 'immunization', title: 'Flu vaccine', sub: ''});
+            if (synEvs.length) EV.push(...synEvs);
+            for (const c of CATS) state.cats.add(c.k);
+            renderFilters(); renderList();
+            checkPlace('timeline-kinds', document.getElementById('tlEvents')?.textContent || '');
+          } finally {
+            for (const s of synEvs) { const i = EV.indexOf(s); if (i >= 0) EV.splice(i, 1); }
+            DATA.oop = savedOop;
+            costState.view = savedView; costState.limit = savedLimit;
+            state.cats = hadCats;
+            state.preset = savedPreset; state.from = savedFrom; state.to = savedTo;
+            renderFilters(); renderList();
+          }
+          return bad;
+        }""")
+        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels, list each place's terms with the Sanguity credit, claim lists Plan paid and Your share, denied claim reads provider-denied note from explanations.json, and Escape returns focus",
+              all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote") and where10_bad == [],
+              [s10_ok, s10_esc, denied_ok, where10_bad, want10])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -15024,15 +15151,36 @@ def explain_check(check, browser, base, cookies):
         j2("(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()")
         pg.wait_for_function("!!document.querySelector('#dbody table.data')", timeout=10000)
         seen["drawer"] = j2("[document.querySelectorAll('#dbody button.test-page').length, document.querySelectorAll('#dbody a.test-page').length, document.querySelectorAll('#drawer button.panel-info, #dbody button.ex-info').length]")
-        state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         j2("closeDrawer()")
+        tab_click(pg, "#tab-costs")
+        pg.click("#costView button:has-text('Claims')")
+        pg.wait_for_function("!!document.getElementById('costTable')", timeout=10000)
+        seen["costs-claims"] = j2("document.querySelectorAll('#costTable button.ex-info').length")
+        pg.click("#costView button:has-text('Summary')")
+        pg.wait_for_function("!!document.getElementById('planCard')", timeout=10000)
+        seen["costs-plan"] = j2("document.querySelectorAll('#planCard button.ex-info').length")
+        tab_click(pg, "#tab-timeline")
+        pg.wait_for_function("!!document.getElementById('tlEvents')", timeout=10000)
+        seen["timeline-kinds"] = j2("document.querySelectorAll('#tlEvents button.ex-info').length")
+        denied_fb = j2("""(() => {
+          const ev = EV.find(x => x.k === 'claim' && /denied/i.test(DATA.details[x.id]?.status || ''));
+          if (!ev) return [false, 0];
+          openEvent(ev);
+          const has = [...document.querySelectorAll('#dbody .note')].some(n => /Provider denied:/.test(n.textContent));
+          const info = document.querySelectorAll('#dbody button.ex-info').length;
+          closeDrawer();
+          return [has, info];
+        })()""")
+        state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         other = [c for c in cons2 if "/api/explanations" not in c[1]]
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
-        check("…with GET explanations failing, Labs, Latest, the heatmap, the Overview and the drawer draw today's links and no ? or panel/results ⓘ button, with no script error and no message shown",
+        check("…with GET explanations failing, Labs, Latest, the heatmap, the Overview, Costs, Timeline and the drawer draw today's links and no ? or panel/terms ⓘ button (keeping the denied-claim note fallback), with no script error and no message shown",
               all(v[0] == 0 and v[1] >= 5 and v[2] == 0 and v[3] == 0 for v in (seen["Labs"], seen["heatmap"]))
               and seen["Latest"][3] == 0 and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1 and seen["Overview"][3] == 0
-              and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and seen["drawer"][2] == 0 and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
-              [seen, state2, toasts, errs2, other, failed_load])
+              and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and seen["drawer"][2] == 0
+              and seen["costs-claims"] == 0 and seen["costs-plan"] == 0 and seen["timeline-kinds"] == 0
+              and denied_fb == [True, 0] and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
+              [seen, denied_fb, state2, toasts, errs2, other, failed_load])
     except Exception as e:
         check("Explanations (#1520) with GET explanations failing ran", False, stopped(e))
     finally:
