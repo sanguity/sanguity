@@ -209,6 +209,17 @@ class Check(unittest.TestCase):
         self.assertNotEqual(k("mL/min/1.73m2"), k("mL/min"))   # eGFR's unit is its own
         self.assertEqual(k(None), "")
 
+    def test_a_units_reading_may_say_its_count_and_share_words(self):   # (#1520 slice 7) UNIT_NUMBER_WORDS, units only
+        self.assertEqual(bad(lambda d: U0(d).update(units=["K/uL"], says="thousands per microlitre",
+                                                    text="A count in thousands in each microlitre, a millionth of a litre.")), "")
+        self.assertEqual(bad(lambda d: U0(d).update(units=["%"], says="percent", text="A share of the whole, as parts in each hundred.")), "")
+        self.assertIn("“2”", bad(lambda d: U0(d).update(text="Grams in each 2 decilitres.")))         # a digit: never
+        self.assertIn("“twelve”", bad(lambda d: U0(d).update(text="Twelve grams in each decilitre.")))  # another number word
+        self.assertIn("“thousandths”", bad(lambda d: U0(d).update(says="thousandths of a gram")))
+        self.assertIn("“thousands”", bad(lambda d: L0(d).update(measures="Thousands of cells are counted.")))   # a lab: never
+        self.assertIn("“percent”", bad(lambda d: P0(d).update(text="A percent of the blood.")))                # a panel: never
+        self.assertIn("“millionth”", bad(lambda d: T0(d).update(text="A millionth of what was billed.")))      # a term: never
+
     def test_terms(self):
         self.assertIn("group must be one of results, costs, records", bad(lambda d: T0(d).update(group="money")))
         self.assertIn("where must name places from", bad(lambda d: T0(d).update(where=["claims-page"])))

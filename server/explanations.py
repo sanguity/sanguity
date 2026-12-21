@@ -207,11 +207,17 @@ _ADVERBS = re.compile(r"\b(?:" + "|".join(f"(?:{f})" for v in sorted(_VERBS - {w
                                            for f in _forms(v)) + r")(?<=ly)\b", re.I)
 
 
-def lint(text, allow=(), exempt=()):
+# (#1520 slice 7) the number words a unit's reading and its one sentence may say, and nothing else may: a count in
+# thousands or millions (K/µL, M/µL), percent and its hundred (%), and the fraction a metric prefix names (a millimole
+# is a thousandth of a mole). Never a digit, nor any other number word. A reviewer adds a word here by a reviewed change.
+UNIT_NUMBER_WORDS = ("thousands", "millions", "percent", "hundred", "thousandth", "millionth", "billionth")
+
+
+def lint(text, allow=(), exempt=(), numbers=()):
     """What in a text can read as a verdict, a number or advice, each as the end of a sentence (empty: nothing).
     Verdict words are looked for in the whole text; a match is passed only where it lies wholly inside a match of an
     allow phrase, so an allowed phrase passes its own word and nothing round it. exempt words are skipped. No allow
-    passes advice or a number."""
+    passes advice or a number; numbers (a unit's, UNIT_NUMBER_WORDS) are number words that pass."""
     found = []
     for p in ADVICE:
         if _words(p).search(text):
@@ -228,7 +234,7 @@ def lint(text, allow=(), exempt=()):
         if _roman(m.group(0)):
             found.append(f"has a number (“{m.group(0)}”), which can read as a value or a cut-off.")
     for w in NUMBER_WORDS:
-        if _words(w).search(text):
+        if w not in numbers and _words(w).search(text):
             found.append(f"has a number (“{w}”), which can read as a value or a cut-off.")
     spans = [m.span() for p in allow for m in _words(p).finditer(text)]
     skip = {w.lower() for w in exempt}
@@ -358,13 +364,13 @@ def check(doc, size=None):
         got = allow.get(field, []) if isinstance(allow, dict) else []
         return [p for p in got if isinstance(p, str)] if isinstance(got, list) else []
 
-    def text(e, where, field, most_sentences, most_chars, exempt=(), **kw):
+    def text(e, where, field, most_sentences, most_chars, exempt=(), numbers=(), **kw):
         v = e.get(field)
         fault = _text_fault(v, most_sentences, most_chars, **kw)
         if fault:
             bad.append(f"{where}: {field} {fault}")
         if isinstance(v, str):
-            bad.extend(f"{where}: {field} {x}" for x in lint(v, signed(e, field), exempt))
+            bad.extend(f"{where}: {field} {x}" for x in lint(v, signed(e, field), exempt, numbers))
 
     def allowed(e, where, fields):
         """allow: {field: [phrases]}, each phrase signed for the one field it sits in."""
@@ -466,8 +472,8 @@ def check(doc, size=None):
             bad.append(f"{where}: says is how the unit is read aloud: plain lower-case words, no full stop, at most 60 "
                        f"characters.")
         if isinstance(says, str):
-            bad.extend(f"{where}: says {x}" for x in lint(says, signed(e, "says")))
-        text(e, where, "text", 1, 160)
+            bad.extend(f"{where}: says {x}" for x in lint(says, signed(e, "says"), numbers=UNIT_NUMBER_WORDS))
+        text(e, where, "text", 1, 160, numbers=UNIT_NUMBER_WORDS)
         allowed(e, where, ("text", "says"))
         source(e, where)
         bad += _checked(e, where, need=False)
