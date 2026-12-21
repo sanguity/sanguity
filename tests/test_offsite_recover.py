@@ -272,6 +272,36 @@ class KeyFile(unittest.TestCase):
             f.write(b"zq7 not a sqlite database")
         self.assertTrue(offsite_recover.holds_records(self.data))
 
+    def test_holds_records_beyond_events(self):   # review 1221, M3: a journal or a medicine list alone is records too
+        db_path = os.path.join(self.data, "sanguity.db")
+        tables = ("events", "documents", "journal", "med_doses", "med_entries")
+        conn = sqlite3.connect(db_path)
+        try:
+            for t in tables:
+                conn.execute(f"CREATE TABLE {t} (id INTEGER PRIMARY KEY)")
+            conn.commit()
+            self.assertFalse(offsite_recover.holds_records(self.data))
+            for t in tables:
+                with self.subTest(table=t):
+                    conn.execute(f"INSERT INTO {t} VALUES (1)")
+                    conn.commit()
+                    self.assertTrue(offsite_recover.holds_records(self.data))
+                    conn.execute(f"DELETE FROM {t}")
+                    conn.commit()
+            conn.execute("DROP TABLE events")
+            conn.commit()
+            self.assertTrue(offsite_recover.holds_records(self.data), "not a database this reads: taken as holding records")
+        finally:
+            conn.close()
+
+    def test_the_tables_read_are_the_app_s(self):
+        db = dbm.connect()
+        try:
+            have = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            db.close()
+        self.assertLessEqual(set(offsite_recover.RECORDS), have)
+
     def test_holds_records_uncheckpointed_wal(self):
         db_path = os.path.join(self.data, "sanguity.db")
         conn = sqlite3.connect(db_path)
@@ -649,6 +679,53 @@ class Command(unittest.TestCase):
         self.assertIn(offsite_recover.Refused.RUNNING, r.stdout)
         self.assertEqual(self.fake.requests, [])
 
+    def _the_app_starts_meanwhile(self, new):
+        """The app started (its lock taken) while the storage is listed, before the questions about the key; the run
+        after it is refused."""
+        real, held = self.fake._on_list, []
+
+        def listed(*a, **kw):
+            if not held:
+                f = open(os.path.join(new, "data", "app.lock"), "wb")
+                self.addCleanup(f.close)
+                fcntl.flock(f.fileno(), fcntl.LOCK_SH)
+                held.append(f)
+            return real(*a, **kw)
+        return mock.patch.object(self.fake, "_on_list", listed)   # weakened: listed as ever, the lock taken first
+
+    def test_refused_when_the_app_started_during_the_questions(self):   # review 1221, M2
+        new = fresh_dirs("cmd-started-since-")
+        key_file = os.path.join(new, "auth", "data_key")
+        crypto.make_key_file(key_file)
+        before = read_bytes(key_file)
+        with self._the_app_starts_meanwhile(new):
+            r = run_setup(new, self._answers())
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(offsite_recover.Refused.RUNNING, r.stdout)
+        self.assertEqual(read_bytes(key_file), before)
+        self.assertEqual(os.listdir(os.path.join(new, "auth")), ["data_key"])
+
+    def test_nothing_is_brought_once_the_app_started(self):
+        new = fresh_dirs("cmd-started-since-")
+        shutil.copyfile(KEY_FILE, os.path.join(new, "auth", "data_key"))
+        with self._the_app_starts_meanwhile(new):
+            r = run_setup(new, self._answers(phrase=""))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(offsite_recover.Refused.RUNNING, r.stdout)
+        self.assertEqual(os.listdir(os.path.join(new, "backups")), [])
+        self.assertEqual([x for x in self.fake.seen("GET", "object") if "backup-" in x[1]], [])
+
+    def test_a_key_file_that_can_t_be_read(self):   # review 1221, M5: no word of records nobody looked for
+        new = fresh_dirs("cmd-badkey-")
+        key_file = os.path.join(new, "auth", "data_key")
+        with open(key_file, "wb") as f:
+            f.write(b"zq7 not base64!!!\n")
+        r = run_setup(new, self._answers(phrase=""))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(offsite_recover.Refused.KEY_FILE_BAD.format(path=key_file), r.stdout)
+        self.assertNotIn("holds records", r.stdout)
+        self.assertEqual(read_bytes(key_file), b"zq7 not base64!!!\n")
+
     def test_a_damaged_copy(self):
         new = fresh_dirs("cmd-damaged-")
         key = f"sanguity/{offsite.object_name(self.bkp_name)}"
@@ -691,7 +768,9 @@ class Command(unittest.TestCase):
         self.assertIn(offsite_recover.Refused.PROXY, r.stdout)
         r2 = run_setup(new, [], env_over={"HTTPS_PROXY": "not-a-url"})
         self.assertEqual(r2.returncode, 2, r2.stdout + r2.stderr)
-        self.assertIn(offsite_recover.Refused.PROXY, r2.stdout)
+        self.assertIn(offsite_recover.Refused.PROXY_ENV.format(name="HTTPS_PROXY"), r2.stdout)   # (review 1221, M5)
+        self.assertNotIn("--proxy", r2.stdout)
+        self.assertNotIn("not-a-url", r2.stdout + r2.stderr)
 
     def test_non_ascii_digit_choice_reprompts(self):
         new = fresh_dirs("cmd-digit-")

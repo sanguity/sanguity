@@ -9,7 +9,7 @@ TLS checked and http:// only to a local address (offsite_s3's own rule). gateway
 process only, after every import; setup.py calls it once.
 
 Order:
-  1. refuse if the app is running (backup._app_is_running);
+  1. refuse if the app is running (backup._app_is_running); asked again just before 4 and 5, as it may start meanwhile;
   2. contact the storage and list the folder (checks the sign-in before the phrase is asked);
   3. recover the data keys from the newest key envelope the phrase opens (or load the key file);
   4. write or append the key file atomically, mode 600, never dropping a line it had;
@@ -24,6 +24,7 @@ PURPOSE = "Off-site backups"   # matches outside.OFFSITE (pinned in tests/test_o
 KINDS = ("s3",)                # slices 6 and 7 add theirs
 ENVELOPES_TRIED = 256          # at most this many key envelopes read when looking for one the phrase opens
 ROOM = 2.2                     # free space needed, as a share of the copy's size (matches offsite_jobs.ROOM_GET)
+RECORDS = ("events", "documents", "journal", "med_doses", "med_entries")   # tables whose rows are someone's records
 KEY_HEADER = ("# Sanguity's encryption key. Back this file up somewhere other than the data: without it, the\n"
               "# records, documents and backups can't be read. One key per line; the first one encrypts.\n")
 
@@ -32,12 +33,16 @@ class Refused(Exception):
     """A recovery refusal, each the whole message."""
     RUNNING = "The app is running. Stop it first (docker compose stop app web receiver), then run this again."
     PROXY = "--proxy is a proxy's address, like http://proxy.lan:3128 or socks5://proxy.lan:1080."
+    PROXY_ENV = ("{name} is set here, but it isn't a proxy's address, like http://proxy.lan:3128 or "
+                 "socks5://proxy.lan:1080. Correct it or unset it, then run this again.")
     NO_ENVELOPE = ("There's no key envelope in that folder. Its copies were sent with the key file kept by hand, or "
                    "this isn't the folder on the recovery sheet: use the key file, or check the folder.")
     WRONG_WORDS = offsite.WrongPhrase.MESSAGE
     NO_KEY_FILE = "There's no key file at {path}. Put the key file there first, or use the recovery phrase."
     KEY_FILE_UNREADABLE = ("The key file at {path} can't be read, and this data folder holds records, so it was left "
                            "as it is. Mend it or move it aside, then run this again.")
+    KEY_FILE_BAD = ("The key file at {path} can't be read, so it was left as it is. Mend it or put the right one there, "
+                    "or use the recovery phrase, then run this again.")
     NO_COPIES = "There's no copy of a backup in that folder. Check the bucket and the folder against the recovery sheet."
     NO_ROOM = "There isn't room in {folder} to bring that copy back: about {size} more is needed."
     DIFFERENT_HERE = "A different backup of that name is already here. ({folder})"   # matches offsite_jobs.Refused.DIFFERENT_HERE
@@ -63,9 +68,9 @@ def gateway(proxy=None):
     net.PROXY = lambda: proxy                     # no database here: proxy comes from --proxy or HTTPS_PROXY
 
 
-def proxy_from(url, no_proxy=""):
+def proxy_from(url, no_proxy="", refusal=Refused.PROXY):
     """A net.Proxy from url (http:// or socks5://, optional user:password@, host:port) and comma-separated no_proxy;
-    None when url is empty. Raises Refused(PROXY) for anything else."""
+    None when url is empty. Raises Refused(refusal), never repeating url, for anything else."""
     if not url:
         return None
     u = None
@@ -76,7 +81,7 @@ def proxy_from(url, no_proxy=""):
         port = None
     if (u is None or u.scheme not in ("http", "socks5") or not u.hostname or not port
             or not 1 <= port <= 65535 or u.path not in ("", "/") or u.query or u.fragment):
-        raise Refused(Refused.PROXY) from None
+        raise Refused(refusal) from None
     user = urllib.parse.unquote(u.username) if u.username else ""
     password = urllib.parse.unquote(u.password) if u.password else ""
     bypass = tuple(b.strip().lower() for b in (no_proxy or "").split(",") if b.strip())
@@ -84,10 +89,13 @@ def proxy_from(url, no_proxy=""):
 
 
 def proxy_from_env(proxy_arg=None):
-    """The proxy from --proxy, else HTTPS_PROXY, else https_proxy, with bypass from NO_PROXY / no_proxy."""
-    url = proxy_arg or os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    """The proxy from --proxy, else HTTPS_PROXY, else https_proxy, with bypass from NO_PROXY / no_proxy. One that isn't
+    a proxy's address is refused by where it came from (PROXY, PROXY_ENV)."""
     no_proxy = os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or ""
-    return proxy_from(url, no_proxy)
+    if proxy_arg:
+        return proxy_from(proxy_arg, no_proxy)
+    name = "HTTPS_PROXY" if os.environ.get("HTTPS_PROXY") else "https_proxy"
+    return proxy_from(os.environ.get(name), no_proxy, Refused.PROXY_ENV.format(name=name))
 
 
 def target(values, access_key_id, secret):
@@ -127,8 +135,8 @@ def keys_from(tgt, listing, entropy):
 
 
 def holds_records(data_dir):
-    """True when data_dir/sanguity.db exists and has a row in events (or can't be read, so we append instead of
-    replacing). Opened read-only via URI so no file, -wal or -shm is ever created or changed."""
+    """True when data_dir/sanguity.db exists and has a row in any of RECORDS (or can't be read, or has no events table,
+    so we append instead of replacing). Opened read-only via URI so no file, -wal or -shm is ever created or changed."""
     db_path = os.path.join(data_dir, "sanguity.db")
     if not os.path.exists(db_path):
         return False
@@ -144,8 +152,10 @@ def holds_records(data_dir):
     try:
         uri = "file:" + urllib.parse.quote(os.path.abspath(db_path)) + "?mode=ro&immutable=1"
         conn = sqlite3.connect(uri, uri=True)
-        row = conn.execute("SELECT 1 FROM events LIMIT 1").fetchone()
-        return row is not None
+        have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "events" not in have:   # not a database this knows how to look in
+            return True
+        return any(conn.execute(f'SELECT 1 FROM "{t}" LIMIT 1').fetchone() is not None for t in RECORDS if t in have)
     except sqlite3.Error:   # unreadable DB counts as holding records: appending never strands anything
         return True
     finally:

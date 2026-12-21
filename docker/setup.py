@@ -306,7 +306,7 @@ def recover_offsite(argv):
                         _, ring = crypto.Keyring(key_file).load()
                         keys = list(ring.values())
                     except crypto.KeyError_:
-                        print(offsite_recover.Refused.KEY_FILE_UNREADABLE.format(path=key_file))
+                        print(offsite_recover.Refused.KEY_FILE_BAD.format(path=key_file))
                         return 1
                     break
                 try:
@@ -328,6 +328,9 @@ def recover_offsite(argv):
                     return 1
             if used_phrase:
                 records = offsite_recover.holds_records(DATA)
+                if backup._app_is_running():   # (started while the questions were answered)
+                    print(offsite_recover.Refused.RUNNING)
+                    return 1
                 action, count, aside = offsite_recover.write_keys(key_file, keys, records)
                 own(key_file)
                 if aside:
@@ -367,6 +370,9 @@ def recover_offsite(argv):
                     break
                 print(f"Type a number from 1 to {len(found)}.")
             if choice is None:
+                return 1
+            if backup._app_is_running():
+                print(offsite_recover.Refused.RUNNING)
                 return 1
             when = offsite_recover.copy_when(choice["name"])
             last_pct = [-10]
