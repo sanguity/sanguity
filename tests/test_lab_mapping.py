@@ -2287,12 +2287,12 @@ class LabMapping(unittest.TestCase):
                     self.save(pid, self.previewed(pid, before))
                 j = self.previewed(pid, files)
                 self.assertEqual([(q["test"], q["exact"], q["sure"], q.get("panels"), q.get("codes")) for q in j["units"]],
-                                 [(j["units"][0]["test"], True, *want)])
+                                 [(j["units"][0]["test"], True, *want)] * (2 if before else 1))   # (each unit beside the profile's chart)
                 q = j["units"][0]
                 if not want[0]:
                     self.refused(pid, j, {}, f"Choose what the results of {q['test']} in {q['unit']} are first.")
                     self.refused(pid, j, {"u:77": {"choice": "together"}}, f"Choose what the results of {q['test']} in {q['unit']} are first.")
-                    self.save(pid, j, units={q["ref"]: {"choice": "apart"}})
+                    self.save(pid, j, units={x["ref"]: {"choice": "apart"} for x in j["units"]})
                     self.assertIn(q["apart"], {s["name"] for s in self.data(pid)["labs"]})
                 else:   # sure: left out by a caller, kept apart as before
                     self.save(pid, j)
@@ -2334,7 +2334,8 @@ class LabMapping(unittest.TestCase):
         pid = self.profile("Own unit panels")
         self.save(pid, self.previewed(pid, self.paneled(*chart)))
         j = self.previewed(pid, self.paneled(*[(*r[:4], "Urinalysis") for r in rows]))
-        self.assertEqual([(q["sure"], q["panels"]) for q in j["units"]], [(False, ["Urinalysis", "CBC"])])
+        self.assertEqual([(q["kind"], q["sure"], q["panels"]) for q in j["units"]],
+                         [("split", False, ["Urinalysis", "CBC"]), ("chart", False, ["Urinalysis", "CBC"])])
         # one unit written two ways in one file, no chart yet
         j = self.previewed(self.profile("Own unit two ways"), self.as_csv(("Fictocytes", 5, "K/uL", "2025-06-01"), ("Fictocytes", 6, "K/uL", "2025-06-02"),
                                                                        ("Fictocytes", 7, "10*3/uL", "2025-06-03")))
@@ -2349,6 +2350,59 @@ class LabMapping(unittest.TestCase):
                                              ("Protein", 7.3, "g/dL", "2025-06-01", "Chemistry")))
         self.assertEqual([(q["name"], q["sure"], q["same"], q.get("panels")) for q in j["units"] if q.get("same")],
                          [("Protein (g/dl)", True, "profile", None)])
+
+    def test_unit_the_charts_own_name_from_another_panel_is_asked_about(self):   # (re-review, step 2)
+        """The profile charts serum protein in g/dL; a later file has urine protein, "Protein" too, in mg/dL: joined to the
+        serum chart without a question, as the units convert (#1540)."""
+        serum, urine = ("Protein", 7.1, "g/dL", "2025-01-01", "Chemistry"), ("Protein", 30, "mg/dL", "2025-06-01", "Urinalysis")
+        later = lambda *r: [(*x[:3], x[3].replace("2025-", "2026-"), x[4]) for x in r]   # noqa: E731
+        def start(name, files=None):
+            pid = self.profile(name)
+            self.save(pid, self.previewed(pid, files or self.paneled(serum)))
+            return pid
+        pid = start("Another panel, apart")
+        j = self.previewed(pid, self.paneled(urine))
+        self.assertEqual([(q["kind"], q["test"], q["name"], q["apart"], q["exact"], q["sure"], q["panels"]) for q in j["units"]],
+                         [("chart", "Protein", "Protein", "Protein (mg/dL)", True, False, ["Urinalysis", "Chemistry"])])
+        self.assertNotIn("moves", j["units"][0])
+        self.refused(pid, j, {}, "Choose what the results of Protein in mg/dL are first.")
+        done = self.save(pid, j, units={"u:0": {"choice": "apart"}})
+        self.assertEqual(self.values(pid), {"Protein": [7.1], "Protein (mg/dL)": [30]})
+        self.assertEqual([(m["name"], m["unit"], m["target"]) for m in self.own(pid)], [("Protein", "mg/dL", "Protein (mg/dL)")])
+        j = self.previewed(pid, self.paneled(*later(urine)))   # used for later imports
+        self.assertEqual(j["units"], [])
+        self.save(pid, j)
+        self.assertEqual(self.values(pid), {"Protein": [7.1], "Protein (mg/dL)": [30, 30]})
+        j = self.previewed(pid, self.paneled(*[(*serum[:3], f"2026-02-0{i}", "Chemistry") for i in (1, 2)], ("Protein", 33, "mg/dL", "2026-02-01", "Urinalysis")))
+        self.assertEqual([q["apart"] for q in j["units"]], ["Protein (mg/dL)"], "in a file with serum too: the chart kept apart before")
+        self.save(pid, j, units={q["ref"]: {"choice": "apart"} for q in j["units"]})
+        self.assertEqual(self.values(pid), {"Protein": [7.1, 7.1, 7.1], "Protein (mg/dL)": [30, 30, 33]})
+        self.assertGreater(done["import_id"], 0)
+        # one test after all: joined, and not asked again
+        pid = start("Another panel, together")
+        self.save(pid, self.previewed(pid, self.paneled(urine)), units={"u:0": {"choice": "together"}})
+        self.assertEqual([(s["name"], s.get("join")) for s in self.data(pid)["labs"]], [("Protein", None), ("Protein", ["g/dL", 0.001])])
+        self.assertEqual(self.previewed(pid, self.paneled(*later(urine)))["units"], [])
+        # another code of its source; the same panel, or none on either side, joined as before
+        A = "2025-06-01"
+        pid = start("Another code", self.coded(("Protein", 7.1, "g/dL", "2025-01-01", "SER1")))
+        self.assertEqual([(q["sure"], q["codes"]) for q in self.previewed(pid, self.coded(("Protein", 30, "mg/dL", A, "UR2")))["units"]], [(False, True)])
+        self.assertEqual(self.previewed(pid, self.coded(("Protein", 71, "g/L", A, "SER1")))["units"], [])
+        self.assertEqual(self.previewed(start("Same panel"), self.paneled(("Protein", 71, "g/L", A, "Chemistry")))["units"], [])
+        for title, chart, file in (("chart's", serum, ("Protein", 71, "g/L", A, "")), ("file's", (*serum[:4], ""), ("Protein", 71, "g/L", A, "Chemistry"))):
+            pid = start(f"One names no panel, the {title}", self.paneled(chart))   # not enough to ask: joined as before (#1540, #96)
+            self.assertEqual(self.previewed(pid, self.paneled(file))["units"], [])
+        for panel, asked in (("CHEMISTRY WITH REFLEX", 0), ("Chemistry urine", 1), ("Urine chemistry", 1)):   # one panel's name written longer (#96's CBC)
+            j = self.previewed(start(f"Panel {panel}"), self.paneled(("Protein", 71, "g/L", A, panel)))
+            self.assertEqual(len(j["units"]), asked, panel)
+        pid = start("No panels", self.as_csv(serum[:4]))
+        self.assertEqual(self.previewed(pid, self.as_csv(("Protein", 71, "g/L", A)))["units"], [])
+        # a file with both: each asked about by itself, the serum in the chart's unit and panel sure
+        pid = start("Both")
+        j = self.previewed(pid, self.paneled(urine, (*urine[:3], "2025-06-02", "Urinalysis"), ("Protein", 7.3, "g/dL", A, "Chemistry")))
+        self.assertEqual({q["name"]: (q["kind"], q["sure"]) for q in j["units"]}, {"Protein": ("chart", False), "Protein (g/dl)": ("split", True)})
+        self.save(pid, j, units={q["ref"]: {"choice": "together" if q["sure"] else "apart"} for q in j["units"]})
+        self.assertEqual(self.values(pid), {"Protein": [7.1, 7.3], "Protein (mg/dL)": [30, 30]})
 
     def test_unit_an_answer_replaces_a_match_to_check(self):   # (re-review, F2)
         """A match for the name remembered before #546's rule, still to check, isn't used, so the unit question is asked: its

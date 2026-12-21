@@ -8,8 +8,10 @@
   different panels, with different codes of their source or with names in two letter cases, nothing is, and the import
   waits for an answer (two letter cases with two codes are two tests, not asked). Two whose names differ in letter case
   only are one test; the profile's chart so named, in another unit, is asked about too, as charting them together
-  renames the import's ("renames"). Only where the bracket is the series' own unit (_split_base): any other names
-  another test ("Testosterone (Free)", "Creatinine (Urine)") or a source, which the lab names table asks about.
+  renames the import's ("renames"). So is one of the very name the profile charts, in a unit that converts exactly
+  (joined without a question, #1540), where it may be another test (_may_be_another): apart renames it ("moves"). Only
+  where the bracket is the series' own unit (_split_base): any other names another test ("Testosterone (Free)",
+  "Creatinine (Urine)") or a source, which the lab names table asks about.
 
 One rule (units.pair and units.holds), shared with the records (units.name_apart) and Waiting for you (look.unit_items).
 Remembered answers are applied without asking (their ids marked used at the save); two questions on one stored key are
@@ -78,6 +80,23 @@ def _differs(s, others):
     if code and codes and code not in codes:
         out["codes"] = True
     return out
+
+
+def _one_panel(a, b):
+    """Whether two panels' names are one's, written longer in the other ("CBC", "CBC with differential"), with no word in
+    it for another specimen or test ("Protein", "Protein, urine": labmap.specimens, told_apart)."""
+    wa, wb = set(labmap.norm(a).split()), set(labmap.norm(b).split())
+    return (wa <= wb or wb <= wa) and labmap.specimens(a) == labmap.specimens(b) and not labmap.told_apart(a, b)
+
+
+def _may_be_another(s, others):
+    """Whether results of the very name the profile charts, in a unit that converts exactly, are asked about (else they
+    join it, #1540): with another code of their source than any of others (the chart's series), or from a panel that is
+    none of theirs. One side naming no panel isn't enough, as 131 g/L typed beside a chart in g/dL names none."""
+    if _differs(s, others).get("codes"):
+        return True
+    mine, theirs = _panel(s)[0], {_panel(o)[0] for o in others} - {""}
+    return bool(mine and theirs) and not any(_one_panel(mine, p) for p in theirs)
 
 
 class _Stored:
@@ -198,7 +217,8 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
             continue
         code, factor = p
         exact = factor is not None
-        if kind == "chart" and not renames and exact:
+        moves = kind == "chart" and not renames and exact   # its chart's by its name: apart, it's given a name of its own
+        if moves and (ref in remembered or not _may_be_another(s, stored.of(f))):
             continue
         if kind == "chart" and not exact:
             if chosen is None:
@@ -236,11 +256,13 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
         if kind == "split" and ref in pending:
             taken.add(ref)
         apart = _apart_name(have, test, s["unit"], uk) if kind == "chart" and not renames else s["name"]
+        if exact and (own := chart_of(apart)) is not None and own["name"] != test and common.unit_key(own["unit"]) == uk:
+            apart = own["name"]   # (kept apart before, as "Protein (mg/dl)": that chart, not a second in another letter case)
         groups[key] = {"ref": f"u:{i}", "of": [i], "kind": kind, "test": test, "name": s["name"],
                        "unit": s["unit"].strip(), "to_unit": f["unit"], "loinc": code, "n": _count(s),
                        "exact": exact, "sure": exact and not differs, "may_alias": may_alias, "targets": targets, "apart": apart,
                        "new_chart": kind == "split" and test not in charts,   # its chart comes with this import
-                       "renames": renames, **({"same": "import" if f is main else "profile"} if same else {}), **differs}
+                       "renames": renames, "moves": moves, **({"same": "import" if f is main else "profile"} if same else {}), **differs}
     if taken:
         listed = [copy.deepcopy(e) for e in lab_plan["listed"] if e["ref"] not in taken]
         lab_plan = {**lab_plan, "listed": listed, "targets": lab_plan["targets"] if listed else []}
@@ -280,7 +302,7 @@ def recheck(unit_plan, data, lab_plan):
 
 def public(e):
     """A question as the review's summary and page have it: without what only the save reads."""
-    return {k: v for k, v in e.items() if k not in ("of", "new_chart", "renames")}
+    return {k: v for k, v in e.items() if k not in ("of", "new_chart", "renames", "moves")}
 
 
 def _target_map(e):
@@ -332,7 +354,7 @@ def choices(unit_plan, sent):
             for i in e["of"]:
                 rename[f"s:{i}"] = target
                 keep[f"s:{i}"] = target
-        elif e["kind"] == "chart" and not e.get("renames"):
+        elif e["kind"] == "chart" and not e.get("renames") and not e.get("moves"):
             unit.append((e["test"], e.get("loinc"), e["unit"], ch, e["to_unit"]))
         else:
             if ch in ("together", "alias"):
@@ -340,8 +362,11 @@ def choices(unit_plan, sent):
                     rename[f"s:{i}"] = e["test"]
                     keep[f"s:{i}"] = e["test"]
             else:
+                own = e["apart"] if e.get("apart") not in (None, e["name"]) else None
                 for i in e["of"]:
-                    keep[f"s:{i}"] = None
+                    keep[f"s:{i}"] = own   # (None: under the name it has)
+                    if own:
+                        rename[f"s:{i}"] = own
             if ch == "alias":
                 unit.append((e["test"], e.get("loinc"), e["unit"], "alias", e["to_unit"]))
                 if e.get("new_chart"):   # either may be the chart's first series once saved (the most results first)
