@@ -24,6 +24,7 @@ function calFound(pid) {
   const when = t => t ? fmtDT(t * 1000) : "not yet";   // this person's time zone and format (dates.js)
   const SAYS = {minimal: "Minimal", full: "Full"};
   let NET_AT = null;   // (#1339, sharing-port 5) the sharing address while a sharing port is on (the listing's sharing), else null
+  const netLocal = () => !!NET_AT && localUrl(NET_AT);   // it's a local address itself, so not the internet's (share-links.js)
 
   async function call(path, method = "GET", body) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -55,8 +56,8 @@ function calFound(pid) {
     qr = qrShow(url, {what: "the feed's address", caption: "Scan it with the phone's camera to take the address there, then subscribe to it.", field: true});
     if (qr) { copy.after(qr.btn); $("#calSetup .cal-url").after(qr.fig); }
     const r = reach(u);
-    // (#1679) at a local address, where the public address is set (or the feed's switch while a sharing port is on, #1339), as beside a share link
-    $("#calReach").replaceChildren(r, ...localAddress(u.hostname) ? [" ", ...(NET_AT && !CAL_NOW?.feed?.internet ? ["Turn on “From the internet”, above, for an address they can reach."] : publicAddressAt())] : []);
+    // (#1679) at a local address, where the public address is set (or while a sharing port is on, #1339, the feed's switch, or where a local sharing address is set), as beside a share link
+    $("#calReach").replaceChildren(r, ...localAddress(u.hostname) ? [" ", ...(!NET_AT ? publicAddressAt() : netLocal() ? sharingAddressAt() : ["Turn on “From the internet”, above, for an address they can reach."])] : []);
     $("#calReach").hidden = !r;
     $("#calSetup").hidden = false;
     $("#calUrl").focus();
@@ -74,7 +75,8 @@ function calFound(pid) {
     CAL_NOW = {pid, feed: d.mine}; sideFound();
     NET_AT = d.sharing?.address || null;
     $("#calNetRow").hidden = !NET_AT;   // a new feed's box: only while a sharing port is on (its ticked state kept as the person left it)
-    if (NET_AT) $("#calNetHint").textContent = `At ${NET_AT}. Google Calendar and Outlook on the web fetch from the internet. Without it, a calendar app gets updates only where Sanguity itself can be reached.`;
+    if (NET_AT) $("#calNetHint").textContent = `At ${NET_AT}${netLocal()
+      ? ", a local address: only for a calendar app on this computer or its network." : ". Google Calendar and Outlook on the web fetch from the internet."} Without it, a calendar app gets updates only where Sanguity itself can be reached.`;
     busyPart(card, false);
     card.hidden = false;
     $("#calSetup").hidden = true;
@@ -98,7 +100,7 @@ function calFound(pid) {
     $("#calOthers").hidden = !others.length;
     $("#calList").replaceChildren(...others.map(o => el("tr", {},
       el("td", {text: o.username + (o.user_id === me ? " (you)" : "")}),
-      el("td", {text: SAYS[o.details] + (o.labs ? ", with expected labs" : "") + (o.meds ? ", with medication reminders" : "") + (o.internet && NET_AT ? ", from the internet" : "")}),
+      el("td", {text: SAYS[o.details] + (o.labs ? ", with expected labs" : "") + (o.meds ? ", with medication reminders" : "") + (!o.internet || !NET_AT ? "" : netLocal() ? ", on the sharing port" : ", from the internet")}),
       el("td", {text: when(o.last_fetched)}),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Turn off", "aria-label": `Turn off ${possessive(o.username)} feed`,
         onclick: async ev => {
@@ -137,10 +139,13 @@ function calFound(pid) {
   };
   $("#calRotate").onclick = async () => {
     const p = pid, name = nameOf(p);
+    // (#1339) a marked feed says whether a sharing port is on: with none, the new address is the app's own, so its mark goes
+    // (it would start answering there once a port is turned on); refused if the port went off since the page loaded
+    const mark = CAL_NOW?.pid === p && CAL_NOW.feed?.internet ? {internet: !!NET_AT} : undefined;
     if (!await ask({title: "Get a new address?", message: "The old one stops working at once: you'll need to subscribe again with the new one.",
                     action: "Get new address", danger: true})) return;
     const said = "New address made; the old one no longer works.";
-    try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST"), said, said); }
+    try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST", mark), said, said); }
     catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); }
   };
   $("#calRevoke").onclick = async () => {
@@ -183,7 +188,7 @@ function calFound(pid) {
     if (!yes) { box.checked = !want; box.focus(); return; }
     const said = want ? "New address made, on the sharing port; the old one no longer works." : "New address made, not on the sharing port; the old one no longer works.";
     try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST", {internet: want}), said, said); }
-    catch (e) { box.checked = !want; if (!theirs(p, name, e.message)) say(e.message, true); }
+    catch (e) { if (pid === p) box.checked = !want; if (!theirs(p, name, e.message)) say(e.message, true); }
   };
   // the address put away, focus on Get a new address, the feed's own controls (#1204: it fell to the page with Done)
   $("#calDone").onclick = () => { $("#calSetup").hidden = true; $("#calUrl").value = ""; unQr(); say(""); $("#calRotate").focus(); };

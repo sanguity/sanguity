@@ -63,19 +63,32 @@ function publicAddressAt() {
     ", or turn on the sharing port in ", el("a", {href: "settings.html#gen-sharing", text: port}), only]
     : [`To make links that open anywhere, an admin sets a public address in ${host}, or turns on the sharing port in ${port}${only}`];
 }
-/* (#1679) beside a link just made (its address url): when it's at a local address, a note that it opens only there,
-   and where the public address is set (or, while a sharing port is on, its box, #1339); else null */
-function localLinkNote(url, sharingOn = false) {
-  return !localAddress(new URL(url).hostname) ? null : el("p", {class: "muted local-note"},
+/* (#1339) the same where the sharing address (address: the one in force) is itself a local one, for a link or feed there */
+const localUrl = address => localAddress(new URL(address).hostname);
+function sharingAddressAt() {
+  const port = "Settings → Install → General → Sharing port", which = "a sharing address people can reach from the internet in ";
+  return ME?.user?.is_admin ? [`To make links that open anywhere, set ${which}`, el("a", {href: "settings.html#gen-sharing", text: port}), "."]
+    : [`To make links that open anywhere, an admin sets ${which}${port}.`];
+}
+/* (#1679) beside a link just made (its address url): when it's at a local address, a note that it opens only there, and
+   where the public address is set; while a sharing port is on (#1339; sharing: its address), its box, or, where that
+   address is a local one too, where it's set; else null */
+function localLinkNote(url, sharing = null) {
+  return !localUrl(url) ? null : el("p", {class: "muted local-note"},
     "This link uses a local address, so it opens only on this computer or its network. Someone outside, like a doctor's office, can't open it. ",
-    ...(sharingOn ? ["To make a link that opens anywhere, tick “Can be opened from the internet” on a new one."] : publicAddressAt()));   // (#1339) the sharing port's box, while one is on
+    ...(!sharing ? publicAddressAt() : localUrl(sharing) ? sharingAddressAt()
+      : ["To make a link that opens anywhere, tick “Can be opened from the internet” on a new one."]));
 }
 
 /* (#1339, sharing-port 5) where the link l opens, for its meta line in the list: said while a sharing port is on
-   (sharing: the listing's, {address}), and for a marked one always. An unmarked one opens wherever Sanguity itself does,
-   which may be from the internet too (a public address), so it's said by the port alone */
-const slReach = (l, sharing) => l.internet ? (sharing ? " · From the internet" : " · From the internet, once a sharing port is on")
-  : sharing ? " · Not on the sharing port" : null;
+   (sharing: the listing's, {address}), and for a marked one always; never for one that has ended. An unmarked one opens wherever Sanguity itself does,
+   which may be from the internet too (a public address), so it's said by the port alone; so is a marked one while the
+   sharing address is a local one */
+const slReach = (l, sharing) => l.state !== "active" ? null : !l.internet ? (sharing ? " · Not on the sharing port" : null)
+  : !sharing ? " · From the internet, once a sharing port is on" : localUrl(sharing.address) ? " · On the sharing port" : " · From the internet";
+/* (#1339) the hint under a new link's Can be opened from the internet: where that is (address: the sharing address) */
+const slNetHint = address => `Opens at ${address}${localUrl(address) ? ", a local address: only on this computer or its network" : ""}. ` +
+  "Without it, the link opens only where Sanguity itself can be reached.";
 
 function shareLinksPanel(p, {open = false} = {}) {
   const box = el("div", {class: "share-links", hidden: true});
@@ -155,7 +168,7 @@ function shareLinksPanel(p, {open = false} = {}) {
     const go = el("button", {class: "btn primary", type: "submit", text: "Make the link"});
     // (#1339, sharing-port 5) while a sharing port is on: whether the link opens through it, ticked to start with (owner decision 1 (b))
     const netAt = info.sharing?.address || null;
-    const netHint = netAt ? el("small", {class: "muted", id: `sl-net-${p.id}`, text: `Opens at ${netAt}. Without it, the link opens only where Sanguity itself can be reached.`}) : null;
+    const netHint = netAt ? el("small", {class: "muted", id: `sl-net-${p.id}`, text: slNetHint(netAt)}) : null;
     const internet = netAt ? el("input", {type: "checkbox", checked: true, "aria-describedby": netHint.id}) : null;
 
     function chosen() {
@@ -196,7 +209,7 @@ function shareLinksPanel(p, {open = false} = {}) {
         shown = {id: j.link.id, label: j.link.label};   // named, as there may be others listed beside it (#535)
         made.replaceChildren(el("div", {class: "share-made"}, el("p", {}, el("b", {text: `${named(shown)} is made. Copy the link now.`}),
           " It's shown only this once: Sanguity keeps a fingerprint of it, not the link itself, so it can't show it again."),
-          el("div", {class: "row"}, field, copy, qr?.btn), j.link.internet ? null : localLinkNote(url, !!netAt), qr?.fig));   // (#1679) said where it opens only here
+          el("div", {class: "row"}, field, copy, qr?.btn), localLinkNote(url, netAt), qr?.fig));   // (#1679) said where it opens only here
         // focus on its Copy, as it says (#493): Make the link goes with the form; and that said (#1066: the live line
         // kept "New share link: choose what it shows…")
         copy.focus({preventScroll: true});

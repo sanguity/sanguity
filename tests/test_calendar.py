@@ -2317,5 +2317,87 @@ def tearDownModule():
     shutil.rmtree(TMP, True)
 
 
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+# calendar-feed.js's page: each #id a plain object, kept, and the globals it reaches at load and as it's used. api answers
+# from GET (the listing, by profile) and SENT keeps what's sent; REFUSE: a change is refused, after LATER runs
+FEED_PAGE = """
+var NODES = {}, node = id => NODES[id] ??= {id, hidden: false, value: '', textContent: '', checked: false, rows: [], kids: [],
+  replaceChildren(...k) { this.kids = k; }, replaceWith() {}, after() {}, focus() {}, select() {}, addEventListener(n, f) { this['on' + n] = f; }};
+$ = q => node(q.slice(1));
+var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)});
+var said = x => typeof x === 'string' ? x : (x.attrs.text || '') + x.kids.map(said).join('');
+var matchMedia = () => ({matches: false}), location = {href: 'http://192.168.1.20:8730/sharing.html'}, ME = {user: {id: 1, is_admin: true}};
+var SAID = [], sayIn = (m, t) => { SAID.push(t); }, toast = t => { SAID.push(t); }, ask = async q => { ASKED = q; return true; }, ASKED = null;
+var copyBtn = () => ({}), qrShow = () => null, busyPart = () => {}, sideFound = () => {}, datesReady = async () => {}, fmtDT = () => 'today';
+var nameOf = p => 'Profile ' + p, possessive = n => n + "'s", focusNear = () => {}, MutationObserver = class { observe() {} };
+var feed = internet => ({details: 'minimal', labs: true, meds: true, created: 1, rotated: null, last_fetched: null, internet});
+var GET = {}, SENT = [], REFUSE = false, LATER = () => {};
+var api = async (path, o = {}) => {
+  const ok = j => ({ok: true, status: 200, json: async () => j});
+  if (path === 'me') return ok({user: {id: 1}});
+  const p = +path.split('/')[1];
+  if (!o.method || o.method === 'GET') return ok(GET[p]);
+  SENT.push([o.method, path, o.body === undefined ? null : JSON.parse(o.body)]);
+  await LATER();
+  if (REFUSE) return {ok: false, status: 400, json: async () => ({detail: 'Refused here.'})};
+  return ok({path: 'api/profiles/' + p + '/calendar.ics?token=t', base: GET[p].sharing && GET[p].mine.internet ? GET[p].sharing.address + '/' : undefined});
+};
+var settle = async () => { for (let i = 0; i < 40; i++) await null; };
+var show = async p => { node('profile').value = String(p); node('profile').onchange(); await settle(); };
+"""
+
+
+@NEEDS_NODE
+class FeedPage(unittest.TestCase):
+    """(#1339) Sharing's calendar feed card (calendar-feed.js) run in node, with a sharing port on and off."""
+    OUT, LOCAL = {"address": "https://share.example.org"}, {"address": "http://192.168.1.20:8732"}
+
+    def page(self, listing, run):
+        """What run, the page's own steps, returns, with listing ({profile: (sharing, its feed is marked)}) loaded."""
+        from pagejs import page_js
+        get = "; ".join(f"GET[{p}] = {{sharing: {json.dumps(s)}, mine: feed({json.dumps(m)}), everyone: [{{...feed({json.dumps(m)}), username: 'pat', user_id: 1, id: 1}}]}}"
+                        for p, (s, m) in listing.items())
+        return page_js(f"(async () => {{ {get}; {run} }})()", ["share-links.js", "calendar-feed.js"], FEED_PAGE)
+
+    def rotated(self, sharing, marked):
+        return self.page({1: (sharing, marked)}, "await show(1); await node('calRotate').onclick(); return SENT.map(s => s[2]);")
+
+    def test_a_new_address_with_no_sharing_port_on_takes_the_mark_off(self):
+        """A marked feed given a new address while no port is on kept its mark, so that address, the app's own, started
+        answering on the sharing port once one was turned on."""
+        self.assertEqual(self.rotated(None, True), [{"internet": False}])
+        self.assertEqual(self.rotated(self.OUT, True), [{"internet": True}], "still marked: refused if the port went off since the page loaded")
+        self.assertEqual([self.rotated(s, False) for s in (None, self.OUT)], [[None], [None]], "not marked: as before")
+
+    def test_a_refused_switch_leaves_another_profiles_alone(self):
+        run = ("await show(1); const box = node('calNetNow'); box.checked = false; REFUSE = true; LATER = () => {}; "
+               "%s await box.onchange(); await settle(); return [box.checked, SAID.at(-1)];")
+        away = "LATER = async () => { await show(2); };"
+        both = {1: (self.OUT, True), 2: (self.OUT, False)}
+        self.assertEqual(self.page(both, run % ""), [True, "Refused here."], "its own: back as it was")
+        self.assertEqual(self.page(both, run % away), [False, "Profile 1: Refused here."], "profile 2's, not marked, as it's drawn")
+
+    def test_a_local_sharing_address_is_never_called_the_internet(self):
+        said = "const text = n => n.kids.map(said).join(''); await show(1); "
+        hint = said + "return [node('calNetHint').textContent, text(node('calList'))];"
+        rest = " Without it, a calendar app gets updates only where Sanguity itself can be reached."
+        got = self.page({1: (self.OUT, True)}, hint)
+        self.assertEqual(got[0], "At https://share.example.org. Google Calendar and Outlook on the web fetch from the internet." + rest)
+        self.assertIn(", from the internet", got[1])
+        got = self.page({1: (self.LOCAL, True)}, hint)
+        self.assertEqual(got[0], "At http://192.168.1.20:8732, a local address: only for a calendar app on this computer or its network." + rest)
+        self.assertIn(", on the sharing port", got[1])
+        self.assertNotIn("internet", got[1])
+        reach = said + "await node('calRotate').onclick(); return [node('calReach').hidden, text(node('calReach'))];"
+        for marked in (True, False):   # at the local sharing address, or at the app's own local one
+            hidden, words = self.page({1: (self.LOCAL, marked)}, reach)
+            self.assertFalse(hidden)
+            self.assertIn("only works on your own network", words)
+            self.assertIn("set a sharing address people can reach from the internet in Settings → Install → General → Sharing port.", words)
+            self.assertNotIn("Turn on", words)
+        self.assertIn("Turn on “From the internet”, above", self.page({1: (self.OUT, False)}, reach)[1])
+        self.assertTrue(self.page({1: (self.OUT, True)}, reach)[0], "at a public sharing address: no note")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1123,8 +1123,8 @@ def sharing_port_open_check(browser, base, cookies, check):
 def sharing_port_links_check(browser, base, cookies, check):
     """(sharing-port 5, #1339) Share links with a sharing port on.
     - New share link's last choice, Can be opened from the internet, is ticked and says the address.
-    - Made with it: the link is at the sharing address, with no local note; the list says From the internet; through the
-      port it opens with its sections, a journal photo and Costs' Show all, and sets no cookie.
+    - Made with it: the link is at the sharing address, here a local one, so the note beside it points to where that's set and
+      the list says On the sharing port; through the port it opens with its sections, a journal photo and Costs' Show all, and sets no cookie.
     - Made without it: the link is at the app's address and says Not on the sharing port; on the sharing port it's the share
       page's “This link doesn't work”, and it opens on the app's port.
     - The view through the port is in the activity, “from the internet”. axe on the open form, light and dark.
@@ -1189,7 +1189,7 @@ def sharing_port_links_check(browser, base, cookies, check):
         pg.emulate_media(color_scheme="light")
         pg.click("#links .share-form button:has-text('Cancel')")
         out_url = make("Sharing port (browser check)", True)
-        got["out_note"] = pg.locator("#links .share-made .local-note").count()
+        got["out_note"] = pg.locator("#links .share-made .local-note").all_text_contents()
         home_url = make("Home only (browser check)", False)
         got["urls"] = [out_url.split("#")[0], home_url.split("#")[0]]
         got["list"] = pg.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-list tbody tr')].map(r =>
@@ -1232,11 +1232,12 @@ def sharing_port_links_check(browser, base, cookies, check):
     check("Share links with a sharing port (#1339): New share link's last choice, Can be opened from the internet, ticked, "
           "says the address; axe finds nothing serious on the form, light and dark", "stopped" not in got
           and got["box"] == [True, "Can be opened from the internet",
-                             f"Opens at {sbase}. Without it, the link opens only where Sanguity itself can be reached.", True] and not serious, [got, serious])
-    check("…made with it, it's at the sharing address with no local-address note and says From the internet; made without, "
-          "it's at the app's and says Not on the sharing port", "stopped" not in got and got["out_note"] == 0
+                             f"Opens at {sbase}, a local address: only on this computer or its network. Without it, the link opens only where Sanguity itself can be reached.", True] and not serious, [got, serious])
+    check("…made with it, it's at the sharing address, here a local one, as the note beside it and the list say; made without, "
+          "it's at the app's and says Not on the sharing port", "stopped" not in got and len(got["out_note"]) == 1
+          and got["out_note"][0].endswith("set a sharing address people can reach from the internet in Settings → Install → General → Sharing port.")
           and got["urls"] == [sbase + "/share.html", app + "/share.html"]
-          and got["list"].get("Sharing port (browser check)", "").endswith(" · From the internet")
+          and got["list"].get("Sharing port (browser check)", "").endswith(" · On the sharing port")
           and got["list"].get("Home only (browser check)", "").endswith(" · Not on the sharing port"), got)
     check("…through the sharing port the marked link opens with its sections, a journal photo and Costs' Show all, and sets no "
           "cookie; the unmarked one says “This link doesn't work” there and opens on the app's port; no script error",
@@ -1253,7 +1254,7 @@ def sharing_port_links_check(browser, base, cookies, check):
 def sharing_port_feed_check(browser, base, cookies, check):
     """(sharing-port 5, #1339) The calendar feed with a sharing port on.
     - A new feed's From the internet, ticked, says the address. Made with it, its address is the sharing address's and
-      the port answers a calendar; its own switch is on, and owners' list says “from the internet”.
+      the port answers a calendar; its own switch is on, and owners' list says “on the sharing port” (its address is a local one here).
     - Turned off, it asks. Cancelled, the switch is back with focus on it. Confirmed, the feed has a new address at the
       app's, focused: the sharing port refuses it and the app's answers, and the old internet address answers nowhere.
     - axe light and dark on both. Returns script errors."""
@@ -1306,10 +1307,10 @@ def sharing_port_feed_check(browser, base, cookies, check):
     check("Calendar feed with a sharing port (#1339): a new feed's From the internet, ticked, says the address; made with it, "
           "its address is the sharing address's and the port answers a calendar; its switch on, owners' list says so; axe clean",
           "stopped" not in got and got["new"] == [True, "Can be fetched from the internet",
-              f"At {sbase}. Google Calendar and Outlook on the web fetch from the internet. Without it, a calendar app gets updates only where Sanguity itself can be reached.", "calNetHint"]
+              f"At {sbase}, a local address: only for a calendar app on this computer or its network. Without it, a calendar app gets updates only where Sanguity itself can be reached.", "calNetHint"]
           and got["out"] == [sbase + "/", [200, "text/calendar"]]
           and got["have"][:3] == [False, True, f"At {sbase}. Changing it gives your feed a new address: subscribe again with it."]
-          and any(s.endswith(", from the internet") for s in got["have"][3]) and not serious, [got, serious])
+          and any(s.endswith(", on the sharing port") for s in got["have"][3]) and not serious, [got, serious])
     check("…turned off it asks first (Cancel: the switch back, focus on it); confirmed, a new address at the app's, focused, "
           "which the sharing port refuses and the app answers; the old internet address answers nowhere",
           "stopped" not in got and got["cancel"][0] == "Take your feed off the sharing port?" and got["cancelled"] == [True, "calNetNow"]

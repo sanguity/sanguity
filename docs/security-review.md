@@ -2269,8 +2269,10 @@ plain on purpose (`AtRest`).
   (config.public_address(): the first https:// one, else the first, which may be a home-network one, owner's choice),
   never the sharing address or the address the request came to, else not at all (`calendar.build`).
 - **Pages (sharing-port 5):** the marks are set from the pages only while the port is in force and opens (the listings'
-  "sharing", slice 4's rule). A feed's mark is changed with a new address (rotate), so a token given out for the home
-  network never starts answering on the internet. Check now (General → Sharing port) is a link the admin opens in a new
+  "sharing", slice 4's rule). A feed's mark is changed with a new address (rotate), and Get a new address of a marked
+  feed while no port is on takes its mark off (`calendar-feed.js` sends "internet": false; true while one is on, refused
+  if it no longer is), so a token the page gave out for the app's own address never starts answering on the sharing port.
+  A link or feed left off the port isn't called home-network only: with a public address set it opens there too. Check now (General → Sharing port) is a link the admin opens in a new
   tab to the address's robots.txt: the page fetches nothing from another origin (the CSP's default-src 'self' would
   refuse it) and the server contacts nothing. The restart state's sharing_open is an admin's only
   (routes_settings.restart_state, Depends(admin)).
