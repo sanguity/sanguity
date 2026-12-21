@@ -14,7 +14,8 @@ early (an earlier end, or no basis), never late.
 It states a count from the records, never what to do: every sentence it can give is in WORDS, none says a dose is due,
 to take, change or stop one, or to refill. It never reads a clock (today is always an argument, from server/clock.py
 through its caller; a stamp is read through clock.shown), stores nothing and logs nothing. estimate() is its one entry
-for a profile, feed_events() the calendar feed's (refill 6); the rest are the pure steps they are made of.
+for a profile, feed_events() the calendar feed's (refill 6) and remind_due() the notifications' (refill 7); the rest are
+the pure steps they are made of.
 """
 import json, math, re
 from datetime import date, timedelta, datetime
@@ -427,6 +428,15 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
 # (calendar.build): "Sanguity refill" in every feed, its name and the day its count ends only in a feed its own person
 # set to Full, as a medication reminder's name (#1570); never a dose, an amount or an instruction
 _CONTROL = re.compile("[\x00-\x1f\x7f-\x9f]")
+
+
+def clean_name(text):
+    """A medication's name as said outside the page (a Full feed's summary, Say which medication's notification):
+    direction controls and control characters left out (a whitespace one becomes a space), spaces one."""
+    from . import bidi
+    return " ".join(_CONTROL.sub(lambda c: " " if c.group().isspace() else "", bidi.strip(str(text or ""))).split())
+
+
 FEED = {"generic": "Sanguity refill",
         "full": "Supply: {name}, counted to {day}",
         "desc": "Remind me, set on a medication's supply in Sanguity: its count is running low. Details are in Sanguity."}
@@ -447,15 +457,13 @@ def feed_said(e, full):
     """A count()'s event summary: FEED's generic words, or in a Full feed its name (direction controls left out, spaces
     one, as med_supply keeps a name; and control characters, which an imported file's name may hold and an iCalendar
     text may not) and its end day."""
-    from . import bidi
-    name = " ".join(_CONTROL.sub(lambda c: " " if c.group().isspace() else "", bidi.strip(str(e.get("name") or ""))).split())
+    name = clean_name(e.get("name"))
     return FEED["full"].format(name=name, day=e["end"]) if full and name else FEED["generic"]
 
 
-def feed_events(db, pid, full, today):
-    """What the calendar feed lists for the profile's supplies: [{ident, day (a date), summary}], soonest first: each
-    current medication whose settings have Remind me on and whose count ends today or later (remind_day). The count is
-    worked out only when some row has Remind me on; Remind me itself is read from it (estimate's own rows, by key)."""
+def _reminding(db, pid, today):
+    """[(key, count(), its remind_day)] for each current medication with Remind me on whose count ends today or later;
+    the count worked out only when some row has Remind me on (Remind me read from it, estimate's own rows by key)."""
     from . import med_supply
     rows = med_supply.listing(db, pid)
     if not any(r.get("remind") and not r.get("off") for r in rows):
@@ -464,5 +472,20 @@ def feed_events(db, pid, full, today):
     for key, e in estimate(db, pid, today, own={r["med"]: r for r in rows}).items():
         day = remind_day(e, today)
         if day is not None:
-            out.append({"ident": "supply|" + key, "day": day, "summary": feed_said(e, full)})
-    return sorted(out, key=lambda x: (x["day"], x["ident"]))
+            out.append((key, e, day))
+    return out
+
+
+def feed_events(db, pid, full, today):
+    """What the calendar feed lists for the profile's supplies: [{ident, day (a date), summary}], soonest first: each
+    current medication whose settings have Remind me on and whose count ends today or later (remind_day). The count is
+    worked out only when some row has Remind me on; Remind me itself is read from it (estimate's own rows, by key)."""
+    return sorted(({"ident": "supply|" + k, "day": d, "summary": feed_said(e, full)} for k, e, d in _reminding(db, pid, today)),
+                  key=lambda x: (x["day"], x["ident"]))
+
+
+def remind_due(db, pid, today):
+    """(refill 7, notify.due_refills) [{key, name, end}] of the medications whose reminder's day (remind_day) is today:
+    from the first of their days before the end to the end itself; soonest end first."""
+    return sorted(({"key": k, "name": e.get("name"), "end": e["end"]} for k, e, d in _reminding(db, pid, today) if d == today),
+                  key=lambda x: (x["end"], x["key"]))
