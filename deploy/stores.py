@@ -35,7 +35,7 @@ KEYS = ("name", "tagline", "description", "not_advice", "keywords", "developer",
         "screenshots", "thumbnail", "folders", "ports", "variables", "stores")
 LINKS = ("home", "docs", "changelog", "support", "files")
 STORES = ("truenas", "unraid", "casaos")
-STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support", "media")
+STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support", "media", "icon")
 PORTS = ("web", "receiver", "https")
 WORDS = ("folders", "ports", "variables")   # the shared words, a store's own descriptions name one of their keys
 PLACEHOLDERS = {"first_run": {"log", "data"}, "key_note": {"key"}}
@@ -151,6 +151,7 @@ def problems(store, root=ROOT):
     pictures = [("icon", store.get("icon")), ("thumbnail", store.get("thumbnail"))]
     if isinstance(store.get("screenshots"), list):
         pictures += [("screenshots", p) for p in store["screenshots"]]
+    pictures += [(f"stores.{s}.icon", stores[s]["icon"]) for s in STORES if isinstance(stores.get(s), dict) and "icon" in stores[s]]
     for k, p in pictures:
         if not isinstance(p, str) or not p:
             continue
@@ -377,15 +378,23 @@ def url(store, path):
     return store["links"]["files"] + path
 
 
+def icon(store, s):
+    """(the icon store s shows, as a path here; the key in store.yaml it's from): its own, stores.<s>.icon (#1757:
+    CasaOS's, an SVG), else icon."""
+    own = store["stores"][s].get("icon")
+    return (own, f"stores.{s}.icon") if own else (store["icon"], "icon")
+
+
 def truenas_pictures(store):
     """((icon, its source), (screenshots, their source)) as TrueNAS shows them (#1758): at its catalog's own host,
     stores.truenas.media, named as its apps name them there (icons/icon.png, screenshots/screenshot1.png...: each
     file's own extension, the screenshots in store.yaml's order); without it, where this repository serves them."""
     media = store["stores"]["truenas"].get("media")
+    path, src = icon(store, "truenas")
     if not media:
-        return ((url(store, store["icon"]), "links.files and icon"),
+        return ((url(store, path), "links.files and " + src),
                 ([url(store, p) for p in store["screenshots"]], "links.files and screenshots"))
-    return ((media + "icons/icon" + os.path.splitext(store["icon"])[1], "stores.truenas.media and icon"),
+    return ((media + "icons/icon" + os.path.splitext(path)[1], "stores.truenas.media and " + src),
             ([media + f"screenshots/screenshot{n}{os.path.splitext(p)[1]}" for n, p in enumerate(store["screenshots"], 1)],
              "stores.truenas.media and screenshots"))
 
@@ -477,12 +486,13 @@ def unraid(store, root):
     fr, kn = first_steps(store, "unraid")
     d, links = store["description"], store["links"]
     own = store["stores"]["unraid"]
+    pic, pic_src = icon(store, "unraid")
     overview = "[br][br]".join([f"{store['tagline']}. {d[0]}", *d[1:], store["not_advice"], f"{fr} {kn}"])
     support, support_from = (own["support"], "stores.unraid.support") if own.get("support") else (links["support"], "links.support")
     out = [Field(UNRAID, tag, ("xml-text", tag), v, src) for tag, v, src in (
         ("Name", store["name"], "name"),
         ("Overview", overview, "tagline, description, not_advice, first_run, key_note and stores.unraid"),
-        ("Category", own["category"], "stores.unraid.category"), ("Icon", url(store, store["icon"]), "links.files and icon"))]
+        ("Category", own["category"], "stores.unraid.category"), ("Icon", url(store, pic), "links.files and " + pic_src))]
     out.append(Field(UNRAID, "Screenshot", ("xml-list", "Screenshot", "Icon"), [url(store, p) for p in store["screenshots"]],
                      "links.files and screenshots"))
     out += [Field(UNRAID, tag, ("xml-text", tag), v, src) for tag, v, src in (
@@ -544,6 +554,7 @@ def casaos(store, root):
     describing every variable, port and folder it has (a service with one that has no words is left as it is)."""
     fr, kn = first_steps(store, "casaos")
     links, own = store["links"], store["stores"]["casaos"]
+    pic, pic_src = icon(store, "casaos")
     support, support_from = (own["support"], "stores.casaos.support") if own.get("support") else (links["support"], "links.support")
     out = [Field(CASAOS, name, ("yaml", name.split("."), None), v, src) for name, v, src in (
         ("x-casaos.title.en_US", store["name"], "name"),
@@ -554,7 +565,7 @@ def casaos(store, root):
         ("x-casaos.author", store["developer"], "developer"), ("x-casaos.developer", store["developer"], "developer"),
         ("x-casaos.website", links["home"], "links.home"), ("x-casaos.repo", links["home"], "links.home"),
         ("x-casaos.support", support, support_from), ("x-casaos.docs", links["docs"], "links.docs"),
-        ("x-casaos.icon", url(store, store["icon"]), "links.files and icon"),
+        ("x-casaos.icon", url(store, pic), "links.files and " + pic_src),
         ("x-casaos.thumbnail", url(store, store["thumbnail"]), "links.files and thumbnail"),
         ("x-casaos.screenshot_link", [url(store, p) for p in store["screenshots"]], "links.files and screenshots"),
         ("x-casaos.release_notes.en_US", "See " + links["changelog"], "links.changelog"))]
@@ -821,8 +832,8 @@ def casaos_pictures(store):
     """[(its x-casaos key, the picture's path here, its name in the AppStore's Apps/Sanguity/)]: the icon, the
     thumbnail and the screenshots, named as its apps name them (icon, thumbnail, screenshot-1...: each file's own
     extension, the screenshots in store.yaml's order)."""
-    ext = lambda p: os.path.splitext(p)[1]
-    return [(["x-casaos", "icon"], store["icon"], "icon" + ext(store["icon"])),
+    ext, pic = (lambda p: os.path.splitext(p)[1]), icon(store, "casaos")[0]
+    return [(["x-casaos", "icon"], pic, "icon" + ext(pic)),
             (["x-casaos", "thumbnail"], store["thumbnail"], "thumbnail" + ext(store["thumbnail"])),
             *((["x-casaos", "screenshot_link"], p, f"screenshot-{n}{ext(p)}") for n, p in enumerate(store["screenshots"], 1))]
 
@@ -834,7 +845,7 @@ def unraid_profile(store):
     support = store["stores"]["unraid"].get("support") or links["support"]
     lines = ['<?xml version="1.0"?>', "<CommunityApplications>",
              f"  <Profile>{escape(UNRAID_PROFILE.format(name=store['name'], tagline=store['tagline'], support=support))}</Profile>",
-             f"  <Icon>{escape(url(store, store['icon']))}</Icon>", f"  <WebPage>{escape(links['home'])}</WebPage>"]
+             f"  <Icon>{escape(url(store, icon(store, 'unraid')[0]))}</Icon>", f"  <WebPage>{escape(links['home'])}</WebPage>"]
     if support.startswith(UNRAID_FORUM):
         lines.append(f"  <Forum>{escape(support)}</Forum>")
     return "\n".join(lines + ["</CommunityApplications>"]) + "\n"
