@@ -70,7 +70,7 @@
 :is(.bk,.dir) .bk-progress{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0;font-size:var(--fs-3);color:var(--ink2);max-width:480px}
 :is(.bk,.dir) .bk-progress progress{width:100%;height:8px}
 .bk .bk-sched{display:grid;gap:var(--sp-2);margin:var(--sp-1) 0 0}
-.bk .bk-name{font-size:var(--fs-1);overflow-wrap:anywhere}
+/* (.bk .bk-name is in app.css so it beats .acct .muted regardless of sheet order, #1321) */
 .bk .bk-result{margin-top:var(--sp-2)}
 .bk .bk-result .bk-state{font-weight:var(--fw-regular);max-width:75ch}
 .bk .bk-result .bk-watch{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-3);max-width:75ch}   /* the phone and watch data (#227) */
