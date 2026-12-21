@@ -77,6 +77,44 @@ class Detect(Written):
         self.assertGreater(os.path.getsize(next(iter(big.values()))), 16384 * 10)
         self.assertGreaterEqual(csv_labs.detect(big), 0.5)
 
+    def test_utf16_astral_cut_by_the_16_kb_detection_read(self):
+        """(#1965) A UTF-16 astral character cut at byte 16,384 must not hide a valid lab file."""
+        astral = "\U0001f7e2"
+        header, prefix = "Date,Test,Value,Unit\n", "2025-03-14,"
+        text = header + "x" * (8189 - len(header) - len(prefix)) + "\n" + f"{prefix}{astral} fictional,14.2,g/dL\n" * 50
+        for bom, enc in ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
+            p16 = os.path.join(self.dir, f"u16-{enc}.csv")
+            with open(p16, "wb") as f:
+                f.write(bom + text.encode(enc))
+            with open(p16, "rb") as f:
+                self.assertEqual(f.read(16384)[-2:], astral.encode(enc)[:2])
+            self.assertGreaterEqual(csv_labs.detect({f"u16-{enc}.csv": p16}), 0.5)
+            u16_sample = csv_labs._read_text(p16, limit=16384)
+            self.assertTrue(u16_sample.startswith("Date,Test,Value,Unit\n"))
+            self.assertNotIn(astral, u16_sample)
+            self.assertTrue(u16_sample.endswith("x"))
+
+    def test_utf8_accented_cut_by_the_16_kb_detection_read(self):
+        """(#1965) A UTF-8 accented letter straddling byte 16,384 must stay UTF-8, not fall back to cp1252."""
+        head, row = "Date,Test,Value,Unit\n", "2025-03-14,H\u00e4moglobin (fiktiv),14.2,g/dL\n"
+
+        def halved(b):
+            try:
+                b[:16384].decode("utf-8")
+            except UnicodeDecodeError:
+                return True
+            return False
+
+        body = next(b for b in ((head + "x" * p + "\n" + row * 600).encode("utf-8") for p in range(len(row))) if halved(b))
+        p8 = os.path.join(self.dir, "de.csv")
+        with open(p8, "wb") as f:
+            f.write(body)
+        self.assertGreaterEqual(csv_labs.detect({"de.csv": p8}), 0.5)
+        sample = csv_labs._read_text(p8, limit=16384)
+        self.assertIn("H\u00e4moglobin (fiktiv)", sample)
+        self.assertNotIn("H\u00c3\u00a4moglobin", sample)
+        self.assertTrue(sample.splitlines()[-1].endswith("g/dL"))
+
     def test_close_miss_offers_mapper(self):
         self.assertEqual(csv_labs.detect(self.write("x.csv", "When,Test,Value\n")), 0.1)
 

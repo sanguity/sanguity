@@ -124,12 +124,15 @@ def _columns(header):
 
 
 # ------------------------------------------------------------------ reading text
-def _decode(raw):
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return raw.decode("utf-16")
+def _decode(raw, final=True):
+    """Decode raw bytes as UTF-16 (when marked) or UTF-8, falling back to cp1252. With final=False (a cut detection
+    read), an incomplete trailing UTF-8 or UTF-16 character is left out rather than failing or falling back."""
+    enc = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
     try:
-        return raw.decode("utf-8-sig")
+        return codecs.getincrementaldecoder(enc)().decode(raw, final=final)
     except UnicodeDecodeError:
+        if enc == "utf-16":
+            raise
         return raw.decode("cp1252", errors="replace")
 
 
@@ -138,11 +141,10 @@ def _read_text(path, limit=None):
         raw = f.read(limit if limit else MAX_BYTES + 1)
     if limit is None and len(raw) > MAX_BYTES:
         raise ValueError(f"{os.path.basename(path)} is larger than {MAX_BYTES // (1024 * 1024)} MB.")
-    if limit and raw[:2] in (b"\xff\xfe", b"\xfe\xff") and len(raw) % 2:
-        raw = raw[:-1]
-    text = _decode(raw)
-    if limit and len(raw) >= limit - 1:   # drop a line that the byte limit cut in half
-        text = text.rsplit("\n", 1)[0] if "\n" in text else text
+    whole = limit is None or len(raw) < limit
+    text = _decode(raw, final=whole)
+    if not whole and "\n" in text:   # drop a line that the byte limit cut in half
+        text = text.rsplit("\n", 1)[0]
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
@@ -241,21 +243,8 @@ def _file(rel):
 
 
 def _head(path, limit=16384):
-    """(#1383) What detect reads of a file (16 KB), decoded as _read_text does, but a UTF-8 or UTF-16 character the cut left
-    half of is left out, not the whole read as cp1252 or refused: the refusal shows the column names."""
-    with open(path, "rb") as f:
-        raw = f.read(limit)
-    whole = len(raw) < limit
-    enc = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
-    try:
-        text = codecs.getincrementaldecoder(enc)().decode(raw, final=whole)
-    except UnicodeDecodeError:
-        if enc == "utf-16":
-            raise
-        text = raw.decode("cp1252", errors="replace")
-    if not whole and "\n" in text:   # drop a line that the cut left half of
-        text = text.rsplit("\n", 1)[0]
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    """(#1383) What detect reads of a file (16 KB), decoded as _read_text does."""
+    return _read_text(path, limit=limit)
 
 
 def _either(said):
