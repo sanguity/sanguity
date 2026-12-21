@@ -6,7 +6,7 @@
 Every comment's characters become spaces, its line breaks kept, and the spaces left at a line's end go, unless the
 line ends inside a string or a template. Nothing else changes: each piece of code keeps its line and its column, so a
 console's file:line:column on an install is the source's (no source maps). A file it can't read to its end (a
-comment, string, template or regular expression that doesn't end), or a stylesheet comment with code right against
+comment, string, template or regular expression that doesn't end, or a / after ) without whitespace after it), or a stylesheet comment with code right against
 it on both sides (a space there would change a selector), stops it with the file and line, and the image isn't built.
 Only the standard library: it runs in the image's build."""
 import os, re, sys
@@ -110,6 +110,8 @@ def _spans_js(src):
             code.append("x")
             i = j
         else:
+            if c == "/" and next((ch for ch in reversed(code) if ch != " "), "") == ")" and (i + 1 >= n or not src[i + 1].isspace()):
+                raise SlimError(f"line {_line(src, i)}: a / after ) needs whitespace after it (it may start a regular expression)")
             if braces and c == "{":
                 braces[-1][0] += 1
             elif braces and c == "}":
