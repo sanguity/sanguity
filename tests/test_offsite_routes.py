@@ -193,10 +193,9 @@ class Reading(Base):
         v = r.json()
         self.assertEqual((v["has_secret"], v["has_phrase"], v["settings"]["kind"], v["status"]["state"]), (True, True, "s3", "ok"))
         self.assertEqual([c["name"] for c in v["copies"]], [f"sanguity-backup-{STAMP}.tar.gz"])
-        for secret in (fakes3.SECRET, fakes3.ACCESS_KEY_ID, " ".join(words)):
+        for secret in (fakes3.SECRET, fakes3.ACCESS_KEY_ID):
             self.assertNotIn(secret, r.text)
-        for w in words:
-            self.assertNotRegex(r.text, rf"\b{w}\b")
+        _assert_no_phrase(self, r.text, words, "GET /api/offsite", NoLeaks.english())
         self.assertNotIn("writer", r.text)
         self.assertNotIn("damaged", r.text.lower())
 
@@ -747,46 +746,75 @@ class Me(Base):
         self.assertNotIn(self.fake.host, json.dumps(self.me("robin")))
 
 
+def _assert_no_phrase(case, text, words, where, english):
+    """Ensure neither the full phrase, any adjacent pair of phrase words (even across JSON punctuation), nor any
+    non-exempt phrase word appears in text. Fixed JSON keys/literals in `english` are exempted alone so a random EFF
+    word like "stage" or "state" doesn't collide with them."""
+    import re
+    low = text.lower()
+    case.assertNotIn(" ".join(words), low, where)
+    tokens = re.findall(r"[a-z]+", low)
+    for w in words:
+        if w not in english:
+            case.assertNotIn(w, tokens, f"{where}: {w}")
+    pairs = set(zip(words, words[1:]))
+    for i in range(len(tokens) - 1):   # (two of its words side by side: never English the app says)
+        case.assertNotIn((tokens[i], tokens[i + 1]), pairs, f"{where}: {tokens[i]} {tokens[i + 1]}")
+
+
 class NoLeaks(Base):
     """The storage's sign-in, the recovery phrase and its bytes, and the storage's own words in its refusals, in no answer
     but /phrase's, no log line, no activity detail, no run row and no outside contact."""
 
     PROVIDER = "zq7-provider-text"
 
-    def english(self):
-        """Every word of the string literals in the offsite/activity server modules (plus PAUSED, LOCK_SAID, and fixed
-        JSON/enum/log tokens): a random EFF word like "able" or "state" may legitimately appear in code messages or keys,
-        so those words are exempted alone. Full phrases, adjacent pairs, raw secrets/entropies, and all other ~7,700
-        EFF words remain strictly checked."""
+    @staticmethod
+    def english():
+        """Every word of the string literals in the offsite/activity/outside server modules (plus PAUSED, LOCK_SAID,
+        and fixed test/lifecycle tokens): a random EFF word like "able", "state" or "stage" may legitimately appear in
+        code messages or JSON keys, so those words are exempted alone. Full phrases, adjacent pairs, raw
+        secrets/entropies, and all other ~7,450 EFF words remain strictly checked."""
         import ast, re
         said = [offsite_jobs.PAUSED, offsite_jobs.LOCK_SAID]
-        for mod in ("offsite.py", "offsite_s3.py", "offsite_jobs.py", "routes_offsite.py", "activity.py"):
+        for mod in ("offsite.py", "offsite_s3.py", "offsite_jobs.py", "routes_offsite.py", "activity.py",
+                    "outside.py", "routes_outside.py"):
             path = os.path.join(ROOT, "server", mod)
             with open(path, encoding="utf-8") as f:
                 tree = ast.parse(f.read(), filename=path)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
                     said.append(node.value)
-        # Fixed JSON keys, enum values, and test/log words always emitted in answers/runs/activity/contacts/logs:
+        # Fixed JSON keys, enum values, and test/lifecycle words not defined in the modules above:
         # exempt alone (so a random EFF word like "state" or "action" doesn't collide with a JSON key); full phrases,
-        # adjacent pairs, raw secrets/entropies, and all other ~7,700 EFF words remain strictly checked.
-        said += ["state action kind status settings endpoint region bucket prefix addressing path send every keep daily "
-                 "weekly monthly deletes storage lock days check limit kbps escrow has secret phrase warnings copies "
-                 "backup size null runs paused late key file keys data where steps step write list read delete ok true "
-                 "false said detail kept target host newest next running id origin manual done failed stage total "
-                 "message result deleted name lease future missing unreadable envelope retired created started "
-                 "finished fetch upload rekey off object locked test update freeze lifted configure policy outside "
-                 "contact method url code bytes user uid ada sanguity offsite routes tmp"]
+        # adjacent pairs, raw secrets/entropies, and all other ~7,450 EFF words remain strictly checked.
+        said += ["lifted ada"]
         return {w.lower() for t in said for w in re.findall(r"[A-Za-z]+", t)}
 
+    def test_phrase_leak_check_catches_real_leaks(self):
+        english = self.english()
+        leaked = sorted(set(offsite.words()) - english)[0]
+        words = ["stage", "state", leaked, "action", "backup", "bucket", "daily", "data", "endpoint", "envelope"]
+        clean = json.dumps({"settings": {"kind": "s3"}, "status": {"state": "ok"}, "stage": None})
+        _assert_no_phrase(self, clean, words, "clean", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"status": {"message": leaked}}), words, "word", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"status": {"message": "stage state"}}), words, "pair", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"stage": "state"}), words, "adjacent json", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"status": {"message": " ".join(words)}}), words, "full", english)
+
     def test_no_secret_or_word_anywhere(self):
-        import re
         self.fake.message = self.PROVIDER   # (every error the fake answers carries it)
         logs = []
 
         class Keep(logging.Handler):
             def emit(self, record):
-                logs.append(record.getMessage() + " " + repr(record.args) + (self.format(record) if record.exc_info else ""))
+                msg = record.getMessage()
+                if record.name == "asyncio" and msg.startswith("Using selector:"):
+                    return
+                logs.append(msg + " " + repr(record.args) + (self.format(record) if record.exc_info else ""))
         handler, root = Keep(level=logging.DEBUG), logging.getLogger()
         was = root.level
         root.addHandler(handler)
@@ -858,16 +886,8 @@ class NoLeaks(Base):
                 for form in (e.hex(), base64.b64encode(e).decode(), base64.urlsafe_b64encode(e).decode(),
                              base64.b64encode(e).decode().rstrip("="), base64.urlsafe_b64encode(e).decode().rstrip("=")):
                     self.assertNotIn(form.lower(), low, where)
-            tokens = re.findall(r"[a-z]+", low)
             for words in phrases:
-                self.assertNotIn(" ".join(words), low, where)
-                for w in words:
-                    if w not in english:
-                        self.assertNotIn(w, tokens, f"{where}: {w}")
-                for i in range(len(tokens) - 1):   # (two of its words side by side: never English the app says)
-                    self.assertFalse(tokens[i] in words and tokens[i + 1] in words and tokens[i] != tokens[i + 1]
-                                     and {tokens[i], tokens[i + 1]} <= set(words) and words.index(tokens[i + 1]) == words.index(tokens[i]) + 1,
-                                     f"{where}: {tokens[i]} {tokens[i + 1]}")
+                _assert_no_phrase(self, text, words, where, english)
 
 
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)

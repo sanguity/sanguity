@@ -12947,7 +12947,10 @@ def general_security_check(check, browser, base, cookies):
       requestAnimationFrame(look); })()""")
     dp.goto(base + "/?profile=1")
     dp.wait_for_function("() => window.__me1050 === true", timeout=15000)
-    dp.wait_for_timeout(300)
+    try:
+        dp.wait_for_function("() => !document.getElementById('newProfileLink')?.hidden", timeout=5000)
+    except Exception:
+        pass
     late1050 = dp.evaluate("() => [window.__np1050.length, window.__np1050.filter(Boolean).length, !document.getElementById('newProfileLink').hidden]")
     dp.close()
     check("…and New profile isn't offered before /api/me says this person may, answering late; then an admin's is (#1050)",
