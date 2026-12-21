@@ -42,6 +42,7 @@ CHECK_EVERY = {"monthly": 30 * 86400, "weekly": 7 * 86400}
 CHECK_RETRY, ROOM_SEAL, ROOM_GET = 86400, 1.1, 2.2   # free space needed, as a share of the backup's (or copy's) size
 TEMP = backup.OFFSITE_WORK                         # a run's working folder in the backups folder (mode 700)
 REFRESH, FUTURE, ENVELOPES_READ = offsite.LEASE // 2, 86400, 32
+ENVELOPE_HEAD = 20   # bytes: an envelope's magic, key id and nonce (SGE1, crypto.seal), the nonce new for each one
 NAMED_FOR = 3600   # seconds after a run began that an envelope it names as retired may date from (the storage's clock)
 KINDS = ("upload", "check", "fetch", "prune", "rekey", "list")
 
@@ -731,8 +732,9 @@ def _envelope(db, ctx, listing, force=False, new=None):
     new (slice 4, Q7 a; M7, slice 5): a new recovery phrase's 16 bytes. The envelope is written under the next number
     (offsite.next_envelope_name), never in place, read back and opened with it. Its name and this install's older ones
     are noted as retired on the run before it's sent (_note_retired), so however the run ends none of them holds the
-    lease; on a failed read-back the name just written is tidied, and only what is left stays noted. The old phrase
-    and envelope stay untouched. Only after read-back succeeds is it kept (offsite.set_recovery_entropy)
+    lease; on a failed read-back the name just written is tidied, and only what is left stays noted (another
+    install's found under it, as both took the same number, is left alone and holds the lease). The old phrase and
+    envelope stay untouched. Only after read-back succeeds is it kept (offsite.set_recovery_entropy)
     and offsite.phrase noted; then this install's envelopes under the old phrase are tidied, and those left (locked, or
     "storage" mode) are "retired": named in the result, so they never hold the lease."""
     out = dict(_NO_ENVELOPE)
@@ -817,11 +819,15 @@ def _envelope(db, ctx, listing, force=False, new=None):
     if new is not None:   # (M7: whatever stops the run from here, none of these ever holds the lease)
         _note_retired(db, ctx, [name, *ours, *retired])
     ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
-    if _read_envelope(ctx, name, under, blob) is not True:
+    back = _read_envelope(ctx, name, under, blob)
+    if back is not True:
         if new is not None:   # M7: remove or retire the failed new envelope so it never holds the lease
-            listing.append({"name": name, "size": len(blob), "at": now})
-            at[name] = now
-            _note_retired(db, ctx, [*_tidy(db, ctx, listing, at, [name], now), *retired])
+            left = [name] if back is None else []   # (not there: it may show up yet; False: another's, left alone)
+            if back == "damaged":
+                listing.append({"name": name, "size": len(blob), "at": now})
+                at[name] = now
+                left = _tidy(db, ctx, listing, at, [name], now)
+            _note_retired(db, ctx, [*left, *retired])
         raise Refused(Refused.READ_BACK)
     listing.append({"name": name, "size": len(blob), "at": now})
     at[name] = now
@@ -899,8 +905,9 @@ def _tidy(db, ctx, listing, at, names, now):
 
 def _read_envelope(ctx, name, entropy, written=None):
     """The envelope name opened with the phrase's (offsite.open_envelope), None when it doesn't open (another phrase,
-    damaged, too large to be one), False when it's gone. With written: True when it reads back as exactly that and
-    opens, else False."""
+    damaged, too large to be one), False when it's gone. With written, what was just sent: True when it reads back as
+    exactly that and opens, None when it's gone, "damaged" when it's that one cut short or changed (it begins as sent,
+    with its own nonce), and False when it's another's."""
     blob = None
     try:
         blob = ctx.target.read(name)
@@ -909,15 +916,15 @@ def _read_envelope(ctx, name, entropy, written=None):
             return None if written is None else False   # too large to be an envelope: one that doesn't open
         if e.said != offsite_s3.S3Error.GONE:
             raise
-    if written is not None and blob != written:
-        return False
     if blob is None:
         return False if written is None else None
+    if written is not None and blob != written:
+        return "damaged" if written.startswith(blob) or blob[:ENVELOPE_HEAD] == written[:ENVELOPE_HEAD] else False
     env = None
     with contextlib.suppress(offsite.Refused):
         env = offsite.open_envelope(blob, entropy)
     if written is not None:
-        return env is not None
+        return True if env is not None else "damaged"
     return env
 
 

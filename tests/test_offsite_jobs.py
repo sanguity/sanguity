@@ -2196,6 +2196,47 @@ class NewPhrase(Base):
         self.assertEqual(lr["result"]["lease"], False)
         self.assertNotIn(offsite_jobs.Refused.LEASE, offsite_jobs.status(self.db)["warnings"])
 
+    def _read_back_as(self, data):
+        """A new phrase whose -1 the storage holds as data(what was sent) by the read-back (None: gone); its run."""
+        def swap(fake, bucket, key, query):
+            if key.endswith("/sanguity-keys-1.sge"):
+                fake.objects[bucket][key]["data"] = data(fake.objects[bucket][key]["data"])
+                if fake.objects[bucket][key]["data"] is None:
+                    del fake.objects[bucket][key]
+        self.fake.on_put = swap
+        r = self.new_phrase()
+        self.fake.on_put = None
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.READ_BACK))
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        return r
+
+    def test_another_s_at_the_read_back_is_left_alone(self):   # review 1221, M4: both took the same next number
+        theirs = offsite.seal_envelope(bytes(16), [K9], "other", self.t)
+        for data in (theirs, b"zq7" * 40000):   # (the second: too large to be an envelope)
+            with self.subTest(size=len(data)):
+                self.tearDown_one()
+                self.sent()
+                r = self._read_back_as(lambda sent: data)
+                self.assertIsNone(r["result"])
+                self.assertEqual(self.fake.seen("DELETE", "object"), [])
+                self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys-1.sge"]["data"], data)
+                self.assertTrue(self.ask("list")["result"]["lease"], "another install's: its lease holds")
+
+    def test_ours_cut_short_or_changed_is_deleted(self):
+        for data in (lambda sent: sent[:12], lambda sent: b"", lambda sent: sent[:-1] + bytes([sent[-1] ^ 1])):
+            with self.subTest():
+                self.tearDown_one()
+                self.sent()
+                self.assertIsNone(self._read_back_as(data)["result"])
+                self.assertNotIn("sanguity/sanguity-keys-1.sge", self.fake.keys())
+                self.assertFalse(self.ask("list")["result"]["lease"])
+
+    def test_not_there_at_the_read_back(self):   # it may show up later: noted as ours, nothing deleted by name
+        self.sent()
+        r = self._read_back_as(lambda sent: None)
+        self.assertEqual(r["result"]["retired"], ["sanguity-keys-1.sge"])
+        self.assertEqual(self.fake.seen("DELETE", "object"), [])
+
     def test_a_failed_read_back_under_a_lock_is_retired(self):
         self.fake.lock = True
         self.sent(lockDays=30)
