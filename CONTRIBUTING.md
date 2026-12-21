@@ -265,7 +265,7 @@ with the labs it's about. To add a page or a lab to one:
 
 [`explanations.json`](explanations.json) (#1520) holds the built-in plain-language explanations for labs, panels,
 units and words on the page (`results`, `costs`, `records`). Labs are keyed as `lab-test-pages.json` keys them
-(through `server/lab_keys.py`): by LOINC code with a valid check digit, else by a `lab-aliases.json` name, with `aka`
+(through `server/lab_keys.py`): by LOINC code with a valid check digit, else by a `lab-aliases.json` name that has no code, with `aka`
 for other spellings. Nothing is fetched at run time; the `checked` addresses stay in the file for reviewers and are
 never shown as links.
 
@@ -285,20 +285,23 @@ never shown as links.
 - **Style rules and wording lint:** Plain English, sentence case, third person, no markup or URLs (`<`, `>`, `&`,
   quotation marks, `http`, `www.`), and within each section's length limits (`measures`: up to 3 sentences and 350
   characters; `why`: up to 2 sentences and 250 characters; panels and terms: up to 3 sentences and 350 characters;
-  units: `says` lower-case up to 60 characters without a full stop, `text` 1 sentence up to 160 characters). Say what
+  units: `says` starting lower-case, up to 60 characters, without a full stop, `text` 1 sentence up to 160 characters). Say what
   a test measures and why it is commonly done, or what a word means — never what a value, flag or change means for a
   person, never a reference range or cut-off, and never advice. Run `python3 -m server.explanations [FILE]` on a draft
   and `python tests/test_explanations.py` before pushing.
 - **How `allow` works:** An entry may include `"allow": {"<field>": ["<phrase>"]}` only to pass a single refused
   verdict word inside a legitimate name or fixed phrase (such as `"high-density"` or `"Mean corpuscular volume"`).
   Each allowed phrase applies to that one field alone, must include a non-filler word of 3 or more letters beside the
-  verdict word, and is rejected if it contains advice, digits/numbers, or result words (`result`, `value`, `level`,
-  `reading`, `number`, `score`, `is`, `are`, `was`, `were`, `seems`, `looks`, `appears`). Advice, numbers (outside
-  listed `NAME_TOKENS` or, for units, `UNIT_NUMBER_WORDS`), and verdict adverbs are never bypassed by `allow`. Never
+  verdict word, and is rejected if it contains advice, any digit or `NUMBER_WORDS`, or result words (`_RESULT_WORDS`:
+  `result`, `results`, `value`, `values`, `level`, `levels`, `reading`, `readings`, `number`, `numbers`, `score`,
+  `is`, `are`, `was`, `were`, `seems`, `seem`, `looks`, `look`, `appears`). Advice, numbers (outside listed
+  `NAME_TOKENS`, or for units the number words in `UNIT_NUMBER_WORDS` — never digits or `%`), and verdict adverbs are
+  never bypassed by `allow`. Never
   use `allow` to get clinical interpretation or safety-relevant wording past the lint.
 - **Second reviewer:** Every entry must be checked by someone other than the writer against the pages in its
   `checked` list (1 to 3 `https://` addresses for labs and panels, 0 to 3 for units and terms, on `medlineplus.gov`,
-  `cancer.gov`, `cdc.gov`, `nih.gov`, `healthcare.gov` or `cms.gov`, with no query string, fragment or port). Name
+  `cancer.gov`, `cdc.gov`, `nih.gov`, `healthcare.gov` or `cms.gov` — or a subdomain of one; `CHECK_HOSTS` in
+  `server/explanations.py` — with no query string, fragment, port or user name). Name
   the second reviewer in the pull request.
 - **Clinician review (`reviewed`):** Leave `"reviewed": false` on new lab and panel entries; the app displays
   `"Not reviewed by a clinician yet."` until a clinician reviews the entry. Flipping `reviewed` to `true` happens per
