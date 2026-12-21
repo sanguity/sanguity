@@ -565,7 +565,7 @@ define("SHARING_PORT", "Sharing port", "Sharing port", port_or_off("The sharing 
        read=port_or_off("The sharing port"),
        help="Only share links and calendar feeds you mark for the internet answer on this port; the sign-in page, "
             "Settings and the rest of the app don't. Publish it from the app's container, then point your tunnel or "
-            "reverse proxy at it. Empty: off.")
+            "reverse proxy at it. Use 8444 in a container: it's the port every template can publish. Empty: off.")
 define("SHARING_ADDRESS", "Sharing port", "Sharing address", sharing_address, kind="text", default="", read=sharing_address,
        help="The address people open those links at, such as https://share.example.org: your tunnel's or reverse "
             "proxy's, which passes requests on to the sharing port. https:// only, unless it's on your own network. "

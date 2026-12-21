@@ -870,8 +870,8 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   Everything else — `/`, `/login.html`, `/api/me`, `/api/healthz`, Settings, and WebSockets — returns a bare `Not found.`
   404. A non-matching `Host` returns 400, a foreign `Origin` returns 403, and requests over the per-address limit return
   429. No cookie is read or set.
-- **Ports and templates:** nothing listens until you enter a port (such as `8444`) as **Sharing port** (`SHARING_PORT`,
-  empty by default) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
+- **Ports and templates:** nothing listens until you enter a port as **Sharing port** (`SHARING_PORT`, empty by default; in a
+  container use `8444`, the port every template can publish) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
   port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
   `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
   or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS (default
