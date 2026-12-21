@@ -3617,6 +3617,122 @@ def oneclick_notice_check(browser, base, cookies, check):
     return errs
 
 
+def oneclick_run_check(browser, base, cookies, check):
+    """(#1598, updater 5) Update now (asked, confirmed it's you, handed over), a refusal, Cancel until Sanguity restarts,
+    and a run that failed before the stop. (The steps, freeze bar, wait and reload are added in Tasks 4 and 5.) Returns
+    script errors."""
+    from server import db as dbm1598, updater as upd1598
+    saved = upd1598_begin()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    url = base + "/settings.html?profile=1#gen-instance"
+    def clean_files():
+        for name in ("status.json", "request.json", "cancel.json"):
+            p = os.path.join(upd1598.folder(), name)
+            if os.path.exists(p):
+                os.remove(p)
+    try:
+        upd1598_beat()
+        pg.goto(url)
+        pg.wait_for_selector("#guNow", timeout=20000)
+
+        # 1. Refused
+        asked_reqs = []
+        def refuse_once(route):
+            asked_reqs.append(route.request.url)
+            route.fulfill(status=409, json={"detail": "An import is running. Wait for it to finish, then try again."})
+        pg.route("**/api/settings/install/updates/apply", refuse_once)
+        pg.click("#guNow")
+        pg.wait_for_selector("dialog[open]", timeout=5000)
+        dlg = pg.evaluate("""() => {
+          const d = document.querySelector('dialog[open]');
+          return {title: d?.querySelector('h2, h3, .ask-title')?.textContent || '',
+            btns: [...d.querySelectorAll('button')].map(b => b.textContent.trim())};
+        }""")
+        serious, _ = axe_check(pg, "Update now dialog (#1598)")
+        check("Update now (#1598): dialog asks before updating, and axe finds nothing serious on it",
+              dlg["title"] == "Update to Sanguity 9.0.1?" and "Update" in dlg["btns"] and "Not now" in dlg["btns"]
+              and not serious, {"dlg": dlg, "serious": serious})
+        pg.locator("dialog[open]").get_by_role("button", name="Not now").click()
+        pg.wait_for_function("!document.querySelector('dialog[open]')", timeout=5000)
+        focused = pg.evaluate("document.activeElement?.id || ''")
+        check("…Not now closes it, puts focus back on Update now, and sends no request",
+              focused == "guNow" and not asked_reqs, {"focused": focused, "reqs": asked_reqs})
+        pg.click("#guNow")
+        pg.wait_for_selector("dialog[open]", timeout=5000)
+        pg.locator("dialog[open]").get_by_role("button", name="Update", exact=True).click()
+        pg.wait_for_function("(document.getElementById('guMsg')?.textContent || '').includes('Not updated:')", timeout=8000)
+        msg1 = pg.evaluate("document.getElementById('guMsg')?.textContent || ''")
+        check("…a refusal is said where Update now was pressed",
+              msg1 == "Not updated: An import is running. Wait for it to finish, then try again.", msg1)
+        pg.unroute("**/api/settings/install/updates/apply")
+
+        # 2. Cancelled
+        pg.click("#guNow")
+        pg.wait_for_selector("dialog[open]", timeout=5000)
+        pg.locator("dialog[open]").get_by_role("button", name="Update", exact=True).click()
+        confirm_its_you(pg, "!!document.getElementById('guHead')", box="genInstReauth")
+        pg.wait_for_selector(".gu-steps li[data-step='1']", timeout=5000)
+        req_path = os.path.join(upd1598.folder(), "request.json")
+        assert os.path.exists(req_path), "request.json missing"
+        with open(req_path, encoding="utf-8") as f:
+            req = json.load(f)
+        run = req["id"]
+        got2 = pg.evaluate("""() => ({
+          active: document.activeElement?.id || '',
+          head: document.getElementById('guHead')?.textContent || '',
+          step1: document.querySelector('.gu-steps li[data-step="1"]')?.dataset.at || '',
+        })""")
+        check("…Update now asks, confirms it's you, writes request.json, focuses the heading and marks step 1 now",
+              req["to"] == "9.0.1" and got2["active"] == "guHead"
+              and got2["head"] == "Updating to Sanguity 9.0.1" and got2["step1"] == "now",
+              {"req_to": req.get("to"), **got2})
+        stage_txt = "Downloading Sanguity 9.0.1's images (fictional)"
+        upd1598_put("status.json", {"protocol": 1, "id": run, "state": "preparing", "at": dbm1598.now(), "stage": stage_txt})
+        pg.wait_for_function(f"(document.querySelector('.gu-stage')?.textContent || '').includes({json.dumps(stage_txt)})", timeout=6000)
+        pg.click("#guCancel")
+        pg.wait_for_function("(document.getElementById('guSaid')?.textContent || '').includes('was cancelled')", timeout=8000)
+        got2c = pg.evaluate("""() => ({
+          said: document.getElementById('guSaid')?.textContent || '',
+          active: document.activeElement?.id || '',
+        })""")
+        db = dbm1598.connect()
+        try:
+            st = db.execute("SELECT state FROM update_runs WHERE run=?", (run,)).fetchone()[0]
+        finally:
+            db.close()
+        check("…Cancel stops it, says nothing was changed, focuses Update now, and writes cancel.json",
+              got2c["said"] == "The update to Sanguity 9.0.1 was cancelled. Nothing was changed."
+              and got2c["active"] == "guNow" and st == "cancelled"
+              and os.path.exists(os.path.join(upd1598.folder(), "cancel.json")),
+              {**got2c, "state": st, "cancel_json": os.path.exists(os.path.join(upd1598.folder(), "cancel.json"))})
+        clean_files()
+
+        # 3. Failed before the stop (still fresh: no Confirm it's you)
+        pg.click("#guNow")
+        pg.wait_for_selector("dialog[open]", timeout=5000)
+        pg.locator("dialog[open]").get_by_role("button", name="Update", exact=True).click()
+        pg.wait_for_selector("#guHead", timeout=8000)
+        with open(req_path, encoding="utf-8") as f:
+            run2 = json.load(f)["id"]
+        fail_msg = "The new release says its update needs steps by hand (fictional 1598). Nothing was changed."
+        upd1598_put("status.json", {"protocol": 1, "id": run2, "state": "failed", "at": dbm1598.now(), "message": fail_msg})
+        pg.wait_for_function("(document.getElementById('guSaid')?.textContent || '').includes('didn\\'t go ahead')", timeout=8000)
+        got3 = pg.evaluate("""() => ({
+          said: document.getElementById('guSaid')?.textContent || '',
+          bad: !!document.querySelector('#guSaid.bad'),
+        })""")
+        check("…a run that didn't go ahead before Sanguity stopped is said where Update now was pressed",
+              got3["bad"] and got3["said"] == f"The update to Sanguity 9.0.1 didn't go ahead: {fail_msg}", got3)
+        clean_files()
+    finally:
+        ctx.close()
+        upd1598_end(saved)
+    return errs
+
+
 def prep_activity_check(browser, base, cookies, check):
     """(#1668, visit-prep 3) Visit prep in a profile's activity log: a question of one's own added and removed through
     the routes reads as what was done to what kind of item ("added a question to a visit prep (only they can see it)"),
@@ -22964,6 +23080,8 @@ def main():
             check("…nor in Install activity's update entries (#1598)", not errs1598, errs1598)
             errs1598n = oneclick_notice_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1598)
             check("…nor on This server's one-click update (#1598)", not errs1598n, errs1598n)
+            errs1598r = oneclick_run_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1598)
+            check("…nor while an update runs (#1598)", not errs1598r, errs1598r)
             errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
