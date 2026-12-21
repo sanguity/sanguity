@@ -2,7 +2,8 @@
 routes_household.py). For each profile the account is a member of, and only those (main._profiles_for, read in the
 same request; an admin's answer is their own memberships' too): today's scheduled medication doses with the dose logged
 for each (typed, and the phone's), the As needed medications, the next few appointments, the follow-ups not done whose
-date has passed or is within FOLLOWUP_DAYS, and the account's role there. It reads only what each profile holds.
+date has passed or is within FOLLOWUP_DAYS, the account's role there, and what's new there since the account last looked
+(whats_new.count: counts only, null when nothing is). It reads only what each profile holds.
 
 The doses are worked out as the profile's own Today works them out on the page, so the two agree:
   - which medications: meds.js:327 mrStarted (current, its latest span started by today);
@@ -221,7 +222,7 @@ def part(db, p, day, zone):
                               "who": a["who"], "source": a["source"]}
                              for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],
             "followups": [{**f, "passed": f["due"] < iso} for f in fus],
-            "news": None, "look": None}   # (household 5) what's new and Waiting for you
+            "news": None, "look": None}   # (whats-new 4) news: build's, the caller's own marker; look: Needs a look's (household 5)
 
 
 def opens_first(db, uid, profiles):
@@ -238,7 +239,7 @@ def build(db, s, profiles, ip):
     in this request, and nothing else is read: never a profile not among them, whoever s is (an admin's are their own
     memberships too). household.left's ids not among them are ignored. Each part built is logged in its profile's
     activity as looked at on Household, once a session."""
-    from . import activity, config, demo, med_reminders, settings
+    from . import activity, config, demo, med_reminders, settings, whats_new
     mine = settings.effective(db, None, s["id"])
     name = mine["dates.timeZone"][0]
     zone = med_reminders._zone(name)
@@ -254,6 +255,8 @@ def build(db, s, profiles, ip):
     for p in shown[:HOUSEHOLD_MOST]:
         try:
             got = part(db, p, day, zone)
+            news = whats_new.count(db, s["id"], p["id"], day)   # (#1670, whats-new 4) what's new to this person there: counts only
+            got["news"] = news if news["imports"] else None
         except Exception:   # weakened: one profile that can't be read is said as such, the rest still answer
             log.exception("household: profile %s couldn't be read", p["id"])
             out.append({"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")), "error": True})

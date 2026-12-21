@@ -2,7 +2,8 @@
    its rows Today's own (doserow.js); logs what the person says happened through each profile's own routes, never says a
    dose should be taken; reads no profile's records; plain script, one global scope. This part: a profile's part of the
    answer made into the inputs doseList draws. Household 4: the Choose profiles dialog (which profiles it lists, written
-   to the person's own household.left) and the line saying which are left off. */
+   to the person's own household.left) and the line saying which are left off. What's new's line (whats-new 4, #1670): the
+   answer's news, with a link to the profile's Overview. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
 const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0};
@@ -54,6 +55,20 @@ function hhSender(pid, {done}) {
 /* ---------------------------------------------------------------- a profile's section */
 const hhLink = (p, hash = "") => `./?profile=${p.id}${hash}`;
 
+/* (#1670, whats-new 4) What's new's line: the imports someone else brought since this person last said Done to What's new
+   on the profile, and how many of their results are flagged (GET api/household's news: whats_new.count, counts only;
+   the flags' words ranges.js flaggedCount's, #819, with a ◆'s too, as which they are isn't sent), with a link to the
+   Overview's card. null when nothing is new */
+function hhNews(p) {
+  const n = p.news;
+  if (!n || !n.imports) return null;
+  const imports = `${n.imports.toLocaleString("en-US")} ${n.imports === 1 ? "import" : "imports"}`;
+  const flagged = n.results_flagged ? `, with ${flaggedCount([], n.results_flagged)}` : "";
+  return el("div", {class: "hh-news", id: "hh-news-" + p.id},
+    el("p", {text: `What's new since you last looked: ${imports}${flagged}.`}),
+    el("a", {class: "btn small", href: hhLink(p, "#overview"), text: "See What's new", "aria-label": `See What's new for ${p.name}`}));
+}
+
 /* one profile's section: its heading (a button opening and closing it), then, in order, a link to its own page, why
    it's read-only for a viewer, today's scheduled doses and As needed ones as Today's rows, the next appointments and the
    follow-ups with a date. write: false draws the doses read-only (the browser's day isn't the answer's); open: false
@@ -76,8 +91,9 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
     open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
     sheet: (m, preset) => hhSheet(p, m, preset), saved: () => hhLoad(), newDay: () => { toast(HH_NEW_DAY); hhLoad(); }});
+  const news = hhNews(p);
   const empty = !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
-  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), L.msg); return sec; }
+  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...(news ? [news] : []), L.msg); return sec; }
   body.append(el("h3", {text: "Today's medication doses"}));
   const rows = [...hhDoses(p).map(x => L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})),
                 ...hhAsNeeded(p).map(x => L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d))))];
@@ -94,7 +110,7 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
       edits ? el("button", {class: "btn small needs-server", type: "button", text: "Mark done", "aria-label": `Mark done: ${f.text}, for ${p.name}`,
         onclick: () => hhMark(p, f, L.msg)}) : null)))
     : el("p", {class: "hint", text: "None with a date in the next 14 days."}));
-  body.append(L.msg);
+  body.append(...(news ? [news] : []), L.msg);
   return sec;
 }
 

@@ -16356,6 +16356,108 @@ def household_start_check(check, browser, base, cookies):
     return errs
 
 
+def household_news_check(check, browser, base, cookies):
+    """(#1670, whats-new 4) Household's What's new line. As the owner whose cookies are given (A): a profile of A's own, a
+    viewer (B) given access by Sharing, then three results typed in by A (a Low and a High against their report's
+    range, one inside). A's Household has no line for it (their own import). B's says 1 import and 2 flagged, as
+    GET api/household and B's GET …/news say, with no word of meaning; the keyboard reaches See What's new; axe light
+    and dark; at 390 px nothing scrolls sideways and the link is 44 px tall; the link opens the Overview's card, and
+    after Done there the line is gone. Everything it made goes in finally. Returns script errors."""
+    import json as json2
+    from server import db as dbm2, security as sec2
+    NAME, V, VPW = "Household news 1670 (fictional)", "hhnews1670v", "household news viewer passphrase 1670"
+    errs, made = [], {"pid": None, "uid": None}
+    sdb = dbm2.connect()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    d1 = (check_today() - dt1751.timedelta(days=1)).isoformat()
+    send = """([path, body, method]) => fetch(path, {method: method || 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    LINE = """id => { const n = document.getElementById('hh-news-' + id), a = n?.querySelector('a');
+      return n ? [n.querySelector('p').textContent, a.textContent, a.getAttribute('href'), a.getAttribute('aria-label')] : null; }"""
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        st, j = js(send, ["api/profiles", {"name": NAME}, None])
+        made["pid"] = pid = j["id"]
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec2.hash_password(VPW))).lastrowid
+        sdb.commit()
+        shared = js(send, [f"api/profiles/{pid}/members", {"username": V, "role": "viewer"}, "PUT"])[0]   # (whats_new.start: B at no import)
+        st2, _ = js(send, [f"api/profiles/{pid}/manual", {"save": True, "rows": [
+            {"date": d1, "time": "08:00", "test": "Hemoglobin", "value": "10.9", "unit": "g/dL", "range": "12.0-15.5"},
+            {"date": d1, "time": "08:00", "test": "Platelets", "value": "455", "unit": "K/uL", "range": "150-450"},
+            {"date": d1, "time": "08:00", "test": "Sodium", "value": "140", "unit": "mmol/L", "range": "135-145"}]}, None])
+        check("Household's What's new (#1670, whats-new 4): its fixture, a profile of A's, a viewer given access, three results typed in by A",
+              [st, shared, st2] == [200, 200, 200], [st, shared, st2])
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector(f"#hh-{pid}", timeout=20000)
+        check("…A typed them in: no What's new line in A's section", js(LINE, pid) is None, js(LINE, pid))
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.goto(base + "/household.html")
+        vp.wait_for_selector(f"#hh-news-{pid}", timeout=20000)
+        line = vp.evaluate(LINE, pid)
+        api = vp.evaluate(f"fetch('api/household').then(r => r.json()).then(j => j.profiles.find(p => p.id === {pid}).news)")
+        news = vp.evaluate(f"fetch('api/profiles/{pid}/news').then(r => r.json()).then(j => [j.imports.length, j.flagged.length])")
+        check("…B's section: 1 import and 2 flagged, as the answer and What's new say, See What's new opening the profile's Overview",
+              line == ["What's new since you last looked: 1 import, with 2 results outside their reference range or flagged on their report.",
+                       "See What's new", f"./?profile={pid}#overview", f"See What's new for {NAME}"]
+              and api == {"imports": 1, "results_flagged": 2} and news == [1, 2], [line, api, news])
+        said = (line[0] if line else "").lower()
+        check("…no word of meaning in it", not [w for w in ("abnormal", "normal", "concerning", "improv", "worse", "good", "bad") if w in said], said)
+        vp.focus(f"#hh-{pid} .hh-toggle")
+        reached = False
+        for _ in range(40):
+            vp.keyboard.press("Tab")
+            if vp.evaluate(f"document.activeElement === document.querySelector('#hh-news-{pid} a')"):
+                reached = True
+                break
+        check("…the keyboard reaches See What's new", reached)
+        serious, _ = axe_check(vp, "Household's What's new line, light")
+        check("…axe, light: no serious finding", not serious, serious)
+        vp.evaluate("document.documentElement.dataset.theme = 'dark'")
+        serious, _ = axe_check(vp, "Household's What's new line, dark")
+        check("…axe, dark: no serious finding", not serious, serious)
+        vp.evaluate("delete document.documentElement.dataset.theme")
+        vp.set_viewport_size({"width": 390, "height": 844})
+        fit = vp.evaluate(f"[document.documentElement.scrollWidth - innerWidth, document.querySelector('#hh-news-{pid} a').getBoundingClientRect().height]")
+        check("…at 390 px nothing scrolls sideways and See What's new is 44 px tall", fit[0] <= 0 and fit[1] >= 44, fit)
+        vp.set_viewport_size({"width": 1400, "height": 900})
+        vp.click(f"#hh-news-{pid} a")
+        vp.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
+        vp.wait_for_selector("#ovNews", timeout=10000)
+        check("…See What's new opens the profile's Overview, What's new's card on it", vp.url.endswith(f"?profile={pid}#overview"), vp.url)
+        vp.click("#newsDone")
+        vp.wait_for_selector("#ovNews", state="detached", timeout=10000)
+        vp.goto(base + "/household.html")
+        vp.wait_for_selector(f"#hh-{pid}", timeout=20000)
+        after = vp.evaluate(f"fetch('api/household').then(r => r.json()).then(j => j.profiles.find(p => p.id === {pid}).news)")
+        check("…Done there, and Household has no line for it", vp.evaluate(LINE, pid) is None and after is None, [vp.evaluate(LINE, pid), after])
+    finally:
+        try:
+            if made["pid"]:
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json2.dumps(NAME)}}})}}).then(r => r.status)")
+        except Exception:   # weakened: clean-up only; the checks above have said what failed
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def key_documents_check(check, browser, base, cookies):
     """(#1135) Key documents, as the owner whose cookies are given, on profile 1: a document's drawer marks it as an
     advance directive with where it's kept (its ⋯ menu's Mark as a key document…), said in the drawer; the Overview's
@@ -53330,6 +53432,8 @@ def main():
             check("…and no script fails there (household 4's Choose profiles, #1669)", not errs1669c, errs1669c)
             errs1669t = household_start_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 4's start, #1669)", not errs1669t, errs1669t)
+            errs1670h = household_news_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (whats-new 4's Household line, #1670)", not errs1670h, errs1670h)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
