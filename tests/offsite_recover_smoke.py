@@ -65,6 +65,19 @@ def _client(base):
     return req
 
 
+def _wait_backup(req, rid, timeout=180):
+    end = time.time() + timeout
+    while time.time() < end:
+        _, view = req("/api/backups")
+        for r in view.get("runs", []):
+            if r["id"] == rid and r["state"] in ("done", "failed"):
+                if r["state"] != "done":
+                    raise SystemExit(f"fresh backup failed: {r}")
+                return r["file"]
+        time.sleep(2)
+    raise SystemExit(f"backup run {rid} timed out")
+
+
 def _wait_run(req, rid, timeout=180):
     end = time.time() + timeout
     while time.time() < end:
@@ -116,17 +129,24 @@ def _send(args):
         "escrow": True, "deletes": "sanguity", "lock_days": 0,
     }
     _, cfg = req("/api/offsite", cfg_body, "PUT")
-    rid = cfg.get("id")
-    if rid is None:
-        _, sent = req("/api/offsite/send", {}, "POST")
-        rid = sent["id"]
-    run, view = _wait_run(req, rid)
+    # PUT /api/offsite auto-queues uploading any earlier backup (which predates off-site settings).
+    if cfg.get("id") is not None:
+        first_run, _ = _wait_run(req, cfg["id"])
+        if first_run["state"] != "done":
+            raise SystemExit(f"initial off-site upload failed: {first_run}")
+    # Take a fresh backup so the recovered copy includes the configured off-site bucket.
+    _, bk = req("/api/backups", {}, "POST")
+    fresh_name = _wait_backup(req, bk["id"])
+    _, sent = req("/api/offsite/send", {}, "POST")
+    run, view = _wait_run(req, sent["id"])
     if run["state"] != "done":
         raise SystemExit(f"off-site upload failed: {run}")
     copies = view.get("copies") or []
     if not copies:
         raise SystemExit("no off-site copy listed after upload")
-    name = copies[0]["name"]
+    name = max(c["name"] for c in copies)
+    if fresh_name and name != fresh_name:
+        raise SystemExit(f"newest off-site copy {name} != fresh backup {fresh_name}")
     _, chk = req("/api/offsite/check", {"name": name}, "POST")
     crun, _ = _wait_run(req, chk["id"])
     if crun["state"] != "done" or not crun.get("ok"):
