@@ -2382,6 +2382,31 @@ class ReceiverAnotherSender(unittest.TestCase):   # (after App, whose start make
         self.assertEqual([(s["from"], s["to"], s["flow"]) for s in spans],
                          [("2026-03-04", "2026-03-05", [["2026-03-04", "medium"], ["2026-03-05", "heavy"]]), ("2026-04-02", "2026-04-07", [])])
 
+    def test_an_iphones_records_without_a_uuid_become_its_own_too(self):
+        """Each kind, kept by its time; the Android app's at the same times from a source of another name stay."""
+        def bare(source, src, seq, **extra):
+            p = sent(source, seq=seq, **extra)
+            for key in cycle.HC:
+                for r in p.get(key) or []:
+                    r.pop("uuid", None)
+                    r["source"] = src
+            return p
+        store = rx.Store("16")
+        self.upload(bare(rx.IOS, "A Fictional Phone", 1), store)
+        theirs = store.db.execute("SELECT kind, id, src, day, end_day, v, v2 FROM cycle ORDER BY kind, id").fetchall()
+        self.assertEqual({k for k, *_ in theirs}, set(cycle.HC.values()))
+        self.assertTrue(all("@" in r[1] for r in theirs), theirs)
+        store, _ = self.from_before(store)
+        self.assertEqual(self.keys_of(store), {rx.IOS})
+        self.assertEqual(store.db.execute("SELECT kind, id, src, day, end_day, v, v2 FROM cycle ORDER BY kind, id").fetchall(), theirs)
+        store = rx.Store("15")
+        self.upload(bare(rx.IOS, "A Fictional Phone", 1), store)
+        self.upload(bare("health_connect", "B Fictional App", 2), store)   # (kept by kind and time alone then: the later one's)
+        store.db.execute(f"DELETE FROM cycle WHERE app='{rx.IOS}'")
+        android = store.db.execute("SELECT * FROM cycle ORDER BY kind, id").fetchall()
+        store, _ = self.from_before(store)
+        self.assertEqual(store.db.execute("SELECT * FROM cycle ORDER BY kind, id").fetchall(), android)
+
     def test_one_sent_again_replaces_it_when_its_first_upload_is_gone(self):
         store = rx.Store("18")
         self.upload(flow_on(rx.IOS, "2026-03-05", 1, "App", uuid="u1"), store)

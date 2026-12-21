@@ -1351,7 +1351,8 @@ says so, `cgm` or `meter` ([`server/glucose.py`](../server/glucose.py) has the r
 Life Dashboard Protocol sender it came from, as `samples.app` does (#1943): `hc` the Android app's, `healthkit_ios` an
 iPhone's, another sender's own source (cleaned, never `hc` or `hae`). A database from before has an iPhone's as `hc`;
 at its next start the receiver makes those the iPhone's, once, by the uploads in `raw/` that sent them (matched by
-source and uuid; no row is added). One whose upload isn't there any more stays `hc` until the iPhone sends it again.
+source and uuid, or by source and time for one sent without a uuid; no row is added). One whose upload isn't there any
+more stays `hc` until the iPhone sends it again with its uuid.
 
 A continuous glucose monitor sends 288 readings a day (one every five minutes); the receiver keeps them all, rather
 than only each day's summary, because:

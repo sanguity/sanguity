@@ -148,19 +148,21 @@ def _put(c, app, src, rid, t, v, kind):
 
 def _replaced(c, r):
     """(#1966) An iPhone's reading is kept as its own: its copy from before, kept as "hc", goes. By source and uuid,
-    HealthKit's own, so never one of the Android app's; one sent without a uuid could be that, and stays. Never done for
-    another sender's: it may pass on an Android phone's Health Connect records, uuids and all."""
+    HealthKit's own, so never one of the Android app's. One sent without a uuid could be that, so its copy stays here:
+    from_before alone, once at the upgrade, goes by time. Never done for another sender's: it may pass on an Android
+    phone's Health Connect records, uuids and all."""
     if r.get("uuid"):
         c.execute("DELETE FROM glucose WHERE app='hc' AND src=? AND id=?", (str(r.get("source") or ""), str(r["uuid"])))
 
 
 def from_before(c, p):
     """(#1966) An iPhone's upload's readings that a version from before kept as "hc" are made the iPhone's; one it has
-    as its own too is the newer, and stays. No reading is added."""
+    as its own too is the newer, and stays. No reading is added. One sent without a uuid goes by its source and time,
+    the id from_health_connect keeps it under."""
     for r in p.get("blood_glucose") or []:
-        if isinstance(r, dict) and r.get("uuid"):
+        if isinstance(r, dict) and (r.get("uuid") or r.get("time")):
             c.execute(f"UPDATE OR IGNORE glucose SET app='{IPHONE}' WHERE app='hc' AND src=? AND id=?",
-                      (str(r.get("source") or ""), str(r["uuid"])))
+                      (str(r.get("source") or ""), str(r.get("uuid") or f"glucose@{r['time']}")))
             _replaced(c, r)
 
 

@@ -250,12 +250,16 @@ def _replaced(c, kind, r):
 
 def from_before(c, p):
     """(#1966) An iPhone's upload's records that a version from before kept as "hc" are made the iPhone's; one it has as
-    its own too is the newer, and stays. No record is added."""
+    its own too is the newer, and stays. No record is added. One sent without a uuid goes by its source, kind and time,
+    the id from_health_connect keeps it under."""
     for key, kind in HC.items():
         for r in p.get(key) or []:
-            if isinstance(r, dict) and r.get("uuid"):
+            if not isinstance(r, dict):
+                continue
+            at = r.get("start_time" if kind == "period" else "time")
+            if r.get("uuid") or at:
                 c.execute(f"UPDATE OR IGNORE cycle SET app='{IPHONE}' WHERE app='hc' AND kind=? AND id=? AND src=?",
-                          (kind, str(r["uuid"]), str(r.get("source") or "")))
+                          (kind, str(r.get("uuid") or f"{kind}@{at}"), str(r.get("source") or "")))
                 _replaced(c, kind, r)
 
 
