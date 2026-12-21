@@ -646,6 +646,55 @@ class Keys(unittest.TestCase):
             self.assertEqual(len(ks), len(set(ks)), d)
             self.assertFalse(any("|" in k for k in ks if k.startswith("loinc:")), d)
 
+    def test_case_only_names_under_one_code_and_unit_fold(self):
+        """(#1962) An unlisted lab name in two letter cases under one code and unit collided after key disambiguation
+        and refused the whole file. It folds into one series; different units, codes or names stay separate."""
+        from server import importers
+        from server.importers import common
+        self.assertIsNone(common.canonical_lab(name="Quixotin"))
+        self.assertIsNone(common.canonical_lab(name="Zebrin"))
+
+        def obs(i, name, system, code, value, unit, day):
+            o = {"resourceType": "Observation", "id": f"c{i}", "status": "final",
+                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                 "code": {"text": name, "coding": [{"system": system, "code": code}]},
+                 "effectiveDateTime": f"2026-03-0{day}T08:00:00Z"}
+            o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
+            return {"resource": o}
+
+        loinc = fhir.LOINC
+        entries = [
+            obs(1, "Quixotin", loinc, "99999-9", 12.0, "ng/mL", 1),
+            obs(2, "QUIXOTIN", loinc, "99999-9", 15.0, "ng/mL", 2),
+            obs(3, "QUIXOTIN", loinc, "99999-9", "Trace", None, 3),
+            obs(4, "QUIXOTIN", loinc, "99999-9", 0.02, "ug/L", 4),
+            obs(5, "Othertin", loinc, "88888-8", 3.0, "mg/dL", 1),
+            obs(6, "OTHERTIN", loinc, "77777-7", 4.0, "mg/dL", 2),
+            obs(7, "Novelin", loinc, "66666-6", 5.0, "U/L", 1),
+            obs(8, "Altname", loinc, "66666-6", 6.0, "U/L", 2),
+            obs(9, "Zebrin", "http://example.org/lab", "Z-1", 7.0, "mg/L", 1),
+            obs(10, "ZEBRIN", "http://example.org/lab", "Z-1", 8.0, "mg/L", 2),
+        ]
+        p = os.path.join(self.tmp, "case.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        out = fhir.parse({"case.json": p})
+        self.assertEqual(importers.check(out), [])
+        by_key = {s["key"]: s for s in out["data"]["labs"]}
+        self.assertEqual(sorted(by_key), [
+            "fhir:http://example.org/lab|Z-1",
+            "loinc:66666-6|U/L|altname",
+            "loinc:66666-6|U/L|novelin",
+            "loinc:77777-7",
+            "loinc:88888-8",
+            "loinc:99999-9|ng/mL",
+            "loinc:99999-9|ug/L",
+        ])
+        self.assertEqual([pt[1] for pt in by_key["loinc:99999-9|ng/mL"]["pts"]], [12.0, 15.0])
+        self.assertEqual([t[1] for t in by_key["loinc:99999-9|ng/mL"]["txt"]], ["Trace"])
+        self.assertEqual([pt[1] for pt in by_key["loinc:99999-9|ug/L"]["pts"]], [0.02])
+        self.assertEqual([pt[1] for pt in by_key["fhir:http://example.org/lab|Z-1"]["pts"]], [7.0, 8.0])
+
     def test_resource_without_id(self):
         obs = {"resourceType": "Observation", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
                "code": {"coding": [{"system": "http://loinc.org", "code": "2345-7"}]},
