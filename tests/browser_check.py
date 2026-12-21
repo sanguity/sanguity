@@ -8594,6 +8594,167 @@ def page_sheets_check(browser, base, cookies, check, pages=None):
     check(f"…axe finds nothing serious on them, each in its first state{scope} (#1321)", not axe, axe)
     return errs
 
+def early_requests_check(browser, base, cookies, check):
+    """(#1321, cold-load 3b) early.js asks the records page's first questions as it's read, hands each answer once to
+    util.js api()'s plain GET, and leaves nothing unused at the ready mark (sgEarlyEnd.left): nothing asked that the
+    boot wouldn't ask, for the profile it opens, under its conditions (must_change_pw, needs_two_factor,
+    household_start, missing profile, viewer, signed out). Returns script errors."""
+    from collections import Counter
+    errs = []
+    EARLY = {"settings/user", "me", "profiles/{pid}/data", "profiles/{pid}/settings", "profiles/{pid}/watch",
+             "profiles/{pid}/latest/seen", "profiles/{pid}/cycle", "explanations", "lab-test-pages"}
+
+    def norm(url):
+        p = url.split("/api/", 1)[1].split("?", 1)[0]
+        return re.sub(r"^profiles/\d+/", "profiles/{pid}/", p)
+
+    def is_records(url):
+        path = urllib.parse.urlparse(url).path
+        return path in ("/", "/index.html")
+
+    def run_load(path, cookie_list=(), setup=None, hold_app=False, wait_for="ready", init_js=None, non_plain=False):
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, service_workers="block", bypass_csp=True)
+        if cookie_list:
+            ctx.add_cookies(cookie_list)
+        if init_js:
+            ctx.add_init_script(init_js)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(f"{path}: {e}"))
+        seen, held_app, non_plain_seen = [], [], []
+        if setup:
+            setup(pg)
+        if hold_app:
+            def _hold(r):
+                held_app.append(r)
+            pg.route("**/js/app.js", _hold)
+
+        def on_req(r):
+            if "/api/" in r.url and is_records(r.frame.url):
+                if r.headers.get("x-sg-nonplain") == "1":
+                    non_plain_seen.append(norm(r.url))
+                else:
+                    seen.append((r.method, norm(r.url)))
+        pg.on("request", on_req)
+        try:
+            pg.goto(base + path, wait_until="commit" if hold_app else "load", timeout=20000)
+            if hold_app:
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    paths = {p for _, p in seen}
+                    if {"settings/user", "me", "profiles/{pid}/data"} <= paths:
+                        break
+                    pg.wait_for_timeout(20)
+                if non_plain:
+                    pg.evaluate("fetch('api/me', {cache: 'no-store', credentials: 'same-origin', headers: {'X-Sg-Nonplain': '1'}}).then(r => r.text()).catch(() => {})")
+                for r in held_app:
+                    r.continue_()
+            if wait_for == "ready":
+                pg.wait_for_function("() => !!performance.getEntriesByName('sanguity:ready')[0]", timeout=20000)
+                # give any immediate post-ready microtasks a tick without counting post-ready API calls
+                left = pg.evaluate("() => (typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing')")
+                timing = pg.evaluate(r"""() => {
+                    const res = performance.getEntriesByType('resource');
+                    const app = res.find(r => /\/js\/app\.js(\?|$)/.test(r.name));
+                    const start = sub => { const e = res.find(r => r.name.includes(sub)); return e ? e.startTime : null; };
+                    return {appEnd: app ? app.responseEnd : null,
+                            settings: start('/api/settings/user'), me: start('/api/me'),
+                            data: start('/data')};
+                }""")
+            elif wait_for == "missing":
+                pg.wait_for_selector("#profileMissing", timeout=15000)
+                left, timing = pg.evaluate("() => typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing'"), None
+            else:
+                pg.wait_for_url(wait_for, timeout=15000)
+                left, timing = None, None
+            return {"seen": seen, "left": left, "timing": timing, "url": pg.url, "non_plain": non_plain_seen}
+        finally:
+            ctx.close()
+
+    def run_profile_ids(path, init_js=None):
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, service_workers="block", bypass_csp=True)
+        ctx.add_cookies(cookies)
+        if init_js:
+            ctx.add_init_script(init_js)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(f"ids {path}: {e}"))
+        pids = []
+        pg.on("request", lambda r: (pids.append(m.group(1)) if (m := re.search(r"/api/profiles/(\d+)/", r.url)) else None) if is_records(r.frame.url) else None)
+        try:
+            pg.goto(base + path, wait_until="load", timeout=20000)
+            pg.wait_for_function("() => !!performance.getEntriesByName('sanguity:ready')[0]", timeout=20000)
+            return sorted(set(pids)), pg.evaluate("() => typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing'")
+        finally:
+            ctx.close()
+
+    def me_with(fn):
+        def setup(pg):
+            j = pg.context.request.get(base + "/api/me").json()
+            fn(j)
+            pg.route("**/api/me", lambda route: route.fulfill(content_type="application/json", body=json.dumps(j)))
+        return setup
+
+    # Baseline: early.js aborted
+    boot = run_load("/?profile=1#overview", cookies, setup=lambda pg: pg.route("**/js/early.js", lambda r: r.abort()))
+    boot_early_counts = Counter(p for m, p in boot["seen"] if m == "GET" and p in EARLY)
+
+    # 1. Normal load (with app.js held until me, settings/user and data start, and a non-plain fetch to prove plain() filters it)
+    ov = run_load("/?profile=1#overview", cookies, hold_app=True, non_plain=True)
+    ov_counts = Counter(p for m, p in ov["seen"] if m == "GET" and p in EARLY)
+    t = ov["timing"]
+    before_app = bool(t and t["appEnd"] and all(t[k] is not None and t[k] < t["appEnd"] for k in ("settings", "me", "data")))
+    check("early.js (#1321, cold-load 3b): Overview asks the boot's early paths the same number of times, starts me, "
+          "settings/user and data before app.js finishes, leaves nothing unused at ready, and keeps non-plain fetches apart",
+          ov_counts == boot_early_counts and before_app and ov["left"] == [] and ov["non_plain"] == ["me"],
+          {"boot": dict(boot_early_counts), "early": dict(ov_counts), "timing": t, "left": ov["left"], "non_plain": ov["non_plain"]})
+
+    # 2. Deep link (#labs-chart)
+    deep_boot = run_load("/?profile=1#labs-chart", cookies, setup=lambda pg: pg.route("**/js/early.js", lambda r: r.abort()))
+    deep_boot_counts = Counter(p for m, p in deep_boot["seen"] if m == "GET" and p in EARLY)
+    deep = run_load("/?profile=1#labs-chart", cookies, hold_app=True)
+    deep_counts = Counter(p for m, p in deep["seen"] if m == "GET" and p in EARLY)
+    dt = deep["timing"]
+    deep_before = bool(dt and dt["appEnd"] and all(dt[k] is not None and dt[k] < dt["appEnd"] for k in ("settings", "me", "data")))
+    check("…and on a deep link (#labs-chart), the same early requests, before app.js finishes, nothing left unused",
+          deep_counts == deep_boot_counts and deep_before and deep["left"] == [],
+          {"boot": dict(deep_boot_counts), "early": dict(deep_counts), "timing": dt, "left": deep["left"]})
+
+    # 3. Profile choice: localStorage last, and missing profile
+    last_pids, last_left = run_profile_ids("/", init_js="try { localStorage.setItem('ht-profile', '2'); } catch (e) {}")
+    check("…without ?profile=, uses this browser's last profile (ht-profile=2) alone",
+          last_pids == ["2"] and last_left == [], {"pids": last_pids, "left": last_left})
+    miss = run_load("/?profile=999999", cookies, wait_for="missing")
+    miss_prof = [p for _, p in miss["seen"] if p.startswith("profiles/")]
+    check("…for a profile that isn't theirs (?profile=999999), asks no profiles/ path",
+          miss_prof == [], {"profiles": miss_prof, "seen": miss["seen"]})
+
+    # 4. Boot redirects where no profile should be asked
+    for label, path, patch, dest in (
+        ("must_change_pw", "/?profile=1#overview", lambda j: j["user"].update(must_change_pw=True), re.compile(r"/settings\.html#password$")),
+        ("needs_two_factor", "/?profile=1#overview", lambda j: j["user"].update(needs_two_factor=True), re.compile(r"/settings\.html#twofa$")),
+        ("household_start", "/", lambda j: j.update(household_start=True), re.compile(r"/household\.html$")),
+    ):
+        res = run_load(path, cookies, setup=me_with(patch), wait_for=dest)
+        bad_prof = [p for _, p in res["seen"] if p.startswith("profiles/")]
+        check(f"…when {label}, leaves for {dest.pattern} without asking any profiles/ path",
+              bad_prof == [], {"profiles": bad_prof, "url": res["url"]})
+
+    # 5. Viewer: no cycle request
+    def as_viewer(j):
+        for x in j.get("profiles", []):
+            x["role"] = "viewer"
+    vw = run_load("/?profile=1#overview", cookies, setup=me_with(as_viewer))
+    vw_paths = {p for _, p in vw["seen"]}
+    check("…for a viewer, never asks profiles/{pid}/cycle and leaves nothing unused",
+          "profiles/{pid}/cycle" not in vw_paths and vw["left"] == [], {"paths": sorted(vw_paths), "left": vw["left"]})
+
+    # 6. Signed out
+    out = run_load("/", (), wait_for=re.compile(r"/login\.html$"))
+    out_paths = {p for _, p in out["seen"]}
+    check("…signed out, leaves for login.html asking only settings/user, me (and setup)",
+          {"settings/user", "me"} <= out_paths <= {"settings/user", "me", "setup"}, {"paths": sorted(out_paths), "url": out["url"]})
+    return errs
+
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -26013,6 +26174,8 @@ def main():
             check("…and no script fails in lazy_tabs_check (#1321)", not errs1321, errs1321)
             errs1321w = lazy_ways_in_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1321) deep links, the palette, the drawer guard, the Overview's tiles
             check("…and no script fails in lazy_ways_in_check (#1321)", not errs1321w, errs1321w)
+            errs1321e = early_requests_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1321, cold-load 3b) the boot's first answers asked as the page is read
+            check("…and no script fails in early_requests_check (#1321)", not errs1321e, errs1321e)
             errs1668d = prep_drawer_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 4)
             check("…and no script fails in prep_drawer_check (#1668)", not errs1668d, errs1668d)
             errs1668p = prep_pull_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 6)
