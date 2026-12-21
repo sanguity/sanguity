@@ -35,6 +35,8 @@ class Slim(unittest.TestCase):
             'const r = /\\/\\/x/g, q = s.replace(/[/*]/g, "");\n',
             "const w = `${/^a\\//.test(z) ? 1 : 2}`;\n",
             "const d = a / b / c;\n",
+            "const d2 = (a + b) / c;\n",
+            "const d3 = (a + b) /\n  c;\n",
             'const e = "one \\\n two";\n',
         )
         for src in unchanged:
@@ -49,6 +51,11 @@ class Slim(unittest.TestCase):
             ("x = `open", "line 1"),
             ("x = `${open", "line 1"),
             ("x = (/open\n);", "line 1"),
+            ("if (x) /[/*]/.test(y); /* end */", "line 1"),
+            ("if (x)/[/*]/.test(y); /* end */", "line 1"),
+            ("a();\nif (x) /foo/.test(y);", "line 2"),
+            ("const n = (a + b)/2;", "line 1"),
+            ("if (x) /* c */ /a/.test(y);", "line 1"),
         )
         for src, line in bad_js:
             with self.subTest(src=src):
