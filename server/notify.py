@@ -649,7 +649,10 @@ def run_queued(db, now=None):
         name = (db.execute("SELECT name FROM profiles WHERE id=?", (r["profile_id"],)).fetchone() or {"name": ""})["name"]
         kind, med = r["kind"], None
         if kind == "refills" and wants(db, r["user_id"], r["profile_id"], "refills_named"):
-            kind, med = "refills_named", _refill_med(db, r)
+            try:
+                kind, med = "refills_named", _refill_med(db, r)
+            except Exception as e:   # weakened: its type alone; it goes with the generic words, and the rows after it go too (#1670)
+                log.error("a running-low notification's medication: %s", type(e).__name__)
         try:
             send(db, kind, r["user_id"], name, p, med=med)
         except SendError as e:

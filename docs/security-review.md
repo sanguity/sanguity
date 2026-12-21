@@ -1142,7 +1142,8 @@ plain on purpose (`AtRest`).
   once per medication with Remind me on and end day, from 09:00 on the first of its days before the end
   (`notify.due_refills`, `server/notify.py:575`; `supply.remind_due`, `server/supply.py:490`); the medication named only
   for a person who ticked Say which medication; counted at most hourly a profile unless its records, day or people
-  changed; a profile whose count fails stops nothing and is logged by the error's type alone.
+  changed; a profile whose count fails, or whose medication's name can't be looked up (the generic words go then),
+  stops nothing and is logged by the error's type alone.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
   `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
   `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,
@@ -2186,7 +2187,9 @@ plain on purpose (`AtRest`).
   makes the `results` notification for each person who turned New records on and can still see the profile
   (`wanting`), less whoever brought the import by What's new's own rule (`whats_new.brought`, pinned to
   `new_imports`), and none for the setup build's rebuild or an import of nothing; one per person and profile every
-  10 minutes (`RESULTS_QUIET`). Its words are still `message()`'s alone, "Sanguity: new records for Ben", and its
+  10 minutes (`RESULTS_QUIET`). An import of menstrual cycle records alone is news to owners and editors only
+  (`watch_store.shows`): a viewer's notification, card and count never tell of it
+  (`test_cycle_records_alone_are_no_news_to_a_viewer`). Its words are still `message()`'s alone, "Sanguity: new records for Ben", and its
   request today's: each way in is checked, body and headers.
 - **Household** (whats-new 4): `GET /api/household` carries, per profile the caller is a member of (read in the
   request), `whats_new.count` of the caller's own marker: two numbers, or null when nothing is new; it reads no

@@ -1451,6 +1451,22 @@ class Refills(unittest.TestCase):
                 self.assertEqual(notify.run_queued(db, now=dbm.now()), 0)
             self.assertEqual(self.refill(), [("sent", 1)], why)
 
+    def test_a_name_that_cant_be_looked_up_says_the_generic_words(self):   # (#1670) and holds back no one else's
+        self.set_server()
+        self.remind(fictorin={})
+        for n in ("noor", "ravi"):
+            self.opt_in(n, "refills")
+        self.opt_in("noor", "refills_named")   # noor's row first
+        db = self.db()
+        notify.due_refills(db, now=self.at("09:01"))
+        db.execute("UPDATE notify_sent SET next_at=0")
+        # weakened: stands in for a profile whose records can't be read; the sends around it are what's tested
+        with mock.patch.object(med_reminders, "current", side_effect=RuntimeError("Fictorin")), self.assertLogs("sanguity.notify", "ERROR") as logs:
+            self.assertEqual(notify.run_queued(db), 2)
+        words = ["Sanguity: a supply is running low for Ines (fictional)"]
+        self.assertEqual((self.posts_to("noor"), self.posts_to("ravi")), (words, words))
+        self.assertEqual(logs.output, ["ERROR:sanguity.notify:a running-low notification's medication: RuntimeError"])
+
     def test_its_day_and_nine_in_the_profiles_zone(self):
         self.set_server()
         db = self.db()

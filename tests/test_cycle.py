@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, cycle, cycle_tracking, db as dbm, export, main, profiles as prof, records, settings, share_links  # noqa: E402
+from server import accounts, crypto, cycle, cycle_tracking, db as dbm, export, main, profiles as prof, records, settings, share_links, whats_new  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -639,6 +639,8 @@ class App(unittest.TestCase):
         try:
             pid = prof.create_profile(db, "Jo (fictional)", owner_id=self.uid["robin"])
             db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uid["lee"], pid))
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["kim"], pid))
+            whats_new.start(db, self.uid["lee"], pid); whats_new.start(db, self.uid["kim"], pid)
         finally:
             db.close()
         flow = ('<Record type="HKCategoryTypeIdentifierMenstrualFlow" sourceName="Test Phone" startDate="{0} 00:00:00 -0500" '
@@ -654,6 +656,8 @@ class App(unittest.TestCase):
         entry = self.c["lee"].get(f"/api/profiles/{pid}/imports").json()["imports"][0]
         self.assertEqual((entry["id"], entry["can_undo"]), (done["import_id"], True))
         self.assertNotIn("cycle", json.dumps(entry["counts"]))
+        news = lambda who: [i["id"] for i in self.c[who].get(f"/api/profiles/{pid}/news").json()["imports"]]   # noqa: E731
+        self.assertEqual((news("lee"), news("kim")), ([done["import_id"]], []), "(#1670) What's new never tells a viewer of it")
         # waiting when tracking is turned off, or everything is deleted: nothing is left in it, so it's cancelled as
         # Cancel would (#539), its upload removed, and nothing is left waiting
         from server import uploads
