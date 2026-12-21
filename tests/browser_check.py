@@ -20643,6 +20643,37 @@ def doc_rules_1402_check(check, browser, base, cookies):
               "serious, light and dark, at 1400 and 412 px; it fits 412 and 320 px (documents 4, #1402)",
               day == ["Oct 26, 2026", "Nov 2, 2026"] and seen == sorted(both) and viewer_offer == sorted([[d, t, []] for d, t, _ in both]) and not found,
               [day, seen, viewer_offer, found])
+        # (#1973) measure the Inbox suggestion row layout with its checkbox beside the title at 1440, 412 and 320 px
+        align1973 = []
+        for w in (1440, 412, 320):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            rows = js("""[...document.querySelectorAll('#docList li')].filter(li => li.querySelector('.doc-suggest')).map(li => {
+                const pick = li.querySelector('.doc-pick')?.getBoundingClientRect();
+                const row = li.querySelector('.doc-row')?.getBoundingClientRect();
+                const title = li.querySelector('.doc-t')?.getBoundingClientRect();
+                const file = li.querySelector('.doc-file')?.getBoundingClientRect();
+                const sug = li.querySelector('.doc-suggest')?.getBoundingClientRect();
+                const span = li.querySelector('.doc-suggest > span')?.getBoundingClientRect();
+                const ok = !!(pick && row && title && file && sug && span)
+                    && pick.right <= row.left + 1
+                    && pick.top < title.bottom && pick.bottom > title.top
+                    && file.left >= row.right - 1 && file.top < row.bottom && file.bottom > row.top
+                    && sug.top >= row.bottom - 1
+                    && Math.abs(span.left - title.left) <= 4;
+                return {doc: li.querySelector('.doc-row')?.dataset.doc || '', ok,
+                    pick: pick && [pick.left, pick.right, pick.top, pick.bottom],
+                    row: row && [row.left, row.right, row.top, row.bottom],
+                    title: title && [title.left, title.top, title.bottom],
+                    file: file && [file.left, file.top, file.bottom],
+                    sug: sug && [sug.top], span: span && [span.left]};
+            })""")
+            align1973.append((w, rows))
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(300)
+        check("…an Inbox row with a suggestion keeps its checkbox beside the title, Mark filed beside the row, and "
+              "the suggestion line lined up under the title at 1440, 412 and 320 px (#1973)",
+              all(rows and all(r["ok"] for r in rows) for _, rows in align1973), align1973)
         order = js("[...document.querySelectorAll('#docList .doc-row')].map(b => b.dataset.doc)")
         page.click(f"#docList li:has(.doc-row[data-doc='{crown}']) .doc-suggest button:text-is('Use these')")
         page.wait_for_function(f"({DOCS1401_TOASTS}).includes('Filed, with the suggestions.')", timeout=15000)
