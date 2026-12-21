@@ -357,6 +357,51 @@ class Look(Profiles):
         self.assertEqual(n, {"total": got["counts"]["total"], "by": {k: got["counts"][k] for k in look.SECTIONS}})
         self.assertGreater(n["total"], 0)
 
+    def test_result_day_hides_and_restores_date_item(self):
+        """Fixing a 2028 lab day's date via POST /look/dates removes it from Waiting for you; undoing the batch brings it back."""
+        self.store({
+            "events": [
+                {"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:2028"},
+                {"id": 2, "t": "2028-03-04T08:00:00", "k": "labitem", "title": "CMP", "sub": "2 results", "key": "li:2028"},
+            ],
+            "details": {
+                "1": {"type": "labday", "ids": [2]},
+                "2": {"type": "result", "order": "CMP", "keys": ["o:1", "o:2"],
+                      "rows": [["Glucose", "95", "mg/dL", "70-99", ""], ["Hemoglobin", "14.2", "g/dL", "13.5-17.5", ""]]},
+            },
+            "labs": [
+                {"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1,
+                 "pts": [["2028-03-04T08:00:00", 95, 70, 99, "", "95", "lab"]]},
+                {"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "key": "s:h", "n": 1,
+                 "pts": [["2028-03-04T08:15:00", 14.2, 13.5, 17.5, "", "14.2", "lab"]]},
+            ],
+            "costs": [],
+        })
+        listed = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(len(listed["dates"]), 1)
+        ref = listed["dates"][0]["ref"]
+        self.assertEqual(listed["dates"][0]["t"], "2028-03-04")
+        self.assertEqual(listed["dates"][0]["n"], 2)
+
+        self.assertEqual(self.kim.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-03-04"}, headers=H).status_code, 403)
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-02-30"}, headers=H).status_code, 400)
+
+        rf = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-03-04"}, headers=H)
+        self.assertEqual(rf.status_code, 201, rf.text)
+        self.assertEqual(rf.json()["n"], 2)
+        eid = rf.json()["id"]
+
+        after = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(after["dates"], [])
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-03-04"}, headers=H).status_code, 409)
+
+        ru = self.robin.delete(f"/api/profiles/{self.pid}/edits/{eid}", headers=H)
+        self.assertEqual(ru.status_code, 200, ru.text)
+        self.assertEqual(ru.json()["n"], 2)
+        back = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(len(back["dates"]), 1)
+        self.assertEqual(back["dates"][0]["t"], "2028-03-04")
+
 
 # ---------------------------------------------------------------- Waiting for you's answers (needs-a-look 2, #1671)
 

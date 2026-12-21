@@ -588,9 +588,13 @@ def apply(db, pid, data):
                 out.append(s)
                 continue
             pts, marks = [], {}
+            old_ed = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else None
+            new_ed = {k: v for k, v in old_ed.items() if k.startswith("t")} if old_ed else None
             for n, p in enumerate(s.get("pts") or []):
                 if (i, n) in hidden:
                     continue
+                if old_ed and str(n) in old_ed:
+                    new_ed[str(len(pts))] = old_ed[str(n)]
                 if (i, n) in same:
                     marks[str(len(pts))] = same[(i, n)]
                 pts.append(merged.get((i, n), p))
@@ -599,6 +603,11 @@ def apply(db, pid, data):
             s = {**s, "pts": pts, "n": len(pts)}
             if marks:
                 s["same"] = marks
+            if new_ed is not None:
+                if new_ed:
+                    s[edits.EDITED_DAY] = new_ed
+                else:
+                    s.pop(edits.EDITED_DAY, None)
             out.append(s)
         data["labs"] = out
     if listed:

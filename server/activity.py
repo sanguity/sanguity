@@ -23,7 +23,8 @@ Profile events (profile_id set), readable by the profile's owners:
                 "not_same_visit": two records of one appointment from two imports said not to be the same (look.py,
                 title: the older record's; needs-a-look 3); "unit": a test's results in a unit Sanguity can't convert,
                 kept apart, said to be its chart's unit, or charted as another test (look.py; title: the test, unit,
-                to; choice; needs-a-look 4, #1648)
+                to; choice; needs-a-look 4, #1648); "result_day": a lab result's or a day's results' date changed
+                (edits.py, look.py; day, n, undone; never a test name or value; needs-a-look 8, #1671)
   settings      {"setting", "label"} a profile setting changed, {"setting", "label", "reset": true} put back to its
                 default, or {"section", "label", "settings", "reset": true} a section reset (settings.py; never values);
                 {"kind": "cycle", "change": "on" | "off" | "delete"}: an owner turned menstrual cycle tracking on or

@@ -19,6 +19,8 @@ records' revision, so the records page reads them again too).
   POST   /api/profiles/{pid}/look/units        {"ref": a listed unit item's, "choice": "apart" | "alias" | "other",
                                                 "target"?: one of its targets, for "other"}
                                                 -> 201 {"id", "choice"}, or {"change", "results", "choice"} for "other"
+  POST   /api/profiles/{pid}/look/dates        {"ref": a listed lab date item's, "day": "YYYY-MM-DD"}
+                                                -> 201 {"id", "ids", "n"}   (needs-a-look 8: batch result_day edit)
   DELETE /api/profiles/{pid}/look/units/{cid}  a unit choice taken back (Ask again, the toast's Undo)   -> {"ok"}
 """
 from typing import Literal, Optional
@@ -26,7 +28,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, labmap, look, lookmarks, records, unitchoices
+from . import activity, db as dbm, edits, labmap, look, lookmarks, records, unitchoices
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -95,6 +97,29 @@ def choose_unit(pid: int, body: UnitChoice, request: Request, s=Depends(user), d
         activity.log(db, "edit", s, pid, {"action": "unit", "choice": body.choice, "title": x["test"], "unit": x["unit"],
                                           **({"to": to} if to else {})}, _client_ip(request))
     return {**out, "choice": body.choice}
+
+
+class FixDate(BaseModel):
+    ref: str = Field(min_length=1, max_length=64)        # a listed lab date item's ref (GET …/look "dates")
+    day: str = Field(min_length=1, max_length=16)
+
+
+@router.post("/api/profiles/{pid}/look/dates", status_code=201)
+def fix_date(pid: int, body: FixDate, request: Request, s=Depends(user), db=Depends(get_db)):
+    """Fix the day of every result in a Waiting for you lab date item as one batch (needs-a-look 8, #1671)."""
+    need(db, s, pid, "editor")
+    with dbm.transaction(db):
+        try:
+            eid, ids, _ = look.fix_date(db, pid, s, body.ref, body.day)
+        except edits.EditError as e:
+            raise HTTPException(400, str(e)) from None
+        except look.Gone:
+            raise HTTPException(409, look.GONE) from None
+        except look.TooMany:
+            raise HTTPException(400, look.TOO_MANY) from None
+        day = edits.valid_day(body.day)
+        activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": len(ids)}, _client_ip(request))
+    return {"id": eid, "ids": ids, "n": len(ids)}
 
 
 @router.delete("/api/profiles/{pid}/look/units/{cid}")
