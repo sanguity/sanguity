@@ -81,14 +81,15 @@ every machine, the issue's where this slice reaches them and the median measured
 | `share_page_px` | A share link's page with every section, of any date, at 1400 px (#491, below) | 11,347 px | 20,000 px |
 | `static_bytes` | The app's stylesheets, fonts and SVG icons in `www/`, as nginx sends them (#253, below) | 250.2 KB | 320 KB |
 | `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps as the published image sends them (#1321, `ColdLoad`, below) | 420 ms (setup; sign-in 412 ms; comment-free copies, #1321 slice 3a) | 600 ms |
-| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 712 ms (Sources; Overview 708 ms; comment-free copies, #1321 slice 3a) | 1,200 ms (the issue's) |
-| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 4,848 ms (comment-free copies, #1321 slice 3a) | 5,400 ms; the issue's goal 4,000 ms |
+| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 776 ms (Overview; Sources 700 ms; #1321 slice 3b) | 1,200 ms (the issue's) |
+| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 4,204 ms (`early.js`, #1321 slice 3b) | 4,700 ms; the issue's goal 4,000 ms |
 | `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as the published image sends them, the larger (#1321) | 33.7 KB (sign-in; checkout 63.8 KB) | 38 KB |
-| `records_sent_bytes` | The same for the records page | 443.0 KB (comment-free copies; checkout 745.8 KB) | 488 KB |
+| `records_sent_bytes` | The same for the records page | 443.9 KB (comment-free copies with `early.js`; checkout 747.6 KB) | 489 KB |
 
 Measured on 2026-12-04, with Redesign 8's shell, Overview and chart kit, on a 20-thread desktop (Intel Core Ultra 7
 265K), Chromium headless, one run; the five #1321 rows on 2026-12-18, on the same processor with other work running
-beside (load 2 to 5), the three lowered in slice 2b on 2026-12-19, and the #1321 rows on 2026-12-21 in slice 3a, the higher median of two runs (load 2.5 to 4.7). The page's times are about twice the last measurement's (the records page ready on Body and
+beside (load 2 to 5), the three lowered in slice 2b on 2026-12-19, and the #1321 rows on 2026-12-21 in slices 3a and 3b,
+the higher median of two runs (load 2.0 to 4.7). The page's times are about twice the last measurement's (the records page ready on Body and
 activity in 132 ms then, 285 ms now), all well within their budgets; the run wasn't repeated to tell how much of that
 is the redesign and how much the machine. Each tab's own numbers, and the size of each part of the records data, are
 printed at the end of the test's output; `PERF_REPORT=file.json` also writes
@@ -181,18 +182,18 @@ on #1319's (1,252, 2,216, 5,676 and 2,412 ms), so the columns can be compared. B
 as sent and its scripts from 221 to 578 KB (at 1.6 Mbps each 100 KB is half a second), and sign-in fetched `app.css`
 (its buttons are the app's, #258) and a `util.js` grown from 17 to 107 KB on disk.
 
-| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | page sheets | comment-free (3a) | Budget |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 444 ms | 412 ms | 600 ms |
-| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 460 ms | 420 ms | 600 ms |
-| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,124 ms | 708 ms | 1,200 ms |
-| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 6,060 ms | 4,848 ms | 5,400 ms |
-| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 940 ms | 652 ms | 1,200 ms |
-| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,016 ms | 712 ms | 1,200 ms |
-| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 960 ms | 668 ms | 1,200 ms |
-| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 976 ms | 676 ms | 1,200 ms |
-| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 992 ms | 684 ms | 1,200 ms |
-| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 992 ms | 688 ms | 1,200 ms |
+| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | page sheets | comment-free (3a) | asked early (3b) | Budget |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 444 ms | 412 ms | 412 ms | 600 ms |
+| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 460 ms | 420 ms | 420 ms | 600 ms |
+| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,124 ms | 708 ms | 776 ms | 1,200 ms |
+| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 6,060 ms | 4,848 ms | 4,204 ms | 4,700 ms |
+| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 940 ms | 652 ms | 652 ms | 1,200 ms |
+| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,016 ms | 712 ms | 700 ms | 1,200 ms |
+| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 960 ms | 668 ms | 664 ms | 1,200 ms |
+| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 976 ms | 676 ms | 680 ms | 1,200 ms |
+| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 992 ms | 684 ms | 688 ms | 1,200 ms |
+| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 992 ms | 688 ms | 692 ms | 1,200 ms |
 
 **Before** and **defer** (the slice's end) were measured one after the other; each step's column was measured right
 after the commit before it, so its own gain is the difference from its left neighbour. **tab scripts** (slice 2a, below)
@@ -201,7 +202,8 @@ within 8 ms of **defer**'s, its ready 6,926 ms. **page sheets** (slice 2b, below
 head, on 2026-12-19 (load 1.8 to 3.6): its paints within 12 ms of **tab scripts**' (the Overview 1,252 ms, Settings
 1,196 ms), its ready 6,014 ms. **comment-free** (slice 3a, below) was measured on 2026-12-21 right after its base
 (Train 6, load 2.5 to 4.7; base Overview paint 1,136 ms, ready 6,345 ms; sign-in 448 ms, setup 452 ms; higher median of
-two runs).
+two runs). **asked early** (slice 3b, below) was measured right after slice 3a on 2026-12-21 (load 2.0 to 2.7; higher
+median of two runs).
 
 - **auth.css.** Sign-in and setup loaded `app.css` (120.9 KB as sent) to draw one form. They load `tokens.css`,
   `base.css` and `auth.css` (3.6 KB as sent) now: the sign-in rules and word-for-word copies of the `app.css` rules
@@ -244,6 +246,18 @@ two runs).
   Before the Overview's ready, 302.8 KB less is sent (CSS 127.8 → 64.3 KB, JS 618.1 → 378.7 KB); its ready drops
   1,497 ms (6,345 → 4,848 ms), its paint 428 ms (1,136 → 708 ms), and deep links to Labs' charts (7,195 → 5,567 ms)
   and Costs (6,729 → 5,155 ms) drop with it.
+- **asked early** (slice 3b). A small head script on `index.html` (`www/js/early.js`, before the stylesheets, not
+  deferred) asks `me` and `settings/user` right away, and once `me` answers, for the profile the boot will open (under
+  the same conditions as `app.js` and `nav.js`: not when changing a password, setting up two-factor, starting on
+  Household, or opening a missing profile), asks `data`, `settings`, `watch`, `latest/seen`, `cycle` (owners and editors
+  only), `explanations` and `lab-test-pages`. Each answer is handed once to the first plain `util.js` `api()` GET of
+  that path, and `app.js` drops anything unused at the ready mark (`sgEarlyEnd()`). It leaves out `visit-workouts`
+  (depends on settings), `news` (added after the slice 3 plan), `connections/warnings`, documents, visit prep and the
+  sidebar's Waiting-for-you count. The Overview's ready drops 644 ms (4,848 → 4,204 ms; deep links: Labs' charts
+  5,567 → 4,895 ms, Costs 5,155 → 4,510 ms), because all nine requests now arrive while the scripts do (at 363–1,717 ms
+  instead of after `scripts_end` at 3,413 ms). The Overview's first paint rises 68 ms (708 → 776 ms, still 424 ms under
+  1,200 ms) because the early responses share the slow link with the stylesheets; the remaining gap to 4,000 ms is
+  mostly the one round trip after `scripts_end` (3,975 ms) for `news` and `visit-workouts` (about 170 ms).
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
@@ -274,11 +288,13 @@ coverage of the rules matched and the code run, on disk):
 (`tokens.css` counts 13.6 of its 18.2 KB used on every page: each custom property a rule reads counts.) Slice 2a
 loaded each records tab's scripts when the tab is first opened (above: the Overview ready in 6,019 ms), and slice 2b
 split `app.css`'s pages layer by page, so every app page paints within the issue's 1,200 ms; the budgets are lowered to
-what the two measure. What's left for the issue's 4,000 ms ready is a later slice's: comments are 37% of the records
-page's scripts as sent (733.6 KB, 459.6 without them) and 47% of the whole `app.css` (120.5 KB, 64.0), so comment-free
-copies built with the image would cut about 1.3 s; and the boot's requests to the server (about 2 s of round trips)
-could start before every script has arrived. Together, an estimate of 4,000 to 4,600 ms. The service worker's
-install, which fetches every file as the page loads, is measured in an issue of its own.
+what the two measure. Slices 3a and 3b brought the Overview's ready from 6,345 ms (Train 6) to 4,204 ms: comment-free copies built into the
+published image (`tools/slim.py`) cut 1,497 ms (4,848 ms), and starting the boot's first nine API requests in
+`www/js/early.js` cut another 644 ms (4,204 ms). Every paint target is met (sign-in 412 ms, setup 420 ms, Overview
+776 ms, every other app page 652–700 ms). The remaining 204 ms to the issue's 4,000 ms ready is mostly one round trip
+after `scripts_end` (3,975 ms) for `profiles/{pid}/news` (added after slice 3's plan) and `profiles/{pid}/visit-workouts`
+(depends on settings), awaited before `sanguity:ready`. The service worker's install, which fetches every file as the
+page loads, is measured in an issue of its own.
 
 nginx listens without HTTP/2 (`nginx.conf`), so a browser fetches over six HTTP/1.1 connections at most; a proxy in
 front that speaks HTTP/2 to the browser shares one connection between the files differently, and its numbers can

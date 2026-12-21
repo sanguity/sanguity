@@ -82,15 +82,15 @@ BUDGETS = {
     "static_bytes": 320_000,           # www/'s stylesheets, fonts and SVG icons as nginx sends them, whatever the records
                                         # (#253; compressed as sent since Redesign 4; 320 KB for 0.2.0's features: the owner's choices)
     # a cold load at 1.6 Mbps (#1321, ColdLoad: first contentful paint and the ready mark): an absolute target, not ten
-    # times the dev machine, served as the published image sends it (comment-free copies, tools/slim.py). Where slice 3a
+    # times the dev machine, served as the published image sends it (comment-free copies, tools/slim.py). Where slice 3b
     # doesn't reach the issue's, the median measured here +10%, to the next 100 ms (owner OK 2026-12-21)
     "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
     "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
-                                        # Household and Help (the issue's, since slice 2b; 712 ms on the copies, 3a)
-    "cold_ready_ms": 5400,              # the Overview's sanguity:ready (the issue's goal: 4,000; owner OK 2026-12-21: was 6,700)
+                                        # Household and Help (the issue's, since slice 2b; 776 ms on 3b)
+    "cold_ready_ms": 4700,              # the Overview's sanguity:ready (the issue's goal: 4,000; owner OK 2026-12-21: was 5,400 in 3a, 6,700 before)
     "signin_sent_bytes": 38_000,        # the stylesheets and scripts a page links, as the image sends them (#1321,
-    "records_sent_bytes": 488_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
-                                        # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000)
+    "records_sent_bytes": 489_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
+                                        # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000; 3b adds early.js)
 }
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
