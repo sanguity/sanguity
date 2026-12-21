@@ -622,7 +622,7 @@
    "page": "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/", "reviewed": false},
   {"id": "metabolic", "names": ["Metabolic"],
    "aka": ["BMP", "Basic metabolic panel", "CMP", "Comprehensive metabolic panel", "Comp. Metabolic Panel (14)", "Chem", "Chem 7", "Chem 14"],
-   "text": "A metabolic panel is a group of blood tests measuring minerals called electrolytes, waste products handled by the kidneys, and glucose, the body's main sugar; a comprehensive panel also includes liver enzymes and blood proteins. It is done at a checkup and to check the kidneys, liver and fluid balance.",
+   "text": "A metabolic panel is a group of blood tests measuring minerals called electrolytes, waste products removed by the kidneys, and glucose, a sugar that is the body's main source of energy. A comprehensive panel also includes liver enzymes and blood proteins. It is often done at a checkup, and to check the kidneys and fluid balance.",
    "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/comprehensive-metabolic-panel-cmp/", "https://medlineplus.gov/lab-tests/basic-metabolic-panel-bmp/"],
    "page": "https://medlineplus.gov/lab-tests/comprehensive-metabolic-panel-cmp/", "reviewed": false},
   {"id": "liver", "names": ["Liver"],
