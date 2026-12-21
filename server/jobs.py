@@ -540,18 +540,22 @@ def _with_days(rng, watch):
     return {"from": min(days), "to": max(days)} if days else None
 
 
+PLANNED = "rule.2"   # which rule a review's names and units were planned by: raised when that changes what one offers
+
+
 def _stamp(db, pid):
     """How the profile's records stand, cheaply: each table's count and latest row. Anything saved or undone since a
     preview was read changes it, and the preview is read again (freshen). With the remembered lab-name matches: how
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
-    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again."""
+    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again. PLANNED
+    last: a review planned by an older rule is planned again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                           for t in ("imports", "events", "series"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
-    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}"])
+    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
 
 
 _FRESHENING = [threading.Lock() for _ in range(16)]   # freshen, one at a time per job (#521), by its id
@@ -652,6 +656,7 @@ def _save(db, j):
     data, watch, names = held["data"], held.get("watch"), set(held.get("paths") or ())
     keep = json.loads(j["keep"]) if j["keep"] else []
     sent = json.loads(crypto.dec(j["labs"])) if j["labs"] else {}
+    held["units"] = unitreview.recheck(held.get("units"), data, held["labs"])   # (a plan made before its rule, #1671)
     picks = unitreview.choices(held.get("units"), json.loads(crypto.dec(j["units"])) if j["units"] else {})
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking

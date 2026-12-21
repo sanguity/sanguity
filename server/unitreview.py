@@ -4,7 +4,8 @@
   written another way where may_alias allows, or another test);
 - a test in two units within one import ("Hemoglobin (g/L)" beside "Hemoglobin", kind "split"), taken out of the lab
   names table and asked here: Chart them together or Keep them as their own chart where the two convert exactly, else
-  the three choices.
+  the three choices. Only where the bracket is the series' own unit (_split_base): any other names another test
+  ("Testosterone (Free)", "Creatinine (Urine)") or a source, which the lab names table asks about.
 
 One rule (units.pair and units.holds), shared with the records (units.name_apart) and Waiting for you (look.unit_items).
 Remembered answers are applied without asking (their ids marked used at the save); two questions on one stored key are
@@ -20,12 +21,20 @@ class NotOffered(ValueError):
     """A pick the review didn't offer: 400, its words (unitchoices.NOT_OFFERED or NO_TARGET)."""
 
 
-def _split_base(name):
-    """"Hemoglobin (g/L)" -> "Hemoglobin": the name before a last " (…)", which importers give a test's results in a
-    second unit or from a second lab within one import (csv_labs, pdf_labs, C-CDA, FHIR, MyChart, CareSpace); else None."""
-    n = str(name or "").rstrip()
-    i = n.rfind(" (")
-    return n[:i].rstrip() or None if n.endswith(")") and i > 0 else None
+def _split_base(name, unit):
+    """"Hemoglobin (g/L)" in g/L -> "Hemoglobin": the name before a last " (<unit>)", unit the series' own in any
+    spelling of one form (common.unit_key; a unit may hold brackets, "mg/dL (calc)"), as importers name a test's results
+    in a second unit within one import (csv_labs, pdf_labs, C-CDA, FHIR, MyChart); else None: any other bracket is part
+    of what the test is ("Testosterone (Free)"), or a source's name (CareSpace, MyChart)."""
+    n, uk = str(name or "").rstrip(), common.unit_key(unit)
+    if not uk or not n.endswith(")"):
+        return None
+    i = n.find(" (", 1)
+    while i > 0:
+        if common.unit_key(n[i + 2:-1]) == uk:
+            return n[:i].rstrip() or None
+        i = n.find(" (", i + 1)
+    return None
 
 
 def offers(e):
@@ -75,7 +84,7 @@ def plan(db, pid, importer, data, lab_plan):
                 or not isinstance(s.get("unit"), str) or not (s.get("pts") or s.get("txt"))):
             continue
         ref = f"s:{i}"
-        base = _split_base(s["name"])
+        base = _split_base(s["name"], s["unit"])
         other = mine.get(base) if base else None
         is_split = other is not None and other is not s and units._code({**s, "name": base}) == units._code(other)
         if is_split:
@@ -131,6 +140,23 @@ def plan(db, pid, importer, data, lab_plan):
         lab_plan = {**lab_plan, "listed": listed, "targets": lab_plan["targets"] if listed else []}
     asked = sorted(groups.values(), key=lambda e: (e["test"].casefold(), e["unit"].casefold()))
     return lab_plan, {"asked": asked, "ids": sorted(ids)}
+
+
+def recheck(unit_plan, data, lab_plan):
+    """A stored plan (a review's, planned when it was read) less the series its two-unit questions held that aren't the
+    test in its own unit by _split_base, as a plan made before that rule held "Testosterone (Free)" for Testosterone:
+    no answer then charts them with it. data: the import as read, lab_plan its lab names' (their matches applied, as
+    plan's)."""
+    asked = (unit_plan or {}).get("asked") or []
+    if not any(e.get("kind") == "split" for e in asked):
+        return unit_plan
+    labs = labmap.apply(data, (lab_plan or {}).get("auto") or {}).get("labs") or []
+
+    def own(i, test):
+        s = labs[i] if isinstance(i, int) and 0 <= i < len(labs) else None
+        return isinstance(s, dict) and _split_base(s.get("name"), s.get("unit")) == test
+    kept = [{**e, "of": [i for i in e["of"] if own(i, e["test"])]} if e.get("kind") == "split" else e for e in asked]
+    return {**unit_plan, "asked": [e for e in kept if e["of"]]}
 
 
 def public(e):
