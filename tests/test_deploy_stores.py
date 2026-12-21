@@ -112,6 +112,8 @@ class StoreFile(Base):
             (put(["stores", "unraid", "media"], "https://media.example.test/"), "stores.unraid.media is TrueNAS's own"),
             (put(["stores", "truenas", "media"], "http://media.sys.truenas.net/apps/sanguity/"), "https"),
             (put(["stores", "truenas", "media"], "https://media.sys.truenas.net/apps/sanguity"), "ends with /"),
+            (put(["stores", "casaos", "icon"], "docs/stores/nope.svg"), "stores.casaos.icon: docs/stores/nope.svg isn't there"),
+            (put(["stores", "unraid", "icon"], "../icon.png"), "stores.unraid.icon: ../icon.png isn't a path in this repository"),
         ]
         for change, said in cases:
             with self.subTest(said=said):
@@ -485,6 +487,17 @@ class CasaOS(Base):
         self.assertEqual(got["x-casaos.support"], "https://github.com/sanguity/sanguity/issues")
         self.assertEqual(got["x-casaos.release_notes.en_US"], "See https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md")
         self.assertEqual(len(got), 19)
+
+    def test_its_own_icon(self):
+        """(#1757 slice 2) stores.<store>.icon: that store's icon, here CasaOS's SVG; the others keep store.yaml's icon."""
+        store = copy.deepcopy(self.store)
+        store["stores"]["casaos"]["icon"] = "docs/stores/icon.svg"
+        got = {(f.file, f.name): f.value for f in self.s.fields(store, ROOT)}
+        self.assertEqual(got[(CASAOS, "x-casaos.icon")], FILES + "docs/stores/icon.svg")
+        self.assertEqual(got[(UNRAID, "Icon")], FILES + store["icon"])
+        self.assertEqual(got[(TRUENAS + "app.yaml", "icon")], TRUENAS_ICON)
+        self.assertEqual(self.s.casaos_pictures(store)[0], (["x-casaos", "icon"], "docs/stores/icon.svg", "icon.svg"))
+        self.assertIn("<Icon>" + FILES + store["icon"] + "</Icon>", self.s.unraid_profile(store))
 
     def test_each_service_is_described(self):
         folders, ports = self.store["folders"], self.store["ports"]
