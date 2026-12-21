@@ -272,6 +272,25 @@ class KeyFile(unittest.TestCase):
             f.write(b"zq7 not a sqlite database")
         self.assertTrue(offsite_recover.holds_records(self.data))
 
+    def test_holds_records_uncheckpointed_wal(self):
+        db_path = os.path.join(self.data, "sanguity.db")
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA wal_autocheckpoint=0")
+            conn.execute("CREATE TABLE events (id INTEGER PRIMARY KEY)")
+            conn.commit()
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            conn.execute("INSERT INTO events VALUES (1)")
+            conn.commit()
+            self.assertTrue(os.path.exists(db_path + "-wal"))
+            self.assertGreater(os.path.getsize(db_path + "-wal"), 0)
+            wal_bytes = read_bytes(db_path + "-wal")
+            self.assertTrue(offsite_recover.holds_records(self.data))
+            self.assertEqual(read_bytes(db_path + "-wal"), wal_bytes)
+        finally:
+            conn.close()
+
     def test_missing_written(self):
         res = offsite_recover.write_keys(self.key_file, [K2, K1], records=False)
         self.assertEqual(res, ("written", 2, None))
@@ -608,6 +627,22 @@ class Command(unittest.TestCase):
         new = fresh_dirs("cmd-usage-")
         r = run_setup(new, [], extra_args=("--zq7",))
         self.assertEqual(r.returncode, 2)
+
+    def test_bad_proxy_exits_2(self):
+        new = fresh_dirs("cmd-proxy-")
+        r = run_setup(new, [], extra_args=("--proxy", "ftp://proxy.lan:21"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(offsite_recover.Refused.PROXY, r.stdout)
+        r2 = run_setup(new, [], env_over={"HTTPS_PROXY": "not-a-url"})
+        self.assertEqual(r2.returncode, 2, r2.stdout + r2.stderr)
+        self.assertIn(offsite_recover.Refused.PROXY, r2.stdout)
+
+    def test_non_ascii_digit_choice_reprompts(self):
+        new = fresh_dirs("cmd-digit-")
+        ans = self._answers()[:-1] + ["²", ""]
+        r = run_setup(new, ans)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Type a number from 1 to ", r.stdout)
 
     def test_no_secret_in_argv(self):
         src = read_text(SETUP_PY)

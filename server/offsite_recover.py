@@ -132,6 +132,14 @@ def holds_records(data_dir):
     db_path = os.path.join(data_dir, "sanguity.db")
     if not os.path.exists(db_path):
         return False
+    wal_path = db_path + "-wal"
+    try:
+        if os.stat(wal_path).st_size > 0:
+            return True
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return True
     conn = None
     try:
         uri = "file:" + urllib.parse.quote(os.path.abspath(db_path)) + "?mode=ro&immutable=1"

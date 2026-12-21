@@ -11,7 +11,7 @@ Subcommands:
          Runs on the CI runner (stdlib only): verifies the restored install's manage list and events count match the
          saved ones, and GET /api/offsite has the same bucket with has_phrase False.
 """
-import argparse, hashlib, http.client, http.cookiejar, json, os, sqlite3, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, http.client, http.cookiejar, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 USER, PW = "smoke", "a long smoke test passphrase"
 

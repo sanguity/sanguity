@@ -1895,12 +1895,12 @@ plain on purpose (`AtRest`).
     (`tests/test_offsite_recover.py` `NoLeaks`);
   - only the typed host is contacted, through `server/net.py`, with TLS checked and `http://` only to a local address
     (`server/offsite_recover.py:58`, `:93-104`);
-  - key envelopes are read at most 256 × 64 KiB (`server/offsite_recover.py:25`, `:107-125`), and the phrase is
+  - key envelopes are read at most 256 × 64 KiB (`server/offsite_recover.py:25`, `:107-126`), and the phrase is
     checked by key id before any decryption;
   - the copy is size-checked, GCM-authenticated, `verify()`ed and `check_name`d before it's placed, never over a file
-    (`server/offsite_recover.py:245-283`, `server/offsite.py`);
+    (`server/offsite_recover.py:253-291`, `server/offsite.py`);
   - the key file is written atomically, mode 600, never dropping a line: kept aside as `.before-recover` when there
-    are no records, or appended when there are (`server/offsite_recover.py:195-225`);
+    are no records, or appended when there are (`server/offsite_recover.py:203-230`);
   - **Accepted:** the contact isn't recorded under Outside connections (there's no database yet), and the host is
     printed instead. Tests: `tests/test_offsite_recover.py`.
 

@@ -257,7 +257,12 @@ def recover_offsite(argv):
     exit_code = 1
     try:
         try:
-            proxy = offsite_recover.proxy_from_env(args.proxy)
+            try:
+                proxy = offsite_recover.proxy_from_env(args.proxy)
+            except offsite_recover.Refused as e:
+                print(str(e))
+                exit_code = 2
+                return 2
             offsite_recover.gateway(proxy)
             if backup._app_is_running():
                 print(offsite_recover.Refused.RUNNING)
@@ -357,7 +362,7 @@ def recover_offsite(argv):
                 if ans == "":
                     choice = found[0]
                     break
-                if ans.isdigit() and 1 <= int(ans) <= len(found):
+                if ans.isascii() and ans.isdigit() and 1 <= int(ans) <= len(found):
                     choice = found[int(ans) - 1]
                     break
                 print(f"Type a number from 1 to {len(found)}.")
