@@ -16220,18 +16220,19 @@ def schedule_zone_check(check, browser, base, cookies):
     return errs
 
 def supply_check(browser, base, cookies, check):
-    """(#1667, refill 5) Refill running low on the pages, as the owner whose cookies are given, on profile 1 (the demo:
-    Acyclovir, Allopurinol and Ondansetron current, each count ended at CHECK_NOW): the Medications tab's Supply card with
-    nothing running low; a medication of its own with a schedule and no fill, not counted, its Set a usual supply; 9
-    tablets of it noted from its drawer (a word first, refused in the server's words and kept): its row, the Running low
-    pill, the Current row's words, the Overview's line and its link; a usual supply and days before saved; the count
-    removed, its Undo; not counted and counted again; the guard; the keyboard; the Overview's first load (one GET of the
-    count, nothing put together); offline; a viewer's; Profile → Dashboard → Medications; axe at 1400 and 375 px, light
-    and dark; 320 px and 400% text; Remind me by the keyboard, the feed built from it, Sharing's words (refill 6).
+    """(#1667, refill 5 & 8) Refill running low on the pages, as the owner whose cookies are given, on profile 1 (the
+    setup build's demo, which loads the records, schedule and doses but not OWN["supply"]: Acyclovir by units at -21,
+    Ondansetron by days at -10 and Allopurinol by days at -6, all past their counted end and running low at CHECK_NOW):
+    the Medications tab's Supply card with the active demo counts and three Running low pills; a medication of its own
+    with a schedule and no fill, not counted, its Set a usual supply; 9 tablets of it noted from its drawer (a word
+    first, refused in the server's words and kept): its row, the Running low pill, the Current row's words, the
+    Overview's line and its link; a usual supply and days before saved; the count removed, its Undo; not counted and
+    counted again; the guard; the keyboard; the Overview's first load (one GET of the count, nothing put together);
+    offline; a viewer's; Profile → Dashboard → Medications; axe at 1400 and 375 px, light and dark; 320 px and 400%
+    text; Remind me by the keyboard, the feed built from it, Sharing's words (refill 6).
     Everything it made goes in finally. Returns script errors.
 
-    (A count noted for a demo medication isn't shown: its fills' days' supply ended earlier, and the earlier end is
-    shown, supply.count; so the one counted here is a medication of its own, which no fill counts.)"""
+    (A count noted here uses a medication of its own, which no fill counts, so removing it returns to no fill.)"""
     import json as json1667
     from unittest import mock
     from server import db as dbm1667, records as records1667, security as sec1667
@@ -16304,19 +16305,22 @@ def supply_check(browser, base, cookies, check):
         # 1. before: the count as the server gives it
         st, got = js(send, ["", "GET", None])
         est = {e["key"]: e for e in (got or {}).get("estimates", [])}
-        check("Supply (#1667, refill 5): the demo's current medications counted, none running low at the run's day (the check's start)",
-              st == 200 and {"acyclovir", "allopurinol", "ondansetron"} <= set(est) and not any(e["low"] for e in est.values()),
-              [st, {k: [e["basis"], e["end"], e["low"], e["ended"]] for k, e in est.items()}])
-        # 2. the card, nothing running low
+        check("Supply (#1667, refill 5 & 8): the demo's current medications counted (Acyclovir by units, Ondansetron and Allopurinol by days), all running low at CHECK_NOW, none ended",
+              st == 200 and {"acyclovir", "allopurinol", "ondansetron"} <= set(est)
+              and {k: est[k]["basis"] for k in ("acyclovir", "ondansetron", "allopurinol")} == {"acyclovir": "units", "ondansetron": "days", "allopurinol": "days"}
+              and all(est[k]["low"] and not est[k]["ended"] for k in ("acyclovir", "ondansetron", "allopurinol"))
+              and (est["acyclovir"]["days_left"], est["ondansetron"]["days_left"], est["allopurinol"]["days_left"]) == (-21, -10, -6),
+              [st, {k: [e["basis"], e["end"], e["days_left"], e["low"], e["ended"]] for k, e in est.items()}])
+        # 2. the card, with the demo's active counts (three running low)
         pg.wait_for_selector("#medSupply li.sup-row, #medSupply p.hint", timeout=10000)
         pg.wait_for_function("!document.querySelector('#medSupply .sup-state')", timeout=10000)
         c = card()
         ended = {k for k, e in est.items() if e["ended"] and not e["off"]}
-        all_ended = all(e["ended"] or e["off"] for e in est.values())
-        check("Supply (#1667, refill 5): the Medications tab's Supply card, after Today in its column, says where its count comes from; "
-              "no ended count as a row, no Running low pill" + (", and that no count runs now" if all_ended else ""),
+        check("Supply (#1667, refill 5 & 8): the Medications tab's Supply card, after Today in its column, says where its count comes from; "
+              "active demo rows shown in order, no ended count as a row, three Running low pills",
               c and c["h2"] == "Supply" and c["after"] == "medToday" and c["side"] and c["hints"][0] == "Counted from fills and schedules. Not a prescription."
-              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 0 and ((c["none"] == NONE) == (all_ended and not c["rows"])), [c, sorted(ended)])
+              and [r["key"] for r in c["rows"][:3]] == ["acyclovir", "ondansetron", "allopurinol"]
+              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 3 and c["none"] is None, [c, sorted(ended)])
         # (#280) one line of hint at most under its heading before what the card holds, at 1400 px beside the sidebar (as the
         # opening part's help text check measures it): what it says of the count is the card's content, not a second hint
         pg.set_viewport_size({"width": 1400 + 248, "height": 900})
@@ -16336,7 +16340,13 @@ def supply_check(browser, base, cookies, check):
         check("Supply (#1667, refill 5): the Supply card has one line of hint under its heading, what it says of the count after it as its "
               "content (#280), at 1400 px beside the sidebar", hint_lines[0] == 1, hint_lines)
         cw = cur_words()
-        check("Supply (#1667, refill 5): each Current row's words say nothing more while no count runs", cw and all(v == "" for v in cw.values()), cw)
+        ac_end = js("d => fmtD(dayTs(d))", est["acyclovir"]["end"])
+        on_end = js("d => fmtD(dayTs(d))", est["ondansetron"]["end"])
+        al_end = js("d => fmtD(dayTs(d))", est["allopurinol"]["end"])
+        check("Supply (#1667, refill 5 & 8): each Current row shows its counted-to date for ended-but-active counts",
+              cw and cw.get("acyclovir") == f" · counted to {ac_end}" and cw.get("ondansetron") == f" · counted to {on_end}"
+              and cw.get("allopurinol") == f" · counted to {al_end}",
+              [cw, ac_end, on_end, al_end])
         # a medication of the records' drawer: its Supply section's heading stands alone, and the ⓘ at its foot stays there, named by
         # the medication (util.js aboutWire takes the nearest heading before an ⓘ: the section's, once there was one)
         drawer("acyclovir")
@@ -16362,8 +16372,8 @@ def supply_check(browser, base, cookies, check):
               "usual supply (with no fill, a usual supply counts nothing, supply.py)",
               mine == {"key": MED, "name": name, "r": "not counted: no fill in the records", "rtext": "not counted: no fill in the records", "pill": None, "s": None, "set": None}
               and f"Set a usual supply: {name}" not in c["buttons"], c)
-        # (review I2) Set a usual supply where the fills give no days' supply or quantity: that reason put in on the page (the demo
-        # has no such fill), put back after
+        # (review I2) Set a usual supply where the fills give no days' supply or quantity: that reason put in on the page (the demo's
+        # fills each give a days' supply or a quantity), put back after
         js("k => { SUPPLY.est[k] = {...SUPPLY.est[k], why_none: SUPPLY.words.no_amount}; supplyShown(false); }", MED)
         c = card()
         mine = next((r for r in c["rows"] if r["key"] == MED), None)
@@ -16419,11 +16429,13 @@ def supply_check(browser, base, cookies, check):
         # 4. the card and the Current row
         tab("medications")
         c, cw = card(), cur_words()
-        check("Supply (#1667, refill 5): the card lists it first, running low, its days and end in words, the pill in words, its count "
+        mine_row = next((r for r in c["rows"] if r["key"] == MED), None)
+        check("Supply (#1667, refill 5 & 8): the card lists it after the demo's earlier-ended low counts, running low, its days and end in words, the pill in words, its count "
               "noted under it; its Current row says its days left",
-              c["rows"] and c["rows"][0]["key"] == MED and c["rows"][0]["r"] == f"about {n} days left · to {END}" and c["rows"][0]["pill"] == "Running low"
-              and c["rows"][0]["rtext"] == f"about {n} days left · to {END} Running low"
-              and c["rows"][0]["s"] == f"from the count of 9 tablets noted on {D}, by the schedule and the doses logged" and cw.get(MED) == f" · about {n} days left",
+              [r["key"] for r in c["rows"][:4]] == ["acyclovir", "ondansetron", "allopurinol", MED]
+              and mine_row and mine_row["r"] == f"about {n} days left · to {END}" and mine_row["pill"] == "Running low"
+              and mine_row["rtext"] == f"about {n} days left · to {END} Running low"
+              and mine_row["s"] == f"from the count of 9 tablets noted on {D}, by the schedule and the doses logged" and cw.get(MED) == f" · about {n} days left",
               [c, cw])
         # (review M2, Ruling 7) a Current row's date kept whole: a count that ran out 2 days ago, put in on the page, drawn by the tab
         # and again as the count comes (supplyShown); put back after
@@ -16447,9 +16459,10 @@ def supply_check(browser, base, cookies, check):
         # 5. the Overview's line, its link to the card
         tab("overview")
         ln = line()
-        check("Supply (#1667, refill 5): the Overview's Today's medication doses says under its heading what's running low by the count, "
+        want_line = f"Running low by the count: Acyclovir 400 mg tablet (counted to {ac_end}), Ondansetron 8 mg tablet (counted to {on_end}), Allopurinol 300 mg tablet (counted to {al_end}) and 1 more"
+        check("Supply (#1667, refill 5 & 8): the Overview's Today's medication doses says under its heading what's running low by the count, "
               "a link to the Supply card",
-              ln == {"text": f"Running low by the count: {name} (about {n} days)", "href": "#medications", "n": 1}, ln)
+              ln == {"text": want_line, "href": "#medications", "n": 1}, [ln, want_line])
         for w, h in ((1400, 900), (375, 800)):
             pg.set_viewport_size({"width": w, "height": h})
             for theme in ("light", "dark"):
@@ -16530,11 +16543,13 @@ def supply_check(browser, base, cookies, check):
             pg.click(f"{SECT} form.sup-usual button[type=submit]")
         pg.wait_for_function(f"!document.querySelector('{SECT} .sup-now .badge')", timeout=10000)
         tab("overview")
-        check("Supply (#1667, refill 5): Save sends the usual days' supply and days before with the row's other numbers as they were and its "
-              "revision; said; the pill gone (its days left above 2 now), and the Overview's line with it",
+        want_demo_line = f"Running low by the count: Acyclovir 400 mg tablet (counted to {ac_end}), Ondansetron 8 mg tablet (counted to {on_end}) and Allopurinol 300 mg tablet (counted to {al_end})"
+        check("Supply (#1667, refill 5 & 8): Save sends the usual days' supply and days before with the row's other numbers as they were and its "
+              "revision; said; the pill gone (its days left above 2 now), and the medication dropped from the Overview's line while the demo's low counts remain",
               writes() == [["PUT", "/api/profiles/1/medications/supply", {"med": MED, "usual_days": 45, "usual_qty": None, "lead": 2, "remind": False, "off": False,
                                                                          "was": row["rev"]}]]
-              and "Supply settings saved." in said() and line() is None, [writes(), said(), line()])
+              and "Supply settings saved." in said() and line() == {"text": want_demo_line, "href": "#medications", "n": 1} and name not in line()["text"],
+              [writes(), said(), line(), want_demo_line])
         # 8. the count removed, and Undo
         drawer()
         row = js(ROW, MED)
@@ -16786,12 +16801,12 @@ def supply_check(browser, base, cookies, check):
         tab("overview")
         pg.wait_for_selector("#ovDoses .ov-supply", timeout=20000)
         pg.set_viewport_size({"width": 320, "height": 640})
-        js("k => { MEDS.find(m => m.key === k).name = 'Z'.repeat(200); renderAll(); }", MED)
+        js("k => { MEDS.find(m => m.key === 'acyclovir').name = 'Z'.repeat(200); MEDS.find(m => m.key === k).name = 'Z'.repeat(200); renderAll(); }", MED)
         long_fit = [] if js("document.querySelector('#ovDoses .ov-supply')?.textContent.includes('Z'.repeat(200))") else ["the line doesn't name it"]
         for t in ("overview", "medications"):
             tab(t)
             if t == "medications":
-                long_fit += [] if js("document.querySelector('#medSupply li.sup-row .n')?.textContent === 'Z'.repeat(200)") else ["the card doesn't name it"]
+                long_fit += [] if js(f"document.querySelector('#medSupply li.sup-row[data-sup-key=\"{MED}\"] .n')?.textContent === 'Z'.repeat(200)") else ["the card doesn't name it"]
                 drawer()
             pg.wait_for_timeout(200)
             long_fit += [f"{t}, a long name: {x}" for x in fits(t)]
@@ -30327,7 +30342,7 @@ def main():
                 b.querySelector('.edit-acts') && 'corrections in the body'].filter(Boolean);
               return bad.length ? k + ': ' + bad.join(', ') : null; }"""
             not_one = []
-            # (#418) a pharmacy fill with a days' supply, as an import's (the demo's fills have none), first among the fills
+            # (#418) a pharmacy fill with a days' supply and quantity, as an import's, first among the fills
             fill418 = js("""(() => { const e = EV.find(e => e.k === 'rx'), id = 9418000, f = {...e, id, sub: 'Pharmacy fill · Corner Pharmacy · 30-day supply'};
                 DATA.events.push(f); byId.set(id, f); EV.unshift(f);
                 DATA.details[id] = {type: 'med', pharmacy: 'Corner Pharmacy', quantity: '30 tablets', daysSupply: 30, prescriber: 'Dr. Sam Okafor'};
