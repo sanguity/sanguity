@@ -511,7 +511,9 @@ const rangeDash = t => { const s = String(t ?? "").trim(), parts = s.split(/(?!^
 function rowTextPoint(d, i, ev) {
   if (!ev) return null;
   const row = d.rows[i], name = d.series?.[i] ?? row[0], v = rowSaid(row.orig ? row.orig[0] : row[1]), from = d.rowsFrom?.[i];
-  const imp = from ? from[0] : ev.imp, day = from ? isoDay(zParse(from[1])) : isoDay(ev.ts);
+  const imp = from ? from[0] : ev.imp;
+  const day = from ? (typeof from[1] === "string" && /^\d{4}-\d{2}-\d{2}/.test(from[1]) ? from[1].slice(0, 10) : isoDay(zParse(from[1])))
+    : (typeof d.t === "string" && /^\d{4}-\d{2}-\d{2}/.test(d.t) ? d.t.slice(0, 10) : isoDay(ev.ts));
   for (const s of DATA.labs) {
     if (s.watch || s.name !== name || (imp != null && s.imp != null && s.imp !== imp)) continue;
     const on = (s.txt || []).filter(p => (typeof p[0] === "string" && /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? p[0].slice(0, 10) : isoDay(p.ts)) === day);
@@ -536,7 +538,7 @@ function openResultDayForm(box, target, ev, shown, opener) {
     const payload = p.editedDay
       ? {edit: p.editedDay.id, day}
       : {imp: s.imp, test: s.name, unit, t: String(p[0] || ""), value: val, day};
-    const free = drawerBusy(box), at = drawerNow();
+    const free = drawerBusy(msg), at = drawerNow();
     if (!free) return;
     sayIn(msg, "Saving…");
     let r, j;
