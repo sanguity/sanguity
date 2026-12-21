@@ -540,7 +540,7 @@ def _with_days(rng, watch):
     return {"from": min(days), "to": max(days)} if days else None
 
 
-PLANNED = "rule.4"   # which rule a review's names and units were planned by: raised when that changes what one offers
+PLANNED = "rule.5"   # which rule a review's names and units were planned by: raised when that changes what one offers
 
 
 def _stamp(db, pid):
