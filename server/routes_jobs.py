@@ -102,16 +102,19 @@ def confirm_job(pid: int, jid: int, request: Request, body: Optional[Confirm] = 
 class Reread(BaseModel):
     money_out: Dict[str, str] = {}   # a payments spreadsheet's files its review listed: "negative" or "positive" (#1199)
     choose: Any = None   # (#1164) a payments file chosen from, read again with what's chosen (checked against what it offered)
+    columns: Any = None   # (#1383) a lab spreadsheet's {file: {index: field}} (checked via csvmap.check_columns)
+    match_again: bool = False   # (#1383) re-enter column matching with previous choices preselected
 
 
 @router.post("/api/profiles/{pid}/jobs/{jid}/reread", status_code=202)
 def reread_job(pid: int, jid: int, request: Request, body: Reread, s=Depends(user), db=Depends(get_db)):
     """Read a previewed payments spreadsheet again, with the sign for money paid out its review offered to flip, or a
-    payments file chosen from, with the categories, accounts and words chosen (400 for any its review didn't offer).
+    payments file chosen from, with the categories, accounts and words chosen, or an unrecognised lab spreadsheet with
+    matched columns (400 for any its review didn't offer).
     It's read in the background: poll GET .../jobs/{id} until it's waiting in preview again."""
     need(db, s, pid, "editor")
     try:
-        jobs.reread(db, pid, jid, body.money_out, _client_ip(request), body.choose, s)
+        jobs.reread(db, pid, jid, body.money_out, _client_ip(request), body.choose, s, body.columns, body.match_again)
     except jobs.Refused as e:
         raise HTTPException(e.status, str(e)) from None
     return {"id": jid}
