@@ -44,6 +44,11 @@ class Changes(unittest.TestCase):
                   "tests/updater_path.py"):   # (#1598)
             self.assertTrue(run(p)["image"], (p, "the image jobs run it"))
 
+    def test_the_slim_tool_runs_the_image_jobs(self):
+        """(#1321, cold-load 3a) tools/slim.py runs in the image's build, so changing it runs the image jobs."""
+        self.assertTrue(run("tools/slim.py")["image"])
+        self.assertFalse(run("tools/make_icons.py")["image"])
+
     def test_app_code_runs_tests_and_image(self):
         for p in ("www/js/app.js", "www/css/tokens.css", "www/login.html",   # styles and pages: test_css_tokens.py (#252)
                   "watch/receiver.py", "requirements.txt", "build.py", "server/importers/pdf_layouts/x.json"):
