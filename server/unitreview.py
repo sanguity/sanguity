@@ -82,11 +82,16 @@ def _differs(s, others):
     return out
 
 
+# words one panel's name has in one report and not in another; any other word may make it another panel
+_PANEL_WORDS = frozenset("with w wo without and auto automated manual diff differential platelet platelets plt panel profile order "
+                         "complete basic comprehensive reflex".split())
+
+
 def _one_panel(a, b):
-    """Whether two panels' names are one's, written longer in the other ("CBC", "CBC with differential"), with no word in
-    it for another specimen or test ("Protein", "Protein, urine": labmap.specimens, told_apart)."""
+    """Whether two panels' names are one's: the same, or sharing a word and otherwise differing in _PANEL_WORDS only ("CBC",
+    "CBC with differential/platelet"), so "Albumin/creatinine ratio" is never "Albumin", nor "Chemistry, U" "Chemistry"."""
     wa, wb = set(labmap.norm(a).split()), set(labmap.norm(b).split())
-    return (wa <= wb or wb <= wa) and labmap.specimens(a) == labmap.specimens(b) and not labmap.told_apart(a, b)
+    return a == b or bool(wa & wb) and wa ^ wb <= _PANEL_WORDS
 
 
 def _may_be_another(s, others):
