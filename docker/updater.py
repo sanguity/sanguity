@@ -1743,6 +1743,7 @@ class Runner:
                               "--filter", f"label={COMPOSE}project={self.inst.project}",
                               "--filter", f"label={COMPOSE}oneoff=False",
                               "--filter", "status=running",
+                              "--filter", "status=restarting",
                               "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'],
                              TIMEOUT["inspect"])
         orphans = []
