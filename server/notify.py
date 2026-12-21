@@ -4,7 +4,9 @@ Off by default: nothing is sent until an admin sets a notification server (the i
 self-hosted ntfy server's address; General → Notifications) and someone turns notifications on for a profile they can
 see (notify_optins, schema 54; Settings → Notifications), for each kind:
 
-  results   a connected source's pull brought new records (sync.py calls new_results inside the pull's transaction)
+  results   someone else's import brought new records into it (imported(), whats-new 4: an upload, records typed in, a
+            document added, a Health Link, a connected source's pull, the command line's import), at most one per
+            person and profile every RESULTS_QUIET
   doses     a dose is due: each time of a schedule line with Remind me on, not paused, not As needed, of a medication
             still in the records and not ended (med_reminders.py), in the line's own zone (the person who set it,
             as the calendar feed reads it), else the zone of the first person who turned them on, else the server's
@@ -27,7 +29,7 @@ goes to the topic of each person who turned that kind on for it and can still se
 disabled), once each: never to a topic someone without access reads.
 
 What is sent carries no health details, said in one place: message() makes the only words a notification may have,
-from its kind and the profile's name ("Sanguity: new results for Ben", "Sanguity: a dose is due for Ben"), and
+from its kind and the profile's name ("Sanguity: new records for Ben", "Sanguity: a dose is due for Ben"), and
 request() the only request: POST of those words to the person's topic, with Title "Sanguity", Click the install's
 public address (tapping opens Sanguity, where its person signs in to see what it is) and the access token, when one
 goes to this server, as Authorization: Bearer. Nothing else: no result, no medication, no amount, no time. Except one
@@ -70,7 +72,7 @@ TOKEN_META, ENV_META, TOKEN_ENV = "notify.token", "notify.token_env", "NOTIFY_TO
 TOPICS_META = "notify.topics_origin"   # the server's origin the topics were made for
 PURPOSE = "Notification server"
 TITLE = "Sanguity"
-TEXTS = {"results": "Sanguity: new results for {name}", "doses": "Sanguity: a dose is due for {name}",
+TEXTS = {"results": "Sanguity: new records for {name}", "doses": "Sanguity: a dose is due for {name}",   # (#1670, decision 9) "records": an upload may bring visits or claims, not only results
          "refills": "Sanguity: a supply is running low for {name}",
          "refills_named": "Sanguity: {med} is running low for {name}",   # only for a person who ticked Say which medication
          "test": "Sanguity: a test notification. Notifications reach this topic."}
