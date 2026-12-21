@@ -1099,14 +1099,6 @@ def _copy_row(db, ctx, name):
     return r
 
 
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while piece := f.read(1 << 20):
-            h.update(piece)
-    return h.hexdigest()
-
-
 class _NotGood(Exception):
     """The copy itself isn't good (its message says how): a check's finding, not a failure to make one."""
 
@@ -1130,7 +1122,7 @@ def _bring(db, ctx, row, work):
         bad = e.said
     if bad is None and os.path.getsize(got) != row["size"]:
         bad = offsite_s3.S3Error.WRONG_SIZE
-    if bad is None and _sha256(got) != row["sha256"]:
+    if bad is None and offsite.sha256_of(got) != row["sha256"]:
         bad = Refused.SHA_DIFFERS
     if bad is not None:
         raise _NotGood(bad)
@@ -1193,7 +1185,7 @@ def _fetch(db, r, ctx):
         if local is None:
             raise Refused(said[len(Refused.CHECK_FAILED):] if said.startswith(Refused.CHECK_FAILED) else said)
         ctx.stage("restoring")
-        placed = _place(local, dest)
+        placed = offsite.place(local, dest)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if placed == "different":
@@ -1203,38 +1195,6 @@ def _fetch(db, r, ctx):
         return
     ctx.note("offsite.fetch", {"name": name})
     _done(db, ctx, message=Refused.FETCHED, result={"name": name})
-
-
-def _place(local, dest):
-    """local put at dest, never over a file there: "placed", or "same" / "different" for what's there already.
-    Linked (local is in the run's folder, beside it), else copied to dest.part (made new) and that linked."""
-    def here():
-        return "same" if os.path.isfile(dest) and not os.path.islink(dest) and _sha256(dest) == _sha256(local) else "different"
-    if os.path.lexists(dest):
-        return here()
-    os.chmod(local, 0o600)
-    try:
-        os.link(local, dest)
-        return "placed"
-    except FileExistsError:
-        return here()
-    except OSError:   # (another file system, or one without links)
-        pass
-    part = dest + ".part"
-    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with open(local, "rb") as src, os.fdopen(fd, "wb") as out:
-            shutil.copyfileobj(src, out, 1 << 20)
-            out.flush()
-            os.fsync(out.fileno())
-        try:
-            os.link(part, dest)
-        except FileExistsError:
-            return here()
-        return "placed"
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(part)
 
 
 # ---------------------------------------------------------------- how off-site copies stand

@@ -44,9 +44,10 @@ handled from display; it stays in the new one's __context__, and a JSONDecodeErr
 object is the whole decrypted body, keys included. So each failure is caught, and the refusal raised after the block.
 
 Unsealing fails closed: the plaintext goes to dest + ".part" (mode 600, made new), which becomes dest only after the
-last chunk authenticates; on any failure nothing is left behind and Refused is raised.
+last chunk authenticates; on any failure nothing is left behind and Refused is raised. place() puts a backup brought back
+in place, never over a file.
 """
-import base64, binascii, contextlib, datetime, functools, hashlib, itertools, json, os, re, secrets
+import base64, binascii, contextlib, datetime, functools, hashlib, itertools, json, os, re, secrets, shutil
 from collections import namedtuple
 
 from cryptography.exceptions import InvalidTag
@@ -243,6 +244,47 @@ def unseal_file(src, dest, data_keys=None):
                 raise
             return head[4:8].hex()
     raise Refused(Refused.DAMAGED) from None
+
+
+def sha256_of(path):
+    """The SHA-256 (hex) of the file at path."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while piece := f.read(1 << 20):
+            h.update(piece)
+    return h.hexdigest()
+
+
+def place(local, dest):
+    """local put at dest, never over a file there: "placed", or "same" / "different" for what's there already.
+    Linked (local is in the run's folder, beside it), else copied to dest.part (made new) and that linked."""
+    def here():
+        return "same" if os.path.isfile(dest) and not os.path.islink(dest) and sha256_of(dest) == sha256_of(local) else "different"
+    if os.path.lexists(dest):
+        return here()
+    os.chmod(local, 0o600)
+    try:
+        os.link(local, dest)
+        return "placed"
+    except FileExistsError:
+        return here()
+    except OSError:   # (another file system, or one without links)
+        pass
+    part = dest + ".part"
+    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with open(local, "rb") as src, os.fdopen(fd, "wb") as out:
+            shutil.copyfileobj(src, out, 1 << 20)
+            out.flush()
+            os.fsync(out.fileno())
+        try:
+            os.link(part, dest)
+        except FileExistsError:
+            return here()
+        return "placed"
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(part)
 
 
 # ---------------------------------------------------------------- the recovery phrase
