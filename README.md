@@ -803,7 +803,9 @@ Anyone who can view a profile can make a feed of it for themself. The address is
 shown once; get a new one or turn the feed off there any time. A feed is deleted when its person's access ends, and
 when they sign out all other devices, sign in with a recovery code or have their password reset by an admin.
 Google Calendar and Outlook on the web fetch from their own servers, so they need Sanguity reachable over HTTPS
-from the internet; a phone on your home network or tailnet works without that.
+from the internet; a phone on your home network or tailnet works without that. For Google and Outlook, use the
+[sharing port](#sharing-links-and-feeds-from-the-internet): it opens only the links and feeds you mark, not the rest
+of Sanguity.
 
 ### Notifications
 
@@ -834,7 +836,9 @@ section, and prints cleanly.
 A link stops working when it expires (an hour to 90 days), when any owner revokes it, or when the owner who made it stops being one (for good: it doesn't open again if they're made an owner again). Every time it's opened is
 logged in the profile's activity, with the address it came from. The link is shown once; Sanguity keeps only a hash
 of its token, which sits after the `#` so it never reaches a server log. The person you send it to needs to reach
-your Sanguity, so outside your home network or tailnet that means HTTPS from the internet.
+your Sanguity, so outside your home network or tailnet that means HTTPS from the internet. Use the
+[sharing port](#sharing-links-and-feeds-from-the-internet) for that: it opens only the links and feeds you mark, not
+the rest of Sanguity.
 
 **The address links are given at.** With a public address set (`PUBLIC_ORIGINS`), share links, calendar feed addresses
 and their QR codes are made from it, its first `https://` address (by name; else its first), whatever address you
@@ -854,11 +858,15 @@ too. With none set, every name works, as before.
 
 To open share links or fetch calendar feeds from outside your home network (for example Google Calendar or Outlook on
 the web) without putting the sign-in page, Settings or the API on the internet, turn on the **sharing port** (#1339)
-under **Settings → Install → General → Sharing port**. It is off by default.
+under **Settings → Install → General → Sharing port**. It is off by default. This is the recommended way; don't put
+the whole app on the internet for it. Point its tunnel or reverse proxy at the sharing port only, never at
+Sanguity's other ports, whatever host ports they're published at: nginx's `8080` (`8730` on the host in Compose), the
+app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the whole app.
 
 - **What answers there:** only `share.html` and the static files it loads, `POST /api/share/view`,
   `GET`/`HEAD /api/profiles/{pid}/calendar.ics`, and `robots.txt` (`Disallow: /`), and only for share links and calendar
-  feeds you mark **Can be opened from the internet** (links and feeds made before turning it on stay home-network only).
+  feeds you mark **Can be opened from the internet** (**Can be fetched from the internet** on a feed); ones made before
+  turning it on don't answer there.
   Everything else — `/`, `/login.html`, `/api/me`, `/api/healthz`, Settings, and WebSockets — returns a bare `Not found.`
   404. A non-matching `Host` returns 400, a foreign `Origin` returns 403, and requests over the per-address limit return
   429. No cookie is read or set.
@@ -873,7 +881,7 @@ under **Settings → Install → General → Sharing port**. It is off by defaul
   to the network.
 - **Cloudflare Tunnel example:** set **Sharing address** to `https://share.example.org`, then point that public hostname
   at the sharing port only — `http://app:8444` on the compose network or `http://127.0.0.1:8732` on the host (on
-  TrueNAS, `30684` by default) — never at nginx (`8080`/`8730`).
+  TrueNAS, `30684` by default) — never at one of the other ports above.
 - **Caddy example** (with **Sharing address** set to `https://share.example.org`; replace `8732` with `30684` on TrueNAS
   if you keep its default):
   ```caddyfile

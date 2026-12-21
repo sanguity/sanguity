@@ -54,12 +54,14 @@ function localAddress(h) {
   if (h.includes(":")) return h === "::1" || h === "::" || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h);
   return !h.includes(".") || /(^|\.)(localhost|local|lan|home\.arpa|internal|test)$/.test(h);
 }
-/* (#1679) where the public address is set, Settings → Install → General → Host, as a sentence's parts: a link there for
-   an admin, who can change it; anyone else is told an admin sets it */
+/* (#1679) where the public address is set, Settings → Install → General → Host, and the sharing port (#1339), as a
+   sentence's parts: links there for an admin, who can change them; anyone else is told an admin does */
 function publicAddressAt() {
-  const at = "Settings → Install → General → Host";
-  return ME?.user?.is_admin ? ["To make links that open anywhere, set a public address in ", el("a", {href: "settings.html#gen-host", text: at}), "."]
-    : [`To make links that open anywhere, an admin sets a public address in ${at}.`];
+  const host = "Settings → Install → General → Host", port = "Settings → Install → General → Sharing port";
+  const only = ": it opens only the links and feeds you mark, not the rest of Sanguity.";
+  return ME?.user?.is_admin ? ["To make links that open anywhere, set a public address in ", el("a", {href: "settings.html#gen-host", text: host}),
+    ", or turn on the sharing port in ", el("a", {href: "settings.html#gen-sharing", text: port}), only]
+    : [`To make links that open anywhere, an admin sets a public address in ${host}, or turns on the sharing port in ${port}${only}`];
 }
 /* (#1679) beside a link just made (its address url): when it's at a local address, a note that it opens only there,
    and where the public address is set (or, while a sharing port is on, its box, #1339); else null */
