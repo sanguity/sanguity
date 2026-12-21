@@ -556,6 +556,7 @@ class Command(unittest.TestCase):
     def _answers(self, phrase=None, choice=""):
         phrase_line = " ".join(self.words) if phrase is None else phrase
         return [
+            "s3",
             self.fake.url,
             fakes3.REGION,
             fakes3.BUCKET,
@@ -647,6 +648,7 @@ class Command(unittest.TestCase):
         new = fresh_dirs("cmd-wrong-")
         other_words = " ".join(offsite.words_of(P2))
         ans = [
+            "s3",
             self.fake.url, fakes3.REGION, fakes3.BUCKET, "sanguity", "path",
             fakes3.ACCESS_KEY_ID, fakes3.SECRET,
             other_words, other_words, other_words,
@@ -661,6 +663,7 @@ class Command(unittest.TestCase):
         bad = list(self.words)
         bad[2] = "zq7notaword"
         ans = [
+            "s3",
             self.fake.url, fakes3.REGION, fakes3.BUCKET, "sanguity", "path",
             fakes3.ACCESS_KEY_ID, fakes3.SECRET,
             " ".join(bad), " ".join(self.words), "",
@@ -748,9 +751,10 @@ class Command(unittest.TestCase):
     def test_where_asked_again(self):
         new = fresh_dirs("cmd-where-")
         ans = [
+            "s3",
             self.fake.url + "/extra", fakes3.REGION, fakes3.BUCKET, "sanguity", "path",
             fakes3.ACCESS_KEY_ID, fakes3.SECRET,
-            *self._answers(),
+            *self._answers()[1:],
         ]
         r = run_setup(new, ans)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -860,6 +864,7 @@ class NoLeaks(unittest.TestCase):
         # Phrase path
         d1 = fresh_dirs("leak-phrase-")
         r1 = run_setup(d1, [
+            "s3",
             self.fake.url, fakes3.REGION, fakes3.BUCKET, "sanguity", "path",
             fakes3.ACCESS_KEY_ID, fakes3.SECRET, " ".join(self.words), "",
         ])
@@ -869,6 +874,7 @@ class NoLeaks(unittest.TestCase):
         d2 = fresh_dirs("leak-key-")
         shutil.copyfile(KEY_FILE, os.path.join(d2, "auth", "data_key"))
         r2 = run_setup(d2, [
+            "s3",
             self.fake.url, fakes3.REGION, fakes3.BUCKET, "sanguity", "path",
             fakes3.ACCESS_KEY_ID, fakes3.SECRET, "", "",
         ])
@@ -879,6 +885,7 @@ class NoLeaks(unittest.TestCase):
         self.fake.fail("GET", "list", 403, "AccessDenied")
         d3 = fresh_dirs("leak-fail-")
         r3 = run_setup(d3, [
+            "s3",
             self.fake.url, fakes3.REGION, fakes3.BUCKET, "sanguity", "path",
             fakes3.ACCESS_KEY_ID, fakes3.SECRET,
         ])
