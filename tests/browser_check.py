@@ -15199,7 +15199,8 @@ def supply_check(browser, base, cookies, check):
         pg.keyboard.press("Tab")
         lead = est["lead"]
         HINT = (f"An all-day event {lead} {'day' if lead == 1 else 'days'} before the count ends, in each calendar feed of this profile that "
-                "shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full.")
+                "shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the "
+                "morning, a notification too, to each person who turned on Running low for this profile (Settings → You → Notifications).")   # owner OK 2026-12-19 (Question 4)
         NOFEED = "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under Profile → Sharing → Calendar feed."
         at = js(f"""() => {{ const b = document.activeElement, h = document.getElementById(b.getAttribute('aria-describedby') || '-');
           return [b.matches('{SECT} .toggle.sup-remind'), b.textContent, b.getAttribute('aria-pressed'), h?.textContent || null,
@@ -16185,7 +16186,8 @@ def notify_check(check, browser, base, cookies):
     General → Notifications drawn, an http:// server on the internet refused, the server and its access token saved
     from the group's bar (the token never on the page after), Send a test reaching the admin's own topic; You →
     Notifications shown only once a server is set, with this person's own topic to subscribe to (Make a new topic
-    replacing it) and each profile's New results and Dose reminders turned on at once; Outside connections listing
+    replacing it) and each profile's New results, Dose reminders and Running low (Say which medication under it, by the
+    keyboard: refill 7) turned on at once; Outside connections listing
     it. Each part at 320 px, at 200% text, dark, in forced colours, with no serious axe finding. Puts everything back
     as it was. Returns script errors."""
     from server import db as dbm1130, notify as notify1130
@@ -16264,8 +16266,9 @@ def notify_check(check, browser, base, cookies):
         db = dbm1130.connect()
         kinds = [r[0] for r in db.execute("SELECT kind FROM notify_optins WHERE profile_id=1")]
         db.close()
-        check("…You → Notifications, once a server is set: each profile this person can see with New results and Dose "
-              "reminders, a box turned on at once and said", len(rows) >= 2 and all(n == 2 for _, n in rows) and kinds == ["doses"], [rows, kinds])
+        check("…You → Notifications, once a server is set: each profile this person can see with New results, Dose "
+              "reminders and Running low, a box turned on at once and said",
+              len(rows) >= 2 and all(n == 3 for _, n in rows) and kinds == ["doses"], [rows, kinds])   # owner OK 2026-12-19 (Question 6)
         # (#1442) connected sources off: only Dose reminders, and the card's words don't name New results or a portal
         from server import settings as set1442n
         def cs1442n(on):
@@ -16282,11 +16285,56 @@ def notify_check(check, browser, base, cookies):
               document.getElementById('notify').innerText]""")
         finally:
             cs1442n(True)
-        check("…with connected sources off, each profile offers Dose reminders alone and the card's words don't name New results",
-              off1442[0] and all(k == "doses" for k in off1442[0]) and "New results" not in off1442[1] and "portal" not in off1442[1], off1442)
+        check("…with connected sources off, each profile offers Dose reminders and Running low alone and the card's words don't name New results",
+              off1442[0] and all(k == "doses,refills" for k in off1442[0]) and "New results" not in off1442[1] and "portal" not in off1442[1], off1442)   # owner OK 2026-12-19 (Question 6)
         page.goto("about:blank")
         page.goto(base + "/settings.html?profile=1#notify")
         page.wait_for_selector("#notify:not([hidden]) input[data-kind=results]", timeout=20000)
+        # (#1667, refill 7) Running low and Say which medication under it, by the keyboard, focus kept, said
+        rl = "#notify [data-profile='1']"
+        def rkinds():
+            dbc = dbm1130.connect()
+            out = sorted(r[0] for r in dbc.execute("SELECT kind FROM notify_optins WHERE profile_id=1 AND kind LIKE 'refills%'"))
+            dbc.close()
+            return out
+        page.focus(f"{rl} input[data-kind=refills]")
+        with page.expect_response(lambda r: r.url.endswith("/api/me/notify") and r.request.method == "PUT", timeout=10000):
+            page.keyboard.press("Space")
+        page.locator("#notifyMsg", has_text="Running low for").wait_for(timeout=10000)
+        r_on = js(f"""() => {{ const r = document.querySelector("{rl}"), b = r.querySelector('input[data-kind=refills_named]');
+          return [document.activeElement.dataset.kind, !!b, b?.checked ?? null,
+                  b ? document.getElementById(b.getAttribute('aria-describedby') || '-')?.textContent : null]; }}""")
+        check("Notifications (#1667, refill 7): Space on Running low turns it on, shows Say which medication unticked with its hint, keeps focus",
+              r_on == ["refills", True, False, "The medication's name then shows on your lock screen and passes through the notification server."]
+              and rkinds() == ["refills"], [r_on, rkinds()])
+        page.keyboard.press("Tab")
+        named_focus = js("document.activeElement.dataset.kind")
+        with page.expect_response(lambda r: r.url.endswith("/api/me/notify") and r.request.method == "PUT", timeout=10000):
+            page.keyboard.press("Space")
+        page.locator("#notifyMsg", has_text="Say which medication for").wait_for(timeout=10000)
+        check("Notifications (#1667, refill 7): Tab reaches Say which medication; Space turns it on and says so",
+              named_focus == "refills_named" and rkinds() == ["refills", "refills_named"], [named_focus, rkinds()])
+        page.keyboard.press("Shift+Tab")
+        with page.expect_response(lambda r: r.url.endswith("/api/me/notify") and r.request.method == "PUT", timeout=10000):
+            page.keyboard.press("Space")
+        page.locator("#notifyMsg", has_text="Running low for").wait_for(timeout=10000)
+        r_off = js(f"""() => [document.activeElement.dataset.kind, !document.querySelector("{rl} input[data-kind=refills_named]"),
+          document.getElementById('notifyMsg').textContent]""")
+        check("Notifications (#1667, refill 7): Running low off removes Say which medication (and its row), keeps focus on Running low",
+              r_off[0] == "refills" and r_off[1] is True and "off." in r_off[2] and rkinds() == [], [r_off, rkinds()])
+        # leave both on so the reload below draws Say which medication and looks() checks it at 320-1400 px, 200% text, dark, forced colours, axe
+        with page.expect_response(lambda r: r.url.endswith("/api/me/notify") and r.request.method == "PUT", timeout=10000):
+            page.keyboard.press("Space")
+        page.wait_for_selector(f"{rl} input[data-kind=refills_named]", timeout=10000)
+        page.keyboard.press("Tab")
+        with page.expect_response(lambda r: r.url.endswith("/api/me/notify") and r.request.method == "PUT", timeout=10000):
+            page.keyboard.press("Space")
+        page.locator("#notifyMsg", has_text="Say which medication for").wait_for(timeout=10000)
+        card_txt = js("""() => { const b = document.querySelector('[aria-label="About Notifications"]');
+          return (document.getElementById('notify').innerText + ' ' + (b ? (document.getElementById(b.getAttribute('aria-controls'))?.textContent || '') : '')); }""")
+        check("Notifications (#1667, refill 7): the card's help names the Say which medication exception and no upstream relay",
+              "unless you tick Say which medication under a profile's Running low." in card_txt and "upstream relay" not in card_txt
+              and rkinds() == ["refills", "refills_named"], [rkinds(), card_txt[:200]])
         was = js("document.getElementById('notifyTopic').textContent")
         uid = page.evaluate("async () => (await (await fetch('api/me')).json()).user.id")   # (whoever this page is signed in as)
         db = dbm1130.connect()   # (its topic as it is now: a reset earlier in the run makes it new, #1130)
