@@ -1967,10 +1967,10 @@ plain on purpose (`AtRest`).
     The request names only a version and two digests: never an image, a command, a mount, a path or a repository
     (`:376-387`, `SHAPES`);
   - the images: pulled by the digests the request names (from the release's notes, which the app fetched over TLS),
-    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1857-1871`, `pull`); the new
+    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1898-1912`, `pull`); the new
     image's `update.json` must name this very release (`release` is `to`), allow one click from the version running
-    and ask no steps by hand (`:1893-1904`, `policy`); its compose file is read through `docker create` and
-    `docker cp`, never run (`:1873-1891`, `files_of`; `:1271-1285`, `_member`; `Prepare.*`). Any refusal ends the run
+    and ask no steps by hand (`:1934-1945`, `policy`); its compose file is read through `docker create` and
+    `docker cp`, never run (`:1914-1932`, `files_of`; `:1271-1285`, `_member`; `Prepare.*`). Any refusal ends the run
     `failed` before anything changes (`:1336-1380`, `prepare`);
   - the repository is `SANGUITY_IMAGE` from `.env`, an image name with no tag or digest, which the running app's image
     must be of (`docker/updater.py:601-605`, `repository`; `:634-648`, `app_version`); the install (project, folder,
@@ -2000,16 +2000,20 @@ plain on purpose (`AtRest`).
   and the new version for reading the compose files) and a time limit (`docker/updater.py:498-515`, `env`, `docker`;
   `:78-79`, `TIMEOUT`; the runner's log followed at most 8 hours, `:70`, `RELAY_MOST`, and `:955-974`, `_follow`).
   Inspects ask only for the fields they need, never a container's environment (`:492-495`), and compose is asked only
-  for its images and services (`:1397`, `:1407`, `:1758`), never the whole configuration, which would inline `.env`
+  for its images and services (`:1397`, `:1407`, `:1731`, `:1739`, `:1800`), never the whole configuration, which would inline `.env`
   (`Commands.*`).
 - The ticker: while a runner works, `status.json` is written every minute, through every command, so the app's
   silences (15 minutes, 30 once applying: `server/updater.py:852`, `:1032`) only mean a runner that's gone
   (`docker/updater.py:1225-1268`, `Status`, its `_tick` at `:1261-1268`; `:69`, `STATUS_EVERY`; `Ticker.*`). It writes
   through the rollback too, its restore and `up` included, so `update --end` never ends a rollback that's alive (R2-2,
   `Ticker.test_through_the_rollback`).
-- Once Sanguity was stopped, any failure goes back (updater 4, design §5.5; `docker/updater.py:1723-1784`, `go_back`):
-  Sanguity stopped (the up list but `setup`, so a service the new compose file adds is stopped too); `.env` and the
-  compose file put back from their copies when they may have been edited (`:1803-1816`, `put_back`: `read_plain`, then
+- Once Sanguity was stopped, any failure goes back (updater 4, design §5.5; `docker/updater.py:1765-1826`, `go_back`):
+  Sanguity stopped (`:1723-1763`, `stop_services`: the active compose file's services but `updater` and `setup`
+  stopped with `docker compose stop`, and running or restarting project containers absent from it stopped directly with
+  `docker stop` only when their service belongs to the old or new compose file — the old file read from its
+  `.before-update-<from>` copy when replaced — never touching `updater`, `setup`, or unrelated containers sharing the
+  project label); `.env` and the
+  compose file put back from their copies when they may have been edited (`:1845-1858`, `put_back`: `read_plain`, then
   `write_like`, the same bytes, mode and owner; a missing copy is `stuck`, never guessed); once the new version may
   have started, the backup made just before restored with the old image (`restore --rollback`, the app's own guard
   above: the backup's database and today's must name the run); then the old compose files read, the version before
@@ -2036,19 +2040,19 @@ plain on purpose (`AtRest`).
   without a usable record, the install's labels, a count written or a runner that starts, or with an app running an
   image that is neither the record's old nor its new one (Sanguity changed by hand since), `stuck` at once with the
   interrupted words (`Recovery.*`, `Watch.*`).
-- `stuck` only when going back fails too (R7; `docker/updater.py:1826-1855`, `stuck`): Sanguity stopped first (not
+- `stuck` only when going back fails too (R7; `docker/updater.py:1868-1896`, `stuck`): Sanguity stopped first (not
   again when that stop was what failed), never retried; the way back by hand, as the run went (`:810-820`, `way_back`: it starts
   with `docker compose stop`; the files put back only when this run may have edited them, the compose file only when
   it replaced it; the restore only once the new version may have started; "Sanguity may still be running" unless the
   stop worked), is the same in the message, in `DATA_DIR/updater/WHAT-HAPPENED.txt` (handed to PUID, 0600; fixed words, versions, file names, the run id, a time
   and the backup's name, no path and nothing of `.env`; removed when the next run is claimed) and in the log
   (`:199-232`, the words; `Stuck.*`). An error of its own is said by its kind only, never a traceback (`:1592-1606`,
-  in `go`; `:1774-1784`, in `go_back`; `:946-953`, `_relay`; `:1920-1921`, in `watch`).
+  in `go`; `:1816-1826`, in `go_back`; `:946-953`, `_relay`; `:1961-1962`, in `watch`).
 - The new app's last 20 log lines (owner question 4), read before the rollback's stop removes its container (once: not
   when a recovery runner goes back again): printed
   only to the runner's log (relayed by the updater), each line only when it's printable, at most 500 characters, with
   no `=` and no `@` and not like a setting; never put in a status, the database, the page or `WHAT-HAPPENED.txt`
-  (`docker/updater.py:1786-1801`, `app_tail`; `:66`, `APP_LINE`; `Logs.test_the_app_tail_filter`). Those lines were in
+  (`docker/updater.py:1828-1843`, `app_tail`; `:66`, `APP_LINE`; `Logs.test_the_app_tail_filter`). Those lines were in
   Docker's log store on the same host already.
 - No secrets: `.env`'s content is never logged, relayed, put in a status or a heartbeat, nor passed in a command's
   environment; Docker's output is never printed or stored (`docker/updater.py:504-515`, `docker`; the one exception, the
