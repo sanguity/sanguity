@@ -14729,6 +14729,214 @@ def explain_check(check, browser, base, cookies):
         check("…standalone result drawer: panel title gets ⓘ beside #dtitle (keeping #dtitle text clean) and non-panel result gets none",
               res_st == [[True, CBC_P], [False, False]], res_st)
         check("…the open panel popover and sheet, light and dark, at 1400 and 390 px: axe-core finds nothing serious", not axe_panel, axe_panel[:6])
+
+        # ---- Slice 9 of #1520: "About these results" ⓘ in all four places, exact terms, where check, Escape, phone sheet, axe
+        TPOP = """() => { const p = document.getElementById('explainPop');
+          return p && {open: p.matches(':popover-open'), role: p.getAttribute('role'), label: p.getAttribute('aria-label'),
+            title: p.querySelector('.ex-title')?.textContent ?? null,
+            terms: [...p.querySelectorAll('dl.ex-terms dt')].map(x => x.textContent),
+            dds: [...p.querySelectorAll('dl.ex-terms dd')].map(x => x.textContent),
+            foot: p.querySelector('.ex-foot')?.textContent ?? null,
+            parent: p.parentElement?.id || p.parentElement?.tagName || ''}; }"""
+        NEST_CHECK = """sel => { const b = document.querySelector(sel);
+          return b && [b.getAttribute('aria-label'), b.getAttribute('data-tip'), b.getAttribute('aria-controls'),
+            b.getAttribute('aria-expanded'), !b.closest('h2, h3, h4, summary, label')]; }"""
+        want_terms = js("Object.fromEntries(['lab-results', 'labs-legend', 'latest', 'overview-keylabs'].map(p => [p, explainTerms(p).map(t => t.term)]))")
+        want_foot = js("EXPLAIN_SAYS.resultsFoot")
+        res_ok, res_esc, axe_res = {}, {}, []
+
+        # labs-legend (Charts view)
+        tab_click(page, "#tab-labs")
+        page.click("#labsView button[data-view=chart]")
+        page.wait_for_function("!!document.querySelector('#view-labs .chart-aids button.ex-info[data-place=\"labs-legend\"]')", timeout=10000)
+        sel_ll = '#view-labs .chart-aids button.ex-info[data-place="labs-legend"]'
+        meta_ll = js(NEST_CHECK, sel_ll)
+        page.click(sel_ll)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_ll = js(TPOP)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        res_ok["labs-legend"] = (meta_ll == ["About these results", "About these results", "explainPop", "false", True]
+                                 and pop_ll["open"] and pop_ll["role"] == "group" and pop_ll["label"] == "About these results"
+                                 and pop_ll["title"] == "About these results" and pop_ll["terms"] == want_terms["labs-legend"]
+                                 and all(pop_ll["dds"]) and pop_ll["foot"] == want_foot)
+        res_esc["labs-legend"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_ll)}), document.querySelector({json.dumps(sel_ll)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+
+        # latest
+        page.click("#labsView button[data-view=latest]")
+        page.wait_for_function("!!document.querySelector('#labsLatest button.ex-info[data-place=\"latest\"]')", timeout=10000)
+        sel_lt = '#labsLatest button.ex-info[data-place="latest"]'
+        meta_lt = js(NEST_CHECK, sel_lt)
+        page.click(sel_lt)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_lt = js(TPOP)
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            axe_res += axe_check(page, f"About these results popover, 1400 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        res_ok["latest"] = (meta_lt == ["About these results", "About these results", "explainPop", "false", True]
+                            and pop_lt["open"] and pop_lt["terms"] == want_terms["latest"]
+                            and all(pop_lt["dds"]) and pop_lt["foot"] == want_foot)
+        res_esc["latest"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_lt)}), document.querySelector({json.dumps(sel_lt)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+
+        # overview-keylabs
+        tab_click(page, "#tab-overview")
+        page.wait_for_function("!!document.querySelector('#ovKeyLabs button.ex-info[data-place=\"overview-keylabs\"]')", timeout=10000)
+        sel_ov = '#ovKeyLabs button.ex-info[data-place="overview-keylabs"]'
+        meta_ov = js(NEST_CHECK, sel_ov)
+        page.click(sel_ov)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_ov = js(TPOP)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        res_ok["overview-keylabs"] = (meta_ov == ["About these results", "About these results", "explainPop", "false", True]
+                                      and pop_ov["open"] and pop_ov["terms"] == want_terms["overview-keylabs"]
+                                      and all(pop_ov["dds"]) and pop_ov["foot"] == want_foot)
+        res_esc["overview-keylabs"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_ov)}), document.querySelector({json.dumps(sel_ov)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+
+        # lab-results (modal drawer, dwide on)
+        js("setWide(true)")
+        try:
+            js(HGB_DRAW)
+            page.wait_for_function("!!document.querySelector('#drawer button.ex-info[data-place=\"lab-results\"]')", timeout=10000)
+            sel_dr = '#drawer button.ex-info[data-place="lab-results"]'
+            meta_dr = js(NEST_CHECK, sel_dr)
+            page.click(sel_dr)
+            page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+            pop_dr = js(TPOP)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(100)
+            res_ok["lab-results"] = (meta_dr == ["About these results", "About these results", "explainPop", "false", True]
+                                     and pop_dr["open"] and pop_dr["parent"] == "drawer"
+                                     and pop_dr["terms"] == want_terms["lab-results"]
+                                     and all(pop_dr["dds"]) and pop_dr["foot"] == want_foot)
+            res_esc["lab-results"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.getElementById('drawer').open, document.activeElement === document.querySelector({json.dumps(sel_dr)}), document.querySelector({json.dumps(sel_dr)}).getAttribute('aria-expanded')]") == [False, True, True, "false"]
+        finally:
+            js("setWide(false); closeDrawer()")
+
+        check("…“About these results” ⓘ sits outside headings/controls in all four places, lists each place's terms with the fixed foot line, and Escape returns focus (modal drawer stays open)",
+              all(res_ok.values()) and all(res_esc.values()), [res_ok, res_esc, want_terms])
+
+        # where check: every term listed for a place appears as words on that place (with synthetic settings/converted/other-copy/flagged/words fixtures)
+        try:
+            where_bad = js("""() => {
+              const bad = [];
+              const has = (txt, term) => {
+                const lo = String(txt || '').toLowerCase(), t = term.toLowerCase();
+                if (/^[▲▼◆] /.test(term)) return txt.includes(term[0]) && lo.includes(t.slice(2));
+                return lo.includes(t);
+              };
+              const checkPlace = (place, txt) => {
+                for (const t of explainTerms(place)) if (!has(txt, t.term)) bad.push([place, t.term]);
+              };
+              const now = Date.now() - DAY, dayIso = isoDay(now);
+              const pHi = Object.assign([now, 18, 5, 15, 'H'], {ts: now});
+              const pLo = Object.assign([now, 2, 5, 15, 'L'], {ts: now});
+              const pFl = Object.assign([now, 10, 5, 15, 'A'], {ts: now});
+              const pSet = Object.assign([now, 10, 5, 15, ''], {ts: now, rs: 'settings'});
+              const pCopy = Object.assign([now, 10, 5, 15, ''], {ts: now, rangeFrom: 1});
+              const pRef = Object.assign([now, 10, 5, 15, ''], {ts: now});
+              const pRep = Object.assign([now, 10, 5, 15, ''], {ts: now, orig: {v: '1.0', uc: {from: 'g/dL'}}});
+              const mkS = (name, unit, p, extra = {}) => ({name, unit, panel: 'Blood count', n: p ? 1 : 0, pts: p ? [p] : [], txt: [], ...extra});
+              const syn = [
+                mkS('Ex9 Hi', 'g/dL', pHi), mkS('Ex9 Lo', 'g/dL', pLo), mkS('Ex9 Flag', 'g/dL', pFl),
+                mkS('Ex9 Set', 'g/dL', pSet), mkS('Ex9 Copy', 'g/dL', pCopy), mkS('Ex9 Ref', 'g/dL', pRef),
+                mkS('Ex9 Rep', 'g/L', pRep, {uc: {from: 'g/dL'}}),
+                mkS('Ex9 Words', '', null, {txt: [[dayIso, 'Negative']]}),
+              ];
+              const savedSeries = SERIES.slice(), savedDataLabs = DATA.labs.slice(), savedKey = CFG.overview.keyLabs.slice(), savedUsed = RANGES_USED;
+              const savedNotes = [...document.querySelectorAll('.range-note')].map(n => [n, n.textContent]);
+              const savedFrom = state.from, savedTo = state.to, savedSel = new Set(state.sel), hadTable = state.tables.has('Ex9 Rep');
+              try {
+                SERIES.splice(0, SERIES.length, ...savedSeries, ...syn);
+                DATA.labs.splice(0, DATA.labs.length, ...savedDataLabs, ...syn);
+                CFG.overview.keyLabs = ['Ex9 Hi', 'Ex9 Lo', 'Ex9 Flag', 'Ex9 Set', 'Ex9 Rep', ...savedKey];
+                RANGES_USED = 1;
+                state.from = now - 30 * DAY; state.to = now + DAY;
+                // 1. overview-keylabs
+                renderOverview();
+                checkPlace('overview-keylabs', document.getElementById('ovKeyLabs')?.textContent || '');
+                // 2. latest
+                const savedShow = CFG.latest?.show;
+                CFG.latest = {...CFG.latest, show: 'all'};
+                renderLatest();
+                checkPlace('latest', document.getElementById('labsLatest')?.textContent || '');
+                if (savedShow !== undefined) CFG.latest.show = savedShow;
+                // 3. labs-legend (Charts view + table + legend popover + Heatmap legend)
+                state.sel = new Set(['Ex9 Hi', 'Ex9 Lo', 'Ex9 Flag', 'Ex9 Set', 'Ex9 Rep']);
+                state.tables.add('Ex9 Rep');
+                for (const n of document.querySelectorAll('#view-labs .range-note')) n.textContent = RANGE_NOTE + RANGE_NOTE_SETTINGS;
+                renderSeriesList(); renderCharts(); renderHeatmap();
+                checkPlace('labs-legend', (document.getElementById('view-labs')?.textContent || '') + ' ' + (document.getElementById('legendList')?.textContent || '') + ' ' + (document.getElementById('hmLegend')?.textContent || ''));
+                // 4. lab-results (drawer resultTable)
+                const ev = {id: 999991, ts: now, k: 'lab', title: 'Ex9 Draw'};
+                const d = {type: 'result', rows: [
+                  ['Ex9 Hi', 18, 'g/dL', '5-15', 'H'],
+                  ['Ex9 Lo', 2, 'g/dL', '5-15', 'L'],
+                  ['Ex9 Flag', 10, 'g/dL', '5-15', 'A'],
+                  ['Ex9 Set', 10, 'g/dL', '', ''],
+                  ['Ex9 Copy', 10, 'g/dL', '', ''],
+                  ['Ex9 Ref', 10, 'g/dL', '<0.00566', ''],
+                  ['Ex9 Rep', 10, 'g/L', '0.5-1.5', ''],
+                ]};
+                d.rows[6].orig = ['1.0', 'g/dL', '0.5-1.5'];
+                byId.set(999991, ev);
+                try {
+                  const tEl = document.createElement('div');
+                  tEl.append(...resultBody(d, 999991, true));
+                  checkPlace('lab-results', tEl.textContent || '');
+                } finally {
+                  byId.delete(999991);
+                }
+              } finally {
+                SERIES.splice(0, SERIES.length, ...savedSeries);
+                DATA.labs.splice(0, DATA.labs.length, ...savedDataLabs);
+                CFG.overview.keyLabs = savedKey;
+                RANGES_USED = savedUsed;
+                for (const [n, t] of savedNotes) n.textContent = t;
+                state.from = savedFrom; state.to = savedTo; state.sel = savedSel;
+                if (!hadTable) state.tables.delete('Ex9 Rep');
+              }
+              return bad;
+            }""")
+        finally:
+            page.goto(base + "/?profile=1#labs")
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=30000)
+        check("…every results term listed for a place appears as words on that place (including range from settings and settings range)",
+              where_bad == [], where_bad)
+
+        # phone sheet at 390 px for "About these results"
+        page.set_viewport_size({"width": 390, "height": 844})
+        try:
+            page.wait_for_timeout(200)
+            page.click("#labsView button[data-view=latest]")
+            page.wait_for_function("!!document.querySelector('#labsLatest button.ex-info[data-place=\"latest\"]')", timeout=10000)
+            page.click(sel_lt)
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            sh_res = js("""() => { const d = aboutSheet.d, b = d && d.querySelector('.sheet-body');
+              return d && {open: d.open, pop: document.getElementById('explainPop').matches(':popover-open'),
+                h: d.querySelector('.sheet-hd h2').textContent,
+                terms: [...b.querySelectorAll('dl.ex-terms dt')].map(x => x.textContent),
+                foot: b.querySelector('.ex-foot')?.textContent ?? null}; }""")
+            exp_sh = js(f"document.querySelector({json.dumps(sel_lt)}).getAttribute('aria-expanded')")
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                axe_res += axe_check(page, f"About these results sheet, 390 px, {scheme}")[0]
+            page.emulate_media(color_scheme="light")
+            page.click("dialog.sheet[open] .sheet-x")
+            page.wait_for_function("!aboutSheet.d.open", timeout=5000)
+            page.wait_for_timeout(100)
+            back_sh = js(f"[document.activeElement === document.querySelector({json.dumps(sel_lt)}), document.querySelector({json.dumps(sel_lt)}).getAttribute('aria-expanded')]")
+            check("…at 390 px “About these results” opens the bottom sheet with the same terms and foot line, and its ✕ returns focus",
+                  sh_res and sh_res["open"] and not sh_res["pop"] and sh_res["h"] == "About these results"
+                  and sh_res["terms"] == want_terms["latest"] and sh_res["foot"] == want_foot
+                  and exp_sh == "true" and back_sh == [True, "false"], [sh_res, exp_sh, back_sh])
+        finally:
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.emulate_media(color_scheme="light")
+        check("…the open “About these results” popover and sheet, light and dark: axe-core finds nothing serious", not axe_res, axe_res[:6])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -14744,7 +14952,7 @@ def explain_check(check, browser, base, cookies):
     pg.on("pageerror", lambda e: errs2.append(str(e)))
     pg.on("console", lambda m: cons2.append([m.text, (m.location or {}).get("url", "")]) if m.type == "error" else None)
     j2 = pg.evaluate
-    COUNT = "() => [document.querySelectorAll('button.test-page').length, document.querySelectorAll('a.test-page').length, document.querySelectorAll('#hm circle[data-ex]').length, document.querySelectorAll('button.panel-info').length]"
+    COUNT = "() => [document.querySelectorAll('button.test-page').length, document.querySelectorAll('a.test-page').length, document.querySelectorAll('#hm circle[data-ex]').length, document.querySelectorAll('button.panel-info, button.ex-info').length]"
     try:
         pg.goto(base + "/?profile=1#labs")
         pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
@@ -14753,6 +14961,9 @@ def explain_check(check, browser, base, cookies):
         j2("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
         pg.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"Hemoglobin\"]')", timeout=10000)
         seen = {"Labs": j2(COUNT)}
+        pg.click("#labsView button[data-view=latest]")
+        pg.wait_for_function("!document.getElementById('labsLatest').hidden", timeout=10000)
+        seen["Latest"] = j2(COUNT)
         pg.click("#labsView button[data-view=heatmap]")
         pg.wait_for_function("!!document.querySelector('#hm g.hm-tq')", timeout=10000)
         j2("state.tables.add('#hm'); renderHeatmap()")
@@ -14764,13 +14975,14 @@ def explain_check(check, browser, base, cookies):
         seen["Overview"] = j2(COUNT)
         j2("(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()")
         pg.wait_for_function("!!document.querySelector('#dbody table.data')", timeout=10000)
-        seen["drawer"] = j2("[document.querySelectorAll('#dbody button.test-page').length, document.querySelectorAll('#dbody a.test-page').length, document.querySelectorAll('#drawer button.panel-info').length]")
+        seen["drawer"] = j2("[document.querySelectorAll('#dbody button.test-page').length, document.querySelectorAll('#dbody a.test-page').length, document.querySelectorAll('#drawer button.panel-info, #dbody button.ex-info').length]")
         state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         j2("closeDrawer()")
         other = [c for c in cons2 if "/api/explanations" not in c[1]]
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
-        check("…with GET explanations failing, Labs, the heatmap, the Overview and the drawer draw today's links and no ? or panel ⓘ button, with no script error and no message shown",
-              all(v[0] == 0 and v[1] >= 5 and v[2] == 0 and v[3] == 0 for v in (seen["Labs"], seen["heatmap"])) and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1 and seen["Overview"][3] == 0
+        check("…with GET explanations failing, Labs, Latest, the heatmap, the Overview and the drawer draw today's links and no ? or panel/results ⓘ button, with no script error and no message shown",
+              all(v[0] == 0 and v[1] >= 5 and v[2] == 0 and v[3] == 0 for v in (seen["Labs"], seen["heatmap"]))
+              and seen["Latest"][3] == 0 and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1 and seen["Overview"][3] == 0
               and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and seen["drawer"][2] == 0 and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
               [seen, state2, toasts, errs2, other, failed_load])
     except Exception as e:
