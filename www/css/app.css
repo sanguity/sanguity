@@ -668,7 +668,7 @@ dialog.sheet[open]{display:flex;flex-direction:column;padding-bottom:env(safe-ar
   #presets.seg,#periodMore,#periodWords{display:none}   /* the records bar's, not Settings' condition presets (presets.js, the same id) */
 }
 .filters{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;padding:var(--sp-3) var(--sp-5);border-bottom:1px solid var(--grid);background:var(--surface)}
-.dates{display:flex;gap:var(--sp-2);align-items:center;color:var(--muted);font-size:var(--fs-3)}
+.dates{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;max-width:100%;color:var(--muted);font-size:var(--fs-3)}
 .search{min-width:200px}
 /* a search field (#1267): the field's look with a magnifier inside it at the start, in --muted, so it reads as a search
    and not a bare box; <span class="search-box"><svg class="icon">…#i-search</svg><input type="search"></span> */
@@ -1919,10 +1919,12 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
    rather than cut off, the picked one ticked; the period in words; the date boxes only for custom dates. The presets
    and More… a little narrower than other pick-ones (8 px each side), so the date boxes and Reset fit on their row
    beside the sidebar at 1100 px (core.js presetsFit, #1323) */
-.filters .seg>button{padding-inline:var(--sp-2)}
+#presets.seg{flex-wrap:wrap}   /* at 400% text its buttons wrap instead of running past the screen (#1957); presetsFit keeps one row while there's room */
+.filters .seg>button{padding-inline:var(--sp-2);white-space:normal}
+.period-more{flex:0 1 auto;min-width:0;max-width:100%}
 .period-more .menu-list{left:anchor(left);right:auto;width:max-content;min-width:200px;max-width:min(320px,calc(100vw - 24px));max-height:min(60vh,440px,var(--menu-room,100vh))}
 .period-words[hidden],.dates[hidden]{display:none}
-.dates input{color:var(--ink)}
+.dates input{max-width:100%;color:var(--ink)}
 /* (these rules' comment is in records.css, with the first of them) */
 .ck-strip>svg{display:block;width:100%}
 .sb-bar{fill:var(--muted)}

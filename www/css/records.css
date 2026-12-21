@@ -586,8 +586,9 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
   html.sg-docked :is(.cost-main,.cost-side,.cost-foot){grid-column:1;grid-row:auto}
 }
 /* (these rules' comment is in app.css, with the first of them) */
-.period-more-btn{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:32px;margin:0;border:1px solid var(--axis);border-radius:var(--r-sm);background:var(--raised);
-  padding:var(--sp-1) var(--sp-2);color:var(--ink2);font-weight:var(--fw-medium);line-height:1.45;white-space:nowrap;cursor:pointer}
+.period-more-btn{display:inline-flex;align-items:center;gap:var(--sp-2);max-width:100%;min-height:32px;margin:0;border:1px solid var(--axis);border-radius:var(--r-sm);background:var(--raised);
+  padding:var(--sp-1) var(--sp-2);color:var(--ink2);font-weight:var(--fw-medium);line-height:1.45;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.period-more-btn>.menu-caret{flex:none}
 .period-more-btn:hover{color:var(--ink)}
 @media (max-width:640px),(pointer:coarse){ .period-more-btn{min-height:44px} }
 .period-more-btn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}

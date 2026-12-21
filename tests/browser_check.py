@@ -18340,6 +18340,86 @@ def med_lane_stale_1682_check(check, browser, base, cookies):
     return errs
 
 
+def period_bar_400_1957_check(check, browser, base, cookies):
+    """(#1957) As the owner whose cookies are given, on profile 1: at 1280 px with text at 400% (big_text_css(4)) and at
+    320 px, on every Records tab that shows the period bar (Labs, Body and activity, Timeline, Medications, Costs'
+    Claims; Overview and Documents too if shown), every visible control in the period bar sits inside the screen with
+    no sideways scroll on the page or in #presets, and axe finds nothing serious. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    probe = r"""() => {
+      const vw = document.documentElement.clientWidth, docW = document.documentElement.scrollWidth;
+      const bar = document.querySelector('.filters'), ps = document.getElementById('presets');
+      const items = [];
+      for (const el of document.querySelectorAll('.filters button, .filters input, #periodPill, #periodReset, #periodWords')) {
+        if (!el.checkVisibility()) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.left < -1 || r.right > vw + 1)
+          items.push(`${el.id || el.className || el.tagName}(${el.textContent.trim().slice(0, 20)}): left=${Math.round(r.left)} right=${Math.round(r.right)} vw=${vw}`);
+      }
+      if (ps && ps.checkVisibility() && ps.scrollWidth > ps.clientWidth + 1)
+        items.push(`#presets scrollWidth=${ps.scrollWidth} clientWidth=${ps.clientWidth}`);
+      if (bar && bar.checkVisibility() && bar.scrollWidth > bar.clientWidth + 1)
+        items.push(`.filters scrollWidth=${bar.scrollWidth} clientWidth=${bar.clientWidth}`);
+      const dates = document.getElementById('dates');
+      if (dates && dates.checkVisibility() && dates.scrollWidth > dates.clientWidth + 1)
+        items.push(`#dates scrollWidth=${dates.scrollWidth} clientWidth=${dates.clientWidth}`);
+      return {shown: !!(bar && bar.checkVisibility()) || !!document.getElementById('periodPill')?.checkVisibility(),
+        vw, docW, over: docW > vw + 1, items};
+    }"""
+    tabs = ("labs", "health", "timeline", "medications", "costs")
+    page_no_scroll = {"labs", "health", "timeline", "medications", "labs-custom"}
+    long_ms = "Second course of maintenance therapy at Riverside Cancer Ctr"
+    bad, serious, checked_tabs = {}, [], set()
+    try:
+        page.goto(base + "/?profile=1#labs-chart")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.querySelector('#presets button')", timeout=20000)
+        js("document.fonts.ready")
+        page.wait_for_timeout(300)
+        for (w, h), k in (((1280, 900), 4), ((320, 640), 1)):
+            page.set_viewport_size({"width": w, "height": h})
+            js(ADOPT_CSS_JS, big_text_css(k))
+            for t in tabs:
+                js("t => { switchTab(t); if (t === 'costs' && typeof costState === 'object') { costState.view = 'claims'; renderAll(); } scrollTo(0, 0); }", t)
+                page.wait_for_timeout(200)
+                got = js(probe)
+                if got["shown"]:
+                    checked_tabs.add((w, k, t))
+                if got["items"] or (t in page_no_scroll and got["over"]):
+                    bad[f"{t} {w}px {k * 100}%"] = got
+                if t == "labs":
+                    serious += axe_check(page, f"Period bar on Labs at {w}px {k * 100}% (#1957)")[0]
+            # custom dates visible at 1280px 400%, and a 60-character milestone at both sizes
+            if k == 4:
+                js("() => { switchTab('labs'); state.preset = 'custom'; renderAll(); scrollTo(0, 0); }")
+                page.wait_for_timeout(200)
+                got = js(probe)
+                if got["items"] or got["over"]:
+                    bad[f"labs-custom {w}px {k * 100}%"] = got
+            js("l => { MILESTONES.push({date: '2026-03-02', label: l}); applyPreset(msKey(MILESTONES.at(-1))); switchTab('labs'); scrollTo(0, 0); }", long_ms)
+            page.wait_for_timeout(200)
+            got = js(probe)
+            if got["items"] or got["over"]:
+                bad[f"labs-milestone {w}px {k * 100}%"] = got
+            js("() => { MILESTONES.pop(); applyPreset('2y'); }")
+            js(ADOPT_CSS_JS, "")
+        need = {(w, k, t) for (w, k) in ((1280, 4), (320, 1)) for t in tabs}
+        check("Period bar (#1957): at 1280 px with 400% text and at 320 px, every visible period-bar control sits inside "
+              "the screen on each Records tab with no sideways scroll (custom dates and a 60-char milestone included)",
+              not bad and need <= checked_tabs, [bad, sorted(need - checked_tabs)])
+        check("…and axe finds nothing serious on Labs' period bar at 1280 px 400% and 320 px (#1957)", not serious, serious)
+    except Exception as e:
+        check("Period bar at 400% text and 320 px (#1957) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def upload_waiting_1680_check(check, browser, base, cookies):
     """(#1680) As the owner whose cookies are given, on a new profile of their own with nothing imported (deleted after):
     a CSV uploaded in Sources → Upload files and left at its review, then the page loaded again. Upload files lists it
@@ -45038,6 +45118,8 @@ def main():
             check("…and no script fails there (#1682)", not errs1682, errs1682)
             errs1682 = med_lane_stale_1682_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Over time with stale records (#1682)", not errs1682, errs1682)
+            errs1957 = period_bar_400_1957_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in the period bar at 400% text and 320 px (#1957)", not errs1957, errs1957)
 
             # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
             errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies(), pw_devices)
