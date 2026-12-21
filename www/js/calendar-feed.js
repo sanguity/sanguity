@@ -74,7 +74,7 @@ function calFound(pid) {
     CAL_NOW = {pid, feed: d.mine}; sideFound();
     NET_AT = d.sharing?.address || null;
     $("#calNetRow").hidden = !NET_AT;   // a new feed's box: only while a sharing port is on (its ticked state kept as the person left it)
-    if (NET_AT) $("#calNetHint").textContent = `At ${NET_AT}. Google Calendar and Outlook on the web need it; without it, only a calendar app on your home network gets updates.`;
+    if (NET_AT) $("#calNetHint").textContent = `At ${NET_AT}. Google Calendar and Outlook on the web fetch from the internet. Without it, a calendar app gets updates only where Sanguity itself can be reached.`;
     busyPart(card, false);
     card.hidden = false;
     $("#calSetup").hidden = true;
@@ -92,7 +92,7 @@ function calFound(pid) {
       $("#calNetNowRow").hidden = !NET_AT && !f.internet;   // (#1339) a marked feed keeps its switch, to turn it off
       $("#calNetNow").checked = f.internet;
       $("#calNetNowHint").textContent = NET_AT ? `At ${NET_AT}. Changing it gives your feed a new address: subscribe again with it.`
-        : "No sharing port is on now, so nothing fetches it from the internet. Turning this off gives your feed a new address: subscribe again with it.";
+        : "No sharing port is on now, so this does nothing until one is. Turning it off gives your feed a new address: subscribe again with it.";
     }
     const others = d.everyone || [];
     $("#calOthers").hidden = !others.length;
@@ -171,17 +171,17 @@ function calFound(pid) {
   $("#calLabsNow").onchange = () => patch({labs: $("#calLabsNow").checked});
   $("#calMedsNow").onchange = () => patch({meds: $("#calMedsNow").checked});   // (#162)
   /* (#1339, sharing-port 5) the feed's mark, changed with a new address: its base changes either way (the sharing address
-     or the home one) and the address is shown once, so its calendar apps subscribe again; a token given out for the home
-     network never starts answering on the internet. Asked first; Cancel puts the switch back. */
+     or the app's own) and the address is shown once, so its calendar apps subscribe again; a token given out for the app's
+     own address never starts answering on the sharing port. Asked first; Cancel puts the switch back. */
   $("#calNetNow").onchange = async () => {
     const box = $("#calNetNow"), want = box.checked, p = pid, name = nameOf(p);
     const yes = await ask(want
       ? {title: "Let calendar apps fetch your feed from the internet?", action: "Get internet address",
          message: `Your feed gets a new address, at ${NET_AT}. The one it has now stops working at once: subscribe again with the new one.`}
-      : {title: "Keep your feed on your home network?", action: "Get new address",
-         message: "Your feed gets a new address for your home network. The one it has now stops working at once: subscribe again with the new one."});
+      : {title: "Take your feed off the sharing port?", action: "Get new address",
+         message: "Your feed gets a new address, which works only where Sanguity itself can be reached. The one it has now stops working at once: subscribe again with the new one."});
     if (!yes) { box.checked = !want; box.focus(); return; }
-    const said = want ? "New address made, for the internet; the old one no longer works." : "New address made, for your home network; the old one no longer works.";
+    const said = want ? "New address made, on the sharing port; the old one no longer works." : "New address made, not on the sharing port; the old one no longer works.";
     try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST", {internet: want}), said, said); }
     catch (e) { box.checked = !want; if (!theirs(p, name, e.message)) say(e.message, true); }
   };

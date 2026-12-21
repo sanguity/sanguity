@@ -1099,6 +1099,17 @@ class LocalAddress(unittest.TestCase):
             self.assertIn("it opens only the links and feeds you mark, not the rest of Sanguity.", text)
             self.assertEqual('"href":"settings.html#gen-sharing"' in tree, admin, (admin, tree))
 
+    def reach(self, link, sharing):
+        """What the list says of where a link opens (slReach), "" for nothing."""
+        from pagejs import page_js
+        return page_js(f"slReach({json.dumps(link)}, {json.dumps(sharing)}) || ''", ["share-links.js"], LOCAL_PAGE)
+
+    def test_the_list_says_where_each_link_opens(self):
+        """(#1339) "Home network only" was untrue with a public address set: an unmarked link opens there too."""
+        on, marked, plain = {"address": "https://share.example.test"}, {"state": "active", "internet": True}, {"state": "active", "internet": False}
+        self.assertEqual([self.reach(marked, on), self.reach(plain, on), self.reach(marked, None), self.reach(plain, None)],
+                         [" · From the internet", " · Not on the sharing port", " · From the internet, once a sharing port is on", ""])
+
     def test_no_note_beside_a_public_link(self):
         for url in ("https://records.example.com/share.html#tok", "https://records.example.com/sanguity/share.html#tok", "http://8.8.8.8/share.html#tok"):
             self.assertIsNone(self.note(url, True), url)

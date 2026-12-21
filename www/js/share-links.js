@@ -71,6 +71,12 @@ function localLinkNote(url, sharingOn = false) {
     ...(sharingOn ? ["To make a link that opens anywhere, tick “Can be opened from the internet” on a new one."] : publicAddressAt()));   // (#1339) the sharing port's box, while one is on
 }
 
+/* (#1339, sharing-port 5) where the link l opens, for its meta line in the list: said while a sharing port is on
+   (sharing: the listing's, {address}), and for a marked one always. An unmarked one opens wherever Sanguity itself does,
+   which may be from the internet too (a public address), so it's said by the port alone */
+const slReach = (l, sharing) => l.internet ? (sharing ? " · From the internet" : " · From the internet, once a sharing port is on")
+  : sharing ? " · Not on the sharing port" : null;
+
 function shareLinksPanel(p, {open = false} = {}) {
   const box = el("div", {class: "share-links", hidden: true});
   const msg = el("span", {class: "msg", role: "status"});
@@ -99,15 +105,12 @@ function shareLinksPanel(p, {open = false} = {}) {
       return;
     }
     const names = Object.fromEntries(info.sections.map(s => [s.id, s.label]));
-    // (#1339, sharing-port 5) where each link opens: said in its meta line while a sharing port is on, and for a marked one always
-    const reach = l => l.internet ? (info.sharing ? " · From the internet" : " · From the internet, once a sharing port is on")
-      : info.sharing ? " · Home network only" : null;
     // each date kept whole (keepDates, util-app.js), so a date and its time take two lines at most (#505: a word a line at
     // 768 px); where the list is too narrow for that, it's a cell a line (app.css)
     list.replaceChildren(scrollBox({class: "share-scroll", "aria-label": "Share links"}, el("table", {class: "tbl"},
       el("thead", {}, el("tr", {}, ...["Link", "Shows", "Ends", "Opened", ""].map(thOf))),
       el("tbody", {}, ...rows.map(l => el("tr", {class: l.state === "active" ? "" : "ended", "data-link": l.id},
-        el("td", {}, el("b", {text: l.label || "Unnamed link"}), el("div", {class: "muted"}, keepDates(`made by ${l.created_by}, ${when(l.created)}`), reach(l))),
+        el("td", {}, el("b", {text: l.label || "Unnamed link"}), el("div", {class: "muted"}, keepDates(`made by ${l.created_by}, ${when(l.created)}`), slReach(l, info.sharing))),
         el("td", {}, l.sections.map(s => names[s] || s).join(", ") + (l.labs.length ? ` (${l.labs.length} lab${l.labs.length === 1 ? "" : "s"})` : ""),
           el("div", {class: "muted"}, keepDates(slRange(l.from, l.to)))),
         el("td", {}, l.state === "active" ? keepDates(when(l.expires)) : SL_STATE[l.state],
@@ -152,7 +155,7 @@ function shareLinksPanel(p, {open = false} = {}) {
     const go = el("button", {class: "btn primary", type: "submit", text: "Make the link"});
     // (#1339, sharing-port 5) while a sharing port is on: whether the link opens through it, ticked to start with (owner decision 1 (b))
     const netAt = info.sharing?.address || null;
-    const netHint = netAt ? el("small", {class: "muted", id: `sl-net-${p.id}`, text: `Opens at ${netAt}. Without it, the link opens only on your home network.`}) : null;
+    const netHint = netAt ? el("small", {class: "muted", id: `sl-net-${p.id}`, text: `Opens at ${netAt}. Without it, the link opens only where Sanguity itself can be reached.`}) : null;
     const internet = netAt ? el("input", {type: "checkbox", checked: true, "aria-describedby": netHint.id}) : null;
 
     function chosen() {

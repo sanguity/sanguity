@@ -270,9 +270,9 @@ class Words(unittest.TestCase):
             "opened the share link “Clinic”", "made the share link “Clinic” for the internet", "made the share link “Clinic”",
             "made a calendar feed (minimal details) for the internet", "made a calendar feed (full details)",
             "gave their calendar feed a new address, for the internet",
-            "gave their calendar feed a new address, for their home network only", "gave their calendar feed a new address",
+            "gave their calendar feed a new address, not on the sharing port", "gave their calendar feed a new address",
             "changed their calendar feed to minimal details, with expected labs, for the internet",
-            "changed their calendar feed to full details, without expected labs, for their home network only",
+            "changed their calendar feed to full details, without expected labs, not on the sharing port",
             "changed their calendar feed to full details, with expected labs", "turned off their calendar feed"])
 
 
