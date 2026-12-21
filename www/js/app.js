@@ -378,6 +378,7 @@ async function settingsLoad() {
   } catch (e) { emptyCard("Records", "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
+  if (typeof sgEarlyEnd === "function") sgEarlyEnd();   // (#1321, cold load 3b) early.js's answers nobody took, let go
   for (const t of Object.keys(TAB_FILES)) tabFiles(t).catch(() => {});   // (#1321) every other tab's scripts now, so one opened later is drawn at once
   journalSaved();   // the first entry on a profile with no records, saved: the page again, with it open (journal.js, #477)
   journalResume();  // Add → Journal entry from another page (journal.js)
