@@ -1592,12 +1592,12 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .upd .copy-val-row code{overflow-wrap:anywhere}
 .upd details>summary{cursor:pointer;margin:var(--sp-2) 0}
 .upd .gu-says{margin:var(--sp-1) 0 var(--sp-2)}
-.gu-steps{list-style:none;margin:var(--sp-2) 0;padding:0}
-.gu-steps li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2);margin:0 0 var(--sp-1)}
-.gu-steps li[data-at="next"]{color:var(--ink2)}
-.gu-steps li[data-at="now"]{font-weight:var(--fw-semibold)}
-.gu-steps li[data-at="done"] .icon{color:var(--good)}
-.gu-steps .gu-stage{flex-basis:100%;font-weight:var(--fw-regular);margin-left:calc(1em + var(--sp-2))}
+#guOne .gu-steps{list-style:none;margin:var(--sp-2) 0;padding:0}
+#guOne .gu-steps li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2);margin:0 0 var(--sp-1)}
+#guOne .gu-steps li[data-at="next"]{color:var(--ink2)}
+#guOne .gu-steps li[data-at="now"]{font-weight:var(--fw-semibold)}
+#guOne .gu-steps li[data-at="done"] .icon{color:var(--good)}
+#guOne .gu-steps .gu-stage{flex-basis:100%;font-weight:var(--fw-regular);margin-left:calc(1em + var(--sp-2))}
 /* saved Trends views (#37, trends-views.js) */
 .tv{padding:0 var(--sp-4) var(--sp-2)}
 .tv .btn{margin:0}
