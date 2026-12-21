@@ -505,17 +505,29 @@ def web_and_https():
 
 def sharing_port():
     """(#1339) The sharing port is the app's port 8444, documented as a mapping to uncomment in compose.yaml,
-    compose.release.yaml and CasaOS, listed in docker/allinone.py, and exposed by docker/app.Dockerfile."""
-    for label, path in (("compose.yaml", os.path.join(ROOT, "compose.yaml")),
-                        ("compose.release.yaml", os.path.join(ROOT, "compose.release.yaml")),
-                        ("casaos", os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml"))):
+    compose.release.yaml and CasaOS (and never actively published by default), listed in docker/allinone.py's docstring,
+    and exposed by docker/app.Dockerfile."""
+    import ast
+    for label, path, var in (("compose.yaml", os.path.join(ROOT, "compose.yaml"), "SHARING_PUBLISHED_PORT"),
+                             ("compose.release.yaml", os.path.join(ROOT, "compose.release.yaml"), "SHARING_PUBLISHED_PORT"),
+                             ("casaos", os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml"), None)):
         text = open(path, encoding="utf-8").read()
-        check(f"{label}: the sharing port's mapping documented, commented out (#1339)",
-              re.search(r"#\s*-\s*\"[^\"]*:8444\"", text) is not None)
-    allinone = open(os.path.join(ROOT, "docker", "allinone.py"), encoding="utf-8").read()
-    check("the all-in-one container says 8444 is the sharing port (#1339)", "Port 8444" in allinone)
+        doc = yaml.safe_load(text) or {}
+        active = sorted(n for n, svc in (doc.get("services") or {}).items() if 8444 in container_ports(svc))
+        check(f"{label}: no service publishes 8444 by default (#1339)", not active, active)
+        app_block = re.search(r"^  app:\n(.*?)(?=^  \S|\Z)", text, re.M | re.S)
+        app_text = app_block.group(1) if app_block else ""
+        if var:
+            pat = r"#\s*-\s*\"[^\"]*" + re.escape(var) + r"[^\"]*:8444\""
+            msg = f"{label}: the sharing port's mapping under app uses {var}, commented out (#1339)"
+        else:
+            pat = r"#\s*-\s*\"[^\"]*:8444\""
+            msg = f"{label}: the sharing port's mapping under app documented, commented out (#1339)"
+        check(msg, re.search(pat, app_text) is not None)
+    allinone_doc = ast.get_docstring(ast.parse(open(os.path.join(ROOT, "docker", "allinone.py"), encoding="utf-8").read())) or ""
+    check("the all-in-one container docstring says 8444 is the sharing port (#1339)", "Port 8444" in allinone_doc)
     docker = open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8").read()
-    check("the image exposes 8444 (#1339)", re.search(r"EXPOSE [^\n]*\b8444\b", docker) is not None)
+    check("the image exposes 8444 (#1339)", re.search(r"^\s*EXPOSE [^\n]*\b8444\b", docker, re.M) is not None)
 
 
 def no_new_privileges(svc):
@@ -847,7 +859,7 @@ def truenas(want, lib_dir):
         ports = {p["published"] for s in rendered["services"].values() for p in s.get("ports", [])}
         want_ports = {tv["network"][k]["port_number"] for k in ("web_port", "receiver_port", "https_port", "sharing_port")
                       if tv["network"].get(k, {}).get("bind_mode", "published") == "published"}
-        check(f"truenas ({t}): published on its web and receiver ports", ports == want_ports, (ports, want_ports))
+        check(f"truenas ({t}): published on its web, receiver, HTTPS and sharing ports as configured", ports == want_ports, (ports, want_ports))
         rx = {p["published"] for p in rendered["services"]["receiver"].get("ports", [])}
         check(f"truenas ({t}): the app gets the receiver's published port, for the phone upload address (#1007)",
               {int(app_env.get("RECEIVER_PORT", 0))} == rx, (app_env.get("RECEIVER_PORT"), rx))
