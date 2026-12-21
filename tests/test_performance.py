@@ -19,9 +19,10 @@ folder and served by the real backend. On it this measures, and fails when a bud
   - the app's static files (#253): its stylesheets, fonts and SVG icons, in bytes
   - (#328, #1321; ColdLoad) each page's cold load on a slow connection, on the demo profile: Chromium throttled to
     1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app compressed as nginx sends it;
-    each page's first contentful paint, the Overview's ready mark, what a page is sent before its first paint and (the
-    Overview) before its ready mark, the ready mark of a deep link to a tab whose scripts load when it's first opened
-    (#1321, cold-load 2: Labs' charts and Costs, report only), and how much of each stylesheet and script it uses
+    each page's first contentful paint, the Overview's ready mark, its API requests and when its scripts ended before
+    that mark (#1321, cold-load 3), what a page is sent before its first paint and (the Overview) before its ready mark,
+    the ready mark of a deep link to a tab whose scripts load when it's first opened (#1321, cold-load 2: Labs' charts
+    and Costs, report only), and how much of each stylesheet and script it uses
     (python3 tests/test_performance.py ColdLoad runs these alone)
 
 Times are the median of several runs and their budgets leave room for CI's slower machines; sizes and element counts
@@ -698,8 +699,13 @@ COLD_JS = r"""() => { const paint = Object.fromEntries(performance.getEntriesByT
   for (const r of performance.getEntriesByType('resource')) { const k = kind(r); sent[k] = (sent[k] || 0) + r.encodedBodySize;
     if (fcp != null && r.responseEnd <= fcp) first[k] = (first[k] || 0) + r.encodedBodySize;
     if (mark && r.responseEnd <= mark.startTime) readySent[k] = (readySent[k] || 0) + r.encodedBodySize; }
+  const api = performance.getEntriesByType('resource').filter(r => /\/api\//.test(r.name))
+    .map(r => [r.name.split('/api/')[1].split('?')[0].replace(/^profiles\/\d+\//, 'profiles/{pid}/'), Math.round(r.startTime), Math.round(r.responseEnd)])
+    .sort((a, b) => a[1] - b[1]);
+  const jsBefore = mark ? performance.getEntriesByType('resource').filter(r => /\/js\//.test(r.name) && r.responseEnd <= mark.startTime) : [];
+  const scriptsEnd = jsBefore.length ? Math.round(Math.max(...jsBefore.map(r => r.responseEnd))) : null;
   return {fp: paint['first-paint'] ?? null, fcp, ready: mark ? mark.startTime : null, load: nav ? nav.loadEventStart || null : null, sent, first,
-    ready_sent: readySent, all: typeof tabsAllIn === 'undefined' || tabsAllIn}; }"""
+    ready_sent: readySent, api, scripts_end: scriptsEnd, all: typeof tabsAllIn === 'undefined' || tabsAllIn}; }"""
 
 
 def cold_pages(pid):
@@ -912,7 +918,7 @@ class ColdLoad(unittest.TestCase):
         fails, and each is within its budget (#1321: sign-in's and setup's first paint, every other page's, the
         Overview's ready)"""
         from playwright.sync_api import sync_playwright
-        got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first", "ready_sent")}, []
+        got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first", "ready_sent", "api", "scripts_end")}, []
         with sync_playwright() as p:
             browser = p.chromium.launch()
             for name, path, signed, runs, ready in cold_pages(self.pid):
@@ -926,12 +932,17 @@ class ColdLoad(unittest.TestCase):
                 got["first"][name] = {k: mid["first"].get(k, 0) for k in COLD_KINDS}
                 if ready:
                     got["ready_sent"][name] = {k: mid["ready_sent"].get(k, 0) for k in COLD_KINDS}
+                    got["api"][name] = mid["api"]
+                    got["scripts_end"][name] = mid["scripts_end"]
             browser.close()
         for k, v in got.items():
             measure({"fcp": "cold_fcp_ms", "fp": "cold_fp_ms", "ready": "cold_ready_ms", "load": "cold_load_ms",
-                     "sent": "cold_sent", "first": "cold_before_paint", "ready_sent": "cold_before_ready"}[k] + "_by_page", v)
+                     "sent": "cold_sent", "first": "cold_before_paint", "ready_sent": "cold_before_ready",
+                     "api": "cold_api", "scripts_end": "cold_scripts_end_ms"}[k] + "_by_page", v)
         self.assertEqual(errors, [])
         self.assertIn("overview", got["ready"])
+        paths = {a[0] for a in got["api"]["overview"]}
+        self.assertTrue({"me", "profiles/{pid}/data"} <= paths, got["api"]["overview"])
         over, auth = {}, ("sign-in", "setup")   # (#1321) the budgets, as PageBudgets.check holds a tab's
         for name, values in (("cold_signin_paint_ms", {k: v for k, v in got["fcp"].items() if k in auth}),
                              ("cold_paint_ms", {k: v for k, v in got["fcp"].items() if k not in auth}),
