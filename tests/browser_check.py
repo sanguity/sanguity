@@ -8649,7 +8649,7 @@ STYLES1321_JS = r"""async (add) => {
 # link of every section, opened without the owner's cookies
 SHEET_STATES = {
     "index.html": [("Overview", "/?profile=1#overview", None, None)]
-    + [(f"{t}", f"/?profile=1#{t}", None, None) for t in ("timeline", "health", "medications", "documents")]
+    + [(f"{t}", f"/?profile=1#{t}", None, None) for t in ("timeline", "health", "medications", "documents", "words")]
     + [(f"Labs, {v}", f"/?profile=1#labs-{v}", None, None) for v in ("chart", "heatmap", "compare", "latest")]
     + [(f"Costs, {v}", f"/?profile=1#costs{'' if v == 'summary' else '-' + v}", None, None) for v in ("summary", "claims", "paid")]
     + [("the drawer on a visit", "/?profile=1#timeline", "() => openEvent(EV.find(e => e.k === 'visit' && !e.hidden))",
@@ -15159,6 +15159,90 @@ def explain_check(check, browser, base, cookies):
               all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote")
               and where10_bad == [] and tk_phone_ok and tk_desk_back and not axe10,
               [s10_ok, s10_esc, denied_ok, where10_bad, tk_phone_ok, tk_desk_back, axe10[:6], want10])
+
+        # ---- Slice 11 of #1520: Words in your records (#words), opened from More on a phone, sections in order,
+        # search filters, profile labs vs Show all labs, heading hierarchy, zero personal data leaked, 390 px no overflow, axe
+        axe11 = []
+        # Desktop sidebar order: words right after documents
+        desk_order = js("[...document.querySelectorAll('header .tabs > a[id^=tab-]')].map(a => a.id.slice(4))")
+        # 390 px: open #words from More
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(200)
+        page.click("#tabMoreBtn")
+        page.wait_for_selector("dialog.sheet[open] #tab-words", timeout=5000)
+        words_in_more = js("!!document.querySelector('dialog.sheet[open] #tab-words')")
+        page.click("dialog.sheet[open] #tab-words")
+        page.wait_for_function("state.tab === 'words' && !!document.querySelector('#view-words #wordsQ')", timeout=10000)
+        words_ph_overflow = js("document.documentElement.scrollWidth <= innerWidth")
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            axe11 += axe_check(page, f"Words in your records, 390 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
+        # Desktop view checks
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(200)
+        sec_order = js("[...document.querySelectorAll('#view-words section.words-sec h2')].map(h => h.textContent)")
+        # Heading hierarchy check: h1 -> h2 -> h3 (no skipped levels)
+        h_levels = js("""(() => {
+          const hs = [...document.querySelectorAll('main h1, #view-words h2, #view-words h3')].filter(h => h.checkVisibility() || h.classList.contains('vh'));
+          const lv = hs.map(h => Number(h.tagName[1]));
+          const skips = [];
+          for (let i = 1; i < lv.length; i++) if (lv[i] - lv[i - 1] > 1) skips.push([lv[i - 1], lv[i]]);
+          return {h1: document.getElementById('tabTitle')?.textContent, h2: lv.filter(x => x === 2).length, h3: lv.filter(x => x === 3).length, skips};
+        })()""")
+        # Only profile labs shown by default, sorted A-Z; toggle Show all labs
+        mine_labs = js("[...document.querySelectorAll('#view-words section[aria-labelledby=words-h-labs] article.words-item h3')].map(h => h.textContent)")
+        mine_sorted = mine_labs == sorted(mine_labs, key=lambda s: s.lower())
+        all_count = js("EXPLAIN.labs.length")
+        page.click("#wordsAllLabs")
+        page.wait_for_function("document.getElementById('wordsAllLabs').getAttribute('aria-pressed') === 'true'", timeout=5000)
+        all_labs = js("[...document.querySelectorAll('#view-words section[aria-labelledby=words-h-labs] article.words-item h3')].map(h => h.textContent)")
+        # Toggle back to profile labs only
+        page.click("#wordsAllLabs")
+        page.wait_for_function("document.getElementById('wordsAllLabs').getAttribute('aria-pressed') === 'false'", timeout=5000)
+        # Search filters live and updates role=status count
+        count_all = js("document.getElementById('wordsCount').textContent")
+        page.fill("#wordsQ", "hemoglobin")
+        page.wait_for_function("document.getElementById('wordsCount').textContent.includes(' of ')", timeout=5000)
+        count_hgb = js("document.getElementById('wordsCount').textContent")
+        hgb_items = js("[...document.querySelectorAll('#view-words article.words-item h3')].map(h => h.textContent)")
+        page.fill("#wordsQ", "zzznomatch1520")
+        page.wait_for_function("document.getElementById('wordsCount').textContent.startsWith('No matches')", timeout=5000)
+        no_match = js("document.getElementById('wordsBody').textContent")
+        page.click("#wordsClear")
+        page.wait_for_function("document.getElementById('wordsQ').value === ''", timeout=5000)
+        # Zero personal data leaked across entire #view-words text (values, dates, flags, ranges)
+        leaks11 = js("""(() => {
+          const txt = document.getElementById('view-words')?.innerText || '';
+          const bad = [];
+          for (const s of SERIES.filter(x => !x.watch)) {
+            for (const p of (s.pts || [])) {
+              const d = fmtD(p[0]);
+              if (d && txt.includes(d)) bad.push(['date', s.name, d]);
+            }
+          }
+          const hgb = SERIES.find(x => x.name === 'Hemoglobin');
+          if (hgb) {
+            for (const p of (hgb.pts || [])) {
+              const v = String(p[5] || fmtNum(p[1]));
+              if (v && v.length >= 3 && txt.includes(v)) bad.push(['val', v]);
+            }
+          }
+          return bad;
+        })()""")
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            axe11 += axe_check(page, f"Words in your records, 1400 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
+        check("…Words in your records (#words) opens from More at 390 px without horizontal scroll, lists the six sections in order with clean heading hierarchy, shows only profile labs until Show all labs, filters live with status count and clear, leaks no personal dates or values, and axe finds nothing serious",
+              desk_order.index("words") == desk_order.index("documents") + 1
+              and words_in_more and words_ph_overflow
+              and sec_order == ["Results", "Panels", "Labs", "Units", "Costs", "Record kinds"]
+              and h_levels["h1"] == "Words in your records" and h_levels["h2"] == 6 and h_levels["h3"] > 0 and not h_levels["skips"]
+              and 0 < len(mine_labs) < len(all_labs) == all_count and mine_sorted
+              and "Hemoglobin" in hgb_items and count_hgb != count_all and "No words match" in no_match
+              and leaks11 == [] and not axe11,
+              [desk_order, words_in_more, words_ph_overflow, sec_order, h_levels, len(mine_labs), len(all_labs), all_count, count_all, count_hgb, hgb_items, no_match, leaks11[:5], axe11[:6]])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -15219,14 +15303,18 @@ def explain_check(check, browser, base, cookies):
           closeDrawer();
           return [has, info];
         }""")
+        tab_click(pg, "#tab-words")
+        pg.wait_for_function("state.tab === 'words' && !!document.querySelector('#view-words .words-empty')", timeout=10000)
+        seen["words-fallback"] = j2("document.querySelector('#view-words .words-empty')?.textContent || ''")
         state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         other = [c for c in cons2 if "/api/explanations" not in c[1]]
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
-        check("…with GET explanations failing, Labs, Latest, the heatmap, the Overview, Costs, Timeline and the drawer draw today's links and no ? or panel/terms ⓘ button (keeping the denied-claim note fallback), with no script error and no message shown",
+        check("…with GET explanations failing, Labs, Latest, the heatmap, the Overview, Costs, Timeline, Words and the drawer draw today's links and no ? or panel/terms ⓘ button (keeping the denied-claim note fallback), with no script error and no message shown",
               all(v[0] == 0 and v[1] >= 5 and v[2] == 0 and v[3] == 0 for v in (seen["Labs"], seen["heatmap"]))
               and seen["Latest"][3] == 0 and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1 and seen["Overview"][3] == 0
               and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and seen["drawer"][2] == 0
               and seen["costs-claims"] == 0 and seen["costs-plan"] == 0 and seen["timeline-kinds"] == 0
+              and "aren't available right now" in seen["words-fallback"]
               and denied_fb == [True, 0] and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
               [seen, denied_fb, state2, toasts, errs2, other, failed_load])
     except Exception as e:
@@ -31166,7 +31254,7 @@ def main():
                 try:
                     page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1207}", timeout=20000)
                     tabs1207 = []
-                    for tab1207 in ("overview", "timeline", "documents", "labs", "health", "medications", "costs"):
+                    for tab1207 in ("overview", "timeline", "documents", "words", "labs", "health", "medications", "costs"):
                         js("t => { setPeriod('all'); switchTab(t); }", tab1207)
                         settle(300)
                         tabs1207.append(js("t => [t, ($('#view-' + t).innerText || '').trim().length > 40]", tab1207))
@@ -31179,7 +31267,7 @@ def main():
                     seen1207.append(f"{name1207} didn't open: {str(e)[:80]}")
             page.remove_listener("pageerror", on1207)
             today1207 = js("zToday()")
-            want1207 = [[[[t, True] for t in ("overview", "timeline", "documents", "labs", "health", "medications", "costs")],
+            want1207 = [[[[t, True] for t in ("overview", "timeline", "documents", "words", "labs", "health", "medications", "costs")],
                          [since or today1207, True, True, True, True, True]] for _, _, _, since in cases1207]
             check("a profile of a problem, an upcoming appointment or family history alone opens (#1207): every records tab with no error and "
                   "saying something, its span to today, its record on the Overview, the Timeline saying what would be there",
@@ -36440,7 +36528,7 @@ def main():
             if AXE_JS and not js("typeof axe === 'object' && typeof axe.run === 'function'"):
                 js(AXE_JS)
             outline = []
-            for t in ("overview", "health", "medications", "timeline", "documents", "labs", "costs"):
+            for t in ("overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"):
                 js(f"switchTab('{t}')")
                 settle(300)
                 outline.append([t, js("[...document.querySelectorAll('main h1')].filter(h => !h.closest('[hidden]')).map(h => h.textContent)"),
@@ -40708,7 +40796,7 @@ def main():
                 page.set_viewport_size({"width": w, "height": 800})
                 for f647 in (1.3, 1.5, 2):
                     js("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", big647(f647))
-                    for t in ("overview", "health", "medications", "timeline", "documents", "labs", "heatmap", "costs"):
+                    for t in ("overview", "health", "medications", "timeline", "documents", "words", "labs", "heatmap", "costs"):
                         js("t => { switchTab(t, t === 'labs' ? 'chart' : undefined); scrollTo(0, 0); }", t)   # ("heatmap": Labs' heatmap)
                         settle(300)
                         got = js(W647)
@@ -41124,8 +41212,8 @@ def main():
                 .then(() => { localStorage.removeItem('ht-theme'); localStorage.removeItem('ht-theme-default'); })""")
             pick_profile(page, label="Second person (owner)")
             page.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.name === 'Second person'", timeout=10000)
-            check("an empty profile's tab layout is applied on the records page, Costs first and Body and activity hidden, as the other pages show it (#425), Medications and Documents in their places (#275, documents 1)",
-                  js(tabs425) == "costs,overview,medications,timeline,documents,labs", js(tabs425))
+            check("an empty profile's tab layout is applied on the records page, Costs first and Body and activity hidden, as the other pages show it (#425), Medications, Documents and Words in their places (#275, documents 1, #1520)",
+                  js(tabs425) == "costs,overview,medications,timeline,documents,words,labs", js(tabs425))
             check("…and the account's theme, dark, as a profile with records shows it (#430)",
                   js("[document.documentElement.dataset.theme, localStorage.getItem('ht-theme-default')]") == ["dark", "dark"],
                   js("[document.documentElement.dataset.theme, localStorage.getItem('ht-theme-default')]"))
@@ -47176,7 +47264,7 @@ def main():
                       js("[state.tab, state.labsView]"))
             page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
-            for t in ("overview", "health", "medications", "documents", "labs"):
+            for t in ("overview", "health", "medications", "documents", "words", "labs"):
                 page.uncheck(f"#sec-tabs input[data-tab={t}]")
             check("…and the last shown tab can't be hidden", js("document.querySelector('#sec-tabs input[data-tab=timeline]').disabled"))
             page.click("#sec-tabs button:text-is('Reset to defaults')")
@@ -47186,7 +47274,7 @@ def main():
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
-            check("…Reset to defaults shows every tab again", js(shown_tabs) == ["overview", "health", "medications", "timeline", "documents", "labs", "costs"], js(shown_tabs))
+            check("…Reset to defaults shows every tab again", js(shown_tabs) == ["overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"], js(shown_tabs))
             # a layout saved before #172, with Trends and Lab heatmap: Labs takes the first one's place, and stays shown
             # while either was; the Settings page lists the seven tabs (Medications after Body and activity, #275; Documents after the Timeline)
             db = dbm.connect()
@@ -47196,12 +47284,12 @@ def main():
             page.reload()
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("…a layout saved with Trends and Lab heatmap shows Labs where the heatmap was, shown as it was",
-                  js(shown_tabs) == ["overview", "labs", "health", "medications", "timeline", "documents"] and js("CFG.tabs") == {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": ["costs"]},
+                  js(shown_tabs) == ["overview", "labs", "health", "medications", "timeline", "documents", "words"] and js("CFG.tabs") == {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "words", "costs"], "hidden": ["costs"]},
                   [js(shown_tabs), js("CFG.tabs")])
             page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
-            check("…and Settings lists the seven tabs, Labs shown", js("[...document.querySelectorAll('#sec-tabs input[data-tab]')].map(i => [i.dataset.tab, i.checked])")
-                  == [["overview", True], ["labs", True], ["health", True], ["medications", True], ["timeline", True], ["documents", True], ["costs", False]],
+            check("…and Settings lists the eight tabs, Labs shown", js("[...document.querySelectorAll('#sec-tabs input[data-tab]')].map(i => [i.dataset.tab, i.checked])")
+                  == [["overview", True], ["labs", True], ["health", True], ["medications", True], ["timeline", True], ["documents", True], ["words", True], ["costs", False]],
                   js("[...document.querySelectorAll('#sec-tabs input[data-tab]')].map(i => [i.dataset.tab, i.checked])"))
             page.click("#sec-tabs button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-tabs .set-msg').textContent.includes('back to their defaults')", timeout=10000)
@@ -47221,9 +47309,9 @@ def main():
                       js("(() => { const o = SgNav.layout({order: ['costs', 'overview', 'health', 'labs', 'timeline'], hidden: []}).order; applyTabs(CFG.tabs); return o; })()")]
             check("a layout saved before the Medications tab gets it after Body and activity, shown though that's hidden, as the server reads it "
                   "and as nav.js lays out one kept offline (#275)",
-                  got275 == [["costs", "overview", "labs", "timeline", "documents", "medications"],
-                             {"order": ["costs", "overview", "labs", "timeline", "documents", "health", "medications"], "hidden": ["health"]},
-                             ["costs", "overview", "health", "medications", "labs", "timeline", "documents"]], got275)
+                  got275 == [["costs", "overview", "labs", "timeline", "documents", "words", "medications"],
+                             {"order": ["costs", "overview", "labs", "timeline", "documents", "words", "health", "medications"], "hidden": ["health"]},
+                             ["costs", "overview", "health", "medications", "labs", "timeline", "documents", "words"]], got275)
             db = dbm.connect()
             db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=1")
             db.close()
@@ -47236,7 +47324,7 @@ def main():
                 return {bar: [...bar.querySelectorAll(':scope > a')].filter(a => a.checkVisibility()).map(a => a.id.slice(4)),
                   more: more.checkVisibility() ? [...document.querySelectorAll('#tabMoreList > [role=menuitem]')].map(a => a.id.replace('tab-', '')) : null,
                   current: document.querySelector('.tabs [aria-current=page]').id.slice(4), fits: bar.scrollWidth <= bar.clientWidth && bar.getBoundingClientRect().right <= innerWidth}; }"""
-            fitted, seven = {}, ["overview", "health", "medications", "timeline", "documents", "labs", "costs"]
+            fitted, seven = {}, ["overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"]
             for w in (1400, 1050, 900):
                 page.set_viewport_size({"width": w, "height": 900})
                 for t in ("overview", "costs", "timeline"):
@@ -47377,16 +47465,16 @@ def main():
             switched415, filled415 = {}, "!!document.querySelector('#profileMenuList [data-pid]')"
             for p in ("sources.html", "sharing.html", "settings.html"):   # (Settings, Account's since #991)
                 page.goto(base + f"/{p}?profile=1")
-                page.wait_for_function(f"{filled415} && {tabs415} === 'overview,health,medications,labs,timeline,documents'", timeout=20000)
+                page.wait_for_function(f"{filled415} && {tabs415} === 'overview,health,medications,labs,timeline,documents,words'", timeout=20000)
                 pick_profile(page, "2")
                 try:
-                    page.wait_for_function(f"{tabs415} === 'overview,health,medications,timeline,documents,labs,costs'", timeout=10000)
+                    page.wait_for_function(f"{tabs415} === 'overview,health,medications,timeline,documents,words,labs,costs'", timeout=10000)
                 except Exception:
                     pass
                 switched415[p] = js(tabs415)
             js(f"({put415})(null)")
             check("…switching profile on Sources, Sharing or Settings shows the new profile's tabs, not the last one's (#415)",
-                  all(v == "overview,health,medications,timeline,documents,labs,costs" for v in switched415.values()), switched415)
+                  all(v == "overview,health,medications,timeline,documents,words,labs,costs" for v in switched415.values()), switched415)
             # #415: the page's own address always says the profile shown, so one opened at / keeps it on a reload after
             # another browser tab has switched (this browser's last profile changing under it)
             js("localStorage.setItem('ht-profile', '1')")
@@ -55922,7 +56010,7 @@ def main():
                 js(f"localStorage.setItem('ht-theme', '{theme}')")
                 page.goto(base + "/")
                 page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
-                for t in ("overview", "health", "medications", "timeline", "documents", "heatmap", "labs", "costs"):
+                for t in ("overview", "health", "medications", "timeline", "documents", "words", "heatmap", "labs", "costs"):
                     open_tab(t)
                     if t == "documents":   # its list loads after the tab: sweep the rows, not the loading state
                         page.wait_for_selector("#docList .doc-row", timeout=10000)
@@ -56052,7 +56140,7 @@ def main():
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             for w, h in ((412, 860), (360, 760), (320, 640)):
                 page.set_viewport_size({"width": w, "height": h})
-                for t in ("overview", "health", "timeline", "documents", "labs", "costs", "medications"):
+                for t in ("overview", "health", "timeline", "documents", "words", "labs", "costs", "medications"):
                     for back in (False, True):
                         js("([t, back]) => { switchTab(t); scrollTo(0, back ? document.documentElement.scrollHeight : 0); "
                            "const s = document.createElement('span'); s.tabIndex = -1; document.querySelector('main')[back ? 'append' : 'prepend'](s); s.focus(); s.remove(); }", [t, back])

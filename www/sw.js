@@ -59,6 +59,7 @@ const FILES = [
   "js/doserow.js", "js/household.js", "js/medlog.js", "js/supply.js", "js/medmine.js", "js/family.js", "js/medications.js", "js/followups.js", "js/requests.js", "js/appeals.js", "js/prep.js", "js/news.js",
   "js/details.js",
   "js/explain.js",
+  "js/words.js",
   "js/lab-panel.js",
   "js/lab-ledger.js",
   "js/lab-matches.js",
