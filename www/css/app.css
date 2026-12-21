@@ -2857,7 +2857,8 @@ main.sets.with-nav>:is(.demo-banner,.sg-updating,.sg-ended){grid-column:1 / -1}
 main>section[aria-busy="true"]>:not(.tab-wait){display:none}
 @media (max-width:640px),(pointer:coarse){ :is(.ofs-dlg,.ofs-off-ask) :is(.ofs-radio,.ofs-check){min-height:44px} }
 
-/* (train 6: rules that pair with a page-sheet rule on order, kept in app.css; see cold-load 2b, #1321) */
+/* (train 6: rules that pair with a page-sheet rule on order, moved to @layer utilities so they win regardless of sheet
+   order; any rule meant to override one must follow it here; see cold-load 2b, #1321) */
 .apl-fold>summary{cursor:pointer;padding-block:var(--sp-1)}
 .apl-lines .cell-btn{display:block;width:100%;text-align:start;overflow-wrap:anywhere;margin:0;min-height:24px}   /* (a 24 px target, none over the next: 2.5.8) */
 .cost-show{min-width:0}   /* overrides .search's min-width:200px regardless of sheet order */
@@ -2885,6 +2886,7 @@ main>section[aria-busy="true"]>:not(.tab-wait){display:none}
 .ofs-dlg .ofs-steps li{overflow-wrap:anywhere}
 .ofs-dlg .ofs-words li{padding:var(--sp-1) 0;break-inside:avoid}
 .ofs-dlg :is(.hint,.ofs-err){margin:0;font-size:var(--fs-2);max-width:65ch}
+.ofs-dlg .ofs-choice-hint{margin-left:calc(var(--sp-2) + 1.25em)}
 dialog.ofs-dlg[open]{display:flex;flex-direction:column;padding:var(--sp-3) 0 0}
 
 }
