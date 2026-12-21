@@ -127,6 +127,9 @@ CONTAINER = {
     "DATA": "the receiver's folder inside its container: " + _MOUNT,
     "SECRET_FILE": "the receiver's first secret (from before #46): " + _MOUNT,
     "KEYS_FILE": "the receiver's secrets, written by the app: " + _MOUNT,
+    "HTTPS_PROXY": "disaster recovery (setup.py recover-offsite, #156): outbound proxy before the database or settings exist",
+    "NO_PROXY": "disaster recovery (setup.py recover-offsite, #156): hosts bypassing HTTPS_PROXY before the database exists",
+    "SANGUITY_TEST_REPORT": "tests only: setup.py recover-offsite writes imported module names to verify no DB/outside imports (#156)",
 }
 # (#1158, the owner's decision: env-managed, opt-in) settings an install may choose to keep in its environment, as a
 # secret manager or Docker secrets do: while one is set (NAME, or NAME_FILE: the path of a file holding it, read at each

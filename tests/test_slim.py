@@ -103,8 +103,7 @@ class Slim(unittest.TestCase):
                 self.assertEqual(test_css_tokens.layered_rules(out), test_css_tokens.layered_rules(src))
                 self.assertEqual([s for s in slim._spans_css(out) if s[2] == "comment"], [])
 
-    # weakened: runs on CI and wherever node is installed (same pattern as tests/test_qr.py)
-    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs on CI and wherever node is installed (same pattern as tests/test_qr.py)
     def test_every_slim_script_parses_with_node(self):
         js_dir = os.path.join(WWW, "js")
         with tempfile.TemporaryDirectory(prefix="sanguity-slim-node-") as tmp:
