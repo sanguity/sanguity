@@ -8,7 +8,8 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, db as dbm, edits, medications, records
+from . import activity, crossmatch, db as dbm, edits, medications, records, units
+from .importers import common
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -85,6 +86,79 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
     return with_records(db, pid, {"id": ids[0], "ids": ids, "rule": rule} if ids else {"id": eid}, 201)
 
 
+class NewResultDay(BaseModel):
+    day: str
+    imp: Optional[int] = None
+    test: Optional[str] = None
+    unit: Optional[str] = ""
+    t: Optional[str] = None
+    value: Optional[str] = None
+    edit: Optional[int] = None
+
+
+def _result_matches(p, value):
+    shown = crossmatch._shown(p).strip()
+    want = str(value if value is not None else "").strip()
+    if shown == want:
+        return True
+    vp, vw = crossmatch._value(p), crossmatch._value([None, None, None, None, None, want])
+    return bool(vp and vw and vp == vw)
+
+
+@router.post("/api/profiles/{pid}/edits/result-day", status_code=201)
+def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(user), db=Depends(get_db)):
+    """Fix the day of a single lab result (needs-a-look 8, #1671), keeping its time of day."""
+    need(db, s, pid, "editor")
+    try:
+        day = edits.valid_day(body.day)
+        with dbm.transaction(db):
+            if body.edit is not None:
+                r = db.execute("SELECT target_key, value FROM edits WHERE id=? AND profile_id=? AND action='result_day'",
+                               (body.edit, pid)).fetchone()
+                if not r:
+                    raise HTTPException(404, "No such edit.")
+                from . import crypto
+                key = crypto.dec(r["target_key"])
+                was = (edits._dec(r["value"]) or {}).get("was")
+            else:
+                if body.imp is None or not body.test or not body.t or body.value is None:
+                    raise edits.EditError("Say which result's date to change.")
+                data = records.assemble(db, pid) or {}
+                want_unit = common.unit_key(body.unit) if body.unit else None
+                hit = None
+                for se in data.get("labs") or []:
+                    if not isinstance(se, dict) or se.get("watch") or se.get("imp") != body.imp:
+                        continue
+                    if body.test not in (se.get("name"), units.test_of(se)):
+                        continue
+                    if want_unit is not None and common.unit_key(se.get("unit")) != want_unit:
+                        continue
+                    ed_map = se.get(edits.EDITED_DAY) if isinstance(se.get(edits.EDITED_DAY), dict) else {}
+                    for field in ("pts", "txt"):
+                        prefix = "" if field == "pts" else "t"
+                        for idx, p in enumerate(se.get(field) or []):
+                            if isinstance(p, list) and p and str(p[0]) == body.t and _result_matches(p, body.value):
+                                ed = ed_map.get(prefix + str(idx))
+                                orig_t = ed["t"] if isinstance(ed, dict) and ed.get("t") else p[0]
+                                hit = (se, p, str(orig_t))
+                                break
+                        if hit:
+                            break
+                    if hit:
+                        break
+                if hit is None:
+                    raise HTTPException(409, "That result isn't in these records any more. Reload the page.")
+                se, p, orig_t = hit
+                key = crossmatch.point_key(se, [orig_t, *p[1:]])
+                was = {"name": units.test_of(se), "t": orig_t, "value": crossmatch._shown(p),
+                       "unit": se.get("unit") or "", "imp": se.get("imp")}
+            eid = edits.add_result_day(db, pid, s["id"], key, day, was)
+            activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": 1}, _client_ip(request))
+    except edits.EditError as x:
+        raise HTTPException(400, str(x))
+    return with_records(db, pid, {"id": eid}, 201)
+
+
 @router.delete("/api/profiles/{pid}/edits/{edit_id}")
 def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
@@ -97,6 +171,9 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
             medications.back(db, pid, gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)
-        activity.log(db, "edit", s, pid, {"action": gone["action"], "title": (gone["was"] or {}).get("title"), "undone": True,
-                                          **({"with": gone["n"] - 1} if gone["n"] > 1 else {})}, _client_ip(request))
+        if gone["action"] == "result_day":
+            activity.log(db, "edit", s, pid, {"action": "result_day", "undone": True, "n": gone["n"]}, _client_ip(request))
+        else:
+            activity.log(db, "edit", s, pid, {"action": gone["action"], "title": (gone["was"] or {}).get("title"), "undone": True,
+                                              **({"with": gone["n"] - 1} if gone["n"] > 1 else {})}, _client_ip(request))
     return with_records(db, pid, {"ok": True, "n": gone["n"]})

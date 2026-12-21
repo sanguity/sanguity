@@ -69,6 +69,9 @@ const WHAT = {
       : `kept results of “${d.title || "a test"}” in ${d.unit || "another unit"} as a chart of their own`) :   // needs-a-look 4 (#1648)
     d.action === "date_ok" ? (d.undone ? "undid saying" : "said") + ` the date of “${d.title || "a record"}” is right`   // needs-a-look 2 (#1671)
       + (d.n > 1 && !d.undone ? `, for ${d.n} results` : "") :
+    d.action === "result_day" ? (d.undone ? "undid changing the date of" : "changed the date of")   // needs-a-look 8 (#1671)
+      + (d.n > 1 ? ` ${d.n} lab results` : " a lab result")
+      + (d.day && !d.undone ? ` to ${fmtD(dayTs(d.day))}` : "") :
     d.action === "same" || d.action === "not_same" ? (d.undone ? `undid a decision on two results of “${d.title || "a test"}”`
     : d.action === "same" ? `linked two results of “${d.title || "a test"}” from different sources as the same result`
     : `marked two results of “${d.title || "a test"}” from different sources as not the same`) :

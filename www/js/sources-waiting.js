@@ -33,6 +33,8 @@
      POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok" | "not_same_visit"}: The date is right, Not the
                                                     same of a visit twice; DELETE .../look/marks/{id} undoes it (the
                                                     toast's Undo, Your answers' Ask again)
+     POST   api/profiles/{pid}/look/dates           {ref, day: "YYYY-MM-DD"}: Fix the date… for a lab day (needs-a-look 8);
+                                                    DELETE .../edits/{id} undoes the batch
      POST   api/profiles/{pid}/look/units           {ref, choice: "apart" | "alias" | "other", target?}: Save choice;
                                                     DELETE .../look/units/{id} undoes a kept one (the toast's Undo, Ask
                                                     again), POST .../labmaps/undo/{change} another test's */
@@ -271,15 +273,37 @@
       .filter(Boolean).join(", "), WHY[x.why]].filter(Boolean).join(" · ");
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("calendar"),
       el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})));
+    const fixBox = el("div", {class: "src-date-box"});
+    const openFix = () => {
+      if (fixBox.firstChild) { fixBox.firstChild.querySelector("input")?.focus(); return; }
+      const input = el("input", {type: "date", "aria-label": `New date for ${title}, ${when}`, value: typeof x.t === "string" && x.t >= "1000" ? x.t : ""});
+      const close = () => { fixBox.replaceChildren(); li.querySelector(`[data-key="fix${x.ref}"]`)?.focus(); };
+      const form = el("form", {class: "src-date-form", onsubmit: ev => {
+        ev.preventDefault();
+        const d = input.value.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+        answer("dates", li,
+          () => api(`profiles/${pid}/look/dates`, {method: "POST", body: JSON.stringify({ref: x.ref, day: d})}),
+          `Date updated for ${plural(x.n || 1, "result", "results")}.`,
+          j => api(`profiles/${pid}/edits/${j.id}`, {method: "DELETE"}));
+      }},
+      el("label", {}, el("span", {text: "New date"}), input),
+      el("button", {class: "btn primary small needs-server", type: "submit"}, "Save"),
+      el("button", {class: "btn small", type: "button", onclick: close}, "Cancel"));
+      fixBox.replaceChildren(form);
+      input.focus();
+    };
     // (needs-a-look 2) the person's own answer: nothing in the record changes, it's only not asked about again
     const right = () => answer("dates", li,
       () => api(`profiles/${pid}/look/marks`, {method: "POST", body: JSON.stringify({ref: x.ref, kind: "date_ok"})}),
       "Noted: the date is right; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
     li.append(el("div", {class: "src-wait-acts"},
+      x.kind === "lab" ? el("button", {class: "btn primary small needs-server", type: "button", "data-key": "fix" + x.ref, "aria-label": `Fix the date: ${title}, ${when}`,
+                                       onclick: openFix}, "Fix the date…") : null,
       x.event != null ? el("button", {class: "btn small", type: "button", "data-key": "open" + x.ref, "aria-label": `Open: ${title}, ${when}`,
                                       onclick: () => SgPalette.openEvent(x.event)}, "Open") : null,
       el("button", {class: "btn small needs-server", type: "button", "data-key": "ok" + x.ref, "aria-label": `The date is right: ${title}, ${when}`,
-                    onclick: right}, "The date is right")));
+                    onclick: right}, "The date is right")), fixBox);
     return li;
   }
 

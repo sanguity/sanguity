@@ -44068,11 +44068,11 @@ def main():
                 document.querySelector('#srcNav [aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
                 [...document.querySelectorAll('#waiting > section:not([hidden]) h2')].map(h => h.textContent), {ROWS_LOOK}('#lookDates')]""")
             check("Waiting for you is a group of its own, second in Sources' sidebar after All sources, shown by its address, with "
-                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today”, with Open and The date is right (needs-a-look 1)",
+                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today”, with Fix the date…, Open and The date is right (needs-a-look 1, 8)",
                   typed_look == 200 and first_look[:3] == [["overview", "waiting"], "waiting", "Waiting for you"]
                   and first_look[3] == ["Possibly the same (3)", "Dates that can't be right (1)"]
                   and len(first_look[4]) == 1 and "1 result" in first_look[4][0][1] and "after today" in first_look[4][0][1]
-                  and first_look[4][0][2] == ["Open", "The date is right"], [typed_look, first_look])   # (needs-a-look 2, #1671: The date is right; owner OK 2026-12-18)
+                  and first_look[4][0][2] == ["Fix the date…", "Open", "The date is right"], [typed_look, first_look])   # (needs-a-look 2, 8, #1671)
             # Same result, by keyboard: the row goes, the toast says it's linked, focus on the next item's first button
             # (a payment's), then the toast's Undo brings the row back
             result_li = "[...document.querySelectorAll('#lookSame li[data-ref]')].find(li => li.querySelector('button')?.textContent === 'Same result')"
@@ -44245,6 +44245,27 @@ def main():
             again_ok = js("""[[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop(),
                 document.querySelector('#lookDates h2').textContent, document.getElementById('lookSaid').hidden, document.activeElement === document.getElementById('groupTitle')]""")
             check("…Ask again lists it again", again_ok == ["Asked again.", "Dates that can't be right (1)", True, True], again_ok)
+            # (needs-a-look 8, #1671) Fix the date… on the ahead-dated lab day moves it to 2026, says Edited in the drawer, and Undo restores it
+            fix_btn = "#lookDates li[data-ref] button:text-is('Fix the date…')"
+            page.click(fix_btn)
+            page.fill("#lookDates li[data-ref] input[type='date']", "2026-03-04")
+            page.click("#lookDates li[data-ref] button:text-is('Save')")
+            page.wait_for_function("document.getElementById('lookDates').hidden", timeout=10000)
+            fix_toast = js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()")
+            check("…Fix the date… moves the lab day off Waiting for you and offers Undo",
+                  fix_toast.startswith("Date updated for "), fix_toast)
+            page.goto(base + f"/?profile={pidL}#timeline")
+            page.wait_for_function("typeof DATA !== 'undefined' && DATA.events && DATA.events.some(e => e.k === 'lab' && e.t.startsWith('2026-03-04'))", timeout=15000)
+            ev_fixed = js("DATA.events.find(e => e.k === 'lab' && e.t.startsWith('2026-03-04'))?.id")
+            js(f"openEvent(byId.get({ev_fixed}))")
+            page.wait_for_selector("#dbody .edited", timeout=10000)
+            has_edited = js("[document.querySelector('#dbody .edited')?.textContent || '', !!document.querySelector('#dbody .res-edited'), !!document.querySelector('#dbody .res-day-btn')]")
+            check("…the moved lab day shows Edited and Fix the date… in the drawer",
+                  "changed" in has_edited[0] and has_edited[1:] == [True, True], has_edited)
+            # Undo from the drawer restores it to the ahead year
+            page.click("#dbody .edited button:text-is('Undo')")
+            page.wait_for_function(f"DATA.events.some(e => e.k === 'lab' && e.t.startsWith('{ahead_look}-03-04'))", timeout=10000)
+            check("…Undo in the drawer restores the lab day's original date", True, None)
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             # (review M3) an answer with no day (as a hand-made export may bring): Your answers leaves the day out
             from server import lookmarks as lm1671

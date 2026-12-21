@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, edits, fhir_export, main, profiles as prof, records   # noqa: E402
+from server import accounts, crossmatch, crypto, db as dbm, edits, export, fhir_export, main, profiles as prof, records   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -738,6 +738,170 @@ class Edits(unittest.TestCase):
         for plain in ("Secret fictional title", "Outpatient visit", edits.CONTENT):
             self.assertNotIn(plain, raw)
         self.assertRegex(rows[0]["target"], r"^[0-9a-f]{32}$")
+
+    def _seed_result_day_profile(self):
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            kid = db.execute("SELECT id FROM users WHERE username='kim'").fetchone()[0]
+            pid = prof.create_profile(db, "Lab person (fictional)", owner_id=uid)
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (kid, pid))
+            imp = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2028-03-04T08:30:00", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:2028-03-04"},
+                    {"id": 2, "t": "2028-03-04T08:30:00", "k": "labitem", "title": "CMP", "sub": "2 results", "key": "labitem:2028-03-04"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "CMP", "keys": ["obs:glu", "obs:hgb"],
+                          "rows": [["Glucose", "95", "mg/dL", "70-99", ""], ["Hemoglobin", "14.2", "g/dL", "13.5-17.5", ""]]},
+                },
+                "labs": [
+                    {"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "ser:glu", "n": 1,
+                     "pts": [["2028-03-04T08:30:00", 95, 70, 99, "", "95", "lab"]]},
+                    {"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "key": "ser:hgb", "n": 1,
+                     "pts": [["2028-03-04T08:30:00", 14.2, 13.5, 17.5, "", "14.2", "lab"]]},
+                ],
+                "costs": [],
+            }, "upload", "csv-labs")
+        db.close()
+
+        def drop():
+            d = dbm.connect()
+            with dbm.transaction(d):
+                d.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            d.close()
+        self.addCleanup(drop)
+        return pid, imp
+
+    def _assembled(self, pid):
+        db = dbm.connect()
+        try:
+            return records.assemble(db, pid)
+        finally:
+            db.close()
+
+    def test_result_day_single_splits_lab_day_and_undo_restores(self):
+        pid, imp = self._seed_result_day_profile()
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        hgb = next(s for s in data["labs"] if s["name"] == "Hemoglobin")
+        self.assertEqual(glu["pts"][0][0], "2026-03-04T08:30:00", "time of day kept")
+        self.assertEqual(hgb["pts"][0][0], "2028-03-04T08:30:00", "other result stays")
+        self.assertEqual(glu[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
+        self.assertEqual(glu[edits.EDITED_DAY]["0"]["id"], eid)
+        self.assertEqual(len(data["edits"]), 1)
+        self.assertTrue(data["edits"][0]["found"])
+        self.assertEqual(data["edits"][0]["action"], "result_day")
+        self.assertEqual(data["edits"][0]["value"]["day"], "2026-03-04")
+        lab_days = sorted((e["t"][:10], e["title"]) for e in data["events"] if e["k"] == "lab")
+        self.assertEqual(lab_days, [("2026-03-04", "1 lab result"), ("2028-03-04", "1 lab result")])
+
+        # Activity log detail never leaks test name or value
+        db = dbm.connect()
+        row = db.execute("SELECT detail, item FROM activity WHERE profile_id=? AND action='edit' ORDER BY id DESC LIMIT 1",
+                         (pid,)).fetchone()
+        db.close()
+        self.assertIsNone(row["item"])
+        self.assertTrue(row["detail"].startswith(crypto.FIELD))
+        self.assertEqual(json.loads(crypto.dec(row["detail"])), {"action": "result_day", "day": "2026-03-04", "n": 1})
+
+        # Re-edit the already moved result preserves original was/key
+        r2 = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": eid, "day": "2026-03-05"}, headers=H)
+        self.assertEqual(r2.status_code, 201, r2.text)
+        eid2 = r2.json()["id"]
+        data2 = self._assembled(pid)
+        glu2 = next(s for s in data2["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu2["pts"][0][0], "2026-03-05T08:30:00")
+        self.assertEqual(glu2[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
+        self.assertEqual(crossmatch.lab_faults(data2), [])
+
+        # Undo restores original date and single lab day
+        ru = self.robin.delete(f"/api/profiles/{pid}/edits/{eid2}", headers=H)
+        self.assertEqual(ru.status_code, 200, ru.text)
+        data3 = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data3), [])
+        glu3 = next(s for s in data3["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu3["pts"][0][0], "2028-03-04T08:30:00")
+        self.assertNotIn(edits.EDITED_DAY, glu3)
+        self.assertNotIn("edits", data3)
+        self.assertEqual([(e["t"][:10], e["title"]) for e in data3["events"] if e["k"] == "lab"], [("2028-03-04", "2 lab results")])
+
+    def test_result_day_batch_and_batch_undo(self):
+        pid, imp = self._seed_result_day_profile()
+        db = dbm.connect()
+        data = records.assemble(db, pid)
+        items = [(crossmatch.point_key(s, s["pts"][0]),
+                  {"name": s["name"], "t": s["pts"][0][0], "value": crossmatch._shown(s["pts"][0]), "unit": s["unit"], "imp": imp})
+                 for s in data["labs"]]
+        with dbm.transaction(db):
+            ids = edits.add_result_day_batch(db, pid, 1, items, "2026-03-04")
+        db.close()
+        self.assertEqual(len(ids), 2)
+        after = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(after), [])
+        self.assertEqual(sorted(s["pts"][0][0] for s in after["labs"]), ["2026-03-04T08:30:00", "2026-03-04T08:30:00"])
+        self.assertEqual([(e["t"][:10], e["title"]) for e in after["events"] if e["k"] == "lab"], [("2026-03-04", "2 lab results")])
+        self.assertEqual(after["edits"][0]["value"]["batch"], after["edits"][1]["value"]["batch"])
+
+        ru = self.robin.delete(f"/api/profiles/{pid}/edits/{ids[0]}", headers=H)
+        self.assertEqual(ru.status_code, 200, ru.text)
+        self.assertEqual(ru.json()["n"], 2)
+        restored = self._assembled(pid)
+        self.assertEqual(sorted(s["pts"][0][0] for s in restored["labs"]), ["2028-03-04T08:30:00", "2028-03-04T08:30:00"])
+        self.assertNotIn("edits", restored)
+
+    def test_result_day_validation_and_roles(self):
+        pid, imp = self._seed_result_day_profile()
+        for bad_day in ("", "2026-02-30", "2026-3-4", "not-a-date"):
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+                "imp": imp, "test": "Glucose", "unit": "mg/dL",
+                "t": "2028-03-04T08:30:00", "value": "95", "day": bad_day,
+            }, headers=H)
+            self.assertEqual(r.status_code, 400, (bad_day, r.text))
+        r = self.kim.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 403, r.text)
+
+    def test_result_day_export_and_restore_round_trip(self):
+        pid, imp = self._seed_result_day_profile()
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        db = dbm.connect()
+        p = export.plan(db, pid)
+        raw_data = p["data"]
+        self.assertEqual(len(raw_data["corrections"]["edits"]), 1)
+        self.assertEqual(raw_data["corrections"]["edits"][0]["action"], "result_day")
+        bad = json.loads(json.dumps(raw_data))
+        bad["corrections"]["edits"][0]["value"]["day"] = "2026-02-30"
+        with self.assertRaises(ValueError):
+            export.check_parts(bad)
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid2 = prof.create_profile(db, "Restored (fictional)", owner_id=uid)
+            records.store(db, pid2, raw_data, "upload", records.FORMAT)
+            res = export.restore(db, pid2, raw_data, lambda _: None, [])
+        self.assertEqual(res["corrections"], 1)
+        restored = records.assemble(db, pid2)
+        with dbm.transaction(db):
+            db.execute("DELETE FROM profiles WHERE id=?", (pid2,))
+        db.close()
+        self.assertEqual(crossmatch.lab_faults(restored), [])
+        glu = next(s for s in restored["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu["pts"][0][0], "2026-03-04T08:30:00")
+        self.assertEqual(glu[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
 
     def test_z_corrections_json_moves_once(self):   # last: it changes what the build shows
         db = dbm.connect()

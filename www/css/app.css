@@ -992,6 +992,8 @@ table.data tr.link:hover td{background:var(--hover)}
 /* similar entries offered with a rename or a change of category (#237) */
 .edits .edit-form label.check{flex-direction:row;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-1) 0;color:var(--ink)}
 .edits .edit-form label.check input{margin-top:3px;flex:none}
+.res-edited,.res-day-btn{margin-left:var(--sp-2)}
+.res-day-box:empty{display:none}
 .edits .similar details{margin:2px 0 var(--sp-2) var(--sp-5)}
 .edits .similar summary{cursor:pointer;color:var(--ink2)}
 .edits .similar-list label.check{margin:2px 0}
@@ -1973,6 +1975,10 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-wait-t p,.src .src-wait-none{margin:2px 0 0;font-size:var(--fs-3);color:var(--ink2)}
 .src .src-wait-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 @media (max-width:640px){.src .src-wait-acts{flex-basis:100%}}
+.src .src-date-box{flex-basis:100%}
+.src .src-date-box:empty{display:none}
+.src .src-date-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2);margin-top:var(--sp-2)}
+.src .src-date-form label{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-2);color:var(--ink2)}
 /* (needs-a-look 4 and 5, #1648) a unit row's choices under its words, one a line, each radio beside its words; Another test's
    list beside its words, under them where there's no room; 44 px to tap on a phone (Waiting for you and an import's review) */
 :is(.src,.import-job) .src-unit-pick{border:0;margin:var(--sp-2) 0 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}

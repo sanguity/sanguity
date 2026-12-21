@@ -507,7 +507,37 @@ const rangeDash = t => { const s = String(t ?? "").trim(), parts = s.split(/(?!^
    in the range's cell, hidden from a screen reader, which hears the range and the flag in words. Where there's no room
    for the row on a line (a phone, or larger text), it stacks: the name, then the value and its flag, then the range,
    strip and sparkline (app.css .res-wrap; #829, #980: a long range wrapped on several lines) */
-function resultTable(d, ev) {
+/* (needs-a-look 8, #1671) inline date picker for a single lab result row's Fix the date… */
+function openResultDayForm(box, s, p, ev, shown) {
+  const input = el("input", {type: "date", "aria-label": `New date for ${shown}`, value: isoDay(p.ts)});
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const cancel = () => { box.replaceChildren(); };
+  const save = async () => {
+    const day = input.value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+    const payload = p.editedDay
+      ? {edit: p.editedDay.id, day}
+      : {imp: s.imp, test: s.name, unit: p.orig ? (p.orig.uc?.from || "") : (s.unit || ""), t: String(p[0] || ""),
+         value: String(p.orig ? p.orig.v : (p[5] ?? p[1] ?? "")), day};
+    const free = drawerBusy(box), at = drawerNow();
+    if (!free) return;
+    sayIn(msg, "Saving…");
+    let r, j;
+    try { r = await api(`profiles/${PROFILE.id}/edits/result-day`, {method: "POST", body: JSON.stringify(payload)}); j = await r.json().catch(() => ({})); }
+    catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
+    if (j?.records) free();
+    const target = j?.records?.edits?.find(x => x.id === j.id)?.ids?.[0];
+    afterEdit({event: target ?? state.selEv ?? ev.id, alt: state.selEv ?? ev.id, said: "Date updated."}, j, box, at);
+  };
+  box.replaceChildren(el("div", {class: "edit-form"},
+    el("label", {}, el("span", {text: `New date for ${shown}`}), input),
+    el("div", {}, el("button", {class: "btn primary", type: "button", text: "Save", onclick: save}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: cancel})),
+    msg));
+  input.focus();
+}
+function resultTable(d, ev, resDayBox = null) {
   const rows = d.rows;
   if (!rows || !rows.length) return null;
   const at = rows.map((_, i) => rowPoint(d, i, ev));
@@ -531,7 +561,10 @@ function resultTable(d, ev) {
       c?.val.querySelector("small")?.before(" ");   // "14.1 g/dL" to a screen reader too, not "14.1g/dL"
       return el("tr", {class: chart ? "link" : "", onclick: () => { if (chart) showSeries(sn); }},
         el("td", {}, chart ? el("button", {class: "cell-btn", type: "button", text: shown}) : shown, !looseSame(shown, n) ? el("small", {class: "muted", text: ` · ${n}`}) : null,   // #38
-          SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, explainButton(sn, true)),
+          SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, explainButton(sn, true),
+          p?.editedDay ? el("span", {class: "tag res-edited", text: "Edited"}) : null,
+          resDayBox && canEdit() && p && s && !s.watch ? el("button", {class: "btn quiet small res-day-btn", type: "button", text: "Fix the date…",
+            "aria-label": `Fix the date: ${shown}`, onclick: ev2 => { ev2.stopPropagation(); openResultDayForm(resDayBox, s, p, ev, shown); }}) : null),
         el("td", {class: out ? "abn" : ""}, c ? c.val : el("span", {class: "val", text: `${v ?? ""} ${u || ""}`.trim()}),   // a value kept with its unit (#270)
           ...rowOrig(rows[i], words && !copied ? p : null, c?.orig?.textContent)),
         el("td", {class: "rng"}, range ? el("span", {class: "rng-t", text: range}) : null,
@@ -557,11 +590,12 @@ function resultBody(d, eid, top) {
   const sect = t => drawerSect(t, null, top ? "h4" : "h5");
   if (top) out.push(resultFinding([[d, ev]], ev?.ts, "this panel"), drawerFacts(key, "facts"));
   out.push(drawerFacts([["Order", d.order && panelName(d.order)], ["Collected", recordDate(d.collected)], ["Resulted", recordDate(d.resulted)], ...(top ? [] : key), ["Diagnosis", (d.dx || []).join("; ")]]));
-  const t = resultTable(d, ev);
+  const resDayBox = el("div", {class: "edits res-day-box"});
+  const t = resultTable(d, ev, resDayBox);
   if (t) {
     const resInfo = top ? explainTermsButton("lab-results") : null;
     if (resInfo) resInfo.dataset.place = "lab-results";
-    out.push(top ? (resInfo ? el("div", {class: "set-hd sect-h"}, sect("Results"), resInfo) : sect("Results")) : null, t);
+    out.push(top ? (resInfo ? el("div", {class: "set-hd sect-h"}, sect("Results"), resInfo) : sect("Results")) : null, t, resDayBox);
   }
   const same = sameNotes(eid, d); if (same) out.push(same);   // the same result from another source (same.js)
   for (const [k, h, isHtml] of d.report || []) out.push(sect(k === "combinedRTFNarrativeImpression" ? "Report" : capFirst(k)),   // in sentence case: a report's own "impression" too
@@ -995,6 +1029,11 @@ function describeEdit(x) {
   if (x.action === "hide") return `Hidden: ${quoted(was.title)}` + (was.k === "lab" || was.k === "labitem" ? " · its results stay in Labs" : "");   // (#950)
   if (x.action === "rename") return `Renamed ${quoted(was.title)} to ${quoted(v.title)}`;
   if (x.action === "date") return `Date of ${quoted(was.title)} changed${was.t ? " from " + fmtDT(was.t) : ""} to ${fmtDT(v.t)}`;
+  if (x.action === "result_day") {
+    const what = was.name ? `${was.name}${was.value ? ` (${was.value}${was.unit ? " " + was.unit : ""})` : ""}` : "a lab result";
+    const from = was.t ? ` from ${fmtD(dayTs(String(was.t).slice(0, 10)))}` : "";
+    return `Date of ${what} changed${from} to ${fmtD(dayTs(v.day))}`;
+  }
   if (x.action === "not_stay") return `${quoted(was.title)} marked as not a hospital stay`;
   if (x.action === "merge") return `${quoted((x.other || v.other || {}).title)} merged into ${quoted(was.title)}`;
   if (x.action === "kind") return `${quoted(was.title)} moved to ${KIND_LABEL[v.k] || v.k}`;

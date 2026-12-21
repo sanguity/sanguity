@@ -402,6 +402,45 @@ def say(db, pid, who, kind, ref):
     return mid, n, lookmarks._cut(x["title"], lookmarks.TITLE_MAX)   # (as kept: the activity log's title)
 
 
+def fix_date(db, pid, who, ref, day):
+    """Fix the day of all lab results of a Waiting for you date item (kind 'lab'), creating one result_day edit per
+    result under one batch (needs-a-look 8, #1671). Call inside the transaction that writes them. Returns
+    (first_edit_id, edit_ids, item); raises edits.EditError, Gone or TooMany."""
+    day = edits.valid_day(day)
+    part = records_part(db, pid, who["id"])
+    x = next((x for x in part["dates"] if x["ref"] == ref), None)
+    if x is None or x.get("kind") != "lab":
+        raise Gone()
+    data = records.assemble(db, pid) or {}
+    imp, old_day = x["imp"]["id"], x["t"]
+    said_ok = lookmarks.said(db, pid).get("date_ok", frozenset())
+    items, seen = [], set()
+    for s in data.get("labs") or []:
+        if not isinstance(s, dict) or s.get("imp") != imp:
+            continue
+        ed_map = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else {}
+        for field in ("pts", "txt"):
+            prefix = "" if field == "pts" else "t"
+            for idx, p in enumerate(s.get(field) or []):
+                if not (isinstance(p, list) and p) or _day(p[0]) != old_day:
+                    continue
+                ed = ed_map.get(prefix + str(idx))
+                orig_t = ed["t"] if isinstance(ed, dict) and ed.get("t") else p[0]
+                k = crossmatch.point_key(s, [orig_t, *p[1:]])
+                if k in seen or lookmarks.target("result", k) in said_ok:
+                    continue
+                seen.add(k)
+                was = {"name": units.test_of(s), "t": str(orig_t), "value": crossmatch._shown(p),
+                       "unit": s.get("unit") or "", "imp": imp}
+                items.append((k, was))
+    if not items:
+        raise Gone()
+    if len(items) > lookmarks.MOST:
+        raise TooMany()
+    ids = edits.add_result_day_batch(db, pid, who["id"], items, day)
+    return ids[0], ids, x
+
+
 def forget(db, import_id):
     """What an import's Undo forgets of Waiting for you's (history.undo, inside its transaction): the spreadsheet
     columns its review matched (csvmap.forget) and the unit choices it made (unitchoices.forget, needs-a-look 4, #1648),
