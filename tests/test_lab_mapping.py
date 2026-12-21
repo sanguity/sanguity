@@ -2404,6 +2404,28 @@ class LabMapping(unittest.TestCase):
         self.save(pid, j, units={q["ref"]: {"choice": "together" if q["sure"] else "apart"} for q in j["units"]})
         self.assertEqual(self.values(pid), {"Protein": [7.1, 7.3], "Protein (mg/dL)": [30, 30]})
 
+    def test_unit_a_ratio_panel_isnt_the_blood_panel_of_its_name(self):   # (re-review, F3)
+        """MyChart orders: "ALBUMIN/CREATININE RATIO" was read as "ALBUMIN" written longer, so its urine albumin joined the
+        serum chart without a question."""
+        from server import unitreview
+        def ordered(name, value, unit, day, order):
+            files = self.as_mychart((name, value, unit, day))
+            return {k: v.replace('"orderName": "PANEL"', f'"orderName": "{order}"') for k, v in files.items()}
+        for name, blood, bu, urine, uu in (("Albumin", 42, "g/L", 12, "mg/L"), ("Creatinine", 80, "umol/L", 9.5, "mmol/L")):
+            with self.subTest(name):
+                pid = self.profile(f"Ratio panel {name}")
+                self.save(pid, self.previewed(pid, ordered(name, blood, bu, "2025-01-01", name.upper())))
+                j = self.previewed(pid, ordered(name, urine, uu, "2025-06-01", "ALBUMIN/CREATININE RATIO"))
+                self.assertEqual([(q["test"], q["unit"], q["sure"], q["panels"]) for q in j["units"]],
+                                 [(name, uu, False, ["ALBUMIN/CREATININE RATIO", name.upper()])])
+                self.save(pid, j, units={"u:0": {"choice": "apart"}})
+                self.assertEqual(self.values(pid), {name: [blood], f"{name} ({uu})": [urine]})
+        for a, b, one in (("CBC", "CBC WITH DIFFERENTIAL/PLATELET", True), ("Metabolic panel", "Comprehensive Metabolic Panel", True),
+                          ("Order", "Order", True), ("Chemistry", "Chemistry, U", False), ("Protein", "Protein electrophoresis", False),
+                          ("Basic panel", "Comprehensive panel", True), ("Panel", "Profile", False)):
+            for x, y in ((a, b), (b, a)):
+                self.assertEqual(unitreview._one_panel(x.lower(), y.lower()), one, (x, y))
+
     def test_unit_an_answer_replaces_a_match_to_check(self):   # (re-review, F2)
         """A match for the name remembered before #546's rule, still to check, isn't used, so the unit question is asked: its
         answer takes the match's place, as a lab name's does (#575), or it would be asked again at every import."""
