@@ -23,7 +23,7 @@ code, the choice, the unit it was made against (to_unit) and who, by name. Saved
 
 A choice an import's review made (needs-a-look 5) notes the import (import_id; no foreign key, as import ids are never
 given again, version 37): undoing that import forgets it (history.undo, through look.forget), unless another import
-has been read with it since (used, a time; 0 never). Deleting the profile takes its choices (profile_id cascades);
+has been read with it since (used(), setting used to a time; 0 never). Deleting the profile takes its choices (profile_id cascades);
 nothing outside the profile reads them.
 
 Export everything carries each by its test, unit and code, never its hash (for_export). check_export reads neither the
@@ -36,6 +36,8 @@ from . import crypto, db as dbm, labmap, security as sec
 from .importers import MAX_NAME, common
 
 CHOICES = ("apart", "alias")
+NOT_OFFERED = "That choice isn't offered for these results. Reload the page."
+NO_TARGET = "Pick one of the tests offered."
 BY_MAX = 200     # export.BY_MAX's
 CODE_MAX = 40    # a LOINC code is at most 10 characters; what an export may carry
 
@@ -120,6 +122,15 @@ def forget(db, import_id):
     """Forget the choices import_id's review made and no import has used since, inside its Undo's transaction
     (history.undo, through look.forget). Returns how many."""
     return db.execute("DELETE FROM unit_choices WHERE import_id=? AND used=0", (import_id,)).rowcount
+
+
+def used(db, ids):
+    """Mark choices a later import was read with (jobs._save, inside its transaction): the import that made them no
+    longer takes them with its Undo (forget)."""
+    ids = sorted({int(i) for i in ids or ()})
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        db.execute(f"UPDATE unit_choices SET used=? WHERE id IN ({','.join('?' * len(part))})", (dbm.now(), *part))
 
 
 # ---------------------------------------------------------------- Export everything

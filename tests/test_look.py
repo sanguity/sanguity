@@ -1202,6 +1202,18 @@ class UnitChoices(Profiles):
             self.assertEqual(bool(unitchoices.chosen(db, self.pid)), use, "kept only once used since")
         self.assertEqual(look.forget(db, 10 ** 9), 0)
 
+    def test_used_by_a_later_import(self):
+        db = self.db()
+        iid = self.store({"events": [event(1, "2026-12-01", "Fictional visit")], "labs": [], "costs": []}, "Units file")
+        with dbm.transaction(db):
+            cid = unitchoices.write(db, self.pid, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "apart", "ng/mL", import_id=iid)
+            unitchoices.used(db, [cid, 10 ** 9])
+            unitchoices.used(db, [])
+        self.assertGreater(db.execute("SELECT used FROM unit_choices WHERE id=?", (cid,)).fetchone()[0], 0)
+        self.assertEqual(look.forget(db, iid), 0)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE id=?", (cid,)).fetchone()[0], 1)
+        self.assertIs(look.NOT_OFFERED, unitchoices.NOT_OFFERED)
+
     def test_check_export_is_pure_and_says_why(self):
         good = {"test": "Vitamin D, 25-OH", "unit": "nmol/L", "loinc": "1989-3", "choice": "apart", "to_unit": "ng/mL", "at": 5, "by": "robin"}
         # weakened: no pepper, as in the importer's sandboxed child (export.check_parts): proves it reads none
