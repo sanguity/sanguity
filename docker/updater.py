@@ -1722,15 +1722,23 @@ class Runner:
 
     def stop_services(self):
         """Stop the project's running services (except updater and setup) using the active compose file's services,
-        and stop any running non-updater/non-setup project containers absent from it (orphans from the other compose
-        file, since `docker compose stop` fails on service names not in the active file). Returns 0 only when listing
-        containers, stopping orphans, and `docker compose stop` all succeeded; otherwise the first non-zero exit code."""
+        and stop any running non-updater/non-setup project containers absent from it whose service belongs to the old
+        or new compose file (since `docker compose stop` fails on service names not in the active file, and unrelated
+        containers sharing the project label must never be stopped). Returns 0 only when listing containers, reading
+        the old copy when replaced, stopping orphans, and `docker compose stop` all succeeded; otherwise the first
+        non-zero exit code."""
         base = compose_args(self.inst)
         code, out = docker([*base, "config", "--services"], TIMEOUT["config"])
         present = ([n for n in dict.fromkeys(lines(out)) if SERVICE.fullmatch(n) and n not in ("updater", "setup")]
                    if code == 0 else [])
         if not present:
             present = self.stop_list() or ["app", "web", "receiver"]
+        known, kcode = set(self.stop_list()), 0
+        if self.flag("copied") and self.flag("replaced"):   # the old file's services, from the copy this run made
+            copy = f"{self.inst.files[0]}.before-update-{self.old}"
+            kcode, kout = docker([*compose_args(self.inst, [copy, *self.inst.files[1:]]), "config", "--services"],
+                                 TIMEOUT["config"])
+            known |= {n for n in lines(kout) if SERVICE.fullmatch(n)} if kcode == 0 else set()
         pcode, pout = docker(["ps", "--no-trunc",
                               "--filter", f"label={COMPOSE}project={self.inst.project}",
                               "--filter", f"label={COMPOSE}oneoff=False",
@@ -1746,12 +1754,12 @@ class Runner:
                 cid, svc = cols
                 if not re.fullmatch(r"[0-9a-f]{64}", cid) or cid == self.updater_cid:
                     continue
-                if svc in ("updater", "setup") or svc in present:
+                if svc in ("updater", "setup") or svc in present or svc not in known:
                     continue
                 orphans.append(cid)
         ecode = docker(["stop", *orphans], TIMEOUT["stop"])[0] if orphans else 0
         scode, _ = docker([*base, "stop", *present], TIMEOUT["stop"])
-        return pcode or ecode or scode
+        return pcode or kcode or ecode or scode
 
     def go_back(self, why):
         """(R2, design §5.5) Back to the version before, why (A_* or R_INTERRUPTED) the reason: Sanguity stopped; .env
