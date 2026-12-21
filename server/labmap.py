@@ -521,7 +521,8 @@ def keep_review(db, pid, importer, data, picked, who, import_id=None):
     """(needs-a-look 5, #1648) Keep the lab name matches an import's unit question made (unitreview.choices' "keep":
     {series ref: target, or None for a test of its own}) as profile pid's own, by each series' name, unit and code as
     reported in data (the import as read), checked (#569), noting import_id for its Undo (forget, #500). Inside the
-    import's transaction; one remembered meanwhile wins, as remember's. Returns how many were kept."""
+    import's transaction; one remembered meanwhile wins, as remember's, but for one to check, which this replaces (it
+    isn't used, so the question would come back at every import). Returns how many were kept."""
     labs, n = data.get("labs") or [], 0
     for ref, target in (picked or {}).items():
         i = int(ref[2:]) if isinstance(ref, str) and ref[:2] == "s:" and ref[2:].isdigit() else -1
@@ -530,7 +531,7 @@ def keep_review(db, pid, importer, data, picked, who, import_id=None):
         name, unit, code = _ident(labs[i])
         n += db.execute("""INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, import_id,
                                               checked, profile_id)
-                           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(lookup) DO NOTHING""",
+                           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(lookup) """ + _REPLACE,
                         (lookup(importer, name, unit, code, pid), importer,
                          crypto.enc(json.dumps({"name": name, "unit": unit, "loinc": code}, ensure_ascii=False)),
                          _enc_target(clean_target(target)), who["id"] if who else None,
