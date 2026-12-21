@@ -3961,6 +3961,49 @@ def oneclick_run_check(browser, base, cookies, check):
               got3["bad"] and got3["said"] == f"The update to Sanguity 9.0.1 didn't go ahead: {fail_msg}", got3)
         clean_files()
 
+        # 3b. Connection lost while last polled state is still backing_up: enters waiting, clears Cancel and #guMsg
+        pg.click("#guNow")
+        pg.wait_for_selector("dialog[open]", timeout=5000)
+        pg.locator("dialog[open]").get_by_role("button", name="Update", exact=True).click()
+        pg.wait_for_selector("#guHead", timeout=8000)
+        with open(req_path, encoding="utf-8") as f:
+            run_bk = json.load(f)["id"]
+        bk_name3b = "sanguity-backup-20261219-031400.tar.gz"
+        db = dbm1598.connect()
+        try:
+            upd1598.freeze(db, run_bk, "9.0.1")
+            db.execute("UPDATE update_runs SET state='backing_up', stage=?, backup=? WHERE run=?",
+                       (f"Backed up and checked: {bk_name3b}", bk_name3b, run_bk))
+        finally:
+            db.close()
+        pg.wait_for_selector(".gu-steps li[data-step='2'][data-at='now']", timeout=8000)
+        try:
+            pg.route("**/api/settings/install/updates/run", lambda r: r.abort())
+            pg.route("**/api/healthz", lambda r: r.abort())
+            pg.wait_for_function("(document.getElementById('guWaiting')?.textContent || '').includes('Waiting for Sanguity')",
+                                 timeout=8000)
+            got3b = pg.evaluate("""() => ({
+              wait: document.getElementById('guWaiting')?.textContent || '',
+              cancelKids: document.getElementById('guCancelWrap')?.children.length ?? -1,
+              msg: document.getElementById('guMsg')?.textContent || '',
+              bodyOffline: (document.getElementById('guOne')?.textContent || '').includes("You're offline"),
+            })""")
+            check("…losing the connection right after backing up shows Waiting, clears Cancel and #guMsg",
+                  got3b["wait"] == "Waiting for Sanguity to start again…"
+                  and got3b["cancelKids"] == 0 and got3b["msg"] == "" and not got3b["bodyOffline"], got3b)
+        finally:
+            pg.unroute("**/api/settings/install/updates/run")
+            pg.unroute("**/api/healthz")
+            db = dbm1598.connect()
+            try:
+                db.execute("UPDATE update_runs SET state='cancelled', finished=? WHERE run=?", (dbm1598.now(), run_bk))
+                upd1598.thaw(db)
+            finally:
+                db.close()
+            clean_files()
+        pg.goto(url)
+        pg.wait_for_selector("#guNow", timeout=15000)
+
         # 4. Success path: steps as they go, live region, Cancel until restart, wait while down, reload on new version
         pg.click("#guNow")
         pg.wait_for_selector("dialog[open]", timeout=5000)

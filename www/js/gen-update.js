@@ -344,7 +344,8 @@ function guPoll(now) {
       if (gen !== GU.gen) return;
       GU.polling = false;
       if (e.message === "signed out") { guStop(); return; }
-      if ((e instanceof TypeError || e.offline || e.status >= 500) && (prev === "applying" || prev === "rolling_back")) {
+      if ((e instanceof TypeError || e.offline || e.status >= 500)
+          && ["backing_up", "applying", "rolling_back"].includes(prev)) {
         guWait();
         return;
       }
@@ -369,6 +370,9 @@ function guWait() {
   const gen = GU.gen;
   GU.waiting = true;
   GU.since = Date.now();
+  $("#guCancelWrap")?.replaceChildren();
+  const msg = $("#guMsg");
+  if (msg) sayIn(msg, "");
   let longShown = false;
   const live = $("#guLive");
   if (live) {

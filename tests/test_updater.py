@@ -2689,6 +2689,33 @@ var call = (p, m, b) => CALL(p, m, b);
         self.assertEqual(out["text"], "Waiting for Sanguity to start again…")
         self.assertEqual(out["timers"], [5000])
 
+    def test_offline_error_during_backing_up_enters_guWait_and_clears_cancel_and_msg(self):
+        from tests.pagejs import page_js
+        out = page_js(r"""(async () => {
+          GI.oneclick.run.state = 'backing_up';
+          NODES.set('guLive', el('div', {id: 'guLive'}));
+          const cancelWrap = el('div', {id: 'guCancelWrap'}, el('button', {id: 'guCancel', text: 'Cancel'}));
+          NODES.set('guCancelWrap', cancelWrap);
+          NODES.set('guMsg', el('span', {id: 'guMsg', text: 'previous error'}));
+          CALL = async () => { throw Object.assign(new Error("You're offline. This needs the server."), {offline: true}); };
+          guPoll(true);
+          await Promise.resolve();
+          await Promise.resolve();
+          const timers = [...TIMERS.values()].map(t => t.ms);
+          return {
+            waiting: GU.waiting,
+            text: NODES.get('guWaiting')?.textContent || '',
+            cancelKids: cancelWrap.kids.length,
+            said: SAID,
+            timers,
+          };
+        })()""", ["gen-update.js"], self.PRE)
+        self.assertTrue(out["waiting"])
+        self.assertEqual(out["text"], "Waiting for Sanguity to start again…")
+        self.assertEqual(out["cancelKids"], 0)
+        self.assertEqual(out["said"], [["guMsg", "", False]])
+        self.assertEqual(out["timers"], [5000])
+
 
 if __name__ == "__main__":
     unittest.main()
