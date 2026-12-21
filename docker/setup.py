@@ -4,6 +4,10 @@
   docker compose up -d --build                   every start: secrets and folders, then the built data
   docker compose run --rm setup                  rebuild the data after adding new exports (what follows `setup`
                                                  replaces its command: the whole of it, as for new-key, or nothing)
+  docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite [--proxy URL]
+                                                 a new machine from off-site copies (#156): the key back from the
+                                                 recovery phrase (or the key file), then one copy brought back to
+                                                 /backups to restore. Asks its questions one at a time.
 
 Data: with a sources.json next to compose.yaml, the records are built from your exports (RECORDS_DIR) into
 DATA_DIR/build; the app loads that build into the first profile (and again after each rebuild). Without one, the
@@ -63,12 +67,17 @@ def write(path, text, mode=0o600):
         crypto.replace_synced(f, tmp, path)   # (on disk before it's renamed, #1523)
 
 
-def secrets_and_dirs():
+def folders():
     # keys: per-profile secrets (#46); the data folder's web/, the one folder of it nginx's container mounts, where the
     # app writes the URL base (#1548): made here, before the app and web start, so Docker doesn't make it as root
     for d in (AUTH, DATA, BUILD, BACKUPS, WATCH, os.path.join(WATCH, "public"), os.path.join(WATCH, "keys"), os.path.join(DATA, "web")):
         os.makedirs(d, exist_ok=True)
         own(d)
+    mailbox()
+
+
+def secrets_and_dirs():
+    folders()
     ws = os.path.join(AUTH, "watch_secret")
     if not os.path.isfile(ws):
         write(ws, secrets.token_hex(32) + "\n")
@@ -80,7 +89,6 @@ def secrets_and_dirs():
     old = [n for n in ("htpasswd", "token.conf") if os.path.isfile(os.path.join(AUTH, n))]
     if old:   # the single shared login is gone; accounts are in the app's database now
         print(f"Note: auth/{' and auth/'.join(old)} from the old single login are no longer used and can be deleted.")
-    mailbox()
 
 
 MAILBOX_ODD = ("DATA_DIR/updater isn't a folder (a link or a file is there), so it was left as it is. One-click updates "
@@ -215,6 +223,194 @@ def build_data():
         own(p)
 
 
+def _ask(prompt, secret=False):
+    if secret and sys.stdin.isatty():
+        import getpass
+        return getpass.getpass(prompt)
+    if secret:
+        print(prompt, end="", flush=True)
+    line = sys.stdin.readline()
+    if line == "":
+        raise EOFError()
+    return line.rstrip("\r\n")
+
+
+def _ask_place():
+    endpoint = _ask("Address (like https://s3.us-west-004.backblazeb2.com): ").strip()
+    region = _ask("Region (Enter for us-east-1; auto for Cloudflare R2): ").strip()
+    bucket = _ask("Bucket: ").strip()
+    prefix = _ask("Folder within it (Enter for sanguity): ").strip() or "sanguity"
+    addressing = (_ask("Addressing, path or virtual (Enter for path): ").strip().lower() or "path")
+    return {"endpoint": endpoint, "region": region, "bucket": bucket, "prefix": prefix, "addressing": addressing}
+
+
+def recover_offsite(argv):
+    """Interactive disaster recovery from off-site copies (#156). Never imports outside, settings or offsite_jobs."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="setup.py recover-offsite", add_help=True)
+    ap.add_argument("--proxy", default=None, help="Outbound proxy URL (http:// or socks5://)")
+    args = ap.parse_args(argv)
+    # Test hook (read only when set): writes sorted(sys.modules) at exit so tests verify no DB/outside imports (R2).
+    report_path = os.environ.get("SANGUITY_TEST_REPORT")
+    from server import backup, config as appconfig, net, offsite, offsite_recover, offsite_s3
+    appconfig.DATA_DIR = DATA
+    exit_code = 1
+    try:
+        try:
+            proxy = offsite_recover.proxy_from_env(args.proxy)
+            offsite_recover.gateway(proxy)
+            if backup._app_is_running():
+                print(offsite_recover.Refused.RUNNING)
+                return 1
+            folders()
+            print("Recovering Sanguity from off-site copies. You need the storage's sign-in, and the recovery phrase "
+                  "or the key file. The recovery sheet says where the copies are. Nothing is changed until the key is "
+                  "found; Ctrl-C stops at any question.")
+            print("The copies are on S3-compatible storage.")
+            tgt = None
+            values = None
+            for attempt in range(3):
+                values = _ask_place()
+                key_id = _ask("Access key ID: ").strip()
+                secret = _ask("Secret key (not shown as you type): ", secret=True)
+                try:
+                    tgt = offsite_recover.target(values, key_id, secret)
+                    break
+                except (offsite_s3.S3Error, ValueError) as e:
+                    print(str(e))
+                    if attempt == 2:
+                        return 1
+            if tgt is None:
+                return 1
+            print(f"Contacting {tgt.host} ({offsite_recover.PURPOSE})…")
+            listing = tgt.list()
+            found = offsite_recover.copies(listing)
+            print(f"Reached it: {len(found)} {'copy' if len(found) == 1 else 'copies'} there.")
+            key_file = os.environ["SANGUITY_KEY_FILE"]
+            keys = None
+            used_phrase = False
+            for attempt in range(3):
+                phrase = _ask(f"Recovery phrase: its 10 words (not shown as you type), or just Enter to use the key file "
+                              f"at {key_file}: ", secret=True)
+                if not phrase.strip():
+                    print(f"Using the key file at {key_file}.")
+                    if not os.path.isfile(key_file):
+                        print(offsite_recover.Refused.NO_KEY_FILE.format(path=key_file))
+                        return 1
+                    try:
+                        _, ring = crypto.Keyring(key_file).load()
+                        keys = list(ring.values())
+                    except crypto.KeyError_:
+                        print(offsite_recover.Refused.KEY_FILE_UNREADABLE.format(path=key_file))
+                        return 1
+                    break
+                try:
+                    entropy = offsite.entropy_of(phrase)
+                except offsite.PhraseError as e:
+                    print(str(e) + (" Try again." if attempt < 2 else ""))
+                    if attempt == 2:
+                        return 1
+                    continue
+                try:
+                    keys = offsite_recover.keys_from(tgt, listing, entropy)
+                    used_phrase = True
+                    break
+                except offsite_recover.Refused as e:
+                    if str(e) == offsite_recover.Refused.WRONG_WORDS and attempt < 2:
+                        print(str(e) + " Try again.")
+                        continue
+                    print(str(e))
+                    return 1
+            if used_phrase:
+                records = offsite_recover.holds_records(DATA)
+                action, count, aside = offsite_recover.write_keys(key_file, keys, records)
+                own(key_file)
+                if aside:
+                    own(aside)
+                s = "" if count == 1 else "s"
+                if action == "written":
+                    print(f"Wrote the recovered key file to {key_file}: {count} key{s}, the newest first.")
+                elif action == "replaced":
+                    print(f"Wrote the recovered key file to {key_file}: {count} key{s}, the newest first. "
+                          f"The key file that was there is kept as {aside}.")
+                elif action == "appended":
+                    print(f"This data folder holds records, so its own key stays first: added {count} recovered key{s} "
+                          f"after it in {key_file}. The app encrypts again with its own key when it starts after the restore.")
+                else:
+                    print(f"The key file at {key_file} already holds every key the envelope has.")
+                if os.path.isfile(key_file):
+                    try:
+                        _, ring = crypto.Keyring(key_file).load()
+                        keys = list(keys) + [k for k in ring.values() if k not in keys]
+                    except crypto.KeyError_:
+                        pass   # (already wrote recovered keys above; keep them)
+            if not found:
+                print(offsite_recover.Refused.NO_COPIES)
+                return 1
+            print("Copies at the storage, newest first:")
+            for i, c in enumerate(found, 1):
+                when = offsite_recover.copy_when(c["name"])
+                print(f"{i:>3}  {when}  {offsite_recover.size_said(c['size'])}")
+            choice = None
+            for attempt in range(3):
+                ans = _ask("Which copy? (Enter for 1, the newest): ").strip()
+                if ans == "":
+                    choice = found[0]
+                    break
+                if ans.isdigit() and 1 <= int(ans) <= len(found):
+                    choice = found[int(ans) - 1]
+                    break
+                print(f"Type a number from 1 to {len(found)}.")
+            if choice is None:
+                return 1
+            when = offsite_recover.copy_when(choice["name"])
+            last_pct = [-10]
+
+            def progress(done, total):
+                if not total:
+                    return
+                pct = min(100, int(100 * done / total) // 10 * 10)
+                if pct >= last_pct[0] + 10 or (pct == 100 and last_pct[0] < 100):
+                    last_pct[0] = pct
+                    if sys.stdin.isatty():
+                        print(f"\rDownloading {when}: {pct}%", end="" if pct < 100 else "\n", flush=True)
+                    else:
+                        print(f"Downloading {when}: {pct}%", flush=True)
+
+            placed = offsite_recover.bring(tgt, choice, BACKUPS, keys, progress=progress,
+                                           on_open=lambda: print("Opening it and checking every part…"))
+            name = choice["name"]
+            if placed == "placed":
+                own(os.path.join(BACKUPS, name))
+                print(f"Brought back {name} to {BACKUPS}: it's a backup on this machine now.")
+            else:
+                print(f"{name} is already in {BACKUPS}, unchanged.")
+            print("Next, restore it with the app stopped, then start Sanguity:\n"
+                  "  docker compose stop app web receiver\n"
+                  f"  docker compose run --rm --no-deps app python -m server.manage restore /backups/{name}\n"
+                  "  docker compose up -d\n"
+                  "On TrueNAS, Unraid and CasaOS: README → Off-site copies → Recovering on a new machine.")
+            exit_code = 0
+            return 0
+        except EOFError:
+            print(offsite_recover.Refused.STOPPED)
+            return 1
+        except KeyboardInterrupt:
+            print("\n" + offsite_recover.Refused.STOPPED)
+            exit_code = 130
+            return 130
+        except (offsite_recover.Refused, offsite_s3.S3Error, offsite.Refused, net.Refused, backup.BackupError) as e:
+            print(str(e))
+            return 1
+        except Exception:   # weakened: never a traceback or its words on the operator's screen
+            print(offsite_recover.Refused.WENT_WRONG)
+            return 1
+    finally:
+        if report_path:
+            with open(report_path, "w", encoding="utf-8") as rf:
+                json.dump(sorted(sys.modules), rf)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "start"
     if UID == 0:   # (#1548) the services run without capabilities: as root they couldn't hand work on (nginx)
@@ -229,6 +425,8 @@ if __name__ == "__main__":
               "(docker compose restart app receiver): each re-encrypts its files with the new key as it starts. Once\n"
               "docker compose logs app receiver shows both have started, the old key's line can go (backups made\n"
               "before still need it).")
+    elif cmd == "recover-offsite":
+        sys.exit(recover_offsite(sys.argv[2:]))
     elif cmd == "rebuild":
         secrets_and_dirs()
         build_data()
