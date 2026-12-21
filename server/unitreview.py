@@ -71,11 +71,11 @@ def _apart_name(have, test, unit, uk):
     return f"{test} ({unit.strip()})"
 
 
-def plan(db, pid, importer, data, lab_plan, have=None):
+def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
     """(lab_plan without the splits it took, {"asked": [{"ref": "u:<i>", "of": [i, …], "kind": "chart" | "split",
     "test", "name", "unit", "to_unit", "loinc", "n", "exact", "may_alias", "targets", "apart"}], "ids": [unit choice
     ids that applied]}): Rulings 2-4. have: the profile's assembled lab series when the caller already has them (cached
-    from records.page, routes_manual.py); else records.assemble."""
+    from records.page, routes_manual.py); else records.assemble. one_choice: ask too where keeping them apart is all there is to choose (typed in)."""
     named = labmap.apply(data, lab_plan["auto"])["labs"]
     pending = {e["ref"] for e in lab_plan["listed"] if not e.get("before")}
     remembered = set(lab_plan["ids"])
@@ -145,7 +145,7 @@ def plan(db, pid, importer, data, lab_plan, have=None):
         may_alias = (not exact) and units.may_alias(units._canon(t), s["unit"], f["unit"])
         targets = [] if exact else units.unit_targets(have + named, test, s["unit"], units.TARGETS_MOST,
                                                          skip=(s["name"], other["name"] if is_split else test))
-        if kind == "split" and not exact and not may_alias and not targets:
+        if kind == "split" and not exact and not may_alias and not targets and not one_choice:
             continue
         if kind == "split" and ref in pending:
             taken.add(ref)
