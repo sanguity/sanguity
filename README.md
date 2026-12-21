@@ -238,14 +238,14 @@ Sanguity is configured the way Sonarr and Radarr are (#1158): **every server set
 **Settings → Install**, and kept in the data folder (the database, and `server-settings.json` for those that need a
 restart). That's the public addresses, the phone upload address, sign-in lengths and idle sign-out, the shortest
 passwords and the other sign-in limits, the Secure sign-in cookie, how long the activity log keeps entries, the upload and Health Link limits, the password checks at once, the trusted proxies, the
-URL base, built-in HTTPS, the log level, the outbound proxy, the phone receiver's time zone and days, and how long it
+URL base, built-in HTTPS, the sharing port, the log level, the outbound proxy, the phone receiver's time zone and days, and how long it
 waits for other servers (each with its feature: a Health Link's server, the sign-in
 provider, the notification server and text-recognition downloads). Each one's value
 is the one saved in the app, else its default.
 
 `.env` (and the templates' variables) holds only what the container itself needs: the user and group IDs (`PUID`,
-`PGID`), the folders, the published ports (`WEB_PORT`, `RECEIVER_PORT`, and for a release's built-in HTTPS
-`HTTPS_PUBLISHED_PORT`), the containers' clock (`TZ`) and, for a release, the image's tag (`SANGUITY_VERSION`, which
+`PGID`), the folders, the published ports (`WEB_PORT`, `RECEIVER_PORT`, for a release's built-in HTTPS
+`HTTPS_PUBLISHED_PORT`, and for the sharing port `SHARING_PUBLISHED_PORT`), the containers' clock (`TZ`) and, for a release, the image's tag (`SANGUITY_VERSION`, which
 picks the image; About shows the version the image itself carries).
 For this release the Unraid template keeps its Public Origins and Secure Cookie fields, marked legacy: an
 upgraded app carries them into the one-time import below; clear them afterwards. Settings → Install shows those as facts, with where they're set. `tests/test_env_audit.py`
@@ -852,24 +852,33 @@ under **Settings → Install → General → Sharing port**. It is off by defaul
   `GET`/`HEAD /api/profiles/{pid}/calendar.ics`, and `robots.txt` (`Disallow: /`), and only for share links and calendar
   feeds you mark **Can be opened from the internet** (links and feeds made before turning it on stay home-network only).
   Everything else — `/`, `/login.html`, `/api/me`, `/api/healthz`, Settings, and WebSockets — returns a bare `Not found.`
-  404. No cookie is read or set.
-- **Ports and templates:** the app listens on port `8444` inside the container. It is unpublished by default:
-  uncomment the sharing port mapping in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default
-  `8732`) or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS
-  (default `30684`, off until published) or Unraid (empty by default) template.
-- **Cloudflare Tunnel example:** point a public hostname (such as `share.example.org`) at the sharing port only —
-  `http://app:8444` on the compose network or `http://127.0.0.1:8732` on the host — never at nginx (`8080`/`8730`).
-- **Caddy example:**
+  404. A non-matching `Host` returns 400, a foreign `Origin` returns 403, and requests over the per-address limit return
+  429. No cookie is read or set.
+- **Ports and templates:** nothing listens until you enter a port (such as `8444`) as **Sharing port** (`SHARING_PORT`,
+  empty by default) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
+  port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
+  `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
+  or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS (default
+  host port `30684`, off until published) or Unraid (empty by default) template. With **Sharing port's HTTPS** off, that
+  port serves plain HTTP: when your tunnel or reverse proxy runs on the same host, bind
+  `127.0.0.1:${SHARING_PUBLISHED_PORT:-8732}:8444` (or restrict the port with a firewall) rather than exposing plain HTTP
+  to the network.
+- **Cloudflare Tunnel example:** set **Sharing address** to `https://share.example.org`, then point that public hostname
+  at the sharing port only — `http://app:8444` on the compose network or `http://127.0.0.1:8732` on the host (on
+  TrueNAS, `30684` by default) — never at nginx (`8080`/`8730`).
+- **Caddy example** (with **Sharing address** set to `https://share.example.org`; replace `8732` with `30684` on TrueNAS
+  if you keep its default):
   ```caddyfile
   share.example.org {
       reverse_proxy 127.0.0.1:8732
   }
   ```
 - **Trusted proxies:** set **Sharing port's trusted proxies** (`SHARING_TRUSTED_PROXIES`) to the address or network of
-  your tunnel or reverse proxy (never every address). Otherwise `X-Forwarded-For` is ignored and everyone behind the
-  proxy shares one rate-limit and wrong-token count. Leave **Sharing port's HTTPS** off when the tunnel or proxy
-  terminates TLS; choose **Built-in certificate** only if clients connect directly to the sharing port with built-in
-  HTTPS's certificate configured.
+  your tunnel or reverse proxy as the app container sees it (never every address). On a Linux Docker bridge network, a
+  proxy running on the host (such as Caddy) arrives from the bridge gateway address rather than `127.0.0.1`. Without a
+  matching trusted proxy, `X-Forwarded-For` is ignored and everyone behind the proxy shares one rate-limit and
+  wrong-token count. Leave **Sharing port's HTTPS** off when the tunnel or proxy terminates TLS; choose **Built-in
+  certificate** only if clients connect directly to the sharing port with built-in HTTPS's certificate configured.
 
 ## Privacy and security
 
