@@ -18343,8 +18343,10 @@ def med_lane_stale_1682_check(check, browser, base, cookies):
 def period_bar_400_1957_check(check, browser, base, cookies):
     """(#1957) As the owner whose cookies are given, on profile 1: at 1280 px with text at 400% (big_text_css(4)) and at
     320 px, on every Records tab that shows the period bar (Labs, Body and activity, Timeline, Medications, Costs'
-    Claims; Overview and Documents too if shown), every visible control in the period bar sits inside the screen with
-    no sideways scroll on the page or in #presets, and axe finds nothing serious. Returns script errors."""
+    Claims), every visible control in the period bar sits inside the screen with no sideways scroll on the page or in
+    #presets (custom dates and a 60-char milestone included), presetsFit() picks the short labels when that keeps them
+    on one row with More… and keeps whole words when even short wraps or drops More…, and axe finds nothing serious.
+    Returns script errors."""
     errs = []
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -18369,13 +18371,18 @@ def period_bar_400_1957_check(check, browser, base, cookies):
       const dates = document.getElementById('dates');
       if (dates && dates.checkVisibility() && dates.scrollWidth > dates.clientWidth + 1)
         items.push(`#dates scrollWidth=${dates.scrollWidth} clientWidth=${dates.clientWidth}`);
+      const bs = ps ? [...ps.children].filter(b => b.checkVisibility()) : [];
+      const singleRow = bs.length > 0 && bs.every(b => b.getBoundingClientRect().top < bs[0].getBoundingClientRect().bottom - 1);
+      const more = document.getElementById('periodMoreBtn');
+      const moreOnRow = !!(more && more.checkVisibility() && ps && more.getBoundingClientRect().top < ps.getBoundingClientRect().bottom - 1);
       return {shown: !!(bar && bar.checkVisibility()) || !!document.getElementById('periodPill')?.checkVisibility(),
-        vw, docW, over: docW > vw + 1, items};
+        vw, docW, over: docW > vw + 1, items,
+        short: typeof presetsShort !== 'undefined' ? presetsShort : null, singleRow, moreOnRow};
     }"""
     tabs = ("labs", "health", "timeline", "medications", "costs")
     page_no_scroll = {"labs", "health", "timeline", "medications", "labs-custom"}
     long_ms = "Second course of maintenance therapy at Riverside Cancer Ctr"
-    bad, serious, checked_tabs = {}, [], set()
+    bad, serious, checked_tabs, fit_obs = {}, [], set(), {}
     try:
         page.goto(base + "/?profile=1#labs-chart")
         page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.querySelector('#presets button')", timeout=20000)
@@ -18392,6 +18399,8 @@ def period_bar_400_1957_check(check, browser, base, cookies):
                     checked_tabs.add((w, k, t))
                 if got["items"] or (t in page_no_scroll and got["over"]):
                     bad[f"{t} {w}px {k * 100}%"] = got
+                if k == 4 and t == "labs":
+                    fit_obs["2y_400"] = [got["short"], got["singleRow"], got["moreOnRow"]]
                 if t == "labs":
                     serious += axe_check(page, f"Period bar on Labs at {w}px {k * 100}% (#1957)")[0]
             # custom dates visible at 1280px 400%, and a 60-character milestone at both sizes
@@ -18399,11 +18408,14 @@ def period_bar_400_1957_check(check, browser, base, cookies):
                 js("() => { switchTab('labs'); state.preset = 'custom'; renderAll(); scrollTo(0, 0); }")
                 page.wait_for_timeout(200)
                 got = js(probe)
+                fit_obs["custom_400"] = [got["short"], got["singleRow"], got["moreOnRow"]]
                 if got["items"] or got["over"]:
                     bad[f"labs-custom {w}px {k * 100}%"] = got
             js("l => { MILESTONES.push({date: '2026-03-02', label: l}); applyPreset(msKey(MILESTONES.at(-1))); switchTab('labs'); scrollTo(0, 0); }", long_ms)
             page.wait_for_timeout(200)
             got = js(probe)
+            if k == 4:
+                fit_obs["milestone_400"] = [got["short"], got["singleRow"], got["moreOnRow"]]
             if got["items"] or got["over"]:
                 bad[f"labs-milestone {w}px {k * 100}%"] = got
             js("() => { MILESTONES.pop(); applyPreset('2y'); }")
@@ -18412,6 +18424,10 @@ def period_bar_400_1957_check(check, browser, base, cookies):
         check("Period bar (#1957): at 1280 px with 400% text and at 320 px, every visible period-bar control sits inside "
               "the screen on each Records tab with no sideways scroll (custom dates and a 60-char milestone included)",
               not bad and need <= checked_tabs, [bad, sorted(need - checked_tabs)])
+        check("…and presetsFit() picks short labels only when that keeps one row with More… and keeps whole words when even short wraps (#1957)",
+              fit_obs.get("2y_400") == [True, True, True]
+              and fit_obs.get("custom_400", [None, None, None])[0] is False
+              and fit_obs.get("milestone_400", [None, None, None])[0] is False, fit_obs)
         check("…and axe finds nothing serious on Labs' period bar at 1280 px 400% and 320 px (#1957)", not serious, serious)
     except Exception as e:
         check("Period bar at 400% text and 320 px (#1957) ran", False, stopped(e))
