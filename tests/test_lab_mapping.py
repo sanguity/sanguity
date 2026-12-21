@@ -2350,6 +2350,25 @@ class LabMapping(unittest.TestCase):
         self.assertEqual([(q["name"], q["sure"], q["same"], q.get("panels")) for q in j["units"] if q.get("same")],
                          [("Protein (g/dl)", True, "profile", None)])
 
+    def test_unit_an_answer_replaces_a_match_to_check(self):   # (re-review, F2)
+        """A match for the name remembered before #546's rule, still to check, isn't used, so the unit question is asked: its
+        answer takes the match's place, as a lab name's does (#575), or it would be asked again at every import."""
+        pid = self.profile("Answer to check")
+        rows = lambda m: self.paneled(*[("Fictin", v, u, f"2025-0{m}-0{i}", "Chemistry") for i, (v, u) in   # noqa: E731
+                                        enumerate(((13, "g/dL"), (14, "g/dL"), (131, "g/L")), 1)])
+        self.save(pid, self.previewed(pid, rows(1)), units={"u:1": {"choice": "together"}})
+        db = dbm.connect()
+        try:   # as one was before the upgrade: never checked, to a test the rule wouldn't give
+            db.execute("UPDATE labmaps SET checked=NULL, target=? WHERE profile_id=?", (crypto.enc("Fictase"), pid))
+        finally:
+            db.close()
+        j = self.previewed(pid, rows(2))
+        self.assertEqual(len(j["units"]), 1, "not used while it's to check")
+        self.save(pid, j, units={"u:1": {"choice": "together"}})
+        self.assertEqual([(m["name"], m["target"], m["check"]) for m in self.own(pid)], [("Fictin (g/l)", "Fictin", False)])
+        j = self.previewed(pid, rows(3))
+        self.assertEqual((j["units"], self.entry(j, "Fictin (g/l)")["before"]), ([], {"target": "Fictin"}))
+
     def test_unit_a_review_open_since_before_the_rule_is_looked_at_again(self):
         """A page that has shown "Chart them together" picked for two panels' Protein, by a plan without "sure": its answer
         is refused, the review read again asks with nothing picked; and one already on its way to be saved charts nothing together."""
