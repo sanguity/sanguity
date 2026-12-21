@@ -754,10 +754,13 @@ def _assert_no_phrase(case, text, words, where, english):
     low = text.lower()
     words = [w.lower() for w in words]
     case.assertNotIn(" ".join(words), low, where)
-    tokens = re.findall(r"[a-z]+(?:-[a-z]+)*", low)
+    tokens = re.findall(r"[a-z]+", low)
     for w in words:
         if w not in english:
-            case.assertNotIn(w, tokens, f"{where}: {w}")
+            if "-" in w:
+                case.assertNotRegex(low, rf"\b{re.escape(w)}\b", f"{where}: {w}")
+            else:
+                case.assertNotIn(w, tokens, f"{where}: {w}")
     pairs = set(zip(words, words[1:]))
     for i in range(len(tokens) - 1):   # (two of its words side by side: never English the app says)
         case.assertNotIn((tokens[i], tokens[i + 1]), pairs, f"{where}: {tokens[i]} {tokens[i + 1]}")
@@ -807,6 +810,10 @@ class NoLeaks(Base):
             _assert_no_phrase(self, json.dumps({"status": {"message": " ".join(words)}}), words, "full", english)
         with self.assertRaises(AssertionError):
             _assert_no_phrase(self, json.dumps({"status": {"message": "drop-down"}}), ["drop-down"] + words[1:], "hyphen", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"status": {"message": f"x-{leaked}"}}), words, "hyphen joined", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"status": {"message": "stage-state"}}), words, "hyphen pair", english)
 
     def test_no_secret_or_word_anywhere(self):
         self.fake.message = self.PROVIDER   # (every error the fake answers carries it)
