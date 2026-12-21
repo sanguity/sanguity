@@ -65,7 +65,7 @@ function pickTable(k, want) {
   if (want) state.tables.add(k); else state.tables.delete(k);
   if (isLabKey(k)) { labPicks.set(k, want); save(); }
 }
-let stateRestored = false;
+let stateRestored = false, pendingPeriod = null;
 function save() { if (!stateRestored) return; if (state.preset !== "all") periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, labTable: Object.fromEntries(labPicks), tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
 function restore() {
   stateRestored = true;
@@ -73,21 +73,31 @@ function restore() {
     let raw = localStorage.getItem(stateKey());
     // the one view saved before profiles existed goes to the first profile opened after the upgrade
     if (raw == null && (raw = localStorage.getItem("ht-state")) != null) localStorage.removeItem("ht-state");
-    const s = JSON.parse(raw || "null"); if (!s) return;
-    if (s.cats) state.cats = savedCats(s);   // (util-app.js: the command palette counts by them too, #470)
-    if (s.sel) state.sel = new Set(s.sel);
-    if (s.tab && s.v === 2) [state.tab, state.labsView] = tabAlias(s.tab, s.labsView);   // Trends and Lab heatmap are Labs now (#172)
-    // (#997) the view picked; one kept before it was kept apart, a heatmap or Compare (the old Lab heatmap tab's too,
-    // #172), was one picked
-    labsPicked = LABS_VIEWS.includes(s.labsPicked) ? s.labsPicked : !("labsPicked" in s) && ["heatmap", "compare"].includes(state.labsView) ? state.labsView : null;
-    labPicks = new Map(s.labTable && typeof s.labTable === "object" ? Object.entries(s.labTable).filter(([, v]) => typeof v === "boolean") : []);   // (#1764)
-    if (s.preset) state.preset = s.preset;
-    if (s.tlView === "journal") state.tlView = "journal";
-    if (["claims", "paid"].includes(s.costView) && typeof costState === "object") costState.view = s.costView;   // Costs' view (#452: as Labs' and the Timeline's; #1163: Summary unless another)
-    if (typeof s.tlWork === "boolean") state.tlWork = s.tlWork;
-    if (typeof s.marks === "boolean") state.marks = s.marks; if (typeof s.smooth === "boolean") state.smooth = s.smooth; if (typeof s.asc === "boolean") state.asc = s.asc;
-    if (s.preset === "custom" && s.from && s.to) { state.from = s.from; state.to = s.to; }
+    const s = JSON.parse(raw || "null");
+    if (s) {
+      if (s.cats) state.cats = savedCats(s);   // (util-app.js: the command palette counts by them too, #470)
+      if (s.sel) state.sel = new Set(s.sel);
+      if (s.tab && s.v === 2) [state.tab, state.labsView] = tabAlias(s.tab, s.labsView);   // Trends and Lab heatmap are Labs now (#172)
+      // (#997) the view picked; one kept before it was kept apart, a heatmap or Compare (the old Lab heatmap tab's too,
+      // #172), was one picked
+      labsPicked = LABS_VIEWS.includes(s.labsPicked) ? s.labsPicked : !("labsPicked" in s) && ["heatmap", "compare"].includes(state.labsView) ? state.labsView : null;
+      labPicks = new Map(s.labTable && typeof s.labTable === "object" ? Object.entries(s.labTable).filter(([, v]) => typeof v === "boolean") : []);   // (#1764)
+      if (s.preset) state.preset = s.preset;
+      if (s.tlView === "journal") state.tlView = "journal";
+      if (["claims", "paid"].includes(s.costView) && typeof costState === "object") costState.view = s.costView;   // Costs' view (#452: as Labs' and the Timeline's; #1163: Summary unless another)
+      if (typeof s.tlWork === "boolean") state.tlWork = s.tlWork;
+      if (typeof s.marks === "boolean") state.marks = s.marks; if (typeof s.smooth === "boolean") state.smooth = s.smooth; if (typeof s.asc === "boolean") state.asc = s.asc;
+      if (s.preset === "custom" && s.from && s.to) { state.from = s.from; state.to = s.to; }
+    }
   } catch (e) {}
+  if (pendingPeriod) {
+    const p = pendingPeriod;
+    pendingPeriod = null;
+    state.preset = lastPeriod = p.preset;
+    if (p.preset === "custom") { state.from = p.from; state.to = p.to; }
+    else setPeriod(p.preset);
+    save();
+  }
 }
 /* the light/dark toggle is in the top bar's menu (nav.js) */
 
@@ -118,7 +128,12 @@ function setPeriod(p) {
   else if (isYearKey(p)) { state.from = zParse(p + "-01-01T00:00:00"); state.to = zParse((+p + 1) + "-01-01T00:00:00") - 1; }
   else { state.to = end; state.from = end - PRESET_DAYS[p] * DAY; }
 }
-function applyPreset(p) { periodKept = null; setPeriod(p); renderAll(); }
+function applyPreset(p) {
+  periodKept = null;
+  setPeriod(p);
+  if (!stateRestored) pendingPeriod = {preset: state.preset, from: state.from, to: state.to};
+  renderAll();
+}
 /* the presets' row drawn again by draw(): a preset or Since button with focus keeps it (store.js keepFocus; #724: it
    fell to the page, the next Tab starting again at All), or it goes to More… where its button has gone in there.
    Pressed (presetPick), and as the fonts arrive (presetsFit, #747) */
@@ -135,7 +150,9 @@ function periodVisit(p) { const kept = periodKept || {preset: state.preset, from
 function kindsVisit(ks) { catsKept = catsKept || new Set(state.cats); state.cats = new Set(ks); catsVisit = catsKey(state.cats); }
 function setRange(a, b, fromUser = true) {
   const minSpan = 2 * DAY; if (b - a < minSpan) { const m = (a + b) / 2; a = m - minSpan/2; b = m + minSpan/2; }
-  state.from = a; state.to = b; if (fromUser) state.preset = "custom"; renderAll();
+  state.from = a; state.to = b;
+  if (fromUser) { state.preset = "custom"; if (!stateRestored) pendingPeriod = {preset: "custom", from: a, to: b}; }
+  renderAll();
 }
 /* the period in words, for a heading: "the last 2 years", "since diagnosis (Mar 1, 2026)", "2024", or its dates */
 function periodLabel(all = "everything on file") {
@@ -267,7 +284,7 @@ SgNav.menu({btn: moreBtn, list: moreList, wrap: $("#periodMore"), onOpen() {   /
 moreList.addEventListener("click", ev => {
   const b = ev.target.closest("[data-period]"); if (!b) return;
   if (b.dataset.period !== "custom") { applyPreset(b.dataset.period); moreBtn.focus(); return; }
-  state.preset = "custom"; renderAll(); $("#from").focus();   // the period's dates, to change
+  state.preset = "custom"; if (!stateRestored) pendingPeriod = {preset: "custom", from: state.from, to: state.to}; renderAll(); $("#from").focus();   // the period's dates, to change
 });
 $("#periodReset").onclick = () => periodBack();
 /* ---- on a phone (#269, nav.js's sheets): the period is one pill, "Last 2 years ▾", whose sheet lists every period

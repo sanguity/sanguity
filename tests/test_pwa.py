@@ -694,6 +694,95 @@ var $ = stub;
         self.assertIsNone(empty["before"], "save() before restore() must write nothing when no view is saved")
         self.assertEqual(empty["afterTab"], "health", "save() after restore() works even with no prior saved view")
 
+    def test_period_picked_before_restore_is_kept(self):
+        # (#1968) picking a period before restore() runs must not be overwritten when restore() reads the old saved view
+        from pagejs import page_js
+        pre = r"""
+var STORE = new Map();
+var localStorage = {
+  getItem: k => STORE.has(k) ? STORE.get(k) : null,
+  setItem: (k, v) => STORE.set(k, String(v)),
+  removeItem: k => STORE.delete(k),
+};
+var stub = () => ({append() {}, after() {}, close() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: {add() {}, toggle() {}}});
+var el = stub, menuSheet = () => {}, phoneSheet = stub, openDialog = () => {}, SgNav = {menu: () => ({})};
+var PHONE = {matches: false, addEventListener() {}}, matchMedia = () => PHONE, addEventListener = () => {};
+var MutationObserver = function() { this.observe = () => {}; };
+var CATS = [{k: 'lab'}], savedCats = s => new Set(s && s.cats || ['lab']), zParse = () => NaN, labNameShown = n => n;
+var document = {addEventListener() {}, fonts: {addEventListener() {}}, querySelector: () => null, querySelectorAll: () => []};
+var $ = stub;
+"""
+        out = page_js(r"""(() => {
+          renderAll = () => save();
+          PROFILE = {id: 1};
+          state.min = 1700000000000;
+          state.max = 1730000000000;
+          state.last = state.max;
+          const saved = JSON.stringify({tab: 'labs', preset: '1y', v: 2});
+          localStorage.setItem('ht-state:1', saved);
+          applyPreset('90d');
+          const kept = localStorage.getItem('ht-state:1') === saved;
+          restore();
+          const after = JSON.parse(localStorage.getItem('ht-state:1'));
+          return {kept, tab: state.tab, preset: state.preset, savedTab: after.tab, savedPreset: after.preset};
+        })()""", ["core.js"], pre)
+        self.assertEqual(out, {"kept": True, "tab": "labs", "preset": "90d", "savedTab": "labs", "savedPreset": "90d"})
+
+        same_default = page_js(r"""(() => {
+          renderAll = () => save();
+          PROFILE = {id: 2};
+          state.min = 1700000000000;
+          state.max = 1730000000000;
+          state.last = state.max;
+          localStorage.setItem('ht-state:2', JSON.stringify({tab: 'labs', preset: '1y', v: 2}));
+          applyPreset('2y');
+          restore();
+          return {preset: state.preset, savedPreset: JSON.parse(localStorage.getItem('ht-state:2')).preset};
+        })()""", ["core.js"], pre)
+        self.assertEqual(same_default, {"preset": "2y", "savedPreset": "2y"})
+
+        custom = page_js(r"""(() => {
+          renderAll = () => save();
+          PROFILE = {id: 3};
+          state.min = 1700000000000;
+          state.max = 1730000000000;
+          state.last = state.max;
+          localStorage.setItem('ht-state:3', JSON.stringify({tab: 'labs', preset: '1y', v: 2}));
+          setRange(1710000000000, 1720000000000, true);
+          restore();
+          const after = JSON.parse(localStorage.getItem('ht-state:3'));
+          return {preset: state.preset, from: state.from, to: state.to, savedPreset: after.preset, savedFrom: after.from, savedTo: after.to};
+        })()""", ["core.js"], pre)
+        self.assertEqual(custom, {"preset": "custom", "from": 1710000000000, "to": 1720000000000,
+                                  "savedPreset": "custom", "savedFrom": 1710000000000, "savedTo": 1720000000000})
+
+        empty = page_js(r"""(() => {
+          renderAll = () => save();
+          PROFILE = {id: 4};
+          state.min = 1700000000000;
+          state.max = 1730000000000;
+          state.last = state.max;
+          applyPreset('90d');
+          const before = localStorage.getItem('ht-state:4');
+          restore();
+          const after = JSON.parse(localStorage.getItem('ht-state:4') || 'null');
+          return {before, preset: state.preset, savedPreset: after && after.preset};
+        })()""", ["core.js"], pre)
+        self.assertEqual(empty, {"before": None, "preset": "90d", "savedPreset": "90d"})
+
+        visit = page_js(r"""(() => {
+          renderAll = () => save();
+          PROFILE = {id: 5};
+          state.min = 1700000000000;
+          state.max = 1730000000000;
+          state.last = state.max;
+          localStorage.setItem('ht-state:5', JSON.stringify({tab: 'labs', preset: '1y', v: 2}));
+          periodVisit('all');
+          restore();
+          return state.preset;
+        })()""", ["core.js"], pre)
+        self.assertEqual(visit, "1y")
+
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
             sw = f.read()
