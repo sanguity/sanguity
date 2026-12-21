@@ -1209,5 +1209,105 @@ class PageTerms(unittest.TestCase):
             self.assertEqual(got[p], "Written for Sanguity.", p)
 
 
+class WordsPage(unittest.TestCase):
+    """(#1520 slice 11) Words in your records page (#words): registered as a tab after Documents, lazy-loaded with its
+    tab, builds the six sections in spec order from EXPLAIN (never leaking values, dates, flags or ranges), defaults
+    Labs to this profile's labs A-Z with a toggle for all labs, filters across sections, and falls back when EXPLAIN is null."""
+
+    def test_words_tab_registered_and_lazy_loaded(self):
+        from server import settings
+        self.assertIn("words", settings.TABS)
+        self.assertEqual(settings.TABS.index("words"), settings.TABS.index("documents") + 1)
+        self.assertEqual(settings.TAB_NAMES["words"], "Words in your records")
+        self.assertEqual(settings.NEW_TABS["words"], "documents")
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "www", "js", "words.js")))
+        app_src = open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8").read()
+        self.assertIn('"words": ["words"]', app_src)
+        sw_src = open(os.path.join(ROOT, "www", "sw.js"), encoding="utf-8").read()
+        self.assertIn('"js/words.js"', sw_src)
+
+    def test_words_sections_order_profile_labs_and_no_personal_data(self):
+        from pagejs import page_js
+        ix = explanations.index()
+        pages = lab_pages.index()
+        # Synthetic series with distinctive fictional values, dates, flags, and ranges that must never appear in entries
+        series = [
+            {"name": "Hemoglobin", "loinc": "718-7", "unit": "g/dL", "pts": [["2026-09-14T08:00:00", 991.73, 888, 999, "H", "991.73"]]},
+            {"name": "Platelet Count", "loinc": "777-3", "unit": "K/uL", "pts": [["2026-08-03T08:00:00", 442.19, 111, 555, "L", "442.19"]]},
+            {"name": "Heart Rate (watch)", "watch": True, "loinc": "8867-4", "unit": "bpm", "pts": [["2026-10-01T08:00:00", 77, 60, 100, "", "77"]]},
+        ]
+        # Give Hemoglobin a custom shown name via nice() to verify A-Z sort uses the name the person sees
+        stub = (
+            f"var SERIES = {json.dumps(series)};"
+            "var nice = n => n === 'Hemoglobin' ? 'Zebra hemoglobin' : n === 'Platelet Count' ? 'Alpha platelets' : n;"
+        )
+        got = page_js(
+            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = {json.dumps(pages, ensure_ascii=False)}, "
+            "{mine: wordsSections({allLabs: false}), all: wordsSections({allLabs: true})})",
+            ["explain.js", "words.js"],
+            stub,
+        )
+        self.assertEqual([s["title"] for s in got["mine"]], ["Results", "Panels", "Labs", "Units", "Costs", "Record kinds"])
+        self.assertEqual([s["id"] for s in got["mine"]], ["results", "panels", "labs", "units", "costs", "records"])
+        mine_labs = next(s["items"] for s in got["mine"] if s["id"] == "labs")
+        all_labs = next(s["items"] for s in got["all"] if s["id"] == "labs")
+        self.assertEqual([it["title"] for it in mine_labs], ["Alpha platelets", "Zebra hemoglobin"])
+        self.assertEqual(len(all_labs), len(ix["labs"]))
+        # Every lab item carries measures, why, credit, and boolean reviewed
+        for it in mine_labs:
+            self.assertTrue(it["measures"] and it["why"] and it["credit"])
+            self.assertIsInstance(it["reviewed"], bool)
+        # Personal values, dates, ranges, flags must never appear anywhere in wordsSections output
+        blob = json.dumps(got["mine"])
+        for secret in ("991.73", "442.19", "2026-09-14", "2026-08-03", "2026-10-01", "888", "999", "Heart Rate (watch)"):
+            self.assertNotIn(secret, blob, secret)
+        # Units are deduplicated (28 entries) and non-empty
+        units_sec = next(s["items"] for s in got["mine"] if s["id"] == "units")
+        self.assertEqual(len(units_sec), len(explanations.load()["units"]))
+        # Results, Costs, Record kinds match terms in explanations.json
+        for grp in ("results", "costs", "records"):
+            got_ids = [it["id"] for it in next(s["items"] for s in got["mine"] if s["id"] == grp)]
+            want_ids = [tid for tid, t in ix["terms"].items() if t["group"] == grp]
+            self.assertEqual(got_ids, want_ids, grp)
+        # Fallback when EXPLAIN is null
+        self.assertEqual(page_js("(EXPLAIN = null, wordsSections())", ["explain.js", "words.js"], stub), [])
+
+    def test_words_panels_read_more_and_search_filter(self):
+        from pagejs import page_js
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, "explanations.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(GOOD, f)
+            was = explanations.EXPLANATIONS_FILE
+            try:
+                explanations.EXPLANATIONS_FILE = path
+                explanations.load.cache_clear(), explanations.index.cache_clear()
+                ix = explanations.index()
+            finally:
+                explanations.EXPLANATIONS_FILE = was
+                explanations.load.cache_clear(), explanations.index.cache_clear()
+        stub = "var SERIES = [], nice = n => n;"
+        res = page_js(
+            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = null, (() => {{ "
+            "const secs = wordsSections({allLabs: true}); "
+            "const filtered = wordsFilter(secs, 'auto diff'); "
+            "const multi = wordsFilter(secs, 'red blood'); "
+            "const none = wordsFilter(secs, 'zzznonexistent'); "
+            "const empty = wordsFilter(secs, '   '); "
+            "return {secs, filtered, multi, none, empty}; }})())",
+            ["explain.js", "words.js"],
+            stub,
+        )
+        panels = next(s["items"] for s in res["secs"] if s["id"] == "panels")
+        self.assertEqual(len(panels), 1)
+        self.assertEqual(panels[0]["title"], "Blood count")
+        self.assertEqual(panels[0]["page"]["url"], GOOD["panels"][0]["page"])
+        self.assertFalse(panels[0]["reviewed"])
+        self.assertEqual([s["id"] for s in res["filtered"]], ["panels"])
+        self.assertEqual([s["id"] for s in res["multi"]], ["labs"])
+        self.assertEqual(res["none"], [])
+        self.assertEqual([s["id"] for s in res["empty"]], ["results", "panels", "labs", "units", "costs", "records"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1952,9 +1952,9 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile()
         self.assertEqual(self.merged(pid)["tabs"], {"order": list(settings.TABS), "hidden": []})
         # reordered and hidden; the hidden listed in the tabs' order, and a tab left out goes at the end, shown
-        self.assertEqual(settings.TABS, ("overview", "health", "medications", "timeline", "documents", "labs", "costs"))   # Trends + Lab heatmap = Labs (#172)
+        self.assertEqual(settings.TABS, ("overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"))   # Trends + Lab heatmap = Labs (#172)
         m = self.put("tabs", {"order": ["timeline", "overview", "costs", "labs", "medications"], "hidden": ["health", "costs"]}, pid=pid)
-        self.assertEqual(m["tabs"], {"order": ["timeline", "documents", "overview", "costs", "labs", "medications", "health"], "hidden": ["costs", "health"]})
+        self.assertEqual(m["tabs"], {"order": ["timeline", "documents", "words", "overview", "costs", "labs", "medications", "health"], "hidden": ["costs", "health"]})
         self.assertEqual(self.put("tabs", {"hidden": ["costs"]}, pid=pid)["tabs"], {"order": list(settings.TABS), "hidden": ["costs"]})
         for bad in ({"order": ["overview", "nope"]}, {"hidden": list(settings.TABS)}, {"order": "overview"}, ["overview"],
                     {"hidden": [3]}, {"order": [], "hidden": [], "extra": 1}):
@@ -1977,13 +1977,13 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile("Old layout (fictional)")
         old = ["overview", "heatmap", "health", "timeline", "labs", "costs"]
         for value, want in (
-                ({"order": old, "hidden": ["labs"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": []}),
-                ({"order": old, "hidden": ["heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": []}),
-                ({"order": old, "hidden": ["labs", "costs", "heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": ["labs", "costs"]}),
-                ({"order": ["trends", "timeline"]}, {"order": ["labs", "timeline", "documents", "overview", "health", "medications", "costs"], "hidden": []}),
+                ({"order": old, "hidden": ["labs"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "words", "costs"], "hidden": []}),
+                ({"order": old, "hidden": ["heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "words", "costs"], "hidden": []}),
+                ({"order": old, "hidden": ["labs", "costs", "heatmap"]}, {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "words", "costs"], "hidden": ["labs", "costs"]}),
+                ({"order": ["trends", "timeline"]}, {"order": ["labs", "timeline", "documents", "words", "overview", "health", "medications", "costs"], "hidden": []}),
                 ({"hidden": ["heatmap"]}, {"order": list(settings.TABS), "hidden": []})):
             self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
-        self.put("tabs", {"hidden": [*old, "medications", "documents"]}, pid=pid, status=400)   # still one tab at least shown
+        self.put("tabs", {"hidden": [*old, "medications", "documents", "words"]}, pid=pid, status=400)   # still one tab at least shown
         # a row stored before the upgrade is read in today's tabs (merged, the Settings page's values, an export)
         db = dbm.connect()
         db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=?", (pid,))
@@ -1992,11 +1992,11 @@ class Settings(unittest.TestCase):
         stored = settings.stored(db, "profile", pid)["tabs"]
         exported = settings.to_file(db, pid)["tabs"]
         db.close()
-        want = {"order": ["labs", "overview", "health", "medications", "timeline", "documents", "costs"], "hidden": ["health"]}
+        want = {"order": ["labs", "overview", "health", "medications", "timeline", "documents", "words", "costs"], "hidden": ["health"]}
         self.assertEqual((self.merged(pid)["tabs"], stored, exported), (want, want, want))
         # a settings.json from before (an export loaded back in, a setup build's) the same
         self.assertEqual(settings.from_file({"tabs": {"order": old, "hidden": ["heatmap", "costs"]}})["tabs"],
-                         {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": ["costs"]})
+                         {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "words", "costs"], "hidden": ["costs"]})
 
     def test_workout_rules_checked_again_when_read(self):
         """A workout rule stored under an older, weaker check (one whose pattern can freeze the page's JavaScript) is
@@ -2022,12 +2022,12 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile("Before Medications (fictional)")
         before = ["costs", "overview", "health", "labs", "timeline"]
         for value, want in (
-                ({"order": before}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents"], "hidden": []}),
-                ({"order": before, "hidden": ["health"]}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents"], "hidden": ["health"]}),
-                ({"order": ["labs", "timeline", "overview", "costs", "health"]}, {"order": ["labs", "timeline", "documents", "overview", "costs", "health", "medications"], "hidden": []}),
-                ({"order": ["labs", "costs"]}, {"order": ["labs", "costs", "overview", "health", "medications", "timeline", "documents"], "hidden": []}),
-                ({"order": ["medications", *before], "hidden": ["medications"]}, {"order": ["medications", *before, "documents"], "hidden": ["medications"]}),
-                ({"order": [*before, "medications"]}, {"order": [*before, "documents", "medications"], "hidden": []})):
+                ({"order": before}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents", "words"], "hidden": []}),
+                ({"order": before, "hidden": ["health"]}, {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents", "words"], "hidden": ["health"]}),
+                ({"order": ["labs", "timeline", "overview", "costs", "health"]}, {"order": ["labs", "timeline", "documents", "words", "overview", "costs", "health", "medications"], "hidden": []}),
+                ({"order": ["labs", "costs"]}, {"order": ["labs", "costs", "overview", "health", "medications", "timeline", "documents", "words"], "hidden": []}),
+                ({"order": ["medications", *before], "hidden": ["medications"]}, {"order": ["medications", *before, "documents", "words"], "hidden": ["medications"]}),
+                ({"order": [*before, "medications"]}, {"order": [*before, "documents", "words", "medications"], "hidden": []})):
             self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
         db = dbm.connect()
         db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=?", (pid,))
@@ -2036,7 +2036,7 @@ class Settings(unittest.TestCase):
         stored = settings.stored(db, "profile", pid)["tabs"]
         exported = settings.to_file(db, pid)["tabs"]
         db.close()
-        want = {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents"], "hidden": ["costs"]}
+        want = {"order": ["costs", "overview", "health", "medications", "labs", "timeline", "documents", "words"], "hidden": ["costs"]}
         self.assertEqual((self.merged(pid)["tabs"], stored, exported), (want, want, want))
         self.assertEqual(settings.from_file({"tabs": {"order": before, "hidden": ["costs"]}})["tabs"], want)
 
@@ -2044,9 +2044,18 @@ class Settings(unittest.TestCase):
         """documents 1: a layout saved before the Documents tab gets it after the Timeline, wherever that is, shown."""
         pid = self.fresh_profile("Before Documents (fictional)")
         before = ["costs", "timeline", "overview", "health", "medications", "labs"]
-        for value, want in (({"order": before}, {"order": ["costs", "timeline", "documents", "overview", "health", "medications", "labs"], "hidden": []}),
-                            ({"order": before, "hidden": ["timeline"]}, {"order": ["costs", "timeline", "documents", "overview", "health", "medications", "labs"], "hidden": ["timeline"]}),
-                            ({"order": ["documents", *before], "hidden": ["documents"]}, {"order": ["documents", *before], "hidden": ["documents"]})):
+        for value, want in (({"order": before}, {"order": ["costs", "timeline", "documents", "words", "overview", "health", "medications", "labs"], "hidden": []}),
+                            ({"order": before, "hidden": ["timeline"]}, {"order": ["costs", "timeline", "documents", "words", "overview", "health", "medications", "labs"], "hidden": ["timeline"]}),
+                            ({"order": ["documents", *before], "hidden": ["documents"]}, {"order": ["documents", "words", *before], "hidden": ["documents"]})):
+            self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
+
+    def test_tabs_before_words(self):
+        """#1520 slice 11: a layout saved before the Words in your records tab gets it after Documents, shown."""
+        pid = self.fresh_profile("Before Words (fictional)")
+        before = ["costs", "overview", "health", "medications", "timeline", "documents", "labs"]
+        for value, want in (({"order": before}, {"order": ["costs", "overview", "health", "medications", "timeline", "documents", "words", "labs"], "hidden": []}),
+                            ({"order": before, "hidden": ["documents"]}, {"order": ["costs", "overview", "health", "medications", "timeline", "documents", "words", "labs"], "hidden": ["documents"]}),
+                            ({"order": ["words", *before], "hidden": ["words"]}, {"order": ["words", *before], "hidden": ["words"]})):
             self.assertEqual(self.put("tabs", value, pid=pid)["tabs"], want, value)
 
     def test_guide(self):
