@@ -48,6 +48,7 @@ EXPIRED = "That phrase was made more than 15 minutes ago and wasn't confirmed: m
 WRONG_WORD = "Word {n} isn't the word shown. Check what you wrote down."
 SAVED_TICK = "Tick that you've saved the phrase somewhere other than this server."
 STORAGE_DELETES = jobs.Refused.STORAGE_DELETES
+NO_LOCK_WEBDAV = "WebDAV doesn't support object lock: set lock days to 0."
 WORD_MOST = 32   # characters of a typed word looked at; longer is a wrong word
 PENDING_FOR = 900   # seconds a phrase made waits to be confirmed
 _PENDING, _lock = {}, threading.Lock()   # session id -> {"entropy", "positions", "at", "uid"}: in memory alone
@@ -195,6 +196,8 @@ def _place(body):
         _no(400, jobs.Refused.NOT_YET)
     values = {n: _clean(n, getattr(body, n)) for n in _PLACE}
     if body.kind == "webdav":
+        values["bucket"] = ""
+        values["region"] = ""
         return values, _sign_in_webdav(body.password)
     return values, _sign_in(body.access_key_id, body.secret)
 
@@ -231,6 +234,10 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
     values, typed = _place(body)
     policy = {n: _clean(n, getattr(body, n)) for n in _POLICY if getattr(body, n) is not None}
     saved = _saved(db)
+    if values["kind"] == "webdav":
+        if policy.get("lock_days", 0) > 0:
+            _no(400, NO_LOCK_WEBDAV)
+        policy["lock_days"] = 0
     sign_in = _resolved(db, values, typed)
     moved = any(values[n] != saved[n] for n in _PLACE)
     if (moved or typed is not None) and not jobs.tested(values, sign_in, deletes=policy.get("deletes", saved["deletes"])):
@@ -289,7 +296,9 @@ def change_policy(body: PolicyIn, request: Request, s=Depends(admin), db=Depends
     """How often copies are sent, how many are kept, who deletes old ones, the lock, checks and the speed limit."""
     _not_turning_off(db)
     given = {n: _clean(n, getattr(body, n)) for n in _POLICY if getattr(body, n) is not None}
-    _config(db)
+    cfg = _config(db)
+    if cfg.kind == "webdav" and given.get("lock_days", 0) > 0:
+        _no(400, NO_LOCK_WEBDAV)
     old = _saved(db)
     new = {**{n: old[n] for n in _POLICY}, **given}
     changed = sorted(n for n in _POLICY if new[n] != old[n])
