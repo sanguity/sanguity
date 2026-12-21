@@ -1222,7 +1222,7 @@ from the last 365 days.
 `offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:592-600`). `offsite.uid` is
 32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:603-612`). A run works in a
 folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:585-587`), removed when it
-ends and at start-up (`backup.clean_leftovers`, `server/backup.py:644-648`). `offsite_runs.message` is one of the
+ends and at start-up (`backup.clean_leftovers`, `server/backup.py:643-668`). `offsite_runs.message` is one of the
 thread's own sentences, never what the storage said (`server/offsite_jobs.py:545-549`).
 
 A restore keeps all of it as today's (`backup.INSTALL_META`, `backup.OFFSITE_TABLES`), so an older backup never takes

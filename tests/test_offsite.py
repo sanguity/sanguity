@@ -1705,32 +1705,55 @@ class Place(unittest.TestCase):
                 offsite.place(self.src, self.dest)
         self.assertEqual(os.listdir(self.dir), ["src"])
 
+    def _killed_at_the_rename(self):
+        """place() in a process of its own, ended at the rename with nothing tidied."""
+        pid = os.fork()
+        if pid == 0:
+            try:
+                with self._no_links(), mock.patch("os.replace", side_effect=lambda *a: os._exit(9)):   # weakened: the kill itself
+                    offsite.place(self.src, self.dest)
+            finally:
+                os._exit(1)
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 9)
+        self.assertEqual(os.path.getsize(self.dest), 0)
+        left = [n for n in os.listdir(self.dir) if n.startswith(".")]
+        self.assertEqual([n.startswith(backup.OFFSITE_WORK) for n in left], [True])
+
     def test_what_a_kill_leaves_never_blocks_the_next_try(self):
-        """Killed at the rename, it leaves the name taken by an empty file, and its copy in a folder of its own (which
-        backup.clean_leftovers clears): the next one is placed all the same, with links or without."""
-        class Killed(BaseException):
-            pass
+        """Killed at the rename, it leaves the name taken by an empty file, and its copy in a folder of its own: the
+        next one is placed all the same, with links or without. backup.clean_leftovers clears both, the empty file
+        once it's an hour old, and nothing else."""
+        self.dest = os.path.join(self.dir, "sanguity-backup-20261211-030000.tar.gz")
         for links in (False, True):
             with self.subTest(links=links):
-                pid = os.fork()
-                if pid == 0:   # a process of its own, ended at the rename with nothing tidied
-                    try:
-                        with self._no_links(), mock.patch("os.replace", side_effect=lambda *a: os._exit(9)):   # weakened: the kill itself
-                            offsite.place(self.src, self.dest)
-                    finally:
-                        os._exit(1)
-                self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 9)
-                self.assertEqual(os.path.getsize(self.dest), 0)
-                left = [n for n in os.listdir(self.dir) if n not in ("src", "dest")]
-                self.assertEqual([n.startswith(backup.OFFSITE_WORK) for n in left], [True])
+                self._killed_at_the_rename()
                 with contextlib.ExitStack() as after:
                     if not links:
                         after.enter_context(self._no_links())
                     self.assertEqual(offsite.place(self.src, self.dest), "placed")
                 self.assertEqual(self._bytes(self.dest), b"zq7 fictional backup bytes")
                 self.assertEqual(backup.clean_leftovers(self.dir), 1)
-                self.assertEqual(sorted(os.listdir(self.dir)), ["dest", "src"])
+                self.assertEqual(sorted(os.listdir(self.dir)), sorted([os.path.basename(self.dest), "src"]))
                 os.remove(self.dest)
+        real, link, other = (os.path.join(self.dir, n) for n in (
+            "sanguity-backup-20261210-030000.tar.gz", "sanguity-backup-20261209-030000.tar.gz", "zq7-notes.tar.gz"))
+        shutil.copyfile(self.src, real)
+        open(other, "wb").close()
+        os.symlink(other, link)
+        old = time.time() - 2 * 3600
+        for p in (real, other):
+            os.utime(p, (old, old))
+        self._killed_at_the_rename()
+        self.assertEqual(backup.clean_leftovers(self.dir), 1, "a new empty file may be one being put in place just now")
+        self.assertEqual(os.path.getsize(self.dest), 0)
+        os.remove(self.dest)
+        self._killed_at_the_rename()
+        os.utime(self.dest, (old, old))
+        self.assertEqual(backup.clean_leftovers(self.dir), 2)
+        self.assertEqual(sorted(os.listdir(self.dir)), sorted(["src", *(os.path.basename(p) for p in (real, link, other))]))
+        self.assertEqual(self._bytes(real), b"zq7 fictional backup bytes")
+        self.assertTrue(os.path.islink(link))
+        self.assertEqual(offsite.place(self.src, self.dest), "placed")
 
 
 if __name__ == "__main__":

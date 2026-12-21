@@ -66,6 +66,7 @@ SERVER = "server"   # (#1177) the server's own files in the archive, by their na
 LOCK_FILE = os.path.join(config.DATA_DIR, "app.lock")
 SNAPSHOT, CHECKING = ".sanguity-snapshot-", ".sanguity-check-"   # working folders in the backups folder, gone when done
 OFFSITE_WORK = ".sanguity-offsite-"   # (#156) an off-site run's working folder there: a copy sealed or brought back
+TAKEN_FOR = 3600   # seconds an empty file with a backup's name is left alone (clean_leftovers)
 KEY_CHECK = ".sanguity-key-check-"   # (#1473) a restore's key check's copy of the backup's database, in DATA_DIR
 WATCH = "watch"          # the receiver's data in the archive (#227)
 WATCH_STAGE = "restore"   # in the receiver's keys folder: a restore's watch data, moved in when the receiver starts
@@ -642,12 +643,21 @@ def list_backups(dest=None):
 def clean_leftovers(dest=None):
     """At start-up: what a stop in the middle of a backup or a check left in the backups folder (a .part archive,
     a database snapshot, a check's restored copy, an off-site run's working folder), and (#1473) what a restore stopped during its key check left in the
-    data folder (the backup's database). Only Sanguity's own names are touched, never through a link. Returns how many."""
+    data folder (the backup's database). An empty file with a backup's name too (#156: offsite.place() took the name,
+    then was killed before its rename), which would count as a backup when old ones are deleted; only once it's
+    TAKEN_FOR old, as recover-offsite, a process of its own, may be putting one in place just now. Only Sanguity's own
+    names are touched, never through a link. Returns how many."""
     dest = dest or config.BACKUP_DIR
     n = 0
     for p in glob.glob(os.path.join(dest, "sanguity-backup-*.tar.gz.part")):
         if NAME.match(os.path.basename(p)[:-5]):
             with contextlib.suppress(FileNotFoundError):
+                os.remove(p)
+                n += 1
+    for p in list_backups(dest):   # (no backup is empty)
+        with contextlib.suppress(OSError):
+            if (os.path.isfile(p) and not os.path.islink(p) and os.path.getsize(p) == 0
+                    and time.time() - os.path.getmtime(p) > TAKEN_FOR):
                 os.remove(p)
                 n += 1
     for folder, prefix in ((dest, SNAPSHOT), (dest, CHECKING), (dest, OFFSITE_WORK), (config.DATA_DIR, KEY_CHECK)):
