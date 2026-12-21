@@ -1124,6 +1124,30 @@ class ManualUnits(unittest.TestCase):
         self.assertEqual(sorted(s["name"] for s in whole(self.c, pid)["labs"]), ["Fictin", "Fictin (nmol/l)"])
         self.assertEqual(self._post(pid, [{**x, "date": x["date"].replace("-03-", "-04-")} for x in rows], save=False).json()["units"], [])
 
+    def test_together_is_sure_only_where_nothing_tells_them_apart(self):   # (owner, 2026-12-21: an import's rule)
+        """Typed rows name no panel and no code: two of them are one test in two units; beside a chart whose results came
+        under a panel, one side names none, so nothing is picked."""
+        rows = [{"date": "2026-03-10", "test": "Protein", "value": "71", "unit": "g/L"}, {"date": "2026-03-11", "test": "Protein", "value": "72", "unit": "g/L"},
+                {"date": "2026-03-12", "test": "Protein", "value": "7.3", "unit": "g/dL"}]
+        ask = lambda pid, rs: [(u["kind"], u["exact"], u["sure"], u.get("same"), u.get("panels"), u.get("cased"))  # noqa: E731
+                               for u in self._post(pid, rs, save=False).json()["units"]]
+        pid = self._profile("Unit sure")
+        self.assertEqual(ask(pid, rows), [("split", True, True, None, None, None)])
+        self._seed_labs(pid, [self._lab("Protein", "g/dL", "a:protein", 7.0)])
+        self.assertEqual(ask(pid, rows), [("split", True, True, "profile", None, None)])
+        pid = self._profile("Unit not sure")
+        self._seed_labs(pid, [{**self._lab("Protein", "g/dL", "a:protein", 7.0), "panel": "Chemistry"}])
+        self.assertEqual(ask(pid, rows), [("split", True, False, "profile", ["", "Chemistry"], None)])
+        r = self._post(pid, rows)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Row 3 needs a unit choice: this profile charts Protein in g/dL. Nothing was saved."))
+        cased = [{"date": "2026-03-10", "test": "PROTEIN", "value": "71", "unit": "g/L"}]
+        self.assertEqual(ask(pid, cased), [("chart", True, False, None, ["", "Chemistry"], True)])
+        r = self._post(pid, cased)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Row 1 needs a unit choice: this profile charts Protein in g/dL. Nothing was saved."))
+        u = r.json()["units"][0]
+        self.assertEqual(self._post(pid, cased, units={u["ref"]: {"choice": "together", "key": u["key"]}}).status_code, 200)
+        self.assertEqual({s["name"] for s in whole(self.c, pid)["labs"]}, {"Protein"})
+
     def test_skipped_duplicate_does_not_block_other_row(self):
         pid = self._profile("Unit dup skip")
         self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])

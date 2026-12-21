@@ -540,7 +540,7 @@ def _with_days(rng, watch):
     return {"from": min(days), "to": max(days)} if days else None
 
 
-PLANNED = "rule.3"   # which rule a review's names and units were planned by: raised when that changes what one offers
+PLANNED = "rule.4"   # which rule a review's names and units were planned by: raised when that changes what one offers
 
 
 def _stamp(db, pid):
@@ -1034,8 +1034,8 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
     None}, labmap.py); the unit question's picks go in units ({ref: {"choice", "target"?}}, unitreview.py);
     the possible matches from other sources whose refs are in same are linked as the same result
     once it's saved (crossmatch.py). Refused unless the job is waiting in "preview", and (400) when a series named
-    in labs isn't one its review offered (#927: never any text sent) or a pick in units isn't offered (needs-a-look 5,
-    #1648); a scanned read (READS_SCAN, #1672) while any
+    in labs isn't one its review offered (#927: never any text sent) or a pick in units isn't offered or one that has to be
+    made is missing (needs-a-look 5, #1648); a scanned read (READS_SCAN, #1672) while any
     of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
@@ -1060,6 +1060,11 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
                 units = unitreview.check_sent(shown.get("units"), units)
             except unitreview.NotOffered as e:
                 raise Refused(str(e), 400) from None
+        asked = (shown or {}).get("units")
+        if unitreview.outdated(asked):   # (planned before an upgrade, on a page open since)
+            raise Refused("What this import asks has changed since the page was opened. Reload the page and look again.", 409)
+        if (e := unitreview.unpicked(asked, units)):
+            raise Refused(f"Choose what the results of {e['test']} in {e['unit']} are first.", 400)
         n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
                           AND profile_id=? AND state='preview'""",
                        (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,

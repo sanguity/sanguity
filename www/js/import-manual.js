@@ -102,8 +102,7 @@
   const unitPick = u => {
     const k = unitKey(u), raw = unitPicks.get(k), v = validPick(u, raw);
     if (raw && !v) unitPicks.delete(k);
-    if (!v && u.exact) { unitPicks.set(k, {choice: "together"}); return unitPicks.get(k); }
-    return v;
+    return v || (u.exact && u.sure ? {choice: "together"} : null);   // (never kept as the person's: it may not be sure once more is typed)
   };
   const unitMissing = u => { const p = unitPick(u); return !p || !p.choice || (p.choice === "other" && !p.target); };
   const currentUnits = () => Object.fromEntries(lastUnits.map(u => {
@@ -137,11 +136,11 @@
   }
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   function unitWords(u, activeRows) {
-    if (u.kind === "split") {
-      const lead = activeRows.length === 1 ? `This row has ${u.test} in ${u.unit} and ${u.to_unit}.` : `These rows have ${u.test} in ${u.unit} and ${u.to_unit}.`;
-      return lead + (u.exact ? ` Sanguity converts ${u.unit} to ${u.to_unit} exactly.` : " Sanguity converts only by exact, fixed factors, and has none between these.");
-    }
-    return `Sanguity can't convert ${u.unit} to this test's ${u.to_unit}.`;
+    const {unitConverts, unitDiffers} = window.sanguityImport, one = activeRows.length === 1;
+    const lead = u.same === "profile" ? `This profile charts ${u.test} in ${u.to_unit}, the same unit.`
+      : u.kind === "split" ? `${one ? "This row has" : "These rows have"} ${u.test} in ${u.unit} and ${u.to_unit}` + (u.same ? ", the same unit written two ways." : `. ${unitConverts(u)}`)
+      : u.exact ? `This profile charts ${u.test} in ${u.to_unit}. ${unitConverts(u)}` : `Sanguity can't convert ${u.unit} to this test's ${u.to_unit}.`;
+    return [lead, unitDiffers(u, "saving")].filter(Boolean).join(" ");
   }
   function unitFieldset(u, activeRows, rowNum) {
     const key = unitKey(u), name = `man-unit-${rowNum}`, what = `${u.test} in ${u.unit}`;
@@ -259,7 +258,7 @@
           ...(rowUnit ? [" · ", el("span", {class: "dup", text: "choose its unit below"})] : []));
       }
       const unitSig = rowUnit ? JSON.stringify([rowUnit.ref, rowUnit.key, rowUnit.kind, rowUnit.test, rowUnit.unit, rowUnit.to_unit,
-        rowUnit.exact, rowUnit.may_alias, rowUnit.apart, rowUnit.targets, rowUnit._activeRows]) : "";
+        rowUnit.exact, rowUnit.sure, rowUnit.same, rowUnit.panels, rowUnit.codes, rowUnit.cased, rowUnit.name, rowUnit.may_alias, rowUnit.apart, rowUnit.targets, rowUnit._activeRows]) : "";
       if (slot.dataset.sig !== unitSig) {
         const act = slot.contains(document.activeElement) ? document.activeElement : null;
         const focusKey = act ? (act.tagName === "SELECT" ? "select" : act.getAttribute("data-unit-choice")) : null;

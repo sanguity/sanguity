@@ -1003,7 +1003,7 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   the value as reported is shown beside every converted one. A test's results in a unit with no exact conversion to its
   chart's are charted apart, named for their unit ("Vitamin D, 25-OH (nmol/L)"), and **Sources → Waiting for you** asks
   what they are: their own chart, the same unit written another way (offered only where Sanguity can't tell the two
-  units apart; charted together as reported, nothing converted), or another test. An import's review asks the same before anything is saved, and about a test in two units within one file ("Hemoglobin (g/L)" beside "Hemoglobin"): charted together where Sanguity converts them exactly, else the same choices; each answer is used for later imports and goes with the import's Undo.
+  units apart; charted together as reported, nothing converted), or another test. An import's review asks the same before anything is saved, and about a test in two units within one file ("Hemoglobin (g/L)" beside "Hemoglobin"): charted together where Sanguity converts them exactly, else the same choices. Where the two come from different panels, have different codes or differ in letter case, it says so and waits for you to choose; each answer is used for later imports and goes with the import's Undo.
 - **About this person:** under **Profile → About this person**, a profile's birth date, the sex labs base reference
   ranges on (female, male or not set; not gender identity, which Sanguity doesn't ask for) and a dated height history,
   typed in cm or in feet and inches and shown in your units. Heights a clinic recorded in the records are shown beside
