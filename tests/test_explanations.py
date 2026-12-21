@@ -94,7 +94,7 @@ NO_EXPLANATION |= {k: _NO_PAGE for k in ("2701-1", "2956-1", "3167-4", "74661-0"
 KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
                         "Viral load", "Hepatitis", "Urine"}      # slice 8
-KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"}   # slice 7
+KNOWN_MISSING_UNITS = {"u/l"}   # (slice 7: Task 4)
 # (#1520 slice 6) common other codes of a lab this slice explains, each the same test and specimen as its entry says,
 # checked on the NLM's LOINC table: a series coded so finds the entry by that code alone (#1951)
 OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8", "14930-2": "3053-6",
@@ -533,6 +533,14 @@ class File(unittest.TestCase):
     def test_the_cmv_load_and_its_log_share_an_entry(self):   # (#1520 slice 4) the same test, its result written as a log
         self.assertIsNotNone(explained("CMV PCR"))
         self.assertEqual(explained("CMV PCR (log)"), explained("CMV PCR"))
+
+    def test_each_unit_is_checked_against_a_public_page(self):   # (#1520 slice 7) written for Sanguity, each reading cited
+        for e in explanations.load()["units"]:
+            self.assertEqual(e["source"], "sanguity", e["units"])
+            self.assertTrue(1 <= len(e.get("checked", [])) <= 3, e["units"])
+            for p in map(urllib.parse.urlsplit, e["checked"]):   # never A.D.A.M., NCBI Bookshelf and PMC, or the NCI Thesaurus
+                self.assertFalse("/ency/" in p.path or p.hostname.endswith("ncbi.nlm.nih.gov")
+                                 or p.hostname.startswith(("evsexplore.", "ncit.")), p.geturl())
 
 
 class Coverage(unittest.TestCase):
