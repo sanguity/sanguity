@@ -554,26 +554,23 @@ class Commands(unittest.TestCase):
         self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
 
     def test_every_command_is_on_the_list(self):
-        """Each strict Fake checks its own calls at its test's end; this one checks every call seen so far in this
-        file (a whole run's at least), and that the check catches a command not on the list."""
-        self.whole_run()
-        Fake.only_allowed(self.fake_of_none(), self)
-        self.assertGreaterEqual(len(CALLS), 30)
-        self.assertEqual([a for a in CALLS if not allowed(a)], [])
+        """Each strict Fake checks its own calls at its test's end; this one checks a whole run's calls plus every
+        call seen so far in this file, and that the check catches a command not on the list."""
+        _, calls, _, _ = self.whole_run()
+        seen = [*CALLS, *calls]
+        self.assertGreaterEqual(len(seen), 30)
+        self.assertEqual([a for a in seen if not allowed(a)], [])
         self.assertFalse(allowed(["exec", "x", "sh"]))
         self.assertFalse(allowed(["compose", "-p", "sanguity", "--project-directory", "/s", "-f", "/s/c.yaml", "--env-file",
                                   "/s/.env", "config"]), "config without --images or --services")
 
-    def fake_of_none(self):
-        f = Fake.__new__(Fake)
-        f.dir = temp(self)
-        return f
-
     def test_inspect_reads_only_what_it_needs(self):
         u = self.u
-        self.whole_run()
+        _, calls, _, _ = self.whole_run()
+        seen = [*CALLS, *calls]
+        self.assertTrue(seen)
         formats = {u.SELF_FORMAT, u.APP_FORMAT, u.IMAGE_FORMAT, u.ID_FORMAT}
-        for a in CALLS:
+        for a in seen:
             if "inspect" in a:
                 self.assertIn(a[a.index("--format") + 1], formats, a)
             for bad in (".Config.Env", "{{json .}}", ".HostConfig"):
