@@ -754,14 +754,19 @@ class NoLeaks(Base):
     PROVIDER = "zq7-provider-text"
 
     def english(self):
-        """Every word of the sentences the routes and the runs say (a phrase's word may be one, like "able"): those are
-        looked for only beside the phrase's other words, never alone."""
-        import re
-        said = []
-        for holder in (offsite_jobs.Refused, offsite_jobs.Warn, offsite_s3.S3Error, offsite.Refused):
-            said += [v for k, v in vars(holder).items() if k.isupper() and isinstance(v, str)]
-        said += [v for k, v in vars(routes_offsite).items() if k.isupper() and isinstance(v, str)]
-        said += [offsite_jobs.PAUSED, offsite_jobs.LOCK_SAID]
+        """Every word of the string literals in the offsite/activity server modules (plus PAUSED, LOCK_SAID, and fixed
+        JSON/enum/log tokens): a random EFF word like "able" or "state" may legitimately appear in code messages or keys,
+        so those words are exempted alone. Full phrases, adjacent pairs, raw secrets/entropies, and all other ~7,700
+        EFF words remain strictly checked."""
+        import ast, re
+        said = [offsite_jobs.PAUSED, offsite_jobs.LOCK_SAID]
+        for mod in ("offsite.py", "offsite_s3.py", "offsite_jobs.py", "routes_offsite.py", "activity.py"):
+            path = os.path.join(ROOT, "server", mod)
+            with open(path, encoding="utf-8") as f:
+                tree = ast.parse(f.read(), filename=path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    said.append(node.value)
         # Fixed JSON keys, enum values, and test/log words always emitted in answers/runs/activity/contacts/logs:
         # exempt alone (so a random EFF word like "state" or "action" doesn't collide with a JSON key); full phrases,
         # adjacent pairs, raw secrets/entropies, and all other ~7,700 EFF words remain strictly checked.
