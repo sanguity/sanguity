@@ -118,12 +118,38 @@ def median_time(f, runs=RUNS):
     return statistics.median(times)
 
 
+SLIM_COPIES = None
+
+
+def slim_copies():
+    """{"/js/<name>": bytes, "/css/<name>": bytes} of tools/slim.py applied in memory to www/'s scripts and stylesheets,
+    made once; {} when tools/slim.py isn't there (a base commit measured with this file)."""
+    global SLIM_COPIES
+    if SLIM_COPIES is not None:
+        return SLIM_COPIES
+    try:
+        from tools import slim
+    except ImportError:
+        SLIM_COPIES = {}
+        return SLIM_COPIES
+    out = {}
+    for sub, ext, fn in (("js", ".js", slim.slim_js), ("css", ".css", slim.slim_css)):
+        folder = os.path.join(ROOT, "www", sub)
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(ext):
+                with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
+                    out[f"/{sub}/{name}"] = fn(f.read()).encode("utf-8")
+    SLIM_COPIES = out
+    return SLIM_COPIES
+
+
 class NginxGzip:
-    """main.app as nginx.conf sends it (#1321), for a cold load's requests only (the sg-cold cookie), so every other
-    budget measures the app as before: the types gzip_types names, and the page itself (text/html, which nginx
-    always compresses), 1 KB and more (gzip_min_length), at level 1 (nginx's default). The app names a script
-    text/javascript, nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for
-    both, as #328's and #1319's measurements sent the scripts compressed."""
+    """main.app as the published image's nginx sends it (#1321), for a cold load's requests only (the sg-cold cookie),
+    so every other budget measures the app as before: comment-free copies of the scripts and stylesheets (tools/slim.py,
+    docker/app.Dockerfile's pages stage), the types gzip_types names and the page itself (text/html, which nginx always
+    compresses), 1 KB and more (gzip_min_length), at level 1 (nginx's default). The app names a script text/javascript,
+    nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for both, as #328's
+    and #1319's measurements sent the scripts compressed."""
     JS = {"text/javascript", "application/javascript"}
 
     def __init__(self, app):
@@ -132,6 +158,8 @@ class NginxGzip:
         types = set(re.search(r"^\s*gzip_types\s+([^;]+);", conf, re.M).group(1).split()) | {"text/html"}
         self.app, self.types = app, types | (self.JS if types & self.JS else set())
         self.least = int(re.search(r"^\s*gzip_min_length\s+(\d+);", conf, re.M).group(1))
+        self.slim = slim_copies()
+        measure("cold_slim", bool(self.slim))
 
     async def __call__(self, scope, receive, send):
         h = {k.lower(): v for k, v in scope.get("headers") or []} if scope["type"] == "http" else {}
@@ -148,6 +176,8 @@ class NginxGzip:
             if msg.get("more_body"):
                 return
             data, hs = b"".join(body), {k.lower(): v for k, v in start["headers"]}
+            if start["status"] == 200 and scope["path"] in self.slim:
+                data = self.slim[scope["path"]]
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
             kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
             if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
@@ -576,28 +606,39 @@ class StaticBudgets(unittest.TestCase):
         measure("static_parts_bytes", {k: sum(v.values()) for k, v in parts.items()})
         raw = sum(os.path.getsize(os.path.join(ROOT, "www", "css", n)) for n in parts["css"])
         measure("static_css_raw_bytes", raw)   # the stylesheets on disk, comments and all
+        slim = slim_copies()
+        slim_css = {n: (len(gzip.compress(slim[f"/css/{n}"], 1)) if len(slim[f"/css/{n}"]) >= 1024 else len(slim[f"/css/{n}"]))
+                    for n in parts["css"]} if slim else parts["css"]
+        measure("static_slim_bytes", sum(slim_css.values()) + sum(parts["fonts"].values()) + sum(parts["icons"].values()))
         total = measure("static_bytes", sum(sum(v.values()) for v in parts.values()))
         self.assertLessEqual(total, BUDGETS["static_bytes"],
                              f"static_bytes is over its budget (docs/performance.md): {total:,} > {BUDGETS['static_bytes']:,} {parts}")
 
     def test_what_a_page_sends_first(self):
-        """(#1321) what each page's markup links, its stylesheets and scripts, as nginx sends them (sizes()'s rule:
-        gzip level 1 at 1 KB or more): all of it arrives before the page is ready, the stylesheets before it paints.
-        Sign-in's (the larger of sign-in's and setup's) and the records page's have budgets: the smallest and the largest"""
-        sent = {}
+        """(#1321) what each page's markup links, its stylesheets and scripts, as the published image's nginx sends
+        them (comment-free copies from tools/slim.py, gzip level 1 at 1 KB or more): all of it arrives before the page
+        is ready, the stylesheets before it paints. Sign-in's (the larger of sign-in's and setup's) and the records
+        page's have budgets: the smallest and the largest. sent_source_bytes_by_page keeps the checkout's sizes."""
+        slim = slim_copies()
+        sent, source = {}, {}
         for page in sorted(os.listdir(os.path.join(ROOT, "www"))):
             if not page.endswith(".html"):
                 continue
             with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
                 html = f.read()
             files = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html) + re.findall(r'<script src="([^"]+)"', html)
-            total = 0
+            total = raw_total = 0
             for path in files:
-                with open(os.path.join(ROOT, "www", re.sub(r"^(\.\./)+", "", path)), "rb") as f:   # (connect-return.html: ../, one deeper)
+                rel = re.sub(r"^(\.\./)+", "", path)   # (connect-return.html: ../, one deeper)
+                with open(os.path.join(ROOT, "www", rel), "rb") as f:
                     b = f.read()
-                total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
+                raw_total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
+                sb = slim.get("/" + rel, b)
+                total += len(gzip.compress(sb, 1)) if len(sb) >= 1024 else len(sb)
             sent[page[:-5]] = total
+            source[page[:-5]] = raw_total
         measure("sent_bytes_by_page", sent)
+        measure("sent_source_bytes_by_page", source)
         got = {"signin_sent_bytes": measure("signin_sent_bytes", max(sent["login"], sent["setup"])),
                "records_sent_bytes": measure("records_sent_bytes", sent["index"])}
         self.assertEqual({k: f"{v:,} > {BUDGETS[k]:,}" for k, v in got.items() if v > BUDGETS[k]}, {},
@@ -991,16 +1032,26 @@ class ColdLoad(unittest.TestCase):
 
     def test_the_proxy_sends_as_nginx_does(self):
         """(#1321) a cold load's requests (the sg-cold cookie) come compressed as nginx.conf sends them: stylesheets,
-        scripts and the page gzipped, a font and a file under 1 KB as they are; without the cookie, as before"""
+        scripts and the page gzipped, a font and a file under 1 KB as they are, and scripts and stylesheets without
+        their comments (tools/slim.py, as the published image serves them); without the cookie, as before"""
         import httpx
 
-        def enc(path, cold=True):
+        def get(path, cold=True):
             h = {"Accept-Encoding": "gzip", **({"Cookie": "sg-cold=1"} if cold else {})}
             r = httpx.get(BASE + path, headers=h)
             self.assertEqual(r.status_code, 200, path)
-            return r.headers.get("content-encoding")
+            return r
+
+        def enc(path, cold=True):
+            return get(path, cold).headers.get("content-encoding")
         self.assertEqual([enc("/css/app.css"), enc("/js/util.js"), enc("/login.html"), enc("/fonts/inter-v4.001-latin.woff2"),
                           enc("/icons/icon.svg"), enc("/css/app.css", cold=False)], ["gzip", "gzip", "gzip", None, None, None])
+        from tools import slim
+        for path, fn in (("/js/util.js", slim.slim_js), ("/css/app.css", slim.slim_css)):
+            with open(os.path.join(ROOT, "www", path.lstrip("/")), encoding="utf-8", newline="") as f:
+                src = f.read()
+            self.assertEqual(get(path, cold=True).content, fn(src).encode("utf-8"), path)
+            self.assertEqual(get(path, cold=False).content, src.encode("utf-8"), path)
 
 
 class PageBudgets(unittest.TestCase):
