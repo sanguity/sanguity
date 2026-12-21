@@ -106,7 +106,7 @@ check changes without updating the list, and it exercises this table against a l
 | Rename or delete the profile | No | No | Yes | No | No | No |
 | The demo profile on Settings → Install → General (#1101, an admin's page): its name, Open it; Remove demo, which deletes it whole (after a fresh check, #1208) | Its name, if an admin | Its name, if an admin | Its name and Remove demo, if an admin | Told there's one, nothing of it; Remove answers 404 (#1474) | No | No |
 | Outside connections (Settings → Install) | Empty list | Their profiles' entries | Their profiles' entries | The whole install | No | No |
-| Notifications (#1130): turn on new results and dose reminders for the profile, for themself, sent to their own unguessable topic (`/api/me/notify`; a new topic, a test, the mark of one made new along with another change taken off, #1558); the notification server, its write-only access token and Test (`/api/settings/install/notify`) | Yes, for themself | Yes, for themself | Yes, for themself | The server, the token (after a fresh check) and Test | No | No |
+| Notifications (#1130): turn on new results, dose reminders and supply running low (and Say which medication beside it, #1667) for the profile, for themself, sent to their own unguessable topic (`/api/me/notify`; a new topic, a test, the mark of one made new along with another change taken off, #1558); the notification server, its write-only access token and Test (`/api/settings/install/notify`) | Yes, for themself | Yes, for themself | Yes, for themself | The server, the token (after a fresh check) and Test | No | No |
 | Accounts, require two-factor, sign-in notices, account activity | No | No | No | Yes (with their own second factor) | No | No |
 | Connected-source apps (vendor setup), lab-name matches, install settings, backups | No | No | No | Yes (with their own second factor; the most powerful changes, and every change to an install setting (#1006), also need a fresh check) | No | No |
 | Off-site copies (#156): `/api/offsite…` | No | No | No | Set up, change, test, send, check, bring back, delete, turn off (with their own second factor; setting up or changing where copies go, a recovery phrase, keeping fewer, bringing a copy back, deleting copies and turning off also need a fresh check); never on the sharing port, hidden in the demo | No | No |
@@ -1111,10 +1111,15 @@ plain on purpose (`AtRest`).
   `server/route_policy.py:145`, `:248-250`).
 - **Calendar feed (refill 6):** each current medication with Remind me on (`med_supply`'s flag, set by owners and
   editors) is an all-day event in every feed of the profile that lists medication reminders (`calendar.build`,
-  `server/calendar.py:579`; `supply.feed_events`, `server/supply.py:455`): "Sanguity refill", and only in a feed whose
-  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:446`, control characters left
+  `server/calendar.py:579`; `supply.feed_events`, `server/supply.py:479`): "Sanguity refill", and only in a feed whose
+  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:456`, control characters left
   out); never a dose, amount, unit or instruction. Its UID is the keyed hash of `supply|` and the medication's key
   (`calendar._uid`, `server/calendar.py:470`). A profile with no row with Remind me on is never counted for a feed.
+- **Notifications (refill 7):** for each person who turned Running low on for the profile (any member, for themself),
+  once per medication with Remind me on and end day, from 09:00 on the first of its days before the end
+  (`notify.due_refills`, `server/notify.py:538`; `supply.remind_due`, `server/supply.py:487`); the medication named only
+  for a person who ticked Say which medication; counted at most hourly a profile unless its records, day or people
+  changed; a profile whose count fails stops nothing and is logged by the error's type alone.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
   `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
   `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,
@@ -1264,8 +1269,10 @@ plain on purpose (`AtRest`).
 
 ### Notifications (#1130)
 - **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
-  and signs only); each person's choice per profile they can see and per kind (`PUT /api/me/notify` {profile, kind,
-  on}: `need(..., "viewer")`), Make a new topic, and a test (`server/notify.py`, `routes_notify.py`).
+  and signs only); each person's choice per profile they can see and per kind (`results`, `doses`, `refills`) and Say
+  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:435`; 409 at
+  `server/routes_notify.py:126`; `PUT /api/me/notify` {profile, kind, on}: `need(..., "viewer")`), Make a new topic, and
+  a test (`server/notify.py`, `routes_notify.py`).
 - **Who:** each person for themself; the server, the token (after the fresh check) and Test, admins. A notification
   goes only to the topic of each person who turned that kind on for the profile and can still see it; an opt-in ends
   with the access it was made with (#1571).
@@ -1274,8 +1281,13 @@ plain on purpose (`AtRest`).
   made once per person, tried a few times, then dropped and logged without its words. Every contact through the
   gateway to the server's host alone; the token goes only to the origin it's for (#1553).
 - **What's sent:** `notify.message` makes the only words a notification may have, from its kind and the profile's
-  name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. The profile's name does reach the
-  notification server, which is the install's own.
+  name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. One detail, by a person's own choice
+  per profile: Say which medication makes *their* running-low notification name the medication ("Sanguity: ‹medication›
+  is running low for Ben", `notify.message`, `server/notify.py:304`: cleaned, at most 60 characters), looked up as it's
+  sent (`_refill_med`, `server/notify.py:573`), never stored; the key holds a keyed hash of the medication's key and the
+  end day (`_refill_tag`, `server/notify.py:531`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
+  "New message", the message's ID and a hash of the topic's address (ntfy's documentation); the words come from the
+  install's own server. The profile's name does reach the notification server, which is the install's own.
 - **At rest:** each person's topic (24 random characters) encrypted, made new when the server's origin changes, at a
   password or second-factor reset, and at signing out other devices (#1558 marks it); the token encrypted in meta,
   never given to a page.
@@ -1284,7 +1296,10 @@ plain on purpose (`AtRest`).
   `test_https_only_unless_the_server_is_on_the_local_network`, `test_the_server_its_write_only_token_and_test`,
   `test_the_token_change_needs_the_fresh_check`, `test_each_person_opts_in_per_profile_they_can_see_and_per_kind`,
   `test_an_opt_in_ends_with_the_access_it_was_made_with`, `test_someone_without_access_never_gets_one`,
-  `test_only_the_allowed_words_ever_reach_a_payload`, `test_another_server_makes_every_topic_new_asked_first`.
+  `test_only_the_allowed_words_ever_reach_a_payload`, `test_another_server_makes_every_topic_new_asked_first`;
+  and `Refills` (`test_the_key_names_no_medication`, `test_say_which_medication_names_it_for_that_person_alone`,
+  `test_say_which_medication_only_beside_running_low`, `test_the_words_name_a_medication_only_for_say_which_medication`,
+  `test_zz_only_the_allowed_words_ever_reach_a_payload`).
 
 ### Text recognition (#1129)
 - **Input:** every imported document of a type it reads (a PDF or a picture), which may be hostile: a PDF opened by

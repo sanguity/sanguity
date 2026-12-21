@@ -306,9 +306,9 @@ install's notification server (random, encrypted), with `renewed` (schema versio
 along with another change rather than by Make a new topic (a password change or reset, a recovery code's sign-in,
 signing out other devices, another server), for their Notifications card to say
 so until its address is copied or a test reaches it; **notify_optins** are each person's notifications turned on, per
-profile they can see and per kind (`results`, `doses`), deleted when they're no longer a member of the profile or their account is
+profile they can see and per kind (`results`, `doses`, `refills`; and `refills_named`, Say which medication, only beside `refills`), deleted when they're no longer a member of the profile or their account is
 disabled, so sharing it again or enabling the account doesn't bring them back (#1571); **notify_sent** is each notification made, once per person,
-keyed by what it's for (an import, or the moment of a profile's dose: two lines at 08:00 in two time zones are two) and whose, with its state, tries and next try.
+keyed by what it's for (an import, the moment of a profile's dose: two lines at 08:00 in two time zones are two, or a medication's supply running low: a keyed hash of its key and its end day, never its name, kept until that end has long passed) and whose, with its state, tries and next try.
 None holds a message: what's sent is made as it's sent, from the kind and the profile's name alone. **latest_seen** (schema version 60, #1259, `server/latest_seen.py`) is each person's marker on each profile they can see: the newest
 import they'd been shown when they last left Labs → Latest, and when. A lab result is new to them when its import is newer
 and they didn't type it in (`imports.created_by`). A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends.
