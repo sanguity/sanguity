@@ -5,7 +5,8 @@
    else this browser's last, else the first), its records, settings, watch data, what's new on Latest, its cycle
    records for an owner or editor (cycle.js), and the labs' explanations (explain.js). Nothing the boot wouldn't ask:
    no profile's while the account must change its password or set up two-factor, when Household opens instead, or
-   when the address names a profile that isn't theirs. Each answer goes, once, to the first util.js api() that asks the
+   when the address names a profile that isn't theirs. Each answer (unless it failed or returned 5xx, which is dropped
+   so the boot asks again) goes, once, to the first util.js api() that asks the
    same (a GET with no options of its own), through fetch: offline.js, deferred, wraps fetch after this, so it keeps
    and answers what's handed over as it does any answer. At the ready mark app.js calls sgEarlyEnd(): what nobody took
    is let go (sgEarlyEnd.left names it, for the browser check). In <head> before the stylesheets and not deferred, so
@@ -20,8 +21,9 @@ const sgEarlyEnd = (() => {
   const ask = path => {
     if (done) return Promise.resolve();
     const p = real("api/" + path, {cache: "no-store", credentials: "same-origin", headers: {}});
-    p.catch(() => {});   // (offline, or the server away: whoever takes it hears so)
     got.set(path, p);
+    const drop = () => { if (got.get(path) === p) got.delete(path); };
+    p.then(r => { if (r.status >= 500) drop(); }, drop);   // (offline, or a 5xx: let go so boot asks again)
     return p;
   };
   window.fetch = function (input, opts) {
