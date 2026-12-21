@@ -117,9 +117,13 @@ function explainPanelBody(name, {title = true} = {}) {
       "aria-label": `${EXPLAIN_SAYS.more} MedlinePlus: “${label}”, opens in a new tab`},
       el("span", {text: `${EXPLAIN_SAYS.more} MedlinePlus`}), icon("external-link"))) : null);
 }
-/* (#1520 slice 7) a unit's words in the units table, {says, text}, by the unit as the page shows it, or null */
+/* (#1520 slice 7) a unit's words in the units table, {says, text}, by the unit as the page shows it, or null.
+   Capital G/L is left unsaid: European labs use it for giga per litre (cells), while all-capitals reports use it for grams */
 function explainUnit(u) {
-  const ix = EXPLAIN && EXPLAIN.units, k = typeof u === "string" ? explainUnitKey(unitSaid(u)) : "";
+  if (typeof u !== "string") return null;
+  const s = unitSaid(u);
+  if (/^\s*G\s*\/\s*[Ll]\s*$/.test(s)) return null;
+  const ix = EXPLAIN && EXPLAIN.units, k = explainUnitKey(s);
   return ix && k && Object.hasOwn(ix, k) ? ix[k] : null;
 }
 /* (#1520 slice 7) a lab's unit line: the unit its series is shown in, in words ("Unit: g/dL, grams per decilitre."),
