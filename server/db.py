@@ -1773,6 +1773,11 @@ SCHEMA = [
         changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
     CREATE UNIQUE INDEX unit_choices_lookup ON unit_choices(profile_id, lookup);
     """,
+    # version 78 (LOOK-3, needs-a-look 5, #1648): the unit question's picks a review's confirm sent ({ref: {choice,
+    # target}}), sealed, until the job saves them, as jobs.labs holds the lab names' (version 16)
+    """
+    ALTER TABLE jobs ADD COLUMN units TEXT;
+    """,
 ]
 
 

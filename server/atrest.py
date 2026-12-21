@@ -70,6 +70,7 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
           ("med_supply", "id", "body"),   # (#1667, SUP)
           ("look_marks", "id", "value"), ("csv_maps", "id", "mapping"),   # (#1671, LOOK-1)
           ("unit_choices", "id", "value"),   # (#1648, LOOK-2)
+          ("jobs", "id", "units"),   # (#1648, LOOK-3) the unit picks a review's confirm sent
           ("claim_appeals", "id", "body"))   # (#1673)
 
 

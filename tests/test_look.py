@@ -1563,9 +1563,14 @@ def look2():
     return next(i for i, sql in enumerate(dbm.SCHEMA) if "CREATE TABLE unit_choices" in sql)
 
 
+def look3():
+    """The index of step LOOK-3 in db.SCHEMA, found by its SQL, never by its number."""
+    return next(i for i, sql in enumerate(dbm.SCHEMA) if "ALTER TABLE jobs ADD COLUMN units" in sql)
+
+
 class Schema(unittest.TestCase):
     """Step LOOK-1: look_marks and csv_maps, and edits made again with result_day in its action CHECK, every row and
-    id kept, its sqlite_sequence row carried over so no id is given again (#588). Step LOOK-2: unit_choices."""
+    id kept, its sqlite_sequence row carried over so no id is given again (#588). Step LOOK-2: unit_choices. Step LOOK-3: jobs.units."""
 
     def built(self, upto):
         """A database file with the first upto schema steps, as test_ids' version-39 test builds one."""
@@ -1665,6 +1670,15 @@ class Schema(unittest.TestCase):
         self.assertEqual(x("SELECT created_by, changed_by FROM unit_choices").fetchall(), [(None, None)])
         x("DELETE FROM profiles WHERE id=2")
         self.assertEqual(x("SELECT COUNT(*) FROM unit_choices").fetchone()[0], 0)
+
+    def test_look3_the_jobs_units_column(self):
+        db = self.built(look3())
+        x = db.execute
+        self.assertNotIn("units", [r[1] for r in x("PRAGMA table_info(jobs)")])
+        dbm.upgrade(db)
+        self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertIn("units", [r[1] for r in x("PRAGMA table_info(jobs)")])
+        self.assertIn(("jobs", "id", "units"), atrest.FIELDS)
 
 
 if __name__ == "__main__":
