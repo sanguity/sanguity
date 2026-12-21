@@ -2578,6 +2578,12 @@ var el = (tag, attrs, ...kids) => {
   const x = {tag, attrs, id: attrs.id || '', kids: kids.flat(Infinity).filter(Boolean),
     dataset: {}, childNodes: [], textContent: attrs.text || '', isConnected: true,
     contains() { return false; }, querySelector() { return null; }, focus() {},
+    append(...c) {
+      const flat = c.flat(Infinity).filter(Boolean);
+      x.kids.push(...flat);
+      const walk = n => { if (!n || typeof n !== 'object') return; if (n.id) NODES.set(n.id, n); for (const k of n.kids || []) walk(k); };
+      for (const k of flat) walk(k);
+    },
     replaceChildren(...c) {
       x.kids = c.flat(Infinity).filter(Boolean);
       if (x.id === 'guOne') {
@@ -2662,6 +2668,26 @@ var call = (p, m, b) => CALL(p, m, b);
         })()""", ["gen-update.js"], self.PRE)
         self.assertTrue(out["hasMsg"])
         self.assertIn(["guMsg", "Not updated: updater gone", True], out["said"])
+
+    def test_offline_error_during_applying_enters_guWait(self):
+        from tests.pagejs import page_js
+        out = page_js(r"""(async () => {
+          GI.oneclick.run.state = 'applying';
+          NODES.set('guLive', el('div', {id: 'guLive'}));
+          CALL = async () => { throw Object.assign(new Error("You're offline. This needs the server."), {offline: true}); };
+          guPoll(true);
+          await Promise.resolve();
+          await Promise.resolve();
+          const timers = [...TIMERS.values()].map(t => t.ms);
+          return {
+            waiting: GU.waiting,
+            text: NODES.get('guWaiting')?.textContent || '',
+            timers,
+          };
+        })()""", ["gen-update.js"], self.PRE)
+        self.assertTrue(out["waiting"])
+        self.assertEqual(out["text"], "Waiting for Sanguity to start again…")
+        self.assertEqual(out["timers"], [5000])
 
 
 if __name__ == "__main__":
