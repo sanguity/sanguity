@@ -2085,6 +2085,15 @@ class LabMapping(unittest.TestCase):
                     self.assertEqual(self.own(pid), [])
         self.assertFalse(labmap.fits("Creatinine (Urine)", "2160-0", "Creatinine", "mg/dL"))
         self.assertTrue(labmap.fits("Creatinine (umol/l)", "2160-0", "Creatinine", "umol/L"))
+        # in two units in one export the code has "|<unit>" after it, as a spreadsheet's blood creatinine in two units has:
+        # a name the list knows, so it was filed there without a question
+        pid = self.profile("Worked out in two units")
+        self.add_untouched(pid, self.previewed(pid, self.as_mychart(("Creatinine (Urine)", 1.2, "g/L", "2025-06-01"),
+                                                                    ("Creatinine (24h)", 90, "mg/dL", "2025-06-01"))))
+        self.add_untouched(pid, self.previewed(pid, csv(*[(d, "Creatinine", v, u, "", "", "", "2160-0") for d, v, u in (
+            ("2025-01-05", "0.01", "g/L"), ("2025-01-06", "0.012", "g/L"), ("2025-01-07", "0.9", "mg/dL"))])))
+        self.assertEqual(self.points(pid, "Creatinine (Urine)"), [("2025-06-01", 1.2)])
+        self.assertEqual(len(self.points(pid, "Creatinine")), 3)
         # its own name for the test in its own unit, and one written another way, are filled in still
         have = {"Creatinine": {"unit": "mg/dL", "loinc": {"2160-0"}}}
         for named in ("Creatinine (mg/dL)", "Creatinine (External)"):
