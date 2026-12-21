@@ -677,7 +677,7 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
    whole beside it, at 320 px too (#469, 1.4.10) */
 @media (max-width:640px){ .hm-table tbody th[scope=row]{white-space:normal;overflow-wrap:anywhere;min-width:36vw;max-width:36vw} .hm-acts{white-space:nowrap} 
   .hm-table th>.lab-open{white-space:inherit;display:inline-block;margin-bottom:var(--sp-1)} }   /* its name wrapping as before, clear of the ✎ and ? under it (#296) */
-.hm-table tr.grp span{position:sticky;left:var(--sp-2)}   /* its name stays in view scrolled sideways (#464), the cell being the row's width */
+.hm-table tr.grp th>span{position:sticky;left:var(--sp-2)}   /* its name stays in view scrolled sideways (#464), the cell being the row's width */
 /* (these rules' comment is in app.css, with the first of them) */
 .chart .hd .rdiff .nw{white-space:nowrap}
 .costs-ways{display:inline-block;text-align:start;max-width:60ch;margin:0 0 var(--sp-3);padding-inline-start:1.2em}   /* Costs' ways in (#1163) */
@@ -782,9 +782,10 @@ button.panel-info:hover{color:var(--ink)}
 button.panel-info:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hm-grp-h{display:inline-flex;align-items:center;gap:var(--sp-1)}
 #drawer .dtl.has-info{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--sp-1)}
+#drawer .dtl.has-info #dtitle{flex:0 1 auto;min-width:0}
 #drawer .dtl.has-info>.sub{flex-basis:100%}
 @media (max-width:640px),(pointer:coarse){
-  button.panel-info{min-width:32px;min-height:32px}
+  button.panel-info{min-width:44px;min-height:44px}
 }
 .explain-pop{position:fixed;inset:auto;top:var(--ex-top,auto);left:var(--ex-left,auto);margin:0;width:auto;height:auto;max-width:min(360px,calc(100vw - 16px));
   max-height:var(--ex-room,none);overflow:auto;background:var(--raised);color:var(--ink2);border:1px solid var(--ring);border-radius:var(--r-md);

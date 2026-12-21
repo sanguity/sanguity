@@ -826,7 +826,7 @@ function openEvent(e) {
       const fl = rowsFlags(r, ev2), abn = fl.length, said = flaggedWords(fl);
       const panel = panelName(r.order || ev2.title), info = explainPanelButton(panel);
       const det = el("details", {class: "res", open: d.ids.length <= 3 || null}, el("summary", {}, el("h4", {text: panel}), el("span", {class: "spacer"}), el("span", {class: "res-t", text: fmtDT(ev2.ts).split(", ").pop()}), abn ? el("span", {class: "badge abn", "data-tip": `${abn} ${said}`, text: abn}, el("span", {class: "vh", text: " " + said})) : null, icon("chevron-down")), el("div", {}, ...resultBody({...r, order: null}, id), eventSource(ev2)));
-      main.push(info ? el("div", {class: "res-w"}, det, info) : det);
+      main.push(info ? el("div", {class: "res-w"}, info, det) : det);
     }
   } else if (d.type === "conversation") {
     facts([["Messages", String(d.messages.length)], ["From", uniq(d.messages.map(m => m.from)).replace(/; /g, ", ")]]);

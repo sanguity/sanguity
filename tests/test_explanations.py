@@ -907,7 +907,7 @@ class PagePanels(unittest.TestCase):
 
     FIXTURE_PANELS = (
         "CBC", "CBC w/ diff", "CBC WITH DIFFERENTIAL", "CBC with Differential", "CBC (INCLUDES DIFF/PLT)",
-        "CBC With Differential/Platelet", "Manual Differential", "RED CELL INDICES",
+        "CBC With Differential/Platelet", "CBC panel - Blood by Automated count", "Manual Differential", "RED CELL INDICES",
         "BMP", "Basic metabolic panel", "BASIC METABOLIC PANEL", "Chem",
         "Comprehensive Metabolic Panel", "COMPREHENSIVE METABOLIC PANEL", "Comp. Metabolic Panel (14)",
         "Hepatic Function Panel", "HEPATIC PANEL", "LIPID PANEL", "Lipid Panel", "INFLAMMATION", "URINALYSIS",
@@ -915,7 +915,8 @@ class PagePanels(unittest.TestCase):
 
     @staticmethod
     def _panel_name_js():
-        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+            src = f.read()
         return re.search(r"const LAB_WORDS = .*?const panelName = .*?\n.*?;", src, re.S).group(0)
 
     def test_panel_name_parity_with_python(self):
@@ -930,23 +931,25 @@ class PagePanels(unittest.TestCase):
         for name in self.FIXTURE_PANELS:
             with self.subTest(panel=name):
                 self.assertIn(common.panel_name(name).lower(), ix)
-        for name in ("Other", "Vitals", "Results given in words", "Outside labs", "Lab panel"):
+        for name in ("Other", "Vitals", "Results given in words", "Outside labs", "Lab panel", "PCR", "Electrolyte panel"):
             with self.subTest(unmapped=name):
                 self.assertNotIn(common.panel_name(name).lower(), ix)
 
     def test_explain_panel_lookup(self):
         from pagejs import page_js
         ix = explanations.index()
-        names = ["Blood count", "CBC WITH DIFFERENTIAL", "CBC W/ AUTO DIFF", "Comp. Metabolic Panel (14)",
-                 "Hepatic Function Panel", "LIPID PANEL", "URINALYSIS", "Other", "Vitals", "Results given in words",
-                 "constructor", "__proto__", ""]
+        mapped = ["Blood count", "CBC WITH DIFFERENTIAL", "CBC W/ AUTO DIFF", "CBC panel - Blood by Automated count",
+                  "Metabolic", "Comp. Metabolic Panel (14)", "Liver", "Hepatic Function Panel", "Pancreas",
+                  "Coagulation", "Inflammation", "Lipids", "LIPID PANEL", "Viral load", "Hepatitis", "Urine", "URINALYSIS"]
+        unmapped = ["Other", "Vitals", "Results given in words", "PCR", "Electrolyte panel", "constructor", "__proto__", ""]
+        names = mapped + unmapped
         got = page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, {json.dumps(names)}.map(n => explainPanel(n)?.text ?? null))",
                       ["explain.js"], self._panel_name_js())
         by_name = dict(zip(names, got))
-        for mapped in names[:7]:
-            self.assertIsNotNone(by_name[mapped], mapped)
-        for unmapped in names[7:]:
-            self.assertIsNone(by_name[unmapped], unmapped)
+        for name in mapped:
+            self.assertIsNotNone(by_name[name], name)
+        for name in unmapped:
+            self.assertIsNone(by_name[name], name)
         none = page_js("(EXPLAIN = null, explainPanel('Blood count'))", ["explain.js"], self._panel_name_js())
         self.assertIsNone(none)
 
