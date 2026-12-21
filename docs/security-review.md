@@ -1140,7 +1140,7 @@ plain on purpose (`AtRest`).
   (`calendar._uid`, `server/calendar.py:470`). A profile with no row with Remind me on is never counted for a feed.
 - **Notifications (refill 7):** for each person who turned Running low on for the profile (any member, for themself),
   once per medication with Remind me on and end day, from 09:00 on the first of its days before the end
-  (`notify.due_refills`, `server/notify.py:562`; `supply.remind_due`, `server/supply.py:487`); the medication named only
+  (`notify.due_refills`, `server/notify.py:575`; `supply.remind_due`, `server/supply.py:490`); the medication named only
   for a person who ticked Say which medication; counted at most hourly a profile unless its records, day or people
   changed; a profile whose count fails stops nothing and is logged by the error's type alone.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
@@ -1293,7 +1293,7 @@ plain on purpose (`AtRest`).
 ### Notifications (#1130)
 - **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
   and signs only); each person's choice per profile they can see and per kind (`results`, `doses`, `refills`) and Say
-  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:438`; 409 at
+  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:441`; 409 at
   `server/routes_notify.py:126`; `PUT /api/me/notify` {profile, kind, on}: `need(..., "viewer")`), Make a new topic, and
   a test (`server/notify.py`, `routes_notify.py`).
 - **Who:** each person for themself; the server, the token (after the fresh check) and Test, admins. A notification
@@ -1301,14 +1301,16 @@ plain on purpose (`AtRest`).
   with the access it was made with (#1571).
 - **Limits:** nothing is sent until an admin sets a server; HTTPS unless the server is on the local network
   (`settings.notify_url`, 100.64.0.0/10 included, #1554); a test at most every 10 seconds a person; each notification
-  made once per person, tried a few times, then dropped and logged without its words. Every contact through the
+  made once per person, tried a few times, then dropped and logged without its words; a running-low one that never went
+  through is tried again, a day at a time, while its medication is still running low, and never once sent
+  (`notify._again`, #1667). Every contact through the
   gateway to the server's host alone; the token goes only to the origin it's for (#1553).
 - **What's sent:** `notify.message` makes the only words a notification may have, from its kind and the profile's
   name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. One detail, by a person's own choice
   per profile: Say which medication makes *their* running-low notification name the medication ("Sanguity: ‹medication›
-  is running low for Ben", `notify.message`, `server/notify.py:307`: cleaned, at most 60 characters), looked up as it's
-  sent (`_refill_med`, `server/notify.py:597`), never stored; the key holds a keyed hash of the medication's key and the
-  end day (`_refill_tag`, `server/notify.py:555`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
+  is running low for Ben", `notify.message`, `server/notify.py:310`: cleaned, at most 60 characters), looked up as it's
+  sent (`_refill_med`, `server/notify.py:613`), never stored; the key holds a keyed hash of the medication's key and the
+  end day (`_refill_tag`, `server/notify.py:568`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
   "New message", the message's ID and a hash of the topic's address (ntfy's documentation); the words come from the
   install's own server. The profile's name does reach the notification server, which is the install's own.
 - **At rest:** each person's topic (24 random characters) encrypted, made new when the server's origin changes, at a

@@ -1327,6 +1327,130 @@ class Refills(unittest.TestCase):
         self.assertEqual(db.execute("SELECT state FROM notify_sent WHERE kind='refills'").fetchone()[0], "dropped")
         self.assertEqual(self.ntfy.posts, [])
 
+    def refill(self):
+        return [tuple(r) for r in self.db().execute("SELECT state, tries FROM notify_sent WHERE kind='refills' ORDER BY id")]
+
+    def tick(self, day=0, hm="09:01", tries=1):
+        """One look on a day (from today) at a time: (made, sent), its sends tried so many times over, BACKOFF apart."""
+        db, now = self.db(), self.at(hm, day=TODAY + timedelta(days=day))
+        db.execute("UPDATE notify_sent SET next_at=0 WHERE state='queued'")   # (made on the real clock: due on this one's)
+        made, sent = notify.due_refills(db, now=now), 0
+        db.execute("UPDATE notify_sent SET next_at=0, created=MIN(created, ?) WHERE state='queued'", (int(now),))
+        for i in range(tries):
+            sent += notify.run_queued(db, now=int(now) + sum(notify.BACKOFF[:i]))
+        return made, sent
+
+    def test_one_that_failed_is_tried_again_the_next_day(self):   # (#1667) the server down on the morning it began
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db = self.db()
+        self.ntfy.status = 500
+        self.assertEqual(self.tick(tries=notify.TRIES), (1, 0))
+        self.assertEqual(self.refill(), [("failed", notify.TRIES)])
+        db.execute("UPDATE notify_sent SET created=?", (int(self.at("09:01")),))
+        self.ntfy.status, self.ntfy.posts = 200, []
+        self.assertEqual(self.tick(hm="23:59"), (0, 0), "not again that day")
+        self.assertEqual(self.tick(day=1, hm="08:59"), (0, 0), "nor before nine")
+        self.assertEqual(self.tick(day=1, hm="09:00"), (1, 1), "the next day, once it's nine, though not yet a whole day on")
+        self.assertEqual(self.bodies(), ["Sanguity: a supply is running low for Ines (fictional)"])
+        for day in range(1, 8):   # to its end day (D(5)) and past it
+            notify._refills_seen.clear()
+            self.assertEqual(self.tick(day=day, hm="12:00"), (0, 0), "never again once sent")
+        self.assertEqual(self.refill(), [("sent", 1)])
+
+    def test_one_that_keeps_failing_is_tried_a_day_at_a_time_until_its_end(self):   # (#1667)
+        self.set_server()
+        self.remind(fictorin={})   # its end D(5)
+        self.opt_in("noor", "refills")
+        self.ntfy.status = 500
+        self.assertEqual(self.tick(tries=notify.TRIES), (1, 0))
+        self.db().execute("UPDATE notify_sent SET created=?", (int(self.at("09:01")),))
+        for day in range(1, 6):
+            self.ntfy.posts = []
+            for hm in ("09:00", "15:00"):
+                notify._refills_seen.clear()   # (a restart)
+                self.tick(day=day, hm=hm, tries=notify.TRIES)
+            self.assertEqual(len(self.ntfy.posts), notify.TRIES, f"day {day}: one round")
+        self.ntfy.status, self.ntfy.posts = 200, []
+        self.assertEqual(self.tick(day=6), (0, 0), "its end day passed: no more")
+        self.assertEqual((self.refill(), self.ntfy.posts), ([("failed", notify.TRIES)], []))
+
+    def test_running_low_off_and_on_again_before_it_goes(self):   # (#1667)
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db, noor = self.db(), self.uid["noor"]
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 1)
+        notify.choose(db, noor, self.pid, "refills", False)
+        self.assertEqual(self.tick(hm="09:02"), (0, 0))
+        self.assertEqual(self.refill(), [("dropped", 0)])
+        self.opt_in("noor", "refills")
+        self.assertEqual(self.tick(hm="09:03"), (1, 1), "on again the same day: at the next look")
+        for hm in ("09:04", "09:06"):   # off and on again after it went: never twice
+            notify.choose(db, noor, self.pid, "refills", False)
+            self.assertEqual(self.tick(hm=hm), (0, 0))
+            self.opt_in("noor", "refills")
+            notify._refills_seen.clear()
+            self.assertEqual(self.tick(hm=hm), (0, 0))
+        self.assertEqual((self.refill(), len(self.ntfy.posts)), ([("sent", 1)], 1))
+
+    def test_the_server_cleared_and_set_again_before_it_goes(self):   # (#1667)
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        db = self.db()
+        self.assertEqual(notify.due_refills(db, now=self.at("09:01")), 1)
+        settings.clear(db, ["notify.url"], "install")
+        self.assertEqual(self.tick(hm="09:02"), (0, 0))
+        self.assertEqual(self.refill(), [("dropped", 0)])
+        self.set_server()
+        self.assertEqual(self.tick(hm="09:03"), (1, 1), "at the next look")
+        settings.clear(db, ["notify.url"], "install")
+        self.tick(hm="09:04")
+        self.set_server()
+        self.assertEqual(self.tick(hm="09:05"), (0, 0), "sent: never again")
+        self.assertEqual(self.refill(), [("sent", 1)])
+
+    def test_two_looks_at_once_send_it_once(self):   # (#1667)
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        notify.due_refills(self.db(), now=self.at("09:01"))
+        self.db().execute("UPDATE notify_sent SET next_at=0")
+        now, real, other = dbm.now(), notify.send, []
+
+        def send(*a, **k):
+            """the other look runs whole while this one's request is on its way"""
+            if not other:
+                other.append(None)
+                notify._refills_seen.clear()
+                other[0] = (notify.due_refills(self.db(), now=self.at("09:02")), notify.run_queued(self.db(), now=now))
+            return real(*a, **k)
+        with mock.patch.object(notify, "send", side_effect=send):   # weakened: the real send, a second look run inside the first
+            self.assertEqual(notify.run_queued(self.db(), now=now), 1)
+        self.assertEqual((other, len(self.ntfy.posts), self.refill()), ([(0, 0)], 1, [("sent", 1)]))
+
+    def test_a_look_that_ends_late_never_unsends_it(self):   # (#1667) sent by another meanwhile: its own failure or drop changes nothing
+        self.set_server()
+        self.remind(fictorin={})
+        self.opt_in("noor", "refills")
+        for why in ("failed", "dropped"):
+            db = self.db()
+            db.execute("DELETE FROM notify_sent"); notify._refills_seen.clear()
+            notify.due_refills(db, now=self.at("09:01"))
+            db.execute("UPDATE notify_sent SET next_at=0")
+
+            def sent_meanwhile(*_a, **_k):
+                self.db().execute("UPDATE notify_sent SET state='sent', tries=1")
+                if why == "failed":
+                    raise notify.SendError("The notification server answered 500.")
+                return False
+            # weakened: the other look's send stood in for by its row's end state; what this one writes after is what's tested
+            with mock.patch.object(notify, "send" if why == "failed" else "_still_wanted", side_effect=sent_meanwhile):
+                self.assertEqual(notify.run_queued(db, now=dbm.now()), 0)
+            self.assertEqual(self.refill(), [("sent", 1)], why)
+
     def test_its_day_and_nine_in_the_profiles_zone(self):
         self.set_server()
         db = self.db()
