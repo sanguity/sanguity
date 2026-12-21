@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""(#1598) Update now from outside, as an admin's page does it (check.yml's updater job, design §7 paths 1 and 2).
+"""(#1598, #1971) Update now from outside, as an admin's page does it (check.yml's updater job, design §7 paths 1, 2 and 3).
 Stdlib only.
 
   python3 tests/updater_path.py --to 9.0.1 [--expect done|rolled_back] [--base URL]
         sign in (docker_smoke.py's account), turn the update check on, see Update now offered, press it for 9.0.1 and
         follow the run to its end: 0 when it ends as expected (done unless said: path 2's ends rolled_back)
+  python3 tests/updater_path.py --to 9.0.4 --start [--run-id-file PATH] [--base URL]
+        sign in, turn the update check on, see Update now offered, press it and exit once accepted (path 3's stuck run
+        stops the app and web, so the runner's mailbox is polled directly after)
+  python3 tests/updater_path.py --stuck-words --to 9.0.4 --backup NAME [--base URL]
+        sign in, check /api/me's update_ended and /api/settings/install/updates/run for a stuck run and its hand
+        commands, and print the words an admin sees
   python3 tests/updater_path.py --signed-in [--base URL]
         sign in, then /api/me answers
 
 Changes carry the X-Sanguity header and this site's Origin, as the pages do. While the app restarts on the new version
-(or the old one again), a refused or reset connection, and nginx's 502 or 503, are waited out; a 401 while following
-(a rollback's restore signs everyone out) is answered by signing in again.
+(or the old one again), a refused, reset or timed-out connection, and nginx's 502 or 503, are waited out; a 401 while
+following (a rollback's restore signs everyone out) is answered by signing in again.
 """
 import argparse, http.cookiejar, json, os, sys, time, urllib.error, urllib.request
 
@@ -63,7 +69,7 @@ def follow(site, run, expect="done"):
                 if not site.sign_in(again=True):
                     time.sleep(EVERY)
                 continue
-        except (ConnectionError, urllib.error.URLError):   # the app restarting: waited out
+        except (ConnectionError, TimeoutError, urllib.error.URLError):   # the app restarting (or Docker): waited out
             _wait_for(site.base)
             continue
         if st in (502, 503):
@@ -84,12 +90,70 @@ def follow(site, run, expect="done"):
     return 1
 
 
+def start_update(site, to, run_id_file=None):
+    st, _ = site.req("/api/settings/install/updates.check", {"value": True}, "PUT")
+    if st != 200:
+        print(f"the update check couldn't be turned on ({st})")
+        return None
+    st, got = site.req(UPDATES + "/oneclick")
+    if st != 200 or not isinstance(got, dict) or got.get("available") is not True:
+        print(f"Update now isn't offered ({st}): {(got or {}).get('why_not') if isinstance(got, dict) else got}")
+        return None
+    st, got = site.req(UPDATES + "/apply", {"version": to})
+    if st != 202 or not isinstance(got, dict) or not got.get("run"):
+        print(f"Update now was refused ({st}): {got}")
+        return None
+    run = got["run"]
+    if run_id_file:
+        with open(run_id_file, "w", encoding="utf-8") as f:
+            f.write(run + "\n")
+    print(f"run {run}: to {to}", flush=True)
+    return run
+
+
+def check_stuck_words(site, to, backup):
+    st, me = site.req("/api/me")
+    if st != 200 or not isinstance(me, dict):
+        print(f"/api/me couldn't be read ({st})")
+        return 1
+    ended = me.get("update_ended")
+    if not isinstance(ended, dict):
+        print(f"/api/me has no update_ended: {me.get('update_ended')!r}")
+        return 1
+    msg = ended.get("message") or ""
+    need = ("WHAT-HAPPENED.txt", "docker compose stop", f"restore --rollback /backups/{backup} --yes", "docker compose up -d")
+    if ended.get("state") != "stuck" or ended.get("to") != to or ended.get("backup") != backup:
+        print(f"unexpected update_ended: {ended!r}")
+        return 1
+    missing = [w for w in need if w not in msg]
+    if missing:
+        print(f"update_ended message missing {missing!r}: {msg!r}")
+        return 1
+    st, got = site.req(UPDATES + "/run")
+    if st != 200 or not isinstance(got, dict):
+        print(f"the run couldn't be read ({st})")
+        return 1
+    run = got.get("run") or {}
+    if run.get("state") != "stuck" or run.get("to") != to or run.get("backup") != backup or run.get("message") != msg:
+        print(f"unexpected run state on Settings > Install: {got!r}")
+        return 1
+    if got.get("freeze") is not None:
+        print(f"freeze is still on after stuck run: {got['freeze']!r}")
+        return 1
+    print(f"The update to Sanguity {ended['to']} failed, and so did going back. Sanguity may not be running as it should. {msg}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8730")
-    what = ap.add_mutually_exclusive_group(required=True)
-    what.add_argument("--to", help="the version Update now installs")
+    ap.add_argument("--to", help="the version Update now installs")
+    ap.add_argument("--backup", help="the backup archive basename expected for --stuck-words")
+    ap.add_argument("--run-id-file", help="write the started run id here")
+    what = ap.add_mutually_exclusive_group()
     what.add_argument("--signed-in", action="store_true")
+    what.add_argument("--start", action="store_true", help="start the update and exit without polling")
+    what.add_argument("--stuck-words", action="store_true", help="verify the stuck run words on /api/me and Settings > Install")
     ap.add_argument("--expect", choices=("done", "rolled_back"), default="done", help="how the run must end")
     a = ap.parse_args()
     site = Site(a.base)
@@ -98,20 +162,18 @@ def main():
         st, _ = site.req("/api/me")
         print(f"/api/me: {st}")
         return 0 if st == 200 else 1
-    st, _ = site.req("/api/settings/install/updates.check", {"value": True}, "PUT")
-    if st != 200:
-        print(f"the update check couldn't be turned on ({st})")
+    if a.stuck_words:
+        if not a.to or not a.backup:
+            ap.error("--stuck-words requires --to and --backup")
+        return check_stuck_words(site, a.to, a.backup)
+    if not a.to:
+        ap.error("--to is required")
+    run = start_update(site, a.to, a.run_id_file)
+    if run is None:
         return 1
-    st, got = site.req(UPDATES + "/oneclick")
-    if st != 200 or not isinstance(got, dict) or got.get("available") is not True:
-        print(f"Update now isn't offered ({st}): {(got or {}).get('why_not') if isinstance(got, dict) else got}")
-        return 1
-    st, got = site.req(UPDATES + "/apply", {"version": a.to})
-    if st != 202 or not isinstance(got, dict) or not got.get("run"):
-        print(f"Update now was refused ({st}): {got}")
-        return 1
-    print(f"run {got['run']}: to {a.to}", flush=True)
-    return follow(site, got["run"], a.expect)
+    if a.start:
+        return 0
+    return follow(site, run, a.expect)
 
 
 if __name__ == "__main__":
