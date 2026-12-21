@@ -21301,6 +21301,164 @@ def phone_words_1686_check(check, browser, base, cookies):
     return errs
 
 
+def unit_review_check(check, browser, base, cookies):
+    """(needs-a-look 5, #1648, #1671) an import's review asks about a test in another unit than its chart's and about a
+    test in two units within one file: Another test with no test picked refused with focus moved, Chart together and
+    Keep apart saved by keyboard, Labs after it (the g/L series keeping its source key), Waiting for you empty, the Undo
+    forgetting both answers so a re-upload asks again, 375 px layout and 44 px targets, axe in light and dark at 1400
+    and 375 px. Returns script errors."""
+    from server import db as dbm1648r, records as rec1648r
+    errs, seen, name, pid = [], {}, "Unit review (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+    csv_b = (
+        "Date,Test,Result,Units,Reference Range,Flag,Panel,LOINC\n"
+        '2025-06-02,"Vitamin D, 25-OH",75,nmol/L,,,,1989-3\n'
+        '2025-09-01,"Vitamin D, 25-OH",80,nmol/L,,,,1989-3\n'
+        "2025-06-02,Hemoglobin,13.1,g/dL,,,,\n"
+        "2025-09-01,Hemoglobin,13.4,g/dL,,,,\n"
+        "2025-09-02,Hemoglobin,131,g/L,,,,\n"
+    ).encode()
+    try:
+        page.goto(base + "/sources.html#upload")
+        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        lab_r = lambda n, u, k, pts, code=None: {"name": n, "unit": u, "loinc": code, "panel": "", "key": k, "n": len(pts), "txt": [],
+                                                 "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
+        db = dbm1648r.connect()
+        try:
+            with dbm1648r.transaction(db):
+                rec1648r.rename_import(db, pid, rec1648r.store(db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                    lab_r("Vitamin D, 25-OH", "ng/mL", "a:vitd", [("2025-03-04T09:00:00", 30)], "1989-3"),
+                    lab_r("Vitamin B1", "nmol/L", "a:b1", [("2025-03-04T09:00:00", 120)]),
+                ]}, "upload", fmt="csv"), "Lab file A (fictional)")
+        finally:
+            db.close()
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.set_input_files("#pickFiles", files=[{"name": "labs-b.csv", "mimeType": "text/csv", "buffer": csv_b}])
+        page.wait_for_function(f"/^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
+        review_r = js(f"""(c => {{
+            const d = c.querySelector('details.imp-units');
+            return {{
+                open: d.open,
+                summary: d.querySelector('summary').textContent,
+                hasLabs: !!c.querySelector('.imp-labs'),
+                rows: [...d.querySelectorAll('li[data-ref]')].map(li => ({{
+                    bold: li.querySelector('b').textContent,
+                    why: li.querySelector('.why').textContent,
+                    labels: [...li.querySelectorAll('fieldset label.check')].map(l => l.textContent),
+                    checked: [...li.querySelectorAll('fieldset input[type=radio]')].map(r => r.checked),
+                    options: li.querySelector('select') ? [...li.querySelector('select').options].map(o => o.textContent) : null,
+                }})),
+            }};
+        }})({last_card})""")
+        want_r = {
+            "open": True, "summary": "2 tests in another unit", "hasLabs": False,
+            "rows": [
+                {"bold": "Hemoglobin · 1 result in g/L",
+                 "why": "This import has Hemoglobin in g/dL too. Sanguity converts g/L to g/dL exactly.",
+                 "labels": ["Chart them together with Hemoglobin", "Keep them as their own chart, “Hemoglobin (g/l)”"],
+                 "checked": [True, False], "options": None},
+                {"bold": "Vitamin D, 25-OH · 2 results in nmol/L",
+                 "why": "This profile charts Vitamin D, 25-OH in ng/mL. Sanguity converts only by exact, fixed factors, and has none between these.",
+                 "labels": ["Keep them as their own chart, “Vitamin D, 25-OH (nmol/L)”", "They're another test:"],
+                 "checked": [False, False], "options": ["Pick a test", "Vitamin B1 (nmol/L)"]},
+            ],
+        }
+        check("(needs-a-look 5, #1648) an import's review asks about a test in two units within one file and a test in another unit than its chart's, "
+              "with no lab names table for the split, Chart together preselected", review_r == want_r, review_r)
+        # Another test with no test picked: refused, focus moves to the select
+        page.locator(".import-job details.imp-units li[data-ref]").nth(1).locator("input[value='other']").click()
+        page.locator(".import-job .imp-actions .primary").click()
+        refused_r = js(f"""(c => [c.querySelector('.imp-actions .msg').textContent,
+            document.activeElement === c.querySelectorAll('details.imp-units li[data-ref]')[1].querySelector('select'),
+            /^Ready to import/.test(c.textContent)])({last_card})""")
+        check("…picking Another test with no test refuses Add, says why, and focuses the list",
+              refused_r == ["Pick the test they are first.", True, True], refused_r)
+        # By keyboard: Keep apart with Space, Add with Enter
+        apart_radio = page.locator(".import-job details.imp-units li[data-ref]").nth(1).locator("input[value='apart']")
+        apart_radio.focus()
+        page.keyboard.press("Space")
+        page.locator(".import-job .imp-actions .primary").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_function(f"/^Imported\\./.test({last_card}.textContent)", timeout=30000)
+        done_line_r = js(f"{last_card}.textContent.includes(\"Your choices for 2 tests in another unit are kept for this profile's later imports.\")")
+        check("…saved by keyboard, the done card says both choices are kept for later imports", done_line_r, js(f"{last_card}.textContent"))
+        iid = js(f"Number({last_card}.dataset.saved)")
+        # Labs: Hemoglobin joined, Vitamin D apart, no Hemoglobin (g/l), source key preserved
+        page.goto(base + f"/index.html?profile={pid}#labs")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && SERIES.length > 0", timeout=20000)
+        labs_r = js("""[SERIES.filter(s => !s.watch).map(s => s.name).sort(),
+            SERIES.filter(s => !s.watch && s.name === 'Hemoglobin').map(s => [s.unit, s.pts.length])]""")
+        db = dbm1648r.connect()
+        try:
+            srv_labs = rec1648r.assemble(db, pid)["labs"]
+            srv_hb = sorted([s["unit"], s["join"][0] if s.get("join") else None] for s in srv_labs if s["name"] == "Hemoglobin")
+            key_r = next(s["key"] for s in srv_labs if s.get("unit") == "g/L")
+        finally:
+            db.close()
+        check("…Labs charts Hemoglobin together (3 results in g/dL, keeping the g/L source key) and Vitamin D (nmol/L) apart",
+              labs_r == [["Hemoglobin", "Vitamin B1", "Vitamin D, 25-OH", "Vitamin D, 25-OH (nmol/L)"], [["g/dL", 3]]]
+              and srv_hb == [["g/L", "g/dL"], ["g/dL", None]] and key_r == "csv:hemoglobin (g/l)|g/L", [labs_r, srv_hb, key_r])
+        # Waiting for you empty
+        page.goto(base + f"/sources.html?profile={pid}#waiting")
+        page.wait_for_selector("#srcWait", state="attached", timeout=15000)
+        page.wait_for_timeout(400)
+        check("…Waiting for you has no unit items left", js("document.getElementById('lookUnits').hidden"), js("!document.getElementById('lookUnits').hidden"))
+        # Undo forgets both answers; re-upload asks again
+        undone_r = js(f"fetch('api/profiles/{pid}/imports/{iid}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        n_before = js("document.querySelectorAll('.import-job').length")
+        page.set_input_files("#pickFiles", files=[{"name": "labs-b.csv", "mimeType": "text/csv", "buffer": csv_b}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n_before} && /^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
+        again_r = js(f"{last_card}.querySelector('details.imp-units summary').textContent")
+        check("…after the Undo, uploading the same file asks for both tests again", undone_r == 200 and again_r == "2 tests in another unit", [undone_r, again_r])
+        # 375 px layout and axe in light and dark at 1400 and 375 px
+        bad_r, serious_r = [], []
+        theme_r = js("document.documentElement.dataset.theme || null")
+        for width in (1400, 375):
+            page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+            page.wait_for_timeout(300)
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                if width < 400:
+                    bad_r += phone_fits(page, f"Unit review ({theme})")
+                serious_r += axe_check(page, f"Unit review at {width} px ({theme})")[0]
+            if width < 400:
+                bad_r += js("""(c => {
+                    const cr = c.getBoundingClientRect();
+                    return [document.documentElement.scrollWidth > 375 ? 'scrolls sideways: ' + document.documentElement.scrollWidth : null,
+                        ...[...c.querySelectorAll('.imp-units label.check')].filter(l => l.getBoundingClientRect().height < 44)
+                            .map(l => 'under 44 px: ' + l.textContent),
+                        ...[...c.querySelectorAll('.imp-units select')].filter(s => s.getBoundingClientRect().right > cr.right + 1)
+                            .map(() => 'select overflows card')].filter(Boolean);
+                })(""" + last_card + ")")
+        js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_r)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…fits 375 px with 44 px choices and passes axe-core at 1400 and 375 px, light and dark",
+              not bad_r and not serious_r, (bad_r + serious_r)[:6])
+        page.locator(".import-job .imp-actions button", has_text="Cancel").click()
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Cancelled.')", timeout=15000)
+    except Exception as e:
+        check("the import review's unit question (needs-a-look 5) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(needs-a-look 5) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -41528,6 +41686,8 @@ def main():
             link_u = js("document.getElementById('waitingLink').textContent.replace(/\\s+/g, ' ').trim()")
             check("…Add's count is look/count's, the unit item counted", total_u == 1 and link_u == "Waiting for you 1", [total_u, link_u])
             drop_profile([page], pidU)
+            errs1648r = unit_review_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in the import review's unit question (needs-a-look 5, #1648)", not errs1648r, errs1648r)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one
