@@ -739,7 +739,9 @@ def _save(db, j):
             if getattr(mod, "CHOOSES", None):   # (#1164) what was chosen is remembered for the next file of its kind; the file's
                 if held.get("choice"):   # names and the counts stay for the history, nothing of a row
                     _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
-                summary["files"] = sorted(names)
+                # (finance 6) a long number in a payments file's name kept as its last four, as in its rows (#1956):
+                # Import history shows it to viewers
+                summary["files"] = sorted(_payments.masked(n) for n in names)
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place

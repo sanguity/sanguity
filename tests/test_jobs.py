@@ -1540,6 +1540,23 @@ class Jobs(unittest.TestCase):
         r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"all": False, "categories": ["Medical"]}}, headers=H)
         self.assertEqual((r.status_code, r.json()["detail"]), (400, _payments.REFUSED))
 
+    def test_1164_a_long_number_in_a_payments_files_name_keeps_its_last_four(self):   # (finance 6, #1956)
+        from server import history
+        self.remember(None)
+        self.addCleanup(self.remember, None)
+        up = self.bank("statement-000123454471.csv")
+        jid, _ = self.bank_by_words(up)
+        j = self.wait(jid)
+        self.assertEqual(j["state"], "done")
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200))
+        db = dbm.connect()
+        try:
+            self.assertEqual(history.entries(db, self.pid)[0]["files"], ["statement-…4471.csv"])
+            row = db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()
+            self.assertNotIn("000123454471", crypto.dec(row["summary"]))
+        finally:
+            db.close()
+
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
         job: what the rows said then, (the job's state, its upload's, the upload's files Export everything would take)."""
