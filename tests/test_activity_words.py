@@ -255,6 +255,26 @@ class Words(unittest.TestCase):
             "imported an upload, choosing for 2 tests in another unit",
             "imported an upload, matching 1 lab name to existing series, choosing for 1 test in another unit"])
 
+    def test_the_sharing_ports_marks(self):   # sharing-port 5 (#1339): what slice 4 logs, said
+        link = lambda **d: {"action": "link", "detail": {"link": 3, "label": "Clinic", **d}}   # noqa: E731
+        cal = lambda **d: {"action": "calendar", "detail": d}   # noqa: E731
+        self.assertEqual(words([
+            link(change="view", via="internet"), link(change="view", all="visits", via="internet"), link(change="view"),
+            link(change="create", internet=True), link(change="create"),
+            cal(change="create", details="minimal", internet=True), cal(change="create", details="full"),
+            cal(change="rotate", internet=True), cal(change="rotate", internet=False), cal(change="rotate"),
+            cal(change="change", details="minimal", labs=True, meds=True, internet=True),
+            cal(change="change", details="full", labs=False, meds=True, internet=False),
+            cal(change="change", details="full", labs=True, meds=True), cal(change="revoke")]), [
+            "opened the share link “Clinic” from the internet", "showed all of visits on the share link “Clinic” from the internet",
+            "opened the share link “Clinic”", "made the share link “Clinic” for the internet", "made the share link “Clinic”",
+            "made a calendar feed (minimal details) for the internet", "made a calendar feed (full details)",
+            "gave their calendar feed a new address, for the internet",
+            "gave their calendar feed a new address, for their home network only", "gave their calendar feed a new address",
+            "changed their calendar feed to minimal details, with expected labs, for the internet",
+            "changed their calendar feed to full details, without expected labs, for their home network only",
+            "changed their calendar feed to full details, with expected labs", "turned off their calendar feed"])
+
 
 class ReviewWords(unittest.TestCase):
     def test_every_part_an_export_brings_is_said_in_its_review(self):   # (documents 4, #1402: its rules)

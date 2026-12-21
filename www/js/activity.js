@@ -7,6 +7,8 @@ const KIND_NAME = {visit: "Visits", contact: "Chart activity", procedure: "Proce
 /* a server setting's value in the install log (#1006): on or off, a list, a number or some text */
 const setVal = v => v === true ? "on" : v === false ? "off" : Array.isArray(v) ? (v.length ? v.join(", ") : "none")
   : v === "" || v == null ? "none" : String(v);
+/* (#1339, sharing-port 5) a feed's mark for the sharing port, as a rotate or a change named it (true, false), or nothing */
+const actNet = d => d.internet === true ? ", for the internet" : d.internet === false ? ", for their home network only" : "";
 const WHAT = {
   view: d => d.on === "household" ? "opened the records on Household" : "opened the records",
   document: d => d.title ? `opened the document “${d.title}”` : `opened ${d.name || "a document"}`,   // its record's title (#342); before, its file's name
@@ -124,11 +126,13 @@ const WHAT = {
     : `cleared the history of outside contacts (${d.contacts} ${d.contacts === 1 ? "contact" : "contacts"})`,
   "server.restart": d => (d.fell_back ? "started with the settings before: the new ones didn't run healthy" : "restarted the server")   // (#1121)
     + (d.changes?.length ? ` (${d.changes.map(c => `“${c.label}” from ${setVal(c.from)} to ${setVal(c.to)}`).join("; ")})` : ""),
-  calendar: d => ({create: `made a calendar feed (${d.details === "full" ? "full" : "minimal"} details)`, rotate: "gave their calendar feed a new address",
-    change: `changed their calendar feed to ${d.details === "full" ? "full" : "minimal"} details${d.labs ? ", with expected labs" : ", without expected labs"}`,
+  calendar: d => ({create: `made a calendar feed (${d.details === "full" ? "full" : "minimal"} details)${d.internet ? " for the internet" : ""}`,
+    rotate: "gave their calendar feed a new address" + actNet(d),
+    change: `changed their calendar feed to ${d.details === "full" ? "full" : "minimal"} details${d.labs ? ", with expected labs" : ", without expected labs"}` + actNet(d),
     revoke: d.username ? `turned off ${d.username}’s calendar feed` : "turned off their calendar feed"}[d.change] || "changed a calendar feed"),
   link: d => d.change === "view" ? (d.all ? `showed all of ${d.all} on the share link` : "opened the share link") + (d.label ? ` “${d.label}”` : "")   // #47, js/share-links.js; #498: Show all
-    : `${d.change === "revoke" ? "revoked" : "made"} the share link${d.label ? ` “${d.label}”` : ""}`,
+      + (d.via === "internet" ? " from the internet" : "")   // (#1339) opened through the sharing port
+    : `${d.change === "revoke" ? "revoked" : "made"} the share link${d.label ? ` “${d.label}”` : ""}${d.change === "create" && d.internet ? " for the internet" : ""}`,
   setup: () => "set up Sanguity with the first account",
   password: () => "changed their password",
   "account.create": d => `created the account ${d.username}${d.admin ? " (admin)" : ""}`,
