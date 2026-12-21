@@ -44262,6 +44262,17 @@ def main():
             has_edited = js("[document.querySelector('#dbody .edited')?.textContent || '', !!document.querySelector('#dbody .res-edited'), !!document.querySelector('#dbody .res-day-btn')]")
             check("…the moved lab day shows Edited and Fix the date… in the drawer",
                   "changed" in has_edited[0] and has_edited[1:] == [True, True], has_edited)
+            # Cancel and Escape in the drawer's inline date picker close only the picker and return focus to Fix the date…
+            page.click("#dbody .res-day-btn")
+            page.wait_for_selector("#dbody .res-day-box input[type='date']", timeout=5000)
+            page.click("#dbody .res-day-box button:text-is('Cancel')")
+            cancel_focus = js("document.activeElement?.classList.contains('res-day-btn') && !document.querySelector('#dbody .res-day-box form') && drawer.classList.contains('open')")
+            page.click("#dbody .res-day-btn")
+            page.wait_for_selector("#dbody .res-day-box input[type='date']", timeout=5000)
+            page.keyboard.press("Escape")
+            esc_focus = js("document.activeElement?.classList.contains('res-day-btn') && !document.querySelector('#dbody .res-day-box form') && drawer.classList.contains('open')")
+            check("…Cancel and Escape in the drawer's Fix the date… close only the picker and return focus",
+                  cancel_focus and esc_focus, [cancel_focus, esc_focus])
             # Undo from the drawer restores it to the ahead year
             page.click("#dbody .edited button:text-is('Undo')")
             page.wait_for_function(f"DATA.events.some(e => e.k === 'lab' && e.t.startsWith('{ahead_look}-03-04'))", timeout=10000)

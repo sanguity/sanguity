@@ -243,7 +243,7 @@ def dates(data, birth, today, said=frozenset()):
                         "why": w, "event": e.get("id"), "imp": imp_of(e.get("imp"))})
     results = collections.Counter()
     for s in data.get("labs") or []:
-        if not isinstance(s, dict):
+        if not isinstance(s, dict) or s.get("watch"):
             continue
         for p in _results(s):
             if (d := _day(p[0])) and why(d) and not (said and lookmarks.target("result", crossmatch.point_key(s, p)) in said):
@@ -260,7 +260,7 @@ def points(data, imp, day, said=frozenset()):
     in order, once each: what "the date is right" of that day answers."""
     out = {}
     for s in data.get("labs") or []:
-        if isinstance(s, dict) and s.get("imp") == imp:
+        if isinstance(s, dict) and not s.get("watch") and s.get("imp") == imp:
             for p in _results(s):
                 if _day(p[0]) == day and (k := crossmatch.point_key(s, p)) not in out and lookmarks.target("result", k) not in said:
                     out[k] = None
@@ -416,7 +416,7 @@ def fix_date(db, pid, who, ref, day):
     said_ok = lookmarks.said(db, pid).get("date_ok", frozenset())
     items, seen = [], set()
     for s in data.get("labs") or []:
-        if not isinstance(s, dict) or s.get("imp") != imp:
+        if not isinstance(s, dict) or s.get("watch") or s.get("imp") != imp:
             continue
         ed_map = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else {}
         for field in ("pts", "txt"):
@@ -438,7 +438,7 @@ def fix_date(db, pid, who, ref, day):
     if len(items) > lookmarks.MOST:
         raise TooMany()
     ids = edits.add_result_day_batch(db, pid, who["id"], items, day)
-    return ids[0], ids, x
+    return ids[0], ids, x, day
 
 
 def forget(db, import_id):

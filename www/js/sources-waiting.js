@@ -164,7 +164,7 @@
     catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return false; }
     if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return false; }
     const j = await r.json().catch(() => ({}));
-    toast(said, {action: "Undo", onAction: async () => {
+    toast(typeof said === "function" ? said(j) : said, {action: "Undo", onAction: async () => {
       let u;
       try { u = await undo(j); } catch (e) { toast("Not undone: the server can't be reached."); return; }
       if (!u.ok) { toast(await detail(u, "Not undone")); return; }
@@ -277,18 +277,30 @@
     const openFix = () => {
       if (fixBox.firstChild) { fixBox.firstChild.querySelector("input")?.focus(); return; }
       const input = el("input", {type: "date", "aria-label": `New date for ${title}, ${when}`, value: typeof x.t === "string" && x.t >= "1000" ? x.t : ""});
-      const close = () => { fixBox.replaceChildren(); li.querySelector(`[data-key="fix${x.ref}"]`)?.focus(); };
-      const form = el("form", {class: "src-date-form", onsubmit: ev => {
-        ev.preventDefault();
-        const d = input.value.trim();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
-        answer("dates", li,
-          () => api(`profiles/${pid}/look/dates`, {method: "POST", body: JSON.stringify({ref: x.ref, day: d})}),
-          `Date updated for ${plural(x.n || 1, "result", "results")}.`,
-          j => api(`profiles/${pid}/edits/${j.id}`, {method: "DELETE"}));
-      }},
+      const saveBtn = el("button", {class: "btn primary small needs-server", type: "submit"}, "Save");
+      let busy = false;
+      const close = () => { sayIn(msg, ""); fixBox.replaceChildren(); li.querySelector(`[data-key="fix${x.ref}"]`)?.focus(); };
+      const form = el("form", {class: "src-date-form",
+        onkeydown: ev => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(); } },
+        onsubmit: async ev => {
+          ev.preventDefault();
+          if (busy) return;
+          const d = input.value.trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+          busy = true;
+          saveBtn.disabled = true;
+          try {
+            await answer("dates", li,
+              () => api(`profiles/${pid}/look/dates`, {method: "POST", body: JSON.stringify({ref: x.ref, day: d})}),
+              j => `Date updated for ${plural(j.n ?? x.n ?? 1, "result", "results")}.`,
+              j => api(`profiles/${pid}/edits/${j.id}`, {method: "DELETE"}));
+          } finally {
+            busy = false;
+            saveBtn.disabled = false;
+          }
+        }},
       el("label", {}, el("span", {text: "New date"}), input),
-      el("button", {class: "btn primary small needs-server", type: "submit"}, "Save"),
+      saveBtn,
       el("button", {class: "btn small", type: "button", onclick: close}, "Cancel"));
       fixBox.replaceChildren(form);
       input.focus();

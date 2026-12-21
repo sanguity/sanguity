@@ -279,6 +279,9 @@ def _apply_result_days(rd_rows, events, details, labs, days):
     if not rd_map:
         return [_rd_entry(r, value, [], False) for r, value in bad], False
 
+    # Note on same_results interaction: moving a point changes its timestamp and therefore its crossmatch.point_key.
+    # A same_results link created before the move is intentionally left orphaned (found: false) until the move is
+    # undone; crossmatch.apply remaps EDITED_DAY indices when another point in the same series is folded away.
     # Match points in labs against original point_keys and move them (preserving time-of-day suffix)
     point_moves = []   # (series_dict, orig_p, new_day, edit_id)
     matched_edits = {}   # edit_id -> (r, value)
@@ -287,7 +290,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
     for s in labs:
         if not isinstance(s, dict) or s.get("watch"):
             continue
-        series_changed = False
+        changed_fields = set()
         marks_add = {}
         for field in ("pts", "txt"):
             items = s.get(field)
@@ -319,12 +322,12 @@ def _apply_result_days(rd_rows, events, details, labs, days):
                 for n, (_, m) in enumerate(pairs):
                     if m is not None:
                         marks_add[prefix + str(n)] = m
-                series_changed = True
-        if series_changed:
-            # Drop old marks for fields that were rewritten, keep others
+                changed_fields.add(field)
+        if changed_fields:
+            drop_txt = "txt" in changed_fields
+            drop_pts = "pts" in changed_fields
             kept = {k: v for k, v in (s.get(EDITED_DAY) or {}).items()
-                    if (k.startswith("t") and not any(k2.startswith("t") for k2 in marks_add))
-                    or (not k.startswith("t") and not any(not k2.startswith("t") for k2 in marks_add))}
+                    if (k.startswith("t") and not drop_txt) or (not k.startswith("t") and not drop_pts)}
             s[EDITED_DAY] = {**kept, **marks_add}
 
     if not point_moves:
@@ -373,9 +376,38 @@ def _apply_result_days(rd_rows, events, details, labs, days):
 
     # Build row lookup from un-moved events/details
     lab_rows = crossmatch._rows({"events": events, "details": details})
+    _RES_SUB = re.compile(r"^(\d+) results?$")
+
+    def _sub_for(sub, n):
+        if isinstance(sub, str) and _RES_SUB.match(sub.strip()):
+            return f"{n} result{'s' if n != 1 else ''}"
+        return sub
+
+    def _pick_rows(candidates, s, orig_p):
+        if len(candidates) <= 1:
+            return candidates
+        # Disambiguate same-name same-value rows with different units (e.g. unitless vs "pts")
+        want_u = common.unit_key(s.get("unit"))
+        by_u = [(eid, ridx) for eid, ridx in candidates
+                if isinstance(r := (details.get(str(eid)) or {}).get("rows", [None])[ridx], list)
+                and common.unit_key(r[2] if len(r) > 2 else "") == want_u]
+        if by_u:
+            candidates = by_u
+        if len(candidates) <= 1:
+            return candidates
+        # Disambiguate duplicate-value draws on the same day at different times using labitem timestamp
+        pt_t = str(orig_p[0] or "")
+        for width in (len(pt_t), 16):
+            if width >= 16:
+                by_t = [(eid, ridx) for eid, ridx in candidates
+                        if str(ev_by_id.get(eid, {}).get("t") or "")[:width] == pt_t[:width]]
+                if by_t:
+                    return by_t
+        return candidates
+
     row_moves = {}   # labitem_id -> {row_idx: (new_day, edit_id)}
     for s, orig_p, new_day, edit_id in point_moves:
-        for eid, ridx in crossmatch._at(lab_rows, s, orig_p):
+        for eid, ridx in _pick_rows(crossmatch._at(lab_rows, s, orig_p), s, orig_p):
             row_moves.setdefault(eid, {})[ridx] = (new_day, edit_id)
 
     moved_items = {}   # labitem_id -> (imp, orig_day, new_day, [edit_ids])
@@ -420,6 +452,8 @@ def _apply_result_days(rd_rows, events, details, labs, days):
                 new_d = _slice_detail(d, idxs)
                 details[str(eid)] = new_d
                 e["t"] = _move_day(orig_t, new_day)
+                if "sub" in e:
+                    e["sub"] = _sub_for(e["sub"], len(new_d["rows"]))
                 abn = _abn(new_d["rows"])
                 if abn:
                     e["abn"] = abn
@@ -441,6 +475,9 @@ def _apply_result_days(rd_rows, events, details, labs, days):
                 new_e = {k: v for k, v in e.items() if k not in ("key", "orig", IDENT)}
                 new_e["id"] = nid
                 new_e["t"] = _move_day(orig_t, new_day)
+                new_e["synthetic"] = True
+                if "sub" in new_e:
+                    new_e["sub"] = _sub_for(new_e["sub"], len(new_d["rows"]))
                 new_e[IDENT] = [f"result_day:{nid}"]
                 abn = _abn(new_d["rows"])
                 if abn:
@@ -456,6 +493,8 @@ def _apply_result_days(rd_rows, events, details, labs, days):
         if keep:
             kept_d = _slice_detail(d, keep)
             details[str(eid)] = kept_d
+            if "sub" in e:
+                e["sub"] = _sub_for(e["sub"], len(kept_d["rows"]))
             abn = _abn(kept_d["rows"])
             if abn:
                 e["abn"] = abn
@@ -474,7 +513,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             return existing[0]
         ld_id = fresh_id(SYNTH_BASE + first_edit * 2)
         ld_e = {"id": ld_id, "k": "lab", "imp": imp, "t": _move_day(orig_t, new_day),
-                "title": common.lab_day_title(0), "sub": "", IDENT: [f"result_day_day:{ld_id}"]}
+                "title": common.lab_day_title(0), "sub": "", "synthetic": True, IDENT: [f"result_day_day:{ld_id}"]}
         events.append(ld_e)
         ev_by_id[ld_id] = ld_e
         details[str(ld_id)] = {"type": "labday", "ids": []}
@@ -1007,13 +1046,14 @@ def similar(db, pid, event_id):
     data = records.assemble(db, pid) or {}
     events = data.get("events") or []
     e = next((x for x in events if x.get("id") == int(event_id)), None)
-    if e is None:
+    if e is None or e.get("synthetic"):
         raise EditError("There's no such event in this profile's records.")
     imps = data.get("imports") or {}
     imp = imps.get(str(e.get("imp"))) or {}
     src, title = source_of(imp), str(e.get("title") or "").strip().casefold()
     items = [{"id": x["id"], "t": x.get("t"), "title": x.get("title")} for x in events
-             if x is not e and x.get("k") == e.get("k") and str(x.get("title") or "").strip().casefold() == title
+             if x is not e and not x.get("synthetic") and x.get("k") == e.get("k")
+             and str(x.get("title") or "").strip().casefold() == title
              and source_of(imps.get(str(x.get("imp"))) or {}) == src]
     return {"event": {"k": e.get("k"), "title": e.get("title")}, "source": src,
             "label": imp.get("name") or imp.get("label") or "", "items": items}
