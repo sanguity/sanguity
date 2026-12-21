@@ -519,7 +519,7 @@ can be, and the page and `DATA_DIR/updater/WHAT-HAPPENED.txt` give the commands 
 **Update now** isn't offered when your `compose.yaml` was edited by hand and the new release changes it, when the
 release's upgrade notes ask for something by hand, on an install built from a checkout, or while a backup, a check
 or an import runs: the page says why, and the steps by hand above still work. To take the updater out, remove the
-line from `.env`, then run `docker compose rm -sf updater`.
+line from `.env`, then run `docker compose --profile updater rm -sf updater`.
 
 ### Upgrading to a release
 
