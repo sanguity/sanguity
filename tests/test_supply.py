@@ -328,6 +328,11 @@ class Count(unittest.TestCase):
         self.assertEqual(supply.feed_said({"name": "Fict\x07orin\x00 10 mg\x1b\x85tablet\x7f", "end": "2026-12-20"}, True),
                          "Supply: Fictorin 10 mg tablet, counted to 2026-12-20")
 
+    def test_clean_name(self):   # refill 7: feed_said's cleaning, shared with Say which medication
+        self.assertEqual(supply.clean_name("Fic\u202etorin\x07  10 mg\n\ttablet\x00"), "Fictorin 10 mg tablet")
+        self.assertEqual(supply.clean_name(None), "")
+        self.assertEqual(supply.clean_name(" \u202e\x1b "), "")
+
 
 def ev(i, t, k, title):
     return {"id": i, "t": t, "k": k, "title": title, "sub": "Pharmacy fill" if k == "rx" else ""}
