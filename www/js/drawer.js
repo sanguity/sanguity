@@ -123,7 +123,7 @@ function drawerTo(sel = state.selEv) {
   const all = [...v.querySelectorAll(FOCUSABLE)].filter(seen), kin = s ? all.filter(y => kinOf(y) === s.kin) : [];
   x = [all.find(y => sel != null && y.dataset.id === String(sel)), s && s.v === v && s.kn >= 0 && kin[Math.min(s.kn, kin.length - 1)],
     v.querySelector("#listTitle"), ...v.querySelectorAll("h2"), ...all].find(sight);   // the Timeline's list's heading first
-  if (x?.matches("h2") && !x.hasAttribute("tabindex")) x.tabIndex = -1;
+  if (x?.matches("h2, #listTitle") && !x.hasAttribute("tabindex")) x.tabIndex = -1;
   return x || null;
 }
 /* docked or not: the page's width changes, so its charts are drawn again; what had focus on it, and what focus goes
