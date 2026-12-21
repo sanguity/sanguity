@@ -1092,6 +1092,13 @@ class LocalAddress(unittest.TestCase):
                 self.assertEqual('"href":"settings.html#gen-host"' in tree, admin, (url, admin, tree))
                 self.assertEqual("an admin" in text, not admin, (url, admin, text))
 
+    def test_the_note_offers_the_sharing_port_too(self):   # (#1339) not only the whole app at a public address
+        for admin in (True, False):
+            text, tree = self.note("http://192.168.68.54:8740/share.html#tok", admin)
+            self.assertIn("Settings → Install → General → Sharing port", text)
+            self.assertIn("it opens only the links and feeds you mark, not the rest of Sanguity.", text)
+            self.assertEqual('"href":"settings.html#gen-sharing"' in tree, admin, (admin, tree))
+
     def test_no_note_beside_a_public_link(self):
         for url in ("https://records.example.com/share.html#tok", "https://records.example.com/sanguity/share.html#tok", "http://8.8.8.8/share.html#tok"):
             self.assertIsNone(self.note(url, True), url)
