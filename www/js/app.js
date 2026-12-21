@@ -88,7 +88,7 @@ function switchTab(t, view, push) {
    which they can't be while it's hidden (core.js presetsFit) */
 function periodBar() {
   const f = $(".filters"), t = state.tab, was = f.style.display === "none";
-  const off = t === "overview" || t === "documents" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
+  const off = t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
   f.style.display = off ? "none" : "";
   if (was && !off && booted) presetsFit();
 }
@@ -109,7 +109,7 @@ let tabsAllIn = false;   // (#1321, cold-load 2) every tab's scripts in: tabFile
    and, once the page is ready, in the background (boot, below). Each file is fetched once and run once, in this order
    (an inserted script with async off runs in the order inserted); one that failed is asked for again next time. Every
    file is in sw.js's FILES, so the service worker keeps them for offline use (tests/test_pwa.py) */
-const TAB_FILES = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"], "health": ["growth", "health"], "costs": ["costs"]};
+const TAB_FILES = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"], "health": ["growth", "health"], "costs": ["costs"], "words": ["words"]};
 const tabGot = {}, tabDone = new Set();   // file: its promise; the files that have run
 const tabIn = t => (TAB_FILES[t] || []).every(f => tabDone.has(f));
 function tabFiles(t) {
@@ -218,6 +218,7 @@ function renderAll() {
   else if (state.tab === "health") renderHealth();
   else if (state.tab === "medications") renderMedications();   // medications.js (#275)
   else if (state.tab === "documents") renderDocuments();   // documents.js (documents 1, #1399)
+  else if (state.tab === "words") renderWords();           // words.js (#1520 slice 11)
   else renderOverview();
   phoneBar();   // on a phone, Body's and Labs' period beside Show (core.js, #615)
   if (tabIn("labs")) labAgain();   // a lab's panel in the drawer, for the period now shown (lab-panel.js, #296)
@@ -226,7 +227,7 @@ function renderAll() {
 /* the parts of the records each tab shows (store.js, #271): when one changes (a dose logged, an entry or an edit
    saved), the tab shown is drawn again in place, its scroll and focus kept; the others are drawn when they're opened */
 const TAB_SHOWS = {overview: ["events", "labs", "medications"], health: ["events"], medications: ["events", "medications"],
-  timeline: ["events", "medications", "journal"], documents: ["events"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
+  timeline: ["events", "medications", "journal"], documents: ["events"], words: ["labs"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
 storeOn(STORE_PARTS, parts => {
   if (parts.has("medications")) doseOffer();
   if (booted && TAB_SHOWS[state.tab].some(p => parts.has(p))) keepFocus(renderAll);

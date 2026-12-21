@@ -229,6 +229,7 @@ const SgPalette = (() => {
   }
   const TAB_WORDS = {overview: "home dashboard summary tiles", health: "body vitals steps sleep heart weight", timeline: "events history",
     documents: "papers letters scans files reports pdf download text found",
+    words: "glossary dictionary meanings explain terms definitions units panels",
     labs: "tests results charts blood work", costs: "money bills claims payments insurance", medications: "meds medicine prescriptions pills doses taking reminders"};
   /* the views with an address of their own (#452, app.js HASH_TABS), each listed as well, once something's typed: [tab,
      view, its # after the tab's, title, words]; a tab itself opens its first view, as its address does */

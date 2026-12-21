@@ -1221,9 +1221,11 @@ class WordsPage(unittest.TestCase):
         self.assertEqual(settings.TAB_NAMES["words"], "Words in your records")
         self.assertEqual(settings.NEW_TABS["words"], "documents")
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "www", "js", "words.js")))
-        app_src = open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8") as f:
+            app_src = f.read()
         self.assertIn('"words": ["words"]', app_src)
-        sw_src = open(os.path.join(ROOT, "www", "sw.js"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, "www", "sw.js"), encoding="utf-8") as f:
+            sw_src = f.read()
         self.assertIn('"js/words.js"', sw_src)
 
     def test_words_sections_order_profile_labs_and_no_personal_data(self):
@@ -1294,7 +1296,7 @@ class WordsPage(unittest.TestCase):
             "const multi = wordsFilter(secs, 'red blood'); "
             "const none = wordsFilter(secs, 'zzznonexistent'); "
             "const empty = wordsFilter(secs, '   '); "
-            "return {secs, filtered, multi, none, empty}; }})())",
+            "return {secs, filtered, multi, none, empty}; })())",
             ["explain.js", "words.js"],
             stub,
         )

@@ -424,7 +424,7 @@ function tilesEditor(value, changed, ro, setting) {
 }
 
 /* #40 the main tabs: shown or hidden, in order; one at least stays shown */
-const TAB_LABEL = {overview: "Overview", health: "Body and activity", medications: "Medications", timeline: "Timeline", documents: "Documents", labs: "Labs", costs: "Costs"};   // #172, #275, documents 1
+const TAB_LABEL = {overview: "Overview", health: "Body and activity", medications: "Medications", timeline: "Timeline", documents: "Documents", words: "Words in your records", labs: "Labs", costs: "Costs"};   // #172, #275, documents 1, #1520
 function tabsEditor(value, changed, ro) {
   const hidden = new Set(value.hidden), msg = el("span", {class: "msg", role: "status"});
   let ol = null;

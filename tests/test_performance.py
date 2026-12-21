@@ -693,7 +693,7 @@ DRAW_JS = """async t => { const [tab, view] = t.split("-");
   if (tab === "documents") while (!document.querySelector("#docList .doc-row, #view-documents .empty-state")) await new Promise(r => setTimeout(r, 5));
   await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
   return [performance.now() - s, document.getElementById("view-" + tab).getElementsByTagName("*").length]; }"""
-TABS = ("overview", "health", "medications", "timeline", "documents", "labs", "labs-heatmap", "labs-latest", "costs")   # Medications since #275, Labs' Latest #993, Documents (documents 1)
+TABS = ("overview", "health", "medications", "timeline", "documents", "words", "labs", "labs-heatmap", "labs-latest", "costs")   # Medications since #275, Labs' Latest #993, Documents (documents 1), Words (#1520)
 # every card of Body and activity's with Chart | Table, shown as a table (#460): each its latest 200 rows, Show more for
 # the rest; {all: every card's choice is Table, more: the Show more buttons}
 H_TABLES = ["#h-body", "#h-heart", "#h-bp", "#h-glucose", "#h-temp", "#h-oxygen", "#h-resp", "#h-sleep", "#h-activity", "#h-zones", "#h-vo2", "#h-growth"]
