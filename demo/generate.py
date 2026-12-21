@@ -982,8 +982,8 @@ def png(path, w, h, bands):
 # so no earlier event id, claim or payment moves.
 add(at(END - timedelta(days=10), 17), "rx", "Allopurinol 300 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
     {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
-add(at(END - timedelta(days=10), 17), "rx", "Acyclovir 400 mg tablet", "Pharmacy fill · Corner Pharmacy",
-    {"type": "med", "pharmacy": "Corner Pharmacy", "quantity": "30 TAB"})
+add(at(END - timedelta(days=10), 17), "rx", "Acyclovir 400 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
+    {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30, "quantity": "30 TAB"})
 add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
     {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
 
