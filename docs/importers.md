@@ -26,7 +26,7 @@ def parse(files) -> dict:      # {"data": {...}, "warnings": ["...", ...]}
 keys, in the fixture folder, in `get(name)`. The file name is free (`csv_labs.py` can have `NAME = "csv"`). Two
 modules with the same `NAME` are both left out, and the error is logged.
 
-`CHOOSES = "actual"` (optional): the importer's rows are chosen from (#1164). `parse(files, choose=None, hints=())`
+`CHOOSES = "firefly"` (optional): the importer's rows are chosen from (#1164). `parse(files, choose=None, hints=())`
 returns, beside `data`, `"choices"` (what the review offers: `server/importers/_payments.py`); with no choice it
 returns no payments, and with one only the chosen rows, plus `"choice"` (what was applied, read and kept). The value
 is the format's key in the profile's remembered choices. `ACCOUNT_LOOKUPS = True` (optional, with `CHOOSES`): `parse`
@@ -372,6 +372,42 @@ A `DocumentReference`'s file keeps the first LOINC coding (`http://loinc.org`) o
 `11502-2` makes it a Lab report on the Documents page, `57133-1` a Referral, `57833-6` a Prescription and `59284-0` a
 Form or consent, unless it's a key document, a bill's file or a lab PDF's; any other type is kept but gives no Kind.
 A document imported before keeps the Kind its record's kind gives until its source is imported again.
+
+### Payments files (`outOfPocket`, #1163, #1164)
+
+Sanguity doesn't connect to banks, cards or HSA accounts: payments come from files a person downloads and uploads.
+Four readers share [`server/importers/_payments.py`](../server/importers/_payments.py):
+
+- `payments_csv.py` (`CHOOSES = "csv"`, `ALL_FIRST = True`, `REMEMBERS = ("categories", "words")`): any spreadsheet
+  (CSV), Actual Budget's two transactions exports among them. Read whole first so a hand-made file of care is ready as
+  it is; the review offers to choose instead.
+- `payments_firefly.py` (`CHOOSES = "firefly"`): Firefly III transactions CSV exports.
+- `payments_ofx.py` (`CHOOSES = "ofx"`, `ACCOUNT_LOOKUPS = True`) over `_ofx.py`: OFX and QFX downloads (SGML by its
+  own tokenizer and XML through a target that builds no tree, both refusing declarations). Note: a stray `.ofx` in a
+  mixed upload makes the whole upload read as OFX, with the other files listed under "Not read".
+- `payments_qif.py` (`CHOOSES = "qif"`, `REMEMBERS = ("categories", "words")`): Quicken Interchange Format files.
+
+`_payments.py` holds the choice and its check (`check`, refusing anything not offered with `REFUSED`, never echoing),
+`clean`, `masked` / `masked_account` (#1956: runs of 9+ digits in payees/memos and 5+ in accounts keep only their last
+four), `Keys`, `group_of`, and `KINDS` (the labels, lists, flags and words legend shown on **Profile → Dashboard →
+Costs** via `settings.CHOICES["costs.paymentChoices"]`).
+
+A `CHOOSES` importer is read twice: first for names and counts (`choices`, with no payments unless `ALL_FIRST`), then
+with a choice (`choice`), and only chosen rows ever leave `parse`. Each importer remembers only what its `REMEMBERS`
+allows (all keys when omitted); OFX stores accounts by per-profile HMAC lookups beside their display labels
+(`"<lookup> <label>"`). Once saved or discarded, the uploaded file is deleted (`jobs._drop_read`); while waiting in
+review it is kept encrypted, left out of **Export everything** (`jobs.held_back`), and discarded after 7 days
+(`jobs.sweep_waiting`). File names kept in import history go through `_payments.masked`.
+
+Source labels match in `oop.FILE_SOURCES`, `SRC_LABELS`, `www/js/costs.js` (`OOP_SRC`), and `taxreport.SRC` (none
+saying "bank", "account" or "export", #1163).
+
+To add a new payments format:
+
+1. Set `CHOOSES` on the importer and add its entry to `_payments.KINDS` (and `_payments.FORMATS`).
+2. Add its source label to `oop.FILE_SOURCES`, `SRC_LABELS`, `costs.js` `OOP_SRC`, and `taxreport.SRC`.
+3. Add its `NAME` to `diagnostic.IMPORT_FORMATS` and its `CHOOSES` key to `diagnostic.PAYMENT_KINDS`.
+4. Add fictional fixtures under `tests/fixtures/importers/<NAME>/`.
 
 ### PDF lab reports: layouts
 

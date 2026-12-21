@@ -634,7 +634,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
 | 8.3.7 | Sensitive data encrypted | Met | As V6. |
-| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:677`, `server/offsite_jobs.py:913-973`). |
+| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:677`, `server/offsite_jobs.py:913-973`). |
 
 ## V9 Communications
 
@@ -942,6 +942,29 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_costplan.py` `test_3_refused`, `test_6_a_file_and_a_later_claim`,
   `test_6b_a_save_from_an_older_page_is_refused`, `test_9c_an_amount_past_the_largest_number`,
   `test_9e_an_export_holds_the_bills_and_plan_years_a_profile_keeps`.
+
+### Payments files from finance apps and banks (#1164)
+- **Input:** an upload (today's routes), `POST …/jobs/{jid}/reread {"choose"}` checked against what the review offered
+  (`_payments.check`, refused with `REFUSED`, never echoing), and `PUT`/`DELETE …/settings/costs.paymentChoices`
+  (`settings.payment_choices`: known kinds, lists of names, words at most 60 of 40 characters).
+- **Who:** owners and editors upload, review, reread, confirm, and see and change the choices on **Profile → Dashboard
+  → Costs**. Viewers see the payments kept, never a review, the choices or the row (`readers="editor"`,
+  `routes_settings.py`), nor the diagnostic fields.
+- **Limits:** `_payments.MAX_ROWS` (50,000) for Firefly III, OFX and QIF; the spreadsheet's 50 MB; `MAX_OFFERED` 500
+  names a list; the OFX readers' limits (V5.5); every new regular expression timed by `tests/test_importer_redos.py`.
+- **At rest:** only chosen rows are kept; a payee's or memo's run of 9 or more digits, and an account name's of 5 or
+  more, is "…" and its last four (#1956); OFX accounts by an HMAC lookup keyed per profile, never their numbers; the
+  review's summary and the choices are sealed; the file is deleted at save, at discard, or after 7 days waiting, and
+  left out of **Export everything** while it waits (a backup made meanwhile holds it sealed); the history's file names
+  are masked as the rows are.
+- **Logged:** the reread's activity entry is counts only (`{"action": "choose", "importer", "kept", "read"}`); the
+  setting's change is logged by its key.
+- **Review:** met (5.5, 6.1.3, 7.1.2, 8.3.8). No finding.
+- **Tests:** `tests/test_jobs.py` `test_1164_saved_keeps_only_the_chosen_and_drops_the_file`,
+  `test_1164_csv_saved_by_words_keeps_only_those_and_drops_the_file`,
+  `test_1164_a_long_number_in_a_payments_files_name_keeps_its_last_four`; `tests/test_importer_payments.py`
+  `Shared.test_long_numbers_masked`; `tests/test_settings.py` `test_payment_choices_never_in_a_viewers_answers`;
+  `tests/test_diagnostic.py` `test_payment_choices_say_only_whether_one_is_remembered`.
 
 ### Follow-ups from a visit (#1138)
 - **Input:** its words (at most 300 characters), a date or "in N days, weeks or months" (N from 1 to 600) from the
@@ -2117,7 +2140,7 @@ plain on purpose (`AtRest`).
   can't be read is its role and `readable: no`.
 - **Limits:** every install and restart setting is in `SETTINGS_IN` or `SETTINGS_OUT` with why, so a new one can't
   join unseen; event kinds, import formats and threads are fixed lists, an unknown one "other"; cycle records,
-  condition presets, key labs, targets and ranges are never counted.
+  condition presets, key labs, targets and ranges are never counted; whether a payments file's choice is remembered, per kind, is reported for profiles one owns or edits (never its names or words).
 - **What's sent:** nothing. The page shows the whole report as one string, and Download and Copy use that string.
   **Open an issue on GitHub** is a link the person follows, carrying the version and the browser's family and system.
 - **At rest:** nothing. Recent errors are `diagnostic.ERRORS`, the last 20 in memory, gone at restart: each its hour,
