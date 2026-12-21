@@ -142,7 +142,8 @@ function calFound(pid) {
     // (#1339) a marked feed says whether a sharing port is on: with none, the new address is the app's own, so its mark goes
     // (it would start answering there once a port is turned on); refused if the port went off since the page loaded
     const mark = CAL_NOW?.pid === p && CAL_NOW.feed?.internet ? {internet: !!NET_AT} : undefined;
-    if (!await ask({title: "Get a new address?", message: "The old one stops working at once: you'll need to subscribe again with the new one.",
+    if (!await ask({title: "Get a new address?", message: "The old one stops working at once: you'll need to subscribe again with the new one."
+                      + (mark && !NET_AT ? " It also comes off the sharing port, as none is on now." : ""),
                     action: "Get new address", danger: true})) return;
     const said = "New address made; the old one no longer works.";
     try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST", mark), said, said); }
@@ -181,7 +182,8 @@ function calFound(pid) {
   $("#calNetNow").onchange = async () => {
     const box = $("#calNetNow"), want = box.checked, p = pid, name = nameOf(p);
     const yes = await ask(want
-      ? {title: "Let calendar apps fetch your feed from the internet?", action: "Get internet address",
+      ? {title: netLocal() ? "Put your feed on the sharing port?" : "Let calendar apps fetch your feed from the internet?",
+         action: netLocal() ? "Get new address" : "Get internet address",
          message: `Your feed gets a new address, at ${NET_AT}. The one it has now stops working at once: subscribe again with the new one.`}
       : {title: "Take your feed off the sharing port?", action: "Get new address",
          message: "Your feed gets a new address, which works only where Sanguity itself can be reached. The one it has now stops working at once: subscribe again with the new one."});

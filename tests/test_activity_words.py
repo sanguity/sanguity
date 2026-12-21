@@ -266,12 +266,12 @@ class Words(unittest.TestCase):
             cal(change="change", details="minimal", labs=True, meds=True, internet=True),
             cal(change="change", details="full", labs=False, meds=True, internet=False),
             cal(change="change", details="full", labs=True, meds=True), cal(change="revoke")]), [
-            "opened the share link “Clinic” from the internet", "showed all of visits on the share link “Clinic” from the internet",
-            "opened the share link “Clinic”", "made the share link “Clinic” for the internet", "made the share link “Clinic”",
-            "made a calendar feed (minimal details) for the internet", "made a calendar feed (full details)",
-            "gave their calendar feed a new address, for the internet",
+            "opened the share link “Clinic” through the sharing port", "showed all of visits on the share link “Clinic” through the sharing port",
+            "opened the share link “Clinic”", "made the share link “Clinic” on the sharing port", "made the share link “Clinic”",
+            "made a calendar feed (minimal details) on the sharing port", "made a calendar feed (full details)",
+            "gave their calendar feed a new address, on the sharing port",
             "gave their calendar feed a new address, not on the sharing port", "gave their calendar feed a new address",
-            "changed their calendar feed to minimal details, with expected labs, for the internet",
+            "changed their calendar feed to minimal details, with expected labs, on the sharing port",
             "changed their calendar feed to full details, without expected labs, not on the sharing port",
             "changed their calendar feed to full details, with expected labs", "turned off their calendar feed"])
 

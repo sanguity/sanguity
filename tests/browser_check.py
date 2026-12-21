@@ -1127,7 +1127,7 @@ def sharing_port_links_check(browser, base, cookies, check):
       the list says On the sharing port; through the port it opens with its sections, a journal photo and Costs' Show all, and sets no cookie.
     - Made without it: the link is at the app's address and says Not on the sharing port; on the sharing port it's the share
       page's “This link doesn't work”, and it opens on the app's port.
-    - The view through the port is in the activity, “from the internet”. axe on the open form, light and dark.
+    - The view through the port is in the activity, “through the sharing port”. axe on the open form, light and dark.
     Returns script errors."""
     from server import share_links
     sbase = sharing_port_up()
@@ -1244,9 +1244,9 @@ def sharing_port_links_check(browser, base, cookies, check):
           "stopped" not in got and got["through"][0] == sbase and {"share-journal", "share-costs"} <= set(got["through"][1])
           and got["through"][2] == "" and got["all"][1] > got["all"][0] and got["home_there"] == 0 and got["home_here"] == app
           and not herrs, [got, herrs])
-    check("…its view through the port is in the activity, “from the internet”, and its making “for the internet”",
-          "stopped" not in got and "opened the share link “Sharing port (browser check)” from the internet" in got["act"]
-          and "made the share link “Sharing port (browser check)” for the internet" in got["act"]
+    check("…its view through the port is in the activity, “through the sharing port”, and its making “on the sharing port”",
+          "stopped" not in got and "opened the share link “Sharing port (browser check)” through the sharing port" in got["act"]
+          and "made the share link “Sharing port (browser check)” on the sharing port" in got["act"]
           and "made the share link “Home only (browser check)”" in got["act"], got.get("act"))
     return errs
 
