@@ -23,7 +23,7 @@ let TEST_PAGES = null;   // {pages: [{url, title, site}], codes: {code: n}, name
 let EXPLAIN = null;      // {labs: [{measures, why, credit, reviewed}], codes, names, panels, panelNames, units, terms, places}, or null
 let EXPLAIN_P = null;
 /* the popover's fixed words, written as JSON: tests/test_explanations.py reads them and lints them as it lints the file */
-const EXPLAIN_SAYS = {"measures": "What it measures", "why": "Why it's done", "general": "This is about the test in general, not about any result in these records.", "panelGeneral": "This is about this group of tests in general, not about any result in these records.", "reviewed": "Reviewed by a clinician.", "notReviewed": "Not reviewed by a clinician yet.", "more": "Read more on", "about": "About this test", "worded": "What is this test?", "unit": "Unit:", "shown": "Shown in", "reported": "reported in"};
+const EXPLAIN_SAYS = {"measures": "What it measures", "why": "Why it's done", "general": "This is about the test in general, not about any result in these records.", "panelGeneral": "This is about this group of tests in general, not about any result in these records.", "reviewed": "Reviewed by a clinician.", "notReviewed": "Not reviewed by a clinician yet.", "more": "Read more on", "about": "About this test", "worded": "What is this test?", "unit": "Unit:", "shown": "Shown in", "reported": "reported in", "resultsTitle": "About these results", "resultsFoot": "Ranges are each lab's own. Sanguity shows the report's marks; it doesn't judge results."};
 /* both read once, side by side; each that fails leaves its own null and isn't asked for again this session (a page
    opened offline keeps the links, which say they need the server, #378). Never rejects */
 function explainLoad() {
@@ -295,4 +295,59 @@ function explainPlace() {
   const left = Math.max(8, Math.min(r.left, vw - 8 - w));
   const top = h <= below || below >= above ? r.bottom + 6 : r.top - 6 - h;
   placeAt(p, {"--ex-top": top, "--ex-left": left});
+}
+/* (#1520 slice 9) the terms listed for a place on the page (EXPLAIN.places[place] -> EXPLAIN.terms[id]), own keys only */
+function explainTerms(place) {
+  const ps = EXPLAIN && EXPLAIN.places, ts = EXPLAIN && EXPLAIN.terms;
+  if (!ps || !ts || typeof place !== "string" || !Object.hasOwn(ps, place)) return [];
+  const ids = ps[place];
+  return Array.isArray(ids) ? ids.filter(id => typeof id === "string" && Object.hasOwn(ts, id)).map(id => ts[id]) : [];
+}
+/* (#1520 slice 9) a place's results terms as nodes: heading (title), a <dl> of each term and text, and the fixed foot line */
+function explainTermsBody(place, {title = true} = {}) {
+  const terms = explainTerms(place); if (!terms.length) return [];
+  return present(title ? el("p", {class: "ex-title", text: EXPLAIN_SAYS.resultsTitle}) : null,
+    el("dl", {class: "ex-terms"}, ...terms.flatMap(t => [el("dt", {text: t.term}), el("dd", {text: t.text})])),
+    el("p", {class: "ex-foot", text: EXPLAIN_SAYS.resultsFoot}));
+}
+/* (#1520 slice 9) an ⓘ button opening a place's terms in #explainPop (or aboutSheet on phones); null when EXPLAIN is null or the place has no terms */
+function explainTermsButton(place, label = EXPLAIN_SAYS.resultsTitle) {
+  if (!explainTerms(place).length) return null;
+  const b = el("button", {type: "button", class: "btn quiet small ex-info", "aria-controls": "explainPop", "aria-expanded": false,
+    "aria-label": label, "data-tip": label,
+    onclick: ev => { ev.preventDefault(); ev.stopPropagation(); explainTermsOpen(place, b, label); }},
+    icon("info"));
+  b.popoverTargetElement = explainPop();
+  return b;
+}
+/* (#1520 slice 9) open a place's terms popover (or phone sheet), sharing #explainPop with lab explanations */
+function explainTermsOpen(place, from, label = EXPLAIN_SAYS.resultsTitle) {
+  const p = explainPop(), open = p.matches(":popover-open");
+  if (ABOUT_PHONE.matches) {
+    const body = explainTermsBody(place, {title: false}); if (!body.length) return;
+    if (open) p.hidePopover();
+    if (explainOpen.from) explainExpanded(explainOpen.from, false);
+    explainOpen.from = null;
+    explainOpen.at = null;
+    p.setAttribute("aria-label", label);
+    p.replaceChildren(...body);
+    aboutSheet(from, p);
+    return;
+  }
+  if (open && explainOpen.from === from) { p.hidePopover(); return; }
+  const body = explainTermsBody(place); if (!body.length) return;
+  const host = from.closest("dialog") || document.body;
+  if (p.parentElement !== host) {
+    if (open) { explainOpen.moving = true; try { p.hidePopover(); } finally { explainOpen.moving = false; } }
+    host.append(p);
+  }
+  const was = explainOpen.from;
+  if (was && was !== from) explainExpanded(was, false);
+  explainOpen.from = from;
+  explainOpen.at = {name: place, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
+  p.setAttribute("aria-label", label);
+  p.replaceChildren(...body);
+  explainExpanded(from, true);
+  if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
+  explainPlace();
 }

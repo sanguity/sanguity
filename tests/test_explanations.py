@@ -514,8 +514,48 @@ class File(unittest.TestCase):
                 name, sp = lab_keys.spellings(lab)
                 self.assertTrue(all(explanations.index()["names"][s] == n for s in sp), lab)
 
-    def test_the_shipped_text_passes_the_lint_with_no_allow(self):   # slice 1's entries need no signed exception
-        self.assertTrue(all("allow" not in e for e in explanations.load()["labs"]))
+    def test_the_shipped_text_passes_the_lint_with_no_allow(self):   # labs, panels and units need no signed exception
+        doc = explanations.load()
+        self.assertTrue(all("allow" not in e for e in doc["labs"]))
+        self.assertTrue(all("allow" not in e for e in doc["panels"]))
+        self.assertTrue(all("allow" not in e for e in doc["units"]))
+        # results terms flag-high / flag-low sign only "above the range" / "below the range"
+        term_allows = {e["id"]: e["allow"] for e in doc["terms"] if "allow" in e}
+        self.assertEqual(term_allows, {"flag-high": {"text": ["above the range"]},
+                                       "flag-low": {"text": ["below the range"]}})
+
+    def test_results_terms_agree_with_page_constants(self):   # (#1520 slice 9)
+        ranges_src = open(os.path.join(ROOT, "www", "js", "ranges.js"), encoding="utf-8").read()
+        drawer_src = open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8").read()
+        latest_src = open(os.path.join(ROOT, "www", "js", "latest.js"), encoding="utf-8").read()
+        flags = {k: f"{m} {w}" for k, m, w in re.findall(r'\b([HLA]):\s*\{mark:\s*"([^"]+)",\s*word:\s*"([^"]+)"', ranges_src)}
+        self.assertEqual(set(flags), {"H", "L", "A"})
+        r_from = re.search(r'const RANGE_FROM_SETTINGS = "([^"]+)";', ranges_src).group(1)
+        r_note = re.search(r'const RANGE_NOTE_SETTINGS = "([^"]+)";', ranges_src).group(1)
+        by_id = {e["id"]: e for e in explanations.load()["terms"] if e["group"] == "results"}
+        self.assertEqual(set(by_id), {"flag-high", "flag-low", "flag-flagged", "in-range", "range-from-settings",
+                                      "settings-range", "reported", "reported-ref", "other-copy", "results-in-words"})
+        self.assertEqual(by_id["flag-high"]["term"], flags["H"])
+        self.assertEqual(by_id["flag-low"]["term"], flags["L"])
+        self.assertEqual(by_id["flag-flagged"]["term"], flags["A"])
+        self.assertIn("In range", ranges_src)
+        self.assertEqual(by_id["range-from-settings"]["term"], r_from)
+        self.assertIn(r_from, r_note)
+        for key in ("Profile", "Labs and ranges", "coloured", "no range"):
+            self.assertIn(key, r_note)
+            self.assertIn(key, by_id["range-from-settings"]["text"])
+        self.assertIn("(settings range)", drawer_src)
+        self.assertEqual(by_id["settings-range"]["term"], "settings range")
+        self.assertIn("(from the other copy's report)", drawer_src)
+        self.assertEqual(by_id["other-copy"]["term"], "from the other copy's report")
+        self.assertIn('"Reported ref "', drawer_src)
+        self.assertEqual(by_id["reported-ref"]["term"], "Reported ref")
+        self.assertIn('"Results given in words"', latest_src)
+        self.assertEqual(by_id["results-in-words"]["term"], "Results given in words")
+        allowed_places = {"lab-results", "labs-legend", "latest", "overview-keylabs"}
+        for e in by_id.values():
+            self.assertEqual(e["source"], "sanguity", e["id"])
+            self.assertTrue(set(e["where"]) <= allowed_places, e["id"])
 
     def test_each_lab_is_written_from_a_public_domain_source(self):   # (#1520, owner 2026-12-12) MedlinePlus, NCI or CDC
         site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
@@ -771,6 +811,8 @@ class PageWords(unittest.TestCase):
         says = json.loads(re.search(r"const EXPLAIN_SAYS = (\{.*?\});", src, re.S).group(1))
         self.assertEqual(says["general"], "This is about the test in general, not about any result in these records.")
         self.assertEqual(says["notReviewed"], "Not reviewed by a clinician yet.")
+        self.assertEqual(says["resultsTitle"], "About these results")
+        self.assertEqual(says["resultsFoot"], "Ranges are each lab's own. Sanguity shows the report's marks; it doesn't judge results.")
         for k, v in says.items():
             self.assertEqual(explanations.lint(v), [], k)
 
@@ -999,6 +1041,37 @@ class PagePanels(unittest.TestCase):
             self.assertIsNone(by_name[name], name)
         none = page_js("(EXPLAIN = null, explainPanel('Blood count'))", ["explain.js"], self._panel_name_js())
         self.assertIsNone(none)
+
+
+class PageTerms(unittest.TestCase):
+    """(#1520 slice 9) explainTerms(place) in www/js/explain.js: own keys only, empty when EXPLAIN is null or the place
+    is unknown, and matching explanations.index()['places']."""
+
+    def test_explain_terms_lookup_and_safety(self):
+        from pagejs import page_js
+        ix = explanations.index()
+        places = ("lab-results", "labs-legend", "latest", "overview-keylabs")
+        got = page_js(
+            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
+            f"Object.fromEntries({json.dumps(list(places) + ['missing', 'constructor', '__proto__', 'toString', 'hasOwnProperty'])}"
+            ".map(p => [p, explainTerms(p).map(t => t.term)])))",
+            ["explain.js"],
+        )
+        for p in places:
+            self.assertEqual(got[p], [ix["terms"][tid]["term"] for tid in ix["places"][p]], p)
+        for p in ("missing", "constructor", "__proto__", "toString", "hasOwnProperty"):
+            self.assertEqual(got[p], [], p)
+        null_got = page_js(
+            f"(EXPLAIN = null, {json.dumps(list(places))}.map(p => explainTerms(p)))",
+            ["explain.js"],
+        )
+        self.assertEqual(null_got, [[], [], [], []])
+        bad_id = {"terms": {"flag-high": ix["terms"]["flag-high"]}, "places": {"latest": ["constructor", "flag-high", "nope"]}}
+        filtered = page_js(
+            f"(EXPLAIN = {json.dumps(bad_id, ensure_ascii=False)}, explainTerms('latest').map(t => t.term))",
+            ["explain.js"],
+        )
+        self.assertEqual(filtered, ["▲ High"])
 
 
 if __name__ == "__main__":
