@@ -584,6 +584,13 @@ class File(unittest.TestCase):
         self.assertIn("to check the body's iron.", p["text"])
         self.assertNotIn("proteins and markers in blood linked to inflammation", p["text"])
 
+    def test_viral_load_and_coagulation_sources(self):   # (#1520 slice 8 review)
+        panels = {e["id"]: e for e in explanations.load()["panels"]}
+        self.assertIn("https://medlineplus.gov/lab-tests/hiv-viral-load/", panels["viral-load"]["checked"])
+        self.assertNotIn("https://medlineplus.gov/lab-tests/pcr-tests/", panels["viral-load"]["checked"])
+        self.assertIn("https://medlineplus.gov/lab-tests/d-dimer-test/", panels["coagulation"]["checked"])
+        self.assertNotIn("https://medlineplus.gov/lab-tests/partial-thromboplastin-time-ptt-test/", panels["coagulation"]["checked"])
+
 
 class Coverage(unittest.TestCase):
     """What has an entry: equalities, not subsets, so a slice that writes an entry must take it off its list."""
