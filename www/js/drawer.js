@@ -373,6 +373,8 @@ function drawerHead(k, title, line, tone, days = []) {
   drawerSaid = new Set([title, ...title.split(" · "), ...line.split(" · ").flatMap(x => x.split(" – ")), ...days.filter(isFinite).map(fmtD)].filter(Boolean).map(saidKey));
   drawerKeys = [];
   drawerMenu([]); delete drawer.dataset.med; delete drawer.dataset.lab; drawerStill = null;   // a medication's history marks it again (meds.js medShown, #417), a lab's panel (lab-panel.js labShown, #296)
+  const dtl = $("#dtitle").parentElement;
+  dtl.classList.remove("has-info"); dtl.querySelector(".panel-info")?.remove();
   const body = $("#dbody"); body.replaceChildren(); body.scrollTop = 0; body.classList.remove("fill");
   return body;
 }
@@ -805,7 +807,11 @@ function openEvent(e) {
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
   let pdf = null, read = null, del = null, cat = null, links = null, sameDayOut = null;
-  if (d.type === "result") main.push(...resultBody(d, e.id, true));
+  if (d.type === "result") {
+    const info = explainPanelButton(panelName(d.order || title));
+    if (info) { const dtl = $("#dtitle").parentElement; $("#dtitle").after(info); dtl.classList.add("has-info"); }
+    main.push(...resultBody(d, e.id, true));
+  }
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
     // what's outside its range said first, in a sentence, not a fact of its count (#1295)
@@ -818,8 +824,9 @@ function openEvent(e) {
     for (const id of d.ids) {
       const r = DATA.details[id], ev2 = byId.get(id); if (!r) continue;
       const fl = rowsFlags(r, ev2), abn = fl.length, said = flaggedWords(fl);
-      const det = el("details", {class: "res", open: d.ids.length <= 3 || null}, el("summary", {}, el("h4", {text: panelName(r.order || ev2.title)}), el("span", {class: "spacer"}), el("span", {class: "res-t", text: fmtDT(ev2.ts).split(", ").pop()}), abn ? el("span", {class: "badge abn", "data-tip": `${abn} ${said}`, text: abn}, el("span", {class: "vh", text: " " + said})) : null, icon("chevron-down")), el("div", {}, ...resultBody({...r, order: null}, id), eventSource(ev2)));
-      main.push(det);
+      const panel = panelName(r.order || ev2.title), info = explainPanelButton(panel);
+      const det = el("details", {class: "res", open: d.ids.length <= 3 || null}, el("summary", {}, el("h4", {text: panel}), el("span", {class: "spacer"}), el("span", {class: "res-t", text: fmtDT(ev2.ts).split(", ").pop()}), abn ? el("span", {class: "badge abn", "data-tip": `${abn} ${said}`, text: abn}, el("span", {class: "vh", text: " " + said})) : null, icon("chevron-down")), el("div", {}, ...resultBody({...r, order: null}, id), eventSource(ev2)));
+      main.push(info ? el("div", {class: "res-w"}, det, info) : det);
     }
   } else if (d.type === "conversation") {
     facts([["Messages", String(d.messages.length)], ["From", uniq(d.messages.map(m => m.from)).replace(/; /g, ", ")]]);

@@ -60,7 +60,7 @@ function renderSeriesList() {
       for (let k = 2; ids.has(all.id); k++) all.id = base + "_" + k;
       ids.add(all.id);
       // in a label of its own, without words (its name its aria-label): on a phone its 44 px target (app.css .grp-all-b)
-      wrap.append(el("div", {class: "grp-h"}, el("label", {class: "grp-all-b"}, all), el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l", for: all.id, text: panel}))));
+      wrap.append(el("div", {class: "grp-h"}, el("label", {class: "grp-all-b"}, all), el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l", for: all.id, text: panel})), explainPanelButton(panel)));
     }
     for (const s of labs) {
       const L = latest(s), tq = explainButton(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163

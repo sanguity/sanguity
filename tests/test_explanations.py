@@ -92,8 +92,7 @@ NO_EXPLANATION |= {k: _NO_PAGE for k in ("1884-6", "6687-8", "48495-6")}
 # (slice 6) the same for oxalate, sodium and the volume in a full day's urine, and phosphatidylethanol: 16 to 20 keys
 NO_EXPLANATION |= {k: _NO_PAGE for k in ("2701-1", "2956-1", "3167-4", "74661-0")}
 KNOWN_MISSING_DEMO = set()
-KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
-                        "Viral load", "Hepatitis", "Urine"}      # slice 8
+KNOWN_MISSING_PANELS = set()      # slice 8
 # (#1520 slice 6) common other codes of a lab this slice explains, each the same test and specimen as its entry says,
 # checked on the NLM's LOINC table: a series coded so finds the entry by that code alone (#1951)
 OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8", "14930-2": "3053-6",
@@ -547,6 +546,21 @@ class File(unittest.TestCase):
                 self.assertFalse("/ency/" in p.path or p.hostname.endswith("ncbi.nlm.nih.gov")
                                  or p.hostname.startswith(("evsexplore.", "ncit.")), p.geturl())
 
+    def test_each_panel_is_written_from_a_public_domain_source(self):   # (#1520 slice 8) MedlinePlus, with verified URLs
+        site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
+        panels = explanations.load()["panels"]
+        self.assertEqual(len(panels), 10)
+        for e in panels:
+            self.assertIn(e["source"], site, e["id"])
+            parts = [urllib.parse.urlsplit(u) for u in e["checked"]]
+            self.assertTrue(any(p.hostname == site[e["source"]] or p.hostname.endswith("." + site[e["source"]]) for p in parts),
+                            (e["id"], "a checked page on its source's own site"))
+            for p in parts:
+                self.assertFalse("/ency/" in p.path or p.hostname.endswith("ncbi.nlm.nih.gov")
+                                 or p.hostname.startswith(("evsexplore.", "ncit.")), p.geturl())
+            if "page" in e:
+                self.assertNotIn("/ency/", urllib.parse.urlsplit(e["page"]).path, e["page"])
+
 
 class Coverage(unittest.TestCase):
     """What has an entry: equalities, not subsets, so a slice that writes an entry must take it off its list."""
@@ -884,6 +898,57 @@ class PageUnits(unittest.TestCase):
                              ([{"name": "G", "unit": "constructor"}], "G")):                                 # an object's own key
             with self.subTest(name=name):
                 self.assertIsNone(line(series, name))
+
+
+class PagePanels(unittest.TestCase):
+    """(#1520 slice 8) Panel matching on the page (www/js/explain.js explainPanel, run in node with panelName from
+    util-app.js): JS panelName() matches Python common.panel_name() across every panel name, aka, fixture and demo
+    spelling; covered panels resolve and Other, Vitals and unknown names return null."""
+
+    FIXTURE_PANELS = (
+        "CBC", "CBC w/ diff", "CBC WITH DIFFERENTIAL", "CBC with Differential", "CBC (INCLUDES DIFF/PLT)",
+        "CBC With Differential/Platelet", "Manual Differential", "RED CELL INDICES",
+        "BMP", "Basic metabolic panel", "BASIC METABOLIC PANEL", "Chem",
+        "Comprehensive Metabolic Panel", "COMPREHENSIVE METABOLIC PANEL", "Comp. Metabolic Panel (14)",
+        "Hepatic Function Panel", "HEPATIC PANEL", "LIPID PANEL", "Lipid Panel", "INFLAMMATION", "URINALYSIS",
+    )
+
+    @staticmethod
+    def _panel_name_js():
+        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
+        return re.search(r"const LAB_WORDS = .*?const panelName = .*?\n.*?;", src, re.S).group(0)
+
+    def test_panel_name_parity_with_python(self):
+        from pagejs import page_js
+        raw = sorted({x for e in explanations.load()["panels"] for x in e["names"] + e.get("aka", [])}
+                     | set(self.FIXTURE_PANELS) | {"Other", "Vitals", "Results given in words", "IRON AND TIBC"})
+        got = page_js(f"{json.dumps(raw, ensure_ascii=False)}.map(panelName)", [], self._panel_name_js())
+        self.assertEqual({r: (g, common.panel_name(r)) for r, g in zip(raw, got) if g != common.panel_name(r)}, {})
+
+    def test_fixture_and_demo_report_panels_resolve(self):
+        ix = explanations.index()["panelNames"]
+        for name in self.FIXTURE_PANELS:
+            with self.subTest(panel=name):
+                self.assertIn(common.panel_name(name).lower(), ix)
+        for name in ("Other", "Vitals", "Results given in words", "Outside labs", "Lab panel"):
+            with self.subTest(unmapped=name):
+                self.assertNotIn(common.panel_name(name).lower(), ix)
+
+    def test_explain_panel_lookup(self):
+        from pagejs import page_js
+        ix = explanations.index()
+        names = ["Blood count", "CBC WITH DIFFERENTIAL", "CBC W/ AUTO DIFF", "Comp. Metabolic Panel (14)",
+                 "Hepatic Function Panel", "LIPID PANEL", "URINALYSIS", "Other", "Vitals", "Results given in words",
+                 "constructor", "__proto__", ""]
+        got = page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, {json.dumps(names)}.map(n => explainPanel(n)?.text ?? null))",
+                      ["explain.js"], self._panel_name_js())
+        by_name = dict(zip(names, got))
+        for mapped in names[:7]:
+            self.assertIsNotNone(by_name[mapped], mapped)
+        for unmapped in names[7:]:
+            self.assertIsNone(by_name[unmapped], unmapped)
+        none = page_js("(EXPLAIN = null, explainPanel('Blood count'))", ["explain.js"], self._panel_name_js())
+        self.assertIsNone(none)
 
 
 if __name__ == "__main__":
