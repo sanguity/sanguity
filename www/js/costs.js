@@ -199,7 +199,7 @@ function costsEmpty() {
   const es = emptyState("No claims or payments yet. Costs shows your insurance claims and what you paid for care.", null);
   if (canEdit()) es.append(el("p", {text: "Ways to add them:"}), el("ul", {class: "costs-ways"},
     el("li", {}, link("#upload", "Upload claims files"), ": UnitedHealthcare or Blue Cross Blue Shield claims.json, an EOB spreadsheet (CSV), or Blue Button (FHIR) claims from your insurer's website."),
-    el("li", {}, link("#upload", "Upload a payments file"), ": a CSV of what you paid (date, payee, amount), downloaded yourself from where you keep track."),
+    el("li", {}, link("#upload", "Upload a payments file"), ": a CSV of what you paid (date, payee, amount), or a file from Firefly III, Actual Budget, or an OFX, QFX or QIF download, made yourself from where you keep track."),
     el("li", {}, link("#claim", "Type in a claim"), " · ", link("#payment", "Type in a payment")),
     el("li", {}, el("button", {class: "btn empty-next needs-server", type: "button", id: "billFirst", text: "Add a bill",
       onclick: () => { billState.first = true; billState.edit = "new"; costState.view = "paid"; renderCosts(); $("#bill-service")?.focus(); }})),   // (bills are in Payments and bills)
