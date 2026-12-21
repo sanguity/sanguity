@@ -158,7 +158,13 @@ function labAxisDraw(svg = $("#charts .ck-axis")) {
    #301): a plus and a square, never a ● like a result or a ▲ or ▼, which on the same chart say above or below range
    (#250). The Legend draws the same. */
 const evHead = (k, cx, cy) => shapeMark(KIND_SHAPE[k], cx, cy, 3.7, {class: "evhead", "data-k": k, fill: CAT_OF[k].color});
-function legendSync() { for (const k of document.querySelectorAll("#view-labs .chart-legend [data-legend]")) k.hidden = !LEGEND_HAS[k.dataset.legend]?.(); }
+function legendTermsWire() {
+  const aids = document.querySelector("#view-labs .chart-aids");
+  if (!aids || aids.querySelector(".ex-info")) return;
+  const b = explainTermsButton("labs-legend");
+  if (b) { b.dataset.place = "labs-legend"; aids.querySelector("#legendBtn")?.closest(".pop")?.after(b); }
+}
+function legendSync() { for (const k of document.querySelectorAll("#view-labs .chart-legend [data-legend]")) k.hidden = !LEGEND_HAS[k.dataset.legend]?.(); legendTermsWire(); }
 {
   const legend = document.querySelector("#view-labs .chart-legend");
   const key = (k, words) => el("span", {class: "jlegend marks-key", "data-legend": k, hidden: true}, shapeKey(KIND_SHAPE[k], {fill: CAT_OF[k].color}), words);
@@ -169,6 +175,8 @@ function legendSync() { for (const k of document.querySelectorAll("#view-labs .c
     el("b", {class: "abn-key", "aria-hidden": "true", text: "◆"}), "Flagged on its report"));
   // the header's Legend and ⓘ (#279, index.html): each opens under its button as a menu does (nav.js), words, not items
   if ($("#legendBtn")) menuWire({btn: $("#legendBtn"), list: $("#legendList"), text: true});   // (the ⓘ: util.js aboutWire, #280)
+  legendTermsWire();
+  if (!EXPLAIN && typeof explainLoad === "function") explainLoad().then(legendTermsWire);
 }
 /* under a lab's table: the source tags its results carry, each as shown, with the tag in the records and ✎ */
 function tagLine(pts) {

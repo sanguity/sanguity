@@ -794,6 +794,17 @@ button.panel-info:focus-visible{outline:2px solid var(--accent);outline-offset:1
 .explain-pop:popover-open{display:flex;flex-direction:column;gap:var(--sp-2)}
 .explain-pop .ex-title,:is(.explain-pop,.ex-about) .ex-k{font-weight:var(--fw-semibold);color:var(--ink)}
 .explain-pop .ex-k{margin-bottom:calc(-1 * var(--sp-1))}
+:is(.explain-pop,.sheet-body) .ex-terms{margin:0;display:grid;gap:var(--sp-2)}
+:is(.explain-pop,.sheet-body) .ex-terms dt{font-weight:var(--fw-semibold);color:var(--ink)}
+:is(.explain-pop,.sheet-body) .ex-terms dd{margin:2px 0 0;color:var(--ink2)}
+.ex-info{margin:0;color:var(--ink2);font-size:var(--fs-4)}
+.lt-says-row{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap;margin:0 0 var(--sp-2)}
+.lt-says-row>.hint{margin:0}
+.ov-out-hd{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap;margin:0 0 var(--sp-1)}
+.ov-out-hd>.ov-out-say{margin:0}
+.res-hd{margin:var(--sp-5) 0 var(--sp-2)}
+.res-hd>.sect{margin:0}
+#drawer .db>.res-hd:first-child{margin-top:0}
 :is(.explain-pop,.ex-about) .ex-more{display:inline-flex;align-items:center;gap:var(--sp-1);color:var(--accent);min-height:24px}
 /* a lab's panel: "About this test" (#1520, lab-panel.js labAbout), closed under its heading, the drawer's quiet details
    look (details.more); open, the same words as the popover */

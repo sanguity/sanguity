@@ -216,8 +216,11 @@ function ovKeyLabs(lastDraw) {
     out.push({s, last, key, since: s.pts[i].ts, streak: s.pts.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
   }
   out.sort((a, b) => (b.key - a.key) || b.s.n - a.s.n);
-  const flags = el("div", {class: "ov-out", id: "ovOut"}, el("p", {class: "ov-out-say", text: out.length
-    ? `${capFirst(flaggedWords(out.map(o => o.last[4]), "its"))} at its latest result (${out.length}):` : "Nothing outside its reference range at its latest result."}));   // (#819)
+  const ovInfo = explainTermsButton("overview-keylabs");
+  if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
+  const outSay = el("p", {class: "ov-out-say", text: out.length
+    ? `${capFirst(flaggedWords(out.map(o => o.last[4]), "its"))} at its latest result (${out.length}):` : "Nothing outside its reference range at its latest result."});
+  const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
     const st = statusOf(o.last), word = FLAG_OF(o.last[4]).word;
     flags.append(el("div", {class: "ov-row", ...pressable(() => goSeries(o.s.name))},

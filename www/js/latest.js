@@ -204,6 +204,12 @@ function renderLatest() {
     : [!n ? `No lab has a result ${ltPeriod()}.` + longer(none)
       : `Each lab's latest result ${ltPeriod()}.` + (none ? ` ${none} more ${none === 1 ? "has" : "have"} none in it.` : "")];   // (with none in the period, said once: #1027)
   $("#ltSays").replaceChildren(...says);
+  const ltRowBox = $("#ltSays").parentElement;
+  if (ltRowBox?.classList.contains("lt-says-row")) {
+    ltRowBox.querySelector(".ex-info")?.remove();
+    const ltInfo = explainTermsButton("latest");
+    if (ltInfo) { ltInfo.dataset.place = "latest"; ltRowBox.append(ltInfo); }
+  }
   // the heading's hint (#1298): how many of the labs Show lists are outside their range at their latest, whatever the
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR;
