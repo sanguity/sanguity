@@ -1081,6 +1081,136 @@ def sharing_port_open_check(browser, base, cookies, check):
     return errs
 
 
+def sharing_port_links_check(browser, base, cookies, check):
+    """(sharing-port 5, #1339) Share links with a sharing port on.
+    - New share link's last choice, Can be opened from the internet, is ticked and says the address.
+    - Made with it: the link is at the sharing address, with no local note; the list says From the internet; through the
+      port it opens with its sections, a journal photo and Costs' Show all, and sets no cookie.
+    - Made without it: the link is at the app's address and says Home network only; on the sharing port it's the share
+      page's “This link doesn't work”, and it opens on the app's port.
+    - The view through the port is in the activity, “from the internet”. axe on the open form, light and dark.
+    Returns script errors."""
+    from server import share_links
+    sbase = sharing_port_up()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies(cookies)
+    pg, errs, got, serious = ctx.new_page(), [], {}, []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    holder = browser.new_context(viewport={"width": 1400, "height": 900})   # no session, under the real CSP
+    hp, herrs = holder.new_page(), []
+    hp.on("pageerror", lambda e: herrs.append(str(e)))
+    hp.on("console", lambda m: m.type == "error" and not m.text.startswith("Failed to load resource") and herrs.append(m.text))
+    kept_throttle, share_links.throttle = share_links.throttle, share_links.ShareThrottle()   # weakened: earlier parts' made-up tokens were counted from this same address (127.0.0.1); here they start from none
+    box = "#links .share-form input[aria-describedby='sl-net-1']"
+    made = {}
+
+    def until(p, expr, tries=150):   # (the CSP refuses wait_for_function's string)
+        for _ in range(tries):
+            if p.evaluate(expr):
+                return
+            p.wait_for_timeout(100)
+        raise TimeoutError(expr)
+
+    def make(name, ticked):
+        pg.locator("#links button", has_text="New share link").click()
+        pg.wait_for_selector(box, timeout=10000)
+        pg.fill("#links .share-form .share-opts input[maxlength='80']", name)
+        if ticked:
+            for v in ("journal", "journal_photos", "costs"):
+                pg.check(f"#links .share-form .share-sections input[value={v}]")
+        else:
+            pg.uncheck(box)
+        was = pg.evaluate("document.querySelector('#links .share-made .share-url')?.value || ''")
+        pg.click("#links .share-form button:has-text('Make the link')")
+        until(pg, f"(i => !!i && i.value !== {json.dumps(was)})(document.querySelector('#links .share-made .share-url'))")
+        return pg.input_value("#links .share-made .share-url")
+
+    try:
+        pg.goto(base + "/sharing.html?profile=1#links")
+        pg.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
+        # a journal entry with a photo (removed below), so "Photos in the journal" is offered
+        made["entry"] = pg.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 160; c.height = 120;
+          const x = c.getContext('2d'); x.fillStyle = '#e9c2ad'; x.fillRect(0, 0, 160, 120);
+          const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .8));
+          const h = {'X-Sanguity': '1'};
+          const ph = await (await fetch('api/profiles/1/journal/photos', {method: 'PUT', headers: {...h, 'Content-Type': 'image/jpeg'}, body: blob})).json();
+          const r = await fetch('api/profiles/1/journal', {method: 'POST', headers: {...h, 'Content-Type': 'application/json'}, body: JSON.stringify({
+            kind: 'symptom', t: new Date(Date.now() - 86400000).toISOString().slice(0, 10), title: 'Rash (sharing port check)', severity: 3,
+            photos: [{id: ph.id, alt: 'Red patch, fictional'}]})});
+          return (await r.json()).id; }""")
+        pg.reload()
+        pg.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
+        pg.locator("#links button", has_text="New share link").click()
+        pg.wait_for_selector(box, timeout=10000)
+        got["box"] = pg.evaluate(f"""(i => [i.checked, i.closest('label').textContent.trim(), document.getElementById(i.getAttribute('aria-describedby')).textContent,
+          i.closest('label').previousElementSibling?.textContent.startsWith('Stops working after')])(document.querySelector("{box}"))""")
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            serious += axe_check(pg, f"New share link with a sharing port, {theme}")[0]
+        pg.emulate_media(color_scheme="light")
+        pg.click("#links .share-form button:has-text('Cancel')")
+        out_url = make("Sharing port (browser check)", True)
+        got["out_note"] = pg.locator("#links .share-made .local-note").count()
+        home_url = make("Home only (browser check)", False)
+        got["urls"] = [out_url.split("#")[0], home_url.split("#")[0]]
+        got["list"] = pg.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-list tbody tr')].map(r =>
+          [r.querySelector('b').textContent, r.cells[0].querySelector('.muted').textContent]))""")
+        made["ids"] = pg.evaluate("""Promise.resolve([...document.querySelectorAll('#links .share-list tbody tr')]
+          .filter(r => / \\(browser check\\)$/.test(r.querySelector('b').textContent)).map(r => +r.dataset.link))""")
+        # through the sharing port: its sections, the photo, Costs' Show all, no cookie
+        hp.goto(out_url)
+        until(hp, "(i => !!i && i.complete && i.naturalWidth > 0)(document.querySelector('.share-pic img'))")
+        got["through"] = hp.evaluate("[location.origin, [...document.querySelectorAll('#shareBody > section')].map(s => s.id), document.cookie]")
+        rows = "document.querySelectorAll('#share-costs tbody tr').length"
+        before = hp.evaluate(rows)
+        hp.locator("#share-costs .share-more button", has_text="Show all").click()
+        until(hp, f"{rows} > {before}")
+        got["all"] = [before, hp.evaluate(rows)]
+        # the link not marked: a wrong token there, and it opens on the app's port
+        hp.evaluate("t => { location.hash = t; }", home_url.split("#", 1)[1])
+        until(hp, "document.querySelector('#shareHead h1').textContent === \"This link doesn't work\"")
+        got["home_there"] = hp.evaluate("document.getElementById('shareBody').children.length")
+        hp.goto(home_url)
+        until(hp, "document.querySelectorAll('#shareBody > section').length > 0")
+        got["home_here"] = hp.evaluate("location.origin")
+        # the profile's activity
+        pg.goto(base + "/sharing.html?profile=1#activity")
+        pg.wait_for_selector("#actBody .activity tbody tr td:nth-child(3)", timeout=20000)
+        got["act"] = pg.evaluate("[...document.querySelectorAll('#actBody .activity tbody tr td:nth-child(3)')].map(td => td.textContent)")[:20]
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        share_links.throttle = kept_throttle
+        try:
+            pg.evaluate("""async ([ids, entry]) => { const h = {'X-Sanguity': '1'};
+              for (const i of ids || []) await fetch(`api/profiles/1/links/${i}`, {method: 'DELETE', headers: h});
+              if (entry) await fetch(`api/profiles/1/journal/${entry}`, {method: 'DELETE', headers: h}); }""", [made.get("ids"), made.get("entry")])
+        except Exception:
+            pass   # (a check stopped above says why)
+        ctx.close()
+        holder.close()
+    app = base
+    check("Share links with a sharing port (#1339): New share link's last choice, Can be opened from the internet, ticked, "
+          "says the address; axe finds nothing serious on the form, light and dark", "stopped" not in got
+          and got["box"] == [True, "Can be opened from the internet",
+                             f"Opens at {sbase}. Without it, the link opens only on your home network.", True] and not serious, [got, serious])
+    check("…made with it, it's at the sharing address with no local-address note and says From the internet; made without, "
+          "it's at the app's and says Home network only", "stopped" not in got and got["out_note"] == 0
+          and got["urls"] == [sbase + "/share.html", app + "/share.html"]
+          and got["list"].get("Sharing port (browser check)", "").endswith(" · From the internet")
+          and got["list"].get("Home only (browser check)", "").endswith(" · Home network only"), got)
+    check("…through the sharing port the marked link opens with its sections, a journal photo and Costs' Show all, and sets no "
+          "cookie; the unmarked one says “This link doesn't work” there and opens on the app's port; no script error",
+          "stopped" not in got and got["through"][0] == sbase and {"share-journal", "share-costs"} <= set(got["through"][1])
+          and got["through"][2] == "" and got["all"][1] > got["all"][0] and got["home_there"] == 0 and got["home_here"] == app
+          and not herrs, [got, herrs])
+    check("…its view through the port is in the activity, “from the internet”, and its making “for the internet”",
+          "stopped" not in got and "opened the share link “Sharing port (browser check)” from the internet" in got["act"]
+          and "made the share link “Sharing port (browser check)” for the internet" in got["act"]
+          and "made the share link “Home only (browser check)”" in got["act"], got.get("act"))
+    return errs
+
+
 def sharing_port_refuses_check(browser, base, cookies, check):
     """(sharing-port 5, #1339) Through the sharing port a browser gets only the share page's files and robots.txt: the
     sign-in page, /, Settings, setup, the service worker and /api/me are the bare "Not found.", with no cookie set, even
@@ -24467,7 +24597,7 @@ def main():
         try:
             start_part("sharing")   # sharing-port 5 (#1339): --part sharing, the sharing port's listener opened in-process beside the app: General's Check now, share links and a calendar feed through it, what it refuses
             sp_cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
-            for f in (sharing_port_open_check, sharing_port_refuses_check):   # (Tasks 5-6 add theirs, in this order: open, links, feed, refuses)
+            for f in (sharing_port_open_check, sharing_port_links_check, sharing_port_refuses_check):   # (Task 6 adds feed between links and refuses)
                 errs1339p = f(browser, base, sp_cookies, check)
                 check(f"…{f.__name__}: no script error", not errs1339p, errs1339p)
         except Skip:   # #1029: a part this run leaves out
