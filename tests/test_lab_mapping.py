@@ -13,6 +13,10 @@ rather than named Hemoglobin by its code. A lab the list gives a code, reported 
 urine creatinine, 2161-8, named "Creatinine"; the list's Creatinine is 2160-0), is named apart by that code and asked
 about too (test_a_test_filed_with_the_lists_lab_of_its_name_is_never_a_sure_match).
 
+The unit question (needs-a-look 5, #1648): a test's results in a unit with no exact conversion to the profile's chart
+of that test, and a test in two units within one import, are asked in the import's review before anything is saved; each
+answer is kept with the import and forgotten by its Undo unless a later import used it.
+
 Fictional data only.
 
   python3 tests/test_lab_mapping.py
@@ -112,8 +116,9 @@ class LabMapping(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"job {jid} never reached {states}: {j}")
 
-    def save(self, pid, j, labs=None, c=None):
-        r = (c or self.robin).post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": [], "labs": labs or {}}, headers=H)
+    def save(self, pid, j, labs=None, c=None, units=None):
+        r = (c or self.robin).post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm",
+                                  json={"keep": [], "labs": labs or {}, "units": units or {}}, headers=H)
         self.assertEqual(r.status_code, 202, r.text)
         done = self.until(pid, j["id"], ("done", "failed"))
         self.assertEqual(done["state"], "done", done)
@@ -1801,6 +1806,232 @@ class LabMapping(unittest.TestCase):
             with self.subTest(kind=item["kind"], sent=sent):
                 got = unitreview.choices({"asked": [item]}, sent)
                 self.assertEqual((got["rename"], got["keep"], got["unit"], got["n"]), want)
+
+    VITD = "Vitamin D, 25-OH"
+
+    def vitd_csv(self, *rows, extra=""):
+        body = "".join(f'{d},"{self.VITD}",{v},{u},,,,1989-3\n' for d, v, u in rows) + extra
+        return {"labs.csv": HEAD + body}
+
+    def with_vitd(self, name):
+        pid = self.profile(name)
+        j = self.previewed(pid, {"labs.csv": HEAD + f'2025-03-04,"{self.VITD}",30,ng/mL,,,,1989-3\n'
+                                 '2025-03-04,Vitamin B1,120,nmol/L,,,,\n'})
+        self.save(pid, j)
+        return pid
+
+    def test_unit_question_at_the_review(self):
+        pid = self.with_vitd("Unit review ask")
+        j = self.previewed(pid, self.vitd_csv(("2025-06-02", "75", "nmol/L"), ("2025-09-01", "80", "nmol/L"),
+                                              extra="2025-06-02,Folate (fictional),9,nmol/L,,,,\n"))
+        self.assertEqual(j["units"], [{"ref": "u:0", "kind": "chart", "test": self.VITD, "name": self.VITD,
+                                       "unit": "nmol/L", "to_unit": "ng/mL", "loinc": "1989-3", "n": 2,
+                                       "exact": False, "may_alias": False,
+                                       "targets": [{"name": "Folate (fictional)", "unit": "nmol/L"}, {"name": "Vitamin B1", "unit": "nmol/L"}],
+                                       "apart": "Vitamin D, 25-OH (nmol/L)"}])
+        self.assertEqual([e["name"] for e in j["labs"]], ["Folate (fictional)"])
+        self.assertEqual(self.previewed(pid, self.vitd_csv(("2025-06-02", "30", "ug/L")))["units"], [])
+        self.assertEqual(self.previewed(pid, self.vitd_csv(("2025-06-02", "30", "ng/mL")))["units"], [])
+
+    def test_unit_left_unchosen_waits(self):
+        pid = self.with_vitd("Unit left")
+        j = self.previewed(pid, self.vitd_csv(("2025-06-02", "75", "nmol/L")))
+        done = self.save(pid, j)
+        self.assertEqual(sorted(s["name"] for s in self.data(pid)["labs"]), ["Vitamin B1", self.VITD, "Vitamin D, 25-OH (nmol/L)"])
+        items = self.robin.get(f"/api/profiles/{pid}/look").json()["units"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["test"], self.VITD)
+        self.assertEqual(items[0]["imports"][0]["id"], done["import_id"])
+        self.assertIsNone(done.get("unit_choices"))
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        finally:
+            db.close()
+
+    def test_unit_kept_apart_at_the_review(self):
+        pid = self.with_vitd("Unit apart")
+        j = self.previewed(pid, self.vitd_csv(("2025-06-02", "75", "nmol/L")))
+        done = self.save(pid, j, units={"u:0": {"choice": "apart"}})
+        db = dbm.connect()
+        try:
+            rows = db.execute("SELECT id, import_id, used FROM unit_choices WHERE profile_id=?", (pid,)).fetchall()
+            self.assertEqual(len(rows), 1)
+            cid, imp_id, used_at = rows[0]
+            self.assertEqual((imp_id, used_at), (done["import_id"], 0))
+            raw_units = db.execute("SELECT units FROM jobs WHERE id=?", (j["id"],)).fetchone()[0]
+            self.assertTrue(raw_units.startswith(crypto.FIELD), raw_units)
+            self.assertNotIn("apart", raw_units)
+            self.assertEqual(json.loads(crypto.dec(raw_units)), {"u:0": {"choice": "apart"}})
+            self.assertEqual(self.robin.get(f"/api/profiles/{pid}/look").json()["units"], [])
+            s = next(x for x in self.data(pid)["labs"] if x["name"] == "Vitamin D, 25-OH (nmol/L)")
+            self.assertEqual(s["unitAsk"]["chosen"], "apart")
+            self.assertEqual(done["unit_choices"], 1)
+            det = db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='import' ORDER BY id DESC LIMIT 1", (pid,)).fetchone()[0]
+            self.assertEqual(json.loads(crypto.dec(det))["units"], 1)
+            j2 = self.previewed(pid, self.vitd_csv(("2025-12-01", "70", "nmol/L")))
+            self.assertEqual(j2["units"], [])
+            self.save(pid, j2)
+            self.assertGreater(db.execute("SELECT used FROM unit_choices WHERE id=?", (cid,)).fetchone()[0], 0)
+            r = self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE id=?", (cid,)).fetchone()[0], 1)
+        finally:
+            db.close()
+
+    def test_unit_undo_forgets_a_review_choice(self):
+        pid = self.with_vitd("Unit undo")
+        files = self.vitd_csv(("2025-06-02", "75", "nmol/L"))
+        j = self.previewed(pid, files)
+        done = self.save(pid, j, units={"u:0": {"choice": "apart"}})
+        r = self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        finally:
+            db.close()
+        self.assertEqual(len(self.previewed(pid, files)["units"]), 1)
+
+    def test_unit_same_unit_at_the_review(self):
+        pid = self.profile("Unit alias")
+        self.save(pid, self.previewed(pid, {"labs.csv": HEAD + "2025-03-04,Lipase,40,U/L,,,,\n"}))
+        j = self.previewed(pid, {"labs.csv": HEAD + "2025-06-02,Lipase,42,units/L,,,,\n"})
+        self.assertTrue(j["units"][0]["may_alias"])
+        self.save(pid, j, units={"u:0": {"choice": "alias"}})
+        s = next(x for x in self.data(pid)["labs"] if x["unit"] == "units/L")
+        self.assertEqual((s["name"], s["unitAlias"], s["join"]), ("Lipase", "U/L", ["U/L", 1.0]))
+        db = dbm.connect()
+        try:
+            (val,) = db.execute("SELECT value FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
+            v = json.loads(crypto.dec(val))
+            self.assertEqual((v["choice"], v["to_unit"]), ("alias", "U/L"))
+        finally:
+            db.close()
+
+    def test_unit_another_test_at_the_review(self):
+        pid = self.with_vitd("Unit other")
+        files = self.vitd_csv(("2025-06-02", "75", "nmol/L"), ("2025-09-01", "80", "nmol/L"))
+        j = self.previewed(pid, files)
+        done = self.save(pid, j, units={"u:0": {"choice": "other", "target": "Vitamin B1"}})
+        self.assertEqual(self.points(pid, "Vitamin B1"), [("2025-03-04", 120.0), ("2025-06-02", 75.0), ("2025-09-01", 80.0)])
+        self.assertFalse(any("(nmol/L)" in s["name"] for s in self.data(pid)["labs"]))
+        rows = self.own(pid)
+        self.assertEqual({(r["name"], r["unit"], r["target"]) for r in rows}, {(self.VITD, "nmol/L", "Vitamin B1")})
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT import_id FROM labmaps WHERE profile_id=?", (pid,)).fetchone()[0], done["import_id"])
+        finally:
+            db.close()
+        j2 = self.previewed(pid, self.vitd_csv(("2025-10-02", "85", "nmol/L")))
+        self.assertEqual(j2["units"], [])
+        self.assertEqual(self.entry(j2, self.VITD)["before"], {"target": "Vitamin B1"})
+        r = self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.own(pid), [])
+
+    def test_unit_refusals(self):
+        from server import unitchoices
+        pid = self.with_vitd("Unit refuse")
+        j = self.previewed(pid, self.vitd_csv(("2025-06-02", "75", "nmol/L")))
+        url = f"/api/profiles/{pid}/jobs/{j['id']}/confirm"
+        for body, status, msg in (
+            ({"u:0": {"choice": "alias"}}, 400, unitchoices.NOT_OFFERED),
+            ({"u:0": {"choice": "together"}}, 400, unitchoices.NOT_OFFERED),
+            ({"u:0": {"choice": "other", "target": "Nothing (fictional)"}}, 400, unitchoices.NO_TARGET),
+            ({"u:0": {"choice": "other"}}, 400, unitchoices.NO_TARGET),
+            ({"u:0": {"choice": "maybe"}}, 422, None),
+        ):
+            with self.subTest(body=body):
+                r = self.robin.post(url, json={"keep": [], "labs": {}, "units": body}, headers=H)
+                self.assertEqual(r.status_code, status, r.text)
+                if msg:
+                    self.assertEqual(r.json()["detail"], msg)
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json()["state"], "preview")
+        self.save(pid, j, units={"u:7": {"choice": "apart"}})
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        finally:
+            db.close()
+
+    def test_unit_split_charted_together(self):
+        pid = self.profile("Unit split together")
+        hb = HEAD + "2025-06-02,Hemoglobin,13.1,g/dL,,,,\n2025-09-01,Hemoglobin,13.4,g/dL,,,,\n2025-09-02,Hemoglobin,131,g/L,,,,\n"
+        j = self.previewed(pid, {"labs.csv": hb})
+        self.assertEqual(j["units"], [{"ref": "u:1", "kind": "split", "test": "Hemoglobin", "name": "Hemoglobin (g/l)",
+                                       "unit": "g/L", "to_unit": "g/dL", "loinc": None, "n": 1, "exact": True,
+                                       "may_alias": False, "targets": [], "apart": "Hemoglobin (g/l)"}])
+        # (before needs-a-look 5, "Hemoglobin (g/l)" was listed in j["labs"] to match)
+        self.assertNotIn("Hemoglobin (g/l)", [e["name"] for e in j["labs"]])
+        self.save(pid, j, units={"u:1": {"choice": "together"}})
+        self.assertEqual(len(self.points(pid, "Hemoglobin")), 3)
+        gl = next(s for s in self.data(pid)["labs"] if s["unit"] == "g/L")
+        self.assertEqual((gl["key"], gl["reported"], gl["join"]), ("csv:hemoglobin (g/l)|g/L", "Hemoglobin (g/l)", ["g/dL", 0.1]))
+        self.assertEqual({(r["name"], r["unit"], r["target"]) for r in self.own(pid)}, {("Hemoglobin (g/l)", "g/L", "Hemoglobin")})
+        j2 = self.previewed(pid, {"labs.csv": hb + "2025-10-02,Hemoglobin,135,g/L,,,,\n"})
+        self.assertEqual(j2["units"], [])
+        self.assertEqual(self.entry(j2, "Hemoglobin (g/l)")["before"], {"target": "Hemoglobin"})
+
+    def test_unit_split_kept_apart_or_left(self):
+        hb = HEAD + "2025-06-02,Hemoglobin,13.1,g/dL,,,,\n2025-09-01,Hemoglobin,13.4,g/dL,,,,\n2025-09-02,Hemoglobin,131,g/L,,,,\n"
+        pid = self.profile("Unit split apart")
+        j = self.previewed(pid, {"labs.csv": hb})
+        self.save(pid, j, units={"u:1": {"choice": "apart"}})
+        self.assertEqual(sorted(s["name"] for s in self.data(pid)["labs"]), ["Hemoglobin", "Hemoglobin (g/l)"])
+        self.assertFalse(any("join" in s for s in self.data(pid)["labs"]))
+        self.assertEqual({(r["name"], r["unit"], r["target"]) for r in self.own(pid)}, {("Hemoglobin (g/l)", "g/L", None)})
+        self.assertEqual(self.previewed(pid, {"labs.csv": hb})["units"], [])
+        pid2 = self.profile("Unit split left")
+        self.save(pid2, self.previewed(pid2, {"labs.csv": hb}))
+        self.assertEqual(self.own(pid2), [])
+        self.assertEqual(self.robin.get(f"/api/profiles/{pid2}/look").json()["units"], [])
+
+    def test_unit_split_not_exact(self):
+        pid = self.profile("Unit split alias")
+        lip = HEAD + "2025-06-02,Lipase,40,U/L,,,,\n2025-09-01,Lipase,41,U/L,,,,\n2025-09-02,Lipase,42,units/L,,,,\n"
+        j = self.previewed(pid, {"labs.csv": lip})
+        self.assertEqual((j["units"][0]["kind"], j["units"][0]["exact"], j["units"][0]["may_alias"]), ("split", False, True))
+        done = self.save(pid, j, units={j["units"][0]["ref"]: {"choice": "alias"}})
+        self.assertEqual({s["name"] for s in self.data(pid)["labs"]}, {"Lipase"})
+        s = next(x for x in self.data(pid)["labs"] if x["unit"] == "units/L")
+        self.assertEqual(s["join"], ["U/L", 1.0])
+        self.assertEqual({(r["name"], r["unit"], r["target"]) for r in self.own(pid)}, {("Lipase (units/l)", "units/L", "Lipase")})
+        db = dbm.connect()
+        try:
+            imp_id, val = db.execute("SELECT import_id, value FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
+            self.assertEqual((imp_id, json.loads(crypto.dec(val))["choice"]), (done["import_id"], "alias"))
+        finally:
+            db.close()
+
+    def test_unit_one_choice_split_not_asked(self):
+        pid = self.profile("Unit split one choice")
+        csv_text = HEAD + f'2025-06-02,"{self.VITD}",30,ng/mL,,,,\n2025-09-01,"{self.VITD}",32,ng/mL,,,,\n2025-09-02,"{self.VITD}",75,nmol/L,,,,\n'
+        self.assertEqual(self.previewed(pid, {"labs.csv": csv_text})["units"], [])
+
+    def test_unit_choice_made_meanwhile(self):
+        from server import records, unitchoices
+        pid = self.with_vitd("Unit meanwhile")
+        j = self.previewed(pid, self.vitd_csv(("2025-06-02", "75", "nmol/L")))
+        self.assertEqual(len(j["units"]), 1)
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                unitchoices.write(db, pid, None, self.VITD, "1989-3", "nmol/L", "apart", "ng/mL")
+                records._bump(db, pid)
+        finally:
+            db.close()
+        self.assertEqual(self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json()["units"], [])
+
+    def test_unit_cancelled_keeps_counts_only(self):
+        pid = self.with_vitd("Unit cancelled")
+        j = self.previewed(pid, self.vitd_csv(("2025-06-02", "75", "nmol/L")))
+        self.assertEqual(len(j["units"]), 1)
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/discard", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json()
+        self.assertIsNone(got["units"])
+        self.assertNotIn("Vitamin", json.dumps(got))
 
 
 if __name__ == "__main__":
