@@ -58,15 +58,19 @@ from . import activity, config, crypto, db as dbm, net, outside, settings, updat
 
 log = logging.getLogger("sanguity.notify")
 
-KINDS = ("results", "doses")
+KINDS = ("results", "doses", "refills")
+OPTIONS = {"refills_named": "refills"}   # (refill 7) a detail of a kind, for its person alone: on only beside it, off with it
 TOKEN_META, ENV_META, TOKEN_ENV = "notify.token", "notify.token_env", "NOTIFY_TOKEN"
 TOPICS_META = "notify.topics_origin"   # the server's origin the topics were made for
 PURPOSE = "Notification server"
 TITLE = "Sanguity"
 TEXTS = {"results": "Sanguity: new results for {name}", "doses": "Sanguity: a dose is due for {name}",
+         "refills": "Sanguity: a supply is running low for {name}",
+         "refills_named": "Sanguity: {med} is running low for {name}",   # only for a person who ticked Say which medication
          "test": "Sanguity: a test notification. Notifications reach this topic."}
 TOPIC_PREFIX = "sanguity-"
 NAME_MOST = 60       # characters of the profile's name in a message
+MED_MOST = 60        # characters of a medication's name in a refills_named message
 TICK = 30            # seconds between looks for doses due and notifications to send
 TRIES = 4            # sends of one notification in all
 BACKOFF = (60, 300, 1800)   # seconds after the first, second and third failure
@@ -286,22 +290,29 @@ def topic_url(t):
 
 # ---------------------------------------------------------------- the only words, and the only request
 
-def message(kind, name=None):
-    """What a notification says: one of TEXTS, with the profile's name and nothing else."""
+def message(kind, name=None, med=None):
+    """What a notification says: one of TEXTS, with the profile's name and nothing else; for refills_named alone (a
+    person who ticked Say which medication) the medication's name too, cleaned and cut (none left: refills' words)."""
     if kind not in TEXTS:
         raise ValueError(f"no notification of kind {kind!r}")
+    if med is not None and kind != "refills_named":
+        raise ValueError("only Say which medication's words name a medication")
     name = " ".join(str(name or "").split())[:NAME_MOST] or "a profile"
+    if kind == "refills_named":
+        from . import supply
+        med = supply.clean_name(med)[:MED_MOST].strip()
+        return TEXTS[kind].format(med=med, name=name) if med else TEXTS["refills"].format(name=name)
     return TEXTS[kind].format(name=name)
 
 
-def request(db, kind, name=None, claim=False):
+def request(db, kind, name=None, claim=False, med=None):
     """(body, headers) of the POST to a topic: message() and the headers ntfy reads, no more."""
     headers = {"Title": TITLE, "Content-Type": "text/plain; charset=utf-8"}
     if (click := config.public_address()):
         headers["Click"] = click
     if (t := token(db, claim)):
         headers["Authorization"] = "Bearer " + t
-    return message(kind, name).encode("utf-8"), headers
+    return message(kind, name, med).encode("utf-8"), headers
 
 
 def _local_only(p, u):
@@ -323,14 +334,14 @@ def _local_only(p, u):
     return ips[0]
 
 
-def send(db, kind, uid, name=None, p=None):
+def send(db, kind, uid, name=None, p=None, med=None):
     """Send one notification to this person's topic now. Raises SendError."""
     u = url()
     if not u:
         raise SendError("No notification server is set.")
     t = topic(db, uid)
     p = p or permit(db)
-    body, headers = request(db, kind, name, claim=True)
+    body, headers = request(db, kind, name, claim=True, med=med)
     full = topic_url(t)
     path = urllib.parse.urlsplit(full).path
     try:
@@ -400,24 +411,30 @@ def drop_without_access(db):
 
 
 def choices(db, uid):
-    """The profiles this person can see, each with the kinds they turned on: [{"id", "name", "results", "doses"}]."""
+    """The profiles this person can see, each with the kinds and options they turned on:
+    [{"id", "name", "results", "doses", "refills", "refills_named"}]."""
     on = {}
     for r in db.execute("SELECT profile_id, kind FROM notify_optins WHERE user_id=?", (uid,)):
         on.setdefault(r["profile_id"], set()).add(r["kind"])
-    return [{"id": r["id"], "name": r["name"], **{k: k in on.get(r["id"], ()) for k in KINDS}}
+    return [{"id": r["id"], "name": r["name"], **{k: k in on.get(r["id"], ()) for k in (*KINDS, *OPTIONS)}}
             for r in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
                                    WHERE m.user_id=? ORDER BY p.name COLLATE NOCASE, p.id""", (uid,))]
 
 
 def choose(db, uid, pid, kind, on):
-    """Turn a kind on or off for a profile (the person's topic made, the first time); True when that changed something."""
-    if kind not in KINDS:
+    """Turn a kind, or an option of one (OPTIONS), on or off for a profile (the person's topic made, the first time); an
+    option only while its kind is on (ValueError), and off with it. True when that changed something."""
+    if kind not in KINDS and kind not in OPTIONS:
         raise ValueError(kind)
     if on:
+        if kind in OPTIONS and not wants(db, uid, pid, OPTIONS[kind]):
+            raise ValueError(f"{kind} needs {OPTIONS[kind]}")
         topic(db, uid)
         return db.execute("INSERT OR IGNORE INTO notify_optins(user_id, profile_id, kind, created) VALUES(?, ?, ?, ?)",
                           (uid, pid, kind, dbm.now())).rowcount > 0
-    return db.execute("DELETE FROM notify_optins WHERE user_id=? AND profile_id=? AND kind=?", (uid, pid, kind)).rowcount > 0
+    with_it = [kind, *(o for o, k in OPTIONS.items() if k == kind)]
+    return db.execute(f"DELETE FROM notify_optins WHERE user_id=? AND profile_id=? AND kind IN ({','.join('?' * len(with_it))})",
+                      (uid, pid, *with_it)).rowcount > 0
 
 
 # ---------------------------------------------------------------- making them

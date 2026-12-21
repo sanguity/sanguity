@@ -12,7 +12,7 @@ checked). Fictional people only; nothing real is contacted.
 
   python3 tests/test_notify.py
 """
-import json, logging, os, socket, sys, tempfile, time, unittest
+import json, logging, os, re, socket, sys, tempfile, time, unittest
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -29,8 +29,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, atrest, crypto, db as dbm, main, med_reminders, notify, profiles as prof,   # noqa: E402
-                    records, settings, twofactor)
+from server import (accounts, activity, atrest, crypto, db as dbm, main, med_reminders, med_supply, notify,   # noqa: E402
+                    profiles as prof, records, settings, supply, twofactor)
 from tests import netguard   # noqa: E402
 from tests.fakentfy import FakeNtfy   # noqa: E402
 
@@ -65,14 +65,25 @@ def tearDownModule():
     netguard.check()
 
 
-class Notify(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        dbm.init()
-        db = dbm.connect()
+_READY = False
+
+
+def _ready():
+    global _READY
+    dbm.init()
+    db = dbm.connect()
+    if not _READY:
         atrest.check_key(db); atrest.load_pepper(db); prof.bootstrap(db)
         from server import settings_import   # (#1158) what the environment sets (PUBLIC_ORIGINS, above), taken in once
         settings_import.take(db, say=lambda *a: None)
+        _READY = True
+    return db
+
+
+class Notify(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db = _ready()
         cls.uid = {n: accounts.create(db, n, is_admin=n == "ada", password=pw)[0] for n, pw in PW.items()}
         db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), cls.uid["ada"]))
         cls.pid = prof.create_profile(db, "Ben", owner_id=cls.uid["kim"])
@@ -111,7 +122,7 @@ class Notify(unittest.TestCase):
 
     def signed_in(self, name):
         c = client()
-        r = c.post("/api/login", json={"username": name, "password": PW[name]}, headers=H)
+        r = c.post("/api/login", json={"username": name, "password": PW.get(name) or RPW[name]}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         if r.json().get("two_factor"):
             db = dbm.connect()
@@ -267,16 +278,20 @@ class Notify(unittest.TestCase):
         kim, lee = self.signed_in("kim"), self.signed_in("lee")
         d = kim.get("/api/me/notify").json()
         self.assertTrue(d["set_up"])
-        self.assertEqual(d["profiles"], [{"id": self.pid, "name": "Ben", "results": False, "doses": False}])
+        self.assertEqual(d["profiles"], [{"id": self.pid, "name": "Ben", "results": False, "doses": False,
+                                          "refills": False, "refills_named": False}])   # owner OK 2026-12-19
         r = kim.put("/api/me/notify", json={"profile": self.pid, "kind": "results", "on": True}, headers=H)
-        self.assertEqual(r.json()["profiles"][0], {"id": self.pid, "name": "Ben", "results": True, "doses": False})
+        self.assertEqual(r.json()["profiles"][0], {"id": self.pid, "name": "Ben", "results": True, "doses": False,
+                                                   "refills": False, "refills_named": False})   # owner OK 2026-12-19
         self.assertEqual(kim.put("/api/me/notify", json={"profile": self.other, "kind": "results", "on": True}, headers=H).status_code,
                          404, "not a profile kim can see")
         self.assertEqual(kim.put("/api/me/notify", json={"profile": self.pid, "kind": "labs", "on": True}, headers=H).status_code, 400)
         # a viewer may too, on their own; lee's choice isn't kim's
         r = lee.put("/api/me/notify", json={"profile": self.pid, "kind": "doses", "on": True}, headers=H)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual({p["id"]: p for p in r.json()["profiles"]}[self.pid], {"id": self.pid, "name": "Ben", "results": False, "doses": True})
+        self.assertEqual({p["id"]: p for p in r.json()["profiles"]}[self.pid],
+                         {"id": self.pid, "name": "Ben", "results": False, "doses": True,
+                          "refills": False, "refills_named": False})   # owner OK 2026-12-19
         self.assertFalse(kim.get("/api/me/notify").json()["profiles"][0]["doses"])
         # in the profile's activity, for its owners
         log = [e for e in activity.for_profile(self.db(), self.pid, action="notify")]
@@ -899,6 +914,119 @@ class Notify(unittest.TestCase):
             self.assertEqual(notify.request(db, "test", claim=True)[1]["Authorization"], "Bearer tk_from_a_file_two")
             os.unlink(path)
             self.assertIsNone(notify.token_source(db))
+
+
+# (#1667, refill 7) Fictorin's 30 days from 25 days ago end in 5 (7 days before: begun); Examplomab's from 5 days ago in 25
+REFILLS = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional supplies",
+           "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Fictorin 10 mg tablet", "sub": ""},
+                      {"id": 2, "t": D(-25), "k": "rx", "title": "FICTORIN 10MG TAB", "sub": "Pharmacy fill"},
+                      {"id": 3, "t": D(-200), "k": "med", "title": "Examplomab 2 mg", "sub": ""},
+                      {"id": 4, "t": D(-5), "k": "rx", "title": "EXAMPLOMAB 2MG", "sub": "Pharmacy fill"}],
+           "details": {"1": {"type": "med", "instructions": "One tablet by mouth, with breakfast"},
+                       "2": {"type": "med", "daysSupply": 30, "quantity": "30 TAB", "pharmacy": "Corner Pharmacy (fictional)"},
+                       "3": {"type": "med", "instructions": "One by mouth"},
+                       "4": {"type": "claim", "status": "Paid", "daysSupply": 30}},
+           "labs": [], "costs": []}
+REFILL_WORDS = ("fictorin", "examplomab", "10 mg", "2 mg", "tablet", "tab", "breakfast", "corner", "30")
+RPW = {"ada7": "amber compass willow ridge", "noor": "harbor velvet cobalt lantern", "ravi": "orchid summit pebble ferry"}
+
+
+class Refills(unittest.TestCase):
+    """(#1667, refill 7) Running low: opt-in per profile, Say which medication beside it, generic words by default,
+    a medication's name only for someone who ticked Say which medication (never in the key or any column)."""
+
+    @classmethod
+    def setUpClass(cls):
+        db = _ready()
+        cls.uid = {n: accounts.create(db, n, is_admin=n == "ada7", password=pw)[0] for n, pw in RPW.items()}
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), cls.uid["ada7"]))
+        cls.pid = prof.create_profile(db, "Ines (fictional)", owner_id=cls.uid["noor"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (cls.uid["ravi"], cls.pid))
+        with dbm.transaction(db):
+            records.store(db, cls.pid, REFILLS, "dataset")
+        db.close()
+        cls.ntfy = FakeNtfy()
+        cls.all_posts = []
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ntfy.stop()
+
+    def setUp(self):
+        self.ntfy.posts, self.ntfy.status = [], 200
+        main.sec.throttle._fails.clear()
+        db = dbm.connect()
+        for t in ("notify_optins", "notify_sent", "notify_topics", "med_reminders", "med_supply", "outside_contacts"):
+            db.execute(f"DELETE FROM {t}")
+        db.execute("DELETE FROM meta WHERE k IN (?, ?, ?)", (notify.TOKEN_META, notify.ENV_META, notify.TOPICS_META))
+        notify._tested.clear()
+        settings.clear(db, ["notify.url"], "install")
+        db.close()
+
+    def tearDown(self):
+        self.all_posts.extend(self.ntfy.posts)
+
+    db = Notify.db
+    signed_in = Notify.signed_in
+    set_server = Notify.set_server
+    bodies = Notify.bodies
+    at = staticmethod(Notify.at)
+
+    def opt_in(self, name, kind, pid=None):
+        notify.choose(self.db(), self.uid[name], pid or self.pid, kind, True)
+
+    def remind(self, pid=None, **own):
+        own = own or {"fictorin": {}, "examplomab": {}}
+        db = self.db()
+        with dbm.transaction(db):
+            for key, extra in own.items():
+                med_supply.put(db, pid or self.pid, {"id": self.uid["noor"], "username": "noor"},
+                               med_supply.clean({"med": key, "remind": True, **extra}))
+
+    def posts_to(self, name):
+        t = "/" + notify.topic(self.db(), self.uid[name])
+        return [p["body"] for p in self.ntfy.posts if p["path"] == t]
+
+    def test_say_which_medication_only_beside_running_low(self):
+        self.set_server()
+        noor = self.signed_in("noor")
+        put = lambda kind, on: noor.put("/api/me/notify", json={"profile": self.pid, "kind": kind, "on": on}, headers=H)   # noqa: E731
+        mine = lambda: {p["id"]: p for p in noor.get("/api/me/notify").json()["profiles"]}[self.pid]   # noqa: E731
+        r = put("refills_named", True)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "Turn on Running low for this profile first."))
+        self.assertEqual(put("refills", True).status_code, 200)
+        self.assertEqual(put("refills_named", True).status_code, 200)
+        self.assertEqual({k: mine()[k] for k in ("results", "doses", "refills", "refills_named")},
+                         {"results": False, "doses": False, "refills": True, "refills_named": True})
+        self.assertEqual(put("refills", False).status_code, 200)
+        self.assertEqual((mine()["refills"], mine()["refills_named"]), (False, False), "off with it")
+        log = [(e["detail"]["kind"], e["detail"]["on"]) for e in activity.for_profile(self.db(), self.pid, action="notify")]
+        self.assertEqual(sorted(log), [("refills", False), ("refills", True), ("refills_named", True)],
+                         "one entry a change; Say which medication's end rides with Running low's")
+        self.assertEqual(put("labs", True).status_code, 400)
+        with self.assertRaises(ValueError):
+            notify.choose(self.db(), self.uid["ravi"], self.pid, "refills_named", True)
+
+    def test_the_words_name_a_medication_only_for_say_which_medication(self):
+        self.assertEqual(notify.message("refills", "Ines"), "Sanguity: a supply is running low for Ines")
+        self.assertEqual(notify.message("refills_named", "Ines", "Fictorin 10 mg tablet"),
+                         "Sanguity: Fictorin 10 mg tablet is running low for Ines")
+        self.assertEqual(notify.message("refills_named", "Ines", "Fic\u202etorin\x07 " + "x" * 100),
+                         "Sanguity: Fictorin " + "x" * 51 + " is running low for Ines", "cleaned, cut to 60")
+        self.assertEqual(notify.message("refills_named", "Ines", " \u202e\x1b "),
+                         "Sanguity: a supply is running low for Ines", "no name left: generic")
+        self.assertEqual(notify.message("refills_named", "Ines"), "Sanguity: a supply is running low for Ines")
+        for kind in ("doses", "results", "refills", "test"):
+            with self.assertRaises(ValueError):
+                notify.message(kind, "Ines", "Fictorin")
+        bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+        self.assertEqual([t for k, t in notify.TEXTS.items() if k.startswith("refills") and bad.search(t)], [])
+
+    def test_the_admin_sees_every_word(self):   # owner OK 2026-12-19 (Question 7)
+        self.set_server()
+        texts = self.signed_in("ada7").get("/api/settings/install/notify").json()["texts"]
+        self.assertEqual(texts[-2:], ["Sanguity: a supply is running low for Ben",
+                                      "Sanguity: ‹medication› is running low for Ben (only to someone who ticked Say which medication)"])
 
 
 if __name__ == "__main__":

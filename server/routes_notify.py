@@ -12,7 +12,8 @@
                                            subscribe to), whether it was made new along with another change
                                            (not Make a new topic) and not copied or tested since (renewed, #1558: the card's mark), and their
                                            choices for each profile they can see
-  PUT  /api/me/notify                      {profile, kind, on}: one turned on or off (in the profile's activity: notify)
+  PUT  /api/me/notify                      {profile, kind, on}: one turned on or off (kinds: results, doses, refills;
+                                           refills_named only beside refills, off with it; in the profile's activity: notify)
   POST /api/me/notify/topic                Make a new topic: this person's replaced, the old one sent nothing more
                                            (logged: notify.topic)
   POST /api/me/notify/test                 a test notification to this person's own topic (logged: notify.test);
@@ -31,7 +32,9 @@ router = APIRouter()
 def _install(db):
     u = notify.url()
     return {"url": u, "host": next(iter(notify.hosts()), None), "token": notify.token_source(db), "token_env": config.managed_by(notify.TOKEN_ENV) or notify.TOKEN_ENV,
-            "click": config.public_address(), "texts": [notify.message(k, "Ben") for k in notify.KINDS],
+            "click": config.public_address(),
+            "texts": [notify.message(k, "Ben") for k in notify.KINDS]
+                     + [notify.message("refills_named", "Ben", "‹medication›") + " (only to someone who ticked Say which medication)"],
             "people": db.execute("SELECT COUNT(DISTINCT user_id) FROM notify_optins").fetchone()[0],
             "token_elsewhere": notify.token_source(db) == "environment-elsewhere"}
 
@@ -115,10 +118,12 @@ class Choice(BaseModel):
 @router.put("/api/me/notify")
 def choose(body: Choice, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, body.profile, "viewer")
-    if body.kind not in notify.KINDS:
-        raise HTTPException(400, "The kinds are new results and dose reminders.")
+    if body.kind not in notify.KINDS and body.kind not in notify.OPTIONS:
+        raise HTTPException(400, "The kinds are new results, dose reminders, running low and say which medication.")
     if body.on and not notify.configured():
         raise HTTPException(409, "This server sends no notifications: an admin sets its notification server first.")
+    if body.on and body.kind in notify.OPTIONS and not notify.wants(db, s["id"], body.profile, notify.OPTIONS[body.kind]):
+        raise HTTPException(409, "Turn on Running low for this profile first.")
     with dbm.transaction(db):
         if notify.choose(db, s["id"], body.profile, body.kind, body.on):
             activity.log(db, "notify", s, body.profile, {"kind": body.kind, "on": body.on}, _client_ip(request))
