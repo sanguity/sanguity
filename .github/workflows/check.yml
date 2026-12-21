@@ -1680,6 +1680,7 @@ jobs:
           cp -p .env "$RUNNER_TEMP/env-before-p3b"; cp -p compose.yaml "$RUNNER_TEMP/compose-before-p3b"
           docker compose up -d --wait --wait-timeout 300
           docker compose ps --status running --services | grep -qx ci-old-only || { echo "ci-old-only did not start"; exit 1; }
+          docker run -d --name ci-foreign --label com.docker.compose.project=sanguity --label com.docker.compose.service=ci-foreign --label com.docker.compose.oneoff=False --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp "$REG:9.0.3" python3 -c "import time; time.sleep(3600)"
           for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
           code=$(cat data/setup-code.txt); echo "::add-mask::$code"
           python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
@@ -1761,11 +1762,12 @@ jobs:
               assert need in msg, f'missing {need!r} in {msg!r}'" "$backup"
           ! grep -v "app said: " "$RUNNER_TEMP/updater-path3b.log" | grep -q Traceback || { echo "a traceback in the path 3b updater log"; exit 1; }
           ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3b.log" || { echo "the fictional secret reached the mailbox or the path 3b updater log"; exit 1; }
-          # check services from both compose files are stopped after stuck()
+          # check services from both compose files are stopped after stuck(), while an unrelated container sharing the project label keeps running
           for svc in app web receiver ci-new-only ci-old-only; do
             running=$(docker ps -q --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running)
             test -z "$running" || { echo "service $svc is still running after stuck: $running"; exit 1; }
           done
+          test "$(docker inspect --format '{{.State.Running}}' ci-foreign 2>/dev/null)" = true || { echo "foreign project container ci-foreign was stopped by stuck"; exit 1; }
           # put the backup back and run the exact hand commands from WHAT-HAPPENED.txt
           mv "backups/$backup.aside" "backups/$backup"
           python3 - "$backup" <<'PY'
@@ -1841,4 +1843,5 @@ jobs:
           for d in "$RUNNER_TEMP/install" "$RUNNER_TEMP/install-p3" "$RUNNER_TEMP/install-p3b"; do
             [ -d "$d" ] && (cd "$d" && docker compose down -v --remove-orphans) || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
           done
+          docker rm -f ci-foreign || true   # weakened: cleanup that always runs; ci-foreign may not have been started
           docker rm -f registry || true   # weakened: cleanup that always runs; a registry that never started has nothing to remove

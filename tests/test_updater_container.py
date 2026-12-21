@@ -489,12 +489,15 @@ class Commands(unittest.TestCase):
 
     def back_argvs(self, base, app):
         """(R2, R8) The rollback after up, exactly: the new app's tail, stop_services() (the active file's services,
-        project orphans listed, compose stop), the restore, the old files, up, the checks."""
+        the old copy's services, project orphans listed, compose stop), the restore, the old files, up, the checks."""
+        i = base.index("-f") + 1
+        copy_base = [*base[:i], base[i] + ".before-update-9.0.0", *base[i + 1:]]
         return [
             ["ps", "-a", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
              "label=com.docker.compose.service=app", "--filter", "label=com.docker.compose.oneoff=False"],
             ["logs", "--tail", "20", NEW_APP_CID],
             [*base, "config", "--services"],
+            [*copy_base, "config", "--services"],
             ["ps", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity",
              "--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running",
              "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'],
@@ -2031,6 +2034,8 @@ class GoBack(Applies):
                           out="setup\napp\nweb\nreceiver\nci-new-only\nupdater\n",
                           after=[rule(f"compose * -f {d}/compose.yaml * config --services",
                                       out="setup\napp\nweb\nreceiver\nci-old-only\nupdater\n")])
+        self.site.fake.on(f"compose * -f {d}/compose.yaml.before-update-9.0.0 * config --services",
+                          out="setup\napp\nweb\nreceiver\nci-old-only\nupdater\n")
         # real Compose v2 fails if stop names a service absent from the active compose file
         self.site.fake.on("compose * stop *ci-old-only*", code=1,
                           after=[rule("compose * stop *ci-new-only*", code=1)])
@@ -2066,8 +2071,12 @@ class GoBack(Applies):
 
     def test_stop_services_orphan_stop_failure_reports_may_still_be_running(self):
         new_orphan = "e" * 64
+        scratch = self.scratch
         ps_pat = 'ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.oneoff=False *'
-        self.site.up_fails()
+        self.site.fake.on(f"compose * -f {scratch}/* config --services",
+                          out="setup\napp\nweb\nreceiver\nci-new-only\nupdater\n",
+                          side={os.path.join(self.site.mbox, "backup.json"): json.dumps(handed())})
+        self.site.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver ci-new-only", code=1)
         self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
         self.site.fake.on(ps_pat, out="", after=[rule(ps_pat, out=f"{new_orphan} ci-new-only\n")])
         self.site.fake.on(f"stop {new_orphan}", code=1)
@@ -2096,6 +2105,46 @@ class GoBack(Applies):
         self.assertEqual(self.r.stop_services(), 0)
         stops = [a[a.index("stop"):] for a in self.calls("compose") if "stop" in a]
         self.assertEqual(stops, [["stop", "app", "web", "receiver", "extra"]])
+
+    def test_stop_services_never_stops_foreign_project_container(self):
+        d, scratch = self.site.d, self.scratch
+        old_orphan = "d" * 64
+        new_orphan = "e" * 64
+        foreign = "8" * 64
+        ps_pat = 'ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.oneoff=False *'
+        self.site.fake.on(f"compose * -f {scratch}/* config --services",
+                          out="setup\napp\nweb\nreceiver\nci-new-only\nupdater\n",
+                          side={os.path.join(self.site.mbox, "backup.json"): json.dumps(handed())})
+        self.site.fake.on(f"compose * -f {d}/compose.yaml * config --services",
+                          out="setup\napp\nweb\nreceiver\nci-new-only\nupdater\n",
+                          after=[rule(f"compose * -f {d}/compose.yaml * config --services",
+                                      out="setup\napp\nweb\nreceiver\nci-old-only\nupdater\n")])
+        self.site.fake.on(f"compose * -f {d}/compose.yaml.before-update-9.0.0 * config --services",
+                          out="setup\napp\nweb\nreceiver\nci-old-only\nupdater\n")
+        self.site.fake.on(ps_pat,
+                          out=f"{APP_CID} app\n{old_orphan} ci-old-only\n{foreign} tunnel\n",
+                          after=[rule(ps_pat, out=f"{APP_CID} app\n{new_orphan} ci-new-only\n{foreign} tunnel\n")])
+        self.site.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver ci-new-only", code=1)
+        self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
+        code, _ = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertIn("Sanguity was stopped.", st["message"])
+        orphan_stops = [a for a in self.calls() if a[0] == "stop"]
+        self.assertEqual(orphan_stops, [["stop", old_orphan], ["stop", new_orphan]])
+        self.assertFalse(any(foreign in a for a in orphan_stops), orphan_stops)
+
+    def test_stop_services_old_copy_config_failure_reports_may_still_be_running(self):
+        d = self.site.d
+        self.site.up_fails()
+        self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
+        self.site.fake.on(f"compose * -f {d}/compose.yaml.before-update-9.0.0 * config --services", code=0,
+                          after=[rule(f"compose * -f {d}/compose.yaml.before-update-9.0.0 * config --services", code=1)])
+        code, _ = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertIn("Sanguity may still be running.", st["message"])
+        self.assertNotIn("Sanguity was stopped.", st["message"])
 
 
 class Verify(Applies):
