@@ -3407,6 +3407,216 @@ def update_activity_check(browser, base, cookies, check):
     return errs
 
 
+def upd1598_begin():
+    """(#1598, updater 5) Fake a release install 9.0.0 with a newer 9.0.1 release found and an empty mailbox folder
+    ready; returns everything upd1598_end puts back."""
+    from server import db as dbm1598, settings as set1598, updater as upd1598, updates as ups1598
+    db = dbm1598.connect()
+    try:
+        stored = set1598.stored(db, "install")
+        saved = {
+            "env": {k: os.environ.get(k) for k in ("SANGUITY_DEPLOYMENT", "SANGUITY_IMAGE_VERSION")},
+            "meta": {k: dbm1598.meta_get(db, k) for k in (ups1598.META, ups1598.SEEN, upd1598.DISMISSED)},
+            "install": {k: stored.get(k) for k in ("updates.check", "outside.none")},
+            "activity": db.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0],
+            "runs": db.execute("SELECT IFNULL(MAX(id), 0) FROM update_runs").fetchone()[0],
+            "outside": db.execute("SELECT IFNULL(MAX(id), 0) FROM outside_contacts").fetchone()[0],
+            "box_existed": os.path.isdir(upd1598.folder()),
+        }
+        os.environ["SANGUITY_DEPLOYMENT"] = "release"
+        os.environ["SANGUITY_IMAGE_VERSION"] = "9.0.0"
+        set1598.put(db, "updates.check", True, scope="install")
+        set1598.clear(db, ["outside.none"], "install")
+        dbm1598.meta_set(db, ups1598.META, json.dumps({
+            "checked": dbm1598.now(), "latest": "9.0.1", "url": ups1598.RELEASES_PAGE + "tag/v9.0.1",
+            "notes": "- Fictional notes (1598).",
+            "digests": {"app": "sha256:" + "a" * 64, "updater": "sha256:" + "b" * 64}}))
+        dbm1598.meta_set(db, ups1598.SEEN, None)
+        dbm1598.meta_set(db, upd1598.DISMISSED, None)
+        os.makedirs(upd1598.folder(), mode=0o700, exist_ok=True)
+        os.chmod(upd1598.folder(), 0o700)
+        return saved
+    finally:
+        db.close()
+
+
+def upd1598_put(name, doc):
+    from server import updater as upd1598
+    folder = upd1598.folder()
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    os.chmod(folder, 0o700)
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(doc if isinstance(doc, str) else json.dumps(doc))
+    os.chmod(path, 0o600)
+
+
+def upd1598_beat(**kw):
+    from server import db as dbm1598
+    doc = {"protocol": 1, "updater": "9.0.0", "at": dbm1598.now(), "project": "/srv/sanguity (fictional)",
+           "ready": True, "why_not": None, **kw}
+    upd1598_put("heartbeat.json", doc)
+    return doc
+
+
+def upd1598_end(saved):
+    from server import db as dbm1598, settings as set1598, updater as upd1598
+    db = dbm1598.connect()
+    try:
+        upd1598.thaw(db)
+        for k, v in saved["env"].items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        for k, v in saved["meta"].items():
+            dbm1598.meta_set(db, k, v)
+        for k, v in saved["install"].items():
+            if v is None:
+                set1598.clear(db, [k], "install")
+            else:
+                set1598.put(db, k, v, scope="install")
+        db.execute("DELETE FROM activity WHERE id > ?", (saved["activity"],))
+        db.execute("DELETE FROM update_runs WHERE id > ?", (saved["runs"],))
+        db.execute("DELETE FROM outside_contacts WHERE id > ? AND purpose='One-click update'", (saved["outside"],))
+    finally:
+        db.close()
+    folder = upd1598.folder()
+    if os.path.isdir(folder):
+        if saved["box_existed"]:
+            for name in os.listdir(folder):
+                p = os.path.join(folder, name)
+                if os.path.isfile(p) or os.path.islink(p):
+                    os.remove(p)
+        else:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def oneclick_notice_check(browser, base, cookies, check):
+    """(#1598, updater 5) This server's update notice and One-click update row in each state: ready, not ready (with
+    the updater's words cleaned), no updater, not answering, and off a release install; axe finds nothing serious; it
+    fits at 1400 and 412 px and with text at 200%. Returns script errors."""
+    from server import db as dbm1598, updater as upd1598
+    saved = upd1598_begin()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    url = base + "/settings.html?profile=1#gen-instance"
+    def visit():
+        pg.goto(url) if pg.url != url else pg.reload()
+        pg.wait_for_selector("#giUpdate", timeout=20000)
+    try:
+        # 1. Ready
+        upd1598_beat()
+        visit()
+        got1 = pg.evaluate("""() => ({
+          now: document.getElementById('guNow')?.textContent || '',
+          says: document.getElementById('guNowSays')?.textContent || '',
+          byHandOpen: document.getElementById('guByHand')?.open ?? null,
+          byHandCodes: [...document.querySelectorAll('#guByHand code')].map(c => c.textContent),
+          why: !!document.getElementById('guWhy'),
+          add: !!document.getElementById('guAdd'),
+          row: document.getElementById('giOneSaid')?.textContent || '',
+        })""")
+        check("This server's update notice (#1598): Update now with what it does and the steps by hand behind it when "
+              "the updater is ready",
+              got1["now"] == "Update now" and "downloads 9.0.1" in got1["says"] and "goes back to 9.0.0" in got1["says"]
+              and got1["byHandOpen"] is False and len(got1["byHandCodes"]) == 2
+              and not got1["why"] and not got1["add"]
+              and got1["row"] == "The updater (Sanguity 9.0.0) is answering.", got1)
+        serious, _ = axe_check(pg, "Update notice ready (#1598)")
+        check("…axe finds nothing serious (ready)", not serious, serious)
+        # Fits at 1400, 412, and 412 with 200% text
+        fit1400 = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        pg.set_viewport_size({"width": 412, "height": 900})
+        pg.wait_for_timeout(150)
+        fit412 = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        big = pg.add_style_tag(content=big_text_css(2))
+        pg.wait_for_timeout(150)
+        over = pg.evaluate("""() => {
+          const vw = window.innerWidth;
+          return [...document.querySelectorAll('#giUpdate *')].filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.right > vw + 1 || r.left < -1);
+          }).map(el => el.tagName + (el.id ? '#' + el.id : '') + ':' + Math.round(el.getBoundingClientRect().right));
+        }""")
+        big.evaluate("el => el.remove()")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…it fits at 1400 and 412 px and with text at 200%", fit1400 and fit412 and not over,
+              {"fit1400": fit1400, "fit412": fit412, "over": over[:8]})
+
+        # 2. Not ready (hostile why_not cleaned)
+        upd1598_beat(ready=False, why_not="The compose file was changed by hand, so updates are made by the steps below.\nPASSWORD=fictional-1598")
+        visit()
+        got2 = pg.evaluate("""() => ({
+          why: document.getElementById('guWhy')?.textContent || '',
+          now: !!document.getElementById('guNow'),
+          leak: document.body.textContent.includes('fictional-1598'),
+          inDetails: !!document.querySelector('#guByHand #giUpdHow'),
+          ways: document.querySelectorAll('#giUpdHow .upd-way').length,
+        })""")
+        check("…why not when it isn't (the updater's words cleaned)",
+              got2["why"] == "One-click update isn't available: The compose file was changed by hand, so updates are made by the steps below."
+              and not got2["now"] and not got2["leak"] and not got2["inDetails"] and got2["ways"] == 1, got2)
+        serious, _ = axe_check(pg, "Update notice not ready (#1598)")
+        check("…axe finds nothing serious (not ready)", not serious, serious)
+
+        # 3. No updater
+        hb_path = os.path.join(upd1598.folder(), "heartbeat.json")
+        if os.path.exists(hb_path):
+            os.remove(hb_path)
+        visit()
+        got3 = pg.evaluate("""() => {
+          const a = document.querySelector('#guAdd a');
+          return {
+            add: document.getElementById('guAdd')?.textContent || '',
+            href: a?.getAttribute('href') || '',
+            target: a?.getAttribute('target') || '',
+            rel: a?.getAttribute('rel') || '',
+            why: !!document.getElementById('guWhy'),
+            row: document.getElementById('giOneSaid')?.textContent || '',
+          };
+        }""")
+        check("…the hint to add the updater when there's none",
+              got3["href"] == "https://github.com/sanguity/sanguity#one-click-updates-optional"
+              and got3["target"] == "_blank" and "noopener" in got3["rel"]
+              and not got3["why"] and got3["row"].startswith("No updater:"), got3)
+        serious, _ = axe_check(pg, "Update notice no updater (#1598)")
+        check("…axe finds nothing serious (no updater)", not serious, serious)
+
+        # 4. Not answering (stale heartbeat)
+        upd1598_beat(at=dbm1598.now() - 200)
+        visit()
+        got4 = pg.evaluate("""() => ({
+          row: document.getElementById('giOneSaid')?.textContent || '',
+          codes: document.querySelectorAll('#giOneSaid code').length,
+          why: document.getElementById('guWhy')?.textContent || '',
+        })""")
+        check("…the One-click update row says when an updater isn't answering",
+              got4["row"] == "The updater isn't answering: docker compose logs updater says why."
+              and got4["codes"] == 1 and got4["why"].endswith("The updater hasn't answered for over 3 minutes."), got4)
+
+        # 5. Not a release install (no updater running either: R11 shows the row if an updater answers)
+        if os.path.exists(hb_path):
+            os.remove(hb_path)
+        os.environ.pop("SANGUITY_DEPLOYMENT", None)
+        visit()
+        got5 = pg.evaluate("""() => ({
+          now: !!document.getElementById('guNow'),
+          why: !!document.getElementById('guWhy'),
+          add: !!document.getElementById('guAdd'),
+          row: !!document.getElementById('giOneLbl'),
+          ways: [...document.querySelectorAll('#giUpdHow .upd-way-name')].length,
+        })""")
+        check("…nothing of it off a release install",
+              not got5["now"] and not got5["why"] and not got5["add"] and not got5["row"] and got5["ways"] == 6, got5)
+    finally:
+        ctx.close()
+        upd1598_end(saved)
+    return errs
+
+
 def prep_activity_check(browser, base, cookies, check):
     """(#1668, visit-prep 3) Visit prep in a profile's activity log: a question of one's own added and removed through
     the routes reads as what was done to what kind of item ("added a question to a visit prep (only they can see it)"),
@@ -22752,6 +22962,8 @@ def main():
             check("…nor in visit prep's activity entries (#1668)", not errs1668, errs1668)
             errs1598 = update_activity_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1598)
             check("…nor in Install activity's update entries (#1598)", not errs1598, errs1598)
+            errs1598n = oneclick_notice_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1598)
+            check("…nor on This server's one-click update (#1598)", not errs1598n, errs1598n)
             errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page

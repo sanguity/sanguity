@@ -5,7 +5,8 @@
    (admin.js fresh, in the card). call(), sayIn() and toast() are the page's.
    (#1597) A newer release is something to act on (giUpdate): its Upgrade notes, as words (untrusted text from GitHub:
    textContent only, never a link; "- " lines a list), the releases page for any between, Back up now (Backups' own,
-   admin-backups.js bkBackUpNow) with when the last was taken, and how to update for the way this server runs. */
+   admin-backups.js bkBackUpNow) with when the last was taken, and how to update for the way this server runs.
+   (#1598) "2. Update" and the One-click update row come from gen-update.js (guStep, guRow). */
 "use strict";
 let GI = null;   // GET settings/install/instance: {name, updates, defaults, set, date_formats, units}
 const giMsg = (text, bad) => sayIn($("#genInstMsg"), text, bad);
@@ -37,6 +38,7 @@ function giDraw(note) {
         el("a", {href: u.url || u.releases, rel: "noopener", target: "_blank", text: "Its release notes"}), ".")
         : el("p", {class: "hint", id: "giUpdSaid", text: said})],
       [el("label", {class: "check switch"}, upd), u.on ? el("button", {type: "button", class: "btn", id: "giUpdNow", text: "Check now", onclick: giCheck}) : null]),
+    ...present(guRow(u)),   // (#1598) One-click update row
     ...present(u.newer ? giUpdate(u) : null),   // (#1732: a null itself is written as the text "null")
     el("h3", {class: "sub", text: "Defaults for new people"}),
     el("p", {class: "hint", text: "What someone starts with when they first sign in."}),   // (#494: one line; the rest behind its ⓘ)
@@ -56,7 +58,6 @@ function giDraw(note) {
 }
 /* (#1597) before updating to u.latest: its Upgrade notes, a backup, then this install's steps */
 function giUpdate(u) {
-  const ways = u.how || [];
   return el("div", {class: "upd", id: "giUpdate"},
     el("h3", {class: "sub", text: `Updating to Sanguity ${u.latest}`}),
     el("h4", {text: "Upgrade notes"}),
@@ -69,10 +70,7 @@ function giUpdate(u) {
       el("span", {class: "hint", id: "giUpdBkLast"})),
     el("span", {class: "msg", id: "giUpdBkMsg", role: "status"}),
     el("h4", {text: "2. Update"}),
-    ways.length > 1 ? el("p", {class: "hint", text: "This server doesn't say how it was installed, so here is each way."}) : null,
-    el("div", {id: "giUpdHow"}, ...ways.map(w => el("div", {class: "upd-way"},
-      el("p", {}, el("b", {class: "upd-way-name", text: w.title}), `: ${w.say}`),
-      ...w.commands.map(c => el("div", {class: "copy-val-row"}, el("code", {text: c}), copyBtn(c, {what: "the command"})))))));
+    el("div", {id: "guOne"}, ...guStep(u)));
 }
 /* the notes as words: a "- " line an item of a list (a line under it, indented, more of it), any other line as it is;
    in each, **bold** and `code` as such and a link's words alone (giMarks) */
