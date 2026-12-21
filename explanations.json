@@ -642,7 +642,7 @@
    "page": "https://medlineplus.gov/lab-tests/coagulation-factor-tests/", "reviewed": false},
   {"id": "inflammation", "names": ["Inflammation"],
    "aka": ["Inflammatory markers", "Inflammation panel"],
-   "text": "Inflammation tests measure proteins and markers in blood linked to inflammation, the body's response to injury, infection or other disease. They are done to look into or follow inflammation in the body and conditions that affect the immune system.",
+   "text": "C-reactive protein is made by the liver in response to inflammation, the body's way of protecting itself from injury or infection. Ferritin is a protein that stores iron. These tests are done to look into or follow inflammation or infection, or to check the body's iron.",
    "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/c-reactive-protein-crp-test/", "https://medlineplus.gov/lab-tests/ferritin-blood-test/"],
    "reviewed": false},
   {"id": "lipids", "names": ["Lipids"],
