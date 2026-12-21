@@ -810,8 +810,13 @@ OWN = {
     "journal": JOURNAL,
     "medEntries": [mine(TX_END + timedelta(days=60), 18, 10, id=1, key="own:de300001", own=True, name="Vitamin D3 1,000 IU capsule",
                         dose="1 capsule daily", route="Oral", start=(TX_END + timedelta(days=60)).isoformat(), status="Active")],
-    "supply": [mine(END - timedelta(days=20), 19, 45, id=1, med="acyclovir", name="Acyclovir 400 mg tablet", usual_days=30,
-                    usual_qty=None, counts=[], lead=None, remind=False, off=False)],   # (refill 3, #1667; slice 8: the three bases)
+    "supply": [
+        mine(END - timedelta(days=20), 19, 45, id=1, med="acyclovir", name="Acyclovir 400 mg tablet", usual_days=30,
+             usual_qty=None, counts=[], lead=None, remind=False, off=False),
+        mine(END - timedelta(days=2), 19, 30, id=2, med="ondansetron", name="Ondansetron 8 mg tablet", usual_days=None,
+             usual_qty=None, counts=[{"day": (END - timedelta(days=2)).isoformat(), "amount": 18, "unit": "tablets"}],
+             lead=None, remind=False, off=False),
+    ],   # (refill 3 & 8, #1667) the three bases: days (Allopurinol), units and running low (Acyclovir), count (Ondansetron)
     "costPlans": [mine(END - timedelta(days=30), 19, 0, id=i + 1, start=f"{y}-01-01", deductible=1500.0, oop=4000.0)   # claim()'s
                   for i, y in enumerate((END.year - 1, END.year))],
     "costBills": [mine(stay_end + timedelta(days=20), 18, 30, id=1, service=stay_end.isoformat(), provider=HOSPITAL, amount=1240.0),
@@ -969,6 +974,18 @@ def png(path, w, h, bands):
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
     os.replace(path + ".tmp", path)
 
+
+# ------------------------------------------------------------------ recent pharmacy fills (#1667, refill 8)
+# Three recent fills so Medications -> Supply shows all three bases: days (Allopurinol, 20 days left), units and running
+# low (Acyclovir, 30 TAB at 2 tablets a day -> 5 days left, earlier than its usual 30-day supply) and count (Ondansetron,
+# As needed, with the count noted in OWN["supply"] after its fill). Added here without drawing from R and without claims,
+# so no earlier event id, claim or payment moves.
+add(at(END - timedelta(days=10), 17), "rx", "Allopurinol 300 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
+    {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
+add(at(END - timedelta(days=10), 17), "rx", "Acyclovir 400 mg tablet", "Pharmacy fill · Corner Pharmacy",
+    {"type": "med", "pharmacy": "Corner Pharmacy", "quantity": "30 TAB"})
+add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
+    {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
 
 # ------------------------------------------------------------------ write
 events.sort(key=lambda e: e["t"])

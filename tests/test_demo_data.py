@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, problems, profiles as prof, records, settings, visitprep, watch_store, whats_new   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, medications, problems, profiles as prof, records, settings, supply, visitprep, watch_store, whats_new   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -61,7 +61,8 @@ class Generator(unittest.TestCase):
         # (visit-prep 8) a prep before the next visit and one after a past one
         self.assertEqual([len(b["items"]) for _, b in got["prep"]], [5, 2])
         self.assertEqual(got["prep"][0][0]["appt"]["ident"], visitprep.ident(data["upcoming"][0]))
-        self.assertEqual([(b["med"], b["usual_days"]) for _, b in got["supply"]], [("acyclovir", 30)])   # (refill 3) slice 8 makes it the three bases
+        self.assertEqual([(b["med"], b["usual_days"], len(b["counts"])) for _, b in got["supply"]],
+                         [("acyclovir", 30, 0), ("ondansetron", None, 1)])   # (refill 8, #1667) the three bases
 
     def test_photos_are_pictures_the_app_keeps(self):
         out = os.path.join(TMP, "g2"); data = generate(out, "2026-11-15")
@@ -132,6 +133,22 @@ class Generator(unittest.TestCase):
         written = [n for _, _, fs in os.walk(out) for n in fs]
         for name in ("firefly.csv", "card.ofx", "card.qif"):
             self.assertNotIn(name, written)
+
+    def test_supply_shows_all_three_bases_and_one_low(self):   # (#1667, refill 8)
+        end = date(2026, 11, 15)
+        data = generate(os.path.join(TMP, "g-supply"), end.isoformat())
+        meds = {m["key"]: m for m in medications.history(data)}
+        own = {r["med"]: r for r in data["supply"]}
+        lines = data["reminders"]
+        doses = data["doses"]
+        est = {k: supply.count(meds[k], [r for r in lines if r["med"] == k], [d for d in doses if d["med"] == k], end, own.get(k))
+               for k in ("allopurinol", "acyclovir", "ondansetron")}
+        self.assertEqual({k: e["basis"] for k, e in est.items()},
+                         {"allopurinol": "days", "acyclovir": "units", "ondansetron": "count"})
+        self.assertEqual([k for k, e in est.items() if e["low"]], ["acyclovir"])
+        self.assertEqual((est["allopurinol"]["days_left"], est["acyclovir"]["days_left"], est["ondansetron"]["end"]), (20, 5, None))
+        self.assertEqual(est["acyclovir"]["other"]["basis"], "days")
+        self.assertEqual(est["ondansetron"]["other"]["basis"], "days")
 
 
 KEYS = {"person.birthDate", "person.sex", "person.heights", "person.bloodType", "person.contacts",
