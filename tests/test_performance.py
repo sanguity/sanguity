@@ -18,7 +18,8 @@ folder and served by the real backend. On it this measures, and fails when a bud
     "sanguity:ready" mark, app.js), each tab's first draw with the period "All", and how many elements each tab has
   - the app's static files (#253): its stylesheets, fonts and SVG icons, in bytes
   - (#328, #1321; ColdLoad) each page's cold load on a slow connection, on the demo profile: Chromium throttled to
-    1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app compressed as nginx sends it;
+    1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app served as the published image's
+    nginx sends it (comment-free copies from tools/slim.py, gzipped);
     each page's first contentful paint, the Overview's ready mark, its API requests and when its scripts ended before
     that mark (#1321, cold-load 3), what a page is sent before its first paint and (the Overview) before its ready mark,
     the ready mark of a deep link to a tab whose scripts load when it's first opened (#1321, cold-load 2: Labs' charts
@@ -81,14 +82,15 @@ BUDGETS = {
     "static_bytes": 320_000,           # www/'s stylesheets, fonts and SVG icons as nginx sends them, whatever the records
                                         # (#253; compressed as sent since Redesign 4; 320 KB for 0.2.0's features: the owner's choices)
     # a cold load at 1.6 Mbps (#1321, ColdLoad: first contentful paint and the ready mark): an absolute target, not ten
-    # times the dev machine. Where slice 2 doesn't reach the issue's, the median measured here +10%, to the next 100 ms
+    # times the dev machine, served as the published image sends it (comment-free copies, tools/slim.py). Where slice 3a
+    # doesn't reach the issue's, the median measured here +10%, to the next 100 ms (owner OK 2026-12-21)
     "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
     "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
-                                        # Household and Help (the issue's, since each page's own stylesheet, slice 2b)
-    "cold_ready_ms": 6700,              # the Overview's sanguity:ready (the issue's goal: 4,000)
-    "signin_sent_bytes": 71_000,        # the stylesheets and scripts a page links, as nginx sends them (#1321,
-    "records_sent_bytes": 780_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
-                                        # page's; the measured +10%, to the next 1,000
+                                        # Household and Help (the issue's, since slice 2b; 712 ms on the copies, 3a)
+    "cold_ready_ms": 5400,              # the Overview's sanguity:ready (the issue's goal: 4,000; owner OK 2026-12-21: was 6,700)
+    "signin_sent_bytes": 38_000,        # the stylesheets and scripts a page links, as the image sends them (#1321,
+    "records_sent_bytes": 488_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
+                                        # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000)
 }
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
