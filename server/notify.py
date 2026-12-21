@@ -585,7 +585,7 @@ def due_refills(db, now=None):
         _refills_seen[pid] = (mark, now)
         try:
             due = supply.remind_due(db, pid, local.date())
-        except Exception as e:   # (its type alone; the other profiles, and the sends, go on)
+        except Exception as e:   # weakened: its type alone; the other profiles, and the sends, go on
             log.error("running low for a profile: %s", type(e).__name__)
             continue
         for e in due:

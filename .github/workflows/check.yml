@@ -810,12 +810,13 @@ jobs:
           KEY="sanguityciaccess"
           SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
           echo "::add-mask::$SECRET"
-          # Q1 (a, owner OK 2026-12-19): minio/minio pinned by digest (newest published 2025 community image digest)
+          # chainguard/minio pinned by digest (minio/minio was removed from Docker Hub)
           docker run -d --name sanguity-ci-minio --network sanguity-ci_default --network-alias minio \
+            -p 127.0.0.1:9000:9000 --tmpfs /data:uid=65532,gid=65532 \
             -e "MINIO_ROOT_USER=$KEY" -e "MINIO_ROOT_PASSWORD=$SECRET" \
-            minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e server /data
+            chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904 server /data
           minio_ok=0
-          for i in $(seq 1 30); do docker exec sanguity-ci-minio curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/live 2>/dev/null && { minio_ok=1; break; }; sleep 2; done
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/live 2>/dev/null && { minio_ok=1; break; }; sleep 2; done
           if [ "$minio_ok" -ne 1 ]; then echo "MinIO did not become live within 60 s" >&2; exit 1; fi
           docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" app \
             python3 tests/offsite_recover_smoke.py bucket --endpoint http://minio:9000 --bucket sanguity-ci --access-key "$KEY" --secret "$SECRET"
