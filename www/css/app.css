@@ -1589,6 +1589,8 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .upd-notes p{margin:0 0 var(--sp-1)}
 .upd-way p{margin:var(--sp-2) 0 var(--sp-1)}
 .upd .copy-val-row code{overflow-wrap:anywhere}
+.upd details>summary{cursor:pointer;margin:var(--sp-2) 0}
+.upd .gu-says{margin:var(--sp-1) 0 var(--sp-2)}
 /* saved Trends views (#37, trends-views.js) */
 .tv{padding:0 var(--sp-4) var(--sp-2)}
 .tv .btn{margin:0}

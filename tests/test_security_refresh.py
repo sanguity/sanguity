@@ -589,7 +589,7 @@ class Reach(unittest.TestCase):
             scripts = re.findall(r'<script src="js/([\w-]+\.js)" defer></script>', f.read())
         install = ["admin.js", "admin-sources.js", "admin-backups.js", "admin-offsite.js", "outside.js", "activity.js", "admin-host.js",
                    "gen-security.js", "gen-signin.js", "gen-backups.js", "admin-phone.js", "gen-about.js", "gen-demo.js", "restart.js",
-                   "gen-ocr.js", "gen-instance.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159; #1173: restart.js, the restart settings in each section)
+                   "gen-ocr.js", "gen-instance.js", "gen-update.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159; #1173: restart.js; #1598: gen-update.js, owner OK 2026-12-19)
         self.assertEqual([s for s in install if s not in scripts], [], "Install's scripts on the Settings page")
         heads = set()
         for s in install:
