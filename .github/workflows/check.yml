@@ -840,7 +840,7 @@ jobs:
       - name: Stop and remove
         if: always()
         run: |
-          docker rm -f sanguity-ci-minio || true
+          docker rm -f sanguity-ci-minio || true   # weakened: MinIO may never have started if an earlier step failed
           docker compose down -v
 
   # The install templates in deploy/: each parses, uses the released image, and has the same services, folders and
