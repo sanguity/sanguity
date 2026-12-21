@@ -747,7 +747,8 @@ function exportWhere() {
 /* (#1164, finance 6) a payments file's choice in words, one way on its review (import-jobs.js chosenLine) and on
    Profile → Dashboard → Costs (settings.js): each list's names after its word, one name said in the singular
    ("categories Medical, Pharmacy", "tag HSA"), an account ticked as all care "every payment from Card …0921", then
-   the payee words; a list this doesn't know, by its label. lists: [{key, label, items: [{name, label?}]}] */
+   the payee words, then the OFX health-care merchant codes switch; a list this doesn't know, by its label.
+   lists: [{key, label, items: [{name, label?}]}] */
 const SG_CHOICE_SAY = {categories: ["category", "categories"], tags: ["tag", "tags"], budgets: ["budget", "budgets"],
   groups: ["category group", "category groups"], whole: ["every payment from", "every payment from"]};
 function sgChoiceSaid(applied, lists) {
@@ -760,6 +761,7 @@ function sgChoiceSaid(applied, lists) {
   }
   const w = a.words || [];
   if (w.length) said.push(`${w.length === 1 ? "word" : "words"} ${w.join(", ")}`);
+  if (a.codes === true) said.push("merchants whose code says health care");
   return said.join("; ");
 }
 /* (#1164, finance 6) what a read with a choice left out, [{n, what}] as the importers say it (their LEFT_OUT words,

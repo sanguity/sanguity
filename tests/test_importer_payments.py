@@ -1572,6 +1572,139 @@ class PageWords(unittest.TestCase):
         self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'dates': ['month first']})}, {json.dumps(dates)})"),
                          "dates such as 4/1/2026 mean 1 April 2026, month first")
         self.assertEqual(self.run_js("sgChoiceSaid({}, [])"), "")
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'codes': True})}, [])"),
+                         "merchants whose code says health care")
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'whole': ['a1'], 'words': ['pharmacy'], 'codes': True})}, {json.dumps(ofx)})"),
+                         "every payment from Card …0921; word pharmacy; merchants whose code says health care")
+        self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'codes': False})}, [])"), "")
+
+    def test_payment_choices_editor_codes_switch(self):
+        """(finance 6, #1164) An OFX choice by merchant codes alone is kept and described, and opening Change without
+        toggling a switch never writes that switch into the saved choice."""
+        import subprocess
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+            util_app = f.read()
+        with open(os.path.join(ROOT, "www", "js", "settings.js"), encoding="utf-8") as f:
+            settings_js = f.read()
+        said = re.search(r"const SG_CHOICE_SAY = .*?function sgChoiceSaid\([^)]*\) \{.*?\n\}", util_app, re.S)
+        ed = re.search(r"function paymentChoicesEditor\([^)]*\) \{.*?\n\}", settings_js, re.S)
+        self.assertTrue(said and ed, "sgChoiceSaid / paymentChoicesEditor not found")
+        kinds = {
+            "ofx": {"label": "OFX or QFX", "lists": {"whole": "Accounts where every payment is care"},
+                    "flags": {"codes": "Merchants whose code says health care"}, "words": "Payees with these words"},
+            "firefly": {"label": "Firefly III", "lists": {"categories": "Categories"},
+                        "flags": {"deposits": "Count deposits in these as refunds"}, "words": None},
+        }
+        code = f"""
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function mkNode(tag, attrs = {{}}, ...kids) {{
+  const n = {{
+    tag, attrs: {{}}, children: [], parent: null, hidden: false, checked: false, value: "", textContent: "",
+    className: "", listeners: {{}},
+    setAttribute(k, v) {{ this.attrs[k] = String(v); }},
+    getAttribute(k) {{ return k in this.attrs ? this.attrs[k] : null; }},
+    append(...xs) {{
+      for (const x of xs.flat()) {{
+        if (x == null || x === false) continue;
+        const c = typeof x === "string" ? {{tag: "#text", textContent: x, children: []}} : x;
+        if (c.parent) c.parent.children.splice(c.parent.children.indexOf(c), 1);
+        c.parent = this;
+        this.children.push(c);
+      }}
+    }},
+    replaceChildren(...xs) {{ this.children = []; this.append(...xs); }},
+    remove() {{ if (!this.parent) return; const i = this.parent.children.indexOf(this); if (i >= 0) this.parent.children.splice(i, 1); this.parent = null; }},
+    insertBefore(x, ref) {{
+      if (x.parent) x.remove();
+      x.parent = this;
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i >= 0) this.children.splice(i, 0, x); else this.children.push(x);
+    }},
+    get nextElementSibling() {{
+      if (!this.parent) return null;
+      const i = this.parent.children.indexOf(this);
+      return i >= 0 ? this.parent.children[i + 1] || null : null;
+    }},
+    focus() {{}},
+    addEventListener(ev, fn) {{ (this.listeners[ev] ||= []).push(fn); }},
+    querySelectorAll(sel) {{
+      const out = [];
+      const match = x => {{
+        if (sel.startsWith(".")) return (x.className || "").split(/\\s+/).includes(sel.slice(1));
+        return sel.split(",").map(s => s.trim()).includes(x.tag);
+      }};
+      const walk = x => {{ for (const c of x.children || []) {{ if (match(c)) out.push(c); walk(c); }} }};
+      walk(this);
+      return out;
+    }},
+    querySelector(sel) {{ return this.querySelectorAll(sel)[0] || null; }},
+  }};
+  for (const [k, v] of Object.entries(attrs || {{}})) {{
+    if (v == null || v === false) continue;
+    if (k === "text") n.textContent = String(v);
+    else if (k === "class") n.className = v;
+    else if (k === "checked") n.checked = !!v;
+    else if (k === "value") n.value = String(v);
+    else if (k.startsWith("on")) n.listeners[k.slice(2)] = [v];
+    else n.attrs[k] = String(v);
+  }}
+  n.append(...kids);
+  return n;
+}}
+const el = mkNode;
+const editSaid = (msg, text) => {{ msg.textContent = String(text); }};
+{said.group(0)}
+{ed.group(0)}
+const ST = {{choices: {json.dumps(kinds)}}};
+const textOf = n => (n.textContent || "") + (n.children || []).map(textOf).join("");
+const run = val => {{
+  let dirty = 0;
+  const ed = paymentChoicesEditor(val, () => {{ dirty++; }}, false, ST);
+  return {{ed, node: ed.node, dirty: () => dirty, line: () => textOf(ed.node.querySelector(".set-paychoice-line")),
+    open() {{ const b = ed.node.querySelector(".set-pc-change"); (b.onclick || b.listeners.click[0])(); }},
+    checks() {{ return ed.node.querySelectorAll("input").filter(i => i.attrs.type === "checkbox"); }},
+    toggle(i) {{ i.checked = !i.checked; if (i.onchange) i.onchange(); (i.listeners.change || []).forEach(fn => fn()); }},
+  }};
+}};
+const c1 = run({{ofx: {{codes: true}}}});
+const c1Line = c1.line();
+c1.open();
+const c1Kept = c1.ed.get();
+const c1Box = c1.checks()[0];
+c1.toggle(c1Box);
+const c1DroppedLine = c1.line();
+const c1Dropped = c1.ed.get();
+
+const origNoSwitch = {{ofx: {{whole: ["a1"], labels: ["a1 Card …0921"]}}}};
+const c2 = run(origNoSwitch);
+c2.open();
+const c2Untouched = c2.ed.get() === origNoSwitch;
+const c2Boxes = c2.checks();
+c2.toggle(c2Boxes[1]);
+const c2Off = c2.ed.get();
+c2.toggle(c2Boxes[1]);
+const c2On = c2.ed.get();
+const c2OnLine = c2.line();
+
+const origFf = {{firefly: {{categories: ["Medical"]}}}};
+const c3 = run(origFf);
+c3.open();
+const c3Untouched = c3.ed.get() === origFf;
+
+console.log(JSON.stringify({{c1Line, c1Kept, c1DroppedLine, c1Dropped, c2Untouched, c2Off, c2On, c2OnLine, c3Untouched}}));
+"""
+        r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual(out["c1Line"], "OFX or QFX: merchants whose code says health care")
+        self.assertEqual(out["c1Kept"], {"ofx": {"codes": True}})
+        self.assertEqual(out["c1DroppedLine"], "OFX or QFX: nothing chosen")
+        self.assertEqual(out["c1Dropped"], {})
+        self.assertTrue(out["c2Untouched"], "untouched OFX form must not add codes or mark changed")
+        self.assertEqual(out["c2Off"]["ofx"]["codes"], False)
+        self.assertEqual(out["c2On"]["ofx"]["codes"], True)
+        self.assertIn("merchants whose code says health care", out["c2OnLine"])
+        self.assertTrue(out["c3Untouched"], "untouched Firefly form must not add deposits or mark changed")
 
     def test_left_out_said(self):
         cases = [
