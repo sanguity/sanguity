@@ -886,16 +886,23 @@ class PageUnits(unittest.TestCase):
                                             ["explain.js"], f"var SERIES = {json.dumps(series, ensure_ascii=False)}, unitSaid = u => u;")
         self.assertEqual(line([{"name": "Hemoglobin", "unit": "g/dL"}], "Hemoglobin"), "Unit: g/dL, grams per decilitre.")
         self.assertEqual(line([{"name": "Platelet Count", "unit": "10³/µL"}], "Platelet Count"), "Unit: 10³/µL, thousands per microlitre.")
+        self.assertEqual(line([{"name": "Albumin", "unit": "g/L"}], "Albumin"), "Unit: g/L, grams per litre.")
         self.assertEqual(line([{"name": "Creatinine", "unit": "µmol/L", "uc": {"from": "mg/dL"}}], "Creatinine"),
                          "Shown in µmol/L, micromoles per litre; reported in mg/dL, milligrams per decilitre.")
         self.assertEqual(line([{"name": "Temperature", "unit": "°C", "uc": {"from": "°F"}}], "Temperature"),
                          "Shown in °C, degrees Celsius; reported in °F, degrees Fahrenheit.")
+        self.assertEqual(page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, [explainUnit('G/L'), explainUnit('G/l'), explainUnit(' G / L '), explainUnit('g/L')?.says ?? null])",
+                                 ["explain.js"], "var unitSaid = u => u;"),
+                         [None, None, None, "grams per litre"])
         for series, name in (([{"name": "A", "unit": "furlongs"}], "A"),                                    # a unit the table doesn't know
                              ([{"name": "B", "unit": "g/L", "uc": {"from": "furlongs"}}], "B"),             # nor the one reported
                              ([{"name": "C", "unit": "g/dL"}, {"name": "C", "unit": "g/L"}], "C"),         # two units (Q7)
                              ([{"name": "D", "unit": "g/dL", "watch": True}], "D"),                         # a watch's
                              ([{"name": "E", "unit": ""}], "E"), ([], "F"),                                  # no unit, no series
-                             ([{"name": "G", "unit": "constructor"}], "G")):                                 # an object's own key
+                             ([{"name": "G", "unit": "constructor"}], "G"),                                 # an object's own key
+                             ([{"name": "H", "unit": "G/L"}], "H"),                                         # ambiguous: giga or grams
+                             ([{"name": "I", "unit": "G/l"}], "I"),                                         # ambiguous: giga or grams
+                             ([{"name": "J", "unit": "g/L", "uc": {"from": "G/L"}}], "J")):                 # ambiguous reported unit
             with self.subTest(name=name):
                 self.assertIsNone(line(series, name))
 
