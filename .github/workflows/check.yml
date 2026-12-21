@@ -1248,10 +1248,12 @@ jobs:
           rm -f .env
           (cd "$RUNNER_TEMP/previous" 2>/dev/null && docker compose down -v) || true
 
-  # (#1598) One-click update (design §7), its images from a local registry as from ghcr.io. Path 1, the success path: an
-  # install of 9.0.0 with the updater is updated by Update now to 9.0.1. Path 2, the rollback (updater 4): then Update
-  # now to a 9.0.2 that stops after migrating goes back to 9.0.1, its files, data and schema as before (75 minutes: its
-  # up may wait out --wait-timeout 1200 before it goes back)
+  # (#1598, #1971) One-click update (design §7), its images from a local registry as from ghcr.io. Path 1, the success
+  # path: an install of 9.0.0 with the updater is updated by Update now to 9.0.1. Path 2, the rollback (updater 4):
+  # then Update now to a 9.0.2 that stops after migrating goes back to 9.0.1, its files, data and schema as before.
+  # Path 3 (#1971): 3a restarts Docker mid-update and checks recovery mode finishes it; 3b makes an update between
+  # compose files with different services stuck on purpose and checks the union stop, WHAT-HAPPENED.txt, the stuck
+  # words on Settings > Install and the hand restore (75 minutes: path 2's up may wait out --wait-timeout 1200)
   updater:
     needs: changes
     if: needs.changes.outputs.image == 'true'
@@ -1265,7 +1267,7 @@ jobs:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - name: A local registry, in ghcr.io's place
-        run: docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
+        run: docker run -d --name registry --restart unless-stopped -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
 
       - name: "Sanguity 9.0.0, 9.0.1 and 9.0.2, the app's image and the updater's, pushed there (9.0.1's compose file has one line more, so the update replaces it; 9.0.2 stops after migrating)"
         run: |
@@ -1438,18 +1440,387 @@ jobs:
           test -z "$(docker compose --profile updater ps -a -q updater)" || { echo "the updater is still there"; docker compose ps -a; exit 1; }
           docker compose ps --status running --services | grep -qx app || { echo "the app stopped"; exit 1; }
 
+      - name: "Path 3a (#1971): a fresh install of 9.0.0 with the updater, offered 9.0.1"
+        run: |
+          cd "$RUNNER_TEMP/install" && docker compose down -v
+          d="$RUNNER_TEMP/install-p3"; mkdir -p "$d"; cd "$d"
+          cp "$RUNNER_TEMP/compose-9.0.0.yaml" compose.yaml
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\nSANGUITY_IMAGE=%s\nSANGUITY_VERSION=9.0.0\nCOMPOSE_PROFILES=updater\nCI_FICTIONAL_SECRET=fictional-1598\n' "$(id -u)" "$(id -g)" "$REG" > .env
+          docker compose up -d --wait --wait-timeout 300
+          for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
+          code=$(cat data/setup-code.txt); echo "::add-mask::$code"
+          python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
+          docker compose exec -T app python3 -m server.manage list | sort > "$RUNNER_TEMP/list-p3-before"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'], h['updater'])); sys.exit(0 if h and h['ready'] and h['fresh'] and h['updater'] == '9.0.0' else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP_DIGEST" -e UPD="$UPD_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.1', 'url': updates.RELEASES_PAGE + 'tag/v9.0.1',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: "Path 3a (#1971): restart Docker mid-update and check the recovery runner finishes it"
+        run: |
+          cd "$RUNNER_TEMP/install-p3"
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1 > "$RUNNER_TEMP/updater-path3a-cli.log" 2>&1 &
+          cli_pid=$!
+          ready_to_restart=0
+          for i in $(seq 1 300); do
+            st=$(python3 -c "import json; print(json.load(open('data/updater/status.json'))['state'])" 2>/dev/null) || st=""
+            case "$st" in
+              done|rolled_back|failed|cancelled|stuck)
+                echo "path 3a run ended ($st) before Docker could be restarted"
+                cat "$RUNNER_TEMP/updater-path3a-cli.log"
+                exit 1 ;;
+            esac
+            info=$(sudo python3 -c "
+          import json
+          r = json.load(open('data/updater/runner.json'))
+          if r.get('up_started') and not r.get('ended'):
+              print(r['id'], r['new_app'], r['recoveries'])" 2>/dev/null) || info=""
+            if [ -n "$info" ] && [ "$st" = applying ]; then
+              read -r run_id new_app rec_before <<< "$info"
+              app_cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app --filter status=running)
+              if [ -n "$app_cid" ] && [ "$(docker inspect --format '{{.Image}}' "$app_cid" 2>/dev/null)" = "$new_app" ]; then
+                test "$rec_before" = 0 || { echo "expected recoveries=0 before restart, got $rec_before"; exit 1; }
+                echo "$run_id" > "$RUNNER_TEMP/p3a-run-id"
+                echo "$new_app" > "$RUNNER_TEMP/p3a-new-app"
+                ready_to_restart=1
+                echo "Restarting Docker during applying (run $run_id, app image $new_app)"
+                break
+              fi
+            fi
+            sleep 1
+          done
+          test "$ready_to_restart" = 1 || { echo "did not reach up_started with new app container within 5 minutes"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+          sudo systemctl restart docker
+          daemon_ok=0
+          for i in $(seq 1 60); do docker info >/dev/null 2>&1 && { daemon_ok=1; break; }; sleep 1; done
+          test "$daemon_ok" = 1 || { echo "Docker daemon did not come back within 60 seconds"; exit 1; }
+          reg_ok=0
+          for i in $(seq 1 30); do [ "$(docker inspect --format '{{.State.Running}}' registry 2>/dev/null)" = true ] && { reg_ok=1; break; }; sleep 1; done
+          test "$reg_ok" = 1 || { echo "registry did not restart after Docker restart"; exit 1; }
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path3a.log" 2>&1 &
+          log_pid=$!
+          rec_name="sanguity-updater-recover-${run_id:0:8}-1"
+          saw_starting=0; saw_healthy=0; saw_recover=0; saw_recover_count=0
+          ended=0
+          for i in $(seq 1 150); do
+            if [ "$saw_recover" = 0 ] && docker inspect "$rec_name" >/dev/null 2>&1; then
+              rec_cmd=$(docker inspect --format '{{json .Config.Cmd}}' "$rec_name" 2>/dev/null) || rec_cmd=""
+              rec_lbl=$(docker inspect --format '{{index .Config.Labels "org.sanguity.updater.run"}}' "$rec_name" 2>/dev/null) || rec_lbl=""
+              echo "Saw recovery runner $rec_name: cmd=$rec_cmd label=$rec_lbl"
+              echo "$rec_cmd" | grep -qF -- '"--recover"' || { echo "recovery runner missing --recover: $rec_cmd"; exit 1; }
+              test "$rec_lbl" = "$run_id" || { echo "recovery runner wrong label: $rec_lbl"; exit 1; }
+              rec_now=$(sudo python3 -c "import json; print(json.load(open('data/updater/runner.json'))['recoveries'])" 2>/dev/null) || rec_now=""
+              test "$rec_now" = 1 || { echo "expected recoveries=1 recorded before/at recovery start, got $rec_now"; exit 1; }
+              saw_recover=1; saw_recover_count=1
+            fi
+            healthy_n=0
+            for svc in app web receiver; do
+              cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running 2>/dev/null) || cid=""
+              if [ -n "$cid" ]; then
+                hs=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null) || hs=""
+                if [ "$hs" = starting ] && [ "$saw_starting" = 0 ]; then
+                  echo "Health check starting after Docker restart ($svc)"
+                  saw_starting=1
+                fi
+              fi
+              hc=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running --filter health=healthy 2>/dev/null) || hc=""
+              [ -n "$hc" ] && healthy_n=$((healthy_n + 1))
+            done
+            if [ "$healthy_n" = 3 ] && [ "$saw_healthy" = 0 ]; then
+              echo "All 3 services matched ps --filter health=healthy"
+              saw_healthy=1
+            fi
+            st=$(python3 -c "import json; print(json.load(open('data/updater/status.json'))['state'])" 2>/dev/null) || st=""
+            case "$st" in
+              done|rolled_back|failed|cancelled|stuck) ended=1; echo "path 3a status ended: $st"; break ;;
+            esac
+            sleep 2
+          done
+          wait "$cli_pid" || { echo "updater_path.py failed for path 3a"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+          cat "$RUNNER_TEMP/updater-path3a-cli.log"
+          kill "$log_pid" 2>/dev/null || true   # weakened: log follower may already have exited when updater recreated itself
+          wait "$log_pid" 2>/dev/null || true   # weakened: wait for background log follower after stopping it
+          test "$ended" = 1 && test "$st" = done || { echo "path 3a did not end done (ended=$ended st=$st)"; exit 1; }
+          test "$saw_recover" = 1 && test "$saw_recover_count" = 1 || { echo "recovery runner was not observed with recoveries=1 (saw_recover=$saw_recover)"; exit 1; }
+          test "$saw_healthy" = 1 || { echo "services were not observed healthy via ps --filter health=healthy"; exit 1; }
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
+          app_cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app --filter status=running)
+          test "$(docker inspect --format '{{.Image}}' "$app_cid")" = "$new_app"
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo python3 -c "import json; r = json.load(open('data/updater/runner.json')); assert r['id'] == '$run_id' and r['recoveries'] == 1 and r['ended'] is True, r"
+          sudo test ! -e data/updater/WHAT-HAPPENED.txt
+          grep -q "updater: update $run_id: its runner stopped before it said how the update ended" "$RUNNER_TEMP/updater-path3a.log"
+          grep -q "updater: update $run_id: interrupted while applying; a runner finds out how far it got" "$RUNNER_TEMP/updater-path3a.log"
+          grep -q "updater run ${run_id:0:8}: Finding out how far the interrupted update got" "$RUNNER_TEMP/updater-path3a.log"
+          grep -q "updater run ${run_id:0:8}: done" "$RUNNER_TEMP/updater-path3a.log"
+          ! grep -q Traceback "$RUNNER_TEMP/updater-path3a.log" || { echo "a traceback in the path 3a updater log"; exit 1; }
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3a.log" || { echo "the fictional secret reached the mailbox or the path 3a updater log"; exit 1; }
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-p3-before" -
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
+          docker compose exec -T app python3 -c "
+          from server import db as dbm
+          r = dbm.connect().execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'done' and r['from_version'] == '9.0.0' and r['to_version'] == '9.0.1', dict(r)
+          assert 'fictional-1598' not in repr(dict(r))"
+          v=""
+          for i in $(seq 1 60); do
+            v=$(docker compose exec -T app python3 -c "from server import updater; h = updater.heartbeat(); print(h and h['updater'])") || v=""
+            [ "$v" = 9.0.1 ] && break; sleep 5
+          done
+          [ "$v" = 9.0.1 ] || { echo "the updater says $v after path 3a"; exit 1; }
+          test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q updater)")" = "$REG-updater:9.0.1"
+          for i in $(seq 1 30); do [ -z "$(docker ps -aq --filter label=org.sanguity.updater.run)" ] && break; sleep 2; done
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.run)"
+          echo "path 3a saw_starting=$saw_starting saw_healthy=$saw_healthy saw_recover=$saw_recover"
+
+      - name: "Path 3b (#1971): build 9.0.3 (ci-old-only) and 9.0.4 (ci-new-only, migrates then unhealthy)"
+        run: |
+          set -e
+          build() {
+            printf '{"release": "%s", "one_click_from": "9.0.3", "manual_steps": false}\n' "$1" > docker/update.json
+            docker build --pull --target release --build-arg VERSION="$1" -t "$REG:$1" -f docker/app.Dockerfile .
+            docker build --pull --build-arg VERSION="$1" -t "$REG-updater:$1" -f docker/updater.Dockerfile .
+            docker push -q "$REG:$1"; docker push -q "$REG-updater:$1"
+          }
+          python3 - <<'PY'
+          svc = (
+              "\n  ci-old-only:\n"
+              "    image: *image\n"
+              "    user: \"${PUID:-1000}:${PGID:-1000}\"\n"
+              "    restart: unless-stopped\n"
+              "    command: [\"python3\", \"-c\", \"import time; time.sleep(3600)\"]\n"
+              "    healthcheck:\n"
+              "      disable: true\n"
+              "    read_only: true\n"
+              "    cap_drop: [ALL]\n"
+              "    security_opt: [\"no-new-privileges:true\"]\n"
+              "    tmpfs:\n"
+              "      - /tmp\n"
+          )
+          text = open("compose.release.yaml", encoding="utf-8").read()
+          open("compose.release.yaml", "w", encoding="utf-8").write(text.rstrip("\n") + "\n" + svc)
+          PY
+          docker compose -f compose.release.yaml config --quiet
+          build 9.0.3
+          sed 's/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-9.0.3}/' compose.release.yaml > "$RUNNER_TEMP/compose-9.0.3.yaml"
+          git checkout -- compose.release.yaml
+          python3 - <<'PY'
+          text = open("compose.release.yaml", encoding="utf-8").read()
+          old_hc = (
+              "    healthcheck:\n"
+              "      test: [\"CMD\", \"python3\", \"-c\", \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/healthz',timeout=3)\"]\n"
+              "      interval: 60s\n"
+              "      timeout: 5s\n"
+              "      retries: 3\n"
+          )
+          new_hc = (
+              "    healthcheck:\n"
+              "      test: [\"CMD\", \"false\"]\n"
+              "      interval: 5s\n"
+              "      timeout: 2s\n"
+              "      retries: 2\n"
+          )
+          assert text.count(old_hc) == 1, "app healthcheck block not found uniquely"
+          text = text.replace(old_hc, new_hc, 1)
+          svc = (
+              "\n  ci-new-only:\n"
+              "    image: *image\n"
+              "    user: \"${PUID:-1000}:${PGID:-1000}\"\n"
+              "    restart: unless-stopped\n"
+              "    command: [\"python3\", \"-c\", \"import time; time.sleep(3600)\"]\n"
+              "    healthcheck:\n"
+              "      disable: true\n"
+              "    read_only: true\n"
+              "    cap_drop: [ALL]\n"
+              "    security_opt: [\"no-new-privileges:true\"]\n"
+              "    tmpfs:\n"
+              "      - /tmp\n"
+          )
+          open("compose.release.yaml", "w", encoding="utf-8").write(text.rstrip("\n") + "\n" + svc)
+          PY
+          cat >> server/db.py <<'EOF'
+
+          # (CI, the updater job's path 3b) Sanguity 9.0.4: one schema step more, then its healthcheck fails fast
+          SCHEMA.append("CREATE TABLE made_by_9_0_4(x INTEGER);")
+          EOF
+          docker compose -f compose.release.yaml config --quiet
+          build 9.0.4
+          git checkout -- docker/update.json compose.release.yaml server/db.py
+          for i in "$REG" "$REG-updater"; do
+            d=$(docker image inspect --format '{{index .RepoDigests 0}}' "$i:9.0.4" | cut -d@ -f2)
+            echo "${i##*/}" 9.0.4 "$d"; test -n "$d"
+            echo "$( [ "$i" = "$REG" ] && echo APP4 || echo UPD4 )_DIGEST=$d" >> "$GITHUB_ENV"
+          done
+          docker image rm "$REG:9.0.4" "$REG-updater:9.0.4"
+
+      - name: "Path 3b (#1971): install 9.0.3 with ci-old-only, offer 9.0.4"
+        run: |
+          cd "$RUNNER_TEMP/install-p3" && docker compose down -v
+          d="$RUNNER_TEMP/install-p3b"; mkdir -p "$d"; cd "$d"
+          cp "$RUNNER_TEMP/compose-9.0.3.yaml" compose.yaml
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\nSANGUITY_IMAGE=%s\nSANGUITY_VERSION=9.0.3\nCOMPOSE_PROFILES=updater\nCI_FICTIONAL_SECRET=fictional-1598\n' "$(id -u)" "$(id -g)" "$REG" > .env
+          cp -p .env "$RUNNER_TEMP/env-before-p3b"; cp -p compose.yaml "$RUNNER_TEMP/compose-before-p3b"
+          docker compose up -d --wait --wait-timeout 300
+          docker compose ps --status running --services | grep -qx ci-old-only || { echo "ci-old-only did not start"; exit 1; }
+          for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
+          code=$(cat data/setup-code.txt); echo "::add-mask::$code"
+          python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
+          docker compose exec -T app python3 -m server.manage list | sort > "$RUNNER_TEMP/list-p3b-before"
+          docker compose exec -T app python3 -c "from server import db as dbm; print(dbm.connect().execute('PRAGMA user_version').fetchone()[0])" > "$RUNNER_TEMP/schema-before-p3b"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'], h['updater'])); sys.exit(0 if h and h['ready'] and h['fresh'] and h['updater'] == '9.0.3' else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP4_DIGEST" -e UPD="$UPD4_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.4', 'url': updates.RELEASES_PAGE + 'tag/v9.0.4',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: "Path 3b (#1971): stuck run, union stop, WHAT-HAPPENED.txt, Settings > Install words and hand restore"
+        run: |
+          cd "$RUNNER_TEMP/install-p3b"
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path3b.log" 2>&1 &
+          log_pid=$!
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.4 --start --run-id-file "$RUNNER_TEMP/p3b-run-id"
+          run_id=$(cat "$RUNNER_TEMP/p3b-run-id")
+          backup=""
+          for i in $(seq 1 300); do
+            backup=$(sudo python3 -c "
+          import json
+          r = json.load(open('data/updater/runner.json'))
+          if r.get('id') == '$run_id' and r.get('up_started'):
+              print(r['backup'])" 2>/dev/null) || backup=""
+            if [ -n "$backup" ]; then
+              test -f "backups/$backup" || { echo "backup $backup missing before moving aside"; exit 1; }
+              mv "backups/$backup" "backups/$backup.aside"
+              echo "Moved backups/$backup aside to trigger stuck on restore --rollback"
+              break
+            fi
+            sleep 1
+          done
+          test -n "$backup" || { echo "runner.json did not reach up_started within 5 minutes"; exit 1; }
+          st=""
+          for i in $(seq 1 150); do
+            st=$(python3 -c "import json; s = json.load(open('data/updater/status.json')); print(s['state'] if s['id'] == '$run_id' else '')" 2>/dev/null) || st=""
+            case "$st" in
+              done|rolled_back|failed|cancelled|stuck) break ;;
+            esac
+            sleep 2
+          done
+          kill "$log_pid" 2>/dev/null || true   # weakened: log follower stops once the stuck run finishes
+          wait "$log_pid" 2>/dev/null || true   # weakened: wait for background log follower after stopping it
+          cat data/updater/status.json
+          test "$st" = stuck || { echo "expected path 3b to end stuck, got $st"; exit 1; }
+          # 9.0.4 migrated the database before going unhealthy and failing restore --rollback
+          python3 -c "
+          import sqlite3, sys
+          d = sqlite3.connect('data/sanguity.db')
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(sys.argv[1]) + 1
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_4'\").fetchone() is not None" "$(cat "$RUNNER_TEMP/schema-before-p3b")"
+          # runner.json root's and 0600, ended; WHAT-HAPPENED.txt handed to PUID at 0600 and readable without sudo
+          test "$(sudo stat -c '%u %a' data/updater/runner.json)" = "0 600"
+          sudo python3 -c "import json; r = json.load(open('data/updater/runner.json')); assert r['id'] == '$run_id' and r['ended'] is True, r"
+          test "$(stat -c '%u %g %a' data/updater/WHAT-HAPPENED.txt)" = "$(id -u) $(id -g) 600"
+          test -r data/updater/WHAT-HAPPENED.txt
+          cat data/updater/WHAT-HAPPENED.txt
+          grep -qF "run $run_id" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  docker compose stop" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  cp -p .env.before-update-9.0.3 .env" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  cp -p compose.yaml.before-update-9.0.3 compose.yaml" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/$backup --yes" data/updater/WHAT-HAPPENED.txt
+          grep -qF "  docker compose up -d" data/updater/WHAT-HAPPENED.txt
+          python3 -c "
+          import json, sys
+          msg = json.load(open('data/updater/status.json'))['message']
+          for need in ('WHAT-HAPPENED.txt', 'restore --rollback /backups/' + sys.argv[1] + ' --yes', 'Sanguity was stopped.'):
+              assert need in msg, f'missing {need!r} in {msg!r}'" "$backup"
+          ! grep -v "app said: " "$RUNNER_TEMP/updater-path3b.log" | grep -q Traceback || { echo "a traceback in the path 3b updater log"; exit 1; }
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3b.log" || { echo "the fictional secret reached the mailbox or the path 3b updater log"; exit 1; }
+          # check services from both compose files are stopped after stuck()
+          for svc in app web receiver ci-new-only ci-old-only; do
+            running=$(docker ps -q --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running)
+            test -z "$running" || { echo "service $svc is still running after stuck: $running"; exit 1; }
+          done
+          # explicit check of docker compose stop for a service that exists only in the other compose file (ci-new-only vs 9.0.3's compose.yaml)
+          set +e   # weakened: recording real docker compose stop behavior on a service missing from the active compose file
+          stop_out=$(docker compose stop ci-new-only 2>&1)
+          stop_rc=$?
+          set -e
+          echo "docker compose stop ci-new-only (on 9.0.3 compose.yaml): rc=$stop_rc out=$stop_out"
+          # put the backup back and run the exact hand commands from WHAT-HAPPENED.txt
+          mv "backups/$backup.aside" "backups/$backup"
+          python3 - "$backup" <<'PY'
+          import subprocess, sys
+          backup = sys.argv[1]
+          want = [
+              "docker compose stop",
+              "cp -p .env.before-update-9.0.3 .env",
+              "cp -p compose.yaml.before-update-9.0.3 compose.yaml",
+              f"docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes",
+              "docker compose up -d",
+          ]
+          lines = open("data/updater/WHAT-HAPPENED.txt", encoding="utf-8").read().splitlines()
+          start = next(i for i, l in enumerate(lines) if l.startswith("The way back by hand")) + 1
+          cmds = []
+          for l in lines[start:]:
+              if not l.startswith("  "):
+                  break
+              cmds.append(l[2:])
+          assert cmds == want, f"unexpected hand commands: {cmds!r} != {want!r}"
+          for cmd in cmds:
+              print("RUN:", cmd, flush=True)
+              subprocess.run(cmd.split(), check=True)
+          PY
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.3
+          cmp .env "$RUNNER_TEMP/env-before-p3b"
+          cmp compose.yaml "$RUNNER_TEMP/compose-before-p3b"
+          docker compose exec -T -e SCHEMA="$(cat "$RUNNER_TEMP/schema-before-p3b")" app python3 -c "
+          import os
+          from server import db as dbm
+          d = dbm.connect()
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(os.environ['SCHEMA'])
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_4'\").fetchone() is None, 'made_by_9_0_4 is there'
+          r = d.execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'stuck' and r['from_version'] == '9.0.3' and r['to_version'] == '9.0.4', dict(r)
+          assert 'WHAT-HAPPENED.txt' in r['message'], r['message']
+          assert 'fictional-1598' not in repr(dict(r))
+          n = d.execute(\"SELECT COUNT(*) FROM activity WHERE action='update.stuck'\").fetchone()[0]
+          assert n == 1, n"
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-p3b-before" -
+          ls -d data/before-restore-*
+          test "$(ls -d data/before-restore-* | wc -l)" = 1
+          python3 -c "
+          import glob, sqlite3, sys
+          (folder,) = glob.glob('data/before-restore-*')
+          d = sqlite3.connect(folder + '/sanguity.db')
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(sys.argv[1]) + 1
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_4'\").fetchone() is not None" "$(cat "$RUNNER_TEMP/schema-before-p3b")"
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --stuck-words --to 9.0.4 --backup "$backup"
+
       - name: Show the containers, their logs and the mailbox
         if: failure()
         run: |
           set +e   # weakened: a dump after a failure; each line shows what it can, a file or container missing is part of what it shows
-          cd "$RUNNER_TEMP/install"
-          docker compose ps -a; docker ps -a
-          docker compose logs --no-color
-          cat "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-path2.log"
-          ls -la data data/updater; cat data/updater/status.json data/updater/heartbeat.json
+          docker ps -a
+          for d in "$RUNNER_TEMP/install" "$RUNNER_TEMP/install-p3" "$RUNNER_TEMP/install-p3b"; do
+            if [ -d "$d" ]; then
+              echo "=== $d ==="
+              (cd "$d" && docker compose ps -a && docker compose logs --no-color)
+              ls -la "$d/data" "$d/data/updater"
+              cat "$d/data/updater/status.json" "$d/data/updater/heartbeat.json"
+            fi
+          done
+          cat "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-path2.log" "$RUNNER_TEMP/updater-path3a-cli.log" "$RUNNER_TEMP/updater-path3a.log" "$RUNNER_TEMP/updater-path3b.log"
 
       - name: Stop and remove
         if: always()
         run: |
-          cd "$RUNNER_TEMP/install" && docker compose down -v || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
+          for d in "$RUNNER_TEMP/install" "$RUNNER_TEMP/install-p3" "$RUNNER_TEMP/install-p3b"; do
+            [ -d "$d" ] && (cd "$d" && docker compose down -v) || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
+          done
           docker rm -f registry || true   # weakened: cleanup that always runs; a registry that never started has nothing to remove
