@@ -2162,7 +2162,7 @@ plain on purpose (`AtRest`).
   (`main._profiles_for`), an admin's too (`is_admin` is never read). A digest is kept per profile in memory, keyed by
   the records' revision, and read only after the membership is.
 - **Limits:** 30 profiles, 20 doses each, 3 appointments; one profile that can't be read is `error: true`, its error
-  logged without its message.
+  logged without its message; a count of what's new that fails leaves only `news` null, logged the same way.
 - **What's sent:** nothing; no notification, share link, feed or export carries it.
 - **At rest:** nothing but the two plain settings (profile ids, a boolean).
 - **Review:** met (4.1.1, 4.1.3, 4.2.1, 7.1.2). No finding.

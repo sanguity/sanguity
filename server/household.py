@@ -127,11 +127,14 @@ def _key(db, pid):
     return r["records_rev"], r["created"], watch_store.stamp(db, pid), clock.today().isoformat()
 
 
-def _meds(db, pid, rev):
-    """{key: {"name", "spans", "start", "stop", "gaps"}} of the medications the records page lists (none hidden)."""
+def _meds(db, pid, rev, held=None):
+    """{key: {"name", "spans", "start", "stop", "gaps"}} of the medications the records page lists (none hidden). held:
+    a dict the records read are left in, {"key": rev, "data"} (digest)."""
     from . import medications, records
     body = records.cached_body(pid, rev)
     data = json.loads(body) if body else (records.assemble(db, pid) or {})
+    if held is not None:
+        held.update(key=rev, data=data)
     out = {}
     for m in data.get("medications") or []:
         if isinstance(m, dict) and m.get("key"):
@@ -142,14 +145,14 @@ def _meds(db, pid, rev):
     return out
 
 
-def _read(db, pid, key):
+def _read(db, pid, key, held=None):
     from . import calendar, followups, med_reminders, watch_store
     today = date.fromisoformat(key[3])
     near = lambda n: ((today - timedelta(days=n)).isoformat(), (today + timedelta(days=n)).isoformat())   # noqa: E731
     lines = med_reminders.listing(db, pid)
     meds, phone = {}, []
     if any(not r.get("paused") for r in lines):
-        meds = _meds(db, pid, key[:2])
+        meds = _meds(db, pid, key[:2], held)
         lo, hi = near(DOSE_DAYS + 1)
         rows = (watch_store.load(db, pid) or {}).get("med_doses")
         rows = rows if isinstance(rows, list) else []   # the phone's file is the receiver's: whatever its shape
@@ -165,10 +168,11 @@ def _read(db, pid, key):
             "upcoming": calendar.upcoming_rows(db, pid)}
 
 
-def digest(db, pid):
+def digest(db, pid, held=None):
     """The profile's inputs for today: {"meds", "lines", "doses", "phone", "followups", "upcoming"}, kept until its
     records, its phone file or the server's day change; None for no such profile. The medications are put together
-    only for a profile with a schedule line not paused. The caller checks the membership first."""
+    only for a profile with a schedule line not paused, and left in held (a dict of the caller's, for this request alone)
+    when they were, for the news count to read too (whats_new.count). The caller checks the membership first."""
     from . import records
     with records._snapshot(db):   # the key and what it keys read from one state of the database
         key = _key(db, pid)
@@ -178,7 +182,7 @@ def digest(db, pid):
             hit = _digests.get(pid)
             if hit and hit["key"] == key:
                 return hit["part"]
-        part = _read(db, pid, key)
+        part = _read(db, pid, key, held)
     with _lock:
         _digests[pid] = {"key": key, "part": part}
     return part
@@ -202,11 +206,11 @@ def _hm(at, zone):
     return (at.astimezone(zone) if at.tzinfo else at).strftime("%H:%M")
 
 
-def part(db, p, day, zone):
+def part(db, p, day, zone, held=None):
     """One profile's part of the answer: p is a row of main._profiles_for (the caller's membership, read in this
-    request); day the caller's date; zone the caller's (a ZoneInfo, or None for the server's own)."""
+    request); day the caller's date; zone the caller's (a ZoneInfo, or None for the server's own); held: digest's."""
     from . import calendar, medications
-    dg = digest(db, p["id"])
+    dg = digest(db, p["id"], held)
     if dg is None:
         raise LookupError("no such profile")
     phone = [{"id": None, "med": medications.med_key(d["name"]), "t": d["t"], "status": d["status"], "slot": None,
@@ -253,14 +257,18 @@ def build(db, s, profiles, ip):
     shown = [p for p in profiles if p["id"] not in left]
     out = []
     for p in shown[:HOUSEHOLD_MOST]:
+        held = {}   # the profile's records, if its digest puts them together: once for the doses and the news (#1670)
         try:
-            got = part(db, p, day, zone)
-            news = whats_new.count(db, s["id"], p["id"], day)   # (#1670, whats-new 4) what's new to this person there: counts only
-            got["news"] = news if news["imports"] else None
+            got = part(db, p, day, zone, held)
         except Exception:   # weakened: one profile that can't be read is said as such, the rest still answer
             log.exception("household: profile %s couldn't be read", p["id"])
             out.append({"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")), "error": True})
             continue
+        try:
+            news = whats_new.count(db, s["id"], p["id"], day, held)   # (#1670, whats-new 4) what's new to this person there: counts only
+            got["news"] = news if news["imports"] else None
+        except Exception:   # weakened: a count that fails leaves news null; the profile's doses still answer (#1670)
+            log.exception("household: what's new on profile %s couldn't be counted", p["id"])
         activity.once(db, s, p["id"], "view", ip, {"on": "household"}, key="household")
         out.append(got)
     return {"day": day.isoformat(), "zone": name or None, "profiles": out, "more": max(0, len(shown) - HOUSEHOLD_MOST),
