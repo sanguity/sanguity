@@ -546,6 +546,14 @@ class File(unittest.TestCase):
                 self.assertFalse("/ency/" in p.path or p.hostname.endswith("ncbi.nlm.nih.gov")
                                  or p.hostname.startswith(("evsexplore.", "ncit.")), p.geturl())
 
+    def test_percent_unit_text_and_egfr_source(self):   # (#1520 slice 7 review)
+        units = {u: e for e in explanations.load()["units"] for u in e["units"]}
+        self.assertEqual(units["%"]["text"], "Parts in each hundred.")
+        self.assertIn("https://medlineplus.gov/lab-tests/estimated-glomerular-filtration-rate-egfr-and-gfr-tests/",
+                      units["mL/min/1.73m2"]["checked"])
+        self.assertNotIn("https://medlineplus.gov/lab-tests/glomerular-filtration-rate-gfr-test/",
+                         units["mL/min/1.73m2"]["checked"])
+
     def test_each_panel_is_written_from_a_public_domain_source(self):   # (#1520 slice 8) MedlinePlus, with verified URLs
         site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
         panels = explanations.load()["panels"]
