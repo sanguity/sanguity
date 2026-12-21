@@ -15039,13 +15039,14 @@ def explain_check(check, browser, base, cookies):
                                     and pop_tk["foot"] == "Written for Sanguity.")
         s10_esc["timeline-kinds"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_tk)}), document.querySelector({json.dumps(sel_tk)}).getAttribute('aria-expanded')]") == [False, True, "false"]
         # claim drawer (denied claim with lines) + provider-denied note sourced from explanations.json
-        denied_ok = js("""() => {
+        denied_ok = js("""async () => {
+          await loadDetails(EV.filter(x => x.k === 'claim').map(x => x.id));
           const ev = EV.find(x => x.k === 'claim' && /denied/i.test(DATA.details[x.id]?.status || '') && (DATA.details[x.id]?.lines || []).length)
             || EV.find(x => x.k === 'claim' && /denied/i.test(DATA.details[x.id]?.status || ''));
           if (!ev) return {found: false};
           openEvent(ev);
           const pd = explainTerm('provider-denied');
-          const notes = [...document.querySelectorAll('#dbody .note')].map(n => n.textContent);
+          const notes = [...document.querySelectorAll('#dbody .dnote')].map(n => n.textContent);
           const want = pd ? `${pd.term}: ${pd.text[0].toLowerCase()}${pd.text.slice(1)}` : '';
           return {found: true, id: ev.id, hasNote: !!want && notes.includes(want), notes};
         }""")
@@ -15086,9 +15087,10 @@ def explain_check(check, browser, base, cookies):
           const synEvs = [];
           try {
             // 2. costs-claims (scoped to #costTable, all claims so PROVIDER_DENIED status renders in the table)
+            state.preset = 'all'; state.from = Date.parse('2020-01-01T00:00:00Z'); state.to = Date.parse('2030-01-01T00:00:00Z');
+            costState.seen = [state.preset, state.from, state.to].join();
             costState.view = 'claims';
             costState.limit = 1000;
-            state.preset = 'all'; state.from = Date.parse('2020-01-01T00:00:00Z'); state.to = Date.parse('2030-01-01T00:00:00Z');
             renderCosts();
             checkPlace('costs-claims', document.getElementById('costTable')?.textContent || '');
             // 3. costs-plan (synthetic plan year with family deductible so every costs-plan label renders in #planCard)
@@ -15102,7 +15104,12 @@ def explain_check(check, browser, base, cookies):
             if (synEvs.length) EV.push(...synEvs);
             for (const c of CATS) state.cats.add(c.k);
             renderFilters(); renderList();
-            checkPlace('timeline-kinds', document.getElementById('tlEvents')?.textContent || '');
+            const tlTxt = document.getElementById('tlEvents')?.textContent || '';
+            const savedTlView = state.tlView;
+            state.tlView = 'journal'; renderTimelineTab();
+            const jTxt = document.getElementById('tlJournal')?.textContent || '';
+            state.tlView = savedTlView; renderTimelineTab();
+            checkPlace('timeline-kinds', tlTxt + ' ' + jTxt);
           } finally {
             for (const s of synEvs) { const i = EV.indexOf(s); if (i >= 0) EV.splice(i, 1); }
             DATA.oop = savedOop;
@@ -15202,15 +15209,16 @@ def explain_check(check, browser, base, cookies):
         tab_click(pg, "#tab-timeline")
         pg.wait_for_function("!!document.getElementById('tlEvents')", timeout=10000)
         seen["timeline-kinds"] = j2("document.querySelectorAll('#tlEvents button.ex-info').length")
-        denied_fb = j2("""(() => {
+        denied_fb = j2("""async () => {
+          await loadDetails(EV.filter(x => x.k === 'claim').map(x => x.id));
           const ev = EV.find(x => x.k === 'claim' && /denied/i.test(DATA.details[x.id]?.status || ''));
           if (!ev) return [false, 0];
           openEvent(ev);
-          const has = [...document.querySelectorAll('#dbody .note')].some(n => /Provider denied:/.test(n.textContent));
+          const has = [...document.querySelectorAll('#dbody .dnote')].some(n => /Provider denied:/.test(n.textContent));
           const info = document.querySelectorAll('#dbody button.ex-info').length;
           closeDrawer();
           return [has, info];
-        })()""")
+        }""")
         state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         other = [c for c in cons2 if "/api/explanations" not in c[1]]
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
