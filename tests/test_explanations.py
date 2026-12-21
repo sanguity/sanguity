@@ -569,6 +569,14 @@ class File(unittest.TestCase):
             if "page" in e:
                 self.assertNotIn("/ency/", urllib.parse.urlsplit(e["page"]).path, e["page"])
 
+    def test_metabolic_panel_text(self):   # (#1520 slice 8 review)
+        p = {e["id"]: e for e in explanations.load()["panels"]}["metabolic"]
+        self.assertIn("waste products removed by the kidneys", p["text"])
+        self.assertIn("the body's main source of energy.", p["text"])
+        self.assertIn("often done at a checkup, and to check the kidneys and fluid balance.", p["text"])
+        self.assertNotIn("main sugar", p["text"])
+        self.assertNotIn("kidneys, liver and fluid balance", p["text"])
+
 
 class Coverage(unittest.TestCase):
     """What has an entry: equalities, not subsets, so a slice that writes an entry must take it off its list."""
