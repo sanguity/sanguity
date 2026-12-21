@@ -30,7 +30,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, activity, atrest, crypto, db as dbm, main, med_reminders, med_supply, notify,   # noqa: E402
-                    profiles as prof, records, settings, supply, twofactor)
+                    profiles as prof, records, settings, supply, twofactor, uploads)
 from tests import netguard   # noqa: E402
 from tests.fakentfy import FakeNtfy   # noqa: E402
 
@@ -164,6 +164,18 @@ class Notify(unittest.TestCase):
 
     def topic(self, name):
         return "/" + notify.topic(self.db(), self.uid[name])
+
+    def keep_imports(self):
+        """(whats-new 4) the imports a test adds to Ben go after it (records.drop), so the next starts from RECORDS alone."""
+        before = set(records.imports(self.db(), self.pid))
+        def drop():
+            db = dbm.connect()
+            try:
+                with dbm.transaction(db):
+                    records.drop(db, self.pid, [i for i in records.imports(db, self.pid) if i not in before])
+            finally:
+                db.close()
+        self.addCleanup(drop)
 
     # ------------------------------------------------------------ off by default
     def test_nothing_is_sent_or_contacted_before_a_server_is_set(self):
@@ -375,6 +387,7 @@ class Notify(unittest.TestCase):
         self.opt_in("lee", "results", pid=self.other)
         with dbm.transaction(db):
             notify.new_results(db, self.pid, 81)   # queued for both
+        db.execute("UPDATE notify_sent SET created=created-?", (notify.RESULTS_QUIET,))   # (#1670) 82 isn't held back by 81: what this test checks is access, not coalescing  # owner OK 2026-12-19
         db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (self.uid["lee"], self.pid))
         self.addCleanup(lambda: dbm.connect().execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')",
                                                        (self.uid["lee"], self.pid)))
@@ -703,6 +716,7 @@ class Notify(unittest.TestCase):
         self.assertEqual(notify.run_queued(db), 1)
         self.assertEqual(notify.run_queued(db), 0)
         self.assertEqual(self.bodies(), ["Sanguity: new records for Ben"])   # (#1670) decision 9  # owner OK 2026-12-19
+        db.execute("UPDATE notify_sent SET created=created-?", (notify.RESULTS_QUIET,))   # (#1670) 43 and 44 aren't held back by 42  # owner OK 2026-12-19
         # a pull rolled back makes none
         with self.assertRaises(RuntimeError), dbm.transaction(db):
             notify.new_results(db, self.pid, 43)
@@ -714,6 +728,64 @@ class Notify(unittest.TestCase):
         notify.choose(db, self.uid["kim"], self.pid, "results", False)
         self.assertEqual(notify.run_queued(db), 0)
         self.assertEqual(db.execute("SELECT state FROM notify_sent WHERE key LIKE 'results:44:%'").fetchone()[0], "dropped")
+
+    def test_new_records_within_ten_minutes_are_one_notification(self):   # (#1670, whats-new 4; Owner question 1 (b))
+        self.set_server()
+        self.opt_in("lee", "results")
+        db, lee = self.db(), self.uid["lee"]
+        keys = lambda: [r[0] for r in db.execute("SELECT key FROM notify_sent ORDER BY id")]   # noqa: E731
+        for iid in (90, 91, 92):   # an upload in three files, or a pull and a typed result
+            with dbm.transaction(db):
+                notify.new_results(db, self.pid, iid)
+        self.assertEqual(keys(), [f"results:90:{lee}"])
+        self.assertEqual(notify.run_queued(db), 1)
+        with dbm.transaction(db):
+            notify.new_results(db, self.pid, 93)   # sent, and still within ten minutes: held back too
+        self.assertEqual(keys(), [f"results:90:{lee}"])
+        db.execute("UPDATE notify_sent SET created=created-?", (notify.RESULTS_QUIET,))
+        with dbm.transaction(db):
+            notify.new_results(db, self.pid, 94)   # ten minutes on
+        self.assertEqual(notify.run_queued(db), 1)
+        self.assertEqual(self.bodies(), ["Sanguity: new records for Ben"] * 2)
+        db.execute("UPDATE notify_sent SET state='failed' WHERE key=?", (f"results:94:{lee}",))
+        with dbm.transaction(db):
+            notify.new_results(db, self.pid, 95)   # a failed one holds nothing back
+        self.opt_in("lee", "results", pid=self.other)
+        with dbm.transaction(db):
+            notify.new_results(db, self.other, 96)   # nor does another profile's (made, not sent: the allowed-words test reads Ben's)
+        self.assertEqual(keys()[-2:], [f"results:95:{lee}", f"results:96:{lee}"])
+
+    def test_who_brought_it_isnt_told_and_rebuilds_and_imports_of_nothing_tell_no_one(self):   # (#1670, whats-new 4)
+        self.set_server()
+        self.opt_in("kim", "results")
+        self.opt_in("lee", "results")
+        self.keep_imports()
+        db, kim, lee = self.db(), self.uid["kim"], self.uid["lee"]
+        visit = {"events": [{"id": 1, "t": D(-1), "k": "visit", "title": "Visit (fictional)"}], "details": {}, "labs": [], "costs": []}
+        nothing = {"events": [], "details": {}, "labs": [], "costs": []}
+
+        def told(data, origin, by=None, job=None):
+            """who'd be told of one import of data into Ben: stored, its job made (who started it, who saved it), imported()"""
+            db.execute("DELETE FROM notify_sent")
+            with dbm.transaction(db):
+                iid = records.store(db, self.pid, data, origin, by=by)
+                if job is not None:
+                    up = uploads.create(db, self.pid, job[0])
+                    db.execute("""INSERT INTO jobs(profile_id, upload_id, created_by, confirmed_by, state, importer, import_id, created)
+                                  VALUES(?, ?, ?, ?, 'done', 'csv', ?, 1)""", (self.pid, up, job[0], job[1], iid))
+                notify.imported(db, self.pid, iid)
+            return sorted(r[0] for r in db.execute("SELECT user_id FROM notify_sent"))
+        self.assertEqual(told(visit, "manual", by=kim), [lee])                # typed in by kim
+        self.assertEqual(told(visit, "upload", job=(kim, kim)), [lee])        # kim's upload, saved by kim
+        self.assertEqual(told(visit, "sync", job=(None, None)), [kim, lee])   # a scheduled pull: both
+        self.assertEqual(told(visit, "sync", job=(kim, None)), [lee])         # a pull kim started (Owner question 3)
+        self.assertEqual(told(visit, "dataset"), [kim, lee])                  # the command line: both
+        self.assertEqual(told(visit, "build"), [])                            # the setup build's rebuild: never
+        self.assertEqual(told(nothing, "sync", job=(None, None)), [])         # an import of nothing
+        with self.assertRaises(RuntimeError), dbm.transaction(db):            # rolled back with its import: none
+            notify.imported(db, self.pid, records.store(db, self.pid, visit, "dataset"))
+            raise RuntimeError("the save failed")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM notify_sent").fetchone()[0], 0)
 
     # ------------------------------------------------------------ doses
     def test_a_dose_due_is_sent_once_at_its_time(self):
