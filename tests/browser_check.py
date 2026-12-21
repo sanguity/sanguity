@@ -15056,6 +15056,11 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
         pop_cl = js(TPOP)
         exp_cl = js(f"document.querySelector({json.dumps(sel_cl)}).getAttribute('aria-expanded')")
+        axe10 = []
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            axe10 += axe_check(page, f"About these words popover in claim drawer, 1400 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
         page.keyboard.press("Escape")
         page.wait_for_timeout(100)
         s10_ok["claim"] = (meta_cl == ["About these words", "About these words", "explainPop", "false", True]
@@ -15080,19 +15085,18 @@ def explain_check(check, browser, base, cookies):
           const hadCats = new Set(state.cats);
           const synEvs = [];
           try {
-            // 2. costs-claims (include all claims so PROVIDER_DENIED status renders in the table)
+            // 2. costs-claims (scoped to #costTable, all claims so PROVIDER_DENIED status renders in the table)
             costState.view = 'claims';
             costState.limit = 1000;
             state.preset = 'all'; state.from = Date.parse('2020-01-01T00:00:00Z'); state.to = Date.parse('2030-01-01T00:00:00Z');
             renderCosts();
-            checkPlace('costs-claims', document.getElementById('view-costs')?.textContent || '');
-            // 3. costs-plan (synthetic plan year with family deductible so every costs-plan label renders)
+            checkPlace('costs-claims', document.getElementById('costTable')?.textContent || '');
+            // 3. costs-plan (synthetic plan year with family deductible so every costs-plan label renders in #planCard)
             const yr = {plan: 999901, start: '2026-01-01', end: '2026-12-31', share: 200, towardDeductible: 100, claims: [], noSplit: 0};
             DATA.oop = {...(savedOop || {}), plans: [{id: 999901, start: '2026-01-01', deductible: 1000, oop: 3000, familyDeductible: 2000}], years: [yr]};
             costState.view = 'summary';
             renderCosts();
-            const card = planCard(yr);
-            checkPlace('costs-plan', card.textContent || '');
+            checkPlace('costs-plan', document.getElementById('planCard')?.textContent || '');
             // 4. timeline-kinds (all dates, plus synthetic immunization if profile has none)
             if (!hadImm) synEvs.push({id: 999902, ts: Date.parse('2026-06-01T12:00:00Z'), te: Date.parse('2026-06-01T12:00:00Z'), k: 'immunization', title: 'Flu vaccine', sub: ''});
             if (synEvs.length) EV.push(...synEvs);
@@ -15105,13 +15109,49 @@ def explain_check(check, browser, base, cookies):
             costState.view = savedView; costState.limit = savedLimit;
             state.cats = hadCats;
             state.preset = savedPreset; state.from = savedFrom; state.to = savedTo;
-            renderFilters(); renderList();
+            renderCosts(); renderFilters(); renderList(); renderTimeline();
           }
           return bad;
         }""")
-        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels, list each place's terms with the Sanguity credit, claim lists Plan paid and Your share, denied claim reads provider-denied note from explanations.json, and Escape returns focus",
-              all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote") and where10_bad == [],
-              [s10_ok, s10_esc, denied_ok, where10_bad, want10])
+        # 390 px phone check: #tlKindsInfo moves into the Filters sheet beside kindChecksHd, opens aboutSheet, returns focus, and moves back on desktop
+        page.set_viewport_size({"width": 390, "height": 844})
+        tk_phone_ok, tk_desk_back = False, False
+        try:
+            page.wait_for_timeout(200)
+            tab_click(page, "#tab-timeline")
+            page.click("#ftoggle")
+            page.wait_for_function("!!document.querySelector('dialog.sheet[open] #tlKindsInfo')", timeout=5000)
+            tk_meta_ph = js(NEST_CHECK, "dialog.sheet[open] #tlKindsInfo")
+            page.click("dialog.sheet[open] #tlKindsInfo")
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            tk_sh = js("""() => { const d = aboutSheet.d, b = d && d.querySelector('.sheet-body');
+              return d && {open: d.open, pop: document.getElementById('explainPop').matches(':popover-open'),
+                h: d.querySelector('.sheet-hd h2').textContent,
+                terms: [...b.querySelectorAll('dl.ex-terms dt')].map(x => x.textContent),
+                foot: b.querySelector('.ex-foot')?.textContent ?? null}; }""")
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                axe10 += axe_check(page, f"About record kinds sheet, 390 px, {scheme}")[0]
+            page.emulate_media(color_scheme="light")
+            page.locator("dialog.sheet[open]", has_text="About record kinds").locator(".sheet-x").click()
+            page.wait_for_function("!aboutSheet.d.open", timeout=5000)
+            page.wait_for_timeout(100)
+            tk_back = js("[document.activeElement?.id === 'tlKindsInfo', document.getElementById('tlKindsInfo')?.getAttribute('aria-expanded')]")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(100)
+            tk_phone_ok = (tk_meta_ph == ["About record kinds", "About record kinds", "explainPop", "false", True]
+                           and tk_sh and tk_sh["open"] and not tk_sh["pop"] and tk_sh["h"] == "About record kinds"
+                           and tk_sh["terms"] == want10["timeline-kinds"] and tk_sh["foot"] == "Written for Sanguity."
+                           and tk_back == [True, "false"])
+        finally:
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.emulate_media(color_scheme="light")
+            page.wait_for_timeout(200)
+        tk_desk_back = js("(() => { const tk = document.getElementById('tlKindsInfo'); return !!tk && tk.previousElementSibling?.id === 'chips' && tk.nextElementSibling?.id === 'qBox'; })()")
+        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels (and inside Filters sheet at 390 px), list each place's terms with the Sanguity credit, claim lists Plan paid and Your share, denied claim reads provider-denied note from explanations.json, Escape/close returns focus, and axe finds nothing serious",
+              all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote")
+              and where10_bad == [] and tk_phone_ok and tk_desk_back and not axe10,
+              [s10_ok, s10_esc, denied_ok, where10_bad, tk_phone_ok, tk_desk_back, axe10[:6], want10])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:

@@ -320,7 +320,7 @@ const explainTabindex = p => {
 function explainTermsBody(place, {title = EXPLAIN_SAYS.resultsTitle} = {}) {
   const terms = explainTerms(place); if (!terms.length) return [];
   const foot = terms.some(t => t.group === "results") ? EXPLAIN_SAYS.resultsFoot
-    : (() => { const c = [...new Set(terms.map(t => t.credit).filter(Boolean))]; return c.length ? `${c.join(". ")}.` : null; })();
+    : (() => { const c = [...new Set(terms.map(t => t.credit).filter(Boolean).map(x => x.replace(/\.$/, "")))]; return c.length ? `${c.join(". ")}.` : null; })();
   return present(title ? el("p", {class: "ex-title", text: title}) : null,
     el("dl", {class: "ex-terms"}, ...terms.flatMap(t => [el("dt", {text: t.term}), el("dd", {text: t.text})])),
     foot ? el("p", {class: "ex-foot", text: foot}) : null);
