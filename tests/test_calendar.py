@@ -433,6 +433,79 @@ class Calendar(unittest.TestCase):
             self.assertLessEqual(len(part.encode("utf-8")), 75)
         self.assertEqual(folded[:-2].replace("\r\n ", ""), line, "unfolds to the same line, no character split")
 
+    def test_control_and_direction_chars_dropped(self):   # #1970
+        from server import appeals, bidi, followups, rec_requests
+        # escape(): C0/C1 controls (except tab and line breaks) and direction controls dropped; tab and RTL letters kept
+        all_c0_c1 = "".join(chr(c) for c in list(range(0x00, 0x09)) + [0x0b, 0x0c] + list(range(0x0e, 0x20)) + list(range(0x7f, 0xa0)))
+        self.assertEqual(calendar.escape(f"A\tB{all_c0_c1}\u202e\u2066\u200f\u061cدواء;,\nC\r\nD\rE"), "A\tBدواء\\;\\,\\nC\\nD\\nE")
+
+        # Full feed with every kind of event carrying control and direction characters
+        odd = "\x00\x07\x1b\x7f\x9f\u202e\u2066\u200e"
+        day = TODAY + timedelta(days=5)
+        db = dbm.connect()
+        pid = prof.create_profile(db, f"Pat{odd}ient", owner_id=self.uid["robin"])
+        meds_data = {
+            "built": "2026-11-01T00:00:00+00:00", "source": f"Imp{odd}ort",
+            "events": [
+                {"id": 1, "t": D(-200), "k": "med", "title": f"Fict{odd}orin\x8510 mg", "sub": ""},
+                {"id": 2, "t": D(-25), "k": "rx", "title": f"FICT{odd}ORIN\x8510MG", "sub": "Pharmacy fill"},
+            ],
+            "details": {
+                "1": {"type": "med", "instructions": f"One{odd} tablet daily"},
+                "2": {"type": "med", "daysSupply": 30, "quantity": "30 TAB"},
+            },
+            "labs": [lab_series(f"Hemo{odd}globin", f"C{odd}BC", [-300, -210, -121, -30])],
+            "costs": [],
+            "upcoming": [{"t": day.isoformat() + "T10:30:00", "title": f"Vi{odd}sit\troom\x85A", "who": f"Dr.{odd} Example",
+                          "where": f"Cli{odd}nic", "dx": "", "procs": []}],
+        }
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, meds_data, "dataset")
+                med_key = next(iter(med_reminders.current(db, pid)))
+                med_reminders.add(db, pid, {"id": self.uid["robin"], "username": "robin"}, {
+                    "med": med_key, "name": f"Fict{odd}orin",
+                    **med_reminders.line(["08:00"], [{"amount": 1, "unit": f"tab{odd}let"}], list(med_reminders.DAYS), D(-10), None),
+                    "tz": "UTC"})
+                med_supply.put(db, pid, {"id": self.uid["robin"], "username": "robin"},
+                               med_supply.clean({"med": med_key, "remind": True}))
+            # also verify direct med_reminders.feed_events() cleans Full medication names and falls back when empty
+            evs, _ = med_reminders.feed_events(db, pid, True, TODAY)
+            self.assertEqual(len(evs), 1)
+            self.assertEqual(evs[0]["summary"], "Fictorin 10 mg · 1 tablet")
+            self.assertEqual(evs[0]["dose"], "One tablet daily")
+            self.assertEqual(evs[0]["amount"], "1 tablet")
+            with (mock.patch.object(med_reminders, "current", lambda *a: {med_key: {"name": f" {odd} ", "spans": []}}),   # weakened: fictional empty-after-strip name
+                  mock.patch.object(med_reminders, "listing", lambda *a: [{   # weakened: fictional schedule line for the empty-name fallback
+                        "id": 99, "med": med_key, "name": f" {odd} ", "times": ["09:00"],
+                        "amounts": [{"amount": 1, "unit": "tab"}], "days": list(med_reminders.DAYS),
+                        "from": D(-10), "until": None, "tz": "UTC", "asneeded": False, "dose": None,
+                        "on": True, "paused": False}])):
+                fallback, _ = med_reminders.feed_events(db, pid, True, TODAY)
+                self.assertEqual(fallback[0]["summary"], "Medication · 1 tab")
+
+            dated = lambda kind: [{"ident": f"{kind}|1", "day": day, "summary": f"{kind}{odd} name", "words": True}]   # noqa: E731
+            feed = {"profile_id": pid, "profile_name": f"Pat{odd}ient", "details": "full", "labs": 1, "meds": 1,
+                    "tz": "UTC", "user_id": self.uid["robin"]}
+            with (mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")),   # weakened: fictional follow-up with control/bidi chars
+                  mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")),   # weakened: fictional request with control/bidi chars
+                  mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal"))):   # weakened: fictional appeal with control/bidi chars
+                text = calendar.build(db, feed, "http://testserver", now=datetime(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=timezone.utc))
+            cal = parse(text)
+            self.assertEqual(len(cal["events"]), 7, "appointment, labs, med reminder, refill, follow-up, request, appeal")
+            unfolded = "\n".join(unfold(text))
+            bad = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]|" + bidi.CONTROLS.pattern)
+            self.assertIsNone(bad.search(unfolded), f"control or bidi char left in feed: {bad.search(unfolded)!r}")
+            self.assertIn("SUMMARY:Visit\troomA", unfolded, "tab kept, C1 NEL dropped in escape()")
+            self.assertEqual(unescape(cal["props"]["X-WR-CALNAME"][1]), "Sanguity · Patient")
+            summaries = {unescape(e["SUMMARY"][1]) for e in cal["events"]}
+            for want in ("Visit\troomA", "Labs expected (CBC)", "Fictorin 10 mg · 1 tablet",
+                         f"Supply: Fictorin 10 mg, counted to {D(5)}", "follow-up name", "request name", "appeal name"):
+                self.assertIn(want, summaries)
+        finally:
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.close()
+
     def test_zones(self):
         feed = {"profile_id": self.pid, "profile_name": "x", "details": "full", "labs": 0, "tz": "Nowhere/Fictional"}
         db = dbm.connect()
