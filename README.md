@@ -1414,7 +1414,7 @@ own proxy setting is in the database, which isn't there yet.
 It counts as another install there: with the recovery phrase, nothing is sent until you make a new one (**Settings →
 Install → Backups → Off-site copies → New recovery phrase**), and until the old server's last key envelope is 7 days old
 the card says another Sanguity uses the folder and deletes nothing there. If the old server comes back, give one of
-them another folder.
+them another folder. If the copy was made before off-site copies were set up, set them up again: they're off.
 
 ### Encryption at rest
 
