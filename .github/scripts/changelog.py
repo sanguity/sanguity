@@ -204,6 +204,7 @@ def release_notes(version, repo=REPO, tag=None, unreleased=False):
     parts.append("---\n"
                  f"Every change: [CHANGELOG.md]({blob}CHANGELOG.md). "
                  f"**Image:** `ghcr.io/{repo}:{version}` (linux/amd64, linux/arm64, linux/arm/v7). "
+                 f"One-click updates: the optional `ghcr.io/{repo}-updater:{version}` ([README]({blob}README.md#one-click-updates-optional)). "
                  f"Upgrading: [README]({blob}README.md#upgrading-to-a-release).")
     text = LOCAL_LINK.sub(lambda m: f"]({blob}{m.group(1)})", "\n\n".join(parts)) + "\n"
     if len(text) > LIMIT - DIGESTS_ROOM:

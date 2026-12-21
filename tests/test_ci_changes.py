@@ -344,6 +344,14 @@ class Digests(unittest.TestCase):
         self.write(head + "- z" + "z" * (pad - 1) + tail)
         self.assertEqual(changelog.release_notes("1.2.0")[1], [], "exactly the room left is still fine")
 
+    def test_the_footer_names_the_updater(self):
+        self.write("## [Unreleased]\n\n## [9.9.9] - 2026-12-19\n\n### Fixed\n- x\n\n### Upgrade notes\nNothing to do.\n")
+        text, errors = changelog.release_notes("9.9.9", tag="v9.9.9")
+        self.assertEqual(errors, [])
+        self.assertIn("One-click updates: the optional `ghcr.io/sanguity/sanguity-updater:9.9.9` "
+                      "([README](https://github.com/sanguity/sanguity/blob/v9.9.9/README.md#one-click-updates-optional)).", text)
+        self.assertIn("Upgrading: [README](", text)
+
 
 class Stage(unittest.TestCase):
     """(#1196) The release's stage in words, from one place (STAGE, server/general.py): the GitHub release's title,
