@@ -980,11 +980,11 @@ def png(path, w, h, bands):
 # low (Acyclovir, 30 TAB at 2 tablets a day -> 5 days left, earlier than its usual 30-day supply) and count (Ondansetron,
 # As needed, with the count noted in OWN["supply"] after its fill). Added here without drawing from R and without claims,
 # so no earlier event id, claim or payment moves.
-add(at(END - timedelta(days=10), 17), "rx", "Allopurinol 300 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
+add(at(END - timedelta(days=10), 17), "rx", "Allopurinol 300 mg tablet", "Pharmacy fill · 30-day supply",
     {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
-add(at(END - timedelta(days=10), 17), "rx", "Acyclovir 400 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
+add(at(END - timedelta(days=10), 17), "rx", "Acyclovir 400 mg tablet", "Pharmacy fill · 30-day supply",
     {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30, "quantity": "30 TAB"})
-add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy fill · Corner Pharmacy · 30-day supply",
+add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy fill · 30-day supply",
     {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
 
 # ------------------------------------------------------------------ write
