@@ -1717,8 +1717,41 @@ class Runner:
         return True
 
     def stop_list(self):
-        """(Owner question 7) What the rollback and stuck stop: the up list (and the old one, once read) but setup."""
+        """(Owner question 7) Fallback service list for stop_services(): the up list (and the old one, once read) but setup."""
         return [n for n in dict.fromkeys([*(self.services or []), *(self.old_services or [])]) if n != "setup"]
+
+    def stop_services(self):
+        """Stop the project's running services (except updater and setup) using the active compose file's services,
+        and stop any running non-updater/non-setup project containers absent from it (orphans from the other compose
+        file, since `docker compose stop` fails on service names not in the active file). Returns 0 only when listing
+        containers, stopping orphans, and `docker compose stop` all succeeded; otherwise the first non-zero exit code."""
+        base = compose_args(self.inst)
+        code, out = docker([*base, "config", "--services"], TIMEOUT["config"])
+        present = ([n for n in dict.fromkeys(lines(out)) if SERVICE.fullmatch(n) and n not in ("updater", "setup")]
+                   if code == 0 else [])
+        if not present:
+            present = self.stop_list() or ["app", "web", "receiver"]
+        pcode, pout = docker(["ps", "--no-trunc",
+                              "--filter", f"label={COMPOSE}project={self.inst.project}",
+                              "--filter", f"label={COMPOSE}oneoff=False",
+                              "--filter", "status=running",
+                              "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'],
+                             TIMEOUT["inspect"])
+        orphans = []
+        if pcode == 0:
+            for line in lines(pout):
+                cols = line.split(None, 1)
+                if len(cols) != 2:
+                    continue
+                cid, svc = cols
+                if not re.fullmatch(r"[0-9a-f]{64}", cid) or cid == self.updater_cid:
+                    continue
+                if svc in ("updater", "setup") or svc in present:
+                    continue
+                orphans.append(cid)
+        ecode = docker(["stop", *orphans], TIMEOUT["stop"])[0] if orphans else 0
+        scode, _ = docker([*base, "stop", *present], TIMEOUT["stop"])
+        return pcode or ecode or scode
 
     def go_back(self, why):
         """(R2, design §5.5) Back to the version before, why (A_* or R_INTERRUPTED) the reason: Sanguity stopped; .env
@@ -1737,7 +1770,7 @@ class Runner:
             base, old = compose_args(self.inst), {"from": self.old}
             self.stage("rolling_back", S_RB_STOP.format(**old))
             self.noted(rolling_back=True)
-            code, _ = docker([*base, "stop", *self.stop_list()], TIMEOUT["stop"])
+            code = self.stop_services()
             if code != 0:
                 return self.stuck(B_STOP.format(code=code), stop=False)
             if self.flag("edited"):
@@ -1829,8 +1862,7 @@ class Runner:
         as well (written first, so the status names it only once it's there), and in the log. Returns False."""
         stopped = False
         if stop:
-            code, _ = docker([*compose_args(self.inst), "stop", *self.stop_list()], TIMEOUT["stop"])
-            stopped = code == 0
+            stopped = self.stop_services() == 0
         stage = (self.status.doc or {}).get("stage") or ""
         fill = way_back(os.path.basename(self.inst.env), os.path.basename(self.inst.files[0]), self.old,
                         self.flag("edited"), self.flag("replaced"), self.backup, self.flag("up_started"))

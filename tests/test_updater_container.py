@@ -357,6 +357,10 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("logs", "--tail", "20"), HEX),
     seq(w("ps", "-q", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*", w("--filter"),
         "label=com\\.docker\\.compose\\.service=(?:app|web|receiver)", w("--filter", "status=running", "--filter", "health=healthy")),
+    seq(w("ps", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*",
+        w("--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running", "--format",
+          '{{.ID}} {{.Label "com.docker.compose.service"}}')),
+    seq(w("stop"), HEX + "(?:\x1f" + HEX + ")*"),
 )]
 
 
@@ -484,12 +488,16 @@ class Commands(unittest.TestCase):
         self.assertNotIn("Traceback", out)
 
     def back_argvs(self, base, app):
-        """(R2, R8) The rollback after up, exactly: the new app's tail, the stop, the restore, the old files, up, the
-        checks."""
+        """(R2, R8) The rollback after up, exactly: the new app's tail, stop_services() (the active file's services,
+        project orphans listed, compose stop), the restore, the old files, up, the checks."""
         return [
             ["ps", "-a", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
              "label=com.docker.compose.service=app", "--filter", "label=com.docker.compose.oneoff=False"],
             ["logs", "--tail", "20", NEW_APP_CID],
+            [*base, "config", "--services"],
+            ["ps", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity",
+             "--filter", "label=com.docker.compose.oneoff=False", "--filter", "status=running",
+             "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'],
             [*base, "stop", "app", "web", "receiver"],
             [*base, "run", "--rm", "--no-deps", "-T", "app", "python", "-m", "server.manage", "restore", "--rollback",
              "/backups/sanguity-backup-20261218-120000.tar.gz", "--yes"],
@@ -1996,7 +2004,11 @@ class GoBack(Applies):
         d, scratch = self.site.d, self.scratch
         self.site.fake.on(f"compose * -f {scratch}/* config --services", out="setup\napp\nweb\nreceiver\nextra\nupdater\n",
                           side={os.path.join(self.site.mbox, "backup.json"): json.dumps(handed())})
-        self.site.fake.on(f"compose * -f {d}/compose.yaml * config --services", out="setup\napp\nweb\nreceiver\nupdater\n")
+        # active compose file is the new one (with extra) during go_back's stop, then the old one (without extra) for up
+        self.site.fake.on(f"compose * -f {d}/compose.yaml * config --services",
+                          out="setup\napp\nweb\nreceiver\nextra\nupdater\n",
+                          after=[rule(f"compose * -f {d}/compose.yaml * config --services",
+                                      out="setup\napp\nweb\nreceiver\nupdater\n")])
         self.site.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver extra", code=1)
         code, out = self.run_main()
         self.assertEqual((code, self.site.read("status.json")["state"]), (1, "rolled_back"))
@@ -2004,6 +2016,86 @@ class GoBack(Applies):
         self.assertEqual(stops, [["stop", "app", "web", "receiver"], ["stop", "app", "web", "receiver", "extra"]])
         ups = [a[a.index("--no-build") + 1:] for a in self.calls("compose") if "--wait" in a]
         self.assertEqual(ups, [["setup", "app", "web", "receiver", "extra"], ["setup", "app", "web", "receiver"]])
+
+    def test_stop_services_handles_single_file_services_and_orphans(self):
+        d, scratch = self.site.d, self.scratch
+        old_orphan = "d" * 64
+        new_orphan = "e" * 64
+        setup_cid = "f" * 64
+        ps_pat = 'ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.oneoff=False *'
+        self.site.fake.on(f"compose * -f {scratch}/* config --services",
+                          out="setup\napp\nweb\nreceiver\nci-new-only\nupdater\n",
+                          side={os.path.join(self.site.mbox, "backup.json"): json.dumps(handed())})
+        # go_back sees new compose (ci-new-only, no ci-old-only); stuck sees old compose (ci-old-only, no ci-new-only)
+        self.site.fake.on(f"compose * -f {d}/compose.yaml * config --services",
+                          out="setup\napp\nweb\nreceiver\nci-new-only\nupdater\n",
+                          after=[rule(f"compose * -f {d}/compose.yaml * config --services",
+                                      out="setup\napp\nweb\nreceiver\nci-old-only\nupdater\n")])
+        # real Compose v2 fails if stop names a service absent from the active compose file
+        self.site.fake.on("compose * stop *ci-old-only*", code=1,
+                          after=[rule("compose * stop *ci-new-only*", code=1)])
+        self.site.fake.on(ps_pat,
+                          out=f"{APP_CID} app\n{CID} updater\n{setup_cid} setup\n{old_orphan} ci-old-only\n",
+                          after=[rule(ps_pat, out=f"{APP_CID} app\n{CID} updater\n{setup_cid} setup\n{new_orphan} ci-new-only\n")])
+        self.site.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver ci-new-only", code=1)
+        self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
+        code, out = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertIn("Sanguity was stopped.", st["message"])
+        self.assertNotIn("Sanguity may still be running.", st["message"])
+        stops = [a[a.index("stop"):] for a in self.calls("compose") if "stop" in a]
+        self.assertEqual(stops, [
+            ["stop", "app", "web", "receiver"],
+            ["stop", "app", "web", "receiver", "ci-new-only"],
+            ["stop", "app", "web", "receiver", "ci-old-only"],
+        ])
+        orphan_stops = [a for a in self.calls() if a[0] == "stop"]
+        self.assertEqual(orphan_stops, [["stop", old_orphan], ["stop", new_orphan]])
+
+    def test_stop_services_ps_failure_reports_may_still_be_running(self):
+        ps_pat = 'ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.oneoff=False *'
+        self.site.up_fails()
+        self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
+        self.site.fake.on(ps_pat, code=0, after=[rule(ps_pat, code=1)])
+        code, _ = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertIn("Sanguity may still be running.", st["message"])
+        self.assertNotIn("Sanguity was stopped.", st["message"])
+
+    def test_stop_services_orphan_stop_failure_reports_may_still_be_running(self):
+        new_orphan = "e" * 64
+        ps_pat = 'ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.oneoff=False *'
+        self.site.up_fails()
+        self.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", code=1)
+        self.site.fake.on(ps_pat, out="", after=[rule(ps_pat, out=f"{new_orphan} ci-new-only\n")])
+        self.site.fake.on(f"stop {new_orphan}", code=1)
+        code, _ = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertIn("Sanguity may still be running.", st["message"])
+        self.assertNotIn("Sanguity was stopped.", st["message"])
+
+    def test_stop_services_never_stops_updater_or_setup(self):
+        setup_cid = "f" * 64
+        other_upd = "9" * 64
+        ps_pat = 'ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.oneoff=False *'
+        self.site.fake.on(ps_pat, out=f"{CID} ci-renamed\n{other_upd} updater\n{setup_cid} setup\n{APP_CID} app\n")
+        self.site.inst = self.u.labels(CID)
+        self.r.inst = self.site.inst
+        self.r.services = ["setup", "app", "web", "receiver"]
+        self.assertEqual(self.r.stop_services(), 0)
+        self.assertEqual([a for a in self.calls() if a[0] == "stop"], [])
+
+    def test_stop_services_falls_back_when_config_fails(self):
+        self.site.inst = self.u.labels(CID)
+        self.r.inst = self.site.inst
+        self.r.services = ["setup", "app", "web", "receiver", "extra"]
+        self.site.fake.on("compose * config --services", code=1)
+        self.assertEqual(self.r.stop_services(), 0)
+        stops = [a[a.index("stop"):] for a in self.calls("compose") if "stop" in a]
+        self.assertEqual(stops, [["stop", "app", "web", "receiver", "extra"]])
 
 
 class Verify(Applies):
