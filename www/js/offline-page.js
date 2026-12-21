@@ -40,7 +40,7 @@ const OFFLINE = {on: false, copy: null};   // the same flag as offline.js's: on,
       await new Promise(r => setTimeout(r));
       if (leaving) throw err;
       away();
-      throw new Error(NEEDS_SERVER);
+      throw Object.assign(new Error(NEEDS_SERVER), {offline: true});
     }
     reached = true;
     if (OFFLINE.on && !document.body.classList.contains("offline-page")) back();

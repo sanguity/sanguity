@@ -343,11 +343,11 @@ function guPoll(now) {
     } catch (e) {
       if (gen !== GU.gen) return;
       GU.polling = false;
-      if ((e instanceof TypeError || e.status >= 500) && (prev === "applying" || prev === "rolling_back")) {
+      if (e.message === "signed out") { guStop(); return; }
+      if ((e instanceof TypeError || e.offline || e.status >= 500) && (prev === "applying" || prev === "rolling_back")) {
         guWait();
         return;
       }
-      if (e.message === "signed out") { guStop(); return; }
       sayIn($("#guMsg"), e.message, true);
       clearTimeout(GU.timer);
       GU.timer = null;
