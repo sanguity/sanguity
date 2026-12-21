@@ -4,7 +4,8 @@
   written another way where may_alias allows, or another test);
 - a test in two units within one import ("Hemoglobin (g/L)" beside "Hemoglobin", kind "split"), taken out of the lab
   names table and asked here: Chart them together or Keep them as their own chart where the two convert exactly, else
-  the three choices. Only where the bracket is the series' own unit (_split_base): any other names another test
+  the three choices. Two whose names differ in letter case only are one test; the profile's chart so named, in another
+  unit, is asked about too, as charting them together renames the import's ("renames"). Only where the bracket is the series' own unit (_split_base): any other names another test
   ("Testosterone (Free)", "Creatinine (Urine)") or a source, which the lab names table asks about.
 
 One rule (units.pair and units.holds), shared with the records (units.name_apart) and Waiting for you (look.unit_items).
@@ -35,6 +36,14 @@ def _split_base(name, unit):
             return n[:i].rstrip() or None
         i = n.find(" (", i + 1)
     return None
+
+
+def _by_name(series):
+    """name -> the series of that name in series ({name: series}): in its own letter case, else the first in any."""
+    folded = {}
+    for n, s in series.items():
+        folded.setdefault(n.casefold(), s)
+    return lambda name: series.get(name) or folded.get(name.casefold())
 
 
 def offers(e):
@@ -79,6 +88,10 @@ def plan(db, pid, importer, data, lab_plan, have=None):
     for s in named:
         if _chart_ok(s):
             mine.setdefault(s["name"], s)
+    chart_of, main_of = _by_name(charts), _by_name(mine)   # (letter case alone doesn't make two tests)
+    first_of = {}   # a name in any letter case -> the import's first series of it, the one with the most results
+    for n, s in mine.items():
+        first_of.setdefault(n.casefold(), s)
     chosen = None
     groups, ids, taken = {}, set(), set()
     for i, s in enumerate(named):
@@ -87,40 +100,42 @@ def plan(db, pid, importer, data, lab_plan, have=None):
             continue
         ref = f"s:{i}"
         base = _split_base(s["name"], s["unit"])
-        other = mine.get(base) if base else None
+        other = main_of(base) if base else None
+        if other is None and s["name"] not in charts:   # "QUIXOTIN" in mg/L beside "Quixotin" in ng/mL
+            base, other = s["name"], first_of.get(s["name"].casefold())
+            if other is not None and common.unit_key(other["unit"]) == common.unit_key(s["unit"]):
+                other = None
         is_split = other is not None and other is not s and units._code({**s, "name": base}) == units._code(other)
         if is_split:
-            if ref in remembered:
-                continue
-            test, kind = base, "split"
-            t = {**s, "name": test}
-            f = charts.get(test) or other
+            kind, f = "split", chart_of(base) or other
         else:
             if ref in pending:
                 continue
-            test, kind = s["name"], "chart"
-            t = s
-            f = charts.get(test)
+            kind, f = "chart", chart_of(s["name"])
         if f is None or f is s:
             continue
+        test = f["name"]
+        renames = kind == "chart" and test != s["name"]   # the profile charts it in another letter case
+        if (is_split or renames) and ref in remembered:
+            continue
+        t = {**s, "name": test}
         p = units.pair(t, f)
         if p is None:
             continue
         code, factor = p
-        if kind == "chart":
-            if factor is not None:
-                continue
+        exact = factor is not None
+        if kind == "chart" and not renames and exact:
+            continue
+        if kind == "chart" and not exact:
             if chosen is None:
                 chosen = unitchoices.chosen(db, pid)
             c = chosen.get(unitchoices.lookup(test, code, s["unit"]))
-            if units.holds(c, units._canon(t), s["unit"], f["unit"]) is not None:
+            said = units.holds(c, units._canon(t), s["unit"], f["unit"])
+            if said == "apart" or said and not renames:   # (the same unit, in another letter case: asked, to be renamed)
                 ids.add(c["id"])
                 continue
-            exact = False
-        else:
-            exact = factor is not None
         uk = common.unit_key(s["unit"])
-        key = (kind, test, uk)
+        key = (kind, test, uk, renames)
         if key in groups:
             groups[key]["of"].append(i)
             groups[key]["n"] += _count(s)
@@ -128,16 +143,18 @@ def plan(db, pid, importer, data, lab_plan, have=None):
                 taken.add(ref)
             continue
         may_alias = (not exact) and units.may_alias(units._canon(t), s["unit"], f["unit"])
-        targets = [] if exact else units.unit_targets(have + named, test, s["unit"], units.TARGETS_MOST, skip=(s["name"],))
+        targets = [] if exact else units.unit_targets(have + named, test, s["unit"], units.TARGETS_MOST,
+                                                         skip=(s["name"], other["name"] if is_split else test))
         if kind == "split" and not exact and not may_alias and not targets:
             continue
         if kind == "split" and ref in pending:
             taken.add(ref)
-        apart = _apart_name(have, test, s["unit"], uk) if kind == "chart" else s["name"]
+        apart = _apart_name(have, test, s["unit"], uk) if kind == "chart" and not renames else s["name"]
         groups[key] = {"ref": f"u:{i}", "of": [i], "kind": kind, "test": test, "name": s["name"],
                        "unit": s["unit"].strip(), "to_unit": f["unit"], "loinc": code, "n": _count(s),
                        "exact": exact, "may_alias": may_alias, "targets": targets, "apart": apart,
-                       "new_chart": kind == "split" and test not in charts}   # its chart comes with this import
+                       "new_chart": kind == "split" and test not in charts,   # its chart comes with this import
+                       "renames": renames}
     if taken:
         listed = [copy.deepcopy(e) for e in lab_plan["listed"] if e["ref"] not in taken]
         lab_plan = {**lab_plan, "listed": listed, "targets": lab_plan["targets"] if listed else []}
@@ -157,14 +174,16 @@ def recheck(unit_plan, data, lab_plan):
 
     def own(i, test):
         s = labs[i] if isinstance(i, int) and 0 <= i < len(labs) else None
-        return isinstance(s, dict) and _split_base(s.get("name"), s.get("unit")) == test
+        if not isinstance(s, dict) or not isinstance(s.get("name"), str):
+            return False
+        return test.casefold() in (s["name"].casefold(), (_split_base(s["name"], s.get("unit")) or "").casefold())
     kept = [{**e, "of": [i for i in e["of"] if own(i, e["test"])]} if e.get("kind") == "split" else e for e in asked]
     return {**unit_plan, "asked": [e for e in kept if e["of"]]}
 
 
 def public(e):
     """A question as the review's summary and page have it: without what only the save reads."""
-    return {k: v for k, v in e.items() if k not in ("of", "new_chart")}
+    return {k: v for k, v in e.items() if k not in ("of", "new_chart", "renames")}
 
 
 def _target_map(e):
@@ -216,7 +235,7 @@ def choices(unit_plan, sent):
             for i in e["of"]:
                 rename[f"s:{i}"] = target
                 keep[f"s:{i}"] = target
-        elif e["kind"] == "chart":
+        elif e["kind"] == "chart" and not e.get("renames"):
             unit.append((e["test"], e.get("loinc"), e["unit"], ch, e["to_unit"]))
         else:
             if ch in ("together", "alias"):

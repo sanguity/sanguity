@@ -2182,6 +2182,68 @@ class LabMapping(unittest.TestCase):
         finally:
             db.close()
 
+    def test_unit_letter_case_doesnt_make_two_tests(self):   # (review of 2026-12-21, M1)
+        want = {"Quixotin": [("ng/mL", None), ("mg/L", ["ng/mL", 1000.0])]}
+        charted = lambda pid: {n: [(s["unit"], s.get("join")) for s in self.data(pid)["labs"] if s["name"] == n]  # noqa: E731
+                               for n in {s["name"] for s in self.data(pid)["labs"]}}
+        for made in ("as_csv", "as_fhir"):
+            mk = getattr(self, made)
+            with self.subTest(made=made, where="one import"):
+                pid = self.profile(f"Case one {made}")
+                j = self.previewed(pid, mk(("Quixotin", 12, "ng/mL", "2025-06-01"), ("Quixotin", 13, "ng/mL", "2025-06-02"),
+                                           ("QUIXOTIN", 9, "mg/L", "2025-06-03")))
+                self.assertEqual([(q["kind"], q["test"], q["name"], q["apart"], q["to_unit"], q["exact"]) for q in j["units"]],
+                                 [("split", "Quixotin", "QUIXOTIN", "QUIXOTIN", "ng/mL", True)])
+                self.assertEqual([e["name"] for e in j["labs"]], ["Quixotin"])
+                self.assertNotIn("renames", j["units"][0])
+                self.save(pid, j, units={j["units"][0]["ref"]: {"choice": "together"}})
+                self.assertEqual(charted(pid), want)
+                j = self.previewed(pid, mk(("QUIXOTIN", 8, "mg/L", "2025-09-01")))   # remembered
+                self.assertEqual(j["units"], [])
+                self.save(pid, j)
+                self.assertEqual({s["name"] for s in self.data(pid)["labs"]}, {"Quixotin"})
+            with self.subTest(made=made, where="a file's own bracket"):
+                j = self.previewed(self.profile(f"Case bracket {made}"), mk(
+                    ("Quixotin", 12, "ng/mL", "2025-06-01"), ("QUIXOTIN (mg/L)", 9, "mg/L", "2025-06-03"), ("QUIXOTIN (Free)", 9, "mg/L", "2025-06-03")))
+                self.assertEqual([(q["test"], q["name"]) for q in j["units"]], [("Quixotin", "QUIXOTIN (mg/L)")])
+            with self.subTest(made=made, where="the profile's chart"):
+                pid = self.profile(f"Case chart {made}")
+                self.save(pid, self.previewed(pid, mk(("Quixotin", 12, "ng/mL", "2025-01-01"))))
+                j = self.previewed(pid, mk(("QUIXOTIN", 9, "mg/L", "2025-06-03")))
+                self.assertEqual([(q["kind"], q["test"], q["name"], q["apart"], q["exact"]) for q in j["units"]],
+                                 [("chart", "Quixotin", "QUIXOTIN", "QUIXOTIN", True)])
+                self.save(pid, j, units={"u:0": {"choice": "together"}})
+                self.assertEqual(charted(pid), want)
+            with self.subTest(made=made, where="kept apart"):
+                pid = self.profile(f"Case apart {made}")
+                self.save(pid, self.previewed(pid, mk(("Quixotin", 12, "ng/mL", "2025-01-01"))))
+                self.save(pid, self.previewed(pid, mk(("QUIXOTIN", 9, "mg/L", "2025-06-03"))), units={"u:0": {"choice": "apart"}})
+                self.assertEqual(charted(pid), {"Quixotin": [("ng/mL", None)], "QUIXOTIN": [("mg/L", None)]})
+                self.assertEqual(self.previewed(pid, mk(("QUIXOTIN", 8, "mg/L", "2025-09-01")))["units"], [])
+            with self.subTest(made=made, where="the same unit written another way"):
+                pid = self.profile(f"Case alias {made}")
+                self.save(pid, self.previewed(pid, mk(("Fictase", 40, "U/L", "2025-01-01"))))
+                j = self.previewed(pid, mk(("FICTASE", 41, "units/L", "2025-06-03")))
+                self.assertEqual([(q["kind"], q["test"], q["may_alias"]) for q in j["units"]], [("chart", "Fictase", True)])
+                self.save(pid, j, units={"u:0": {"choice": "alias"}})
+                self.assertEqual(charted(pid), {"Fictase": [("U/L", None), ("units/L", ["U/L", 1.0])]})
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/look").json()["units"], [])
+            with self.subTest(made=made, where="left unchosen"):
+                pid = self.profile(f"Case left {made}")
+                self.save(pid, self.previewed(pid, mk(("Quixotin", 12, "ng/mL", "2025-01-01"))))
+                self.save(pid, self.previewed(pid, mk(("QUIXOTIN", 9, "mg/L", "2025-06-03"))))
+                self.assertEqual((set(charted(pid)), self.own(pid)), ({"Quixotin", "QUIXOTIN"}, []))
+        # a bracket's own test in its own letter case comes first: "FICTIN" here has another code
+        j = self.previewed(self.profile("Case codes first"), csv(
+            *[[f"2025-06-0{i}", "FICTIN", "12", "ng/mL", "", "", "", "11111-1"] for i in (1, 2, 3)],
+            ["2025-06-04", "Fictin", "12", "ng/mL", "", "", "", "22222-2"], ["2025-06-05", "Fictin", "13", "ng/mL", "", "", "", "22222-2"],
+            ["2025-06-06", "Fictin", "9", "mg/L", "", "", "", "22222-2"]))
+        self.assertEqual([(q["test"], q["name"]) for q in j["units"]], [("Fictin", "Fictin (mg/l)")])
+        # two codes are two tests, whatever their letter case
+        j = self.previewed(self.profile("Case codes"), csv(["2025-06-01", "Quixotin", "12", "ng/mL", "", "", "", "11111-1"],
+                                                           ["2025-06-03", "QUIXOTIN", "9", "mg/L", "", "", "", "22222-2"]))
+        self.assertEqual(j["units"], [])
+
     def test_unit_one_choice_split_not_asked(self):
         pid = self.profile("Unit split one choice")
         csv_text = HEAD + f'2025-06-02,"{self.VITD}",30,ng/mL,,,,\n2025-09-01,"{self.VITD}",32,ng/mL,,,,\n2025-09-02,"{self.VITD}",75,nmol/L,,,,\n'
