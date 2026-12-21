@@ -14,9 +14,11 @@
 "use strict";
 const sgEarlyEnd = (() => {
   const real = window.fetch.bind(window), got = new Map();
+  let done = false;
   const plain = o => !!o && o.cache === "no-store" && o.credentials === "same-origin"
     && Object.keys(o).every(k => k === "cache" || k === "credentials" || k === "headers") && !Object.keys(o.headers || {}).length;
   const ask = path => {
+    if (done) return Promise.resolve();
     const p = real("api/" + path, {cache: "no-store", credentials: "same-origin", headers: {}});
     p.catch(() => {});   // (offline, or the server away: whoever takes it hears so)
     got.set(path, p);
@@ -28,8 +30,8 @@ const sgEarlyEnd = (() => {
     return real(input, opts);
   };
   ask("settings/user");
-  ask("me").then(r => r.ok ? r.clone().json() : null).then(me => {
-    if (!me || me.user.must_change_pw || me.user.needs_two_factor) return;
+  ask("me").then(r => r && r.ok ? r.clone().json() : null).then(me => {
+    if (done || !me || me.user.must_change_pw || me.user.needs_two_factor) return;
     if (me.household_start && !location.search && !location.hash) return;   // Household opens (app.js)
     const list = me.profiles || [];
     let named = null, want = 0;
@@ -43,6 +45,6 @@ const sgEarlyEnd = (() => {
     ask("explanations");
     ask("lab-test-pages");
   }).catch(() => {});
-  const end = () => { end.left = [...got.keys()]; got.clear(); };
+  const end = () => { done = true; end.left = [...got.keys()]; got.clear(); };
   return end;
 })();
