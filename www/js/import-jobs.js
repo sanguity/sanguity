@@ -948,7 +948,7 @@
       items.length ? node("ul", {}, items) : j.restored || j.prepOwnNote ? null
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       // (#1670, whats-new 3) what its results flagged, when it brought any
-      j.import_id != null && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
+      j.import_id > 0 && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
       restoredLine(j.restored, true),
       prepLeftLine(j.restored, j.prepMost),
       ...ownLine(j),

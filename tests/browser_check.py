@@ -20066,7 +20066,7 @@ def doc_links_1766_check(check, browser, base, cookies):
             if not n:
                 break
             page.click("#docLinks .link-un >> nth=0")
-            page.wait_for_function(f"document.querySelectorAll('#docLinks .link-un').length === {n - 1}", timeout=10000)
+            page.wait_for_function(f"!!document.getElementById('docLinks') && document.querySelectorAll('#docLinks .link-un').length === {n - 1}", timeout=10000)
         none = js("[document.querySelectorAll('#docLinks li').length, document.getElementById('docLinks').textContent]")
         page.keyboard.press("Escape")
         page.wait_for_function(f"!!document.querySelector(\"#docList .doc-row[data-doc='{letter}']\")", timeout=10000)
@@ -50131,7 +50131,7 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"check stopped: {stopped(e)}")
         try:
-            start_part("pages-4")   # #1029: --part pages-4 runs from here to the next start_part(…): Labs' Latest (#993 to #1027), the range and number readers (#780 to #839), About this person, heights, children's growth and a child's preset
+            start_part("pages-4")   # #1029: --part pages-4 runs from here to the next start_part(…): Labs' Latest (#993 to #1027), the range and number readers (#780 to #839), About this person, heights, children's growth and a child's preset, and each page's own stylesheet (cold-load 2b)
             if PART == "pages-4":   # (run alone: what pages-3's reference ranges (#44) and ranges matrix (#752) leave for these: the
                 # server's modules, the owner's id, the matrix (tests/ranges_matrix.py) and its words and flags as said; and this
                 # browser's profile, which the checks after About this person put back)
@@ -51644,6 +51644,8 @@ def main():
             leave_profile(page)
             drop_profile([page], cpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
+            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 2b) each page's own stylesheet
+            check("…and no script fails in page_sheets_check (#1321)", not errs1321s, errs1321s)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
@@ -53555,8 +53557,6 @@ def main():
             check("…and no script fails on the sign-in page (#1685)", not errs1685, errs1685)
             errs1321 = signin_sheet_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 1) sign-in and setup on auth.css
             check("…and no script fails in signin_sheet_check (#1321)", not errs1321, errs1321)
-            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 2b) each page's own stylesheet
-            check("…and no script fails in page_sheets_check (#1321)", not errs1321s, errs1321s)
 
         except Skip:   # #1029: a part this run leaves out
             pass

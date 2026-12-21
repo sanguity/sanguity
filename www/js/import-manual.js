@@ -279,7 +279,7 @@
       // check's, save's or Undo's); said once. Put in, not drawn again: the line, or a link Tab has reached meanwhile,
       // keeps focus
       const line = msg.textContent;
-      if (j.import_id != null && n) sanguityImport.flaggedOf(p, j.import_id).then(f => {
+      if (j.import_id > 0 && n) sanguityImport.flaggedOf(p, j.import_id).then(f => {
         if (!f || msg.textContent !== line || msg.dataset.savedLine !== String(j.import_id)) return;
         const first = links.find(a => a.parentNode === msg);
         msg.insertBefore(document.createTextNode(" " + f), first ? first.previousSibling : null);
