@@ -23,7 +23,7 @@ let TEST_PAGES = null;   // {pages: [{url, title, site}], codes: {code: n}, name
 let EXPLAIN = null;      // {labs: [{measures, why, credit, reviewed}], codes, names, panels, panelNames, units, terms, places}, or null
 let EXPLAIN_P = null;
 /* the popover's fixed words, written as JSON: tests/test_explanations.py reads them and lints them as it lints the file */
-const EXPLAIN_SAYS = {"measures": "What it measures", "why": "Why it's done", "general": "This is about the test in general, not about any result in these records.", "reviewed": "Reviewed by a clinician.", "notReviewed": "Not reviewed by a clinician yet.", "more": "Read more on", "about": "About this test", "worded": "What is this test?", "unit": "Unit:", "shown": "Shown in", "reported": "reported in"};
+const EXPLAIN_SAYS = {"measures": "What it measures", "why": "Why it's done", "general": "This is about the test in general, not about any result in these records.", "panelGeneral": "This is about this group of tests in general, not about any result in these records.", "reviewed": "Reviewed by a clinician.", "notReviewed": "Not reviewed by a clinician yet.", "more": "Read more on", "about": "About this test", "worded": "What is this test?", "unit": "Unit:", "shown": "Shown in", "reported": "reported in"};
 /* both read once, side by side; each that fails leaves its own null and isn't asked for again this session (a page
    opened offline keeps the links, which say they need the server, #378). Never rejects */
 function explainLoad() {
@@ -84,6 +84,38 @@ function testPage(name) {
 function explainLab(name) {
   const n = explainFind(EXPLAIN, name);
   return n == null ? null : EXPLAIN.labs[n] || null;
+}
+/* (#1520 slice 8) a panel's entry, {text, credit, reviewed, page}, matched after panelName and lower-cased, or null */
+function explainPanel(name) {
+  const ix = EXPLAIN && EXPLAIN.panelNames, k = typeof name === "string" ? panelName(name.trim()).toLowerCase() : "";
+  const n = ix && k && Object.hasOwn(ix, k) ? ix[k] : null;
+  return n == null ? null : EXPLAIN.panels[n] || null;
+}
+const explainPanelName = name => `About ${String(name).trim()}`;
+/* (#1520 slice 8) a panel heading's ⓘ button, opening the panel's explanation in #explainPop (bottom sheet on phones),
+   or null when the panel has no entry or EXPLAIN isn't loaded */
+function explainPanelButton(name) {
+  if (!explainPanel(name)) return null;
+  const label = String(name).trim(), say = explainPanelName(label);
+  const b = el("button", {type: "button", class: "panel-info", "aria-controls": "explainPop", "aria-expanded": false, "aria-label": say, "data-tip": say,
+    onclick: ev => { ev.preventDefault(); ev.stopPropagation(); explainOpen(label, b, {kind: "panel"}); }},
+    icon("info"));
+  b.popoverTargetElement = explainPop();
+  return b;
+}
+/* (#1520 slice 8) a panel's explanation nodes: its title, text, general line, credit and review status, and Read more
+   on MedlinePlus when page is a valid https:// URL */
+function explainPanelBody(name, {title = true} = {}) {
+  const e = explainPanel(name); if (!e) return [];
+  const label = String(name).trim();
+  const page = typeof e.page === "string" && /^https:\/\//.test(e.page) ? e.page : null;
+  return present(title ? el("p", {class: "ex-title", text: label}) : null,
+    el("p", {text: e.text}),
+    el("p", {class: "ex-foot", text: EXPLAIN_SAYS.panelGeneral}),
+    el("p", {class: "ex-credit", text: `${e.credit}. ${e.reviewed === true ? EXPLAIN_SAYS.reviewed : EXPLAIN_SAYS.notReviewed}`}),
+    page ? el("p", {}, el("a", {class: "ex-more", href: page, target: "_blank", rel: "noopener noreferrer",
+      "aria-label": `${EXPLAIN_SAYS.more} MedlinePlus: “${label}”, opens in a new tab`},
+      el("span", {text: `${EXPLAIN_SAYS.more} MedlinePlus`}), icon("external-link"))) : null);
 }
 /* (#1520 slice 7) a unit's words in the units table, {says, text}, by the unit as the page shows it, or null */
 function explainUnit(u) {
@@ -174,17 +206,19 @@ function explainPop() {
   document.body.append(p);
   return p;
 }
-/* open a lab's explanation from its ?, fill it again in place from another ?, or close it from the ? holding it open.
-   On a phone (700 px or narrower, as at the press: util.js ABOUT_PHONE) in the bottom sheet the ⓘs share (aboutSheet),
-   headed "What is <lab>?", its words without the title, the ✕ closing it and focus going back to the ? */
-function explainOpen(name, from) {
+/* open a lab's or panel's explanation from its ? / ⓘ, fill it again in place from another, or close it from the button
+   holding it open. On a phone (700 px or narrower, as at the press: util.js ABOUT_PHONE) in the bottom sheet the ⓘs share
+   (aboutSheet), headed "What is <lab>?" or "About <panel>", its words without the title, the ✕ closing it and focus going back */
+function explainOpen(name, from, {kind = "lab"} = {}) {
+  const isPanel = kind === "panel", label = isPanel ? String(name).trim() : name;
+  const heading = isPanel ? explainPanelName(label) : explainName(label);
   const p = explainPop(), open = p.matches(":popover-open");
   if (ABOUT_PHONE.matches) {
-    const body = explainBody(name, {title: false}); if (!body.length) return;
+    const body = isPanel ? explainPanelBody(label, {title: false}) : explainBody(label, {title: false}); if (!body.length) return;
     if (open) p.hidePopover();   // (opened wider, the window since narrowed)
     if (explainOpen.from) explainExpanded(explainOpen.from, false);   // (closing did it already; said here too, whatever closed it)
     explainOpen.from = null;
-    p.setAttribute("aria-label", explainName(name));
+    p.setAttribute("aria-label", heading);
     p.replaceChildren(...body);
     aboutSheet(from, p);   // util.js: the words move into the sheet, and back as it closes
     if (!(from instanceof HTMLElement)) {   // the heatmap grid's ?, part of a picture: no aria-expanded on it, now or as it closes
@@ -194,7 +228,7 @@ function explainOpen(name, from) {
     return;
   }
   if (open && explainOpen.from === from) { p.hidePopover(); return; }
-  const body = explainBody(name); if (!body.length) return;
+  const body = isPanel ? explainPanelBody(label) : explainBody(label); if (!body.length) return;
   const host = from.closest("dialog") || document.body;
   if (p.parentElement !== host) {   // (outside a modal dialog it would be inert)
     if (open) { explainOpen.moving = true; try { p.hidePopover(); } finally { explainOpen.moving = false; } }
@@ -203,8 +237,8 @@ function explainOpen(name, from) {
   const was = explainOpen.from;
   if (was && was !== from) explainExpanded(was, false);
   explainOpen.from = from;
-  explainOpen.at = {name, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
-  p.setAttribute("aria-label", explainName(name));
+  explainOpen.at = {kind, name: label, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
+  p.setAttribute("aria-label", heading);
   p.replaceChildren(...body);
   explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);

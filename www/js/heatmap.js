@@ -344,7 +344,7 @@ function hmTable(rows, cols, grp) {
   for (const s of rows) {
     if (grp.get(s) !== panel) {
       panel = grp.get(s); tb = el("tbody", {}); bodies.push(tb);
-      tb.append(el("tr", {class: "grp"}, el("th", {scope: "rowgroup", colspan: cols.length + 2}, el("span", {text: panel}))));
+      tb.append(el("tr", {class: "grp"}, el("th", {scope: "rowgroup", colspan: cols.length + 2}, el("span", {class: "hm-grp-h"}, el("span", {text: panel}), explainPanelButton(panel)))));
     }
     const byDay = hmDays(s);
     const differ = rowRanges(s), ranged = [...byDay.values()].flat().find(p => p[2] != null || p[3] != null);

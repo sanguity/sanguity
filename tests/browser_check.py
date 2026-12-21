@@ -14405,6 +14405,95 @@ def explain_check(check, browser, base, cookies):
         want = [f"Shown in {says1520(to)}; reported in {says1520(fr)}." if fr else None for to, fr, _ in si]
         check("…with SI units chosen, a converted lab's line says both units (“Shown in g/L, grams per litre; reported in g/dL, grams per decilitre.”; Creatinine in µmol/L and mg/dL)",
               [x[:2] for x in si] == [["g/L", "g/dL"], ["µmol/L", "mg/dL"]] and [x[2] for x in si] == want and si_pop == want[0], [si, si_pop])
+
+        # ---- Slice 8 of #1520: panel explanations (ⓘ beside panel headings in Latest, Labs list, heatmap table, drawer)
+        CBC_P = "CBC with differential"
+        CBC_INFO = f'button.panel-info[aria-label="About {CBC_P}"]'
+        axe_panel = []
+        # 1. Latest
+        js("applyPreset('all'); switchTab('labs', 'latest')")
+        page.wait_for_function(f"!!document.querySelector('#ltRows {CBC_INFO}')", timeout=10000)
+        lt_p = js(f"""(() => {{ const b = document.querySelector('#ltRows {CBC_INFO}'), h = b?.previousElementSibling;
+          const words = [...document.querySelectorAll('#ltWordsBox .panel-info')].length;
+          const other = [...document.querySelectorAll('#ltRows h3.ov-panel')].filter(x => x.textContent === 'Other').some(x => x.parentElement.querySelector('.panel-info'));
+          return [!!b && h?.matches('h3.ov-panel') && h.textContent === {json.dumps(CBC_P)}, !b?.closest('h3'), words, other,
+            explainPanelButton('Blood count')?.getAttribute('aria-label'), explainPanelButton('Other'), explainPanelButton('Results given in words'), explainPanelButton('Vitals')]; }})()""")
+        page.click(f"#ltRows {CBC_INFO}")
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        ppop = js(POP)
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            axe_panel += axe_check(page, f"Panel explanation popover in Latest, 1400 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        lt_esc = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector('#ltRows {CBC_INFO}'), document.querySelector('#ltRows {CBC_INFO}').getAttribute('aria-expanded')]")
+        check("…panels in Latest: ⓘ sits beside h3.ov-panel (not inside it), Other and Results given in words have none, popover shows text, general line, credit, review line and Read more on MedlinePlus, Escape closes and returns focus",
+              lt_p == [True, True, 0, False, "About Blood count", None, None, None]
+              and ppop and ppop["open"] and ppop["label"] == f"About {CBC_P}"
+              and "complete blood count" in ppop["text"].lower()
+              and "This is about this group of tests in general, not about any result in these records." in ppop["text"]
+              and "Adapted from MedlinePlus, U.S. National Library of Medicine. Not reviewed by a clinician yet." in ppop["text"]
+              and ppop["href"] == "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/" and "Read more on MedlinePlus" in ppop["text"] and ppop["target"] == "_blank" and ppop["rel"] == "noopener noreferrer"
+              and lt_esc == [False, True, "false"], [lt_p, ppop, lt_esc])
+
+        # 2. Labs list
+        page.click("#labsView button[data-view=chart]")
+        page.wait_for_function(f"!!document.querySelector('#seriesRows {CBC_INFO}')", timeout=10000)
+        ll_p = js(f"""(() => {{ const b = document.querySelector('#seriesRows {CBC_INFO}');
+          const other = [...document.querySelectorAll('#seriesRows .grp-other .panel-info, #seriesRows .grp-other-w .panel-info')].length;
+          return [!!b, !b?.closest('label'), !b?.closest('h3'), !!b?.closest('.grp-h')?.querySelector('h3'), other]; }})()""")
+        check("…panels in the Labs list: ⓘ sits in .grp-h outside <label> and <h3>, and Other has none",
+              ll_p == [True, True, True, True, 0], ll_p)
+
+        # 3. Heatmap table th[scope=rowgroup]
+        page.click("#labsView button[data-view=heatmap]")
+        js("state.tables.add('#hm'); renderHeatmap()")
+        page.wait_for_function(f"!!document.querySelector('#hmTable th[scope=rowgroup] {CBC_INFO}')", timeout=10000)
+        hm_p = js(f"""(() => {{ const b = document.querySelector('#hmTable th[scope=rowgroup] {CBC_INFO}');
+          const other = [...document.querySelectorAll('#hmTable th[scope=rowgroup]')].filter(x => x.textContent.trim() === 'Other').some(x => x.querySelector('.panel-info'));
+          return [!!b, other]; }})()""")
+        js("state.tables.delete('#hm'); renderHeatmap()")
+        check("…panels in the heatmap table: ⓘ sits inside th[scope=rowgroup] and Other has none",
+              hm_p == [True, False], hm_p)
+
+        # 4. Drawer lab day panel heading (not inside <summary>) + phone sheet at 390 px
+        js(HGB_DRAW)
+        page.wait_for_function(f"!!document.querySelector('#drawer {CBC_INFO}')", timeout=10000)
+        dr_p = js(f"""(() => {{ const b = document.querySelector('#drawer {CBC_INFO}'), det = b?.previousElementSibling;
+          const h4 = det?.querySelector('summary > h4');
+          return [!!b, !b?.closest('summary'), !!det?.matches('details.res'), h4?.textContent, det?.open]; }})()""")
+        page.click(f"#drawer {CBC_INFO}")
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        dr_open = js(f"[document.querySelector('#drawer {CBC_INFO}').previousElementSibling.open, document.getElementById('explainPop').parentElement.id]")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        check("…panels in the drawer: ⓘ sits beside details.res (not inside <summary>), keeps h4 text strictly the panel name and does not toggle <details>",
+              dr_p[:4] == [True, True, True, CBC_P] and dr_open[0] == dr_p[4] and dr_open[1] in ("body", "drawer"), [dr_p, dr_open])
+
+        # Phone sheet (390 px) for panel ⓘ
+        page.set_viewport_size({"width": 390, "height": 844})
+        try:
+            page.wait_for_timeout(200)
+            page.click(f"#drawer {CBC_INFO}")
+            page.wait_for_function("aboutSheet.d && aboutSheet.d.open", timeout=5000)
+            psh = js(SHEET)
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                axe_panel += axe_check(page, f"Panel explanation sheet, 390 px, {scheme}")[0]
+            page.emulate_media(color_scheme="light")
+            page.click("dialog.sheet[open] .sheet-x")
+            page.wait_for_function("!aboutSheet.d.open", timeout=5000)
+            page.wait_for_timeout(100)
+            pback = js(f"[document.activeElement === document.querySelector('#drawer {CBC_INFO}'), document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded')]")
+            check("…at 390 px the panel ⓘ opens the bottom sheet headed “About CBC with differential”, and its ✕ returns focus",
+                  psh and psh["open"] and not psh["pop"] and psh["h"] == f"About {CBC_P}" and "complete blood count" in psh["text"].lower()
+                  and pback == [True, "false"], [psh, pback])
+        finally:
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.emulate_media(color_scheme="light")
+            js("closeDrawer()")
+        check("…the open panel popover and sheet, light and dark, at 1400 and 390 px: axe-core finds nothing serious", not axe_panel, axe_panel[:6])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -14420,7 +14509,7 @@ def explain_check(check, browser, base, cookies):
     pg.on("pageerror", lambda e: errs2.append(str(e)))
     pg.on("console", lambda m: cons2.append([m.text, (m.location or {}).get("url", "")]) if m.type == "error" else None)
     j2 = pg.evaluate
-    COUNT = "() => [document.querySelectorAll('button.test-page').length, document.querySelectorAll('a.test-page').length, document.querySelectorAll('#hm circle[data-ex]').length]"
+    COUNT = "() => [document.querySelectorAll('button.test-page').length, document.querySelectorAll('a.test-page').length, document.querySelectorAll('#hm circle[data-ex]').length, document.querySelectorAll('button.panel-info').length]"
     try:
         pg.goto(base + "/?profile=1#labs")
         pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
@@ -14440,14 +14529,14 @@ def explain_check(check, browser, base, cookies):
         seen["Overview"] = j2(COUNT)
         j2("(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()")
         pg.wait_for_function("!!document.querySelector('#dbody table.data')", timeout=10000)
-        seen["drawer"] = j2("[document.querySelectorAll('#dbody button.test-page').length, document.querySelectorAll('#dbody a.test-page').length]")
+        seen["drawer"] = j2("[document.querySelectorAll('#dbody button.test-page').length, document.querySelectorAll('#dbody a.test-page').length, document.querySelectorAll('#drawer button.panel-info').length]")
         state2 = j2("[EXPLAIN === null, !!TEST_PAGES, !!document.getElementById('explainPop'), document.querySelectorAll('#sgToasts > *').length]")
         j2("closeDrawer()")
         other = [c for c in cons2 if "/api/explanations" not in c[1]]
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
-        check("…with GET explanations failing, Labs, the heatmap, the Overview and the drawer draw today's links and no ? button, with no script error and no message shown",
-              all(v[0] == 0 and v[1] >= 5 and v[2] == 0 for v in (seen["Labs"], seen["heatmap"])) and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1
-              and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
+        check("…with GET explanations failing, Labs, the heatmap, the Overview and the drawer draw today's links and no ? or panel ⓘ button, with no script error and no message shown",
+              all(v[0] == 0 and v[1] >= 5 and v[2] == 0 and v[3] == 0 for v in (seen["Labs"], seen["heatmap"])) and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1 and seen["Overview"][3] == 0
+              and seen["drawer"][0] == 0 and seen["drawer"][1] >= 1 and seen["drawer"][2] == 0 and state2 == [True, True, False, toasts] and not errs2 and not other and len(failed_load) <= 1,
               [seen, state2, toasts, errs2, other, failed_load])
     except Exception as e:
         check("Explanations (#1520) with GET explanations failing ran", False, stopped(e))
@@ -52280,7 +52369,7 @@ def main():
             # flagged only") and what they keep in the line under it with Reset filters. Typed and ticked from the keyboard:
             # the count said; both kept for the profile in this browser (a reload keeps them), another profile's its own
             GROUPS994 = r"""() => { const out = []; let g = null;
-              for (const x of document.querySelectorAll('#ltRows > h3.lab-panel, #ltRows .lt-row')) if (x.matches('h3')) g = x.textContent; else out.push([x.dataset.lab, x.dataset.unit, g]);
+              for (const x of document.querySelectorAll('#ltRows h3.lab-panel, #ltRows .lt-row')) if (x.matches('h3')) g = x.textContent; else out.push([x.dataset.lab, x.dataset.unit, g]);
               return out; }"""
             SHOWN994 = """[[...document.querySelectorAll('#ltRows .lt-row')].map(a => a.dataset.lab), document.getElementById('ltQn').textContent, document.getElementById('ltSum').hidden ? '' : document.getElementById('ltSum').textContent,
               document.getElementById('sgStatus').textContent]"""
