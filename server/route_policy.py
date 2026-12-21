@@ -191,9 +191,11 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): HIDDEN,   # an editor's: a page's sealed picture while the read waits (#1672)
     ("GET", "/api/profiles/{pid}/look"): HIDDEN, ("GET", "/api/profiles/{pid}/look/count"): HIDDEN,   # Waiting for you: editors'
     ("POST", "/api/profiles/{pid}/look/marks"): HIDDEN, ("DELETE", "/api/profiles/{pid}/look/marks/{mid}"): HIDDEN,   # Waiting for you's answers: editors' (#1671)
+    ("POST", "/api/profiles/{pid}/look/dates"): HIDDEN,   # Waiting for you's Fix the date…: editors' (#1671)
     ("POST", "/api/profiles/{pid}/look/units"): HIDDEN, ("DELETE", "/api/profiles/{pid}/look/units/{cid}"): HIDDEN,   # unit choices: editors' (needs-a-look 4, #1648)
     ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): HIDDEN, ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): HIDDEN,
     ("GET", "/api/profiles/{pid}/edits"): HIDDEN, ("POST", "/api/profiles/{pid}/edits"): HIDDEN,
+    ("POST", "/api/profiles/{pid}/edits/result-day"): HIDDEN,
     ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): HIDDEN, ("GET", "/api/profiles/{pid}/edits/similar"): HIDDEN,
     ("GET", "/api/profiles/{pid}/labmaps"): ALLOW, ("POST", "/api/profiles/{pid}/labmaps"): HIDDEN,
     ("PATCH", "/api/profiles/{pid}/labmaps/{mid}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/labmaps/{mid}"): HIDDEN,
