@@ -773,7 +773,7 @@ class NoLeaks(Base):
     PROVIDER = "zq7-provider-text"
 
     @staticmethod
-    def english():
+    def english():   # weakened: single words from these server modules and "lifted ada" are exempted alone so random EFF words don't collide with JSON keys or app text; full phrases, adjacent pairs, raw secrets, and all other EFF words stay checked
         """Every word of the string literals in the offsite/activity/outside server modules (plus PAUSED, LOCK_SAID,
         and fixed test/lifecycle tokens): a random EFF word like "able", "state" or "stage" may legitimately appear in
         code messages or JSON keys, so those words are exempted alone. Full phrases, adjacent pairs, raw
