@@ -61,6 +61,19 @@ function explainFind(ix, name) {
   const read = q != null && !q.includes(")") && (!explainSpecimen(q) || explainSpecimen(bare));
   return own(ix.names, low) ?? (read ? own(ix.names, bare) : null);
 }
+/* (#1520 slice 7) a unit's key in the units table: server/importers/common.py unit_for("", u) step for step (_counts,
+   _NORM, the seconds rule), for a unit as the page shows it (util-app.js unitSaid; server/explanations.py unit_key says
+   a unit the same way before keying it). tests/test_explanations.py PageUnits holds the two alike */
+const EXPLAIN_UNIT_COUNTS = [[/(?:x?10(?:[*^e]|\*\*)?3|x?10³|tho(?:u(?:s(?:and)?)?)?)\//g, "k/"], [/(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil)\//g, "m/"],
+  [/\/(?:c(?:u\.?)?mm|mm(?:\^?3|³))$/, "/ul"], [/^mm\[hg\]$/, "mmhg"]];
+const EXPLAIN_UNIT_SPELT = [["gm/dl", "g/dl"], ["x10e3/ul", "k/ul"], ["10*3/ul", "k/ul"], ["x10e6/ul", "m/ul"], ["10*6/ul", "m/ul"],
+  ["iu/l", "u/l"], ["ml/min/1.73m2", "ml/min"], ["/100wbc", ""], ["seconds", "sec"], ["secs", "sec"]];
+function explainUnitKey(u) {
+  let k = String(u ?? "").trim().toLowerCase().replaceAll(" ", "").replace(/[µμ]/g, "u");
+  for (const [rx, to] of EXPLAIN_UNIT_COUNTS) k = k.replace(rx, to);
+  for (const [a, b] of EXPLAIN_UNIT_SPELT) k = k.replaceAll(a, b);
+  return k;
+}
 /* the page for a lab, or null */
 function testPage(name) {
   const n = explainFind(TEST_PAGES, name);

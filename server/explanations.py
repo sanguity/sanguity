@@ -17,7 +17,7 @@ check() on the file; python3 -m server.explanations [FILE] runs it on a draft. S
 """
 import functools, json, os, re, sys, urllib.parse
 
-from . import lab_keys, lab_pages, presets
+from . import lab_keys, lab_pages, presets, units
 from .importers import common
 
 EXPLANATIONS_FILE = os.environ.get("SANGUITY_EXPLANATIONS") or os.path.normpath(os.path.join(
@@ -289,8 +289,10 @@ def checked_ok(url):
 
 
 def unit_key(u):
-    """The key a unit is compared by: units.py's spelling of it, for no lab in particular (mEq/L stays its own)."""
-    return common.unit_for("", u)
+    """The key a unit is compared by: units.py's spelling of it, for no lab in particular (mEq/L stays its own), as the
+    page shows it (units.said, www/js/util-app.js unitSaid: "10*3/uL" is 10³/µL, "Cel" °C, "kg/m2" kg/m²), so the page
+    finds it from the unit it shows (explain.js explainUnitKey, #1520 slice 7). "" for what isn't a unit."""
+    return common.unit_for("", units.said(u)) if isinstance(u, str) else ""
 
 
 def sentences(text):

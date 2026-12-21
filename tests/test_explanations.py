@@ -197,6 +197,18 @@ class Check(unittest.TestCase):
         self.assertEqual(bad(lambda d: d["units"].append({"units": ["mEq/L"], "says": "milliequivalents per litre",
                                                           "text": "Milliequivalents in each litre.", "source": "sanguity"})), "")
 
+    def test_a_unit_is_keyed_as_the_page_shows_it(self):   # (#1520 slice 7) units.said first, then common.unit_for
+        k = explanations.unit_key
+        self.assertEqual({k("10*3/uL"), k("x10E3/uL"), k("K/uL"), k("Thousand/uL"), k("10³/µL")}, {"k/ul"})
+        self.assertEqual(k("Cel"), k("°C"))
+        self.assertEqual(k("[degF]"), k("°F"))
+        self.assertEqual(k("[in_i]"), k("in"))
+        self.assertEqual(k("kg/m2"), k("kg/m²"))
+        self.assertEqual(k("umol/L"), "umol/l")
+        self.assertEqual(k("mL/min/1.73m2"), k("mL/min/{1.73_m2}"))
+        self.assertNotEqual(k("mL/min/1.73m2"), k("mL/min"))   # eGFR's unit is its own
+        self.assertEqual(k(None), "")
+
     def test_terms(self):
         self.assertIn("group must be one of results, costs, records", bad(lambda d: T0(d).update(group="money")))
         self.assertIn("where must name places from", bad(lambda d: T0(d).update(where=["claims-page"])))
@@ -801,6 +813,24 @@ class PageFinds(unittest.TestCase):
         for ix in (self.real, self.pages, self.fix):
             self.assertEqual([(c, s) for c in sorted(codes - set(ix["codes"])) for s in lab_keys.spellings(c)[1]
                               if s in ix["names"]], [])
+
+
+# (#1520 slice 7) spellings the page meets beside the file's: the fixtures', and the ones a key rule is for
+UNIT_EDGES = ("Tho/cmm", "Thou/cumm", "10^3/uL", "10*3/mm3", "10³/mm³", "x10E3/µL", "K/µL", "MIL/uL", " MG/DL ", "iu/L",
+              "seconds", "mL/min", "mL/min/1.73 m2", "kg/m^2", "[lb_av]", "10*9/L", "count/min", "% of total Hgb",
+              "constructor")
+
+
+class PageUnits(unittest.TestCase):
+    """(#1520 slice 7) The page's unit line (www/js/explain.js, run in node): a unit as the page shows it (unitSaid,
+    which tests/test_units.py holds to units.said) is keyed as server/explanations.py unit_key keys it, so a series
+    finds its unit's words, and the line says its series' units and nothing of its results."""
+
+    def test_the_page_keys_a_unit_as_the_server_does(self):
+        from pagejs import page_js
+        raw = sorted({u for e in explanations.load()["units"] for u in e["units"]} | set(UNIT_EDGES))
+        got = page_js(f"{json.dumps([units_mod.said(u) for u in raw], ensure_ascii=False)}.map(explainUnitKey)", ["explain.js"])
+        self.assertEqual({r: g for r, g in zip(raw, got) if g != explanations.unit_key(r)}, {})
 
 
 if __name__ == "__main__":
