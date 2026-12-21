@@ -903,6 +903,208 @@ class Edits(unittest.TestCase):
         self.assertEqual(glu["pts"][0][0], "2026-03-04T08:30:00")
         self.assertEqual(glu[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
 
+    def test_result_day_duplicate_values_same_day_different_times(self):
+        """Two identical-value draws on the same day at different times: moving one moves only its row."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Dup draws (fictional)", owner_id=uid)
+            imp = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:dup"},
+                    {"id": 2, "t": "2028-03-04T08:00:00", "k": "labitem", "title": "CMP 1", "sub": "1 result", "key": "li:dup1"},
+                    {"id": 3, "t": "2028-03-04T09:00:00", "k": "labitem", "title": "CMP 2", "sub": "1 result", "key": "li:dup2"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2, 3]},
+                    "2": {"type": "result", "order": "CMP 1", "keys": ["obs:1"], "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]},
+                    "3": {"type": "result", "order": "CMP 2", "keys": ["obs:2"], "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]},
+                },
+                "labs": [
+                    {"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "ser:glu", "n": 2,
+                     "pts": [["2028-03-04T08:00:00", 95, 70, 99, "", "95", "lab"],
+                             ["2028-03-04T09:00:00", 95, 70, 99, "", "95", "lab"]]},
+                ],
+                "costs": [],
+            }, "upload", "csv-labs")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:00:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        self.assertEqual([p[0] for p in glu["pts"]], ["2026-03-04T08:00:00", "2028-03-04T09:00:00"])
+        lab_days = sorted((e["t"][:10], e["title"]) for e in data["events"] if e["k"] == "lab")
+        self.assertEqual(lab_days, [("2026-03-04", "1 lab result"), ("2028-03-04", "1 lab result")])
+        # Verify synthetic split labitem/labday are excluded from similar()
+        synth_ids = [e["id"] for e in data["events"] if e.get("synthetic")]
+        for sid in synth_ids:
+            self.assertEqual(self.robin.get(f"/api/profiles/{pid}/edits/similar?event={sid}").status_code, 404)
+
+    def test_result_day_txt_and_same_results_remap(self):
+        """Text result moves with t0 editedDay mark; same_results dropping an earlier point remaps editedDay indices."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Txt & remap (fictional)", owner_id=uid)
+            imp1 = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2026-01-10T08:00:00", "k": "lab", "title": "1 lab result", "sub": "Panel", "key": "l:1"},
+                    {"id": 2, "t": "2026-01-10T08:00:00", "k": "labitem", "title": "Panel", "sub": "1 result", "key": "li:1"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "Panel", "keys": ["o:1"], "rows": [["Glucose", "90", "mg/dL", "70-99", ""]]},
+                },
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "Panel", "key": "s:g1", "n": 1,
+                          "pts": [["2026-01-10T08:00:00", 90, 70, 99, "", "90", "lab"]]}],
+                "costs": [],
+            }, "upload", "csv-labs")
+            imp2 = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2026-01-10T08:00:00", "k": "lab", "title": "1 lab result", "sub": "Panel", "key": "l:2"},
+                    {"id": 2, "t": "2026-01-10T08:00:00", "k": "labitem", "title": "Panel", "sub": "1 result", "key": "li:2"},
+                    {"id": 3, "t": "2028-03-04T08:30:00", "k": "lab", "title": "2 lab results", "sub": "Panel", "key": "l:3"},
+                    {"id": 4, "t": "2028-03-04T08:30:00", "k": "labitem", "title": "Panel", "sub": "2 results", "key": "li:3"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "Panel", "keys": ["o:2"], "rows": [["Glucose", "90", "mg/dL", "70-99", ""]]},
+                    "3": {"type": "labday", "ids": [4]},
+                    "4": {"type": "result", "order": "Panel", "keys": ["o:3", "o:4"],
+                          "rows": [["Glucose", "105", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]},
+                },
+                "labs": [
+                    {"name": "Glucose", "unit": "mg/dL", "panel": "Panel", "key": "s:g2", "n": 2,
+                     "pts": [["2026-01-10T08:00:00", 90, 70, 99, "", "90", "lab"],
+                             ["2028-03-04T08:30:00", 105, 70, 99, "", "105", "lab"]]},
+                    {"name": "Culture", "unit": "", "panel": "Panel", "key": "s:c", "n": 0, "pts": [],
+                     "txt": [["2028-03-04T08:30:00", "Negative"]]},
+                ],
+                "costs": [],
+            }, "upload", "fhir")
+            # Link imp1 and imp2's 2026-01-10 Glucose 90 as same result so crossmatch drops index 0 from imp2's series
+            ka = crossmatch.point_key({"name": "Glucose", "unit": "mg/dL", "key": "s:g1"}, ["2026-01-10T08:00:00", 90, 70, 99, "", "90"])
+            kb = crossmatch.point_key({"name": "Glucose", "unit": "mg/dL", "key": "s:g2"}, ["2026-01-10T08:00:00", 90, 70, 99, "", "90"])
+            crossmatch.decide(db, pid, uid, ka, kb, True, [])
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+
+        # Move numeric Glucose 105 and txt Culture Negative from 2028-03-04 to 2026-03-04
+        r1 = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp2, "test": "Glucose", "unit": "mg/dL", "t": "2028-03-04T08:30:00", "value": "105", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r1.status_code, 201, r1.text)
+        r2 = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp2, "test": "Culture", "unit": "", "t": "2028-03-04T08:30:00", "value": "Negative", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r2.status_code, 201, r2.text)
+
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        g2 = next(s for s in data["labs"] if s["name"] == "Glucose" and s["imp"] == imp2)
+        self.assertEqual(len(g2["pts"]), 1, "earlier duplicate dropped by same_results")
+        self.assertEqual(g2["pts"][0][0], "2026-03-04T08:30:00")
+        self.assertEqual(g2[edits.EDITED_DAY]["0"]["was"], "2028-03-04", "editedDay remapped to index 0")
+        cult = next(s for s in data["labs"] if s["name"] == "Culture")
+        self.assertEqual(cult["txt"][0][0], "2026-03-04T08:30:00")
+        self.assertEqual(cult[edits.EDITED_DAY]["t0"]["was"], "2028-03-04")
+
+    def test_result_day_unitless_offsets_leap_and_merge_lab_day(self):
+        """Unitless vs with-unit disambiguation, Z/-05:00/date-only/leap-year dates, merging onto an existing lab day,
+        no-op 400, non-member 404, and cross-profile edit id 404."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Edge dates (fictional)", owner_id=uid)
+            other_pid = prof.create_profile(db, "Other profile (fictional)", owner_id=uid)
+            imp = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2024-02-29T08:00:00", "k": "lab", "title": "1 lab result", "sub": "Existing", "key": "l:ex"},
+                    {"id": 2, "t": "2024-02-29T08:00:00", "k": "labitem", "title": "Existing", "sub": "1 result", "key": "li:ex"},
+                    {"id": 3, "t": "2028-03-04T08:00:00Z", "k": "lab", "title": "2 lab results", "sub": "Two", "key": "l:z"},
+                    {"id": 4, "t": "2028-03-04T08:00:00Z", "k": "labitem", "title": "Two", "sub": "2 results", "key": "li:z"},
+                    {"id": 5, "t": "2028-03-05", "k": "lab", "title": "1 lab result", "sub": "Bare", "key": "l:b"},
+                    {"id": 6, "t": "2028-03-05", "k": "labitem", "title": "Bare", "sub": "1 result", "key": "li:b"},
+                    {"id": 7, "t": "2028-03-06T09:15:00-05:00", "k": "lab", "title": "1 lab result", "sub": "Off", "key": "l:o"},
+                    {"id": 8, "t": "2028-03-06T09:15:00-05:00", "k": "labitem", "title": "Off", "sub": "1 result", "key": "li:o"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "Existing", "keys": ["o:0"], "rows": [["Sodium", "140", "mmol/L", "135-145", ""]]},
+                    "3": {"type": "labday", "ids": [4]},
+                    "4": {"type": "result", "order": "Two", "keys": ["o:1", "o:2"],
+                          "rows": [["Score", "7", "", "", ""], ["Score", "7", "pts", "", ""]]},
+                    "5": {"type": "labday", "ids": [6]},
+                    "6": {"type": "result", "order": "Bare", "keys": ["o:3"], "rows": [["Calcium", "9.2", "mg/dL", "8.5-10.2", ""]]},
+                    "7": {"type": "labday", "ids": [8]},
+                    "8": {"type": "result", "order": "Off", "keys": ["o:4"], "rows": [["Potassium", "4.1", "mmol/L", "3.5-5.1", ""]]},
+                },
+                "labs": [
+                    {"name": "Sodium", "unit": "mmol/L", "panel": "Existing", "key": "s:na", "n": 1,
+                     "pts": [["2024-02-29T08:00:00", 140, 135, 145, "", "140", "lab"]]},
+                    {"name": "Score", "unit": "", "panel": "Two", "key": "s:sc0", "n": 1,
+                     "pts": [["2028-03-04T08:00:00Z", 7, None, None, "", "7", "lab"]]},
+                    {"name": "Score", "unit": "pts", "panel": "Two", "key": "s:sc1", "n": 1,
+                     "pts": [["2028-03-04T08:00:00Z", 7, None, None, "", "7", "lab"]]},
+                    {"name": "Calcium", "unit": "mg/dL", "panel": "Bare", "key": "s:ca", "n": 1,
+                     "pts": [["2028-03-05", 9.2, 8.5, 10.2, "", "9.2", "lab"]]},
+                    {"name": "Potassium", "unit": "mmol/L", "panel": "Off", "key": "s:k", "n": 1,
+                     "pts": [["2028-03-06T09:15:00-05:00", 4.1, 3.5, 5.1, "", "4.1", "lab"]]},
+                ],
+                "costs": [],
+            }, "upload", "csv-labs")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id IN (?, ?)", (pid, other_pid)), d.close()))
+
+        # No-op same-day edit refused with 400
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Calcium", "unit": "mg/dL", "t": "2028-03-05", "value": "9.2", "day": "2028-03-05",
+        }, headers=H).status_code, 400)
+
+        # Unitless Score moved onto existing leap-day lab day 2024-02-29 (with-unit Score stays on 2028-03-04)
+        rz = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Score", "unit": "", "t": "2028-03-04T08:00:00Z", "value": "7", "day": "2024-02-29",
+        }, headers=H)
+        self.assertEqual(rz.status_code, 201, rz.text)
+        eid = rz.json()["id"]
+
+        # Non-member 404 (kim is not a member of pid) and cross-profile edit id 404
+        self.assertEqual(self.kim.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Calcium", "unit": "mg/dL", "t": "2028-03-05", "value": "9.2", "day": "2026-03-05",
+        }, headers=H).status_code, 404)
+        self.assertEqual(self.robin.post(f"/api/profiles/{other_pid}/edits/result-day", json={
+            "edit": eid, "day": "2026-03-05",
+        }, headers=H).status_code, 404)
+
+        # Bare date-only and offset (-05:00) timestamps preserved
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Calcium", "unit": "mg/dL", "t": "2028-03-05", "value": "9.2", "day": "2026-03-05",
+        }, headers=H).status_code, 201)
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Potassium", "unit": "mmol/L", "t": "2028-03-06T09:15:00-05:00", "value": "4.1", "day": "2026-03-06",
+        }, headers=H).status_code, 201)
+
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        sc0 = next(s for s in data["labs"] if s["name"] == "Score" and s["unit"] == "")
+        sc1 = next(s for s in data["labs"] if s["name"] == "Score" and s["unit"] == "pts")
+        self.assertEqual(sc0["pts"][0][0], "2024-02-29T08:00:00Z")
+        self.assertEqual(sc1["pts"][0][0], "2028-03-04T08:00:00Z")
+        ca = next(s for s in data["labs"] if s["name"] == "Calcium")
+        k = next(s for s in data["labs"] if s["name"] == "Potassium")
+        self.assertEqual(ca["pts"][0][0], "2026-03-05")
+        self.assertEqual(k["pts"][0][0], "2026-03-06T09:15:00-05:00")
+        leap_day = next(e for e in data["events"] if e["k"] == "lab" and e["t"].startswith("2024-02-29"))
+        self.assertEqual(leap_day["title"], "2 lab results", "merged onto existing 2024-02-29 lab day")
+        # Split labitem sub counts updated ("1 result" each, not "2 results")
+        sc_items = [e for e in data["events"] if e["k"] == "labitem" and e.get("title") == "Two"]
+        self.assertEqual(sorted(e["sub"] for e in sc_items), ["1 result", "1 result"])
+
     def test_z_corrections_json_moves_once(self):   # last: it changes what the build shows
         db = dbm.connect()
         self.assertIsNone(dbm.meta_get(db, edits.MIGRATED), "nothing to move while there's no corrections.json")

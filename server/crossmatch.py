@@ -588,6 +588,9 @@ def apply(db, pid, data):
                 out.append(s)
                 continue
             pts, marks = [], {}
+            # Remap EDITED_DAY indices when same_results folds away an earlier point in this series; note that
+            # same_results links made before a result_day move are keyed by the original timestamp and stay
+            # orphaned (found: false) until the move is undone.
             old_ed = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else None
             new_ed = {k: v for k, v in old_ed.items() if k.startswith("t")} if old_ed else None
             for n, p in enumerate(s.get("pts") or []):

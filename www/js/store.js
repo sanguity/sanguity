@@ -180,7 +180,10 @@ function storeRecords(data) {
   EV = [...DATA.events];
   STAYS = DATA.events.filter(e => e.k === "stay");
   for (const e of DATA.events) if (e.k === "lab" && e.sub) e.sub = labDaySub(e);   // its panels as Labs names them (util-app.js, #451)
-  for (const s of DATA.labs) for (const p of s.pts) p.ts = zParse(p[0]);
+  for (const s of DATA.labs) {
+    for (const p of s.pts) { p.ts = zParse(p[0]); p.raw = p[5] ?? p[1]; }
+    for (const p of s.txt || []) { p.ts = zParse(p[0]); p.raw = p[1]; }
+  }
   // #44: results with no range of their own (ranges.js). Before the units, since an override is stated in the
   // reported unit and is then converted with the values (#41)
   RANGES_USED = applyRangeOverrides(DATA.labs, rangeConfig(CFG));   // with About this person's birth date and sex (#194)

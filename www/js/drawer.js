@@ -507,18 +507,35 @@ const rangeDash = t => { const s = String(t ?? "").trim(), parts = s.split(/(?!^
    in the range's cell, hidden from a screen reader, which hears the range and the flag in words. Where there's no room
    for the row on a line (a phone, or larger text), it stacks: the name, then the value and its flag, then the range,
    strip and sparkline (app.css .res-wrap; #829, #980: a long range wrapped on several lines) */
+/* text result point matching a drawer row (s.txt), used for Edited tag and Fix the date… (needs-a-look 8) */
+function rowTextPoint(d, i, ev) {
+  if (!ev) return null;
+  const row = d.rows[i], name = d.series?.[i] ?? row[0], v = rowSaid(row.orig ? row.orig[0] : row[1]), from = d.rowsFrom?.[i];
+  const imp = from ? from[0] : ev.imp, day = from ? isoDay(zParse(from[1])) : isoDay(ev.ts);
+  for (const s of DATA.labs) {
+    if (s.watch || s.name !== name || (imp != null && s.imp != null && s.imp !== imp)) continue;
+    const on = (s.txt || []).filter(p => (typeof p[0] === "string" && /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? p[0].slice(0, 10) : isoDay(p.ts)) === day);
+    const p = on.find(p => rowSaid(p[1]) === v) || (on.length === 1 ? on[0] : null);
+    if (p) return {s, p, txt: true};
+  }
+  return null;
+}
 /* (needs-a-look 8, #1671) inline date picker for a single lab result row's Fix the date… */
-function openResultDayForm(box, s, p, ev, shown) {
-  const input = el("input", {type: "date", "aria-label": `New date for ${shown}`, value: isoDay(p.ts)});
+function openResultDayForm(box, target, ev, shown, opener) {
+  const {s, p, txt} = target;
+  const rawDay = typeof p[0] === "string" && /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? p[0].slice(0, 10) : isoDay(p.ts);
+  const input = el("input", {type: "date", "aria-label": `New date for ${shown}`, value: rawDay && rawDay >= "1000" ? rawDay : ""});
   const msg = el("p", {class: "hint edit-msg", role: "status"});
-  const cancel = () => { box.replaceChildren(); };
-  const save = async () => {
+  const cancel = () => { box.replaceChildren(); opener?.focus(); };
+  const save = async ev2 => {
+    ev2?.preventDefault();
     const day = input.value.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+    const val = txt ? String(p.raw ?? p[1] ?? "") : String(p.raw ?? (p.orig ? p.orig.v : (p[5] ?? p[1] ?? "")));
+    const unit = p.orig ? (p.orig.uc?.from || "") : (s.unit || "");
     const payload = p.editedDay
       ? {edit: p.editedDay.id, day}
-      : {imp: s.imp, test: s.name, unit: p.orig ? (p.orig.uc?.from || "") : (s.unit || ""), t: String(p[0] || ""),
-         value: String(p.orig ? p.orig.v : (p[5] ?? p[1] ?? "")), day};
+      : {imp: s.imp, test: s.name, unit, t: String(p[0] || ""), value: val, day};
     const free = drawerBusy(box), at = drawerNow();
     if (!free) return;
     sayIn(msg, "Saving…");
@@ -527,12 +544,13 @@ function openResultDayForm(box, s, p, ev, shown) {
     catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
     if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
     if (j?.records) free();
-    const target = j?.records?.edits?.find(x => x.id === j.id)?.ids?.[0];
-    afterEdit({event: target ?? state.selEv ?? ev.id, alt: state.selEv ?? ev.id, said: "Date updated."}, j, box, at);
+    const targetId = j?.records?.edits?.find(x => x.id === j.id)?.ids?.[0];
+    afterEdit({event: targetId ?? state.selEv ?? ev.id, alt: state.selEv ?? ev.id, said: "Date updated."}, j, box, at);
   };
-  box.replaceChildren(el("div", {class: "edit-form"},
+  box.replaceChildren(el("form", {class: "edit-form", onsubmit: save,
+    onkeydown: ev2 => { if (ev2.key === "Escape") { ev2.preventDefault(); ev2.stopPropagation(); cancel(); } }},
     el("label", {}, el("span", {text: `New date for ${shown}`}), input),
-    el("div", {}, el("button", {class: "btn primary", type: "button", text: "Save", onclick: save}),
+    el("div", {}, el("button", {class: "btn primary", type: "submit", text: "Save"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: cancel})),
     msg));
   input.focus();
@@ -559,12 +577,13 @@ function resultTable(d, ev, resDayBox = null) {
       // its place, value and 6 months up to this draw, as every ledger row draws them (lab-ledger.js, #1268)
       const c = p ? labLedgerCells(s, p, s.pts.findLast(q => q.ts < p.ts) || null, {upTo: p.ts}) : null;
       c?.val.querySelector("small")?.before(" ");   // "14.1 g/dL" to a screen reader too, not "14.1g/dL"
+      const tx = !at[i] ? rowTextPoint(d, i, ev) : null, edTarget = p ? {s, p, txt: false} : tx;
       return el("tr", {class: chart ? "link" : "", onclick: () => { if (chart) showSeries(sn); }},
         el("td", {}, chart ? el("button", {class: "cell-btn", type: "button", text: shown}) : shown, !looseSame(shown, n) ? el("small", {class: "muted", text: ` · ${n}`}) : null,   // #38
           SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, explainButton(sn, true),
-          p?.editedDay ? el("span", {class: "tag res-edited", text: "Edited"}) : null,
-          resDayBox && canEdit() && p && s && !s.watch ? el("button", {class: "btn quiet small res-day-btn", type: "button", text: "Fix the date…",
-            "aria-label": `Fix the date: ${shown}`, onclick: ev2 => { ev2.stopPropagation(); openResultDayForm(resDayBox, s, p, ev, shown); }}) : null),
+          edTarget?.p?.editedDay ? el("span", {class: "tag res-edited", text: "Edited"}) : null,
+          resDayBox && canEdit() && edTarget && !edTarget.s.watch ? el("button", {class: "btn quiet small res-day-btn", type: "button", text: "Fix the date…",
+            "aria-label": `Fix the date: ${shown}`, onclick: ev2 => { ev2.stopPropagation(); openResultDayForm(resDayBox, edTarget, ev, shown, ev2.currentTarget); }}) : null),
         el("td", {class: out ? "abn" : ""}, c ? c.val : el("span", {class: "val", text: `${v ?? ""} ${u || ""}`.trim()}),   // a value kept with its unit (#270)
           ...rowOrig(rows[i], words && !copied ? p : null, c?.orig?.textContent)),
         el("td", {class: "rng"}, range ? el("span", {class: "rng-t", text: range}) : null,
@@ -1153,6 +1172,12 @@ function editPanel(e) {
       canEdit() ? el("button", {class: "btn small", type: "button", text: "Unmark", "aria-label": "Unmark as a key document",
         onclick: () => keyDocSend(`/${e.id}`, {method: "DELETE"}, msg, e)}) : null)));
   if (!canEdit()) return mine.length || e.keyDoc ? box : null;
+  if (e.synthetic) {   // split-out lab/labitem created by result_day: undo its edits here, no event-level edits
+    const allCount = (DATA.edits || []).length + (DATA.same || []).length;
+    drawerMenu(allCount ? [{text: `All edits (${allCount})`, run: openEdits}] : []);
+    box.append(msg);
+    return box;
+  }
   const forms = el("div", {class: "edit-form"});
   // (from: the form it's sent from, busy until answered and forgotten once saved: drawer.js drawerBusy, drawerSaved)
   const post = (body, reopen = {event: e.id}) => sendEdit("", {method: "POST", body: JSON.stringify({event: e.id, ...body})}, msg, {...reopen, from: forms});
@@ -1169,7 +1194,7 @@ function editPanel(e) {
   // Chosen before the form is drawn: as drawn, not a change (the drawer's guard asks only once it's changed)
   const mergeWith = pre => {
     const lab = k => k === "lab" || k === "labitem", fits = x => lab(x.k) || lab(e.k) ? x.k === e.k : true;
-    const all = DATA.events.filter(x => x.id !== e.id && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
+    const all = DATA.events.filter(x => x.id !== e.id && !x.synthetic && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
       .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts));
     const asked = pre != null ? all.find(x => x.id === pre) : null;
     if (pre != null && !asked) { sayIn(msg, "The other record isn't in these records now, so nothing is chosen to merge."); return; }

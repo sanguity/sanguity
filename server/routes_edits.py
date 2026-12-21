@@ -90,7 +90,7 @@ class NewResultDay(BaseModel):
     day: str
     imp: Optional[int] = None
     test: Optional[str] = None
-    unit: Optional[str] = ""
+    unit: Optional[str] = None
     t: Optional[str] = None
     value: Optional[str] = None
     edit: Optional[int] = None
@@ -118,13 +118,16 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
                 if not r:
                     raise HTTPException(404, "No such edit.")
                 from . import crypto
+                cur = edits._dec(r["value"]) or {}
+                if cur.get("day") == day:
+                    raise edits.EditError("That result is already on that date.")
                 key = crypto.dec(r["target_key"])
-                was = (edits._dec(r["value"]) or {}).get("was")
+                was = cur.get("was")
             else:
                 if body.imp is None or not body.test or not body.t or body.value is None:
                     raise edits.EditError("Say which result's date to change.")
                 data = records.assemble(db, pid) or {}
-                want_unit = common.unit_key(body.unit) if body.unit else None
+                want_unit = common.unit_key(body.unit) if body.unit is not None else None
                 hit = None
                 for se in data.get("labs") or []:
                     if not isinstance(se, dict) or se.get("watch") or se.get("imp") != body.imp:
@@ -149,6 +152,8 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
                 if hit is None:
                     raise HTTPException(409, "That result isn't in these records any more. Reload the page.")
                 se, p, orig_t = hit
+                if day == str(p[0])[:10]:
+                    raise edits.EditError("That result is already on that date.")
                 key = crossmatch.point_key(se, [orig_t, *p[1:]])
                 was = {"name": units.test_of(se), "t": orig_t, "value": crossmatch._shown(p),
                        "unit": se.get("unit") or "", "imp": se.get("imp")}

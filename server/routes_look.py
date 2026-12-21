@@ -110,14 +110,13 @@ def fix_date(pid: int, body: FixDate, request: Request, s=Depends(user), db=Depe
     need(db, s, pid, "editor")
     with dbm.transaction(db):
         try:
-            eid, ids, _ = look.fix_date(db, pid, s, body.ref, body.day)
+            eid, ids, _, day = look.fix_date(db, pid, s, body.ref, body.day)
         except edits.EditError as e:
             raise HTTPException(400, str(e)) from None
         except look.Gone:
             raise HTTPException(409, look.GONE) from None
         except look.TooMany:
             raise HTTPException(400, look.TOO_MANY) from None
-        day = edits.valid_day(body.day)
         activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": len(ids)}, _client_ip(request))
     return {"id": eid, "ids": ids, "n": len(ids)}
 
