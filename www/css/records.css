@@ -179,8 +179,8 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 #ltRows>:is(.lab-panel,.panel-h){margin:0 0 2px}   /* a panel's name the size of Key labs' (.ov-panel) */
 #ltRows>.lt-list+:is(.lab-panel,.panel-h){margin-top:var(--sp-4)}
 #ltRows>.lab-panel,#ltRows>.panel-h>.lab-panel{font-size:var(--fs-4);line-height:1.3;margin:0}
-.panel-h{display:flex;align-items:center;gap:var(--sp-1);min-width:0}
-.panel-h>.lab-panel{min-width:0}
+.panel-h{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-1);min-width:0}
+.panel-h>.lab-panel{max-width:100%}
 #labsLatest{container-type:inline-size}
 @media (max-width:640px){
   .lab-cols.lt-cols{display:none}
@@ -782,10 +782,11 @@ button.panel-info:hover{color:var(--ink)}
 button.panel-info:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hm-grp-h{display:inline-flex;align-items:center;gap:var(--sp-1)}
 #drawer .dtl.has-info{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--sp-1)}
-#drawer .dtl.has-info #dtitle{flex:0 1 auto;min-width:0}
+#drawer .dtl.has-info #dtitle{flex:0 1 auto;min-width:0;max-width:calc(100% - 28px)}
 #drawer .dtl.has-info>.sub{flex-basis:100%}
 @media (max-width:640px),(pointer:coarse){
   button.panel-info{min-width:44px;min-height:44px}
+  #drawer .dtl.has-info #dtitle{max-width:calc(100% - 48px)}
 }
 .explain-pop{position:fixed;inset:auto;top:var(--ex-top,auto);left:var(--ex-left,auto);margin:0;width:auto;height:auto;max-width:min(360px,calc(100vw - 16px));
   max-height:var(--ex-room,none);overflow:auto;background:var(--raised);color:var(--ink2);border:1px solid var(--ring);border-radius:var(--r-md);

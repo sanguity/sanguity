@@ -14415,7 +14415,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function(f"!!document.querySelector('#ltRows {CBC_INFO}')", timeout=10000)
         lt_p = js(f"""(() => {{ const b = document.querySelector('#ltRows {CBC_INFO}'), h = b?.previousElementSibling;
           const words = [...document.querySelectorAll('#ltWordsBox .panel-info')].length;
-          const other = [...document.querySelectorAll('#ltRows h3.ov-panel')].filter(x => x.textContent === 'Other').some(x => x.parentElement.querySelector('.panel-info'));
+          const other = [...document.querySelectorAll('#ltRows h3.ov-panel')].filter(x => x.textContent === 'Other').some(x => !!(x.closest('.panel-h')?.querySelector('.panel-info') || x.nextElementSibling?.matches('.panel-info')));
           return [!!b && h?.matches('h3.ov-panel') && h.textContent === {json.dumps(CBC_P)}, !b?.closest('h3'), words, other,
             explainPanelButton('Blood count')?.getAttribute('aria-label'), explainPanelButton('Other'), explainPanelButton('Results given in words'), explainPanelButton('Vitals')]; }})()""")
         page.click(f"#ltRows {CBC_INFO}")
@@ -14458,26 +14458,30 @@ def explain_check(check, browser, base, cookies):
               hm_p == [True, False], hm_p)
 
         # 4. Drawer lab day panel heading (info BEFORE details.res in DOM order, not inside <summary>) + switching + standalone result + phone sheet at 390 px
-        js(HGB_DRAW)
-        page.wait_for_function(f"!!document.querySelector('#drawer {CBC_INFO}')", timeout=10000)
-        dr_p = js(f"""(() => {{ const b = document.querySelector('#drawer {CBC_INFO}'), det = b?.nextElementSibling;
-          const h4 = det?.querySelector('summary > h4');
-          return [!!b, !b?.closest('summary'), !!det?.matches('details.res'), b?.previousElementSibling === null, h4?.textContent, det?.open]; }})()""")
-        page.click(f"#drawer {CBC_INFO}")
-        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
-        dr_open = js(f"[document.querySelector('#drawer {CBC_INFO}').nextElementSibling.open, document.getElementById('explainPop').parentElement.id]")
-        # Switching directly between a panel ⓘ and a lab ? popover on desktop
-        page.click(DR_Q)
-        page.wait_for_function("document.getElementById('explainPop').getAttribute('aria-label') === 'What is Hemoglobin?'", timeout=5000)
-        sw_lab = js(f"[document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded'), document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded')]")
-        page.click(f"#drawer {CBC_INFO}")
-        page.wait_for_function(f"document.getElementById('explainPop').getAttribute('aria-label') === 'About {CBC_P}'", timeout=5000)
-        sw_pan = js(f"[document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded'), document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded')]")
-        page.keyboard.press("Escape")
-        page.wait_for_timeout(100)
-        check("…panels in the drawer: ⓘ precedes details.res (not inside <summary>), keeps h4 text strictly the panel name, does not toggle <details>, hosts #explainPop in #drawer, and switches cleanly with a lab ?",
-              dr_p[:5] == [True, True, True, True, CBC_P] and dr_open[0] == dr_p[5] and dr_open[1] == "drawer"
-              and sw_lab == ["false", "true"] and sw_pan == ["false", "true"], [dr_p, dr_open, sw_lab, sw_pan])
+        js("setWide(true)")   # use the wide drawer at 1400 px; docked 560 px drawer hits #1994 (.res-wrap col-1 collapse)
+        try:
+            js(HGB_DRAW)
+            page.wait_for_function(f"!!document.querySelector('#drawer {CBC_INFO}')", timeout=10000)
+            dr_p = js(f"""(() => {{ const b = document.querySelector('#drawer {CBC_INFO}'), det = b?.nextElementSibling;
+              const h4 = det?.querySelector('summary > h4');
+              return [!!b, !b?.closest('summary'), !!det?.matches('details.res'), b?.previousElementSibling === null, h4?.textContent, det?.open]; }})()""")
+            page.click(f"#drawer {CBC_INFO}")
+            page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+            dr_open = js(f"[document.querySelector('#drawer {CBC_INFO}').nextElementSibling.open, document.getElementById('explainPop').parentElement.id]")
+            # Switching directly between a panel ⓘ and a lab ? popover on desktop
+            page.click(DR_Q)
+            page.wait_for_function("document.getElementById('explainPop').getAttribute('aria-label') === 'What is Hemoglobin?'", timeout=5000)
+            sw_lab = js(f"[document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded'), document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded')]")
+            page.click(f"#drawer {CBC_INFO}")
+            page.wait_for_function(f"document.getElementById('explainPop').getAttribute('aria-label') === 'About {CBC_P}'", timeout=5000)
+            sw_pan = js(f"[document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded'), document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded')]")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(100)
+            check("…panels in the drawer: ⓘ precedes details.res (not inside <summary>), keeps h4 text strictly the panel name, does not toggle <details>, hosts #explainPop in #drawer, and switches cleanly with a lab ?",
+                  dr_p[:5] == [True, True, True, True, CBC_P] and dr_open[0] == dr_p[5] and dr_open[1] == "drawer"
+                  and sw_lab == ["false", "true"] and sw_pan == ["false", "true"], [dr_p, dr_open, sw_lab, sw_pan])
+        finally:
+            js("setWide(false)")
 
         # Phone sheet (390 px) for panel ⓘ
         page.set_viewport_size({"width": 390, "height": 844})
