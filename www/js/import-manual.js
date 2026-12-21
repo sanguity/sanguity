@@ -32,6 +32,7 @@
   const box = $("#manRows"), msg = $("#manMsg"), saveBtn = $("#manSave"), recs = window.sanguityRecords;
   const keepBox = $("#manKeep"), labs = $("#manLabs"), BODY_MAX = 60000;   // nginx refuses API bodies over 64 KB
   let timer = null, seq = 0, ok = 0, bad = 0, okRecs = 0, badRecs = 0, dupCount = 0, saving = false, dirty = false, checking = false;
+  let lastCheckedBody = null;   // body(false, rows()) of the last completed check(), to ignore blur-fired change with no edits
   let lastUnits = [];   // active unit questions from the latest check()
   const unitPicks = new Map();   // stable unitKey -> {choice, target?} kept across debounced checks
   // a save that failed: its words stay until something's changed, past a check scheduled before it (#387)
@@ -112,13 +113,16 @@
     if (u.key) out.key = u.key;
     return [u.ref, out];
   }).filter(Boolean));
-  function soon() { dirty = true; failed = false; saveBtn.disabled = true; clearTimeout(timer); timer = setTimeout(check, 350); }
+  function soon() {
+    if (!dirty && !checking && lastCheckedBody !== null && body(false, rows()) === lastCheckedBody) return;
+    dirty = true; failed = false; saveBtn.disabled = true; clearTimeout(timer); timer = setTimeout(check, 350);
+  }
   const body = (save, rs) => JSON.stringify({rows: rs.map(valueOf).map(v => blank(v) ? {} : v), items: recs.values(), save,
     ...(save ? {keep_duplicates: keepBox.checked, units: currentUnits()} : {})});
   async function check() {
     const mine = ++seq, rs = rows(), sent = body(false, rs);
     if (!pid()) return;
-    if (sent.length > BODY_MAX) { checking = false; saveBtn.disabled = true; tell("That's more than can be checked at once: save some of it first.", true); return; }
+    if (sent.length > BODY_MAX) { checking = false; lastCheckedBody = null; saveBtn.disabled = true; tell("That's more than can be checked at once: save some of it first.", true); return; }
     checking = true; saveBtn.disabled = true;
     let j;
     try {
@@ -126,9 +130,9 @@
       if (r.status === 401) { location.replace("login.html"); return; }
       j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "The server answered " + r.status + ".");
-    } catch (e) { if (mine === seq) { checking = false; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
+    } catch (e) { if (mine === seq) { checking = false; lastCheckedBody = null; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
     if (mine !== seq) return;   // a newer check is on its way
-    checking = false; dirty = false;
+    checking = false; dirty = false; lastCheckedBody = sent;
     show(rs, j.rows || [], j.items || [], j.units || []);
   }
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -385,7 +389,7 @@
       const onHealth = any(HEALTH), onCosts = any(COSTS), onOverview = any(OVERVIEW), onTimeline = Object.keys(typed).some(k => !elsewhere.includes(k));
       box.replaceChildren(); labs.hidden = false; addRow({date: rs.length ? valueOf(rs[rs.length - 1]).date : today()});
       recs.saved(); keepBox.checked = false; $("#manKeepWrap").hidden = true;   // as on load
-      unitPicks.clear(); lastUnits = []; dupCount = 0; dirty = false; checking = false;
+      unitPicks.clear(); lastUnits = []; dupCount = 0; dirty = false; checking = false; lastCheckedBody = null;
       saving = false; ok = bad = okRecs = badRecs = 0;
       // a check of what was there before (a field's change event as Save was clicked, 350 ms) has nothing to say about
       // the new form: not run, or not shown, so it doesn't clear the saved line below (#384)
@@ -467,7 +471,7 @@
     if (!sgLeaving && (rows().some(typedIn) || recs.values().some(v => Object.keys(v).length > 1))) { ev.preventDefault(); ev.returnValue = ""; }
   });
   keepBox.addEventListener("change", () => { if (!saving) soon(); });
-  $("#profile").addEventListener("change", () => { unitPicks.clear(); lastUnits = []; recs.reset(); soon(); });
+  $("#profile").addEventListener("change", () => { unitPicks.clear(); lastUnits = []; lastCheckedBody = null; recs.reset(); soon(); });
   (async () => {   // the suggestions for the test field
     try {
       const r = await api("lab-names");
