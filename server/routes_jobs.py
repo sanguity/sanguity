@@ -8,6 +8,7 @@ other change.
                                                  ?state=preview: every import waiting to be saved or cancelled (#283)
   POST /api/profiles/{pid}/jobs/{id}/confirm     save it, {"keep": [refs of duplicates to save anyway],
                                                  "labs": {series ref: series name, or null to keep its own},
+                                                 "units": {question ref: {"choice": "apart" | "alias" | "other" | "together", "target"?}},
                                                  "same": [refs of possible matches that are the same result]} optional
   POST /api/profiles/{pid}/jobs/{id}/discard     throw it away, with its upload unless another job uses it
   POST /api/profiles/{pid}/jobs/{id}/scan        a scanned read's values decided while it waits (#1672):
@@ -17,12 +18,12 @@ other change.
   GET  /api/profiles/{pid}/jobs/{id}/scan/page/{n}  page n's picture, sealed beside the preview, while it waits
 """
 import json
-from typing import Annotated, Any, Dict, List, Optional, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from . import crypto, importers as registry, jobs, main
+from . import crypto, importers as registry, jobs, labmap, main
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -72,9 +73,15 @@ def get_job(pid: int, jid: int, s=Depends(user), db=Depends(get_db)):
     return j
 
 
+class UnitPick(BaseModel):
+    choice: Literal["apart", "alias", "other", "together"]
+    target: Optional[str] = Field(None, max_length=labmap.NAME_MAX)
+
+
 class Confirm(BaseModel):
     keep: List[str] = []   # duplicates to save anyway, by the refs the preview lists them with
     labs: Dict[str, Optional[str]] = {}   # lab series the preview listed: the series to put each in (labmap.py)
+    units: Dict[str, UnitPick] = {}   # unit questions the preview asked (unitreview.py)
     same: List[str] = []   # possible matches from other sources (crossmatch.py) confirmed as the same result
 
 
@@ -85,7 +92,8 @@ def confirm_job(pid: int, jid: int, request: Request, body: Optional[Confirm] = 
     need(db, s, pid, "editor")
     try:
         jobs.confirm(db, pid, jid, s["id"], body.keep if body else None, _client_ip(request), body.labs if body else None,
-                     body.same if body else None)
+                     body.same if body else None,
+                     units={k: v.model_dump(exclude_none=True) for k, v in body.units.items()} if body else None)
     except jobs.Refused as e:
         raise HTTPException(e.status, str(e)) from None
     return {"id": jid}

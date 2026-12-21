@@ -13,8 +13,9 @@ its own end unless another job uses it (#547); uploads.cleanup removes any left 
 
 The preview (#22) holds the parsed records, sealed in profiles/<id>/previews/<job id> (crypto.write_file), and says
 what they would add: counts by kind, the date range, and the duplicates of what the profile has (preview.py), which
-are skipped unless chosen to keep anyway, and lab names lab-aliases.json doesn't know, with a series to put each in
-(labmap.py: remembered choices are applied first, before duplicates are found). Confirming looks for duplicates again (the profile may have changed since)
+are skipped unless chosen to keep anyway, lab names lab-aliases.json doesn't know, with a series to put each in
+(labmap.py: remembered choices are applied first, before duplicates are found), and (needs-a-look 5, #1648) tests in
+another unit than their chart's, or in two units within the import (unitreview.py), asked beside them. Confirming looks for duplicates again (the profile may have changed since)
 and runs importers.check() on what's left before saving it. The file goes once the job is done, failed or discarded.
 
 One worker thread takes jobs in turn from an in-process queue, which is enough: SQLite has a single writer anyway.
@@ -58,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, updater, uploads, visitprep, watch_store
+from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -267,9 +268,14 @@ def _explain(e, stage):
     return msg
 
 
-def _sealed(name, data, watch, names, labs, extra):
+def _plans(db, pid, importer, data, keep=()):
+    """A preview's lab-name and unit plans together (labmap.plan, then unitreview.plan)."""
+    return unitreview.plan(db, pid, importer, data, labmap.plan(db, pid, importer, data, keep=keep))
+
+
+def _sealed(name, data, watch, names, labs, units, extra):
     """A read's preview file's text (ValueError for a number no JSON reads: NaN, Infinity)."""
-    return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs,
+    return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
                        "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
                        **({"reported": extra["reported"]} if extra.get("reported") else {}),
                        **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {})},
@@ -316,7 +322,7 @@ def _import(db, j, options=None):
             if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
                 d["ext"] = posixpath.splitext(d["url"].split("#", 1)[0])[1].lstrip(".").lower()
         watch = data.pop("watch", None)   # daily wearable data: saved with watch_store, not as records
-        labs = labmap.plan(db, pid, mod.NAME, data)   # lab names to match; remembered ones go before duplicates are found
+        labs, units = _plans(db, pid, mod.NAME, data)   # lab names to match and unit questions; remembered ones go first
         path = preview_path(pid, jid)
         # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
         # or its records deleted while this was read, they're left out. An upload left holding nothing (only those, or only
@@ -344,15 +350,15 @@ def _import(db, j, options=None):
                 ended = True
                 return
             try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
-                sealed = _sealed(mod.NAME, data, watch, names, labs, extra)
+                sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra)
             except ValueError:
                 raise Failed(NOT_FINITE) from None
             try:
                 sealed = sealed.encode("utf-8")
             except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
-                data, watch, labs, extra, warnings = crypto.mended((data, watch, labs, extra, warnings))   # all that's shown
-                sealed = _sealed(mod.NAME, data, watch, names, labs, extra).encode("utf-8")
-            report = _report(db, pid, mod.NAME, data, watch, labs)
+                data, watch, labs, units, extra, warnings = crypto.mended((data, watch, labs, units, extra, warnings))   # all that's shown
+                sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra).encode("utf-8")
+            report = _report(db, pid, mod.NAME, data, watch, labs, units)
             if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
             for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
@@ -458,7 +464,7 @@ def linked(data):
     return out
 
 
-def _report(db, pid, name, data, watch, labs):
+def _report(db, pid, name, data, watch, labs, units=None):
     """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
     sources (#96), with the profile's records stamp (_stamp) it was found against."""
     stamp = _stamp(db, pid)
@@ -469,6 +475,8 @@ def _report(db, pid, name, data, watch, labs):
     # a lab name is asked about only while its series brings something new (#497: not one whose results are all here)
     listed = [e for e in labs["listed"] if not _all_here(named, dups, int(e["ref"][2:]))]
     report["labs"], report["lab_targets"] = listed, labs["targets"] if listed else []
+    report["units"] = [unitreview.public(e) for e in (units or {}).get("asked") or []
+                       if not all(_all_here(named, dups, i) for i in e["of"])]
     # (#1103) a first import into a profile with no lab series yet: nothing of its own to match to, so the page shows
     # the names closed, kept as they are unless someone opens them
     report["labs_first"] = bool(listed) and not db.execute("SELECT 1 FROM series WHERE profile_id=? LIMIT 1", (pid,)).fetchone()
@@ -537,11 +545,13 @@ def _stamp(db, pid):
     preview was read changes it, and the preview is read again (freshen). With the remembered lab-name matches: how
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
-    without it), whose matches to check (#569) a preview planned before it applied."""
+    without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
+    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                           for t in ("imports", "events", "series"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
-    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}"])
+    un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
+    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}"])
 
 
 _FRESHENING = [threading.Lock() for _ in range(16)]   # freshen, one at a time per job (#521), by its id
@@ -596,13 +606,13 @@ def _freshen(db, pid, jid):
     path = preview_path(pid, jid)
     try:
         held = json.loads(crypto.read_file(path))
-        # the lab names to match planned again too (#497), what was asked still asked (a choice may be typed in it)
-        labs = labmap.plan(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
+        # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
+        labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan") if old.get(k)},   # (#1672) the states too
-                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs)}
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units)}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
-        if labs != held.get("labs") and not rewrite_preview(db, jid, path, {**held, "labs": labs}):   # what confirm (_save) reads the choices against
+        if (labs, units) != (held.get("labs"), held.get("units")) and not rewrite_preview(db, jid, path, {**held, "labs": labs, "units": units}):   # what confirm (_save) reads the choices against
             return
     except Exception:   # gone (saved or cancelled meanwhile), or an importer since removed
         log.warning("the preview of job %s couldn't be read again", jid, exc_info=True)
@@ -642,7 +652,8 @@ def _save(db, j):
     data, watch, names = held["data"], held.get("watch"), set(held.get("paths") or ())
     keep = json.loads(j["keep"]) if j["keep"] else []
     sent = json.loads(crypto.dec(j["labs"])) if j["labs"] else {}
-    raw, data = data, labmap.apply(data, labmap.choices(held.get("labs"), sent))   # series names as matched
+    picks = unitreview.choices(held.get("units"), json.loads(crypto.dec(j["units"])) if j["units"] else {})
+    raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     with export.photo_files(pid) as written, dbm.transaction(db):
@@ -761,13 +772,22 @@ def _save(db, j):
                                   [x["other"], {k: x[k] for k in ("name", "t", "value", "unit")}])
             remembered = labmap.remember(db, pid, name, held.get("labs"), sent, raw, who, import_id=iid)   # undone with it (#500)
             labmap.used(db, labmap.applied(held.get("labs"), sent))   # ...unless another import used them since
+            labmap.keep_review(db, pid, name, raw, picks["keep"], who, import_id=iid)   # (needs-a-look 5) the unit question's
+            for test, code, unit, choice, to in picks["unit"]:                          # matches and choices, undone with it
+                unitchoices.write(db, pid, who, test, code, unit, choice, to, import_id=iid)
+            if picks["unit"]:
+                records._bump(db, pid)   # (#1909) the records are named or joined by them
+            unitchoices.used(db, (held.get("units") or {}).get("ids"))   # ...unless another import used them since
+            if picks["n"]:
+                summary["unit_choices"] = picks["n"]
             matched = sum(1 for t in labmap.choices(held.get("labs"), sent).values() if t)
             summary["lab_names"] = {"matched": matched, "remembered": remembered}
             activity.log(db, "import", who, pid, {"importer": name, "counts": summary["counts"], "job": jid,
                                                   "skipped": summary["skipped"], "kept": len(keep),
                                                   **({"same": len(same)} if same else {}),
                                                   **({"restored": restored} if restored else {}),
-                                                  **({"labs": summary["lab_names"]} if matched or remembered else {})},
+                                                  **({"labs": summary["lab_names"]} if matched or remembered else {}),
+                                                  **({"units": picks["n"]} if picks["n"] else {})},
                          ip=_ips.get(jid), actor=None if who else "removed account")
             db.execute("UPDATE jobs SET state='done', stage=NULL, import_id=?, summary=?, finished=? WHERE id=?",
                        (iid, crypto.enc(json.dumps(summary)), dbm.now(), jid))
@@ -998,15 +1018,18 @@ class Refused(Exception):
         self.status = status
 
 
-def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
+def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=None):
     """Save a previewed import, in the background like the parse: duplicates are skipped, except those whose refs
     (preview.keep) are in keep; lab series the preview listed go under the names in labs ({ref: series name or
-    None}, labmap.py); the possible matches from other sources whose refs are in same are linked as the same result
+    None}, labmap.py); the unit question's picks go in units ({ref: {"choice", "target"?}}, unitreview.py);
+    the possible matches from other sources whose refs are in same are linked as the same result
     once it's saved (crossmatch.py). Refused unless the job is waiting in "preview", and (400) when a series named
-    in labs isn't one its review offered (#927: never any text sent); a scanned read (READS_SCAN, #1672) while any
+    in labs isn't one its review offered (#927: never any text sent) or a pick in units isn't offered (needs-a-look 5,
+    #1648); a scanned read (READS_SCAN, #1672) while any
     of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
+    units = {str(k)[:20]: v for k, v in list((units or {}).items())[:5000] if isinstance(v, dict)}
     same = [str(r)[:40] for r in same or [] if str(r).startswith("m:")][:crossmatch.LISTED]
     with preview_lock(jid):   # (#1672) never between a decision's preview and its summary (decide)
         held = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
@@ -1022,10 +1045,15 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
                 labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
             except labmap.NotOffered as e:
                 raise Refused(str(e), 400) from None
-        n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=? WHERE id=?
+        if units and held and held["summary"]:
+            try:
+                units = unitreview.check_sent(shown.get("units"), units)
+            except unitreview.NotOffered as e:
+                raise Refused(str(e), 400) from None
+        n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
                           AND profile_id=? AND state='preview'""",
                        (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
-                        json.dumps(same) if same else None, jid, pid)).rowcount
+                        json.dumps(same) if same else None, crypto.enc(json.dumps(units)) if units else None, jid, pid)).rowcount
     if not n:
         _refuse_not_preview(db, pid, jid)
     _ips[jid] = ip
@@ -1246,14 +1274,14 @@ def decide(db, pid, jid, uid, body):
             raise Refused(str(e), 400) from None
         if registry.check({"data": data, "warnings": []}):
             raise Refused(NOT_RECORDS, 400)
-        labs = labmap.plan(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
+        labs, units = _plans(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         old = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
         report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
-                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs), "scan": scan}
+                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units), "scan": scan}
         summary = crypto.enc(json.dumps(report))
         # the warnings made again (fix round 1): the read's own as they were, the build's and a date ahead as they are now
         warnings = crypto.enc(json.dumps(list(held.get("read_warnings") or []) + built + registry.ahead_of_today(data)))
-        if not rewrite_preview(db, jid, path, {**held, "data": data, "labs": labs, "scan": scan}):
+        if not rewrite_preview(db, jid, path, {**held, "data": data, "labs": labs, "units": units, "scan": scan}):
             _refuse_not_preview(db, pid, jid)
         try:
             n = db.execute("UPDATE jobs SET summary=?, warnings=? WHERE id=? AND state='preview'", (summary, warnings, jid)).rowcount
@@ -1822,6 +1850,7 @@ def describe(r, stamp=None, uid=None, aside=None):
             "counts": summary.get("counts"), "samples": summary.get("samples"), "range": summary.get("range"), "total": summary.get("total"),
             "duplicates": summary.get("duplicates"), "new": summary.get("new"), "skipped": summary.get("skipped"),
             "labs": summary.get("labs"), "lab_targets": summary.get("lab_targets"), "lab_names": summary.get("lab_names"),
+            "units": summary.get("units"), "unit_choices": summary.get("unit_choices"),
             "labs_first": bool(summary.get("labs_first")),   # (#1103)
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
             "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
