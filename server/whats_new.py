@@ -308,7 +308,7 @@ _kept, _lock = {}, threading.Lock()   # {pid: {(records_rev, created, day, range
 KEPT_PER_PROFILE = 4   # days and range settings kept per profile; the least recently used goes first
 
 
-def _flagged_per_import(db, pid, uid, today):
+def _flagged_per_import(db, pid, uid, today, held=None):
     from . import ranges, records, settings
     r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
     rcfg = ranges.config(settings.merged(db, pid, uid))
@@ -318,8 +318,11 @@ def _flagged_per_import(db, pid, uid, today):
         if hit is not None:
             _kept[pid][key] = _kept[pid].pop(key)   # most recently used last
             return hit
-    body = records.cached_body(pid, key[:2])
-    data = json.loads(body) if body else (records.assemble(db, pid) or {})
+    if held and held.get("key") == key[:2]:
+        data = held["data"]
+    else:
+        body = records.cached_body(pid, key[:2])
+        data = json.loads(body) if body else (records.assemble(db, pid) or {})
     per = dict(collections.Counter(e["imp"] for e in flagged(data, rcfg, None, today)[0]))
     with _lock:
         kept = {k: v for k, v in (_kept.get(pid) or {}).items() if k[:2] == key[:2]}   # the records as they are now only
@@ -330,15 +333,16 @@ def _flagged_per_import(db, pid, uid, today):
     return per
 
 
-def count(db, uid, pid, today):
+def count(db, uid, pid, today, held=None):
     """{"imports": n, "results_flagged": n} new to uid on pid (Household's news line, whats-new's badge); nothing read
-    from the records when nothing is new."""
+    from the records when nothing is new. held: the records household.digest put together just now, if it did ({"key",
+    "data"}): used while they're as they were then, rather than put together a second time."""
     from . import records
     with records._snapshot(db):
         ids = new_imports(db, uid, pid)
         if not ids:
             return {"imports": 0, "results_flagged": 0}
-        per = _flagged_per_import(db, pid, uid, today)
+        per = _flagged_per_import(db, pid, uid, today, held)
         return {"imports": len(ids), "results_flagged": sum(per.get(i, 0) for i in ids)}
 
 

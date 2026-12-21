@@ -443,6 +443,42 @@ class Answer(unittest.TestCase):
         whats_new.mark(db, UID["robin"], pid, 10 ** 9)               # robin's Done: up to the newest
         self.assertIsNone(self.part("robin", pid)["news"])
 
+    def test_doses_and_news_put_the_records_together_once(self):   # (#1670) the digest's records are the news count's too
+        pid = self.own("Once (fictional)")   # a schedule line, and the medications brought as the command line: news to robin
+        store(pid, NEWS_LABS)
+        records.forget()
+        # weakened: assemble wrapped (still run) only to count the times these records are put together
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as built:
+            times = lambda: sum(1 for c in built.call_args_list if c.args[1] == pid)   # noqa: E731
+            p = self.part("robin", pid)
+            self.assertEqual((len(p["doses"]), p["news"]["results_flagged"], times()), (2, 2, 1))
+            self.part("robin", pid)
+            self.assertEqual(times(), 1, "nothing changed: kept")
+            whats_new.forget(pid)   # (another person's day or ranges, say) the digest kept, the count not
+            self.assertEqual((self.part("robin", pid)["news"]["results_flagged"], times()), (2, 2))
+            store(pid, {**NEWS_LABS, "events": [], "labs": NEWS_LABS["labs"][:1]})   # a newer state is never counted from the earlier one's
+            self.assertEqual((self.part("robin", pid)["news"]["results_flagged"], times()), (self.news_of(pid), 3))
+
+    def news_of(self, pid):
+        """the flagged count worked out with nothing kept or handed on"""
+        whats_new.forget(pid)
+        db = dbm.connect()
+        try:
+            return whats_new.count(db, UID["robin"], pid, date(2026, 12, 11))["results_flagged"]
+        finally:
+            db.close()
+
+    def test_a_news_count_that_fails_leaves_the_rest(self):   # (#1670)
+        pid = self.own("Uncounted (fictional)")
+        # weakened: the count made to fail, to show the profile's doses still answer and the log keeps no health word
+        with mock.patch.object(whats_new, "count", side_effect=ValueError("Hemoglobin unreadable")), \
+                self.assertLogs("sanguity.household", "ERROR") as said:
+            p = self.part("robin", pid)
+        self.assertNotIn("error", p)
+        self.assertEqual(([d["at"] for d in p["doses"]], p["news"]), (["08:00", "20:00"], None))
+        self.assertNotIn("Hemoglobin", " ".join(r.getMessage() for r in said.records))
+        self.assertEqual(self.part("robin", pid)["news"], {"imports": 1, "results_flagged": 0}, "counted the next time")
+
     def test_left_off_and_stale_ids(self):
         self.put_left("robin", [self.mum, 999_999, self.ada])                   # 999_999: no profile; ada: lee's, not robin's
         got = self.get("robin")
@@ -547,10 +583,10 @@ class Answer(unittest.TestCase):
     def test_one_unreadable_profile_doesnt_fail_the_rest(self):
         real = household.digest
 
-        def digest(db, pid):
+        def digest(db, pid, *held):
             if pid == self.mum:
                 raise ValueError("Fictionamide unreadable")
-            return real(db, pid)
+            return real(db, pid, *held)
         # weakened: one profile's reading made to fail, to show the others still answer and the log keeps no health word
         with mock.patch.object(household, "digest", side_effect=digest), self.assertLogs("sanguity.household", "ERROR") as said:
             got = self.get("robin")

@@ -60,6 +60,7 @@ BUDGETS = {
     "documents_cold_s": 2.5,            # the same right after the records changed: worked out with them, no file read
     "household_cold_s": 2.5,            # GET /api/household right after the records changed (#1669): the big profile's medications put together once
     "household_s": 0.25,                # GET /api/household again, nothing changed (each profile's digest kept)
+    "household_news_cold_s": 2.5,       # household_cold_s with news on the big profile too (#1670): its records still put together once
     "supply_cold_s": 2.5,               # GET …/medications/supply right after the records changed (#1667, refill 5): put together once, then counted
     "supply_s": 0.5,                    # the same again, nothing changed: the kept records parsed, the watch file read, each count worked out
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
@@ -495,6 +496,37 @@ class ServerBudgets(unittest.TestCase):
         self.assertEqual(len(got["profiles"]), 4)
         big = next(p for p in got["profiles"] if p["id"] == 1)
         self.assertTrue(big["doses"], "the demo's schedule gives today's doses")
+
+    def test_household_api_with_news(self):
+        """(#1670) The same right after the records changed, the big profile with something new too: its records put
+        together once for its doses and for what's flagged in the new import, as without news (they were put together
+        twice). The import, from no one's account, and the account's marker go after it: every other budget is of the
+        big fixture alone."""
+        t = f"{END}T08:00:00"
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        try:
+            with dbm.transaction(db):
+                before = records.imports(db, 1)
+                db.execute("INSERT INTO news_seen(user_id, profile_id, import_id, at) VALUES(?, 1, ?, 1)", (uid, max(before)))
+                records.store(db, 1, {"events": [{"id": 1, "t": t, "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                                      "labs": [{"name": "Fictional ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [],
+                                                "pts": [[t, 9, 15, 150, "L", "9"]]}]}, "sync")
+
+            def cold():
+                records.forget(1)
+                return CLIENT.get("/api/household").json()
+            cold()   # not counted: the others' digests kept first
+            self.assertBudget("household_news_cold_s", median_time(cold))
+            big = next(p for p in cold()["profiles"] if p["id"] == 1)
+            self.assertTrue(big["doses"], "the demo's schedule gives today's doses")
+            self.assertEqual(big["news"], {"imports": 1, "results_flagged": 1})
+        finally:
+            with dbm.transaction(db):
+                records.drop(db, 1, [i for i in records.imports(db, 1) if i not in before])
+                db.execute("DELETE FROM news_seen WHERE user_id=? AND profile_id=1", (uid,))
+            records.forget(1)
+            db.close()
 
     def test_supply_api(self):
         """(#1667, refill 5) GET …/medications/supply, which the Overview asks for once Today's doses is drawn, after its
