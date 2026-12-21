@@ -136,7 +136,8 @@ def plan(db, pid, importer, data, lab_plan, have=None):
         apart = _apart_name(have, test, s["unit"], uk) if kind == "chart" else s["name"]
         groups[key] = {"ref": f"u:{i}", "of": [i], "kind": kind, "test": test, "name": s["name"],
                        "unit": s["unit"].strip(), "to_unit": f["unit"], "loinc": code, "n": _count(s),
-                       "exact": exact, "may_alias": may_alias, "targets": targets, "apart": apart}
+                       "exact": exact, "may_alias": may_alias, "targets": targets, "apart": apart,
+                       "new_chart": kind == "split" and test not in charts}   # its chart comes with this import
     if taken:
         listed = [copy.deepcopy(e) for e in lab_plan["listed"] if e["ref"] not in taken]
         lab_plan = {**lab_plan, "listed": listed, "targets": lab_plan["targets"] if listed else []}
@@ -162,8 +163,8 @@ def recheck(unit_plan, data, lab_plan):
 
 
 def public(e):
-    """A question as the review's summary and page have it: without its series indexes."""
-    return {k: v for k, v in e.items() if k != "of"}
+    """A question as the review's summary and page have it: without what only the save reads."""
+    return {k: v for k, v in e.items() if k not in ("of", "new_chart")}
 
 
 def _target_map(e):
@@ -227,5 +228,7 @@ def choices(unit_plan, sent):
                     keep[f"s:{i}"] = None
             if ch == "alias":
                 unit.append((e["test"], e.get("loinc"), e["unit"], "alias", e["to_unit"]))
+                if e.get("new_chart"):   # either may be the chart's first series once saved (the most results first)
+                    unit.append((e["test"], e.get("loinc"), e["to_unit"], "alias", e["unit"]))
         n += 1
     return {"rename": rename, "keep": keep, "unit": unit, "n": n}
