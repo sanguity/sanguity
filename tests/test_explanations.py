@@ -602,7 +602,7 @@ class File(unittest.TestCase):
             "plan-paid": (["claim"], "Plan paid"),
             "insurance-paid": (["costs-claims"], "Insurance paid"),
             "your-share": (["claim", "costs-claims", "costs-plan"], "Your share"),
-            "network": (["claim", "costs-claims"], "Network"),
+            "network": (["claim"], "Network"),
             "denied": (["claim", "costs-claims"], "Denied"),
             "provider-denied": (["claim", "costs-claims"], "Provider denied"),
             "deductible": (["costs-plan"], "Deductible"),
@@ -624,14 +624,23 @@ class File(unittest.TestCase):
             for u in e.get("checked", []):
                 self.assertEqual(urllib.parse.urlsplit(u).hostname, "www.healthcare.gov", (tid, u))
 
-        # UI wiring and provider-denied note source
+        self.assertIn("covered, in-network services", costs["oop-max"]["text"])
+        self.assertIn("It is not a bill.", costs["eob"]["text"])
+        self.assertIn("provider or pharmacy", costs["plan-paid"]["text"])
+        self.assertIn("providers or pharmacies", costs["insurance-paid"]["text"])
+        self.assertIn("start or renewal date", costs["plan-year"]["text"])
+
+        # UI wiring and provider-denied note source + offline fallback parity
         self.assertIn('explainTermsButton("claim", "About these words")', drawer_src)
         self.assertIn('explainTerm("provider-denied")', drawer_src)
         self.assertIn('explainTermsButton("costs-claims", "About these words")', costs_src)
         self.assertIn('explainTermsButton("costs-plan", "About these words")', costs_src)
         self.assertIn('explainTermsButton("timeline-kinds", "About record kinds")', tl_src)
-        self.assertIn("EOB", costs["provider-denied"]["text"])
-        self.assertIn("Denied", costs["provider-denied"]["text"])
+        pd = costs["provider-denied"]
+        want_pd_note = f"{pd['term']}: {pd['text'][0].lower()}{pd['text'][1:]}"
+        self.assertIn(f': "{want_pd_note}"', drawer_src)
+        self.assertIn("EOB", pd["text"])
+        self.assertIn("Denied", pd["text"])
 
         records = {e["id"]: e for e in terms if e["group"] == "records"}
         want_records = {
