@@ -355,7 +355,7 @@ def _unit_plan(db, pid, lab):
         return {"asked": [], "ids": []}
     # (no lab names are asked about here; an answer remembered, kept as its own chart too, isn't asked for again)
     lab_plan = {"auto": {}, "listed": [], "ids": labmap.remembered_refs(db, pid, MATCHED_AS, lab), "targets": []}
-    return unitreview.plan(db, pid, NAME, lab, lab_plan, have=_have_labs(db, pid))[1]
+    return unitreview.plan(db, pid, NAME, lab, lab_plan, have=_have_labs(db, pid), one_choice=True)[1]
 
 
 @router.post("/api/profiles/{pid}/manual")

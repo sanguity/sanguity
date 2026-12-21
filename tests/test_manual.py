@@ -1109,6 +1109,21 @@ class ManualUnits(unittest.TestCase):
         self.assertEqual(self.c.post(f"/api/profiles/{pid}/imports/{first.json()['import_id']}/undo", headers=H).status_code, 200)
         self.assertEqual(self._post(pid, rows(5), save=False).json()["units"], [])
 
+    def test_two_units_with_no_conversion_are_asked_about(self):   # (review of 2026-12-21, I2; design 5.3)
+        pid = self._profile("Unit no conversion")
+        rows = [{"date": "2026-03-10", "test": "Fictin", "value": "30", "unit": "ng/mL"},
+                {"date": "2026-03-11", "test": "Fictin", "value": "75", "unit": "nmol/L"}]
+        got = self._post(pid, rows, save=False).json()["units"]
+        self.assertEqual([(u["kind"], u["exact"], u["may_alias"], u["targets"], u["rows"], u["apart"]) for u in got],
+                         [("split", False, False, [], [2], "Fictin (nmol/l)")])
+        r = self._post(pid, rows)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Row 2 needs a unit choice: Fictin is in nmol/L and ng/mL, and Sanguity "
+                                                                  "can't convert between them. Nothing was saved."))
+        u = got[0]
+        self.assertEqual(self._post(pid, rows, units={u["ref"]: {"choice": "apart", "key": u["key"]}}).status_code, 200)
+        self.assertEqual(sorted(s["name"] for s in whole(self.c, pid)["labs"]), ["Fictin", "Fictin (nmol/l)"])
+        self.assertEqual(self._post(pid, [{**x, "date": x["date"].replace("-03-", "-04-")} for x in rows], save=False).json()["units"], [])
+
     def test_skipped_duplicate_does_not_block_other_row(self):
         pid = self._profile("Unit dup skip")
         self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
