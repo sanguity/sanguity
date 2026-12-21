@@ -1050,7 +1050,7 @@ class Routes(unittest.TestCase):
                                     "ORDER BY id", (self.pid,))]
 
     def test_a_document_added_tells_the_others(self):   # (#1670, whats-new 4) doc_add._store: new records, not to who added it
-        with mock.patch.object(notify, "new_results") as told:
+        with mock.patch.object(notify, "new_results") as told:   # weakened: asserts notify.imported reaches new_results with eddie excluded; notify itself is tested end-to-end in test_notify.py
             r = self.c["eddie"].post(self.url, json={"upload": self.up("eddie", ("n.pdf", LETTER8)), "files": ["n.pdf"]}, headers=H)
         self.assertEqual(r.status_code, 201, r.text)
         (added,) = r.json()["added"]

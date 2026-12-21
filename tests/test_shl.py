@@ -235,7 +235,7 @@ class Links(unittest.TestCase):
         self.assertEqual((j["state"], j["importer"]), ("preview", "fhir"), j)
         self.assertTrue(j["new"])
         self.assertEqual(j["counts"]["results"], 1, j)
-        with mock.patch.object(notify, "new_results") as told:   # (#1670, whats-new 4) a Health Link's save: new records, not to robin
+        with mock.patch.object(notify, "new_results") as told:   # (#1670, whats-new 4) weakened: asserts a Health Link's save reaches new_results with robin excluded; notify itself is tested end-to-end in test_notify.py
             j = self.wait(r["job"])
         self.assertEqual([(c.args[1:], c.kwargs) for c in told.call_args_list], [((self.pid, j["import_id"]), {"besides": {self.robin_id}})])
         self.assertEqual(j["state"], "done", j)
