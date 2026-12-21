@@ -8,7 +8,7 @@ const GU_OPEN = ["requested", "preparing", "backing_up", "applying", "rolling_ba
 const GU_EVERY = 2000;
 const GU_HEALTH = 5000;
 let GU_LONG = 20 * 60 * 1000;   // (the browser check shortens it)
-const GU = {timer: null, watch: null, said: null, waiting: false, since: 0, gen: 0, polling: false};
+const GU = {timer: null, watch: null, said: null, waiting: false, since: 0, gen: 0, polling: false, pollErr: false};
 
 function guStop() {
   GU.gen++;
@@ -208,7 +208,7 @@ function guDraw(focusTarget = null) {
   box.replaceChildren(...guStep(u));
   if (guRefused) {
     const m = $("#guMsg");
-    if (m) sayIn(m, guRefused, true);
+    if (m) { sayIn(m, guRefused, true); GU.pollErr = false; }
     guRefused = null;
   }
   if (guFocusHead) {
@@ -252,7 +252,7 @@ async function guApply(to) {
     if (e.superseded) return;
     guRefused = `Not updated: ${e.message}`;
     const m = $("#guMsg");
-    if (m) sayIn(m, guRefused, true);
+    if (m) { sayIn(m, guRefused, true); GU.pollErr = false; }
     try { GI.oneclick = await call("settings/install/updates/oneclick"); } catch (_) { /* keep the previous state; the refusal is still shown */ }
     guDraw();
   }
@@ -299,6 +299,11 @@ function guPoll(now) {
     try {
       const res = await call("settings/install/updates/run");
       if (gen !== GU.gen) return;
+      if (GU.pollErr) {
+        GU.pollErr = false;
+        const m = $("#guMsg");
+        if (m) sayIn(m, "");
+      }
       if (GI?.oneclick) {
         GI.oneclick.run = res.run;
         GI.oneclick.freeze = res.freeze;
@@ -349,7 +354,8 @@ function guPoll(now) {
         guWait();
         return;
       }
-      sayIn($("#guMsg"), e.message, true);
+      const msg = $("#guMsg");
+      if (msg) { sayIn(msg, e.message, true); GU.pollErr = true; }
       clearTimeout(GU.timer);
       GU.timer = null;
       GU.timer = setTimeout(tick, GU_EVERY);
@@ -373,6 +379,7 @@ function guWait() {
   $("#guCancelWrap")?.replaceChildren();
   const msg = $("#guMsg");
   if (msg) sayIn(msg, "");
+  GU.pollErr = false;
   let longShown = false;
   const live = $("#guLive");
   if (live) {
