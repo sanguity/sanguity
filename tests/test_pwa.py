@@ -694,6 +694,45 @@ window.fetch = (input) => {
         # (documents 5, #1402: one kept by profile, documents.views, is each profile's own, never copied across; owner OK 2026-12-18)
         self.assertEqual(sorted(mine), sorted(k for k, d in settings.SETTINGS.items() if d.scope == "user" and not d.by_profile))
 
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+    def test_profile_initials_skip_punctuation(self):
+        # (#1974) "Demo (fictional)" showed "D(" when the switcher took the first character of each word as typed
+        with open(os.path.join(WWW, "js", "nav.js"), encoding="utf-8") as f:
+            nav = f.read()
+        self.assertIn('"data-i": profileInitials(p.name)', nav)
+        m = re.search(r"function profileInitials\(name\) \{.*?\n\}", nav, re.S)
+        self.assertIsNotNone(m, "profileInitials helper missing from www/js/nav.js")
+        with open(os.path.join(WWW, "js", "util.js"), encoding="utf-8") as f:
+            util = f.read()
+        bidi = re.search(r"const BIDI_CONTROLS = [^\n]+;", util).group(0)
+        plain = re.search(r"const plainText = [^\n]+;", util).group(0)
+        cases = [
+            ("Demo (fictional)", "DF"),
+            ("Alice Smith", "AS"),
+            ("Alice", "A"),
+            ("Alice Marie Smith", "AS"),
+            ('"Alice" (Smith)', "AS"),
+            ("“Alice” ‘Smith’", "AS"),
+            ("Jean-Luc Picard", "JP"),
+            ("- Alice -", "A"),
+            ("Demo - (fictional)", "DF"),
+            ("(Demo)", "D"),
+            ("Mary-Jane", "M"),
+            ("O'Brien", "O"),
+            ("() — ...", "?"),
+            ("", "?"),
+            ("   ", "?"),
+            ("Person 2", "P2"),
+            ("😀 Alex", "A"),
+            ("Élodie Åberg", "ÉÅ"),
+            ("\u202eDemo (fictional)", "DF"),
+        ]
+        script = f"{bidi}\n{plain}\n{m.group(0)}\nconsole.log(JSON.stringify({json.dumps([c[0] for c in cases])}.map(profileInitials)));"
+        r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got, [c[1] for c in cases], list(zip(cases, got)))
+
     def test_me_says_when_the_sign_in_ends(self):
         self.assertEqual(self.served["login"], 200)
         me = self.served["me"]
