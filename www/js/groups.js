@@ -196,7 +196,7 @@ const SG_PAGES = {
     // rest of it (csHas) only while they're on, the group itself only if they're on at load (cs, #1442); About last. Each found by its words as before
     {id: "backups", title: "Backups", icon: "archive", part: "Install", admin: true, has: ["backups", "offsite", "bk-files"], place: "admin", words: "backup restore back up now make check show all fewer " +
       "schedule how often daily weekly off keep newest many oldest replaced delete now before-restore what a restore replaced kept days",   // #200 (#595: Restore's; #532: its schedule's; and each field's and segmented control's label finds its place)
-     finds: [["Off-site copies", "offsite", "off-site offsite copies copy s3 s3-compatible storage backblaze b2 cloudflare r2 amazon wasabi minio " +   // (#156) each label's words
+     finds: [["Off-site copies", "offsite", "off-site offsite copies copy s3 s3-compatible storage backblaze b2 cloudflare r2 amazon wasabi minio webdav nextcloud owncloud nas " +   // (#156) each label's words
        "not set up set up off-site copies send the newest now change where how often and how long new recovery phrase turn off check bring back " +
        "delete show all fewer size sent checked good not good next attention paused address region bucket folder within it addressing path " +
        "virtual host access key id secret key permissions make the recovery phrase print recovery sheet download as text word " +   // (not “test connection”: a source's and the sign-in provider's, #506; the dialog's is never on the page)

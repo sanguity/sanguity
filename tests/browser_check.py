@@ -2503,6 +2503,61 @@ def offsite_check(browser, base, cookies, check, db_path):
         stored = js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), location.href])")
         check("…and none of either phrase's words in the page's storage or address",
               not any(w in stored for w in words + words2), stored[:300])
+        # ---- WebDAV target (#156, off-site 7): setup, test connection with quota, running card, secret never shown
+        from fakewebdav import FakeWebDAV, USER as WD_USER, PASSWORD as WD_PW
+        wd_fake = FakeWebDAV()
+        wd_url = wd_fake.start()
+        try:
+            page.click("#ofsSetUp")
+            page.wait_for_selector("dialog.ofs-dlg[open] #ofsF-kind-webdav", timeout=10000)
+            page.check("#ofsF-kind-webdav")
+            page.wait_for_selector("#ofsDavFields:not([hidden])", timeout=10000)
+            page.fill("#ofsF-endpoint", wd_url)
+            page.fill("#ofsF-prefix", "sanguity-wd")
+            page.fill("#ofsF-user", WD_USER)
+            page.fill("#ofsF-password", "zq7-wrong-pw")
+            page.click("#ofsTest")
+            page.wait_for_selector("#ofsTestSaid", timeout=30000)
+            wd_fail = js("""[document.getElementById('ofsF-password').getAttribute('aria-invalid'),
+              document.getElementById('ofsE-password').textContent]""")
+            page.fill("#ofsF-password", WD_PW)
+            page.click("#ofsTest")
+            page.wait_for_function("document.getElementById('ofsTestSaid')?.textContent.startsWith('Passed')", timeout=30000)
+            wd_steps = js("[...document.querySelectorAll('#ofsSteps li')].map(li => li.textContent.trim())")
+            check("…WebDAV (#156, off-site 7): wrong password tied to its field; valid test passes all 5 steps including quota",
+                  wd_fail[0] == "true" and "401" in wd_fail[1] and len(wd_steps) == 5
+                  and all(s.startswith("Passed:") for s in wd_steps) and "Free space:" in wd_steps[-1],
+                  [wd_fail, wd_steps])
+            page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+            page.wait_for_selector("#ofsMake", state="visible", timeout=10000)
+            page.click("#ofsMake")
+            wd_words, wd_at = phrase_typed()
+            page.fill("#ofsF-w1", wd_words[wd_at[0] - 1])
+            page.fill("#ofsF-w2", wd_words[wd_at[1] - 1])
+            page.check("#ofsF-saved")
+            page.click("#ofsConfirm")
+            page.wait_for_selector("#ofsConfirmed", timeout=10000)
+            page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+            page.wait_for_selector("#ofsLockNote:not([hidden])", timeout=10000)
+            stale()
+            page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+            page.wait_for_selector("#ofsDlgReauth input", timeout=10000)
+            page.fill("#ofsDlgReauth input", PW)
+            page.locator("#ofsDlgReauth").get_by_role("button", name="Confirm").click()
+            msg("Off-site copies are on.")
+            page.wait_for_selector("#ofsWhere", timeout=30000)
+            wd_card = js("document.getElementById('offsite').innerText")
+            check("…WebDAV card running: shows WebDAV host and folder path, never the password",
+                  "WebDAV at 127.0.0.1" in wd_card and "/sanguity-wd/" in wd_card and WD_PW not in wd_card, wd_card)
+            page.get_by_role("button", name="Turn off").click()
+            box = page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+            box.query_selector("input[value=keep]").check()
+            box.query_selector(".sg-ask-acts button:last-child").click()
+            msg("Off-site copies are off.", timeout=30000)
+            page.wait_for_selector("#ofsSetUp", timeout=10000)
+        finally:
+            wd_fake.stop()
+
         check("…fitting at 320, 412 and 1400 px and 200% text, drawn in forced colours", not shapes, shapes)
         check("…with no serious axe finding in any state, light or dark", not serious, serious)
     except Exception as e:   # weakened: a stop is this check's failure, said with where it stopped (as every check function's)

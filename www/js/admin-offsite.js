@@ -34,11 +34,13 @@ function ofsEstimateSaid(keep, bytes) {
   return `At most ${ofsCopies(e.n)}` + (e.size ? `; about ${e.size} at today's backup size.` : ".");
 }
 /* the recovery sheet, printed or downloaded (sanguity-recovery.txt): where the copies are and the phrase, never the
-   storage's sign-in. place: {server, endpoint, region, bucket, prefix, addressing}; made: when (ms) */
+   storage's sign-in. place: {kind, server, endpoint, region, bucket, prefix, addressing, user}; made: when (ms) */
 function ofsSheetText(place, words, made) {
-  return ["Sanguity recovery sheet", `Server: ${place.server}`, `Made: ${fmtD(made)}`, "Storage: S3-compatible",
-    `Address: ${place.endpoint}`, `Region: ${place.region || "us-east-1"}`, `Bucket: ${place.bucket}`,
-    `Folder: ${place.prefix}`, `Addressing: ${place.addressing || "path"}`, "Recovery phrase:",
+  const where = place.kind === "webdav"
+    ? ["Storage: WebDAV", `Folder URL: ${place.endpoint}`, `Folder: ${place.prefix}`, `User: ${place.user || ""}`]
+    : ["Storage: S3-compatible", `Address: ${place.endpoint}`, `Region: ${place.region || "us-east-1"}`,
+       `Bucket: ${place.bucket}`, `Folder: ${place.prefix}`, `Addressing: ${place.addressing || "path"}`];
+  return ["Sanguity recovery sheet", `Server: ${place.server}`, `Made: ${fmtD(made)}`, ...where, "Recovery phrase:",
     ...words.map((w, i) => `${String(i + 1).padStart(2)} ${w}`),
     "Keep this somewhere other than the server. With this phrase and the storage's own sign-in (not written here), every " +
     "copy can be opened on a new machine. Install Sanguity there, then run:",
@@ -85,7 +87,7 @@ function ofsNotSetUp(v) {
     ...(v.paused ? [ofsWarns([v.paused_said])] : []),
     el("p", {text: "Not set up. A copy of every backup somewhere other than this server protects your records from a dead disk, a fire or a " +
       "theft. Each copy is encrypted again before it leaves: the storage sees only file names (the backup's date and time), sizes and when they arrived."}),
-    el("p", {class: "hint", text: "Works with S3-compatible storage: Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO."}),
+    el("p", {class: "hint", text: "Works with S3-compatible storage (Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO), or a WebDAV folder (Nextcloud, ownCloud, a NAS)."}),
     el("p", {class: "hint", text: "Off-site copies hold every profile on this server."}),
     el("div", {class: "row"}, el("button", {class: "btn primary", type: "button", id: "ofsSetUp", "data-ofs": "setup", text: "Set up off-site copies",
       "aria-disabled": v.paused ? "true" : null, onclick: () => { if (!OFS.paused && typeof ofsSetup === "function") ofsSetup("setup"); }}))];
@@ -101,7 +103,9 @@ function ofsRunning(v) {
   const warns = [...(v.paused ? [v.paused_said] : []), ...st.warnings];
   const out = warns.length ? [ofsWarns(warns)] : [];
   if (t) {
-    out.push(el("p", {class: "ofs-where", id: "ofsWhere"}, `S3-compatible storage at ${t.host}: `, el("code", {text: `${t.bucket}/${t.prefix}/`})));
+    out.push(el("p", {class: "ofs-where", id: "ofsWhere"}, st.kind === "webdav"
+      ? [`WebDAV at ${t.host}: `, el("code", {text: t.path || `${t.prefix}/`})]
+      : [`S3-compatible storage at ${t.host}: `, el("code", {text: `${t.bucket}/${t.prefix}/`})]));
     const total = v.copies.reduce((a, c) => a + (c.size || 0), 0);
     const checked = v.copies.filter(c => c.checked).sort((a, b) => b.checked - a.checked)[0];
     out.push(el("p", {id: "ofsNewest", text: st.newest
@@ -222,25 +226,33 @@ async function ofsDelete(c) {
    (Cancel, the close button, Escape, a sheet swiped down). The phrase's words live in this dialog alone: never in a
    URL or the browser's storage, and dropped once it's confirmed or the dialog closes. */
 const ofsDirty = st => !!st.typed || !!(st.phrase && !st.confirmed);
-const OFS_PLACE = ["endpoint", "region", "bucket", "prefix"], OFS_COUNTS = ["keep_daily", "keep_weekly", "keep_monthly", "lock_days", "limit_kbps"];
-/* the fields as the server names them (routes_offsite.py): the sign-in only when either part is typed (else the kept
-   one is used, where it was kept for); a count left empty is 0 */
+const OFS_PLACE = ["endpoint", "region", "bucket", "prefix", "user"], OFS_COUNTS = ["keep_daily", "keep_weekly", "keep_monthly", "lock_days", "limit_kbps"];
+/* the fields as the server names them (routes_offsite.py): the sign-in only when typed (else the kept one is used,
+   where it was kept for); a count left empty is 0 */
 function ofsBody(f) {
-  const b = {kind: "s3"};
+  const kind = f.kind === "webdav" ? "webdav" : "s3";
+  const b = {kind};
   for (const k of OFS_PLACE) if (f[k] != null) b[k] = String(f[k]).trim();
-  if (f.addressing != null) b.addressing = f.addressing;
-  const id = String(f.access_key_id ?? "").trim(), secret = String(f.secret ?? "").trim();
-  if (id || secret) Object.assign(b, {access_key_id: id, secret});
+  if (kind === "s3") {
+    if (f.addressing != null) b.addressing = f.addressing;
+    const id = String(f.access_key_id ?? "").trim(), secret = String(f.secret ?? "").trim();
+    if (id || secret) Object.assign(b, {access_key_id: id, secret});
+  } else {
+    const password = String(f.password ?? "");
+    if (password) b.password = password;
+  }
   for (const k of ["escrow", "key_file_kept"]) if (f[k] != null) b[k] = !!f[k];
   for (const k of ["send", "deletes", "check"]) if (f[k] != null) b[k] = f[k];
   for (const k of OFS_COUNTS) if (f[k] != null) b[k] = String(f[k]).trim() === "" ? 0 : Number(f[k]);
   return b;
 }
-/* the field a refusal is about (the server's sentences: settings.py's, offsite_s3.py's, offsite.py's), or null */
-const OFS_FIELD = [[/^The off-site address|^An S3 address|isn't on the local network|couldn't be reached/, "endpoint"],
+/* the field a refusal is about (the server's sentences: settings.py's, offsite_s3.py's, offsite_webdav.py's, offsite.py's), or null */
+const OFS_FIELD = [[/^The off-site address|^An S3 address|^The WebDAV address|isn't on the local network|couldn't be reached|folder or copy wasn't found|couldn't create or write|upload size limit|server refused a WebDAV/, "endpoint"],
   [/^The off-site region|in another region/, "region"],
   [/^The off-site bucket|^An S3 bucket|bucket with a dot|no bucket of that name/, "bucket"],
   [/^The off-site folder within it/, "prefix"],
+  [/^The off-site user name/, "user"],
+  [/^The WebDAV server refused the user name or password|^The password must be|^The WebDAV user name and password/, "password"],
   [/doesn't know that access key|^An access key id and a secret key|access key and secret key aren't set/, "access_key_id"],
   [/refused the secret key|^Type the secret key again/, "secret"],
   [/^Off-site daily copies/, "keep_daily"], [/^Off-site weekly copies/, "keep_weekly"], [/^Off-site monthly copies/, "keep_monthly"],
@@ -295,16 +307,16 @@ const ofsSay = (st, said, bad = false) => sayIn(st.d.querySelector("#ofsDlgMsg")
 function ofsValues(st) {
   const f = st.form.elements, out = {};
   for (const [k, input] of Object.entries(st.inputs)) if (input.type !== "radio" && !/^w[12]$|^saved$/.test(k)) out[k] = input.type === "checkbox" ? input.checked : input.value;
-  for (const k of ["addressing", "send", "deletes", "check"]) if (f[k]) out[k] = f[k].value;
+  for (const k of ["kind", "addressing", "send", "deletes", "check"]) if (f[k]) out[k] = f[k].value;
   return out;
 }
 /* the place and sign-in as tested: Next counts a test of these values alone */
-const ofsTestedKey = v => JSON.stringify([...OFS_PLACE, "addressing", "access_key_id", "secret"].map(k => String(v[k] ?? "").trim()));
+const ofsTestedKey = v => JSON.stringify([v.kind || "s3", ...OFS_PLACE, "addressing", "access_key_id", "secret", "password"].map(k => String(v[k] ?? "").trim()));
 /* whether the place, or the sign-in, differs from what's saved (only then is a test needed, as the server asks) */
 function ofsMoved(st) {
-  const v = ofsValues(st), s = OFS.settings;
-  return OFS.settings.kind === "off" || [...OFS_PLACE, "addressing"].some(k => String(v[k] ?? "").trim() !== String(s[k] ?? "")) ||
-    !!String(v.access_key_id || "").trim() || !!String(v.secret || "").trim();
+  const v = ofsValues(st), s = OFS.settings, kind = v.kind || "s3";
+  return s.kind === "off" || kind !== s.kind || [...OFS_PLACE, "addressing"].some(k => String(v[k] ?? "").trim() !== String(s[k] ?? "")) ||
+    (kind === "webdav" ? !!String(v.password || "") : (!!String(v.access_key_id || "").trim() || !!String(v.secret || "").trim()));
 }
 
 function ofsSetup(mode) {
@@ -344,12 +356,16 @@ function ofsShow(st, i, focus = true) {
   st.next.hidden = last && st.mode === "phrase";   // (its Confirm is the step's own)
   st.next.textContent = !last ? "Next" : st.mode === "setup" ? "Start sending" : "Save";
   if (name === "how") ofsLockOffered(st);
-  if (focus) st.form.querySelector(`fieldset[data-step="${name}"]`).querySelector("input:not([type=hidden]):not([aria-disabled=true]),button,summary")?.focus();
+  if (focus) {
+    const step = st.form.querySelector(`fieldset[data-step="${name}"]`);
+    (name === "where" && st.inputs.endpoint ? st.inputs.endpoint
+      : step.querySelector("input:not([type=hidden]):not([aria-disabled=true]),button,summary"))?.focus();
+  }
 }
 /* nothing of the phrase, nor the sign-in typed, kept once it's closed */
 function ofsForget(st) {
   st.phrase = st.positions = null;
-  for (const k of ["secret", "access_key_id", "w1", "w2"]) if (st.inputs[k]) st.inputs[k].value = "";
+  for (const k of ["secret", "access_key_id", "password", "w1", "w2"]) if (st.inputs[k]) st.inputs[k].value = "";
   st.inputs = {};
   document.querySelector(".ofs-sheet")?.remove();
   document.documentElement.classList.remove("ofs-printing");
@@ -368,24 +384,55 @@ async function ofsCloseAsk(st) {
   st.d.close();
 }
 
-/* step 1, where: the storage's address, region, bucket, folder, addressing and sign-in; Test connection */
+/* step 1, where: storage kind (S3 or WebDAV), its fields and sign-in; Test connection */
 function ofsWhere(st, s, v) {
-  const kept = v.has_secret && !!s.endpoint;
+  const initialKind = s.kind === "webdav" ? "webdav" : "s3";
+  const keptS3 = v.has_secret && s.kind === "s3" && !!s.endpoint;
+  const keptDav = v.has_secret && s.kind === "webdav" && !!s.endpoint;
   st.testOut = el("div", {class: "ofs-test", id: "ofsTestOut"});
   st.testBtn = el("button", {class: "btn", type: "button", id: "ofsTest", text: "Test connection", onclick: () => ofsTest(st)});
-  return [
-    ofsField(st, "endpoint", "Address", ofsText(s.endpoint, {inputmode: "url", placeholder: null}),
-      "Like https://s3.us-west-004.backblazeb2.com: the storage's address alone, without the bucket."),
+  const s3Fields = [
     ofsField(st, "region", "Region", ofsText(s.region), "Like us-west-004, or auto for Cloudflare R2. Empty: us-east-1."),
     ofsField(st, "bucket", "Bucket", ofsText(s.bucket)),
-    ofsField(st, "prefix", "Folder within it", ofsText(s.prefix || "sanguity")),
     ofsRadios(st, "addressing", "Addressing", [["path", "Path (address/bucket)"], ["virtual", "Virtual host (bucket.address)"]], s.addressing || "path"),
     ofsField(st, "access_key_id", "Access key ID", ofsText("")),
     ofsField(st, "secret", "Secret key", el("input", {type: "password", autocomplete: "new-password", spellcheck: "false"}),
-      kept ? "A secret key is kept for this address. Leave both empty to keep it; a new address needs it typed again." : null),
-    el("details", {class: "ofs-more"}, el("summary", {text: "What permissions the key needs"}),
-      el("p", {text: "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission " +
-        "to delete, which is safer: this server then can't delete copies. README → Off-site copies names each provider's settings."})),
+      keptS3 ? "A secret key is kept for this address. Leave both empty to keep it; a new address needs it typed again." : null),
+  ];
+  const davFields = [
+    ofsField(st, "user", "User name", ofsText(s.user || "")),
+    ofsField(st, "password", "Password or app password", el("input", {type: "password", autocomplete: "new-password", spellcheck: "false"}),
+      keptDav ? "A password is kept for this folder. Leave it empty to keep it; a new address or user needs it typed again." : "Nextcloud and ownCloud app passwords work well here."),
+  ];
+  const s3Box = el("div", {id: "ofsS3Fields"}, ...s3Fields);
+  const davBox = el("div", {id: "ofsDavFields"}, ...davFields);
+  const kindRadios = ofsRadios(st, "kind", "Storage", [["s3", "S3-compatible bucket"], ["webdav", "WebDAV folder"]], initialKind);
+  const endpointHint = el("span", {id: "ofsEndHint"});
+  const helpText = el("p", {id: "ofsHelpText"});
+  const applyKind = () => {
+    const isDav = st.form.elements.kind?.value === "webdav";
+    s3Box.hidden = isDav;
+    davBox.hidden = !isDav;
+    endpointHint.textContent = isDav
+      ? "Like https://cloud.example.com/remote.php/dav/files/alice: a folder URL (https://, or http:// on your local network)."
+      : "Like https://s3.us-west-004.backblazeb2.com: the storage's address alone, without the bucket.";
+    helpText.textContent = isDav
+      ? "Sanguity creates, lists, reads and deletes files in this folder. Each copy is sent as one upload, so check your server's upload size limit for large backups."
+      : "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission to delete, which is safer: this server then can't delete copies. README → Off-site copies names each provider's settings.";
+    if (st.passed != null && st.passed !== ofsTestedKey(ofsValues(st))) st.passed = null;
+    st.testOut.replaceChildren();
+    ofsLockOffered(st);
+  };
+  kindRadios.addEventListener("change", applyKind);
+  const epField = ofsField(st, "endpoint", "Address", ofsText(s.endpoint, {inputmode: "url", placeholder: null}), endpointHint);
+  setTimeout(applyKind, 0);
+  return [
+    kindRadios,
+    epField,
+    ofsField(st, "prefix", "Folder within it", ofsText(s.prefix || "sanguity")),
+    s3Box,
+    davBox,
+    el("details", {class: "ofs-more"}, el("summary", {text: "What permissions the key needs"}), helpText),
     el("div", {class: "row"}, st.testBtn), st.testOut];
 }
 /* the step that deletes or locks copies: what step 3 says now (Set up), else what's saved */
@@ -393,7 +440,7 @@ const ofsPolicy = (st, k) => st.form?.elements[k] && st.inputs.lock_days ? (k ==
 async function ofsTest(st) {
   if (st.testing) return;
   const v = ofsValues(st), key = ofsTestedKey(v);
-  const body = {...ofsBody({...Object.fromEntries([...OFS_PLACE, "addressing", "access_key_id", "secret"].map(k => [k, v[k]]))}),
+  const body = {...ofsBody({...Object.fromEntries(["kind", ...OFS_PLACE, "addressing", "access_key_id", "secret", "password"].map(k => [k, v[k]]))}),
     deletes: ofsPolicy(st, "deletes") || "sanguity", lock_days: Number(ofsPolicy(st, "lock_days")) || 0};
   st.testing = true;
   st.testBtn.textContent = "Testing…"; hold(st.testBtn, true);
@@ -492,8 +539,8 @@ async function ofsConfirm(st) {
 /* where the sheet says the copies are: the dialog's values, else what's saved */
 function ofsPlaceOf(st) {
   const v = st.inputs.endpoint ? ofsValues(st) : OFS.settings;
-  return {server: (typeof ME !== "undefined" && ME?.instance_name) || location.host, endpoint: v.endpoint,
-    region: v.region, bucket: v.bucket, prefix: v.prefix, addressing: v.addressing};
+  return {kind: v.kind || OFS.settings.kind || "s3", server: (typeof ME !== "undefined" && ME?.instance_name) || location.host,
+    endpoint: v.endpoint, region: v.region, bucket: v.bucket, prefix: v.prefix, addressing: v.addressing, user: v.user};
 }
 /* printed: the sheet alone (app.css: html.ofs-printing), gone once printing's done or the dialog closes */
 function ofsPrint(st) {
@@ -537,12 +584,18 @@ function ofsHow(st, s, v) {
   said();
   return out;
 }
-/* the lock offered only where the test found object lock on (it stays 0, held, where it found it off) */
+/* the lock offered only where the test found object lock on (it stays 0, held, where it found it off or on WebDAV) */
 function ofsLockOffered(st) {
   const lock = st.inputs.lock_days;
   if (!lock) return;
-  const off = st.lockOn === false;
-  st.lockNote.hidden = !off;
+  const isDav = (st.form?.elements.kind?.value || OFS.settings.kind) === "webdav";
+  const off = isDav || st.lockOn === false;
+  if (st.lockNote) {
+    st.lockNote.textContent = isDav
+      ? "WebDAV doesn't support object lock, so copies aren't locked."
+      : "This bucket has no object lock, so copies can't be locked.";
+    st.lockNote.hidden = !off;
+  }
   if (off) { lock.value = 0; lock.readOnly = true; lock.setAttribute("aria-disabled", "true");
     lock.setAttribute("aria-describedby", "ofsH-lock_days ofsLockNote"); }
   else { lock.readOnly = false; lock.removeAttribute("aria-disabled"); lock.setAttribute("aria-describedby", "ofsH-lock_days"); }
@@ -585,7 +638,7 @@ async function ofsSave(st) {
   if (st.saving) return;
   const v = ofsValues(st), how = st.mode === "change-how";
   const pick = ks => Object.fromEntries(ks.filter(k => k in v).map(k => [k, v[k]]));
-  const body = how ? ofsBody(pick(["send", "deletes", "check", ...OFS_COUNTS])) : ofsBody({...pick([...OFS_PLACE, "addressing", "access_key_id", "secret",
+  const body = how ? ofsBody(pick(["send", "deletes", "check", ...OFS_COUNTS])) : ofsBody({...pick(["kind", ...OFS_PLACE, "addressing", "access_key_id", "secret", "password",
     ...(st.mode === "setup" ? ["send", "deletes", "check", ...OFS_COUNTS] : [])]), escrow: !st.keyTick.checked, key_file_kept: st.keyTick.checked});
   if (how) delete body.kind;
   st.saving = true; hold(st.next, true);

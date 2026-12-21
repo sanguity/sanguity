@@ -33,9 +33,9 @@ way out, under a permit made here from what the install was told to contact:
         (raw.githubusercontent.com) only while an admin has turned that on (the install setting ocr.downloads), and
         contacted only when one presses Download. Account-level too.
   offsite_jobs.permit(db, who=None, ip=None, actor=None)   (#156, offsite_jobs.py)
-        the off-site storage an admin set up (an S3-compatible bucket): its host alone (bucket.host with virtual-
-        host addressing), to send, list, check, bring back and delete copies and the key envelope; none while
-        off-site copies are off. http:// only when every address the name has is on the local network.
+        the off-site storage an admin set up (an S3-compatible bucket or a WebDAV folder): its host alone (bucket.host
+        with S3 virtual-host addressing), to send, list, check, bring back and delete copies and the key envelope; none
+        while off-site copies are off. http:// only when every address the name has is on the local network.
 
 Each contact is recorded before the request is sent, so an attempt that fails is listed too:
   - as a profile activity entry "outside" with {"host", "purpose"} (account-level when no profile is involved);

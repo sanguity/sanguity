@@ -521,8 +521,15 @@ UID_META = "offsite.uid"   # meta, plain: this install's random id, the key enve
 LOCK_META = "offsite.lockMost"   # meta, plain: {"days", "until"}, the longest lock a copy was sent under (slice 4)
 SEALED_META = (SECRET_META, RECOVERY_META, KEYS_META, HOSTKEY_META)   # atrest.seal_everything reseals them
 SIGN_IN = re.compile(r"[!-~]{1,256}")   # an access key id or a secret key: printable ASCII, no space, 1 to 256
+PASSWORD_MOST = 512
 BAD_SIGN_IN = "An access key id and a secret key are each 1 to 256 letters, digits and signs, without spaces."
+BAD_PASSWORD = "The password must be one line of 1 to 512 characters."
 _UID = re.compile(r"[0-9a-f]{32}")
+
+
+def _password_ok(value):
+    return (isinstance(value, str) and 1 <= len(value) <= PASSWORD_MOST
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value))
 
 
 def _sealed_meta(db, name, refusal):
@@ -544,8 +551,8 @@ def _sealed_meta(db, name, refusal):
 
 
 def storage_secret(db):
-    """The storage's sign-in, {"access_key_id", "secret"}, from meta offsite.secret, or None while none is set.
-    Refused(SECRET_UNREADABLE) when it can't be read, never with the value or what failed in it."""
+    """The storage's sign-in, {"access_key_id", "secret"} (S3) or {"password"} (WebDAV/SFTP), from meta offsite.secret,
+    or None while none is set. Refused(SECRET_UNREADABLE) when it can't be read, never with the value or what failed."""
     text = _sealed_meta(db, SECRET_META, Refused.SECRET_UNREADABLE)
     if text is None:
         return None
@@ -554,18 +561,25 @@ def storage_secret(db):
         got = json.loads(text, object_pairs_hook=_unique, parse_constant=_no_constant)
     except (ValueError, RecursionError):
         got = None
-    if not (isinstance(got, dict) and set(got) == {"access_key_id", "secret"}
-            and all(isinstance(v, str) and SIGN_IN.fullmatch(v) for v in got.values())):
+    ok_s3 = (isinstance(got, dict) and set(got) == {"access_key_id", "secret"}
+             and all(isinstance(v, str) and SIGN_IN.fullmatch(v) for v in got.values()))
+    ok_pw = isinstance(got, dict) and set(got) == {"password"} and _password_ok(got["password"])
+    if not (ok_s3 or ok_pw):
         raise Refused(Refused.SECRET_UNREADABLE) from None
     return got
 
 
 def set_storage_secret(db, value):
-    """Keep the storage's sign-in ({"access_key_id": str, "secret": str}) sealed in meta offsite.secret; None deletes
-    it. ValueError (BAD_SIGN_IN, never the value) for anything else."""
+    """Keep the storage's sign-in ({"access_key_id": str, "secret": str} or {"password": str}) sealed in meta
+    offsite.secret; None deletes it. ValueError (never the value) for anything else."""
     from . import db as dbm
     if value is None:
         dbm.meta_set(db, SECRET_META, None)
+        return
+    if isinstance(value, dict) and set(value) == {"password"}:
+        if not _password_ok(value["password"]):
+            raise ValueError(BAD_PASSWORD) from None
+        dbm.meta_set(db, SECRET_META, crypto.enc(json.dumps(value, sort_keys=True, separators=(",", ":"))))
         return
     if not (isinstance(value, dict) and set(value) == {"access_key_id", "secret"}
             and all(isinstance(v, str) and SIGN_IN.fullmatch(v) for v in value.values())):
