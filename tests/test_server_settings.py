@@ -1137,6 +1137,17 @@ class SharingPort(unittest.TestCase):
         out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=os.environ, timeout=60)
         self.assertEqual(out.stdout.strip(), "False", out.stderr)
 
+    def test_i_the_page_is_told_the_address_in_force(self):   # (sharing-port 5) General's Check now
+        state = lambda: self.c.get("/api/settings/install/restart").json()   # noqa: E731
+        self.addCleanup(lambda: (ss.reset(self.FOUR), restart()))
+        self.assertIsNone(state()["sharing_open"])
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertIsNone(state()["sharing_open"], "saved for the next start: nothing answers there yet")
+        restart()
+        ss.promote(say=QUIET)
+        self.assertEqual(state()["sharing_open"], {"address": self.ADDRESS})
+        self.assertIsNone(state()["sharing"], "the next start's note keeps its own key and shape")
+
 
 class UrlBaseHttpsLogProxy(unittest.TestCase):
     """(#1159) The URL base, built-in HTTPS's certificate, the log level, and the outbound proxy's password."""
