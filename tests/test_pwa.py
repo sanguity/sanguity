@@ -644,6 +644,56 @@ window.fetch = (input) => {
         self.assertIn('catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard(', app_js)
         self.assertGreaterEqual(app_js.count("sgEarlyEnd()"), 4)
 
+    def test_save_before_restore_leaves_saved_view_alone(self):
+        # (#1968) clicking a tab while the page loads can call save() before restore() has read ht-state:<profile>
+        from pagejs import page_js
+        pre = r"""
+var STORE = new Map();
+var localStorage = {
+  getItem: k => STORE.has(k) ? STORE.get(k) : null,
+  setItem: (k, v) => STORE.set(k, String(v)),
+  removeItem: k => STORE.delete(k),
+};
+var stub = () => ({append() {}, after() {}, close() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: {add() {}, toggle() {}}});
+var el = stub, menuSheet = () => {}, phoneSheet = stub, openDialog = () => {}, SgNav = {menu: () => ({})};
+var PHONE = {matches: false, addEventListener() {}}, matchMedia = () => PHONE, addEventListener = () => {};
+var MutationObserver = function() { this.observe = () => {}; };
+var CATS = [{k: 'lab'}], savedCats = s => new Set(s && s.cats || ['lab']), zParse = () => NaN, labNameShown = n => n;
+var document = {addEventListener() {}, fonts: {addEventListener() {}}, querySelector: () => null, querySelectorAll: () => []};
+var $ = stub;
+"""
+        out = page_js(r"""(() => {
+          PROFILE = {id: 1};
+          const saved = JSON.stringify({tab: 'labs', preset: '1y', v: 2});
+          localStorage.setItem('ht-state:1', saved);
+          state.tab = 'medications';
+          state.preset = '2y';
+          save();
+          const kept = localStorage.getItem('ht-state:1');
+          restore();
+          const restored = [state.tab, state.preset];
+          state.tab = 'timeline';
+          save();
+          const after = JSON.parse(localStorage.getItem('ht-state:1'));
+          return {kept: kept === saved, restored, afterTab: after.tab, afterPreset: after.preset};
+        })()""", ["core.js"], pre)
+        self.assertTrue(out["kept"], "save() before restore() must not overwrite the saved view")
+        self.assertEqual(out["restored"], ["labs", "1y"])
+        self.assertEqual((out["afterTab"], out["afterPreset"]), ("timeline", "1y"))
+
+        empty = page_js(r"""(() => {
+          PROFILE = {id: 2};
+          save();
+          const before = localStorage.getItem('ht-state:2');
+          restore();
+          state.tab = 'health';
+          save();
+          const after = JSON.parse(localStorage.getItem('ht-state:2'));
+          return {before, afterTab: after && after.tab};
+        })()""", ["core.js"], pre)
+        self.assertIsNone(empty["before"], "save() before restore() must write nothing when no view is saved")
+        self.assertEqual(empty["afterTab"], "health", "save() after restore() works even with no prior saved view")
+
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
             sw = f.read()
