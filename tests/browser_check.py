@@ -3755,7 +3755,7 @@ def oneclick_notice_check(browser, base, cookies, check):
                 db.execute("INSERT INTO update_runs(run, from_version, to_version, state, backup, message, created_name, created, finished) "
                            "VALUES(?, '9.0.0', '9.0.1', 'rolled_back', ?, ?, 'ada', ?, ?)",
                            (rb_run2, bk_name, rb_msg, now_t + 2, now_t + 3))
-                v_uid = acct1598.create(db, "upd1598notice", password=v_pw)
+                v_uid, _ = acct1598.create(db, "upd1598notice", password=v_pw)
                 db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (v_uid,))
             finally:
                 db.close()
@@ -3820,15 +3820,18 @@ def oneclick_run_check(browser, base, cookies, check):
     """(#1598, updater 5) Update now (asked, confirmed it's you, handed over), a refusal, Cancel until Sanguity restarts,
     a run that failed before the stop, the steps as they go in a polite live region, the wait while Sanguity is down,
     and coming back on the new version with 'Updated to'. Returns script errors."""
-    from server import accounts as acct1598, db as dbm1598, updater as upd1598
+    from server import accounts as acct1598, crypto as crypto1598, db as dbm1598, twofactor as tf1598, updater as upd1598
     saved = upd1598_begin()
     # create and sign in a viewer account before any freeze (sign-in waits during a freeze)
     v_pw = "fictional upd viewer 1598 lantern"
-    v_uid = None
+    v_uid, had_totp = None, True
     v_ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     db = dbm1598.connect()
     try:
-        v_uid = acct1598.create(db, "upd1598viewer", password=v_pw)
+        had_totp = db.execute("SELECT totp_secret FROM users WHERE username=?", (USER,)).fetchone()[0]
+        if not had_totp:   # (a second account makes an admin need a second factor of their own for Install)
+            db.execute("UPDATE users SET totp_secret=? WHERE username=?", (crypto1598.enc(tf1598.new_secret()), USER))
+        v_uid, _ = acct1598.create(db, "upd1598viewer", password=v_pw)
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (v_uid,))
     finally:
         db.close()
@@ -4073,10 +4076,13 @@ def oneclick_run_check(browser, base, cookies, check):
     finally:
         v_ctx.close()
         ctx.close()
-        if v_uid is not None:
+        if v_uid is not None or not had_totp:
             db = dbm1598.connect()
             try:
-                db.execute("DELETE FROM users WHERE id=?", (v_uid,))
+                if v_uid is not None:
+                    db.execute("DELETE FROM users WHERE id=?", (v_uid,))
+                if not had_totp:
+                    db.execute("UPDATE users SET totp_secret=NULL, totp_last_step=0 WHERE username=?", (USER,))
             finally:
                 db.close()
         upd1598_end(saved)
@@ -9812,7 +9818,7 @@ def payments_settings_check(browser, base, cookies, check):
         asked = reset_click(pg, "#sec-costs button:text-is('Reset to defaults')")
         pg.wait_for_function(f"document.querySelector({ROW!r}).textContent.includes('Nothing remembered yet')", timeout=10000)
         after_reset = api(f"profiles/{pid}/settings")[1]["costs"].get("paymentChoices", {})
-        toast_txt = pg.evaluate("document.querySelector('#toast')?.textContent || ''")
+        toast_txt = pg.evaluate("document.querySelector('#sgToasts')?.textContent || ''")
         check("…Reset to defaults asks first naming the remembered kinds, clears them, and offers Undo",
               asked and "Remove these Costs settings?" in asked
               and "Payments files: what counts as care (2: Payments spreadsheet (CSV), Firefly III)" in asked
@@ -9822,7 +9828,7 @@ def payments_settings_check(browser, base, cookies, check):
         pg.goto(base + f"/sources.html?profile={pid}#upload")
         pg.wait_for_selector("#importer:not([hidden]) > p.hint", timeout=15000)
         s10 = pg.evaluate("""(() => { const h = document.querySelector('#importer > p.hint').textContent.trim(),
-            a = document.querySelector('#importer .about-words').textContent.replace(/\\s+/g, ' ').trim();
+            a = document.querySelector('#importer .about-words, .about-words[aria-label="About Upload files"]').textContent.replace(/\\s+/g, ' ').trim();
             return [h, a]; })()""")
         pg.keyboard.press("Control+k")
         pg.wait_for_selector("dialog.palette[open]", timeout=5000)
