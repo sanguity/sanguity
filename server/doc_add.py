@@ -467,6 +467,8 @@ def _store(db, pid, who, d):
     key = "documents:" + d["sha"]   # its record's key (_written): it waits in the Inbox (documents 3, #1401)
     if doccat.row(db, pid, key) is None:   # a row kept from before (its import undone and the file added again) stays
         doccat.put(db, pid, key, {"kind": "other", "filed": False}, who["id"])
+    from . import notify   # (#1670, whats-new 4) a document added: new records for the others who want them
+    notify.imported(db, pid, iid)
     return {"doc": doc, "event": event, "import": iid, "title": d["title"]}
 
 

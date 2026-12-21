@@ -450,6 +450,7 @@ class Connections(unittest.TestCase):
         self.assertIsNotNone(res["import"])
         self.assertEqual(res["counts"]["results"], 1)    # just the new glucose
         self.assertEqual([c.args[1:] for c in told.call_args_list], [(self.pid, res["import"])])
+        self.assertEqual([c.kwargs for c in told.call_args_list], [{"besides": set()}])   # (#1670) a scheduled pull: everyone who wants it
         self.assertGreaterEqual(res["changed"], 1)       # the encounter, in place
         after = self.counts()
         self.assertEqual(after["results"], before["results"] + 1)

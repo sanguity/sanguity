@@ -82,7 +82,7 @@
 """
 import datetime, json, os, sys, time, zipfile
 
-from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
+from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, notify, oidc, profiles as prof, records, security as sec, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -771,6 +771,7 @@ def _command(db, argv):
             n = (export.import_archive if os.path.isfile(args[1]) else prof.import_dataset)(db, pid, args[1])
         except export.PartlyImported as e:   # (#1056) its records replaced the profile's: it holds its own data now
             activity.log(db, "import", profile_id=pid, detail={"documents": e.documents}, actor=activity.COMMAND_LINE)
+            notify.imported(db, pid, records.imports(db, pid)[-1])   # (#1670, whats-new 4) its records arrived: new records, if wanted
             sys.exit(f"Imported {args[1]} into profile {pid} only in part: {e}, nor those after it. The profile holds "
                      "the zip's records now (it's no longer the setup build's).")
         except BaseException as e:   # ...unless the import failed: then it stays as it was
@@ -779,6 +780,7 @@ def _command(db, argv):
                 sys.exit(f"Couldn't import {args[1]}: {e}. Nothing was changed.")
             raise
         activity.log(db, "import", profile_id=pid, detail={"documents": n}, actor=activity.COMMAND_LINE)
+        notify.imported(db, pid, records.imports(db, pid)[-1])   # (#1670, whats-new 4) its records arrived: new records, if wanted
         print(f"Imported {args[1]} into profile {pid} ({n} documents).")
     elif cmd == "import-apple-health" and len(args) == 2:
         pid = int(args[0])

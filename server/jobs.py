@@ -797,6 +797,9 @@ def _save(db, j):
                 _take_upload(db, pid, upload_id, jid)
             from . import sync   # the first pull of a connected source (#91): its import and cursor go to the connection
             sync.first_saved(db, jid, iid)
+            if iid is not None:   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it but whoever brought it
+                from . import notify
+                notify.imported(db, pid, iid)
     if not cancelled:   # (a cancelled one's preview went once that committed, with its upload: _cancelled)
         _remove_preview(pid, jid)
 

@@ -1158,8 +1158,7 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
                           iid, dbm.now(), dbm.now(), dbm.now())).lastrowid
         report["import"], report["changed"], report["counts"] = iid, changed, summary["counts"]
         _done(db, c, got, report)
-        if summary["counts"].get("events") or summary["counts"].get("results"):   # (#1130) new records: a heads-up, if wanted
-            notify.new_results(db, pid, iid)
+        notify.imported(db, pid, iid)   # (#1130, #1670) new records: a heads-up, if wanted, but not to whoever pressed Sync now
         activity.log(db, "import", who or conns.SYNC_ACTOR, pid,
                      {"importer": "fhir", "counts": summary["counts"], "job": jid, "changed": changed, "source": c["source"]}, ip=ip)
         records._bump(db, pid)
@@ -2183,6 +2182,7 @@ def fetch_anyway(db, who, pid, cid, sid, ip=None):
             activity.log(db, "connect", who, pid, {"source": c["source"], "change": "fetch", "title": d.get("title"),
                                                    "size": len(body), "import": iid}, ip)
             records._bump(db, pid)
+            notify.imported(db, pid, iid)   # (#1670) an attachment fetched: new records for the others who want them
     except BaseException:
         with contextlib.suppress(uploads.UploadError):
             uploads.discard(db, pid, up)

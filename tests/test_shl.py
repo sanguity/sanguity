@@ -26,7 +26,7 @@ import logging   # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, config, crypto, db as dbm, main, net, outside, profiles as prof, shl, uploads   # noqa: E402
+from server import accounts, activity, config, crypto, db as dbm, main, net, notify, outside, profiles as prof, shl, uploads   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import shl_server   # noqa: E402
@@ -147,6 +147,7 @@ class Links(unittest.TestCase):
         cls.ctx = client().__enter__()   # lifespan: database, key, the import worker
         db = dbm.connect()
         uids = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+        cls.robin_id = uids["robin"]
         cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=uids["robin"])
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (uids["kim"], cls.pid))
         db.close()
@@ -234,7 +235,9 @@ class Links(unittest.TestCase):
         self.assertEqual((j["state"], j["importer"]), ("preview", "fhir"), j)
         self.assertTrue(j["new"])
         self.assertEqual(j["counts"]["results"], 1, j)
-        j = self.wait(r["job"])
+        with mock.patch.object(notify, "new_results") as told:   # (#1670, whats-new 4) a Health Link's save: new records, not to robin
+            j = self.wait(r["job"])
+        self.assertEqual([(c.args[1:], c.kwargs) for c in told.call_args_list], [((self.pid, j["import_id"]), {"besides": {self.robin_id}})])
         self.assertEqual(j["state"], "done", j)
         pts = [p for s in self.robin.get(f"/api/profiles/{self.pid}/data").json()["labs"] if s["name"].startswith("Hemoglobin") for p in s["pts"]]
         self.assertTrue(any(p[0].startswith("2026-02-01") and p[1] == 12.4 for p in pts), pts)
