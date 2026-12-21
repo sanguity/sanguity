@@ -53,14 +53,16 @@ def _apart_name(have, test, unit, uk):
     return f"{test} ({unit.strip()})"
 
 
-def plan(db, pid, importer, data, lab_plan):
+def plan(db, pid, importer, data, lab_plan, have=None):
     """(lab_plan without the splits it took, {"asked": [{"ref": "u:<i>", "of": [i, …], "kind": "chart" | "split",
     "test", "name", "unit", "to_unit", "loinc", "n", "exact", "may_alias", "targets", "apart"}], "ids": [unit choice
-    ids that applied]}): Rulings 2-4."""
+    ids that applied]}): Rulings 2-4. have: the profile's assembled lab series when the caller already has them (cached
+    from records.page, routes_manual.py); else records.assemble."""
     named = labmap.apply(data, lab_plan["auto"])["labs"]
     pending = {e["ref"] for e in lab_plan["listed"] if not e.get("before")}
     remembered = set(lab_plan["ids"])
-    have = (records.assemble(db, pid) or {}).get("labs") or []
+    if have is None:
+        have = (records.assemble(db, pid) or {}).get("labs") or []
     charts, mine = {}, {}
     for s in have:
         if _chart_ok(s):

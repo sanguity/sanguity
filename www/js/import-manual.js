@@ -31,7 +31,9 @@
     lab: /^(lab|laboratory|performing lab|facility)$/};
   const box = $("#manRows"), msg = $("#manMsg"), saveBtn = $("#manSave"), recs = window.sanguityRecords;
   const keepBox = $("#manKeep"), labs = $("#manLabs"), BODY_MAX = 60000;   // nginx refuses API bodies over 64 KB
-  let timer = null, seq = 0, ok = 0, bad = 0, okRecs = 0, badRecs = 0, saving = false;
+  let timer = null, seq = 0, ok = 0, bad = 0, okRecs = 0, badRecs = 0, dupCount = 0, saving = false;
+  let lastUnits = [];   // active unit questions from the latest check()
+  const unitPicks = new Map();   // stable unitKey -> {choice, target?} kept across debounced checks
   // a save that failed: its words stay until something's changed, past a check scheduled before it (#387)
   let failed = false;
 
@@ -81,9 +83,22 @@
   }
 
   /* ---------------------------------------------------------------- checking as you go */
+  const unitNorm = s => String(s || "").trim().toLowerCase().replace(/\s+/g, "").replace(/[µμ]/g, "u");
+  const unitKey = u => `${u.kind}|${u.test}|${unitNorm(u.unit)}|${unitNorm(u.to_unit)}`;
+  const unitPick = u => {
+    const k = unitKey(u);
+    if (!unitPicks.has(k) && u.exact) unitPicks.set(k, {choice: "together"});
+    return unitPicks.get(k) || null;
+  };
+  const unitMissing = u => { const p = unitPick(u); return !p || !p.choice || (p.choice === "other" && !p.target); };
+  const currentUnits = () => Object.fromEntries(lastUnits.map(u => {
+    const p = unitPick(u);
+    if (!p || !p.choice || (p.choice === "other" && !p.target)) return null;
+    return [u.ref, p.choice === "other" ? {choice: "other", target: p.target} : {choice: p.choice}];
+  }).filter(Boolean));
   function soon() { failed = false; clearTimeout(timer); timer = setTimeout(check, 350); }
   const body = (save, rs) => JSON.stringify({rows: rs.map(valueOf).map(v => blank(v) ? {} : v), items: recs.values(), save,
-    ...(save ? {keep_duplicates: keepBox.checked} : {})});
+    ...(save ? {keep_duplicates: keepBox.checked, units: currentUnits()} : {})});
   async function check() {
     const mine = ++seq, rs = rows(), sent = body(false, rs);
     if (!pid()) return;
@@ -96,22 +111,89 @@
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "The server answered " + r.status + ".");
     } catch (e) { if (mine === seq && !failed) tell("Couldn't check the rows: " + e.message, true); return; }
     if (mine !== seq) return;   // a newer check is on its way
-    show(rs, j.rows || [], j.items || []);
+    show(rs, j.rows || [], j.items || [], j.units || []);
   }
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  function show(rs, got, items) {
+  function unitWords(u, activeRows) {
+    if (u.kind === "split") {
+      const lead = activeRows.length === 1 ? `This row has ${u.test} in ${u.unit} and ${u.to_unit}.` : `These rows have ${u.test} in ${u.unit} and ${u.to_unit}.`;
+      return lead + (u.exact ? ` Sanguity converts ${u.unit} to ${u.to_unit} exactly.` : " Sanguity converts only by exact, fixed factors, and has none between these.");
+    }
+    return `Sanguity can't convert ${u.unit} to this test's ${u.to_unit}.`;
+  }
+  function unitFieldset(u, activeRows, rowNum) {
+    const key = unitKey(u), name = `man-unit-${rowNum}`, what = `${u.test} in ${u.unit}`;
+    const cur = unitPick(u);
+    const radio = (value, words) => {
+      const inp = el("input", {type: "radio", name, value, "data-unit-choice": value});
+      if (cur && cur.choice === value) inp.checked = true;
+      return el("label", {class: "check"}, inp, words);
+    };
+    const pick = !u.exact && (u.targets || []).length ? el("select", {"aria-label": `The test the results of ${what} are`, "data-unit-target": ""},
+      el("option", {value: "", text: "Pick a test"}),
+      ...u.targets.map(t => el("option", {value: t.name, text: t.unit ? `${t.name} (${t.unit})` : t.name}))) : null;
+    if (pick && cur && cur.target && [...pick.options].some(o => o.value === cur.target)) pick.value = cur.target;
+    const fs = el("fieldset", {class: "src-unit-pick man-unit", "data-unit-key": key},
+      el("legend", {class: "man-unit-say", text: unitWords(u, activeRows)}),
+      ...(u.exact ? [radio("together", "Chart them together"), radio("apart", `Keep them as their own chart, “${u.apart}”`)]
+        : [radio("apart", `Keep them as their own chart, “${u.apart}”`),
+           u.may_alias ? radio("alias", "They're the same unit, written another way") : null,
+           pick ? el("div", {class: "src-unit-other"}, radio("other", "They're another test…"), pick) : null].filter(Boolean)));
+    const savePick = () => {
+      const c = fs.querySelector(`input[name="${name}"]:checked`);
+      if (!c) { unitPicks.delete(key); }
+      else if (c.value === "other") unitPicks.set(key, {choice: "other", target: pick ? pick.value : ""});
+      else unitPicks.set(key, {choice: c.value});
+      failed = false;
+      updateSaveState();
+    };
+    if (pick) pick.addEventListener("change", ev => {
+      ev.stopPropagation();
+      if (pick.value) fs.querySelector('input[value="other"]').checked = true;
+      savePick();
+    });
+    fs.addEventListener("change", ev => {
+      ev.stopPropagation();
+      if (ev.target === pick) return;
+      savePick();
+    });
+    return fs;
+  }
+  function updateSaveState() {
+    const fixing = bad + badRecs, ready = ok + okRecs;
+    const missing = lastUnits.filter(unitMissing);
+    const missingRows = new Set(missing.flatMap(u => u._activeRows || [])).size;
+    saveBtn.disabled = saving || !ready || fixing > 0 || missing.length > 0 || recs.busy();
+    const what = [ok ? plural(ok, "result", "results") : "", okRecs ? plural(okRecs, "record", "records") : ""].filter(Boolean).join(" and ");
+    // (after a failed save, Save enabled again but the failure's words left: a check scheduled as Save was clicked, #387)
+    if (!saving && !failed) tell(fixing ? (badRecs ? `${plural(fixing, "entry needs", "entries need")} fixing before saving.` : `${bad === 1 ? "1 row needs" : bad + " rows need"} fixing before saving.`)
+      : missing.length ? `${missingRows === 1 ? "1 row needs" : missingRows + " rows need"} a unit choice before saving.`
+      : recs.busy() ? "Uploading the file…" : ready ? `${what} ready to save.` + (dupCount ? ` ${plural(dupCount, "is", "are")} already in this profile.` : "") : "", fixing > 0, null, false);   // as you type: said politely
+  }
+  function show(rs, got, items, units = []) {
     const r = recs.show(items);
     okRecs = r.ok; badRecs = r.bad;
     let dup = r.dup;
     const byRow = new Map(got.map(x => [x.row, x]));
+    const unitAt = new Map(), unitNote = new Map();
+    lastUnits = [];
+    for (const u of units || []) {
+      const activeRows = (u.rows || []).filter(n => { const x = byRow.get(n); return x && x.ok && (keepBox.checked || !x.duplicate); });
+      if (!activeRows.length) continue;
+      const item = {...u, _activeRows: activeRows};
+      lastUnits.push(item);
+      unitAt.set(activeRows[0], item);
+      for (const n of activeRows.slice(1)) unitNote.set(n, activeRows[0]);
+    }
     ok = bad = 0;
     rs.forEach((r, i) => {
-      const x = byRow.get(i + 1), out = r.querySelector(".man-check");
-      r.querySelectorAll("input").forEach(inp => { inp.removeAttribute("aria-invalid"); inp.removeAttribute("aria-describedby"); });
+      const rowNum = i + 1, x = byRow.get(rowNum), out = r.querySelector(".man-check");
+      r.querySelectorAll("input").forEach(inp => { if (!inp.closest(".man-unit")) { inp.removeAttribute("aria-invalid"); inp.removeAttribute("aria-describedby"); } });
       out.classList.toggle("bad", !!(x && !x.ok));
-      if (!x) { out.replaceChildren(); return; }
+      if (!x) { out.dataset.sig = ""; out.replaceChildren(); return; }
       if (!x.ok) {
         bad++;
+        out.dataset.sig = "";
         // (a date is picked, not written: the server's words for a date pasted as 03/04/2026 say so here.) A time pasted
         // that its picker can't show is read with the date: said here, as the date is in the problem
         const rawTime = input(r, "time").dataset.raw;
@@ -129,6 +211,13 @@
       // a date or time the pickers couldn't hold, read: shown in them now (x.date is "YYYY-MM-DD" or "YYYY-MM-DD HH:MM")
       for (const [f, v] of [["date", x.date.slice(0, 10)], ["time", x.date.slice(11, 16)]])
         if (input(r, f).dataset.raw) put(input(r, f), v);
+      const rowUnit = unitAt.get(rowNum) || null, refRow = unitNote.get(rowNum) || null;
+      const sig = JSON.stringify([x, rowUnit ? [rowUnit.ref, rowUnit.kind, rowUnit.test, rowUnit.unit, rowUnit.to_unit,
+        rowUnit.exact, rowUnit.may_alias, rowUnit.apart, rowUnit.targets, rowUnit._activeRows] : null, refRow]);
+      if (out.dataset.sig === sig) return;   // unchanged: keep the inline unit choices and focus untouched
+      const act = out.contains(document.activeElement) ? document.activeElement : null;
+      const focusKey = act ? (act.tagName === "SELECT" ? "select" : act.getAttribute("data-unit-choice")) : null;
+      out.dataset.sig = sig;
       // its range and flag as Labs will say them (#826): "3.5–5.1", "< 5" (5 left out of it, the edge the server read)
       // or "≤ 5" (ranges.js rangeWords); ▲ High, ▼ Low, or ◆ Flagged for a flag that says neither (ranges.js flagWord);
       // a value given as a bound said as one, by the comparator the server read (#875: "=<5" is "≤ 5 U/L", not "5 U/L")
@@ -139,16 +228,18 @@
         ...(x.duplicate ? [" · ", el("span", {class: "dup", text: "already in this profile: it won't be saved again"})] : []),
         // already here and kept, with its own row, by what it brings (#868: the server's preview.find, an upload's rule)
         ...(x.copy ? [" · ", el("span", {class: "dup", text: COPY_SAID[x.copy] || COPY_SAID.row})] : []),
-        ...(x.notes.length ? [` (${x.notes.join("; ")})`] : []));
+        ...(x.notes.length ? [` (${x.notes.join("; ")})`] : []),
+        ...(refRow ? [" · ", el("span", {class: "dup", text: `choose its unit on row ${refRow} above`})] : []),
+        ...(rowUnit ? [unitFieldset(rowUnit, rowUnit._activeRows, rowNum)] : []));
+      if (focusKey && rowUnit) {
+        const back = focusKey === "select" ? out.querySelector("[data-unit-target]") : out.querySelector(`[data-unit-choice="${CSS.escape(focusKey)}"]`);
+        if (back) back.focus();
+      }
     });
+    dupCount = dup;
     $("#manKeepWrap").hidden = !dup;
     if (!dup) keepBox.checked = false;
-    const fixing = bad + badRecs, ready = ok + okRecs;
-    saveBtn.disabled = saving || !ready || fixing > 0 || recs.busy();
-    const what = [ok ? plural(ok, "result", "results") : "", okRecs ? plural(okRecs, "record", "records") : ""].filter(Boolean).join(" and ");
-    // (after a failed save, Save enabled again but the failure's words left: a check scheduled as Save was clicked, #387)
-    if (!saving && !failed) tell(fixing ? (badRecs ? `${plural(fixing, "entry needs", "entries need")} fixing before saving.` : `${bad === 1 ? "1 row needs" : bad + " rows need"} fixing before saving.`)
-      : recs.busy() ? "Uploading the file…" : ready ? `${what} ready to save.` + (dup ? ` ${plural(dup, "is", "are")} already in this profile.` : "") : "", fixing > 0, null, false);   // as you type: said politely
+    updateSaveState();
   }
 
   /* ---------------------------------------------------------------- pasting from a spreadsheet */
@@ -190,7 +281,7 @@
   });
 
   /* ---------------------------------------------------------------- rows, saving */
-  const typed = ev => { delete ev.target.dataset.raw; soon(); };   // a picker changed: what it shows is what's sent
+  const typed = ev => { if (ev.target.closest(".man-unit")) return; delete ev.target.dataset.raw; soon(); };   // a picker changed: what it shows is what's sent
   box.addEventListener("input", typed);
   box.addEventListener("change", typed);
   box.addEventListener("click", ev => {
@@ -243,7 +334,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         saving = false;
-        if (j.rows) show(rs, j.rows, j.items); else retry = true;   // the rows' problems set Save themselves (show)
+        if (j.rows) show(rs, j.rows, j.items, j.units || []); else retry = true;   // the rows' problems set Save themselves (show)
         tell(typeof j.detail === "string" ? j.detail : "The server answered " + r.status + ". Nothing was saved.", true);
         failed = true;
         return;
@@ -258,6 +349,7 @@
       const onHealth = any(HEALTH), onCosts = any(COSTS), onOverview = any(OVERVIEW), onTimeline = Object.keys(typed).some(k => !elsewhere.includes(k));
       box.replaceChildren(); labs.hidden = false; addRow({date: rs.length ? valueOf(rs[rs.length - 1]).date : today()});
       recs.saved(); keepBox.checked = false; $("#manKeepWrap").hidden = true;   // as on load
+      unitPicks.clear(); lastUnits = []; dupCount = 0;
       saving = false; ok = bad = okRecs = badRecs = 0;
       // a check of what was there before (a field's change event as Save was clicked, 350 ms) has nothing to say about
       // the new form: not run, or not shown, so it doesn't clear the saved line below (#384)
@@ -339,7 +431,7 @@
     if (!sgLeaving && (rows().some(typedIn) || recs.values().some(v => Object.keys(v).length > 1))) { ev.preventDefault(); ev.returnValue = ""; }
   });
   keepBox.addEventListener("change", () => { if (!saving) soon(); });
-  $("#profile").addEventListener("change", () => { recs.reset(); soon(); });
+  $("#profile").addEventListener("change", () => { unitPicks.clear(); lastUnits = []; recs.reset(); soon(); });
   (async () => {   // the suggestions for the test field
     try {
       const r = await api("lab-names");

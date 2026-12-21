@@ -876,5 +876,249 @@ class Manual(unittest.TestCase):
         self.assertEqual(count(self.pid), before)
 
 
+class ManualUnits(unittest.TestCase):
+    """Unit questions when typing lab results in (needs-a-look 6, #1648, #1671)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        try:
+            cls.owner = accounts.create(db, "unitowner", password="harbour lantern pebble crow")[0]
+            cls.viewer = accounts.create(db, "unitviewer", password="seventeen quiet orange kites")[0]
+        finally:
+            db.close()
+        cls.c = cls._login("unitowner", "harbour lantern pebble crow")
+        cls.vc = cls._login("unitviewer", "seventeen quiet orange kites")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    @staticmethod
+    def _login(name, pw):
+        c = client()
+        r = c.post("/api/login", json={"username": name, "password": pw}, headers=H)
+        assert r.status_code == 200, r.text
+        return c
+
+    def _profile(self, label):
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, f"{label} (fictional)", owner_id=self.owner)
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.viewer, pid))
+            return pid
+        finally:
+            db.close()
+
+    def _seed_labs(self, pid, labs):
+        from server import records
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [], "details": {}, "costs": [], "labs": labs}, "upload", fmt="csv")
+        finally:
+            db.close()
+
+    def _post(self, pid, rows, save=True, units=None, keep_duplicates=False, c=None):
+        body = {"rows": rows, "save": save, "keep_duplicates": keep_duplicates}
+        if units is not None:
+            body["units"] = units
+        return (c or self.c).post(f"/api/profiles/{pid}/manual", json=body, headers=H)
+
+    @staticmethod
+    def _lab(name, unit, key, val, loinc=None):
+        s = {"name": name, "key": key, "unit": unit, "panel": "", "n": 1,
+             "pts": [["2025-03-04T09:00:00", val, None, None, "", str(val), "Lab A"]], "txt": []}
+        if loinc:
+            s["loinc"] = loinc
+        return s
+
+    def test_chart_mismatch_asked_and_exact_join_not_asked(self):
+        pid = self._profile("Unit check")
+        self._seed_labs(pid, [
+            self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8"),
+            self._lab("Hemoglobin", "g/dL", "loinc:718-7", 13.5, "718-7"),
+        ])
+        r = self._post(pid, [
+            {"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"},
+            {"date": "2026-03-10", "test": "Hemoglobin", "value": "135", "unit": "g/L"},
+        ], save=False)
+        self.assertEqual(r.status_code, 200, r.text)
+        units = r.json()["units"]
+        self.assertEqual(len(units), 1)
+        u = units[0]
+        self.assertEqual((u["kind"], u["test"], u["unit"], u["to_unit"], u["rows"], u["exact"], u["may_alias"]),
+                         ("chart", "Vitamin D, 25-Hydroxy", "nmol/L", "ng/mL", [1], False, False))
+
+    def test_save_without_choice_refused_naming_rows(self):
+        pid = self._profile("Unit refuse")
+        self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
+        rows = [{"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}]
+        before = count(pid)
+        r = self._post(pid, rows, save=True)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertIn("Row 1 needs a unit choice: Sanguity can't convert nmol/L to this test's ng/mL.", r.json()["detail"])
+        self.assertIn("Nothing was saved.", r.json()["detail"])
+        self.assertEqual(len(r.json()["units"]), 1)
+        self.assertEqual(count(pid), before)
+        # two rows in the same group
+        rows2 = rows + [{"date": "2026-03-11", "test": "Vitamin D, 25-Hydroxy", "value": "80", "unit": "nmol/L"}]
+        r2 = self._post(pid, rows2, save=True)
+        self.assertEqual(r2.status_code, 400, r2.text)
+        self.assertIn("Rows 1 and 2 need a unit choice:", r2.json()["detail"])
+        self.assertEqual(count(pid), before)
+
+    def test_apart_saves_remembers_marks_used_and_undo_rule(self):
+        pid = self._profile("Unit apart")
+        self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
+        row1 = [{"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}]
+        ref = self._post(pid, row1, save=False).json()["units"][0]["ref"]
+        r = self._post(pid, row1, save=True, units={ref: {"choice": "apart"}})
+        self.assertEqual(r.status_code, 200, r.text)
+        j = r.json()
+        iid1 = j["import_id"]
+        self.assertEqual(j["counts"].get("unit_choices"), 1)
+        self.assertIn("Vitamin D, 25-Hydroxy (nmol/L)", [s["name"] for s in whole(self.c, pid)["labs"]])
+        db = dbm.connect()
+        try:
+            uc = db.execute("SELECT id, import_id, used FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
+            self.assertIsNotNone(uc)
+            self.assertEqual((uc["import_id"], uc["used"]), (iid1, 0))
+            log_row = db.execute("SELECT detail FROM activity WHERE action='import' AND profile_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
+            self.assertEqual(json.loads(crypto.dec(log_row["detail"])).get("units"), 1)
+        finally:
+            db.close()
+        # Undoing iid1 while unused forgets the choice so a fresh save asks again
+        u_r = self.c.post(f"/api/profiles/{pid}/imports/{iid1}/undo", headers=H)
+        self.assertEqual(u_r.status_code, 200, u_r.text)
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        finally:
+            db.close()
+        # Save again, then a second save uses the remembered choice without asking
+        ref = self._post(pid, row1, save=False).json()["units"][0]["ref"]
+        iid1b = self._post(pid, row1, save=True, units={ref: {"choice": "apart"}}).json()["import_id"]
+        row2 = [{"date": "2026-03-11", "test": "Vitamin D, 25-Hydroxy", "value": "82", "unit": "nmol/L"}]
+        chk2 = self._post(pid, row2, save=False)
+        self.assertEqual(chk2.json()["units"], [])
+        r2 = self._post(pid, row2, save=True)
+        self.assertEqual(r2.status_code, 200, r2.text)
+        db = dbm.connect()
+        try:
+            uc2 = db.execute("SELECT used FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
+            self.assertGreater(uc2["used"], 0)
+        finally:
+            db.close()
+        # Undoing iid1b now keeps the choice because row2 used it
+        self.assertEqual(self.c.post(f"/api/profiles/{pid}/imports/{iid1b}/undo", headers=H).status_code, 200)
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()[0], 1)
+        finally:
+            db.close()
+
+    def test_alias_and_other_choices_and_refusals(self):
+        pid = self._profile("Unit alias")
+        self._seed_labs(pid, [
+            self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8"),
+            self._lab("Vitamin B1", "nmol/L", "a:b1", 120),
+            self._lab("Alpha marker", "U/L", "a:alpha", 25),
+        ])
+        # alias refused when may_alias is false (nmol/L vs ng/mL)
+        vd = [{"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}]
+        ref_vd = self._post(pid, vd, save=False).json()["units"][0]["ref"]
+        bad_alias = self._post(pid, vd, save=True, units={ref_vd: {"choice": "alias"}})
+        self.assertEqual(bad_alias.status_code, 400, bad_alias.text)
+        # other refused for an unoffered target
+        bad_other = self._post(pid, vd, save=True, units={ref_vd: {"choice": "other", "target": "Hemoglobin"}})
+        self.assertEqual(bad_other.status_code, 400, bad_other.text)
+        # other works for offered target (Vitamin B1 in nmol/L)
+        ok_other = self._post(pid, vd, save=True, units={ref_vd: {"choice": "other", "target": "Vitamin B1"}})
+        self.assertEqual(ok_other.status_code, 200, ok_other.text)
+        self.assertIn("Vitamin B1", ok_other.json()["series"])
+        # alias works when may_alias is true (enzyme units vs U/L)
+        al = [{"date": "2026-03-12", "test": "Alpha marker", "value": "30", "unit": "enzyme units"}]
+        u_al = self._post(pid, al, save=False).json()["units"][0]
+        self.assertTrue(u_al["may_alias"])
+        ok_alias = self._post(pid, al, save=True, units={u_al["ref"]: {"choice": "alias"}})
+        self.assertEqual(ok_alias.status_code, 200, ok_alias.text)
+        alpha_s = [s for s in whole(self.c, pid)["labs"] if s["unit"] == "enzyme units"][0]
+        self.assertEqual(alpha_s["join"], ["U/L", 1.0])
+
+    def test_within_one_save_split_exact_and_non_exact(self):
+        pid = self._profile("Unit split")
+        # exact pair in one save (g/dL + g/L Hemoglobin)
+        hb_rows = [
+            {"date": "2026-03-10", "test": "Hemoglobin", "value": "13.5", "unit": "g/dL"},
+            {"date": "2026-03-11", "test": "Hemoglobin", "value": "132", "unit": "g/L"},
+        ]
+        u_hb = self._post(pid, hb_rows, save=False).json()["units"]
+        self.assertEqual(len(u_hb), 1)
+        self.assertEqual((u_hb[0]["kind"], u_hb[0]["exact"], u_hb[0]["rows"]), ("split", True, [2]))
+        self.assertEqual(self._post(pid, hb_rows, save=True).status_code, 400)
+        ok_hb = self._post(pid, hb_rows, save=True, units={u_hb[0]["ref"]: {"choice": "together"}})
+        self.assertEqual(ok_hb.status_code, 200, ok_hb.text)
+        self.assertEqual(sorted(ok_hb.json()["series"]), ["Hemoglobin", "Hemoglobin"])
+        keys_hb = {s["unit"]: s["key"] for s in whole(self.c, pid)["labs"] if s["name"] == "Hemoglobin"}
+        self.assertEqual(keys_hb["g/L"], "csv:hemoglobin (g/l)|g/L")
+        # non-exact pair in one save offers all 3 choices
+        self._seed_labs(pid, [self._lab("Gamma marker", "baz/x", "a:gamma", 10)])
+        beta_rows = [
+            {"date": "2026-03-10", "test": "Beta marker", "value": "5", "unit": "mg/dL"},
+            {"date": "2026-03-11", "test": "Beta marker", "value": "6", "unit": "baz/x"},
+        ]
+        u_beta = self._post(pid, beta_rows, save=False).json()["units"]
+        self.assertEqual(len(u_beta), 1)
+        self.assertEqual((u_beta[0]["kind"], u_beta[0]["exact"], u_beta[0]["may_alias"]), ("split", False, True))
+        self.assertIn("Gamma marker", [t["name"] for t in u_beta[0]["targets"]])
+        ok_beta = self._post(pid, beta_rows, save=True, units={u_beta[0]["ref"]: {"choice": "apart"}})
+        self.assertEqual(ok_beta.status_code, 200, ok_beta.text)
+
+    def test_skipped_duplicate_does_not_block_other_row(self):
+        pid = self._profile("Unit dup skip")
+        self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
+        dup_row = {"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}
+        ref = self._post(pid, [dup_row], save=False).json()["units"][0]["ref"]
+        self.assertEqual(self._post(pid, [dup_row], save=True, units={ref: {"choice": "apart"}}).status_code, 200)
+        # remove the unit_choice so row 1 would ask again if it weren't skipped as a duplicate
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                db.execute("DELETE FROM unit_choices WHERE profile_id=?", (pid,))
+        finally:
+            db.close()
+        r = self._post(pid, [dup_row, {"date": "2026-03-12", "test": "Sodium", "value": "140", "unit": "mmol/L"}],
+                       save=True, keep_duplicates=False)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["skipped"], 1)
+        self.assertEqual(r.json()["series"], ["Sodium, Blood"])
+
+    def test_viewer_403_and_concurrency_409(self):
+        pid = self._profile("Unit race")
+        self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
+        rows = [{"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}]
+        self.assertEqual(self._post(pid, rows, save=False, c=self.vc).status_code, 403)
+        self.assertEqual(self._post(pid, rows, save=True, c=self.vc).status_code, 403)
+        ref = self._post(pid, rows, save=False).json()["units"][0]["ref"]
+        from server import routes_manual, unitchoices
+        real_unit_plan = routes_manual._unit_plan
+        calls = [0]
+
+        def raced(db, p, lab):
+            calls[0] += 1
+            if calls[0] == 2:
+                unitchoices.write(db, p, {"id": self.owner, "username": "unitowner"}, "Vitamin D, 25-Hydroxy", "62292-8", "nmol/L", "apart", "ng/mL")
+            return real_unit_plan(db, p, lab)
+
+        routes_manual._unit_plan = raced
+        try:
+            r = self._post(pid, rows, save=True, units={ref: {"choice": "apart"}})
+        finally:
+            routes_manual._unit_plan = real_unit_plan
+        self.assertEqual(r.status_code, 409, r.text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
