@@ -54,7 +54,7 @@ job: it ends as it would have, and a copy not recorded is discarded (_drop_made)
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading
+import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading, unicodedata
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -804,8 +804,18 @@ def _save(db, j):
                 csvmap.used(db, [m["id"] for m in held["csv_map_used"].values() if isinstance(m, dict) and m.get("id")])
             if held.get("csv_columns"):   # (#1383) user-matched columns remembered for this profile, undone with this import
                 for info in held["csv_columns"].values():
-                    if isinstance(info, dict) and info.get("headers") and info.get("columns"):
-                        csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
+                    if not (isinstance(info, dict) and info.get("headers") and info.get("columns")):
+                        continue
+                    mid = info.get("matched_map_id")
+                    if isinstance(mid, int) and not isinstance(mid, bool):
+                        row = db.execute("SELECT mapping FROM csv_maps WHERE id=? AND profile_id=?", (mid, pid)).fetchone()
+                        if row:
+                            existing = {int(i): f for i, f in json.loads(crypto.dec(row[0]))["columns"].items()}
+                            chosen_cols = csvmap.check_columns(info["headers"], info["columns"])
+                            if existing == chosen_cols:
+                                csvmap.used(db, [mid])
+                                continue
+                    csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
             matched = sum(1 for t in labmap.choices(held.get("labs"), sent).values() if t)
             summary["lab_names"] = {"matched": matched, "remembered": remembered}
             activity.log(db, "import", who, pid, {"importer": name, "counts": summary["counts"], "job": jid,
@@ -1363,13 +1373,19 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             raise Refused("Choose columns for every spreadsheet in this upload.", 400)
         checked = {}
         for rel, cols in columns.items():
-            headers = sniffed[rel]["headers"]
+            if not isinstance(cols, dict):
+                raise Refused(f"{rel}: its columns must be an object.", 400)
+            headers = sniffed[rel].get("lookup_headers") or sniffed[rel]["headers"]
             try:
                 good = csvmap.check_columns(headers, cols)
             except ValueError as e:
                 why = str(e).rstrip(".")
                 raise Refused(f"{rel}: {why}.", 400) from None
-            checked[rel] = {"headers": headers, "columns": {str(i): f for i, f in good.items()}}
+            entry = {"headers": headers, "columns": {str(i): f for i, f in good.items()}}
+            mid = sniffed[rel].get("matched_map_id")
+            if isinstance(mid, int) and not isinstance(mid, bool):
+                entry["matched_map_id"] = mid
+            checked[rel] = entry
         with preview_lock(jid):
             if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
                               (jid, pid)).rowcount:
@@ -1820,6 +1836,14 @@ def _account_key(db, pid):
     return hashlib.sha256(b"sanguity payment accounts\x00" + sec._pepper + b"\x00" + str(pid).encode()).hexdigest()
 
 
+def _sniff_text_ok(s, limit):
+    """(#1383, #1186) Text from the untrusted child: bounded str, no lone surrogates, controls, line separators or direction controls."""
+    from .importers import csv_labs
+    return (isinstance(s, str) and len(s) <= limit
+            and not any(0xD800 <= ord(c) <= 0xDFFF or c in csv_labs._DIRECTION
+                        or unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in s))
+
+
 def _check_sniffed(raw, files):
     """(#1383) Validate the child's sniffed column-matching data against the upload's files and csv_labs bounds."""
     from .importers import csv_labs
@@ -1827,25 +1851,32 @@ def _check_sniffed(raw, files):
         return None
     out = {}
     for rel, info in raw.items():
-        if rel not in files or not isinstance(info, dict):
+        if (rel not in files or not isinstance(rel, str) or not csv_labs._kept(rel)
+                or not rel.lower().endswith(csv_labs.EXTENSIONS) or not isinstance(info, dict)):
             return None
         headers, sample, guess = info.get("headers"), info.get("sample"), info.get("guess")
         if (not isinstance(headers, list) or not (csv_labs.SNIFF_MIN_COLS <= len(headers) <= csv_labs.SNIFF_MAX_COLS)
-                or any(not isinstance(h, str) or len(h) > csv_labs.SNIFF_HEADER_CHARS for h in headers)):
+                or any(not _sniff_text_ok(h, csv_labs.SNIFF_HEADER_CHARS) for h in headers)):
+            return None
+        lookup_headers = info.get("lookup_headers")
+        if lookup_headers is None:
+            lookup_headers = list(headers)
+        elif (not isinstance(lookup_headers, list) or len(lookup_headers) != len(headers)
+              or any(not _sniff_text_ok(h, csv_labs.MAX_HEADER) for h in lookup_headers)):
             return None
         if (not isinstance(sample, list) or len(sample) > csv_labs.SNIFF_SAMPLE_ROWS
                 or any(not isinstance(row, list) or len(row) > len(headers)
-                       or any(not isinstance(c, str) or len(c) > csv_labs.SNIFF_CELL_CHARS for c in row)
+                       or any(not _sniff_text_ok(c, csv_labs.SNIFF_CELL_CHARS) for c in row)
                        for row in sample)):
             return None
         clean_guess = {}
         if isinstance(guess, dict):
             for k, v in guess.items():
-                if (isinstance(k, str) and k.isdigit() and 0 <= int(k) < len(headers)
+                if (isinstance(k, str) and k.isascii() and k.isdigit() and 0 <= int(k) < len(headers)
                         and isinstance(v, dict) and v.get("field") in csv_labs.FIELDS
                         and isinstance(v.get("guessed"), bool)):
                     clean_guess[k] = {"field": v["field"], "guessed": v["guessed"]}
-        out[rel] = {"headers": headers, "sample": sample, "guess": clean_guess}
+        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "sample": sample, "guess": clean_guess}
     return out
 
 
@@ -1881,19 +1912,36 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     if out is None:
         raise Failed(no_match_message())
     mod = registry.get(out["importer"])
+    is_csv = mod is not None and mod.NAME == "csv"
     if out.get("columns") is not None:   # (#1383) unrecognised spreadsheet(s) going to column matching
+        if not is_csv:
+            raise Failed("This spreadsheet couldn't be opened for column matching.")
         sniffed = _check_sniffed(out["columns"], files)
         if not sniffed:
             raise Failed("This spreadsheet couldn't be opened for column matching.")
+        if isinstance(out.get("matched_maps"), dict) and saved_maps:
+            from .importers import csv_labs
+            by_id = {m["id"]: m for m in saved_maps}
+            for rel, claimed_id in out["matched_maps"].items():
+                if rel in sniffed and isinstance(claimed_id, int) and not isinstance(claimed_id, bool) and claimed_id in by_id:
+                    m = by_id[claimed_id]
+                    hdrs = sniffed[rel]["lookup_headers"]
+                    same_hdr = (tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in m["headers"])
+                                == tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in hdrs))
+                    if same_hdr:
+                        sniffed[rel]["matched_map_id"] = m["id"]
+                        sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()
+                                                 if 0 <= i < len(hdrs) and f in csv_labs.FIELDS}
         if match_again and isinstance((options or {}).get("prev_columns"), dict):
             from .importers import csv_labs
             for rel, prev in options["prev_columns"].items():
                 if rel in sniffed and isinstance(prev, dict) and isinstance(prev.get("headers"), list) and isinstance(prev.get("columns"), dict):
+                    hdrs = sniffed[rel]["lookup_headers"]
                     same_hdr = (tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in prev["headers"])
-                                == tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in sniffed[rel]["headers"]))
+                                == tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in hdrs))
                     if same_hdr:
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in prev["columns"].items()
-                                                 if str(i).isdigit() and 0 <= int(i) < len(sniffed[rel]["headers"]) and f in csv_labs.FIELDS}
+                                                 if str(i).isascii() and str(i).isdigit() and 0 <= int(i) < len(hdrs) and f in csv_labs.FIELDS}
         return mod, None, [], None, {"columns": sniffed}
     problems = out["problems"]
     if not problems and getattr(mod, "READS_SCAN", False):   # (#1672) the child's answer checked again here: it's untrusted
@@ -1921,12 +1969,13 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
                            f"read them as {mod.LABEL}.")
     # (#1383) re-verify any csv_map_used ids returned by the untrusted child against saved_maps
     map_used = None
-    if isinstance(out.get("csv_map_used"), dict) and saved_maps:
+    if is_csv and isinstance(out.get("csv_map_used"), dict) and saved_maps:
         by_id = {m["id"]: m for m in saved_maps}
         verified = {}
         for rel, claimed in out["csv_map_used"].items():
-            if rel in files and isinstance(claimed, dict) and claimed.get("id") in by_id:
-                m = by_id[claimed["id"]]
+            mid = claimed.get("id") if isinstance(claimed, dict) else None
+            if rel in files and isinstance(mid, int) and not isinstance(mid, bool) and mid in by_id:
+                m = by_id[mid]
                 verified[rel] = {"id": m["id"], "headers": m["headers"],
                                  "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
         if len(verified) == len(out["csv_map_used"]):
@@ -1988,7 +2037,9 @@ def describe(r, stamp=None, uid=None, aside=None):
             "labs_first": bool(summary.get("labs_first")),   # (#1103)
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
             "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
-            "columns": summary.get("columns"),   # (#1383) unrecognised lab spreadsheet waiting for column matching
+            "columns": ({rel: {k: v for k, v in info.items() if k in ("headers", "sample", "guess")}
+                         for rel, info in summary["columns"].items()}
+                        if isinstance(summary.get("columns"), dict) else None),   # (#1383) unrecognised lab spreadsheet waiting for column matching
             "csv_map_used": summary.get("csv_map_used"),   # (#1383) remembered column map used to read this upload
             "csv_columns": summary.get("csv_columns"),   # (#1383) columns chosen by hand for this preview
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),

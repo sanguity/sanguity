@@ -91,8 +91,21 @@ class SniffUnit(unittest.TestCase):
         self.assertIsNone(csv_labs.sniff(self.write("one.csv", "Notes\nHello\n")))
         self.assertIsNone(csv_labs.sniff(self.write("two.csv", "When,What\n2025-03-14,14.2\n")))
         self.assertIsNone(csv_labs.sniff(self.write("empty.csv", "Drawn on,Lab test,Number,Unit\n")))
+        self.assertIsNone(csv_labs.sniff(self.write("ctrl.csv", "Drawn on,Lab test,Number,Unit\n\u202e,\x07,   ,\t\n")))
         mixed = {**self.write("a.csv", SAMPLE_CSV), **self.write("b.pdf", b"%PDF-1.4 fake")}
         self.assertIsNone(csv_labs.sniff(mixed))
+
+    def test_sniff_lookup_headers_keep_up_to_max_header(self):
+        prefix = "Very long column name " * 4   # 88 chars (> 80)
+        h1, h2 = prefix + "alpha", prefix + "beta"
+        f1 = self.write("a.csv", f"{h1},Lab test,Number\n2025-03-14,Hemoglobin,14.2\n")
+        f2 = self.write("b.csv", f"{h2},Lab test,Number\n2025-03-14,Hemoglobin,14.2\n")
+        s1, s2 = csv_labs.sniff(f1)["a.csv"], csv_labs.sniff(f2)["b.csv"]
+        self.assertEqual(s1["headers"][0], s2["headers"][0])
+        self.assertEqual(len(s1["headers"][0]), csv_labs.SNIFF_HEADER_CHARS)
+        self.assertNotEqual(s1["lookup_headers"][0], s2["lookup_headers"][0])
+        self.assertEqual(s1["lookup_headers"][0], h1)
+        self.assertEqual(s2["lookup_headers"][0], h2)
 
 
 class CsvMapperAPI(unittest.TestCase):
@@ -196,10 +209,13 @@ class CsvMapperAPI(unittest.TestCase):
             {"columns": {"drawn.csv": {"0": "date", "1": "date", "2": "value"}}},       # duplicate field
             {"columns": {"drawn.csv": {"0": "date", "1": "test", "9": "value"}}},       # invalid index
             {"columns": {"drawn.csv": {"0": "date", "1": "test", "2": "bogus"}}},       # invalid field
+            {"columns": {"drawn.csv": "not a dict"}},                                   # non-dict columns
             {"columns": {"wrong.csv": {"0": "date", "1": "test", "2": "value"}}},       # wrong file
         ):
             rr = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread", json=bad, headers=H)
             self.assertEqual(rr.status_code, 400, f"{bad}: {rr.status_code} {rr.text}")
+        nd = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread", json={"columns": {"drawn.csv": "not a dict"}}, headers=H)
+        self.assertIn("must be an object", nd.text)
 
         # 3. Valid reread -> normal preview
         good_cols = {"drawn.csv": {"0": "date", "1": "test", "2": "value", "3": "unit"}}
@@ -320,6 +336,152 @@ class CsvMapperAPI(unittest.TestCase):
         try:
             raw = db.execute("SELECT summary FROM jobs WHERE id=?", (jc,)).fetchone()[0]
             self.assertNotIn("columns", json.loads(crypto.dec(raw)) if raw else {})
+        finally:
+            db.close()
+
+    def test_counts_only_clears_csv_map_used_and_csv_columns(self):
+        sealed = crypto.enc(json.dumps({
+            "counts": {"results": 1},
+            "columns": {"a.csv": {"headers": ["A", "B", "C"], "sample": [], "guess": {}}},
+            "csv_map_used": {"a.csv": {"id": 1, "headers": ["A", "B", "C"], "columns": {"0": "date"}, "created": 1}},
+            "csv_columns": {"a.csv": {"headers": ["A", "B", "C"], "columns": {"0": "date"}}},
+        }))
+        out = json.loads(crypto.dec(jobs.counts_only(sealed)))
+        self.assertEqual(out, {"counts": {"results": 1}})
+
+    def test_leaving_guessed_column_not_used_is_respected(self):
+        pid = self.fresh_profile("Skip Guess (fictional)")
+        csv_text = "Drawn on,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"
+        jid = self.start(self.upload({"skip.csv": csv_text}, pid=pid), pid=pid)
+        j = self.wait(jid, pid=pid)
+        self.assertEqual(j["columns"]["skip.csv"]["guess"]["3"], {"field": "unit", "guessed": False})
+        # Omit column 3 ("Unit") — user left it as "Not used"
+        rr = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread",
+                             json={"columns": {"skip.csv": {"0": "date", "1": "test", "2": "value"}}}, headers=H)
+        self.assertEqual(rr.status_code, 202, rr.text)
+        j = self.wait(jid, pid=pid)
+        self.assertEqual(j["state"], "preview")
+        self.assertEqual(j["samples"]["results"][0]["unit"], "")
+
+    def test_partial_match_keeps_existing_map_owner_on_undo(self):
+        pid = self.fresh_profile("Partial Match (fictional)")
+        # Import 1 creates map M1 for Drawn on, Lab test, Number, Unit
+        jid1 = self.start(self.upload({"a.csv": SAMPLE_CSV}, pid=pid), pid=pid)
+        self.wait(jid1, pid=pid)
+        self.robin.post(f"/api/profiles/{pid}/jobs/{jid1}/reread",
+                        json={"columns": {"a.csv": {"0": "date", "1": "test", "2": "value", "3": "unit"}}}, headers=H)
+        self.wait(jid1, pid=pid)
+        self.robin.post(f"/api/profiles/{pid}/jobs/{jid1}/confirm", json={}, headers=H)
+        saved1 = self.wait(jid1, pid=pid)
+        iid1 = saved1["import_id"]
+        db = dbm.connect()
+        try:
+            m1_id = csvmap.find(db, pid, ["Drawn on", "Lab test", "Number", "Unit"])["id"]
+        finally:
+            db.close()
+
+        # Import 2 has a.csv (matches M1) + b.csv (new headers)
+        b_csv = "Day taken,Marker name,Reading\n2025-04-03,Glucose (fictional),95\n"
+        jid2 = self.start(self.upload({"a.csv": SAMPLE_CSV_2, "b.csv": b_csv}, pid=pid), pid=pid)
+        j2 = self.wait(jid2, pid=pid)
+        self.assertEqual(j2["state"], "preview")
+        self.assertIn("a.csv", j2["columns"])
+        self.assertIn("b.csv", j2["columns"])
+        # Keep M1's columns unchanged for a.csv, map b.csv
+        rr = self.robin.post(f"/api/profiles/{pid}/jobs/{jid2}/reread", json={"columns": {
+            "a.csv": {"0": "date", "1": "test", "2": "value", "3": "unit"},
+            "b.csv": {"0": "date", "1": "test", "2": "value"},
+        }}, headers=H)
+        self.assertEqual(rr.status_code, 202, rr.text)
+        self.assertEqual(self.wait(jid2, pid=pid)["state"], "preview")
+        self.robin.post(f"/api/profiles/{pid}/jobs/{jid2}/confirm", json={}, headers=H)
+        saved2 = self.wait(jid2, pid=pid)
+        iid2 = saved2["import_id"]
+
+        db = dbm.connect()
+        try:
+            row = db.execute("SELECT id, import_id, used FROM csv_maps WHERE id=?", (m1_id,)).fetchone()
+            self.assertEqual((row["id"], row["import_id"]), (m1_id, iid1), "M1 ownership stays with import 1")
+            self.assertGreater(row["used"], 0, "M1 marked used by import 2")
+        finally:
+            db.close()
+
+        # Undo import 2: forgets b.csv's map, keeps M1
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/imports/{iid2}/undo", headers=H).status_code, 200)
+        db = dbm.connect()
+        try:
+            self.assertIsNotNone(csvmap.find(db, pid, ["Drawn on", "Lab test", "Number", "Unit"]))
+            self.assertIsNone(csvmap.find(db, pid, ["Day taken", "Marker name", "Reading"]))
+        finally:
+            db.close()
+        # Undo import 1: still keeps M1 because import 2 used it
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/imports/{iid1}/undo", headers=H).status_code, 200)
+        db = dbm.connect()
+        try:
+            self.assertIsNotNone(csvmap.find(db, pid, ["Drawn on", "Lab test", "Number", "Unit"]))
+        finally:
+            db.close()
+
+    def test_long_headers_81_to_200_chars_round_trip(self):
+        pid = self.fresh_profile("Long Headers (fictional)")
+        prefix = "Very long column name " * 4   # 88 chars (> 80)
+        h_a, h_b = prefix + "alpha", prefix + "beta"
+        csv_a = f"{h_a},Lab test,Number\n2025-03-14,Hemoglobin (fictional),14.2\n"
+        csv_b = f"{h_b},Lab test,Number\n2025-03-15,Glucose (fictional),92\n"
+        jid_a = self.start(self.upload({"a.csv": csv_a}, pid=pid), pid=pid)
+        ja = self.wait(jid_a, pid=pid)
+        self.assertNotIn("lookup_headers", ja["columns"]["a.csv"])
+        self.assertEqual(len(ja["columns"]["a.csv"]["headers"][0]), 80)
+        self.robin.post(f"/api/profiles/{pid}/jobs/{jid_a}/reread",
+                        json={"columns": {"a.csv": {"0": "date", "1": "test", "2": "value"}}}, headers=H)
+        self.wait(jid_a, pid=pid)
+        self.robin.post(f"/api/profiles/{pid}/jobs/{jid_a}/confirm", json={}, headers=H)
+        self.assertEqual(self.wait(jid_a, pid=pid)["state"], "done")
+
+        # Same full >80-char header matches automatically
+        jid_a2 = self.start(self.upload({"a2.csv": csv_a.replace("2025-03-14", "2025-04-01")}, pid=pid), pid=pid)
+        self.assertIn("a2.csv", self.wait(jid_a2, pid=pid)["csv_map_used"])
+        # Different suffix after char 80 does NOT collide
+        jid_b = self.start(self.upload({"b.csv": csv_b}, pid=pid), pid=pid)
+        jb = self.wait(jid_b, pid=pid)
+        self.assertIn("b.csv", jb["columns"])
+        self.assertIsNone(jb["csv_map_used"])
+
+    def test_untrusted_child_validation(self):
+        from unittest import mock
+        files = {"a.csv": "/tmp/fake/a.csv"}
+        # Non-ASCII digit in guess is dropped
+        got = jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "sample": [["1", "2", "3"]],
+                                             "guess": {"٠": {"field": "date", "guessed": False},
+                                                       "0": {"field": "date", "guessed": False}}}}, files)
+        self.assertEqual(got["a.csv"]["guess"], {"0": {"field": "date", "guessed": False}})
+        # Reject lone surrogate, bidi control, C0 control, non-kept dotfile, non-CSV extension
+        self.assertIsNone(jobs._check_sniffed({"a.csv": {"headers": ["A\ud800", "B", "C"], "sample": [], "guess": {}}}, files))
+        self.assertIsNone(jobs._check_sniffed({"a.csv": {"headers": ["A\u202e", "B", "C"], "sample": [], "guess": {}}}, files))
+        self.assertIsNone(jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "sample": [["x\x07", "2", "3"]], "guess": {}}}, files))
+        self.assertIsNone(jobs._check_sniffed({".hidden.csv": {"headers": ["A", "B", "C"], "sample": [], "guess": {}}}, {".hidden.csv": "/tmp/h"}))
+        self.assertIsNone(jobs._check_sniffed({"a.pdf": {"headers": ["A", "B", "C"], "sample": [], "guess": {}}}, {"a.pdf": "/tmp/p"}))
+
+        # Wrong mod returning columns is refused
+        db = dbm.connect()
+        try:
+            with mock.patch("server.jobs.registry.in_child", return_value={
+                "importer": "fhir", "problems": [], "columns": {"a.csv": {"headers": ["A", "B", "C"], "sample": [["1", "2", "3"]], "guess": {}}},
+            }):
+                with self.assertRaises(jobs.Failed):
+                    jobs._read(db, 1, None, files, self.pid)
+            # csv_map_used with bool/list id is rejected instead of matching id=1 or raising TypeError
+            pid = self.fresh_profile("Bad Child ID (fictional)")
+            with dbm.transaction(db):
+                csvmap.remember(db, pid, {"id": self.uids["robin"], "username": "robin"}, ["A", "B", "C"], {"0": "date", "1": "test", "2": "value"}, None)
+            for bad_id in (True, [], "1", 999999):
+                with mock.patch("server.jobs.registry.in_child", return_value={
+                    "importer": "csv", "tied": [], "problems": [], "cycle": False,
+                    "data": {"events": [], "details": {}, "labs": [], "costs": []}, "warnings": [],
+                    "csv_map_used": {"a.csv": {"id": bad_id}},
+                }):
+                    _, _, _, _, extra = jobs._read(db, 1, None, files, pid)
+                    self.assertNotIn("csv_map_used", extra, repr(bad_id))
         finally:
             db.close()
 

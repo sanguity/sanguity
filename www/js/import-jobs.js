@@ -742,9 +742,16 @@
       const headers = info.headers || [], sample = info.sample || [], guess = info.guess || {};
       const shownFile = plainText(file);
       selects[file] = [];
+      const counts = new Map();
+      for (const rawH of headers) {
+        const key = plainText(rawH).toLowerCase();
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
       const rows = headers.map((rawH, idx) => {
         const h = plainText(rawH), g = guess[String(idx)], vals = sample.map(r => plainText(r?.[idx] ?? "")).filter(Boolean);
-        const sel = node("select", {class: "imp-cols-sel", "aria-label": `What ${h || `column ${idx + 1}`} is in ${shownFile}`, "data-col": String(idx),
+        const dup = !h || counts.get(h.toLowerCase()) > 1;
+        const label = h ? (dup ? `${h} (column ${idx + 1})` : h) : `column ${idx + 1}`;
+        const sel = node("select", {class: "imp-cols-sel", "aria-label": `What ${label} is in ${shownFile}`, "data-col": String(idx),
           onchange: () => update()},
           CSV_FIELDS.map(([val, lbl]) => node("option", {value: val, text: lbl, selected: g?.field === val ? "" : null})));
         selects[file].push(sel);
@@ -780,10 +787,9 @@
         if (dupes.size) {
           const names = [...dupes].map(k => (CSV_FIELDS.find(([v]) => v === k) || [k, k])[1]);
           problems.push(`${prefix}${joinAnd(names)} matched to more than one column.`);
-        } else {
-          const missing = CSV_REQUIRED.filter(([k]) => !seen.has(k)).map(([, lbl]) => lbl);
-          if (missing.length) problems.push(`${prefix}Choose the column with ${joinAnd(missing)}.`);
         }
+        const missing = CSV_REQUIRED.filter(([k]) => !seen.has(k)).map(([, lbl]) => lbl);
+        if (missing.length) problems.push(`${prefix}Choose the column with ${joinAnd(missing)}.`);
       }
       return problems;
     };
@@ -880,7 +886,7 @@
           catch (e) { say("Couldn't reach the server. Check the connection and try again."); return false; }
           if (r.status === 401) { location.replace("login.html"); return false; }
           if (!r.ok) {
-            const why = await detail(r);
+            const why = plainText(await detail(r));
             const now = r.status === 409 ? await call(base).then(g => g.ok ? g.json() : null).catch(() => null) : null;
             if (now?.state === "discarded") { showCancelled(card, now.message, null, {restored: now.restored, prepOwnNote: now.prepOwnNote}, now.links_dropped); done(now); return null; }
             if (now?.state === "done") { showDone(card, pid, now); done(now); return null; }
