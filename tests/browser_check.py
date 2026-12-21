@@ -2528,6 +2528,7 @@ def offsite_check(browser, base, cookies, check, db_path):
                   wd_fail[0] == "true" and "401" in wd_fail[1] and len(wd_steps) == 5
                   and all(s.startswith("Passed:") for s in wd_steps) and "Free space:" in wd_steps[-1],
                   [wd_fail, wd_steps])
+            shapes += looks("Off-site copies, WebDAV dialog step 1", "dialog.ofs-dlg")
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsMake", state="visible", timeout=10000)
             page.click("#ofsMake")
@@ -2549,6 +2550,7 @@ def offsite_check(browser, base, cookies, check, db_path):
             wd_card = js("document.getElementById('offsite').innerText")
             check("…WebDAV card running: shows WebDAV host and folder path, never the password",
                   "WebDAV at 127.0.0.1" in wd_card and "/sanguity-wd/" in wd_card and WD_PW not in wd_card, wd_card)
+            shapes += looks("Off-site copies, WebDAV running", "#offsite")
             page.get_by_role("button", name="Turn off").click()
             box = page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
             box.query_selector("input[value=keep]").check()

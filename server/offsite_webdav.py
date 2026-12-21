@@ -112,18 +112,49 @@ def _safe_xml_tree(raw):
     try:
         p.Parse(data, True)
         ok = True
-    except (_Unreadable, expat.ExpatError, ValueError):
+    except (_Unreadable, expat.ExpatError, ValueError, LookupError):
         ok = False
     if not ok:
         raise _Unreadable() from None
     root = None
     try:
         root = ET.fromstring(data)
-    except ET.ParseError:
+    except (ET.ParseError, LookupError):
         root = None
     if root is None:
         raise _Unreadable() from None
     return root
+
+
+def _response_ok(resp_elem):
+    """True unless the <response> itself has a non-2xx <status> child."""
+    status_el = _child(resp_elem, "status")
+    if status_el is None:
+        return True
+    return bool(_HTTP_OK.match((status_el.text or "").strip()))
+
+
+def _href_path(href_el, scheme, host):
+    """Normalized unquoted path from <href>, or None if missing, malformed, or pointing at another scheme/host."""
+    if href_el is None or not href_el.text:
+        return None
+    raw = href_el.text.strip()
+    if not raw or any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        return None
+    u = None
+    try:
+        u = urllib.parse.urlsplit(raw)
+        if u.port is not None and not 1 <= u.port <= 65535:
+            return None
+    except ValueError:
+        return None
+    if u.scheme or u.netloc:
+        if u.scheme.lower() != scheme or net.host_of(raw) != host:
+            return None
+    path = urllib.parse.unquote(u.path or "")
+    if not path.startswith("/"):
+        path = "/" + path
+    return path
 
 
 def _local(tag):
@@ -154,8 +185,9 @@ def _ok_props(resp_elem):
     return out
 
 
-def _read_most(resp, most):
+def _read_most(resp, most, raise_on_error=False):
     out = bytearray()
+    err = False
     try:
         while len(out) <= most:
             piece = resp.read(min(READ_PIECE, most + 1 - len(out)))
@@ -163,7 +195,9 @@ def _read_most(resp, most):
                 break
             out += piece
     except net.Errors:
-        pass
+        err = True
+    if err and raise_on_error:
+        raise WebDAVError(WebDAVError.SHORT, retry=True) from None
     return bytes(out[:most]), len(out) > most
 
 
@@ -259,8 +293,6 @@ def _refusal(status, is_put=False):
         return WebDAVError(WebDAVError.INSUFFICIENT_STORAGE, status=status)
     if status in RETRY_STATUS or status >= 500:
         return WebDAVError(WebDAVError.UNAVAILABLE.format(status=status), status=status, retry=status in RETRY_STATUS)
-    if is_put and status == 400:
-        return WebDAVError(WebDAVError.OTHER.format(status=status), status=status)
     return WebDAVError(WebDAVError.OTHER.format(status=status), status=status)
 
 
@@ -307,7 +339,8 @@ class Target:
         self._user = user
         self._auth = _basic_auth(user, password)
         self._stop, self._clock, self._sleep = stop, clock, sleep
-        self._limit = offsite_s3.Limit(int(limit_kbps or 0) * 1024, clock, sleep)
+        limit_clock = time.monotonic if clock is time.time else clock
+        self._limit = offsite_s3.Limit(int(limit_kbps or 0) * 1024, limit_clock, sleep)
         self.url = f"{self.scheme}://{self.host}/"
 
         prefix_segs = []
@@ -435,9 +468,8 @@ class Target:
         for seg in self._prefix_segs:
             cur.append(seg)
             p = "/" + "/".join(cur) + "/"
-            status = None
             try:
-                status, _, _ = self._request("MKCOL", p, want=(200, 201, 204, 301, 405))
+                self._request("MKCOL", p, want=(200, 201, 204, 405))
             except WebDAVError as e:
                 if e.status != 405:
                     raise
@@ -486,7 +518,7 @@ class Target:
                 if len(out) < n:
                     raise WebDAVError(WebDAVError.SHORT) from None
                 return out
-            out, too_big = _read_most(resp, most if most is not None else SMALL_MOST)
+            out, too_big = _read_most(resp, most if most is not None else SMALL_MOST, raise_on_error=True)
             if too_big:
                 raise WebDAVError(WebDAVError.WRONG_SIZE, status=resp.status) from None
             return out
@@ -505,10 +537,21 @@ class Target:
         if root is None or _local(root.tag) != "multistatus":
             raise WebDAVError(WebDAVError.NOT_WEBDAV) from None
         for r in _children(root, "response"):
+            if not _response_ok(r):
+                continue
+            href_path = _href_path(_child(r, "href"), self.scheme, self.host)
+            if href_path != path:
+                continue
+            is_dir, size = False, None
             for prop in _ok_props(r):
+                rt = _child(prop, "resourcetype")
+                if rt is not None and _child(rt, "collection") is not None:
+                    is_dir = True
                 el = _child(prop, "getcontentlength")
                 if el is not None and _COUNT.fullmatch((el.text or "").strip()):
-                    return int(el.text.strip())
+                    size = int(el.text.strip())
+            if not is_dir and size is not None:
+                return size
         return None
 
     def put(self, name, path, sha256, progress=None, lock_until=None):
@@ -571,11 +614,13 @@ class Target:
                         if expected is not None and got >= expected:
                             break
                         want = READ_PIECE if expected is None else min(READ_PIECE, expected - got)
-                        piece = None
+                        piece, read_err = None, False
                         try:
                             piece = resp.read(want)
                         except net.Errors:
-                            piece = None
+                            read_err = True
+                        if read_err:
+                            raise WebDAVError(WebDAVError.SHORT, retry=True) from None
                         if not piece:
                             break
                         got += len(piece)
@@ -613,18 +658,15 @@ class Target:
         folder = self.folder_path
         folder_no_slash = folder.rstrip("/")
         for r in _children(root, "response"):
-            href_el = _child(r, "href")
-            if href_el is None or not href_el.text:
+            if not _response_ok(r):
                 continue
-            href_path = urllib.parse.unquote(urllib.parse.urlsplit(href_el.text.strip()).path)
-            if not href_path.startswith("/"):
-                href_path = "/" + href_path
-            if href_path == folder or href_path == folder_no_slash:
+            href_path = _href_path(_child(r, "href"), self.scheme, self.host)
+            if href_path is None or href_path == folder or href_path == folder_no_slash:
                 continue
             if not href_path.startswith(folder):
                 continue
             rel = href_path[len(folder):]
-            if not rel or rel.endswith("/") or "/" in rel:
+            if _clean_segment(rel) is None:
                 continue
             is_dir, size, at = False, None, None
             for prop in _ok_props(r):

@@ -175,7 +175,8 @@ def config(db):
 
 def target_id(cfg):
     """offsite_copies.target: which storage and folder a copy is at (a change of any of these starts afresh)."""
-    return hashlib.sha256(f"{cfg.kind}|{cfg.endpoint}|{cfg.bucket}|{cfg.prefix}".encode("utf-8")).hexdigest()
+    bucket = "" if cfg.kind == "webdav" else cfg.bucket
+    return hashlib.sha256(f"{cfg.kind}|{cfg.endpoint}|{bucket}|{cfg.prefix}".encode("utf-8")).hexdigest()
 
 
 def url():
@@ -679,10 +680,11 @@ def _upload(db, r, ctx):
         with contextlib.suppress(*TARGET_ERRORS, net.Refused):   # (uploads a stop left: tidied when it can be)
             ctx.target.abort_stale()
         now = ctx.now()
-        if cfg.lock_days:   # (noted before it's sent: a copy the storage locked is never taken as unlocked)
+        use_lock = cfg.kind == "s3" and bool(cfg.lock_days)
+        if use_lock:   # (noted before it's sent: a copy the storage locked is never taken as unlocked)
             offsite.note_lock(db, cfg.lock_days, now + cfg.lock_days * 86400, now)
         ctx.target.put(obj, sealed_path, sealed.sha256, lambda d, t: ctx.say("sending", d, t),
-                       now + cfg.lock_days * 86400 if cfg.lock_days else None)
+                       now + cfg.lock_days * 86400 if use_lock else None)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state)
@@ -841,7 +843,8 @@ def _envelope(db, ctx, listing, force=False, new=None):
             or mine[1]["updated"] > now):
         out["envelope"] = mine[0]
         return out
-    if ctx.cfg.lock_days or new is not None:
+    use_lock = ctx.cfg.kind == "s3" and bool(ctx.cfg.lock_days)
+    if use_lock or new is not None:
         name = offsite.next_envelope_name(list(at))
     elif mine is not None:
         name = mine[0]
@@ -851,11 +854,11 @@ def _envelope(db, ctx, listing, force=False, new=None):
         name = offsite.next_envelope_name(list(at))
     under = entropy if new is None else new
     blob = offsite.seal_envelope(under, keys, uid, now)
-    if ctx.cfg.lock_days:
+    if use_lock:
         offsite.note_lock(db, ctx.cfg.lock_days, now + ctx.cfg.lock_days * 86400, now)
     if new is not None:   # (M7: whatever stops the run from here, none of these ever holds the lease)
         _note_retired(db, ctx, [name, *ours, *retired])
-    ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
+    ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if use_lock else None)
     back = _read_envelope(ctx, name, under, blob)
     if back is not True:
         if new is not None:   # M7: remove or retire the failed new envelope so it never holds the lease
@@ -1028,7 +1031,8 @@ def _prune(db, r, ctx):
     deleted, failed = 0, None
     for name in gone:
         if _should_stop():
-            failed = offsite_s3.S3Error(offsite_s3.S3Error.STOPPED)
+            failed = (offsite_webdav.WebDAVError(offsite_webdav.WebDAVError.STOPPED) if cfg.kind == "webdav"
+                      else offsite_s3.S3Error(offsite_s3.S3Error.STOPPED))
             break
         try:
             ctx.target.delete(offsite.object_name(name))
@@ -1108,7 +1112,8 @@ def _delete_all(db, r, ctx):
     total = len(rows) + len(ours)
     for x in rows:
         if _should_stop():
-            raise offsite_s3.S3Error(offsite_s3.S3Error.STOPPED)
+            raise (offsite_webdav.WebDAVError(offsite_webdav.WebDAVError.STOPPED) if cfg.kind == "webdav"
+                   else offsite_s3.S3Error(offsite_s3.S3Error.STOPPED))
         if days and x["uploaded"] + days * 86400 > now:
             held += 1
             continue
@@ -1120,7 +1125,8 @@ def _delete_all(db, r, ctx):
     envelopes = 0
     for name in ours:
         if _should_stop():
-            raise offsite_s3.S3Error(offsite_s3.S3Error.STOPPED)
+            raise (offsite_webdav.WebDAVError(offsite_webdav.WebDAVError.STOPPED) if cfg.kind == "webdav"
+                   else offsite_s3.S3Error(offsite_s3.S3Error.STOPPED))
         if days and at[name] + days * 86400 > now:
             continue
         ctx.target.delete(name)
@@ -1194,7 +1200,7 @@ def _bring(db, ctx, row, work):
             raise
         bad = e.said
     if bad is None and os.path.getsize(got) != row["size"]:
-        bad = offsite_s3.S3Error.WRONG_SIZE
+        bad = offsite_webdav.WebDAVError.WRONG_SIZE if ctx.cfg.kind == "webdav" else offsite_s3.S3Error.WRONG_SIZE
     if bad is None and offsite.sha256_of(got) != row["sha256"]:
         bad = Refused.SHA_DIFFERS
     if bad is not None:
@@ -1382,7 +1388,10 @@ def status(db, now=None):
     newest = present[-1] if present else None
     target_info = {"host": net.host_of(cfg.endpoint), "bucket": cfg.bucket, "prefix": cfg.prefix}
     if cfg.kind == "webdav":
-        _, _, base_path = offsite_webdav._endpoint(cfg.endpoint)
+        try:
+            _, _, base_path = offsite_webdav._endpoint(cfg.endpoint)
+        except offsite_webdav.WebDAVError:
+            base_path = ""
         segs = [s for s in base_path.split("/") if s] + [s for s in (cfg.prefix or "").strip("/").split("/") if s]
         target_info["path"] = ("/" + "/".join(segs) + "/") if segs else "/"
     return {"kind": cfg.kind, "state": state, "warnings": failed + lease + missing + late,

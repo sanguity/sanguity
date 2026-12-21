@@ -332,7 +332,6 @@ class Integration(unittest.TestCase):
             offsite.set_storage_secret(self.db, {"password": "bad\nline"})
 
     def test_offsite_jobs_config_test_and_upload_webdav(self):
-        self.assertNotIn("webdav", offsite_jobs.Refused.NOT_YET) if False else None
         vals = {
             "kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER,
             "deletes": "sanguity", "lock_days": 0,
@@ -359,6 +358,137 @@ class Integration(unittest.TestCase):
         row = self.db.execute("SELECT state, message FROM offsite_runs WHERE id=?", (rid,)).fetchone()
         self.assertEqual(row["state"], "done", row["message"])
         self.assertIn(offsite.object_name(bk_name), self.fake.keys("sanguity"))
+
+    def test_unknown_xml_encoding_refused(self):
+        t = make(self.fake)
+        bad_enc = b'<?xml version="1.0" encoding="nonexistent"?><d:multistatus xmlns:d="DAV:"/>'
+        with mock.patch.object(t, "_request", return_value=(207, {}, bad_enc)):
+            with self.assertRaises(E) as cm:
+                t.list()
+            self.assertEqual(cm.exception.said, E.NOT_WEBDAV)
+            with self.assertRaises(E) as cm:
+                t._remote_length("/remote.php/dav/files/alice/sanguity/a.sge")
+            self.assertEqual(cm.exception.said, E.NOT_WEBDAV)
+            self.assertIsNone(t.quota())
+
+    def test_chunked_read_and_get_error_mid_body_raises_short_and_cleans_up(self):
+        class BrokenResp:
+            status = 200
+            def __init__(self):
+                self._n = 0
+            def getheader(self, name):
+                return None
+            def read(self, n):
+                if self._n == 0:
+                    self._n += 1
+                    return b"partial"
+                raise ConnectionResetError("reset")
+
+        class FakeConn:
+            def close(self):
+                pass
+
+        t = make(self.fake)
+        with mock.patch.object(t, "_request", return_value=(BrokenResp(), FakeConn())):
+            with self.assertRaises(E) as cm:
+                t.read("a.sge", most=1024)
+            self.assertEqual(cm.exception.said, E.SHORT)
+            self.assertTrue(cm.exception.retry)
+
+        dest = os.path.join(TMP, "partial-chunked.sge")
+        with mock.patch.object(t, "_request", return_value=(BrokenResp(), FakeConn())):
+            with self.assertRaises(E) as cm:
+                t.get("a.sge", dest, most=1024)
+            self.assertEqual(cm.exception.said, E.SHORT)
+            self.assertTrue(cm.exception.retry)
+        self.assertFalse(os.path.exists(dest))
+
+    def test_remote_length_and_list_validate_href_status_host_and_collection(self):
+        t = make(self.fake)
+        bad_propfind = (
+            b'<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/other.sge</d:href>'
+            b'<d:propstat><d:prop><d:getcontentlength>10</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/a.sge</d:href>'
+            b'<d:status>HTTP/1.1 404 Not Found</d:status>'
+            b'<d:propstat><d:prop><d:getcontentlength>10</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/a.sge</d:href>'
+            b'<d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>'
+            b'<d:getcontentlength>10</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'</d:multistatus>'
+        )
+        with mock.patch.object(t, "_request", return_value=(207, {}, bad_propfind)):
+            self.assertIsNone(t._remote_length("/remote.php/dav/files/alice/sanguity/a.sge"))
+
+        bad_list = (
+            b'<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">'
+            b'<d:response><d:href>http://[::1/bad</d:href>'
+            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>http://other.example.test/remote.php/dav/files/alice/sanguity/evil.sge</d:href>'
+            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/..</d:href>'
+            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/bad%0aname.sge</d:href>'
+            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/denied.sge</d:href>'
+            b'<d:status>HTTP/1.1 403 Forbidden</d:status>'
+            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/good.sge</d:href>'
+            b'<d:propstat><d:prop><d:getcontentlength>7</d:getcontentlength></d:prop>'
+            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+            b'</d:multistatus>'
+        )
+        with mock.patch.object(t, "_request", return_value=(207, {}, bad_list)):
+            self.assertEqual([x["name"] for x in t.list()], ["good.sge"])
+
+    def test_webdav_lock_days_refused_and_never_noted(self):
+        with TestClient(main.app, base_url="http://testserver") as c:
+            offsite_jobs.stop()
+            offsite_jobs._stop.clear()
+            uid = accounts.create(self.db, "wdlockadmin", password=ADMIN_PW, is_admin=True)[0]
+            self.addCleanup(lambda: self.db.execute("DELETE FROM users WHERE id=?", (uid,)))
+            self.addCleanup(lambda: self.db.execute("DELETE FROM sessions WHERE user_id=?", (uid,)))
+            self.assertEqual(c.post("/api/login", json={"username": "wdlockadmin", "password": ADMIN_PW}, headers=H).status_code, 200)
+            place = {"kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER, "password": PASSWORD}
+            self.assertEqual(c.post("/api/offsite/test", json=place, headers=H).status_code, 200)
+            # PUT /api/offsite refuses lock_days > 0 for webdav
+            r = c.put("/api/offsite", json={**place, "escrow": False, "key_file_kept": True, "lock_days": 30}, headers=H)
+            self.assertEqual(r.status_code, 400, r.text)
+            # Switching from S3 (with lock_days=30) to WebDAV forces lock_days=0
+            settings.put(self.db, "offsite.kind", "s3")
+            settings.put(self.db, "offsite.lockDays", 30)
+            settings.forget_saved()
+            r = c.put("/api/offsite", json={**place, "escrow": False, "key_file_kept": True}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["settings"]["lock_days"], 0)
+            # PUT /api/offsite/policy refuses lock_days > 0 for webdav
+            r = c.put("/api/offsite/policy", json={"lock_days": 14}, headers=H)
+            self.assertEqual(r.status_code, 400, r.text)
+
+        # Even if offsite.lockDays were manually non-zero in DB, upload must never call note_lock for webdav
+        self.db.execute("DELETE FROM offsite_runs")
+        settings.put(self.db, "offsite.lockDays", 30)
+        settings.forget_saved()
+        bk_path = backup.create(dest=FOLDER)
+        self.addCleanup(lambda: os.path.exists(bk_path) and os.remove(bk_path))
+        with mock.patch.object(offsite, "note_lock") as note_lock:
+            rid = offsite_jobs.submit(self.db, "upload", actor="test")
+            offsite_jobs.run(rid)
+            note_lock.assert_not_called()
+
+    def test_webdav_target_id_ignores_bucket(self):
+        c1 = offsite_jobs.Config("webdav", "https://cloud.example.test/dav", "", "", "sanguity", "path",
+                                 "every", 7, 4, 12, "sanguity", 0, "monthly", 0, True)
+        c2 = c1._replace(bucket="leftover-s3-bucket")
+        self.assertEqual(offsite_jobs.target_id(c1), offsite_jobs.target_id(c2))
 
     def test_recover_offsite_webdav_target_and_bring(self):
         bk_path = backup.create(dest=FOLDER)
