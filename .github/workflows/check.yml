@@ -810,7 +810,9 @@ jobs:
           docker run -d --name sanguity-ci-minio --network sanguity-ci_default --network-alias minio \
             -e "MINIO_ROOT_USER=$KEY" -e "MINIO_ROOT_PASSWORD=$SECRET" \
             minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e server /data
-          for i in $(seq 1 30); do docker exec sanguity-ci-minio curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/live 2>/dev/null && break; sleep 2; done
+          minio_ok=0
+          for i in $(seq 1 30); do docker exec sanguity-ci-minio curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/live 2>/dev/null && { minio_ok=1; break; }; sleep 2; done
+          if [ "$minio_ok" -ne 1 ]; then echo "MinIO did not become live within 60 s" >&2; exit 1; fi
           docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" app \
             python3 tests/offsite_recover_smoke.py bucket --endpoint http://minio:9000 --bucket sanguity-ci --access-key "$KEY" --secret "$SECRET"
           python3 tests/offsite_recover_smoke.py send --base http://127.0.0.1:8730 --endpoint http://minio:9000 --bucket sanguity-ci \
