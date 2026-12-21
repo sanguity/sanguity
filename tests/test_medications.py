@@ -1399,6 +1399,88 @@ class InTheRecords(unittest.TestCase):
         finally:
             clean(iid)
 
+    def test_chained_renames_and_swap_undo(self):   # #1942
+        """Two listings retitled together keep one row per key for both med_entries and med_supply:
+        - A chain into a key that already has its own row (A->B, B->C with C staying) leaves every row where it is,
+          never putting A and B on the same key.
+        - A chain into a free key (A->B, B->C) moves both, and back() puts both back.
+        - A swap (A->B, B->A) swaps both, and back() puts both back instead of leaving them swapped."""
+        from server import med_supply
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        robin = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}
+
+        def reset():
+            with dbm.transaction(db):
+                for t in ("med_entries", "med_supply"):
+                    db.execute(f"DELETE FROM {t} WHERE profile_id=?", (self.pid,))
+
+        def seed(entries, supplies):
+            reset()
+            eids, sids = {}, {}
+            with dbm.transaction(db):
+                for key, reason in entries:
+                    eids[key] = db.execute(
+                        "INSERT INTO med_entries(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
+                        (self.pid, medications._enc({"key": key, "own": False, "reason": reason}), robin["id"], robin["username"], 1)
+                    ).lastrowid
+                for key, days in supplies:
+                    sids[key] = med_supply.put(db, self.pid, robin, med_supply.clean({"med": key, "usual_days": days}))
+            return eids, sids
+
+        def state():
+            entries = sorted((b["key"], b["reason"]) for _, b in medications._rows(db, self.pid) if not b.get("own"))
+            supplies = sorted((b["med"], b["usual_days"]) for _, b in med_supply._rows(db, self.pid))
+            return entries, supplies
+
+        try:
+            # 1. Chained rename into an occupied key (A -> B, B -> C, C stays): nothing moves, no duplicate key
+            seed([("a", "ra"), ("b", "rb"), ("c", "rc")], [("a", 10), ("b", 20), ("c", 30)])
+            before = state()
+            with dbm.transaction(db):
+                moved = medications._move(db, self.pid, {"a": {"key": "b"}, "b": {"key": "c"}}, names=False)
+            self.assertEqual(moved, {})
+            self.assertEqual(state(), before, "neither A nor B moves when C is taken")
+
+            # 2. Chained rename into a free key (A -> B, B -> C): both move, and undo puts both back
+            seed([("a", "ra"), ("b", "rb")], [("a", 10), ("b", 20)])
+            before = state()
+            with dbm.transaction(db):
+                moved = medications._move(db, self.pid, {"a": {"key": "b"}, "b": {"key": "c"}}, names=False)
+            self.assertEqual(state(), ([("b", "ra"), ("c", "rb")], [("b", 10), ("c", 20)]))
+            with dbm.transaction(db):
+                n = medications.back(db, self.pid, moved)
+            self.assertEqual(n, 4)
+            self.assertEqual(state(), before, "undone: both back on A and B")
+
+            # 3. Swap (A -> B, B -> A): both swap, and undo puts both back
+            seed([("a", "ra"), ("b", "rb")], [("a", 10), ("b", 20)])
+            before = state()
+            with dbm.transaction(db):
+                moved = medications._move(db, self.pid, {"a": {"key": "b"}, "b": {"key": "a"}}, names=False)
+            self.assertEqual(state(), ([("a", "rb"), ("b", "ra")], [("a", 20), ("b", 10)]))
+            with dbm.transaction(db):
+                n = medications.back(db, self.pid, moved)
+            self.assertEqual(n, 4)
+            self.assertEqual(state(), before, "swap undone: both back where they started")
+
+            # 4. Partial swap undo when one key was taken since: neither collides
+            eids, sids = seed([("a", "ra"), ("b", "rb")], [("a", 10), ("b", 20)])
+            with dbm.transaction(db):
+                moved = medications._move(db, self.pid, {"a": {"key": "b"}, "b": {"key": "a"}}, names=False)
+                db.execute("UPDATE med_entries SET body=? WHERE id=?", (medications._enc({"key": "x", "own": False, "reason": "rb"}), eids["b"]))
+                db.execute("INSERT INTO med_entries(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
+                           (self.pid, medications._enc({"key": "a", "own": False, "reason": "new"}), robin["id"], robin["username"], 1))
+                db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc(med_supply.clean({"med": "x", "usual_days": 20})), sids["b"]))
+                med_supply.put(db, self.pid, robin, med_supply.clean({"med": "a", "usual_days": 99}))
+            after = state()
+            with dbm.transaction(db):
+                n = medications.back(db, self.pid, moved)
+            self.assertEqual(n, 0)
+            self.assertEqual(state(), after)
+        finally:
+            reset()
+
     def test_a_save_from_an_older_page_is_refused(self):   # #1563
         """A medication of your own and your change to one of the records are listed with their version (own.rev,
         change.rev; one of the records not changed yet has none, sent as ""): Edit's save, and Put back as listed, sent

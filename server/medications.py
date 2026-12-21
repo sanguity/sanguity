@@ -303,6 +303,27 @@ def follow(db, pid, before, gone_only=False):
     return _move(db, pid, to) if to else {}
 
 
+def _plan(rows, field, targets):
+    """(#1942) Plan simultaneous key moves keeping at most one row per key: rows [(r, b)], field "key" or "med",
+    targets {row id: new key} for rows eligible to move. A row whose destination is taken (by a non-moving row, an
+    earlier mover, or a blocked mover) stays put and keeps its own key in taken until nothing else is blocked."""
+    taken = {b.get(field) for r, b in rows if r["id"] not in targets}
+    moving = [(r, b) for r, b in rows if r["id"] in targets]
+    while True:
+        placed, kept, blocked = set(taken), [], False
+        for r, b in moving:
+            k, dst = b.get(field), targets[r["id"]]
+            if dst in placed:
+                taken.add(k)
+                blocked = True
+            else:
+                placed.add(dst)
+                kept.append((r, b))
+        if not blocked:
+            return [(r, b, b.get(field), targets[r["id"]]) for r, b in kept]
+        moving = kept
+
+
 def _move(db, pid, to, names=True):
     """What hangs on each key of to goes to to[key]["key"]; names: the side effects linked by name too."""
     from . import crypto, journal, med_log, med_reminders, med_supply, records
@@ -319,28 +340,22 @@ def _move(db, pid, to, names=True):
         if k in to and b["med"] != to[k]["name"]:
             out["journal"].append([r["id"], b["med"], to[k]["name"]])
             db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": to[k]["name"]}), r["id"]))
-    # (#1191) the person's changes to it (Stopped taking, Started again, Edit's, Hide): with it, unless the one it goes
-    # to has changes of its own, which are kept
+    # (#1191, #1942) the person's changes to it (Stopped taking, Started again, Edit's, Hide): with it, unless the one
+    # it goes to has changes of its own (or its mover is blocked), which are kept
     rows = [(r, b) for r, b in _rows(db, pid) if not b.get("own")]
-    taken = {b.get("key") for _, b in rows if b.get("key") not in to}
     out["entries"] = []
-    for r, b in rows:
-        k = b.get("key")
-        if k in to and to[k]["key"] not in taken:
-            taken.add(to[k]["key"])
-            out["entries"].append([r["id"], k, to[k]["key"]])
-            db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": to[k]["key"]}), r["id"]))
-    # (refill 3, #1667) its supply settings (med_supply.py), as the person's changes: with it, unless the one it goes
-    # to has its own, which are kept
+    want = {r["id"]: to[b["key"]]["key"] for r, b in rows if b.get("key") in to and to[b["key"]]["key"] != b["key"]}
+    for r, b, k, dst in _plan(rows, "key", want):
+        out["entries"].append([r["id"], k, dst])
+        db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": dst}), r["id"]))
+    # (refill 3, #1667, #1942) its supply settings (med_supply.py), as the person's changes: with it, unless the one it
+    # goes to has its own (or its mover is blocked), which are kept
     sup = med_supply._rows(db, pid)
-    taken = {b.get("med") for _, b in sup if b.get("med") not in to}
     out["supply"] = []
-    for r, b in sup:
-        k = b.get("med")
-        if k in to and to[k]["key"] not in taken:
-            taken.add(to[k]["key"])
-            out["supply"].append([r["id"], k, to[k]["key"]])
-            db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": to[k]["key"]}), r["id"]))
+    want = {r["id"]: to[b["med"]]["key"] for r, b in sup if b.get("med") in to and to[b["med"]]["key"] != b["med"]}
+    for r, b, k, dst in _plan(sup, "med", want):
+        out["supply"].append([r["id"], k, dst])
+        db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": dst}), r["id"]))
     out = {k: v for k, v in out.items() if v}
     if out:
         records._bump(db, pid)
@@ -414,21 +429,24 @@ def back(db, pid, moved):
             if b and b.get("med") == t:
                 db.execute(f"UPDATE {table} SET body=? WHERE id=?", (enc({**b, "med": frm}), i))
                 n += 1
-    keys = {b.get("key") for _, b in _rows(db, pid)}
-    for i, frm, t in (moved or {}).get("entries") or []:   # (#1191) unless another change has its key now
-        b = get(db, pid, i)
-        if b and not b.get("own") and b.get("key") == t and frm not in keys:
-            db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": frm}), i))
-            keys.add(frm)
-            n += 1
-    have = {b.get("med") for _, b in med_supply._rows(db, pid)}
-    for i, frm, t in (moved or {}).get("supply") or []:   # (refill 3) unless another row has its key now
-        r = db.execute("SELECT body FROM med_supply WHERE id=? AND profile_id=?", (i, pid)).fetchone()
-        b = json.loads(crypto.dec(r["body"])) if r else None
-        if b and b.get("med") == t and frm not in have:
-            db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": frm}), i))
-            have.add(frm)
-            n += 1
+    rows = _rows(db, pid)
+    by_id, want = {r["id"]: b for r, b in rows}, {}
+    for i, frm, t in (moved or {}).get("entries") or []:   # (#1191, #1942) unless another change has its key now
+        b = by_id.get(i)
+        if i not in want and b and not b.get("own") and b.get("key") == t and frm != t:
+            want[i] = frm
+    for r, b, _, frm in _plan(rows, "key", want):
+        db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": frm}), r["id"]))
+        n += 1
+    sup = med_supply._rows(db, pid)
+    by_id, want = {r["id"]: b for r, b in sup}, {}
+    for i, frm, t in (moved or {}).get("supply") or []:   # (refill 3, #1942) unless another row has its key now
+        b = by_id.get(i)
+        if i not in want and b and b.get("med") == t and frm != t:
+            want[i] = frm
+    for r, b, _, frm in _plan(sup, "med", want):
+        db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": frm}), r["id"]))
+        n += 1
     if n:
         records._bump(db, pid)
     return n
