@@ -8,7 +8,7 @@ The contract (docs/importers.md has the full version, with an example):
         def detect(files) -> float   0.0 (not this format) to 1.0 (certain); read only what you need
         def parse(files) -> {"data": <data.json shape>, "warnings": [str, ...]}
                                      raise ValueError("plain-language reason") for input it can't read
-        CHOOSES = "actual"           optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
+        CHOOSES = "firefly"          optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
