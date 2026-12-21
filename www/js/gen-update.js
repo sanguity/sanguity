@@ -325,4 +325,45 @@ function guPoll(now) {
   else GU.timer = setTimeout(tick, GU_EVERY);
 }
 
-function guWait() {}
+/* R8: while Sanguity restarts, poll api/healthz every GU_HEALTH without giving up; reload when it answers ok */
+function guWait() {
+  if (GU.waiting) return;
+  clearTimeout(GU.timer);
+  GU.timer = null;
+  GU.waiting = true;
+  GU.since = Date.now();
+  let longShown = false;
+  const live = $("#guLive");
+  if (live) {
+    let p = $("#guWaiting");
+    if (!p) {
+      p = el("p", {id: "guWaiting"});
+      live.append(p);
+    }
+    p.textContent = "Waiting for Sanguity to start again…";
+  }
+  const showLong = () => {
+    if (longShown || Date.now() - GU.since < GU_LONG) return;
+    const p = $("#guWaiting");
+    if (p) {
+      p.replaceChildren("This is taking longer than expected. ",
+        el("code", {text: "docker compose logs updater"}), " says where it is.");
+      longShown = true;
+    }
+  };
+  const check = async () => {
+    GU.timer = null;
+    if (!document.getElementById("guOne")) { GU.waiting = false; return; }
+    try {
+      const r = await fetch("api/healthz", {cache: "no-store"});
+      if (r.ok) {
+        GU.waiting = false;
+        location.reload();
+        return;
+      }
+    } catch (_) { /* Sanguity is still down; keep polling */ }
+    showLong();
+    GU.timer = setTimeout(check, GU_HEALTH);
+  };
+  GU.timer = setTimeout(check, GU_HEALTH);
+}

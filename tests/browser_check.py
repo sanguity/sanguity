@@ -3619,8 +3619,8 @@ def oneclick_notice_check(browser, base, cookies, check):
 
 def oneclick_run_check(browser, base, cookies, check):
     """(#1598, updater 5) Update now (asked, confirmed it's you, handed over), a refusal, Cancel until Sanguity restarts,
-    and a run that failed before the stop. (The steps, freeze bar, wait and reload are added in Tasks 4 and 5.) Returns
-    script errors."""
+    a run that failed before the stop, the steps as they go in a polite live region, the wait while Sanguity is down,
+    and coming back on the new version with 'Updated to'. Returns script errors."""
     from server import db as dbm1598, updater as upd1598
     saved = upd1598_begin()
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
@@ -3629,10 +3629,27 @@ def oneclick_run_check(browser, base, cookies, check):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     url = base + "/settings.html?profile=1#gen-instance"
     def clean_files():
-        for name in ("status.json", "request.json", "cancel.json"):
+        for name in ("status.json", "request.json", "cancel.json", "taken.json"):
             p = os.path.join(upd1598.folder(), name)
             if os.path.exists(p):
                 os.remove(p)
+
+    def fits_here(sel="#giUpdate *"):
+        pg.set_viewport_size({"width": 412, "height": 900})
+        pg.wait_for_timeout(150)
+        fit412 = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        big = pg.add_style_tag(content=big_text_css(2))
+        pg.wait_for_timeout(150)
+        over = pg.evaluate(f"""() => {{
+          const vw = window.innerWidth;
+          return [...document.querySelectorAll({json.dumps(sel)})].filter(el => {{
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.right > vw + 1 || r.left < -1);
+          }}).map(el => el.tagName + (el.id ? '#' + el.id : '') + ':' + Math.round(el.getBoundingClientRect().right));
+        }}""")
+        big.evaluate("el => el.remove()")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        return fit412 and not over, {"fit412": fit412, "over": over[:8]}
     try:
         upd1598_beat()
         pg.goto(url)
@@ -3726,6 +3743,117 @@ def oneclick_run_check(browser, base, cookies, check):
         })""")
         check("…a run that didn't go ahead before Sanguity stopped is said where Update now was pressed",
               got3["bad"] and got3["said"] == f"The update to Sanguity 9.0.1 didn't go ahead: {fail_msg}", got3)
+        clean_files()
+
+        # 4. Success path: steps as they go, live region, Cancel until restart, wait while down, reload on new version
+        pg.click("#guNow")
+        pg.wait_for_selector("dialog[open]", timeout=5000)
+        pg.locator("dialog[open]").get_by_role("button", name="Update", exact=True).click()
+        pg.wait_for_selector(".gu-steps li[data-step='1']", timeout=8000)
+        with open(req_path, encoding="utf-8") as f:
+            run3 = json.load(f)["id"]
+        upd1598_put("status.json", {"protocol": 1, "id": run3, "state": "preparing", "at": dbm1598.now(),
+                                    "stage": "Downloading Sanguity 9.0.1's images (fictional)"})
+        pg.evaluate("""() => {
+          window._guObs1598 = [];
+          const live = document.getElementById('guLive');
+          if (!live) return;
+          new MutationObserver(recs => {
+            for (const m of recs) {
+              if (m.target.textContent) window._guObs1598.push(m.target.textContent);
+              for (const n of m.addedNodes) if (n.textContent) window._guObs1598.push(n.textContent);
+            }
+          }).observe(live, {childList: true, subtree: true, characterData: true});
+        }""")
+        bk_name = "sanguity-backup-20261219-031500.tar.gz"
+        db = dbm1598.connect()
+        try:
+            upd1598.freeze(db, run3, "9.0.1")
+            db.execute("UPDATE update_runs SET state='backing_up', stage=?, backup=? WHERE run=?",
+                       (f"Backed up and checked: {bk_name}", bk_name, run3))
+        finally:
+            db.close()
+        pg.wait_for_selector(".gu-steps li[data-step='1'][data-at='done']", timeout=6000)
+        got4 = pg.evaluate("""() => ({
+          live: document.getElementById('guLive')?.getAttribute('aria-live') || '',
+          s1: document.querySelector('.gu-steps li[data-step="1"]')?.textContent || '',
+          s2: document.querySelector('.gu-steps li[data-step="2"]')?.dataset.at || '',
+          cancel: !!document.getElementById('guCancel'),
+          obs: window._guObs1598 || [],
+        })""")
+        obs_joined = " | ".join(got4["obs"])
+        check("…steps move in a polite live region, with Cancel still there while backing up",
+              got4["live"] == "polite" and "Downloaded Sanguity 9.0.1" in got4["s1"]
+              and got4["s2"] == "now" and got4["cancel"]
+              and "Downloaded Sanguity 9.0.1" in obs_joined
+              and "Updating to Sanguity 9.0.1" not in obs_joined,
+              {k: v for k, v in got4.items() if k != "obs"})
+        serious, _ = axe_check(pg, "Update steps backing up (#1598)")
+        check("…axe finds nothing serious (backing up)", not serious, serious)
+        fit_ok, fit_info = fits_here()
+        check("…steps fit at 412 px and 200% text (backing up)", fit_ok, fit_info)
+
+        # (applying)
+        upd1598_put("taken.json", {"protocol": 1, "id": run3, "name": bk_name, "schema": 76, "ok": True, "at": dbm1598.now()})
+        upd1598_put("status.json", {"protocol": 1, "id": run3, "state": "applying", "at": dbm1598.now(),
+                                    "stage": "Stopping Sanguity (fictional)"})
+        pg.wait_for_selector(".gu-steps li[data-step='3'][data-at='now']", timeout=6000)
+        got4a = pg.evaluate("""() => ({
+          s3: document.querySelector('.gu-steps li[data-step="3"]')?.textContent || '',
+          cancel: !!document.getElementById('guCancel'),
+          late: document.getElementById('guTooLate')?.textContent || '',
+        })""")
+        check("…once restarting, Cancel goes and the page says it can't be cancelled now",
+              "Restarting on Sanguity 9.0.1. This page comes back by itself." in got4a["s3"]
+              and not got4a["cancel"]
+              and got4a["late"] == "It can't be cancelled now: Sanguity is restarting on 9.0.1.", got4a)
+
+        # (down: poll and healthz aborted)
+        pg.route("**/api/settings/install/updates/run", lambda r: r.abort())
+        pg.route("**/api/healthz", lambda r: r.abort())
+        pg.wait_for_function("(document.getElementById('guWaiting')?.textContent || '').includes('Waiting for Sanguity')",
+                             timeout=6000)
+        wait1 = pg.evaluate("document.getElementById('guWaiting')?.textContent || ''")
+        serious, _ = axe_check(pg, "Update waiting (#1598)")
+        fit_w, fit_wi = fits_here()
+        check("…while Sanguity is down, the page waits and says so, axe passes and it fits",
+              wait1 == "Waiting for Sanguity to start again…" and not serious and fit_w,
+              {"wait": wait1, "serious": serious, "fit": fit_wi})
+        pg.evaluate("() => { GU_LONG = 1000; }")
+        pg.wait_for_function("(document.getElementById('guWaiting')?.textContent || '').includes('taking longer')",
+                             timeout=8000)
+        wait2 = pg.evaluate("""() => ({
+          text: document.getElementById('guWaiting')?.textContent || '',
+          codes: document.querySelectorAll('#guWaiting code').length,
+          url: location.pathname,
+        })""")
+        check("…after a long wait it says where to look, staying on settings.html",
+              wait2["text"] == "This is taking longer than expected. docker compose logs updater says where it is."
+              and wait2["codes"] == 1 and wait2["url"].endswith("settings.html"), wait2)
+
+        # (back on 9.0.1)
+        os.environ["SANGUITY_IMAGE_VERSION"] = "9.0.1"
+        upd1598_put("status.json", {"protocol": 1, "id": run3, "state": "done", "at": dbm1598.now()})
+        with pg.expect_event("load", timeout=15000):
+            pg.unroute("**/api/settings/install/updates/run")
+            pg.unroute("**/api/healthz")
+        pg.wait_for_selector("#updatedNotice", timeout=15000)
+        upd_txt = pg.evaluate("document.getElementById('updatedNotice')?.textContent || ''")
+        # wait briefly for the reloaded page's poll or the background thread to record done and thaw
+        st3, frozen3 = None, {"to": "?"}
+        for _ in range(40):
+            db = dbm1598.connect()
+            try:
+                st3 = db.execute("SELECT state FROM update_runs WHERE run=?", (run3,)).fetchone()[0]
+                frozen3 = upd1598.frozen()
+            finally:
+                db.close()
+            if st3 == "done" and frozen3 is None:
+                break
+            pg.wait_for_timeout(200)
+        check("…comes back by itself on the new version, 'Updated to' saying so, run done and freeze lifted",
+              "Updated to Sanguity 9.0.1." in upd_txt and st3 == "done" and frozen3 is None,
+              {"updated": upd_txt, "state": st3, "frozen": frozen3})
         clean_files()
     finally:
         ctx.close()
