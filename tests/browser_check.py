@@ -12594,7 +12594,7 @@ def explain_check(check, browser, base, cookies):
     Labs: the list has a ? button for each lab with an entry in explanations.json, the page's link for a lab with a page
     alone, nothing for the rest. Every demo lab has an entry (slice 4), so AST's is hidden in the page (EXPLAIN_HIDE) to
     stand for a lab with a page alone. The button opens one shared popover, named for the lab, with what the test measures,
-    why it's done, the general line, the credit and review line, and Read more (the page's own address, a new tab, no
+    why it's done, the general line, the credit and review line, and Read more, and the unit its series is shown in, in words (both where converted) (the page's own address, a new tab, no
     referrer); its text comes from the file and never from the person's results. Activating it leaves the row's box as
     it was; Tab reaches Read more, Escape closes it with focus back on its ?, a second ? refills it in place, the chart
     header's worded ? opens the same text, and a renamed lab's button and heading say the rename while the text stays
@@ -12611,9 +12611,13 @@ def explain_check(check, browser, base, cookies):
     POP = """() => { const p = document.getElementById('explainPop'), a = p && p.querySelector('a.ex-more');
       return p && {open: p.matches(':popover-open'), role: p.getAttribute('role'), label: p.getAttribute('aria-label'),
         text: [...p.children].map(c => c.textContent).join('\\n'), title: p.querySelector('.ex-title')?.textContent ?? null,
+        unit: p.querySelector('.ex-unit')?.textContent ?? null, after: p.querySelector('.ex-unit')?.previousElementSibling?.textContent ?? null,
+        rest: [...p.children].filter(c => !c.matches('.ex-unit')).map(c => c.textContent).join('\\n'),
         href: a && a.getAttribute('href'), target: a && a.getAttribute('target'), rel: a && a.getAttribute('rel'), name: a && a.getAttribute('aria-label')}; }"""
     ROW_Q = "n => [...document.querySelectorAll('#seriesRows input[data-lab]')].find(i => i.dataset.lab === n)?.closest('label').querySelector('.test-page')"
     try:
+        from server import explanations as ex1520
+        says1520 = lambda u: f"{u}, " + {ex1520.unit_key(x): e["says"] for e in ex1520.load()["units"] for x in e["units"]}[ex1520.unit_key(u)]   # noqa: E731
         page.goto(base + "/?profile=1#labs")
         page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
         # (#1520 slice 4) the shipped file has an entry for every demo lab; from here AST's is hidden in the page, so a lab
@@ -12655,8 +12659,11 @@ def explain_check(check, browser, base, cookies):
         check("…placed beside its ?, under or over it, inside the screen", at[:2] == [True, True], at)
         check("…the Labs row's box stays as it was", js("document.getElementById('s_Hemoglobin').checked") == was, was)
         mine = js("(() => { const s = SERIES.find(x => x.name === 'Hemoglobin'), L = latest(s); return [String(L[5] || fmtNum(L[1])), fmtD(L[0]), s.unit]; })()")
-        leaks = [w for w in mine + ["High", "Low", "Flagged", "range"] if w and w in got["text"]]
-        check("…it never shows the person's data", got and not leaks, [leaks, mine])
+        leaks = [w for w in mine + ["High", "Low", "Flagged", "range"] if w and w in got["rest"]]   # weakened: unit now lives in .ex-unit (owner OK 2026-12-19)
+        check("…it never shows the person's data, its unit only in its unit line", got and not leaks, [leaks, mine])
+        hu = js("SERIES.find(x => x.name === 'Hemoglobin').unit")
+        check("…its unit line, after why it's done, says the unit in words from the units table (“Unit: g/dL, grams per decilitre.”)",
+              got["unit"] == f"Unit: {says1520(hu)}." and got["after"] == hgb["why"] and hu == "g/dL", [got["unit"], got["after"], hu])
         hgb_text = got["text"]
 
         page.keyboard.press("Tab")
@@ -12730,6 +12737,7 @@ def explain_check(check, browser, base, cookies):
               and hgb["measures"] in got4["text"] and hgb["why"] in got4["text"], [nm, got4])
         # ---- the heatmap's grid and table, the Overview's tiles and the drawer's results (Task 2 of #1520)
         texts = {"Labs row": hgb_text, "chart header": got3["text"]}
+        rests = {"Labs row": got["rest"], "chart header": got3["rest"]}
         js("explainPop().hidePopover()")
         # a redraw while it's open (#1520 review): Labs' list drawn again while Hemoglobin's ? holds it open, focus on
         # that ?; the popover follows the ? drawn in its place (open, that one expanded and focused) or closes, focus
@@ -12780,6 +12788,7 @@ def explain_check(check, browser, base, cookies):
             grid = [hit, got5 and got5["open"], got5 and got5["label"], js("window.__open"), js("state.tab")]
             if got5:
                 texts["heatmap grid"] = got5["text"]
+                rests["heatmap grid"] = got5["rest"]
             js("explainPop().hidePopover()")
             js("window.__open = []; document.querySelector('#hm g.hm-tq circle[data-tp]').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
             tp1 = js("(() => { const c = document.querySelector('#hm g.hm-tq circle[data-tp]'); return [c.dataset.tp, c.closest('g').querySelector('title').textContent]; })()")
@@ -12815,6 +12824,7 @@ def explain_check(check, browser, base, cookies):
             page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
             got6 = js(POP)
             texts["heatmap table"] = got6["text"]
+            rests["heatmap table"] = got6["rest"]
             js("explainPop().hidePopover()")
         finally:
             js("state.tables.delete('#hm'); renderHeatmap()")
@@ -12829,6 +12839,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
         got7 = js(POP)
         texts["Overview tile"] = got7["text"]
+        rests["Overview tile"] = got7["rest"]
         check("…the Overview: an explained key lab's ? is a button beside the tile, not in it; activating it stays on the Overview",
               ov == [True, True, True] and got7["label"] == "What is Hemoglobin?" and js("state.tab") == "overview" and not js("!!document.querySelector('#drawer[open]')"),
               [ov, got7["label"], js("state.tab")])
@@ -12841,6 +12852,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
         got8 = js(POP)
         texts["drawer row"] = got8["text"]
+        rests["drawer row"] = got8["rest"]
         dr = [js("document.getElementById('drawer').open"), js("document.getElementById('dtitle').textContent") == title_was,
               js("!!document.querySelector('#charts .chart') && state.tab === 'labs'"), js("document.getElementById('explainPop').parentElement.id")]
         check("…the drawer's results: an explained row's ? opens the popover; the row's chart isn't opened and the drawer stays",
@@ -12850,9 +12862,9 @@ def explain_check(check, browser, base, cookies):
 
         mine = js("(() => { const s = SERIES.find(x => x.name === 'Hemoglobin'); return s.pts.flatMap(p => [String(p[5] || fmtNum(p[1])), fmtD(p[0])]).concat([s.unit]); })()")
         alltext = set(texts.values())
-        leaks = sorted({w for w in mine + ["High", "Low", "Flagged", "Normal", "range"] for t in alltext if w and w in t})
-        check("…the popover's text is the same from all six places and holds none of each row's value, date, unit or flag word",
-              len(texts) == 6 and len(alltext) == 1 and not leaks, [sorted(texts), len(alltext), leaks])
+        leaks = sorted({w for w in mine + ["High", "Low", "Flagged", "Normal", "range"] for t in set(rests.values()) if w and w in t})   # weakened: unit now lives in .ex-unit (owner OK 2026-12-19)
+        check("…the popover's text is the same from all six places and holds none of each row's value, date or flag word, its unit only in its unit line",
+              len(texts) == 6 and len(alltext) == 1 and len(rests) == 6 and not leaks, [sorted(texts), len(alltext), leaks])
 
         # ---- Task 3 of #1520: the modal drawer, a phone's sheet, larger text, and axe over what's open
         HGB_DRAW = "(() => { const p = SERIES.find(s => s.name === 'Hemoglobin').pts.at(-1); return openEvent(EV.find(e => e.k === 'lab' && e.res?.some(([, q]) => q === p))); })()"
@@ -12983,6 +12995,32 @@ def explain_check(check, browser, base, cookies):
         check("…an explained lab with no page of its own (Blasts, from the National Cancer Institute) gives its credit and no Read more",
               bl and ["ex-credit", "Adapted from the National Cancer Institute. Not reviewed by a clinician yet.", False] in bl
               and not any(m for _, _, m in bl) and js("testPage('Blasts Relative')") is None, bl)
+        # (#1520 slice 7) a vital's line; none where the table can't say the unit, or the lab shows two; converted, both
+        page.click("label[for=s_Blood_pressure__systolic] button.test-page")
+        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+        bpu, bpl = js("SERIES.find(x => x.name === 'Blood pressure, systolic' && !x.watch).unit"), js(POP)["unit"]
+        js("explainPop().hidePopover()")
+        check("…a vital sign's says its unit too (“Unit: mmHg, millimetres of mercury.”)", bpl == f"Unit: {says1520(bpu)}." and bpu == "mmHg", [bpl, bpu])
+        none = js("""(() => { const has = () => explainBody('Hemoglobin').some(n => n.classList?.contains('ex-unit')), s = SERIES.find(x => x.name === 'Hemoglobin');
+          const k = explainUnitKey(s.unit), kept = EXPLAIN.units[k], out = [has()];
+          delete EXPLAIN.units[k]; try { out.push(has()); } finally { EXPLAIN.units[k] = kept; }
+          SERIES.push({...s, unit: 'g/L', uc: undefined}); try { out.push(has()); } finally { SERIES.pop(); }
+          return out; })()""")
+        check("…no unit line where the units table doesn't know the unit, or where the lab's series are shown in two units", none == [True, False, False], none)
+        js("CFG.units = {...(CFG.units || {}), lab: 'si'}; applyUnits(SERIES.filter(s => !s.watch)); renderLabs()")   # as store.js does at load; the page is loaded again after
+        try:
+            si = js("""['Hemoglobin', 'Creatinine'].map(n => { const s = SERIES.find(x => x.name === n && !x.watch);
+              return [s.unit, s.uc?.from ?? null, explainBody(n).find(x => x.classList?.contains('ex-unit'))?.textContent ?? null]; })""")
+            page.click("label[for=s_Hemoglobin] button.test-page")
+            page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
+            si_pop = js(POP)["unit"]
+            js("explainPop().hidePopover()")
+        finally:
+            page.goto(base + "/?profile=1#labs")
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=30000)
+        want = [f"Shown in {says1520(to)}; reported in {says1520(fr)}." if fr else None for to, fr, _ in si]
+        check("…with SI units chosen, a converted lab's line says both units (“Shown in g/L, grams per litre; reported in g/dL, grams per decilitre.”; Creatinine in µmol/L and mg/dL)",
+              [x[:2] for x in si] == [["g/L", "g/dL"], ["µmol/L", "mg/dL"]] and [x[2] for x in si] == want and si_pop == want[0], [si, si_pop])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
