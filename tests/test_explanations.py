@@ -946,7 +946,7 @@ class PagePanels(unittest.TestCase):
         for name in self.FIXTURE_PANELS:
             with self.subTest(panel=name):
                 self.assertIn(common.panel_name(name).lower(), ix)
-        for name in ("Other", "Vitals", "Results given in words", "Outside labs", "Lab panel", "PCR", "Electrolyte panel"):
+        for name in ("Other", "Vitals", "Results given in words", "Outside labs", "Lab panel", "PCR", "Electrolyte panel", "Renal function panel"):
             with self.subTest(unmapped=name):
                 self.assertNotIn(common.panel_name(name).lower(), ix)
 
