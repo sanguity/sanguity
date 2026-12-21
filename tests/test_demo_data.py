@@ -110,6 +110,29 @@ class Generator(unittest.TestCase):
         data = generate(os.path.join(TMP, "g4"), (date.today() + timedelta(days=1)).isoformat())
         export.check_parts(data)   # raises ValueError if any entry is refused
 
+    def test_payments_from_each_kind_of_file(self):   # (#1164, finance 6)
+        import collections
+        out = os.path.join(TMP, "g-pay")
+        data = generate(out, "2026-11-15")
+        pays = data["outOfPocket"]["payments"]
+        prefixes = collections.Counter(p["key"].split(":")[0] for p in pays)
+        self.assertEqual((prefixes["payments-firefly"], prefixes["payments-ofx"], prefixes["payments-qif"]), (2, 1, 1))
+        self.assertEqual(set(prefixes), {"payments-csv", "payments-firefly", "payments-ofx", "payments-qif"})
+        self.assertEqual([p["key"].split(":")[0] for p in pays[-4:]],
+                         ["payments-firefly", "payments-firefly", "payments-ofx", "payments-qif"])
+        self.assertEqual([(p["payee"], p["amount"], p["account"], p["group"]) for p in pays[-4:-2]],
+                         [("Corner Pharmacy", 15.0, "HSA card", "Pharmacy")] * 2)
+        self.assertEqual((pays[-2]["payee"], pays[-2]["amount"], pays[-2]["account"]),
+                         ("LAKESIDE PHARMACY", 23.8, "Card …0921"))
+        self.assertEqual((pays[-1]["payee"], pays[-1]["amount"], pays[-1]["group"]),
+                         ("Northfield Vision Center", 60.0, "Vision"))
+        raw = json.dumps(data)
+        self.assertNotIn("Harbor Market", raw)
+        self.assertNotIn("HARBOR MARKET", raw)
+        written = [n for _, _, fs in os.walk(out) for n in fs]
+        for name in ("firefly.csv", "card.ofx", "card.qif"):
+            self.assertNotIn(name, written)
+
 
 KEYS = {"person.birthDate", "person.sex", "person.heights", "person.bloodType", "person.contacts",
         "emergency.card", "keyDocs", "journal.groups"}
@@ -315,6 +338,21 @@ class DemoProfile(unittest.TestCase):
     def test_its_adder_has_nothing_new(self):   # (whats-new 2, #1670) the demo's own import isn't news to the admin who added it
         self.assertEqual(whats_new.marker(DB, UID, PID)["import"], records.imports(DB, PID)[-1])
         self.assertEqual(whats_new.new_imports(DB, UID, PID), [])
+
+    def test_payments_from_each_kind_of_file_are_labelled_and_matched(self):   # (#1164, finance 6)
+        import collections
+        served = json.loads(records.served(DB, PID))
+        oop = served["oop"]["payments"]
+        counts = collections.Counter(x.get("src") for x in oop)
+        self.assertEqual((counts["firefly"], counts["ofx"], counts["qif"]), (2, 1, 1))
+        det = served["details"]
+        ev = {e["id"]: e for e in served["events"]}
+        ff = [x for x in oop if x.get("src") == "firefly"]
+        for x in ff:
+            self.assertTrue(x.get("claim"), x)
+            self.assertEqual(x.get("hsa"), "HSA", x)
+            self.assertEqual(ev[x["claim"]]["k"], "claim")
+            self.assertEqual(det[str(x["claim"])]["owe"], 15.0)
 
     def test_z_failed_add_leaves_no_photo_files(self):   # (z: runs last, and puts the shared demo back)
         global PID
