@@ -1080,9 +1080,8 @@ section.sup .sup-now{margin:var(--sp-1) 0;font-weight:var(--fw-medium)}
 section.sup .sup-counts{list-style:none;margin:var(--sp-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 section.sup .sup-counts>li,section.sup .sup-qty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
 section.sup .sup-counts>li>span{min-width:0;overflow-wrap:anywhere}   /* a unit of 40 letters as typed, broken in the drawer at 320 px, not past it */
-/* (#1673, claim appeals 2) Costs' appeals: a claim's chip (after its status and a space), the Which claims menu, the
-   Appeals card, the Summary's line, the drawer's Show its words */
-.cost-show{min-width:0}
+/* (#1673, claim appeals 2) Costs' appeals: the Appeals card, the Summary's line, the drawer's Show its words
+   (.cost-show is in app.css so it beats .search regardless of sheet order) */
 .apl-lines{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-1)}
 .sum-apl{margin:var(--sp-2) 0 0}
 .apl-show>.btns{margin:0}

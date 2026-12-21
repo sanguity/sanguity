@@ -1354,7 +1354,7 @@ def demo_appeals_costs_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/index.html#overview")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.length > 1")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.length > 1")
     ap = lambda ref: pg.evaluate(f"DATA.appeals.find(a => a.ref === {json.dumps(ref)}) || null")   # noqa: E731
     last, denied = ap("EX-AP-2207"), ap("EX-AP-1001")
     day = lambda iso: pg.evaluate("d => fmtD(dayTs(d))", iso)   # noqa: E731
@@ -1420,7 +1420,7 @@ def demo_bill_dispute_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/index.html#overview")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.some(a => a.ref === 'EX-BD-3310')")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.some(a => a.ref === 'EX-BD-3310')")
     dsp = pg.evaluate("DATA.appeals.find(a => a.ref === 'EX-BD-3310') || null")
     bill = pg.evaluate("id => (DATA.oop?.bills || []).find(b => b.id === id) || null", dsp and dsp["bill"])
 
@@ -6110,7 +6110,7 @@ def appeals_costs_check(browser, base, cookies, check):
     def booted(p):   # the page loaded anew
         p.goto("about:blank")
         p.goto(base + "/?profile=1#timeline")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA", timeout=20000)
 
     def claims(p, show=None):   # Costs → Claims, every claim on file, this check's alone ("2673"), Which claims as given
         p.evaluate("""show => { applyPreset('all'); Object.assign(costState, {q: '2673', cat: '', limit: 25}); if (show != null) Object.assign(costState, COST_SHOW[show]);
@@ -6448,7 +6448,7 @@ def appeals_costs_check(browser, base, cookies, check):
         def on_alone():
             pg.goto("about:blank")
             pg.goto(base + f"/?profile={npid}#timeline")
-            pg.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+            pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA", timeout=20000)
         on_alone()
         lone = js("(DATA.events.find(e => e.title === 'Lab work 2673 (fictional)') || {}).id ?? null")
         la = js(post, [f"profiles/{npid}/appeals", {**base_body, "claim": lone, "status": "sent", "denied": D(-10), "filed": D(-5), "amount": "90"}])
@@ -6588,7 +6588,7 @@ def appeals_bills_check(browser, base, cookies, check):
     def booted(p):   # the page loaded anew
         p.goto("about:blank")
         p.goto(base + "/?profile=1#timeline")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA", timeout=20000)
 
     def paid(p):   # Costs → Payments and bills, every bill on file
         p.evaluate("() => { closeDrawer(); applyPreset('all'); costState.view = 'paid'; switchTab('costs'); renderCosts(); }")
@@ -6878,7 +6878,7 @@ def appeals_bills_check(browser, base, cookies, check):
         gone12 = js(f"fetch('api/profiles/{npid}/costs/bills/{nbid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
         pg.goto("about:blank")
         pg.goto(base + f"/?profile={npid}#timeline")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA", timeout=20000)
         js("() => { switchTab('costs'); renderCosts(); }")
         alone = js("""() => { const c = document.getElementById('aplBillCard');
             return {empty: !!document.querySelector('#view-costs .empty-next'), view: costState.drawn, card: !!c && document.getElementById('view-costs').contains(c),
@@ -8228,7 +8228,7 @@ def payments_qif_check(browser, base, cookies, check):
 
     def costs():   # Costs → What you paid, every day on file: [qif rows, the view's text, the Paid for care tile's line, the qif sum counted, as usd]
         pg.goto(base + f"/index.html?profile={pid}")
-        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         return pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
             const rows = oopRows(), tile = [...document.querySelectorAll('#view-costs .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Paid for care');
             const qif = paidRows().filter(r => r.type === 'pay' && r.src === 'qif' && r.counted && !r.premium).reduce((a, r) => a + r.counted, 0);
@@ -8450,7 +8450,7 @@ def payments_csv_check(browser, base, cookies, check):
         iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
         files = next(i for i in api(f"profiles/{pid}/imports")[1]["imports"] if i["id"] == iid).get("files")
         pg.goto(base + f"/index.html?profile={pid}")
-        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         after = pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
             const mine = oopRows().filter(r => r.src === 'file'), row = mine.find(r => /PHARMACY/.test(r.who));
             if (row) { paidState.open = oopKey(row); renderCosts(); }
@@ -19207,7 +19207,7 @@ def doc_views_1402_check(check, browser, base, cookies):
         fu = js(f"api('profiles/{pid}/followups', {{method: 'POST', body: JSON.stringify({{text: 'Ask about the letters (fictional)', due: '2026-12-20'}})}}).then(r => r.status)")
         page.goto("about:blank")
         page.goto(base + f"/?profile={pid}#overview")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && document.querySelectorAll('#ovDocView0 .ov-row').length > 0", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && document.querySelectorAll('#ovDocView0 .ov-row').length > 0", timeout=20000)
         CARD = """(c => c ? [c.querySelector('h2').textContent, c.querySelector('.ov-h + .hint')?.textContent, [...c.querySelectorAll('.ov-row')].map(r => [r.querySelector('.n').textContent.trim(),
             r.querySelector('.s')?.textContent]), [...c.querySelectorAll('.ov-feat-foot a')].map(a => a.textContent.trim())] : null)(document.getElementById('%s'))"""
         card = js(CARD % "ovDocView0")
@@ -50113,7 +50113,7 @@ def main():
                             "upload", fmt="csv")
             db.close()
             page.goto(base + f"/?profile={dpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {dpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {dpid}", timeout=20000)
             settle(400)
             got1955 = js("""async () => { const head = () => document.getElementById('tabHead').textContent, ov = head();
               await openEvent(EV.find(e => e.k === 'lab')); const drawer = document.querySelector('#drawer .res-find')?.textContent || ''; closeDrawer();
