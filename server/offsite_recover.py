@@ -94,8 +94,9 @@ def proxy_from_env(proxy_arg=None):
     no_proxy = os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or ""
     if proxy_arg:
         return proxy_from(proxy_arg, no_proxy)
-    name = "HTTPS_PROXY" if os.environ.get("HTTPS_PROXY") else "https_proxy"
-    return proxy_from(os.environ.get(name), no_proxy, Refused.PROXY_ENV.format(name=name))
+    upper = os.environ.get("HTTPS_PROXY")
+    return proxy_from(upper or os.environ.get("https_proxy"), no_proxy,
+                      Refused.PROXY_ENV.format(name="HTTPS_PROXY" if upper else "https_proxy"))
 
 
 def target(values, access_key_id, secret):
