@@ -463,7 +463,9 @@ class Phrase(Base):
         self.assertEqual(self.run_row(rid)["state"], "done", self.run_row(rid)["message"])
         self.assertEqual(offsite.words_of(offsite.recovery_entropy(self.db)), got["words"])
         self.assertEqual(noted(self.db, "offsite.phrase"), [("ada", {"first": True}), ("ada", {"first": False})])
-        blob = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"]
+        # M7 (owner OK 2026-12-19): the new phrase's envelope takes the next number, never over ours in place
+        blob = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys-1.sge"]["data"]
+        self.assertNotIn("sanguity/sanguity-keys.sge", self.fake.objects[fakes3.BUCKET])
         self.assertEqual(offsite.open_envelope(blob, offsite.entropy_of(got["words"]))["writer"], offsite.install_uid(self.db))
 
 
