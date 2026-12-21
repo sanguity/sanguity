@@ -2369,6 +2369,18 @@ class FeedPage(unittest.TestCase):
         self.assertEqual(self.rotated(self.OUT, True), [{"internet": True}], "still marked: refused if the port went off since the page loaded")
         self.assertEqual([self.rotated(s, False) for s in (None, self.OUT)], [[None], [None]], "not marked: as before")
 
+    def test_the_questions_say_what_happens(self):
+        """Get a new address says so where it takes the feed off the port; the switch turned on names the internet only
+        for a sharing address that isn't a local one."""
+        old = "The old one stops working at once: you'll need to subscribe again with the new one."
+        asked = "await show(1); await node('calRotate').onclick(); return ASKED.message;"
+        self.assertEqual(self.page({1: (None, True)}, asked), old + " It also comes off the sharing port, as none is on now.")
+        for s, m in ((self.OUT, True), (self.OUT, False), (None, False)):
+            self.assertEqual(self.page({1: (s, m)}, asked), old, (s, m))
+        turned = "await show(1); node('calNetNow').checked = true; await node('calNetNow').onchange(); return [ASKED.title, ASKED.action];"
+        self.assertEqual(self.page({1: (self.LOCAL, False)}, turned), ["Put your feed on the sharing port?", "Get new address"])
+        self.assertEqual(self.page({1: (self.OUT, False)}, turned), ["Let calendar apps fetch your feed from the internet?", "Get internet address"])
+
     def test_a_refused_switch_leaves_another_profiles_alone(self):
         run = ("await show(1); const box = node('calNetNow'); box.checked = false; REFUSE = true; LATER = () => {}; "
                "%s await box.onchange(); await settle(); return [box.checked, SAID.at(-1)];")
