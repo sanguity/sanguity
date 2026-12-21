@@ -276,7 +276,8 @@ def _match_csv_maps(sniffed, csv_maps):
             by_hdr[key] = m
     matched = {}
     for rel, info in sniffed.items():
-        key = tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in info["headers"])
+        hdrs = info.get("lookup_headers") or info["headers"]
+        key = tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in hdrs)
         if key in by_hdr:
             matched[rel] = by_hdr[key]
     return matched
@@ -331,7 +332,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                     for rel, m in matched.items():
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()}
                     found("csv")
-                    return {"importer": "csv", "problems": [], "columns": sniffed}
+                    return {"importer": "csv", "problems": [], "columns": sniffed,
+                            **({"matched_maps": {rel: m["id"] for rel, m in matched.items()}} if matched else {})}
             else:
                 for m in importers():
                     why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None

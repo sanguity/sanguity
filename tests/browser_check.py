@@ -23506,10 +23506,15 @@ def csv_mapper_1383_check(check, browser, base, cookies):
         page.goto(base + f"/sources.html?profile={pid}#upload")
         page.wait_for_selector("#importer", state="visible")
         page.set_input_files("#pickFiles", files=[{"name": "drawn 2.csv", "mimeType": "text/csv", "buffer": body2}])
-        page.wait_for_function(f"{last_card}.querySelector('.imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        page.wait_for_function(f"{last_card}?.querySelector('.imp-state')?.textContent === 'Ready to import'", timeout=30000)
         used_info = js(f"[{last_card}.querySelector('.imp-cols-used')?.textContent, {last_card}.querySelector('.imp-cols-used button')?.textContent]")
         check("…2nd upload with the same headers is read automatically with Match again (#1383)",
               bool(used_info[0] and used_info[0].startswith("Read with the columns you matched on")) and used_info[1] == "Match again", used_info)
+        page.locator(".import-job").last.locator(".imp-cols-used button").click()
+        page.wait_for_function(f"{last_card}?.querySelector('.imp-state')?.textContent === 'Columns to match'", timeout=30000)
+        pre = js(f"[...{last_card}.querySelectorAll('.imp-cols-table select')].map(s => s.value)")
+        check("…Match again re-enters column matching with previous choices preselected (#1383)",
+              pre == ["date", "test", "value", "unit"], pre)
     except Exception as e:   # weakened: reported as a failed check
         check("column matching (#1383) ran", False, stopped(e))
     finally:
