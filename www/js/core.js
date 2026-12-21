@@ -230,7 +230,12 @@ function presetsFit() {
   if (PHONE.matches || !ps.checkVisibility()) return;
   const key = [$(".filters").clientWidth, getComputedStyle(ps).fontSize, state.preset, MILESTONES.map(m => m.label)].join();
   if (key === presetsFor) return;
-  const over = row => ps.scrollWidth > ps.clientWidth + 1 || row.some(e => e.getBoundingClientRect().top >= ps.getBoundingClientRect().bottom - 1);
+  const over = row => {
+    const bs = [...ps.children], b0 = bs[0]?.getBoundingClientRect().bottom - 1;
+    return ps.scrollWidth > ps.clientWidth + 1
+      || bs.some(b => b.getBoundingClientRect().top >= b0)   // (wrapped onto a second row, #1957)
+      || row.some(e => e.getBoundingClientRect().top >= ps.getBoundingClientRect().bottom - 1);
+  };
   const fits = (row, custom) => {
     const draw = () => { renderPeriod(false); periodShows(custom); };
     presetsCut = 0; draw();
