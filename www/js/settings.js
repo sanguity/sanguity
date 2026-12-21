@@ -605,7 +605,7 @@ function paymentChoicesEditor(value, changed, ro, st) {
       if (!entry.opened) return orig;
       const copy = {...orig};
       for (const l of entry.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
-      for (const f of entry.flagInputs) copy[f.key] = f.input.checked;
+      for (const f of entry.flagInputs) if (f.key in orig || f.touched) copy[f.key] = f.input.checked;
       if (entry.words) {
         const w = entry.wordInput.value.trim().slice(0, 40).toLowerCase();
         const out = [...entry.words];
@@ -626,9 +626,11 @@ function paymentChoicesEditor(value, changed, ro, st) {
         parts.push(el("fieldset", {class: "imp-choose-list"}, el("legend", {text: l.label}), ...made.map(([, lbl]) => lbl)));
       }
       for (const [fk, flabel] of Object.entries(info.flags || {})) {
-        const inp = el("input", {type: "checkbox", checked: typeof orig[fk] === "boolean" ? orig[fk] : true, onchange: () => { changed(); }});
-        entry.flagInputs.push({key: fk, input: inp});
-        parts.push(el("label", {class: "imp-choose-box"}, inp, el("span", {text: flabel})));
+        const f = {key: fk, input: null, touched: false};
+        f.input = el("input", {type: "checkbox", checked: typeof orig[fk] === "boolean" ? orig[fk] : true,
+          onchange: () => { f.touched = true; syncLine(); changed(); }});
+        entry.flagInputs.push(f);
+        parts.push(el("label", {class: "imp-choose-box"}, f.input, el("span", {text: flabel})));
       }
       if (info.words) {
         const words = [...(Array.isArray(orig.words) ? orig.words : [])];
@@ -717,7 +719,7 @@ function paymentChoicesEditor(value, changed, ro, st) {
       if (!e.opened) { out[k] = val[k]; continue; }
       const copy = {...e.orig};
       for (const l of e.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
-      for (const f of e.flagInputs) copy[f.key] = f.input.checked;
+      for (const f of e.flagInputs) if (f.key in e.orig || f.touched) copy[f.key] = f.input.checked;
       if (e.words) {
         const w = e.wordInput.value.trim().slice(0, 40).toLowerCase();
         const ws = [...e.words];
@@ -726,7 +728,7 @@ function paymentChoicesEditor(value, changed, ro, st) {
       }
       const hasList = Object.keys(e.info.lists || {}).some(lk => Array.isArray(copy[lk]) && copy[lk].length > 0);
       const hasWords = Array.isArray(copy.words) && copy.words.length > 0;
-      if (!hasList && !hasWords) continue;
+      if (!hasList && !hasWords && copy.codes !== true) continue;
       out[k] = copy;
     }
     return same(out, value) ? value : out;
