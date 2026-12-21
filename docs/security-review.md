@@ -583,7 +583,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 6.2.8 | Constant-time comparisons | Met | `hmac.compare_digest` for the setup code, TOTP and the receiver's signatures and secrets (every profile's compared, so the time doesn't say which matched). Tokens are looked up by their hash. |
 | 6.3.1 | Approved random generator | Met | `secrets` everywhere. |
 | 6.3.2 | Random GUIDs | N/A | None. A calendar event's UID is a keyed hash that says nothing (`calendar._uid`). |
-| 6.4.1 | Key management | Met | Key file outside the data and the backups, mode 600, rotation documented (`crypto.py`, README). Settings → Backups shows where it is, as a reminder to keep a copy elsewhere. Older data keys an off-site copy still needs are kept sealed in meta `offsite.keys` (#156; `server/offsite.py:460`, `:653-674`), and in the key envelope at the storage under the recovery phrase (`server/offsite_jobs.py:712-839`). On a new machine, `docker/setup.py recover-offsite` writes the key file back from the envelope (`server/offsite_recover.py`). |
+| 6.4.1 | Key management | Met | Key file outside the data and the backups, mode 600, rotation documented (`crypto.py`, README). Settings → Backups shows where it is, as a reminder to keep a copy elsewhere. Older data keys an off-site copy still needs are kept sealed in meta `offsite.keys` (#156; `server/offsite.py:502`, `:652-692`), and in the key envelope at the storage under the recovery phrase (`server/offsite_jobs.py:712-839`). On a new machine, `docker/setup.py recover-offsite` writes the key file back from the envelope (`server/offsite_recover.py`). |
 | 6.4.2 | Key kept in an isolated module | Accepted | The key is a file held in the app's memory. The README shows how to keep it in a Docker/Podman secret or a systemd credential instead. |
 
 ## V7 Errors and logging
@@ -634,7 +634,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
 | 8.3.7 | Sensitive data encrypted | Met | As V6. |
-| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:677`, `server/offsite_jobs.py:913-973`). |
+| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:719`, `server/offsite_jobs.py:922-982`). |
 
 ## V9 Communications
 
@@ -1140,7 +1140,7 @@ plain on purpose (`AtRest`).
   (`calendar._uid`, `server/calendar.py:470`). A profile with no row with Remind me on is never counted for a feed.
 - **Notifications (refill 7):** for each person who turned Running low on for the profile (any member, for themself),
   once per medication with Remind me on and end day, from 09:00 on the first of its days before the end
-  (`notify.due_refills`, `server/notify.py:538`; `supply.remind_due`, `server/supply.py:487`); the medication named only
+  (`notify.due_refills`, `server/notify.py:562`; `supply.remind_due`, `server/supply.py:487`); the medication named only
   for a person who ticked Say which medication; counted at most hourly a profile unless its records, day or people
   changed; a profile whose count fails stops nothing and is logged by the error's type alone.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
@@ -1293,7 +1293,7 @@ plain on purpose (`AtRest`).
 ### Notifications (#1130)
 - **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
   and signs only); each person's choice per profile they can see and per kind (`results`, `doses`, `refills`) and Say
-  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:435`; 409 at
+  which medication (`refills_named`, only beside `refills`, off with it: `notify.choose`, `server/notify.py:438`; 409 at
   `server/routes_notify.py:126`; `PUT /api/me/notify` {profile, kind, on}: `need(..., "viewer")`), Make a new topic, and
   a test (`server/notify.py`, `routes_notify.py`).
 - **Who:** each person for themself; the server, the token (after the fresh check) and Test, admins. A notification
@@ -1306,9 +1306,9 @@ plain on purpose (`AtRest`).
 - **What's sent:** `notify.message` makes the only words a notification may have, from its kind and the profile's
   name ("Sanguity: a dose is due for Ben"): no result, medication, amount or time. One detail, by a person's own choice
   per profile: Say which medication makes *their* running-low notification name the medication ("Sanguity: ‹medication›
-  is running low for Ben", `notify.message`, `server/notify.py:304`: cleaned, at most 60 characters), looked up as it's
-  sent (`_refill_med`, `server/notify.py:573`), never stored; the key holds a keyed hash of the medication's key and the
-  end day (`_refill_tag`, `server/notify.py:531`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
+  is running low for Ben", `notify.message`, `server/notify.py:307`: cleaned, at most 60 characters), looked up as it's
+  sent (`_refill_med`, `server/notify.py:597`), never stored; the key holds a keyed hash of the medication's key and the
+  end day (`_refill_tag`, `server/notify.py:555`). With ntfy's iPhone relay (`upstream-base-url`), the relay gets only
   "New message", the message's ID and a hash of the topic's address (ntfy's documentation); the words come from the
   install's own server. The profile's name does reach the notification server, which is the install's own.
 - **At rest:** each person's topic (24 random characters) encrypted, made new when the server's origin changes, at a
@@ -1883,9 +1883,9 @@ plain on purpose (`AtRest`).
   (`server/offsite_jobs.py:541-547`).
 - **Deleting.** Only copies the table knows and a fresh listing shows, never after a failed upload, never while
   another install's envelope is younger than 7 days, never a locked copy or the newest checked one
-  (`server/offsite_jobs.py:913-973`; `server/offsite.py:73`, `:451-455`). With "My storage does", never
+  (`server/offsite_jobs.py:922-982`; `server/offsite.py:73`, `:451-455`). With "My storage does", never
   (`server/offsite_jobs.py:927`).
-- **Keys.** Older keys a copy needs are kept sealed (`offsite.keys`, `server/offsite.py:653-674`) and in the
+- **Keys.** Older keys a copy needs are kept sealed (`offsite.keys`, `server/offsite.py:652-692`) and in the
   envelope; a key list that can't be read stops envelope writes and deletes, not sending
   (`server/offsite_jobs.py:736-742`, `:781-784`, `:933-936`).
 - **Hosts.** With virtual-host addressing the host is the bucket's name before the endpoint's
