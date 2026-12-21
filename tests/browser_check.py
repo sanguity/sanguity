@@ -44257,7 +44257,7 @@ def main():
             page.goto(base + f"/?profile={pidL}#timeline")
             page.wait_for_function("typeof DATA !== 'undefined' && DATA.events && DATA.events.some(e => e.k === 'lab' && e.t.startsWith('2026-03-04'))", timeout=15000)
             ev_fixed = js("DATA.events.find(e => e.k === 'lab' && e.t.startsWith('2026-03-04'))?.id")
-            js(f"openEvent(byId.get({ev_fixed}))")
+            js(f"openEvent(EV.find(e => e.id === {ev_fixed}))")
             page.wait_for_selector("#dbody .edited", timeout=10000)
             has_edited = js("[document.querySelector('#dbody .edited')?.textContent || '', !!document.querySelector('#dbody .res-edited'), !!document.querySelector('#dbody .res-day-btn')]")
             check("…the moved lab day shows Edited and Fix the date… in the drawer",
