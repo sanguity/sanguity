@@ -84,6 +84,7 @@ TRIES = 4            # sends of one notification in all
 BACKOFF = (60, 300, 1800)   # seconds after the first, second and third failure
 WINDOW = 15 * 60     # a dose whose time passed longer ago than this when first noticed isn't sent
 DOSE_LATE = 3600     # a dose's notification not sent by this long after it was made is dropped
+RESULTS_QUIET = 600  # (#1670, whats-new 4) seconds: a person's new-records notification for a profile isn't made again this soon
 KEEP = 7 * 86400     # rows of notify_sent kept after they're done
 REFILL_FROM = 9      # (refill 7) the local hour from which a supply running low is notified: no night pings
 REFILL_EVERY = 3600  # seconds: a profile's supplies counted at most this often, unless its records, its day or who wants them changed
@@ -457,14 +458,35 @@ def _make(db, key, uid, pid, kind):
                       (key, uid, pid, kind, dbm.now(), dbm.now())).rowcount > 0
 
 
-def new_results(db, pid, import_id):
-    """A connected source's pull saved import_id, with new records: a notification for each person who wants them
-    (inside the pull's transaction: a pull rolled back makes none), and the thread woken once it's saved."""
+def new_results(db, pid, import_id, besides=()):
+    """Import import_id brought new records into pid: a notification for each person who wants them, less those in
+    besides (who brought it, imported()) and anyone with one of pid's made in the last RESULTS_QUIET, still to send or
+    sent (an upload in three files, or a pull and a typed result, is one: #1670). Inside the import's transaction (one
+    rolled back makes none), and the thread woken once it's saved."""
     if not configured():
         return
-    made = [_make(db, f"results:{int(import_id)}:{uid}", uid, pid, "results") for uid in wanting(db, pid, "results")]
+    since = dbm.now() - RESULTS_QUIET
+    made = [_make(db, f"results:{int(import_id)}:{uid}", uid, pid, "results") for uid in wanting(db, pid, "results")
+            if uid not in besides and not _recent(db, uid, pid, since)]
     if any(made):
         dbm.after_commit(db, wake)
+
+
+def _recent(db, uid, pid, since):
+    """Whether this person has a new-records notification of pid made after since, queued or sent (a failed or dropped one
+    holds nothing back)."""
+    return db.execute("""SELECT 1 FROM notify_sent WHERE user_id=? AND profile_id=? AND kind='results'
+                         AND state IN ('queued', 'sent') AND created>?""", (uid, pid, since)).fetchone() is not None
+
+
+def imported(db, pid, import_id):
+    """(#1670, whats-new 4) An import was just saved into pid: call it in that import's transaction, once its job (if it
+    has one) has its import_id. Its new-records notification goes to everyone who wants it but whoever brought it, by
+    What's new's own rule (whats_new.brought): none for the setup build's rebuild or an import of nothing."""
+    from . import whats_new
+    by = whats_new.brought(db, pid, import_id)
+    if by is not None:
+        new_results(db, pid, import_id, besides=by)
 
 
 def _zone(db, r, pid, kind="doses"):
