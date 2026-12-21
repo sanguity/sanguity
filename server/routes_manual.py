@@ -48,9 +48,9 @@ the profile has another for (#822: the phone's scale's, an export's, or one type
 history (routes_person.apply, in the same transaction, logged as that setting's change), not the import: undo leaves
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
-import collections, json, os
+import collections, hashlib, json, os
 from datetime import timedelta
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -88,10 +88,16 @@ class Row(BaseModel):
     lab: str = Field("", max_length=120)
 
 
+class UnitPick(BaseModel):
+    choice: Literal["apart", "alias", "other", "together"]
+    target: Optional[str] = Field(None, max_length=labmap.NAME_MAX)
+    key: Optional[str] = Field(None, max_length=64)
+
+
 class Rows(BaseModel):
     rows: List[Row] = Field(default_factory=list, max_length=MAX_ROWS)
     items: List[Dict[str, Any]] = Field(default_factory=list, max_length=MAX_ITEMS)
-    units: Dict[str, Any] = Field(default_factory=dict)
+    units: Dict[str, UnitPick] = Field(default_factory=dict, max_length=MAX_ROWS)
     save: bool = False
     keep_duplicates: bool = False
 
@@ -340,6 +346,13 @@ def _unit_missing_msg(e, ns):
 _EMPTY_LAB_PLAN = {"auto": {}, "listed": [], "ids": [], "targets": []}
 
 
+def _unit_key(e):
+    """Deterministic identity for a unit question, independent of its positional u:<i> ref."""
+    raw = json.dumps([e["kind"], e["test"], common.unit_key(e["unit"]), common.unit_key(e["to_unit"])],
+                     ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
 def _unit_plan(db, pid, lab):
     if not lab.get("labs"):
         return {"asked": [], "ids": []}
@@ -352,6 +365,8 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     nothing."""
     need(db, s, pid, "editor")
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
+    if any(len(k) > 20 for k in body.units):
+        raise HTTPException(400, "Invalid unit choice reference.")
     got = read(body.rows)
     kept = labmap.as_reported(db, pid)   # (#1337) names typed as a choice remembered for them, never renamed by the list
     kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])]
@@ -360,9 +375,10 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
         results = [r for _, r, p, _ in got if r and not p]
         raw_lab = csv_labs.build(results, source=SOURCE, sub=SOURCE) if results else {}
         lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
-    row_series = _row_series(got, raw_lab, results)
+        row_series = _row_series(got, raw_lab, results)
     unit_plan = _unit_plan(db, pid, lab)
     unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
+    unit_keys = {e["ref"]: _unit_key(e) for e in unit_plan["asked"]}
     recs = read_items(db, pid, body.items)
     base = max([e["id"] for e in lab.get("events") or []], default=0)
     found_heights = _heights(db, pid, recs)   # #224, before building: one refused isn't built
@@ -380,7 +396,7 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     with common.as_reported(kept):
         shown = [_describe(*x, matched, dup_rows.get(x[0], False), copy_rows.get(x[0])) for x in got]
     items = [_item(r, found.get(r["n"])) for r in recs]
-    public_units = [{**unitreview.public(e), "rows": unit_rows[e["ref"]]} for e in unit_plan["asked"]]
+    public_units = [{**unitreview.public(e), "rows": unit_rows[e["ref"]], "key": unit_keys[e["ref"]]} for e in unit_plan["asked"]]
     bad = [f"Row {n} {'; '.join(p)}." for n, _, p, _ in got if p]
     bad += [f"Record {r['n']} ({(r.get('label') or 'record').lower()}) {'; '.join(r['problems'])}." for r in recs if r["problems"]]
     n_dups = sum(1 for d in dup_rows.values() if d) + sum(1 for d in found.values() if d == "all")
@@ -395,7 +411,12 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     active_rows = {e["ref"]: [n for n in unit_rows[e["ref"]] if body.keep_duplicates or not dup_rows.get(n)]
                    for e in unit_plan["asked"]}
     active_asked = [e for e in unit_plan["asked"] if active_rows[e["ref"]]]
-    sent_units = {str(k)[:20]: v for k, v in list((body.units or {}).items())[:MAX_ROWS] if isinstance(v, dict)}
+    # Reject stale positional u:<i> refs when the caller provides the question's identity key.
+    for ref, pick in body.units.items():
+        if pick.key is not None and unit_keys.get(ref) != pick.key:
+            return JSONResponse({"detail": "Some unit choices changed while you were editing. Nothing was saved: "
+                                           "check them again, then save.", **answer}, status_code=409)
+    sent_units = {k: v.model_dump(exclude_none=True, exclude={"key"}) for k, v in body.units.items()}
     try:
         checked_units = unitreview.check_sent(active_asked, sent_units)
     except unitreview.NotOffered as e:
@@ -406,6 +427,7 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
         return JSONResponse({"detail": msg, **answer}, status_code=400)
     active_plan = {"asked": active_asked, "ids": unit_plan["ids"]}
     picks = unitreview.choices(active_plan, checked_units)
+    # _duplicates matched by event/series keys, which labmap.apply never modifies; rename applies cleanly before trim.
     renamed = labmap.apply(data, picks["rename"]) if picks["rename"] else data
     new = renamed if body.keep_duplicates else preview.trim(renamed, dups)
     watch = _without_watch_dups(built["watch"], origin["watch"], found, body.keep_duplicates)
@@ -421,8 +443,6 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     saved_rows = sum(1 for n, r, p, _ in got if r and not p and (body.keep_duplicates or not dup_rows.get(n)))
     kinds = ["labs"] * saved_rows + [r["kind"] for r in recs if body.keep_duplicates or found.get(r["n"]) != "all"]
     counts["typed"] = dict(sorted(collections.Counter(kinds).items()))
-    if picks["n"]:
-        counts["unit_choices"] = picks["n"]
     files, iid = built["files"], None
     with dbm.transaction(db):
         # the duplicates found again, now that nothing else can save (#592): the same records sent twice at once (two
@@ -465,4 +485,5 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
             from . import notify   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it, not to whoever typed it
             notify.imported(db, pid, iid)
     return {"import_id": iid, "counts": counts, "range": summary["range"], "rows": shown, "items": items,
-            "skipped": skipped, "series": [x["name"] for x in new["labs"]]}
+            "skipped": skipped, "series": [x["name"] for x in new["labs"]],
+            **({"unit_choices": picks["n"]} if picks["n"] else {})}

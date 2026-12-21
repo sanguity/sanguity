@@ -978,7 +978,8 @@ class ManualUnits(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         j = r.json()
         iid1 = j["import_id"]
-        self.assertEqual(j["counts"].get("unit_choices"), 1)
+        self.assertEqual(j.get("unit_choices"), 1)
+        self.assertNotIn("unit_choices", j["counts"])
         self.assertIn("Vitamin D, 25-Hydroxy (nmol/L)", [s["name"] for s in whole(self.c, pid)["labs"]])
         db = dbm.connect()
         try:
@@ -1034,10 +1035,24 @@ class ManualUnits(unittest.TestCase):
         # other refused for an unoffered target
         bad_other = self._post(pid, vd, save=True, units={ref_vd: {"choice": "other", "target": "Hemoglobin"}})
         self.assertEqual(bad_other.status_code, 400, bad_other.text)
-        # other works for offered target (Vitamin B1 in nmol/L)
+        # other works for offered target (Vitamin B1 in nmol/L), persists in labmaps, and Undo forgets it when unused
         ok_other = self._post(pid, vd, save=True, units={ref_vd: {"choice": "other", "target": "Vitamin B1"}})
         self.assertEqual(ok_other.status_code, 200, ok_other.text)
+        iid_other = ok_other.json()["import_id"]
         self.assertIn("Vitamin B1", ok_other.json()["series"])
+        db = dbm.connect()
+        try:
+            lm = db.execute("SELECT target, import_id FROM labmaps WHERE profile_id=? AND import_id=?", (pid, iid_other)).fetchone()
+            self.assertIsNotNone(lm)
+            self.assertEqual(crypto.dec(lm["target"]), "Vitamin B1")
+        finally:
+            db.close()
+        self.assertEqual(self.c.post(f"/api/profiles/{pid}/imports/{iid_other}/undo", headers=H).status_code, 200)
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM labmaps WHERE profile_id=? AND import_id=?", (pid, iid_other)).fetchone()[0], 0)
+        finally:
+            db.close()
         # alias works when may_alias is true (enzyme units vs U/L)
         al = [{"date": "2026-03-12", "test": "Alpha marker", "value": "30", "unit": "enzyme units"}]
         u_al = self._post(pid, al, save=False).json()["units"][0]
@@ -1075,6 +1090,7 @@ class ManualUnits(unittest.TestCase):
         self.assertIn("Gamma marker", [t["name"] for t in u_beta[0]["targets"]])
         ok_beta = self._post(pid, beta_rows, save=True, units={u_beta[0]["ref"]: {"choice": "apart"}})
         self.assertEqual(ok_beta.status_code, 200, ok_beta.text)
+        self.assertIn("Beta marker (baz/x)", ok_beta.json()["series"])
 
     def test_skipped_duplicate_does_not_block_other_row(self):
         pid = self._profile("Unit dup skip")
@@ -1095,29 +1111,94 @@ class ManualUnits(unittest.TestCase):
         self.assertEqual(r.json()["skipped"], 1)
         self.assertEqual(r.json()["series"], ["Sodium, Blood"])
 
+    def test_kept_as_reported_alias_keeps_row_numbers(self):
+        """Regression: _row_series must run inside common.as_reported(kept) so remembered aliases keep their row numbers."""
+        from server import labmap
+        pid = self._profile("Unit kept alias")
+        self._seed_labs(pid, [self._lab("HGB", "g/dL", "csv:hgb|g/dL", 13.5)])
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                db.execute("""INSERT INTO labmaps(lookup, importer, source, target, created_by, created_name, created, checked, profile_id)
+                              VALUES(?, 'manual', ?, NULL, ?, 'unitowner', ?, ?, ?)""",
+                           (labmap.lookup("manual", "HGB", "g/dL", "", pid),
+                            crypto.enc(json.dumps({"name": "HGB", "unit": "g/dL", "loinc": ""})),
+                            self.owner, dbm.now(), dbm.now(), pid))
+        finally:
+            db.close()
+        rows = [{"date": "2026-03-10", "test": "HGB", "value": "135", "unit": "U/L"}]
+        r = self._post(pid, rows, save=False)
+        self.assertEqual(r.status_code, 200, r.text)
+        units = r.json()["units"]
+        self.assertEqual(len(units), 1)
+        self.assertEqual((units[0]["test"], units[0]["rows"]), ("HGB", [1]))
+        r_refuse = self._post(pid, rows, save=True)
+        self.assertEqual(r_refuse.status_code, 400, r_refuse.text)
+        self.assertIn("Row 1 needs a unit choice:", r_refuse.json()["detail"])
+
+    def test_malformed_units_and_stale_key_refused(self):
+        pid = self._profile("Unit malformed")
+        self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
+        rows = [{"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}]
+        u = self._post(pid, rows, save=False).json()["units"][0]
+        # non-dict pick value -> 422
+        self.assertEqual(self._post(pid, rows, save=True, units={u["ref"]: "apart"}).status_code, 422)
+        # non-string target -> 422
+        self.assertEqual(self._post(pid, rows, save=True, units={u["ref"]: {"choice": "other", "target": 123}}).status_code, 422)
+        # ref key too long -> 400
+        self.assertEqual(self._post(pid, rows, save=True, units={"u:" + "1" * 25: {"choice": "apart"}}).status_code, 400)
+        # lone surrogate in units key/target -> 400 (raw JSON body)
+        raw = '{"rows":[{"date":"2026-03-10","test":"Vitamin D, 25-Hydroxy","value":"75","unit":"nmol/L"}],"units":{"' + u["ref"] + '":{"choice":"other","target":"\\ud800"}},"save":true}'
+        self.assertEqual(self.c.post(f"/api/profiles/{pid}/manual", content=raw, headers={**H, "Content-Type": "application/json"}).status_code, 400)
+        # mismatched question identity key -> 409 with refreshed units
+        r_stale = self._post(pid, rows, save=True, units={u["ref"]: {"choice": "apart", "key": "0" * 16}})
+        self.assertEqual(r_stale.status_code, 409, r_stale.text)
+        self.assertEqual(r_stale.json()["units"][0]["key"], u["key"])
+        # matching key succeeds
+        r_ok = self._post(pid, rows, save=True, units={u["ref"]: {"choice": "apart", "key": u["key"]}})
+        self.assertEqual(r_ok.status_code, 200, r_ok.text)
+
     def test_viewer_403_and_concurrency_409(self):
         pid = self._profile("Unit race")
         self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])
         rows = [{"date": "2026-03-10", "test": "Vitamin D, 25-Hydroxy", "value": "75", "unit": "nmol/L"}]
         self.assertEqual(self._post(pid, rows, save=False, c=self.vc).status_code, 403)
         self.assertEqual(self._post(pid, rows, save=True, c=self.vc).status_code, 403)
-        ref = self._post(pid, rows, save=False).json()["units"][0]["ref"]
-        from server import routes_manual, unitchoices
+        u = self._post(pid, rows, save=False).json()["units"][0]
+        from server import records, routes_manual, unitchoices
         real_unit_plan = routes_manual._unit_plan
+        # 1) concurrent unit_choice write -> 409
         calls = [0]
 
-        def raced(db, p, lab):
+        def raced_choice(db, p, lab):
             calls[0] += 1
             if calls[0] == 2:
                 unitchoices.write(db, p, {"id": self.owner, "username": "unitowner"}, "Vitamin D, 25-Hydroxy", "62292-8", "nmol/L", "apart", "ng/mL")
             return real_unit_plan(db, p, lab)
 
-        routes_manual._unit_plan = raced
+        routes_manual._unit_plan = raced_choice
         try:
-            r = self._post(pid, rows, save=True, units={ref: {"choice": "apart"}})
+            r = self._post(pid, rows, save=True, units={u["ref"]: {"choice": "apart", "key": u["key"]}})
         finally:
             routes_manual._unit_plan = real_unit_plan
         self.assertEqual(r.status_code, 409, r.text)
+        # 2) concurrent records.store adding a new offered target -> 409
+        calls2 = [0]
+
+        def raced_store(db, p, lab):
+            calls2[0] += 1
+            if calls2[0] == 2:
+                records.store(db, p, {"events": [], "details": {}, "costs": [], "labs": [
+                    self._lab("Vitamin B1", "nmol/L", "a:b1", 120)
+                ]}, "upload", fmt="csv")
+            return real_unit_plan(db, p, lab)
+
+        routes_manual._unit_plan = raced_store
+        try:
+            r2 = self._post(pid, rows, save=True, units={u["ref"]: {"choice": "apart", "key": u["key"]}})
+        finally:
+            routes_manual._unit_plan = real_unit_plan
+        self.assertEqual(r2.status_code, 409, r2.text)
 
 
 if __name__ == "__main__":
