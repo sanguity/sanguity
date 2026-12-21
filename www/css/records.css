@@ -987,7 +987,9 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
   color:var(--ink);font:inherit;font-size:var(--fs-3);cursor:pointer;min-height:32px;overflow-wrap:anywhere}
 .doc-view:hover{background:var(--hover)}
 .doc-view[aria-pressed=true]{background:var(--hover);border-color:var(--ring);font-weight:var(--fw-semibold)}
-.doc-list>li>.doc-row{flex:1 1 auto;min-width:0}
+/* (#1973) flex-basis:0 and width:auto so .doc-row's width:100% doesn't force a wrapping row (one with .doc-suggest)
+   onto lines of its own between its checkbox and Mark filed */
+.doc-list>li>.doc-row{flex:1 1 0;min-width:0;width:auto}
 .doc-pick{flex:none;width:24px;height:24px;margin:var(--sp-2) 0 0 var(--sp-1)}   /* (24 px on every pointer: WCAG 2.5.8's target size) */
 .doc-file{flex:none;align-self:center;margin:0}
 .doc-file[aria-busy=true]{cursor:progress}
@@ -999,8 +1001,9 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 /* (documents 4, #1402) an Inbox row's suggestions from its text, on a line of their own under the row: what's suggested,
    then Use these and Not these (owners and editors), the buttons wrapping under the words on a narrow screen */
 .doc-list>li:has(>.doc-suggest){flex-wrap:wrap}
-.doc-suggest{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:0;padding:0 var(--sp-2) var(--sp-2);
-  color:var(--ink2);font-size:var(--fs-2)}
+.doc-suggest{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:0;
+  padding:0 var(--sp-2) var(--sp-2) calc(var(--sp-2) + var(--fs-3) + var(--sp-3));color:var(--ink2);font-size:var(--fs-2)}
+.doc-list>li:has(>.doc-pick)>.doc-suggest{padding-left:calc(var(--sp-1) + var(--sp-5) + var(--sp-1) + var(--sp-2) + var(--fs-3) + var(--sp-3))}
 .doc-suggest>span{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
 /* the bulk bar (documents 3, #1401; doc-bulk.js): over the list while documents are chosen, its count then its
    controls, wrapping on a narrow screen; From…'s small form and what the server refused under it */

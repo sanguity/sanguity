@@ -1330,6 +1330,22 @@ class CssTokens(unittest.TestCase):
             loose = [s for _, sel, _ in rules for s in top_split(sel) if not required_names(s) & words[page] - others]
             self.assertEqual(loose, [], f"{sheet}: a rule another page can match stays in app.css")
 
+    def test_doc_suggest_row_keeps_layout(self):   # #1973
+        """In a wrapping Inbox row (.doc-list>li:has(>.doc-suggest)), .doc-row must use flex-basis 0 and width:auto so
+        its base width:100% doesn't push the checkbox, row and Mark filed onto separate lines, and .doc-suggest must
+        indent to the title column both with and without .doc-pick."""
+        with open(os.path.join(ROOT, "www", "css", "records.css"), encoding="utf-8") as f:
+            rules = layered_rules(f.read())
+        by_sel = {sel: body for _, sel, body in rules}
+        row = by_sel[".doc-list>li>.doc-row"]
+        self.assertIn("flex:1 1 0", row)
+        self.assertIn("min-width:0", row)
+        self.assertIn("width:auto", row)
+        suggest = by_sel[".doc-suggest"]
+        self.assertIn("calc(var(--sp-2) + var(--fs-3) + var(--sp-3))", suggest)
+        picked = by_sel[".doc-list>li:has(>.doc-pick)>.doc-suggest"]
+        self.assertIn("padding-left:calc(var(--sp-1) + var(--sp-5) + var(--sp-1) + var(--sp-2) + var(--fs-3) + var(--sp-3))", picked)
+
     def test_no_page_sheet_rule_depends_on_its_order_against_app_css(self):   # #1321, cold-load 2
         """a rule of a page sheet comes after every rule of app.css now: none may meet one of app.css's pages layer on
         a property (or its shorthand) with a selector as specific whose right-most compound shares a class, an id or an
