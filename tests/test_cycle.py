@@ -10,7 +10,7 @@ a share link; in an export and the visit summary only when ticked. All data here
 
   python3 tests/test_cycle.py
 """
-import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, sqlite3, sys, tarfile, tempfile, threading, unittest, urllib.request, zipfile
+import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, unittest, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-cycle-test-")
@@ -2340,6 +2340,75 @@ class ReceiverAnotherSender(unittest.TestCase):   # (after App, whose start make
                      "deleted_records": [{"type": "ovulation_test", "uuid": "hc-ovu-1"}]}, store)
         self.assertNotIn("ovulation", [r["kind"] for r in cycle.records(store.db)])
         self.assertIn("mucus", [r["kind"] for r in cycle.records(store.db)])
+
+    # ---- a database from before (#1966): the iPhone's records in it are "hc", the Android app's
+    def upload(self, p, store):
+        body = json.dumps(p).encode()
+        rx.archive(body, store.slot)
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+
+    def from_before(self, store):
+        """The store as the receiver before #1966 left it, then the receiver's next start: (the store, its log)."""
+        store.db.execute("UPDATE cycle SET app='hc' WHERE app != 'hae'")
+        store.db.execute("DELETE FROM meta WHERE k='iphone_rows'")
+        store.save()
+        said, real = [], rx.log
+        rx.log = lambda *a: said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+        store = rx.Store(store.slot)
+        self.assertEqual(store.catch_up(), 1)
+        rx.log = real
+        return store, said
+
+    def test_an_iphones_records_from_before_become_its_own(self):
+        """So a record it sends again with its uuid (a flow corrected, a period made longer) replaces the one kept; the
+        Android app's of the same day aren't touched, and the log doesn't say there are any."""
+        period = lambda end, seq: {"source": rx.IOS, "timezone": TZ, "sequence": seq, "timestamp": "2026-03-20T12:00:00Z",
+                                   "menstruation_period": [{"uuid": "p1", "start_time": "2026-04-02T06:00:00Z", "end_time": end, "source": "App"}]}
+        store = rx.Store("17")
+        self.upload(flow_on("health_connect", "2026-03-04", 2, "App", uuid="android-1"), store)
+        android = store.db.execute("SELECT * FROM cycle").fetchall()
+        self.upload(flow_on(rx.IOS, "2026-03-05", 1, "App", seq=2, uuid="u1"), store)
+        self.upload(period("2026-04-04T06:00:00Z", 3), store)
+        store, said = self.from_before(store)
+        self.assertEqual(store.db.execute("SELECT * FROM cycle WHERE app='hc'").fetchall(), android)
+        self.assertEqual({r["app"] for r in cycle.records(store.db) if r["day"] != "2026-03-04"}, {"Apple Health"})
+        self.assertEqual(len(said), 1)
+        for word in ("cycle", "flow", "period", "17"):   # (#1543) the log is plain
+            self.assertNotIn(word, said[0])
+        self.upload(flow_on(rx.IOS, "2026-03-05", 3, "App", seq=4, uuid="u1"), store)
+        self.upload(period("2026-04-07T06:00:00Z", 5), store)
+        spans = cycle.view(cycle.records(store.db))["spans"]
+        self.assertEqual([(s["from"], s["to"], s["flow"]) for s in spans],
+                         [("2026-03-04", "2026-03-05", [["2026-03-04", "medium"], ["2026-03-05", "heavy"]]), ("2026-04-02", "2026-04-07", [])])
+
+    def test_one_sent_again_replaces_it_when_its_first_upload_is_gone(self):
+        store = rx.Store("18")
+        self.upload(flow_on(rx.IOS, "2026-03-05", 1, "App", uuid="u1"), store)
+        self.upload(flow_on("health_connect", "2026-03-07", 1, "App", uuid="android-1"), store)
+        os.remove(rx.raw_files("18")[0][1])
+        store, _ = self.from_before(store)
+        self.assertEqual(self.keys_of(store), {"hc"}, "as it was")
+        self.ingest(flow_on(rx.IOS, "2026-03-05", 3, "App", seq=2, uuid="u1"), store)
+        self.ingest(flow_on(OTHER, "2026-03-07", 3, "App", seq=3, uuid="android-1"), store)   # passing on the Android phone's
+        self.assertEqual(store.db.execute("SELECT app, id, v FROM cycle ORDER BY app").fetchall(),
+                         [("hc", "android-1", "light"), (rx.IOS, "u1", "heavy"), (OTHER, "android-1", "heavy")])
+
+    def test_what_was_deleted_doesnt_come_back(self):
+        """Cycle tracking turned off and its records deleted, an archived upload that still holds them left by a stop
+        half-way: the start adds none, on or off."""
+        for on in ([], ["19"]):
+            store = rx.Store("19")
+            self.upload({**flow_on(rx.IOS, "2026-03-05", 1, "App", uuid="u1"),
+                         "blood_glucose": [{"uuid": "g1", "time": "2026-03-05T12:00:00Z", "milligrams_per_deciliter": 100, "source": "App"}]}, store)
+            store.db.execute("DELETE FROM cycle")
+            store.db.execute("UPDATE glucose SET app='hc'")
+            sealed_keys({"profiles": [], "cycle": on})
+            store, _ = self.from_before(store)
+            self.assertEqual(store.db.execute("SELECT COUNT(*) FROM cycle").fetchone()[0], 0, on)
+            self.assertEqual(store.db.execute("SELECT app FROM glucose").fetchall(), [(rx.IOS,)], on)
+            shutil.rmtree(rx.slot_dir("19"))
+            sealed_keys({"profiles": [], "cycle": ["19"]})
 
 
 class Upgrade(unittest.TestCase):

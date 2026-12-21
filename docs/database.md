@@ -1348,10 +1348,13 @@ run at start, before anything is loaded, and hourly.
 **Blood glucose (#181)** is `glucose(app, src, id, t, wall, v, kind)`: one row a reading, in mg/dL, from Health
 Connect (`hc`, `id` its uuid) or Health Auto Export (`hae`, `id` its time), with its local time and, when the reading
 says so, `cgm` or `meter` ([`server/glucose.py`](../server/glucose.py) has the rules). Since #1966 `app` keeps which
-Life Dashboard Protocol sender it came from, as `samples.app` does (#1943): `hc` the Android app's (and every one sent
-that way before), `healthkit_ios` an iPhone's, another sender's own source (cleaned, never `hc` or `hae`). A continuous glucose monitor
-sends 288 readings a day (one every five minutes); the receiver keeps them all, rather than only each day's summary,
-because:
+Life Dashboard Protocol sender it came from, as `samples.app` does (#1943): `hc` the Android app's, `healthkit_ios` an
+iPhone's, another sender's own source (cleaned, never `hc` or `hae`). A database from before has an iPhone's as `hc`;
+at its next start the receiver makes those the iPhone's, once, by the uploads in `raw/` that sent them (matched by
+source and uuid; no row is added). One whose upload isn't there any more stays `hc` until the iPhone sends it again.
+
+A continuous glucose monitor sends 288 readings a day (one every five minutes); the receiver keeps them all, rather
+than only each day's summary, because:
 
 - the same reading arrives again and again (Health Auto Export's "Today" every hour, overlapping syncs), and only the
   readings themselves can be counted once; a day's summary can't be merged with part of the same day sent again;

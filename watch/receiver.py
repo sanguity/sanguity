@@ -816,6 +816,7 @@ class Store:
         n += self._ecg_backfill()   # and its ECGs, once (#182)
         n += self._workout_hr_backfill()   # and its Health Auto Export workouts' heart rate, once (#197)
         n += self._meds_backfill()   # and its medication doses, once (#235)
+        n += self._iphone_backfill()   # and its iPhone's glucose and cycle records made the iPhone's, once (#1966)
         saved = self.meta("saved")
         if self.loaded and not saved:
             return n   # a database from before snapshots: it was written as uploads came in, so it is current
@@ -1082,6 +1083,7 @@ class Store:
         if not self.loaded:
             self.meta("glucose", 1)   # a new database: every upload's glucose is folded in as it comes
             self.meta("glucose_hourly", 1)   # and its summaries have each CGM day's hours from the first (#303)
+            self.meta("iphone_rows", 1)   # and an iPhone's readings and cycle records are its own (#1966)
 
     def _glucose_hc(self, c, p, tz):
         n, skipped = glucose.from_health_connect(c, p, tz, ld_app(sender(p)))   # kept as its sender's (#1966)
@@ -1132,6 +1134,30 @@ class Store:
             return 0
         log("each CGM day's hours of readings: the summary is written again with them")
         return 1
+
+    def _iphone_backfill(self):
+        """(#1966) A database from before an iPhone's glucose and cycle records were kept as its own: those its uploads in
+        raw/ sent are made so, once, or its next ones would count as another phone's, and one sent again corrected would
+        stand beside the old. Rows only change hands: none is added (nothing deleted since comes back, whatever is
+        missing from raw/), and one no upload here sent stays as it was. Killed before the snapshot, it's done again.
+        Returns 1 when it read raw/, so the snapshot keeps that it did, else 0."""
+        if not self.loaded or self.meta("iphone_rows") is not None:
+            return 0
+        self.meta("iphone_rows", 1)
+        c = self.db.cursor()
+        old = c.execute("SELECT EXISTS(SELECT 1 FROM glucose WHERE app='hc') OR EXISTS(SELECT 1 FROM cycle WHERE app='hc')").fetchone()[0]
+        for _, path in raw_files(self.slot) if old else ():
+            try:
+                body = read_raw(path)
+                if IOS.encode() in body and isinstance(p := json.loads(body), dict) and sender(p) == IOS:
+                    glucose.from_before(c, p)
+                    cycle.from_before(c, p)
+            except Exception as e:   # (#1543) not its path: that names the slot; nor that there are cycle records
+                log("skip an archived upload it can't read", type(e).__name__)
+        self.db.commit()
+        if old:
+            log("checked the archived uploads once for what an iPhone sent, kept as the iPhone's now")
+        return old
 
     # ------------------------------------------------------------ ECGs and irregular rhythm notifications (#182, server/ecg.py)
     def _ecg_init(self):

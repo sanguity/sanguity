@@ -57,8 +57,8 @@ each on its day. On a day both apps sent flow, Health Connect's is the day's, as
 from both apps is shown once.
 
 Which app (#1966): the table's app is "hae" for Health Auto Export's, else which Life Dashboard Protocol sender's
-(watch/receiver.py ld_app): "hc" for the Android app's (and every one sent that way before #1966), IPHONE for an
-iPhone's, another sender's own source for another's. cycle.json says it as the receiver's vitals do (app_name):
+(watch/receiver.py ld_app): "hc" for the Android app's (and one from before #1966 whose sender isn't known), IPHONE for
+an iPhone's (those from before too: from_before), another sender's own source for another's. cycle.json says it as the receiver's vitals do (app_name):
 Health Connect, Apple Health (Health Auto Export's and an iPhone's), "Another app: <its source>"; a record from an
 iPhone or another sender also says "via": "ldp", so it's shown first on a day as when it was kept as Health Connect's.
 """
@@ -241,6 +241,24 @@ def _deletions(p):
     return d if isinstance(d, list) else []
 
 
+def _replaced(c, kind, r):
+    """(#1966) An iPhone's record is kept as its own: its copy from before, kept as "hc", goes, as server/glucose.py
+    _replaced does it (never for another sender's, nor one without a uuid)."""
+    if r.get("uuid"):
+        c.execute("DELETE FROM cycle WHERE app='hc' AND kind=? AND id=? AND src=?", (kind, str(r["uuid"]), str(r.get("source") or "")))
+
+
+def from_before(c, p):
+    """(#1966) An iPhone's upload's records that a version from before kept as "hc" are made the iPhone's; one it has as
+    its own too is the newer, and stays. No record is added."""
+    for key, kind in HC.items():
+        for r in p.get(key) or []:
+            if isinstance(r, dict) and r.get("uuid"):
+                c.execute(f"UPDATE OR IGNORE cycle SET app='{IPHONE}' WHERE app='hc' AND kind=? AND id=? AND src=?",
+                          (kind, str(r["uuid"]), str(r.get("source") or "")))
+                _replaced(c, kind, r)
+
+
 def from_health_connect(c, p, tz, app="hc"):
     """Fold a Life Dashboard upload's cycle records in (tz: the upload's zone, for each record's day; app: its sender's
     key, see the docstring). Returns how many were kept. A deletion takes the record out whichever sender sent it, as
@@ -263,6 +281,8 @@ def from_health_connect(c, p, tz, app="hc"):
                 if t is None or got is None:
                     continue
                 _put(c, app, kind, r.get("uuid") or f"{kind}@{r['time']}", src, day(t), None, *got)
+            if app == IPHONE:
+                _replaced(c, kind, r)
             n += 1
     for d in p.get("deleted_records") or []:
         if isinstance(d, dict) and d.get("type") in HC and d.get("uuid"):
