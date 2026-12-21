@@ -18,7 +18,7 @@ Changes carry the X-Sanguity header and this site's Origin, as the pages do. Whi
 (or the old one again), a refused, reset or timed-out connection, and nginx's 502 or 503, are waited out; a 401 while
 following (a rollback's restore signs everyone out) is answered by signing in again.
 """
-import argparse, http.cookiejar, json, os, sys, time, urllib.error, urllib.request
+import argparse, http.client, http.cookiejar, json, os, sys, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,7 +69,7 @@ def follow(site, run, expect="done"):
                 if not site.sign_in(again=True):
                     time.sleep(EVERY)
                 continue
-        except (ConnectionError, TimeoutError, urllib.error.URLError):   # the app restarting (or Docker): waited out
+        except (ConnectionError, TimeoutError, http.client.IncompleteRead, urllib.error.URLError):   # the app restarting (or Docker): waited out
             _wait_for(site.base)
             continue
         if st in (502, 503):
@@ -156,6 +156,11 @@ def main():
     what.add_argument("--stuck-words", action="store_true", help="verify the stuck run words on /api/me and Settings > Install")
     ap.add_argument("--expect", choices=("done", "rolled_back"), default="done", help="how the run must end")
     a = ap.parse_args()
+    if a.stuck_words:
+        if not a.to or not a.backup:
+            ap.error("--stuck-words requires --to and --backup")
+    elif not a.signed_in and not a.to:
+        ap.error("--to is required")
     site = Site(a.base)
     site.sign_in()
     if a.signed_in:
@@ -163,11 +168,7 @@ def main():
         print(f"/api/me: {st}")
         return 0 if st == 200 else 1
     if a.stuck_words:
-        if not a.to or not a.backup:
-            ap.error("--stuck-words requires --to and --backup")
         return check_stuck_words(site, a.to, a.backup)
-    if not a.to:
-        ap.error("--to is required")
     run = start_update(site, a.to, a.run_id_file)
     if run is None:
         return 1

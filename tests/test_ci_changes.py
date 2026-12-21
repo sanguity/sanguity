@@ -804,26 +804,32 @@ class UpdaterJob(unittest.TestCase):
         for need in ("sudo systemctl restart docker", "sanguity-updater-recover-", '"--recover"',
                      "health=healthy", "recoveries", "interrupted while applying; a runner finds out how far it got",
                      "Finding out how far the interrupted update got", 'test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"',
-                     "sudo test ! -e data/updater/WHAT-HAPPENED.txt"):
+                     "sudo test ! -e data/updater/WHAT-HAPPENED.txt",
+                     '! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3a.log"'):
             self.assertIn(need, p3a[0], need)
         build3 = [r for r in runs if "made_by_9_0_4" in r and "build 9.0.4" in r]
         self.assertEqual(len(build3), 1)
         self.assertIn("ci-old-only", build3[0])
         self.assertIn("ci-new-only", build3[0])
+        self.assertIn("start_period: 15s", build3[0])
         self.assertIn("git checkout -- docker/update.json compose.release.yaml server/db.py", build3[0])
+        self.assertLess(build3[0].index("build 9.0.4"), build3[0].index("git checkout -- docker/update.json compose.release.yaml server/db.py"))
         p3b = [str(st["run"]) for st in job["steps"] if st.get("name", "").startswith("Path 3b (#1971): stuck run")]
         self.assertEqual(len(p3b), 1)
         for need in ("--to 9.0.4 --start", 'test "$(stat -c \'%u %g %a\' data/updater/WHAT-HAPPENED.txt)" = "$(id -u) $(id -g) 600"',
                      "test -r data/updater/WHAT-HAPPENED.txt", "restore --rollback /backups/",
                      "for svc in app web receiver ci-new-only ci-old-only",
                      'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --stuck-words --to 9.0.4 --backup "$backup"',
-                     'test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"'):
+                     'test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"',
+                     '! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path3b.log"'):
             self.assertIn(need, p3b[0], need)
+        self.assertLess(p3b[0].index("docker compose stop ci-new-only"), p3b[0].index("Sanguity was stopped."))
         dump = [st for st in job["steps"] if st.get("if") == "failure()"]
-        for need in ("updater-path3a.log", "updater-path3b.log", "install-p3", "install-p3b"):
+        for need in ("updater-path3a-cli.log", "updater-path3a.log", "updater-path3b.log", "install-p3", "install-p3b",
+                     "WHAT-HAPPENED.txt", "runner.json"):
             self.assertIn(need, dump[0]["run"], need)
         last = job["steps"][-1]
-        for need in ("install-p3", "install-p3b"):
+        for need in ("install-p3", "install-p3b", "--remove-orphans"):
             self.assertIn(need, last["run"], need)
 
     def test_the_mailbox_after_each_path(self):
