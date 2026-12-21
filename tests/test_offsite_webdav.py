@@ -230,11 +230,10 @@ class Operations(WithFake):
             t.put("sanguity-backup-20261211-030000.tar.gz.sge", path, sha)
         self.assertIn("upload size limit", cm.exception.said.lower())
 
-        self.fake.drop_put_next = True
+        self.fake.drop_put_left = offsite_webdav.TRIES
         self.fake.requests.clear()
-        with mock.patch.object(offsite_webdav, "TRIES", 1):
-            with self.assertRaises(E) as cm:
-                t.put("sanguity-backup-20261211-030000.tar.gz.sge", path, sha)
+        with self.assertRaises(E) as cm:
+            t.put("sanguity-backup-20261211-030000.tar.gz.sge", path, sha)
         self.assertIn("upload size limit", cm.exception.said.lower())
 
     def test_put_creates_missing_parent_folder_with_mkcol(self):
@@ -479,10 +478,10 @@ class Integration(unittest.TestCase):
         settings.forget_saved()
         bk_path = backup.create(dest=FOLDER)
         self.addCleanup(lambda: os.path.exists(bk_path) and os.remove(bk_path))
-        with mock.patch.object(offsite, "note_lock") as note_lock:
-            rid = offsite_jobs.submit(self.db, "upload", actor="test")
-            offsite_jobs.run(rid)
-            note_lock.assert_not_called()
+        before_lock = offsite.lock_most(self.db)
+        rid = offsite_jobs.submit(self.db, "upload", actor="test")
+        offsite_jobs.run(rid)
+        self.assertEqual(offsite.lock_most(self.db), before_lock)
 
     def test_webdav_target_id_ignores_bucket(self):
         c1 = offsite_jobs.Config("webdav", "https://cloud.example.test/dav", "", "", "sanguity", "path",
