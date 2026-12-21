@@ -159,7 +159,7 @@ class Settings(unittest.TestCase):
     def test_payment_choices_remembered_for_owners_and_editors_only(self):   # #1164
         d = settings.SETTINGS["costs.paymentChoices"]
         self.assertEqual((d.scope, d.section, d.kind, d.default, d.private, d.screen, d.readers),
-                         ("profile", "costs", "paymentChoices", {}, True, False, "editor"))
+                         ("profile", "costs", "paymentChoices", {}, True, True, "editor"))   # owner OK 2026-12-19: on Profile -> Dashboard -> Costs (finance 6)
         v = {"actual": {"categories": ["Medical"], "deposits": True, "words": ["clinic"]}}
         csv = {**v, "csv": {"words": ["clinic"]}}   # (finance 7) a payments spreadsheet's too
         self.assertEqual(self.put("costs.paymentChoices", csv, who="lee")["costs"]["paymentChoices"], csv)
@@ -188,16 +188,11 @@ class Settings(unittest.TestCase):
         r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertNotIn("paymentChoices", r.json()["settings"]["costs"])
-        d = settings.SETTINGS["costs.paymentChoices"]
-        d.screen = True   # the Settings screen (slice 6) will show it: still not to a viewer
-        try:
-            def keys(who):
-                secs = self.c[who].get("/api/profiles/1/settings/sections").json()["sections"]
-                return {st["key"] for sec in secs for st in sec["settings"]}
-            self.assertNotIn("costs.paymentChoices", keys("kim"))
-            self.assertIn("costs.paymentChoices", keys("lee"))
-        finally:
-            d.screen = False
+        def keys(who):
+            secs = self.c[who].get("/api/profiles/1/settings/sections").json()["sections"]
+            return {st["key"] for sec in secs for st in sec["settings"]}
+        self.assertNotIn("costs.paymentChoices", keys("kim"))
+        self.assertIn("costs.paymentChoices", keys("lee"))
         db = dbm.connect()
         try:
             uid = db.execute("SELECT id FROM users WHERE username='kim'").fetchone()["id"]
@@ -206,6 +201,23 @@ class Settings(unittest.TestCase):
         finally:
             db.close()
         self.c["lee"].delete("/api/profiles/1/settings/costs.paymentChoices", headers=H)
+
+    def test_payment_choices_on_the_costs_card_for_owners_and_editors(self):   # #1164, finance 6
+        from server.importers import _payments
+        v = {"csv": {"words": ["clinic"]}}
+        self.put("costs.paymentChoices", v, who="lee")
+        def costs_sec(who):
+            secs = self.c[who].get("/api/profiles/1/settings/sections").json()["sections"]
+            return next(s for s in secs if s["id"] == "costs")["settings"]
+        lee = costs_sec("lee")
+        self.assertEqual([st["key"] for st in lee], ["costs.taxStart", "costs.paymentChoices"])
+        pc = lee[1]
+        self.assertEqual((pc["kind"], pc["choices"], pc["value"]), ("paymentChoices", _payments.KINDS, v))
+        self.assertEqual([st["key"] for st in costs_sec("kim")], ["costs.taxStart"])
+        r = self.c["lee"].post("/api/profiles/1/settings/reset", json={"section": "costs"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("costs.paymentChoices", r.json()["reset"])
+        self.assertEqual(r.json()["settings"]["costs"]["paymentChoices"], {})
 
     def test_a_value_that_is_not_a_finite_number_is_refused_not_a_500(self):   # #1579
         for word in ("NaN", "Infinity", "-Infinity"):

@@ -16,7 +16,7 @@ use. Values are JSON; a setting that can hold health information (lab names, rul
 
 Adding a setting (#36-#46): one define() call below, with its section (add one to SECTIONS if it's new), and an
 editor for its kind on the Settings screen (www/js/settings.js; "labs", "tiles", "names", "rules", "tabs",
-"theme" and "units" exist).
+"theme", "units" and "paymentChoices" exist).
 
 A server setting a variable stands for (#999): an install setting with env="NAME", a variable of config.VARS,
 private=False and the variable's default. Where NAME is used, config.setting("NAME") gives the value in force: the one
@@ -1239,7 +1239,7 @@ def _groups_check(v):
         raise SettingError(str(e)) from None
 
 
-section("costs", "Costs", "The month a tax year starts in, for Costs' tax-year report.")
+section("costs", "Costs", "The month a tax year starts in, for Costs' tax-year report, and what counts as care in the payments files you upload.")
 # (#1165) on Settings → Dashboard too, as Costs' own (taxreport.py, #1136)
 define("costs.taxStart", "costs", "Tax year starts in", 1, whole(1, 12, "The tax year's first month"), kind="month",
        private=False, help="The tax-year report on Costs sums the payments from this month. January is the calendar year.")
@@ -1256,9 +1256,10 @@ def payment_choices(v):
 
 
 define("costs.paymentChoices", "costs", "Payments files: what counts as care", {}, payment_choices,
-       kind="paymentChoices", screen=False, readers="editor",
-       help="What counts as care in each kind of payments file, remembered from the last import of it: only those "
-            "payments are kept.")
+       kind="paymentChoices", screen=True, readers="editor",
+       help="What counts as care in each kind of payments file, as you last chose it: only those payments are kept. "
+            "Change it here, or forget it and the next file of that kind asks again.")
+CHOICES["costs.paymentChoices"] = _payments.KINDS
 section("journal", "Journal", "Symptom groups: your own named sets of symptoms, logged in one go.")
 define("journal.groups", "journal", "Symptom groups", [], _groups_check, kind="groups", screen=False,
        help="Named sets of symptoms, such as “Migraine day”: headache, nausea, light sensitivity. Each is logged with "

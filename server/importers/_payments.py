@@ -49,6 +49,21 @@ KNOWN = ("Medical bills", "Pharmacy", "Health insurance premiums", "Dental", "Vi
 REFUSED = "Choose only from what this file's review offered."
 WORDS_LABEL = "Payees with these words"
 
+# (finance 6) each kind of payments file as Profile → Dashboard → Costs names what it remembers of it
+# (settings.CHOICES["costs.paymentChoices"]): its importer's LABEL, the lists and switches its review offers by the
+# names it offers them by, and its payee words' legend (None: it has none). tests/test_importer_payments.py keeps them
+# the importers' own. "actual" has no importer since 2026-12-18 (test_jobs' stand-in uses its key).
+KINDS = {
+    "csv": {"label": "Payments spreadsheet (CSV)", "lists": {"categories": "Categories"}, "flags": {}, "words": WORDS_LABEL},
+    "firefly": {"label": "Firefly III", "lists": {"categories": "Categories", "tags": "Tags", "budgets": "Budgets"},
+                "flags": {"deposits": "Count deposits in these as refunds"}, "words": None},
+    "ofx": {"label": "OFX or QFX", "lists": {"whole": "Accounts where every payment is care"},
+            "flags": {"codes": "Merchants whose code says health care"}, "words": WORDS_LABEL},
+    "qif": {"label": "QIF", "lists": {"categories": "Categories"}, "flags": {}, "words": WORDS_LABEL},
+    "actual": {"label": "Actual Budget", "lists": {"categories": "Categories", "groups": "Category groups"},
+               "flags": {"deposits": "Count deposits in these as refunds"}, "words": WORDS_LABEL},
+}
+
 _DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 _KEY = re.compile(r"^[a-z]{1,20}$")
 # 9 or more digits (any script) in a payee or memo, up to 3 of whitespace, dashes or minus signs between them: a card's,
