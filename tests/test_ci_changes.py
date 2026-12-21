@@ -798,10 +798,9 @@ class UpdaterJob(unittest.TestCase):
         runs = [str(st.get("run", "")) for st in job["steps"]]
         reg = [r for r in runs if "docker run -d --name registry " in r]
         self.assertEqual(len(reg), 1)
-        self.assertIn("--restart unless-stopped", reg[0])
         p3a = [str(st["run"]) for st in job["steps"] if st.get("name", "").startswith("Path 3a (#1971): restart Docker")]
         self.assertEqual(len(p3a), 1)
-        for need in ("sudo systemctl restart docker", "sanguity-updater-recover-", '"--recover"',
+        for need in ("docker update --restart unless-stopped registry", "sudo systemctl restart docker", "sanguity-updater-recover-", '"--recover"',
                      "health=healthy", "recoveries", "interrupted while applying; a runner finds out how far it got",
                      "Finding out how far the interrupted update got", 'test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"',
                      "sudo test ! -e data/updater/WHAT-HAPPENED.txt",
