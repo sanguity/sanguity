@@ -2355,9 +2355,12 @@ def offsite_check(browser, base, cookies, check, db_path):
         sheet = js("document.querySelector('.ofs-sheet')?.textContent || ''")
         page.emulate_media(media="screen")
         js("dispatchEvent(new Event('afterprint'))")
+        RECOVER156 = "docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite"
         check("…Print recovery sheet: in print only the sheet shows, with the words and where the copies are, never the sign-in; gone after",
               printed == ["ofs-sheet"] and all(w in sheet for w in words) and BUCKET156 in sheet and KEY156 not in sheet and SECRET156 not in sheet
               and js("!document.querySelector('.ofs-sheet') && !document.documentElement.classList.contains('ofs-printing')"), [printed, sheet[:200]])
+        check("…the sheet says the recovery command, the address, region and addressing (#156, off-site 5)",
+              RECOVER156 in sheet and "Region: " in sheet and "Addressing: " in sheet, sheet[:300])
         page.fill("#ofsF-w1", words[at[0] - 1].upper() + " ")
         page.click("#ofsConfirm")
         page.wait_for_selector("#ofsConfirmed", timeout=10000)
@@ -58000,6 +58003,9 @@ def main():
             cn1103 = fp.inner_text("#cn")
             check("first run: the setup code's note says where it is besides the app's log: setup-code.txt in the data folder (#1103)",
                   "docker compose logs app" in cn1103 and "setup-code.txt" in cn1103 and "data folder" in cn1103, cn1103)
+            rn156 = fp.inner_text("#rn")
+            check("first run: setup points anyone recovering from an off-site copy to the README (#156)",
+                  "Recovering from an off-site copy?" in rn156 and "Recovering on a new machine" in rn156, rn156)
             setup_axe = axe_check(fp, "setup.html, light")   # #202: axe-core's WCAG A and AA rules, under the real CSP
             fp.emulate_media(color_scheme="dark")
             setup_axe = [a + b for a, b in zip(setup_axe, axe_check(fp, "setup.html, dark"))]
