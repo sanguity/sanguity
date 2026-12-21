@@ -4,7 +4,8 @@
 #
 # Stages: "app" is what compose.yaml builds from the checkout (the default: the last stage below is the same).
 # "release" is the published image, ghcr.io/sanguity/sanguity (.github/workflows/release.yml): the same plus all
-# the code, the web pages and nginx, so an install needs no checkout (compose.release.yaml, deploy/).
+# the code, the web pages and nginx, and the pages' scripts and stylesheets without their comments (stage "pages"),
+# so an install needs no checkout (compose.release.yaml, deploy/).
 # ---- Tesseract, for text recognition of scanned documents (#1129, server/ocr.py). Alpine's package brings its training
 # tools and what they need (pango, cairo, glib, ICU: about 35 MB); the recogniser is only the program, libtesseract and
 # leptonica, taken from here into the app's image (stage "app", one layer, its other libraries Alpine's own)
@@ -41,6 +42,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 EXPOSE 8000
 CMD ["python", "-m", "server"]
 
+# ---- (#1321, cold load 3) the published pages' scripts and stylesheets with every comment blanked (tools/slim.py: each
+# line and column kept, so a console's line number is the source's at this version; no source maps). Only the
+# published image has them: a checkout (compose.yaml) serves www/ as it is. Run where the build runs: the files are
+# the same for every platform
+FROM --platform=$BUILDPLATFORM python:3.12-alpine AS pages
+COPY www/ /pages/
+COPY tools/slim.py /slim.py
+RUN python3 -I /slim.py /pages
+
 # ---- the published image: one image for every service of compose.release.yaml, or all of them in one container
 FROM app AS release
 ARG VERSION=dev
@@ -57,7 +67,7 @@ COPY compose.release.yaml /app/compose.release.yaml
 RUN sed -i "s/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-${VERSION}}/" /app/compose.release.yaml \
  && grep -qF "\${SANGUITY_VERSION:-${VERSION}}" /app/compose.release.yaml
 COPY watch/receiver.py /app/receiver.py
-COPY www/ /usr/share/nginx/html/
+COPY --from=pages /pages/ /usr/share/nginx/html/
 COPY nginx.conf /etc/sanguity/nginx.d/default.conf
 COPY docker/nginx-main.conf /etc/nginx/nginx.conf
 # Container paths of a released install (the same in every service and in the all-in-one container)

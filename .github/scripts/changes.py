@@ -7,7 +7,7 @@ Prints key=value lines for $GITHUB_OUTPUT:
   app        the tests and the browser check (the tests and browser jobs): anything but documentation, or only the
              install templates
   image      the image jobs (docker, release-image, upgrade, updater): what goes into the image or the compose files, so
-             not documentation, the templates, tests or tools
+             not documentation, the templates, tests or tools (but tools/slim.py, which the image's build runs)
   templates  the templates job: the install templates and what deploy/check.py checks them against (TEMPLATE_INPUTS:
              the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run), and the
              templates job's own tests, which no other job runs (#1757)
@@ -50,6 +50,7 @@ def browser_parts():
 IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/offsite_recover_smoke.py",   # what the image jobs run against the image
                "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/*",   # (#1178: its RealTesseract, in the image)
                "tests/updater_path.py"]   # (#1598) the updater job's driver
+IMAGE_TOOLS = ["tools/slim.py"]   # (#1321) run in the image's build: the published pages' scripts and stylesheets, comments blanked
 
 
 def matches(path, patterns):
@@ -63,7 +64,7 @@ def classify(paths, everything=False):
     code = [p for p in paths if not matches(p, DOCS)]
     return {
         "app": any(not matches(p, TEMPLATES) for p in code),
-        "image": any(not matches(p, NOT_IN_IMAGE) or matches(p, IMAGE_TESTS) for p in code),
+        "image": any(not matches(p, NOT_IN_IMAGE) or matches(p, IMAGE_TESTS + IMAGE_TOOLS) for p in code),
         "templates": any(matches(p, TEMPLATES + TEMPLATE_INPUTS) for p in paths),   # documentation among them
     }
 
