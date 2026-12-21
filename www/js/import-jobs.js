@@ -296,8 +296,23 @@
     return {part, picked, wrong, kept, put};
   }
 
+  /* (#1671) what tells a unit question's two groups of results apart, for a person to say if they're one test: their
+     panels where they differ (panels: [these', the others'], "" for none), codes of their source, names in two letter
+     cases; and, for an exact pair any of it leaves open (never sure), that a choice is needed before act (typing in's too) */
+  function unitDiffers(x, act) {
+    const [these, others] = x.panels || [];
+    return [!x.panels ? null : these && others ? `These results are from “${these}”, the others from “${others}”.`
+        : these ? `These results are from “${these}”; the others name no panel.` : `These results name no panel; the others are from “${others}”.`,
+      x.codes ? "Their source gives the two different codes." : null,
+      x.cased ? `Their names differ in letter case: “${x.name}” and “${x.test}”.` : null,
+      unitNeeds(x) ? `They may be two tests, so choose before ${act}.` : null].filter(Boolean).join(" ");
+  }
+  const unitNeeds = x => x.exact && !x.sure;   // to be answered, nothing picked for the person
+  const unitConverts = x => x.exact ? `Sanguity converts ${x.unit} to ${x.to_unit} exactly.` : "Sanguity converts only by exact, fixed factors, and has none between these.";
+
   /* (needs-a-look 5, #1648) a test's results in another unit than its chart's, one fieldset each: two units within this
-     upload that Sanguity converts exactly, Chart them together (picked, as a sure suggestion is) or Keep them apart;
+     upload that Sanguity converts exactly, Chart them together (picked, as a sure suggestion is, only where nothing tells
+     the two apart: unitDiffers; else one has to be picked) or Keep them apart;
      else Keep them as their own chart, the same unit written another way (only where Sanguity can't tell the two
      apart: may_alias) or another test (one offered). One left unchosen is kept as its own chart. -> {part, picked,
      wrong, kept, put} */
@@ -316,33 +331,44 @@
         ...x.targets.map(t => node("option", {value: t.name, text: t.unit ? `${t.name} (${t.unit})` : t.name}))) : null;
       const li = node("li", {"data-ref": x.ref},
         node("b", {text: `${x.test} · ${plural(x.n || 0, ["result", "results"])} in ${x.unit}`}),
-        node("span", {class: "why", text: (x.kind === "split" ? `This import has ${x.test} in ${x.to_unit} too. ` : `This profile charts ${x.test} in ${x.to_unit}. `)
-          + (x.exact ? `Sanguity converts ${x.unit} to ${x.to_unit} exactly.` : "Sanguity converts only by exact, fixed factors, and has none between these.")}),
+        node("span", {class: "why", text: [x.same === "profile" ? `This profile charts ${x.test} in ${x.to_unit}, the same unit.`
+          : x.same ? `This import has ${x.test} in ${x.to_unit} too, the same unit written another way.`
+          : (x.kind === "split" ? `This import has ${x.test} in ${x.to_unit} too. ` : `This profile charts ${x.test} in ${x.to_unit}. `) + unitConverts(x),
+          unitDiffers(x, "adding")].filter(Boolean).join(" ")}),
         node("fieldset", {class: "src-unit-pick"}, node("legend", {class: "vh", text: `What are the results of ${what}?`}),
-          ...(x.exact ? [radio("together", `Chart them together with ${x.test}`, true), radio("apart", `Keep them as their own chart, “${x.apart}”`)]
+          ...(x.exact ? [radio("together", `Chart them together with ${x.test}`, !unitNeeds(x)), radio("apart", `Keep them as their own chart, “${x.apart}”`)]
             : [radio("apart", `Keep them as their own chart, “${x.apart}”`),
                x.may_alias ? radio("alias", `They're the same unit as ${x.to_unit}, written another way`) : null,
                pick ? node("div", {class: "src-unit-other"}, radio("other", "They're another test:"), pick) : null])));
+      const row = {x, li, pick, name, touched: false};
+      li.addEventListener("change", () => { row.touched = true; });
       if (pick) pick.addEventListener("change", () => { if (pick.value) li.querySelector('input[value="other"]').checked = true; });
-      const read = () => { const c = li.querySelector(`input[name="${name}"]:checked`);
+      row.read = () => { const c = li.querySelector(`input[name="${name}"]:checked`);
         return c ? (c.value === "other" ? {choice: "other", target: pick.value} : {choice: c.value}) : null; };
-      return {x, li, pick, name, read};
+      return row;
     });
     const part = node("details", {class: "imp-units", open: ""},
       node("summary", {text: `${plural(listed.length, ["test", "tests"])} in another unit`}),
       node("p", {class: "howto"}, "These results are in another unit than their test's chart. Choose what each is; your choice is used for " +
-        "this profile's later imports too. One left unchosen is kept as its own chart. ",
+        "this profile's later imports too. " + (listed.every(unitNeeds) ? "" : listed.some(unitNeeds)
+          ? "One left unchosen is kept as its own chart, unless it says to choose. " : "One left unchosen is kept as its own chart. "),
         about("tests in another unit", "Sanguity converts only by exact, fixed factors, never an estimate. Results in a unit with no such factor " +
         "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources, Waiting for you.")),
       node("ul", {}, rows.map(r => r.li)));
-    const picked = () => Object.fromEntries(rows.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
-    // another test picked with no test chosen: its list, the part opened
-    const wrong = () => { const r = rows.find(r => r.read()?.choice === "other" && !r.pick.value); if (r) part.open = true; return r ? r.pick : null; };
+    const picks = rs => Object.fromEntries(rs.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
+    const picked = () => picks(rows), kept = () => picks(rows.filter(r => r.touched));   // (one picked for the person isn't put back in a review drawn again)
+    // what stops Add, [what's said, where to choose], the part opened: another test picked with no test chosen, or one to be answered that isn't
+    const wrong = () => {
+      const r = rows.find(r => r.read() ? r.read().choice === "other" && !r.pick.value : unitNeeds(r.x));
+      if (!r) return null;
+      part.open = true;
+      return r.read() ? ["Pick the test they are first.", r.pick] : [`Choose what the results of ${r.x.test} in ${r.x.unit} are first.`, r.li.querySelector("input")];
+    };
     const put = had => { for (const r of rows) { const v = had[r.x.ref]; if (!v) continue;
       const c = r.li.querySelector(`input[name="${r.name}"][value="${CSS.escape(v.choice)}"]`);
-      if (c) c.checked = true;
+      if (c) { c.checked = true; r.touched = true; }
       if (r.pick && v.target && [...r.pick.options].some(o => o.value === v.target)) r.pick.value = v.target; } };
-    return {part, picked, wrong, kept: picked, put};
+    return {part, picked, wrong, kept, put};
   }
 
   // results that look like ones already in the profile from another source (#96): flagged, never merged unless ticked
@@ -797,7 +823,7 @@
           const bad = labs.wrong();
           if (bad) { say("A lab name has a series that isn't there: pick one from its list, or leave it empty."); bad.focus(); return; }
           const odd = units.wrong();
-          if (odd) { say("Pick the test they are first."); odd.focus(); return; }
+          if (odd) { say(odd[0]); odd[1].focus(); return; }
           f.held = card.contains(document.activeElement);
           busy(true); say("Adding…");
           const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), units: units.picked(), same: same.picked()});
@@ -1320,5 +1346,5 @@
 
   // reviewsAgain(pid): the profile's open reviews read again, as after a save: cycle tracking turned on or off, or its
   // records deleted (sources-cycle.js, #530: a review kept offering the cycle records turning it off left out)
-  window.sanguityImport = {uploaded, follow, frame, fresh, importCounts, importParts, undoAsks, undoAsk, undoneFocus, told, undoable, flaggedOf, reviewsAgain: pid => freshOthers(null, pid)};
+  window.sanguityImport = {uploaded, follow, frame, fresh, importCounts, importParts, undoAsks, undoAsk, undoneFocus, told, undoable, flaggedOf, unitDiffers, unitConverts, reviewsAgain: pid => freshOthers(null, pid)};
 })();

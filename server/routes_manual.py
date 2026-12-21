@@ -336,6 +336,8 @@ def _rows_label(ns):
 
 def _unit_missing_msg(e, ns):
     verb = "needs" if len(ns) == 1 else "need"
+    if e.get("exact") and (e.get("same") == "profile" or e["kind"] == "chart"):
+        return f"{_rows_label(ns)} {verb} a unit choice: this profile charts {e['test']} in {e['to_unit']}."
     if e.get("exact"):
         return f"{_rows_label(ns)} {verb} a unit choice: {e['test']} is in {e['unit']} and {e['to_unit']}."
     if e.get("kind") == "split":

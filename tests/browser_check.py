@@ -23228,6 +23228,24 @@ def unit_review_check(check, browser, base, cookies):
         page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n_before} && /^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
         again_r = js(f"{last_card}.querySelector('details.imp-units summary').textContent")
         check("…after the Undo, uploading the same file asks for both tests again", undone_r == 200 and again_r == "2 tests in another unit", [undone_r, again_r])
+        # (#1671, owner 2026-12-21) one name from two panels: which panel each is from said, nothing picked, Add refused with
+        # focus on the choices; the review left open for the layout and axe below
+        csv_c = ("Date,Test,Result,Units,Reference Range,Flag,Panel,LOINC\n2025-06-02,Protein,7.1,g/dL,,,Chemistry,\n"
+                 "2025-09-01,Protein,7.2,g/dL,,,Chemistry,\n2025-06-02,Protein,30,mg/dL,,,Urinalysis,\n").encode()
+        n_before = js("document.querySelectorAll('.import-job').length")
+        page.set_input_files("#pickFiles", files=[{"name": "labs-c.csv", "mimeType": "text/csv", "buffer": csv_c}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n_before} && /^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
+        two_r = js(f"""(c => {{ const li = c.querySelector('.imp-units li[data-ref]');
+            return [li.querySelector('.why').textContent, [...li.querySelectorAll('input[type=radio]')].map(r => r.checked),
+                c.querySelector('.imp-units .howto').textContent.includes('left unchosen')]; }})({last_card})""")
+        card_c = page.locator(".import-job").last
+        card_c.locator(".imp-actions .primary").click()
+        two_r += js(f"""(c => [c.querySelector('.imp-actions .msg').textContent,
+            document.activeElement === c.querySelector('.imp-units input[value=together]'), /^Ready to import/.test(c.textContent)])({last_card})""")
+        check("(#1671) one test name from two panels in two units: the review says which panel each is from, picks nothing, and Add waits for a choice, focus on it",
+              two_r == ["This import has Protein in g/dL too. Sanguity converts mg/dL to g/dL exactly. These results are from “Urinalysis”, the others from "
+                        "“Chemistry”. They may be two tests, so choose before adding.", [False, False], False,
+                        "Choose what the results of Protein in mg/dL are first.", True, True], two_r)
         # 375 px layout and axe in light and dark at 1400 and 375 px
         bad_r, serious_r = [], []
         theme_r = js("document.documentElement.dataset.theme || null")
@@ -23252,7 +23270,7 @@ def unit_review_check(check, browser, base, cookies):
         page.set_viewport_size({"width": 1400, "height": 900})
         check("…fits 375 px with 44 px choices and passes axe-core at 1400 and 375 px, light and dark",
               not bad_r and not serious_r, (bad_r + serious_r)[:6])
-        page.locator(".import-job .imp-actions button", has_text="Cancel").click()
+        page.locator(".import-job .imp-actions button", has_text="Cancel").last.click()
         page.wait_for_function(f"{last_card}.textContent.startsWith('Cancelled.')", timeout=15000)
     except Exception as e:
         check("the import review's unit question (needs-a-look 5) ran", False, stopped(e))
@@ -23348,6 +23366,38 @@ def manual_unit_check(check, browser, base, cookies):
         names = js("SERIES.filter(s => !s.watch).map(s => s.name).sort()")
         check("…after choosing Keep apart and saving, Labs charts Vitamin D, 25-Hydroxy (nmol/L) apart",
               names == ["Vitamin D, 25-Hydroxy", "Vitamin D, 25-Hydroxy (nmol/L)"], names)
+        # (#1671, owner 2026-12-21) beside a chart whose results came under a panel nothing is picked; two rows typed alone, Chart them together is
+        db = dbm_m.connect()
+        try:
+            with dbm_m.transaction(db):
+                rec_m.store(db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                    {"name": "Protein", "key": "a:protein", "unit": "g/dL", "panel": "Chemistry",
+                     "n": 1, "pts": [["2025-03-04T09:00:00", 7.1, None, None, "", "7.1", "Lab A"]], "txt": []}]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        got_s = {}
+        page.goto(base + f"/sources.html?profile={pid}#manual")
+        page.wait_for_selector("#manAdd", timeout=15000)
+        while page.locator("#manRows .man-row").count() < 2:
+            page.click("#manAdd")
+        for test_s in ("Fictin", "Protein"):   # the second typed over the first
+            for i, (value, unit) in enumerate((("7.2", "g/dL"), ("73", "g/L"))):
+                r_s = page.locator("#manRows .man-row").nth(i)
+                for f, v in (("date", f"2026-03-1{i}"), ("test", test_s), ("value", value), ("unit", unit)):
+                    r_s.locator(f"[data-f={f}]").fill(v)
+            page.wait_for_function(f"document.querySelector('#manRows fieldset.man-unit legend')?.textContent.includes('{test_s} in g/L')", timeout=15000)
+            page.wait_for_function("/unit choice before saving|ready to save/.test(document.getElementById('manMsg').textContent)", timeout=15000)
+            got_s[test_s] = js("""(fs => [fs.querySelector('legend').textContent, [...fs.querySelectorAll('input[type=radio]')].map(r => r.checked),
+                document.getElementById('manSave').disabled])(document.querySelector('#manRows fieldset.man-unit'))""")
+        page.locator("#manRows fieldset.man-unit input[value='together']").focus()
+        page.keyboard.press("Space")
+        page.wait_for_function("!document.getElementById('manSave').disabled", timeout=10000)
+        page.click("#manSave")
+        page.locator("main a:text-is('See them on Labs')").wait_for(timeout=15000)
+        check("(#1671) typing a test in two units: Chart them together picked for two rows typed alone, nothing picked beside a chart from a panel, Save waiting for the choice",
+              got_s == {"Fictin": ["This row has Fictin in g/L and g/dL. Sanguity converts g/L to g/dL exactly.", [True, False], False],
+                        "Protein": ["This row has Protein in g/L and g/dL. Sanguity converts g/L to g/dL exactly. These results name no panel; the others are "
+                                    "from “Chemistry”. They may be two tests, so choose before saving.", [False, False], True]}, got_s)
     except Exception as e:
         check("typing in's unit question (needs-a-look 6) ran", False, stopped(e))
     finally:
