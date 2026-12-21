@@ -1100,9 +1100,13 @@ class PageWords(unittest.TestCase):
         e = self.e
         got = self.js(f"{json.dumps([e(), e(lead=1), e(end=None, days_left=None, basis='units', left=3, unit='tablet'), e(days_left=-3, end='2026-12-07')])}.map(supplyRemindSays)")
         self.assertEqual(got, ["An all-day event 7 days before the count ends, in each calendar feed of this profile that shows medication "
-                               "reminders: “Sanguity refill”, or the medication's name in a feed set to Full.",
+                               "reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the "
+                               "morning, a notification too, to each person who turned on Running low for this profile "
+                               "(Settings → You → Notifications).",   # owner OK 2026-12-19 (Question 4)
                                "An all-day event 1 day before the count ends, in each calendar feed of this profile that shows medication "
-                               "reminders: “Sanguity refill”, or the medication's name in a feed set to Full.",
+                               "reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the "
+                               "morning, a notification too, to each person who turned on Running low for this profile "
+                               "(Settings → You → Notifications).",   # owner OK 2026-12-19 (Question 4)
                                "There's no end day counted, so nothing is in the feed.",
                                "The count has ended, so nothing is in the feed."])   # (an end before today: none listed, remind_day)
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true})"), ["Usual days' supply: 30 days.", "Remind me on: in the calendar feed."])
@@ -1170,6 +1174,16 @@ class Pages(unittest.TestCase):
             self.assertIn(words, text)
         # (the words this adds: the card's setup steps already say a server "must be reachable from the internet")
         self.assertEqual(PageWords.BAD.findall(" ".join(ours)), [])
+
+    def test_the_notification_cards_words(self):   # refill 7, design §5.5
+        src = self.read("www", "js", "notify.js")
+        for words in ('["refills", "Running low", "once, some days before a medication\'s supply count ends, for the medications with Remind me on under their Supply"]',
+                      '" Say which medication"', "The medication's name then shows on your lock screen and passes through the notification server.",
+                      "unless you tick Say which medication under a profile's Running low."):
+            self.assertIn(words, src)
+        self.assertNotIn("upstream relay", src, "Question 3")
+        new = re.findall(r"Running low[^\"`]*|Say which medication[^\"`]*", src)
+        self.assertEqual([w for w in new if PageWords.BAD.search(w)], [])
 
 
 if __name__ == "__main__":

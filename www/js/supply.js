@@ -92,9 +92,9 @@ function supplyOwnSays(row) {
     row.lead ? `Said to be running low from ${supplyN(row.lead, "day", "days")} before it ends.` : "",
     row.remind && !row.off ? SUPPLY_REMIND_SAID[0] : ""].filter(Boolean);   // (not counted: nothing in the feed)
 }
-/* (refill 6) what Remind me puts in the feed (server/supply.py remind_day, FEED): nothing once the count has ended (an
-   end before today), its days before the end, or nothing with no end counted */
-const supplyRemindSays = e => e.end && e.days_left < 0 ? "The count has ended, so nothing is in the feed." : e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full.` : "There's no end day counted, so nothing is in the feed.";
+/* (refill 6, 7) what Remind me puts in the feed (server/supply.py remind_day, FEED) and the notifications' day
+   (notify.due_refills): nothing once the count has ended (an end before today), its days before the end, or nothing with no end counted */
+const supplyRemindSays = e => e.end && e.days_left < 0 ? "The count has ended, so nothing is in the feed." : e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the morning, a notification too, to each person who turned on Running low for this profile (Settings → You → Notifications).` : "There's no end day counted, so nothing is in the feed.";
 /* a form's fields as typed, checked for their kind as the server checks it (its bounds stay its own, refused in its
    words) -> {body} or {bad: the field's name, said} */
 const SUPPLY_WHOLE = /^\d{1,6}$/, SUPPLY_NUM = /^\d{1,6}(?:\.\d{1,4})?$/;

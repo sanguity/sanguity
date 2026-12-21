@@ -202,6 +202,16 @@ class Words(unittest.TestCase):
         o = {"action": "edit", "detail": {"action": "cost", "of": "appeal", "change": "show", "others": True}}   # an owner's end of the others'
         self.assertEqual(words([o]), ["ended other people's choice to show an appeal of a claim's words in their calendar feeds"])
 
+    def test_notification_choices(self):   # refill running low (#1667, refill 7): what was turned on, never the medication
+        got = words([{"action": "notify", "detail": {"kind": k, "on": on}} for k, on in
+                     (("refills", True), ("refills", False), ("refills_named", True), ("refills_named", False), ("doses", True), ("results", False))]
+                    + [{"action": "notify.fail", "detail": {"kind": "refills", "tries": 4, "why": "The notification server answered 500."}}])
+        self.assertEqual(got, ["turned on notifications of supply running low", "turned off notifications of supply running low",
+                               "turned on the medication's name in notifications of supply running low",
+                               "turned off the medication's name in notifications of supply running low",
+                               "turned on notifications of dose reminders", "turned off notifications of new results",
+                               "couldn't send a notification of a supply running low after 4 tries (The notification server answered 500.)"])
+
     def test_a_dispute_of_a_bill(self):   # claim appeals 3 (#1673): what was done, never its bill, amount or note
         c = lambda ch, **m: {"action": "edit", "detail": {"action": "cost", "of": "dispute", "change": ch, **m}}   # noqa: E731
         self.assertEqual(words([c("add"), c("change"), c("remove"), c("show"), c("show", others=True)]),
