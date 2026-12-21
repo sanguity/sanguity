@@ -356,6 +356,30 @@ class FromBefore(Base):
         self.upload(by_time)
         self.assertEqual(self.rows("app = 'hc'"), mine)
 
+    def no_uuids(self, p, src=None):
+        for r in p["blood_glucose"]:
+            del r["uuid"]
+            r["source"] = src or r["source"]
+        return p
+
+    def test_readings_sent_without_a_uuid_become_the_iphones_too(self):
+        """Kept by their time: the upgrade's day is whole, and one sent again corrected replaces the old. The Android
+        app's at the same times from a source of another name stay as they are, at the start and after."""
+        am, pm = self.day9()
+        self.upload(self.no_uuids(hc_payload(am), "Fictional Android CGM"))
+        mine = self.rows()
+        self.assertEqual({r[2].split("@")[0] for r in mine}, {"glucose"})
+        self.upload(self.no_uuids(self.ios(am, 2)))
+        self.stop()
+        self.start()
+        self.assertEqual(self.rows("app = 'hc'"), mine)
+        self.assertEqual(len(self.rows(f"app = '{rx.IOS}'")), len(am))
+        self.upload(self.no_uuids(self.ios([(t, v + 50, k) for t, v, k in am[:1]] + pm, 3)))
+        self.assertEqual(self.rows("app = 'hc'"), mine)
+        self.assertEqual(round(self.rows(f"app = '{rx.IOS}'")[0][5]), am[0][1] + 50)
+        s = self.store.summary()
+        self.assertEqual((gpts(s, "glucose_n"), gpts(s, "glucose_hours")), ({"2024-06-09": 288}, {"2024-06-09": 24}))
+
     def test_readings_whose_upload_is_gone_or_cant_be_read_stay_as_they_were(self):
         am, pm = self.day9()
         gone, junk = self.upload(self.ios(am)), self.upload(self.ios(pm[:5], 2))
