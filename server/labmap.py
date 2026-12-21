@@ -116,7 +116,7 @@ def _lent(name, unit, code):
     if not code or i < 1 or not n.endswith(")") or _known(n) or common.unit_key(unit) and common.unit_key(n[i + 2:-1]) == common.unit_key(unit):
         return False
     base = common.canonical_lab(n[:i])
-    return bool(base) and common.loinc_of(base) == code
+    return bool(base) and common.loinc_of(base) == code.split("|")[0]   # ("2160-0|g/L", one code in two units)
 
 
 def own_code(s):
