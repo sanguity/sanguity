@@ -42,6 +42,7 @@ CHECK_EVERY = {"monthly": 30 * 86400, "weekly": 7 * 86400}
 CHECK_RETRY, ROOM_SEAL, ROOM_GET = 86400, 1.1, 2.2   # free space needed, as a share of the backup's (or copy's) size
 TEMP = backup.OFFSITE_WORK                         # a run's working folder in the backups folder (mode 700)
 REFRESH, FUTURE, ENVELOPES_READ = offsite.LEASE // 2, 86400, 32
+NAMED_FOR = 3600   # seconds after a run began that an envelope it names as retired may date from (the storage's clock)
 KINDS = ("upload", "check", "fetch", "prune", "rekey", "list")
 
 Config = collections.namedtuple("Config", "kind endpoint region bucket prefix addressing send daily weekly monthly deletes "
@@ -759,7 +760,7 @@ def _envelope(db, ctx, listing, force=False, new=None):
     uid, now = offsite.install_uid(db), ctx.now()
     at = {i["name"]: i["at"] for i in listing}
     names = offsite.envelope_names(list(at))
-    retired = _retired(db, ctx.tid) & set(at)
+    retired = _retired(db, ctx.tid, at)
     mine, ours, others, future = None, [], [], []
     for name in names[:ENVELOPES_READ]:
         env = _read_envelope(ctx, name, entropy)
@@ -859,15 +860,19 @@ def _new_phrase(db, ctx, new):
     ctx.note("offsite.phrase", {"first": False})
 
 
-def _retired(db, tid):
+def _retired(db, tid, at):
     """The names of this install's own envelopes at target tid under a phrase since replaced (Q7 a), or a new-phrase
     envelope whose run didn't end well (M7), as the runs' results kept name them: this run's own too, from before an
-    update's freeze put it back in the queue."""
+    update's freeze put it back in the queue. at: when each object listed there was last changed. A name counts only
+    for one no newer than NAMED_FOR after the run naming it began: later, the name may have been free, and another
+    install's envelope taken it. (Began, not finished: a run that was killed gets its finish at the next start.)"""
     out = set()
-    for r in db.execute("SELECT result FROM offsite_runs WHERE result LIKE '%\"retired\"%'"):
+    for r in db.execute("SELECT result, started, created FROM offsite_runs WHERE result LIKE '%\"retired\"%'"):
         got = json.loads(r["result"])
         if got.get("target") == tid and isinstance(got.get("retired"), list):
-            out |= {n for n in got["retired"] if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)}
+            until = (r["started"] or r["created"]) + NAMED_FOR
+            out |= {n for n in got["retired"] if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)
+                    and n in at and at[n] <= until}
     return out
 
 
@@ -1051,8 +1056,8 @@ def _delete_all(db, r, ctx):
     listed = _copies_in(listing)
     rows = db.execute("SELECT name, uploaded FROM offsite_copies WHERE target=? AND state='present' ORDER BY name",
                       (ctx.tid,)).fetchall()
-    ours = _own_envelopes(db, ctx, listing) if cfg.escrow else sorted(_retired(db, ctx.tid) & {i["name"] for i in listing})
     at = {i["name"]: i["at"] for i in listing}
+    ours = _own_envelopes(db, ctx, listing) if cfg.escrow else sorted(_retired(db, ctx.tid, at))
     days = lock_days(db, cfg, now)
     ctx.stage("deleting")
     deleted = held = 0
@@ -1090,7 +1095,7 @@ def _own_envelopes(db, ctx, listing):
     """The names of this install's own envelopes listed: those that open with the phrase kept and that it wrote, and
     its retired ones."""
     entropy = offsite.recovery_entropy(db)
-    uid, out = offsite.install_uid(db), set(_retired(db, ctx.tid))
+    uid, out = offsite.install_uid(db), _retired(db, ctx.tid, {i["name"]: i["at"] for i in listing})
     for name in offsite.envelope_names([i["name"] for i in listing]):
         env = _read_envelope(ctx, name, entropy) if entropy is not None else None
         if env and env["writer"] == uid:
