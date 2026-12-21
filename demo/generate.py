@@ -3,12 +3,14 @@
 
 Everything here is made up: the patient, providers, insurer, values and documents. The dataset tells a
 two-year story that exercises every tab: routine labs, a diagnosis, six treatment cycles with the usual
-blood-count dips, one hospital stay, recovery with physical therapy, insurance claims, payments,
+blood-count dips, one hospital stay, recovery with physical therapy, insurance claims, payments (from a spreadsheet,
+a Firefly III export, an OFX download and a QIF file),
 watch + smart-scale data, and home blood pressure and temperature readings.
 
 Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         OUT_DIR defaults to www/ and receives data.json, settings.json, demo-profile.json (the demo profile's own
-        settings: About this person, its emergency card, a key document, a symptom group), payments.csv, watch/daily.json,
+        settings: About this person, its emergency card, a key document, a symptom group), payments.csv (the Firefly III,
+        OFX and QIF files are written in a temporary folder and not kept), watch/daily.json,
         files/demo-report.pdf and the other documents' PDFs (files/demo-*.pdf), and the profile's own parts' photos in
         journal/photos/ and insurance/ (all git-ignored). --watch DIR writes daily.json there instead (the Docker
         setup points it at the receiver's public folder). The same --end date always produces the same data, byte for byte.
@@ -17,7 +19,7 @@ Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         and the vitals taken at visits, for the performance budgets
         (docs/performance.md, tests/test_performance.py). Still fictional, still the same on every run.
 """
-import hashlib, json, math, os, random, struct, sys, zlib
+import csv, hashlib, json, math, os, random, struct, sys, tempfile, zlib
 from datetime import date, datetime, timedelta
 
 argv = sys.argv[1:]
@@ -444,7 +446,9 @@ FIRST_FOLLOWUP = next(e for e in events if e["k"] == "visit" and e["title"] == "
 # ------------------------------------------------------------------ out-of-pocket payments
 # (#1163) as a payments spreadsheet the person downloaded and uploaded (server/importers/payments_csv.py), not a bank
 # feed: Date, Paid to, Amount, Paid with, For, Memo, written beside data.json as payments.csv and read back by that
-# importer, so the payments are its (keyed payments-csv:..., "From a payments file you uploaded" on Costs)
+# importer, so the payments are its (keyed payments-csv:..., "From a payments file you uploaded" on Costs); (#1164,
+# finance 6) plus two pharmacy copays from a Firefly III export, a pharmacy purchase from an OFX download and an eye exam
+# from a QIF file, read through their own importers in a temporary folder (never written into OUT) and appended.
 rows = []
 m = date(FIRST.year, FIRST.month, 1)
 while m <= END:
@@ -460,8 +464,51 @@ with open(os.path.join(OUT, "payments.csv"), "w", encoding="utf-8", newline="") 
     f.write("Date,Paid to,Amount,Paid with,For,Memo\r\n" + "".join(
         ",".join([d, '"' + p.replace('"', '""') + '"', f"{a:.2f}", w, g, memo]) + "\r\n" for d, p, a, w, g, memo in rows))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from server.importers import payments_csv   # noqa: E402  (standard library only, as build.py imports them)
+from server.importers import payments_csv, payments_firefly, payments_ofx, payments_qif   # noqa: E402  (standard library only, as build.py imports them)
 payments = payments_csv.parse({"payments.csv": os.path.join(OUT, "payments.csv")})["data"]["outOfPocket"]["payments"]
+
+FF_HEADER = ["user_id", "group_id", "journal_id", "created_at", "updated_at", "group_title", "type", "amount", "foreign_amount",
+             "currency_code", "foreign_currency_code", "description", "date", "source_name", "source_iban", "source_type",
+             "destination_name", "destination_iban", "destination_type", "reconciled", "category", "budget", "bill", "tags",
+             "notes", "sepa_cc", "sepa_ct_op", "sepa_ct_id", "sepa_db", "sepa_country", "sepa_ep", "sepa_ci", "sepa_batch_id",
+             "external_url", "interest_date", "book_date", "process_date", "due_date", "payment_date", "invoice_date",
+             "recurrence_id", "internal_reference", "bunq_payment_id", "import_hash", "import_hash_v2", "external_id",
+             "original_source", "recurrence_total", "recurrence_count", "recurrence_date"]
+OFX_HEAD = ("OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:USASCII\nCHARSET:1252\n"
+            "COMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n")
+RX = sorted((c for c in costs if c["kind"] == "pharmacy" and c["owe"] == 15.0 and c["d"] <= END.isoformat()), key=lambda c: c["d"])[-2:]
+with tempfile.TemporaryDirectory() as tmp:
+    ff_path = os.path.join(tmp, "firefly.csv")
+    def _ff_row(group, journal, d, amt, desc, dest, cat):
+        r = ["1", str(group), str(journal), f"{d}T12:00:00-05:00", f"{d}T12:00:00-05:00", "", "Withdrawal", amt, "", "USD", "",
+             desc, f"{d}T12:00:00-05:00", "HSA card", "", "Asset account", dest, "", "Expense account", "false", cat, "Health"]
+        return r + [""] * (49 - len(r))
+    with open(ff_path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(FF_HEADER)
+        for n, c in enumerate(RX):
+            w.writerow(_ff_row(9101 + n, 9201 + n, c["d"], "15.00", "Prescription copay", "Corner Pharmacy", "Medical"))
+        w.writerow(_ff_row(9199, 9299, (END - timedelta(days=6)).isoformat(), "54.10", "Groceries", "Harbor Market", "Groceries"))
+    firefly = payments_firefly.parse({"firefly.csv": ff_path},
+                                     choose={"categories": ["Medical"], "tags": [], "budgets": [], "deposits": True})["data"]["outOfPocket"]["payments"]
+
+    ofx_path = os.path.join(tmp, "card.ofx")
+    with open(ofx_path, "w", encoding="utf-8") as f:
+        f.write(OFX_HEAD
+                + "<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><TRNUID>1<STATUS><CODE>0<SEVERITY>INFO</STATUS>"
+                + "<CCSTMTRS><CURDEF>USD<CCACCTFROM><ACCTID>000099990921</CCACCTFROM><BANKTRANLIST>"
+                + f"<STMTTRN><TRNTYPE>POS<DTPOSTED>{(END - timedelta(days=4)).strftime('%Y%m%d')}<TRNAMT>-23.80<FITID>DEMO0001<NAME>LAKESIDE PHARMACY<MEMO>Over-the-counter purchase</STMTTRN>"
+                + f"<STMTTRN><TRNTYPE>POS<DTPOSTED>{(END - timedelta(days=5)).strftime('%Y%m%d')}<TRNAMT>-54.10<FITID>DEMO0002<NAME>HARBOR MARKET<MEMO>Groceries</STMTTRN>"
+                + "</BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>")
+    ofx = payments_ofx.parse({"card.ofx": ofx_path}, choose={"whole": [], "words": ["pharmacy"], "codes": False})["data"]["outOfPocket"]["payments"]
+
+    qif_path = os.path.join(tmp, "card.qif")
+    with open(qif_path, "w", encoding="utf-8") as f:
+        f.write("!Type:CCard\n"
+                + f"D{(END - timedelta(days=20)).isoformat()}\nT-60.00\nPNorthfield Vision Center\nMEye exam\nLMedical:Vision\n^\n"
+                + f"D{(END - timedelta(days=19)).isoformat()}\nT-54.10\nPHarbor Market\nLGroceries\n^\n")
+    qif = payments_qif.parse({"card.qif": qif_path}, choose={"categories": ["Medical"]})["data"]["outOfPocket"]["payments"]
+payments += firefly + ofx + qif
 
 # ------------------------------------------------------------------ upcoming and problems
 upcoming = [{"t": (END + timedelta(days=12)).isoformat(), "title": "Follow-up visit", "who": ONC, "where": CANCER, "dx": "", "procs": []},
