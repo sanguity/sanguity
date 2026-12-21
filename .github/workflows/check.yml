@@ -1267,7 +1267,7 @@ jobs:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
       - name: A local registry, in ghcr.io's place
-        run: docker run -d --name registry --restart unless-stopped -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
+        run: docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
 
       - name: "Sanguity 9.0.0, 9.0.1 and 9.0.2, the app's image and the updater's, pushed there (9.0.1's compose file has one line more, so the update replaces it; 9.0.2 stops after migrating)"
         run: |
@@ -1496,6 +1496,7 @@ jobs:
           done
           test "$ready_to_restart" = 1 || { echo "did not reach up_started with new app container within 5 minutes"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
           echo "LiveRestoreEnabled=$(docker info --format '{{.LiveRestoreEnabled}}')"
+          docker update --restart unless-stopped registry >/dev/null
           sudo systemctl restart docker
           daemon_ok=0
           for i in $(seq 1 60); do docker info >/dev/null 2>&1 && { daemon_ok=1; break; }; sleep 1; done
