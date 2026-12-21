@@ -54,7 +54,7 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, main, net, records, route_policy as rp, security as sec, server_settings, taxreport, visitprep, whats_new  # noqa: E402
+from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, look, main, net, records, route_policy as rp, security as sec, server_settings, taxreport, visitprep, whats_new  # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -1110,6 +1110,26 @@ def section(path, heading):
         elif line.startswith(heading):
             inside = True
     return "\n".join(out)
+
+
+class WaitingForYou(unittest.TestCase):
+    """The generated demo includes one unconvertible unit item, one duplicate payment, and one ahead-dated visit so an
+    owner viewing the demo profile sees Waiting for you populated (while the demo visitor still gets 404 on /look)."""
+    def test_demo_has_waiting_for_you_items(self):
+        db = dbm.connect()
+        try:
+            owner_id = int(dbm.meta_get(db, demo.OWNER_META))
+            got = look.listing(db, PID, owner_id)
+        finally:
+            db.close()
+        self.assertEqual(got["counts"], {"imports": 0, "portals": 0, "units": 1, "same": 1, "dates": 1, "total": 3})
+        (unit,) = got["units"]
+        self.assertEqual((unit["test"], unit["unit"], unit["to_unit"], unit["may_alias"]),
+                         ("Total Bilirubin", "umol/L", "mg/dL", False))
+        (same,) = got["same"]
+        self.assertEqual((same["kind"], same["counted_once"]), ("payment", True))
+        (dt,) = got["dates"]
+        self.assertEqual((dt["kind"], dt["why"]), ("visit", "ahead"))
 
 
 class Docs(unittest.TestCase):
