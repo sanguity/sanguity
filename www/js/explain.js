@@ -8,7 +8,8 @@
    urine test's name read as the blood test's, #1951), and a watch's measures have none.
 
    The popover is the same for everyone and never holds a result: it is built from the explanations index, the pages'
-   table and the lab's shown name alone, no value, flag, range, date, unit or count from the records. One popover for
+   table and the lab's shown name, and the one thing it reads from the records is the unit its series is shown in (and
+   was reported in, where it's converted), said in words from the units table; no value, flag, range, date or count. One popover for
    the page (#explainPop), filled as it opens, placed beside what opened it (placeAt, measured here: the heatmap's ? is
    an SVG mark, which can't be a CSS anchor), and moved into the opener's dialog when it's in one (outside a modal
    dialog it would be inert).
@@ -22,7 +23,7 @@ let TEST_PAGES = null;   // {pages: [{url, title, site}], codes: {code: n}, name
 let EXPLAIN = null;      // {labs: [{measures, why, credit, reviewed}], codes, names, panels, panelNames, units, terms, places}, or null
 let EXPLAIN_P = null;
 /* the popover's fixed words, written as JSON: tests/test_explanations.py reads them and lints them as it lints the file */
-const EXPLAIN_SAYS = {"measures": "What it measures", "why": "Why it's done", "general": "This is about the test in general, not about any result in these records.", "reviewed": "Reviewed by a clinician.", "notReviewed": "Not reviewed by a clinician yet.", "more": "Read more on", "about": "About this test", "worded": "What is this test?"};
+const EXPLAIN_SAYS = {"measures": "What it measures", "why": "Why it's done", "general": "This is about the test in general, not about any result in these records.", "reviewed": "Reviewed by a clinician.", "notReviewed": "Not reviewed by a clinician yet.", "more": "Read more on", "about": "About this test", "worded": "What is this test?", "unit": "Unit:", "shown": "Shown in", "reported": "reported in"};
 /* both read once, side by side; each that fails leaves its own null and isn't asked for again this session (a page
    opened offline keeps the links, which say they need the server, #378). Never rejects */
 function explainLoad() {
@@ -84,6 +85,25 @@ function explainLab(name) {
   const n = explainFind(EXPLAIN, name);
   return n == null ? null : EXPLAIN.labs[n] || null;
 }
+/* (#1520 slice 7) a unit's words in the units table, {says, text}, by the unit as the page shows it, or null */
+function explainUnit(u) {
+  const ix = EXPLAIN && EXPLAIN.units, k = typeof u === "string" ? explainUnitKey(unitSaid(u)) : "";
+  return ix && k && Object.hasOwn(ix, k) ? ix[k] : null;
+}
+/* (#1520 slice 7) a lab's unit line: the unit its series is shown in, in words ("Unit: g/dL, grams per decilitre."),
+   and where the person's unit choice or a join (#1540) shows it in another unit than reported, both ("Shown in µmol/L,
+   micromoles per litre; reported in mg/dL, milligrams per decilitre."). null where it has no series but a watch's, its
+   series are shown in more than one unit, or the table doesn't know a unit the line would name. Its units, never a value */
+function explainUnitLine(name) {
+  const all = SERIES.filter(x => x.name === name && !x.watch);
+  const form = x => `${explainUnitKey(unitSaid(x.unit ?? ""))}\u001f${x.uc ? explainUnitKey(unitSaid(x.uc.from ?? "")) : ""}`;
+  if (!all.length || new Set(all.map(form)).size > 1) return null;
+  const s = all[0], say = u => { const e = explainUnit(u); return e ? `${unitSaid(u)}, ${e.says}` : null; };
+  const shown = say(s.unit);
+  if (!s.uc) return shown && `${EXPLAIN_SAYS.unit} ${shown}.`;
+  const was = say(s.uc.from);
+  return shown && was ? `${EXPLAIN_SAYS.shown} ${shown}; ${EXPLAIN_SAYS.reported} ${was}.` : null;
+}
 const explainAny = name => !!(explainLab(name) || testPage(name));
 /* a lab's ? and its explanation, named as one: "What is Hemoglobin?" (its shown name) */
 const explainName = name => `What is ${nice(name)}?`;
@@ -111,13 +131,15 @@ function explainButton(name, compact = false) {
   return b;
 }
 /* a lab's explanation, as nodes: its shown name (title), what it measures, why it's done, the general line, the credit
-   and whether a clinician has reviewed it, and Read more where it has a page. Nothing from the records but that name */
+   and whether a clinician has reviewed it, and Read more where it has a page. Nothing from the records but that name and its series' units (explainUnitLine) */
 function explainBody(name, {title = true} = {}) {
   const e = explainLab(name); if (!e) return [];
   const p = testPage(name), page = p && /^https:\/\//.test(p.url || "") ? p : null;
+  const unit = explainUnitLine(name);
   return present(title ? el("p", {class: "ex-title", text: nice(name)}) : null,
     el("p", {class: "ex-k", text: EXPLAIN_SAYS.measures}), el("p", {text: e.measures}),
     el("p", {class: "ex-k", text: EXPLAIN_SAYS.why}), el("p", {text: e.why}),
+    unit ? el("p", {class: "ex-unit", text: unit}) : null,
     el("p", {class: "ex-foot", text: EXPLAIN_SAYS.general}),
     el("p", {class: "ex-credit", text: `${e.credit}. ${e.reviewed === true ? EXPLAIN_SAYS.reviewed : EXPLAIN_SAYS.notReviewed}`}),
     page ? el("p", {}, el("a", {class: "ex-more", href: page.url, target: "_blank", rel: "noopener noreferrer",
