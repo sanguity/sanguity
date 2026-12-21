@@ -23154,7 +23154,7 @@ def unit_review_check(check, browser, base, cookies):
 
 def manual_unit_check(check, browser, base, cookies):
     """(needs-a-look 6, #1648, #1671) Typing in a Vitamin D, 25-Hydroxy result in nmol/L into a profile charting ng/mL
-    shows the inline unit question in .man-check, disables Save until chosen, saves as Vitamin D, 25-Hydroxy (nmol/L),
+    shows the inline unit question in .man-unit-slot (outside aria-live .man-check), disables Save until chosen, saves as Vitamin D, 25-Hydroxy (nmol/L),
     and stays clean on 375 px phone width and axe-core (light and dark)."""
     from server import db as dbm_m, profiles as prof_m, records as rec_m
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
@@ -23183,10 +23183,11 @@ def manual_unit_check(check, browser, base, cookies):
         row.locator("[data-f=test]").fill("Vitamin D, 25-Hydroxy")
         row.locator("[data-f=value]").fill("75")
         row.locator("[data-f=unit]").fill("nmol/L")
-        page.wait_for_selector("#manRows .man-check fieldset.man-unit", timeout=15000)
+        page.wait_for_selector("#manRows .man-unit-slot fieldset.man-unit", timeout=15000)
         state = js("""(() => {
-            const fs = document.querySelector('#manRows .man-check fieldset.man-unit');
+            const fs = document.querySelector('#manRows .man-unit-slot fieldset.man-unit');
             return {
+                inLive: !!document.querySelector('#manRows .man-check fieldset.man-unit'),
                 legend: fs.querySelector('legend')?.textContent || '',
                 labels: [...fs.querySelectorAll('label.check')].map(l => l.textContent),
                 checked: [...fs.querySelectorAll('input[type=radio]')].map(r => r.checked),
@@ -23194,8 +23195,8 @@ def manual_unit_check(check, browser, base, cookies):
                 msg: document.getElementById('manMsg').textContent,
             };
         })()""")
-        check("(needs-a-look 6, #1648) typing Vitamin D in nmol/L against ng/mL shows the inline unit choice and disables Save until chosen",
-              "Sanguity can't convert nmol/L to this test's ng/mL." in state["legend"]
+        check("(needs-a-look 6, #1648) typing Vitamin D in nmol/L against ng/mL shows the inline unit choice outside aria-live and disables Save until chosen",
+              not state["inLive"] and "Sanguity can't convert nmol/L to this test's ng/mL." in state["legend"]
               and state["checked"] == [False] * len(state["checked"])
               and state["disabled"] and "unit choice before saving" in state["msg"], state)
         # 375 px layout and axe-core in light and dark at 1400 and 375 px
