@@ -86,7 +86,7 @@ jobs:
 
       - name: Python files compile
         if: matrix.shard == 1
-        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/updater_path.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_demo_mode.py tests/test_diagnostic.py tests/test_sharing_port.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py deploy/stores.py tests/test_deploy_stores.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_offsite.py tests/test_offsite_s3.py tests/test_offsite_jobs.py tests/test_offsite_routes.py tests/fakes3.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_explanations.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_activity_words.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py tests/test_demo_data.py tests/test_look.py tests/test_clock.py tests/test_supply.py tests/test_demo_reset.py tests/test_documents.py tests/test_documents_add.py tests/test_doc_catalog.py tests/test_doc_links.py tests/test_doc_rules.py tests/test_doc_views.py tests/test_upload_aside.py tools/app_test_accounts.py tests/test_app_test_accounts.py tests/test_store_span.py tests/test_updater_container.py tests/test_updater.py docker/updater.py
+        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/updater_path.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_demo_mode.py tests/test_diagnostic.py tests/test_sharing_port.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py deploy/stores.py tests/test_deploy_stores.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_offsite.py tests/test_offsite_s3.py tests/test_offsite_jobs.py tests/test_offsite_routes.py tests/test_offsite_recover.py tests/offsite_recover_smoke.py tests/fakes3.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_explanations.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_activity_words.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py tests/test_demo_data.py tests/test_look.py tests/test_clock.py tests/test_supply.py tests/test_demo_reset.py tests/test_documents.py tests/test_documents_add.py tests/test_doc_catalog.py tests/test_doc_links.py tests/test_doc_rules.py tests/test_doc_views.py tests/test_upload_aside.py tools/app_test_accounts.py tests/test_app_test_accounts.py tests/test_store_span.py tests/test_updater_container.py tests/test_updater.py docker/updater.py
 
       - name: Shell scripts parse
         if: matrix.shard == 1
@@ -244,6 +244,10 @@ jobs:
       - name: "Off-site routes and page (#156): admin only, the fresh check, a test before saving, the recovery phrase confirmed, runs, every refusal, nothing secret in any answer or log, the page's words in node"
         if: matrix.shard == 3
         run: python tests/test_offsite_routes.py
+
+      - name: "Off-site disaster recovery (#156): the key back from the phrase or the key file, a copy brought back only whole and the backup its name says, no database touched, nothing secret printed"
+        if: matrix.shard == 3
+        run: python tests/test_offsite_recover.py
 
       - name: Upload tests (who may upload, refused paths and zips, limits, encryption, export, cleanup)
         if: matrix.shard == 3
@@ -797,6 +801,36 @@ jobs:
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
           python3 tests/docker_smoke.py --receiver http://127.0.0.1:8731
 
+      - name: Recover a new machine from off-site copies in MinIO (#156)
+        run: |
+          KEY="sanguityciaccess"
+          SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          echo "::add-mask::$SECRET"
+          # Q1 (a, owner OK 2026-12-19): minio/minio pinned by digest (newest published 2025 community image digest)
+          docker run -d --name sanguity-ci-minio --network sanguity-ci_default --network-alias minio \
+            -e "MINIO_ROOT_USER=$KEY" -e "MINIO_ROOT_PASSWORD=$SECRET" \
+            minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e server /data
+          for i in $(seq 1 30); do docker exec sanguity-ci-minio curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/live 2>/dev/null && break; sleep 2; done
+          docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" app \
+            python3 tests/offsite_recover_smoke.py bucket --endpoint http://minio:9000 --bucket sanguity-ci --access-key "$KEY" --secret "$SECRET"
+          python3 tests/offsite_recover_smoke.py send --base http://127.0.0.1:8730 --endpoint http://minio:9000 --bucket sanguity-ci \
+            --access-key "$KEY" --secret "$SECRET" --phrase-file "$RUNNER_TEMP/offsite-phrase" --state-file "$RUNNER_TEMP/offsite-state.json"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/offsite-phrase")"
+          docker compose stop
+          mkdir -p "$RUNNER_TEMP/old"
+          mv data auth backups watch-data "$RUNNER_TEMP/old/"
+          mkdir -p data auth backups watch-data
+          printf '%s\n' http://minio:9000 '' sanguity-ci sanguity path "$KEY" "$SECRET" "$(cat "$RUNNER_TEMP/offsite-phrase")" '' | \
+            docker compose run --rm -T setup python3 -I /app/docker/setup.py recover-offsite
+          old_keys=$(grep -v '^#' "$RUNNER_TEMP/old/auth/data_key" | grep -v '^$')
+          new_keys=$(grep -v '^#' auth/data_key | grep -v '^$' | head -n "$(echo "$old_keys" | wc -l)")
+          test "$old_keys" = "$new_keys"
+          f=$(ls backups | grep -E '^sanguity-backup-[0-9-]+\.tar\.gz$' | tail -1)
+          docker compose run -T --rm --no-deps app python -m server.manage restore "/backups/$f" --yes
+          docker compose up -d
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
+          python3 tests/offsite_recover_smoke.py compare --base http://127.0.0.1:8730 --bucket sanguity-ci --state-file "$RUNNER_TEMP/offsite-state.json"
+
       - name: Show the containers and their logs
         if: failure()
         run: |
@@ -805,7 +839,9 @@ jobs:
 
       - name: Stop and remove
         if: always()
-        run: docker compose down -v
+        run: |
+          docker rm -f sanguity-ci-minio || true
+          docker compose down -v
 
   # The install templates in deploy/: each parses, uses the released image, and has the same services, folders and
   # ports as compose.release.yaml. The TrueNAS app is rendered with TrueNAS's own app library, as their CI does.
