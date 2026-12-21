@@ -39,6 +39,13 @@ description; the CasaOS app's `x-casaos` and each service's own. Change the word
 any field that isn't what `store.yaml` says, naming the file and the field. The services themselves (images, ports,
 folders, users) stay written by hand in each template, and `check.py` compares them with `compose.release.yaml`.
 
+The pictures are in [`docs/stores/`](../docs/stores/), and `python3 tools/make_store_assets.py` draws them: the icon
+from the mark (`icon.svg`, and `icon-1024.png`, `icon-512.png` and `icon-256.png` on a transparent square), CasaOS's
+thumbnail in the banner's layout (`thumbnail-1200x630.png`), and five screenshots of the fictional demo: Overview,
+Documents, Labs, Timeline and Costs (`screenshot-N-1280x800.png`, and `gallery-N-2160x1350.png` at 1.5x to attach for
+TrueNAS). `store.yaml` names the ones the stores link. Draw them again in a release that changes those pages or the
+logo, and commit them.
+
 ## The release's store files: `store-files-X.Y.Z.tar.gz`
 
 Each release (not a prerelease) carries the stores' files, ready to copy: `store-files-X.Y.Z.tar.gz`, and beside it
