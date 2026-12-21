@@ -56,11 +56,12 @@ The owner does this, in their own words: nothing in this repository posts to tru
    nothing to change; `python3 .github/scripts/port_validation.py` finds no default taken (if one is, take the next
    free ones it prints, here first); `python3 .github/scripts/ci.py --app sanguity --train community --test-file
    basic-values.yaml` starts the app.
-5. Open a draft pull request linking the issue, and attach the icon and screenshots `store.yaml` names. Their
-   reviewer uploads them to `media.sys.truenas.net`, where `app.yaml` already links them (`icons/icon.png`,
-   `screenshots/screenshot1.png` to `screenshot4.png`, in `store.yaml`'s order). If the reviewer gives other
-   addresses, change `stores.truenas.media` (or the names in `stores.py`'s `truenas_pictures`), run
-   `python3 deploy/stores.py`, then `python3 deploy/stores.py bundle --version X.Y.Z --digest <the digest in the release's
-   image-digest.txt> --out /tmp/store-files` and copy `truenas/sanguity/` from there again.
+5. Open a draft pull request linking the issue, and attach `docs/stores/icon-1024.png` and the five
+   `docs/stores/gallery-N-2160x1350.png`, in order. Their reviewer uploads them to `media.sys.truenas.net`, where
+   `app.yaml` already links them (`icons/icon.png`, `screenshots/screenshot1.png` to `screenshot5.png`, in that
+   order). If the reviewer gives other addresses, change `stores.truenas.media` (or the names in `stores.py`'s
+   `truenas_pictures`), run `python3 deploy/stores.py`, then `python3 deploy/stores.py bundle --version X.Y.Z
+   --digest <the digest in the release's image-digest.txt> --out /tmp/store-files` and copy `truenas/sanguity/` from
+   there again.
 
 Their Renovate bot then proposes new image tags as releases are published.

@@ -9,8 +9,8 @@ Writes:
   icon-192.png, -512     the drop on a transparent square ("any": Android, desktop installs)
   maskable-512.png       the drop inside the safe zone on the page colour, for launchers that cut icons to a shape
   apple-touch-icon.png   180 px on the page colour (iOS fills transparency with black, so it's opaque)
-and docs/logo/sanguity-avatar.png, 500 px on the page colour: the GitHub organization's picture, and the icon the
-TrueNAS, Unraid and CasaOS templates show (they link it from main).
+and docs/logo/sanguity-avatar.png, 500 px on the page colour: the GitHub organization's picture. The app stores'
+icons are tools/make_store_assets.py's, in docs/stores/ (it draws them with draw() below).
 The PNGs are committed; run this again only when the logo changes.
 """
 import os, shutil
