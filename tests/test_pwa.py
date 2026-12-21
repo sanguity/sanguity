@@ -608,7 +608,7 @@ class Pwa(unittest.TestCase):
     def test_early_end_clears_and_stops_prefetches(self):
         # (#1321) sgEarlyEnd() clears unused prefetches and stops a late me answer from starting more;
         # app.js calls it on every early exit in boot() as well as after sanguity:ready.
-        from tests.pagejs import page_js
+        from pagejs import page_js
         pre = r"""
 var REAL_CALLS = [], RESOLVE_ME = null, window = {}, location = {search: '', hash: ''};
 var localStorage = {getItem() { return null; }};
