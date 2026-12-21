@@ -94,7 +94,6 @@ NO_EXPLANATION |= {k: _NO_PAGE for k in ("2701-1", "2956-1", "3167-4", "74661-0"
 KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
                         "Viral load", "Hepatitis", "Urine"}      # slice 8
-KNOWN_MISSING_UNITS = {"u/l"}   # (slice 7: Task 4)
 # (#1520 slice 6) common other codes of a lab this slice explains, each the same test and specimen as its entry says,
 # checked on the NLM's LOINC table: a series coded so finds the entry by that code alone (#1951)
 OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8", "14930-2": "3053-6",
@@ -104,6 +103,12 @@ OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8", 
                  "19197-3": "2857-1", "83112-3": "2857-1", "14918-7": "3013-0", "56536-6": "8098-6",
                  "46267-1": "6968-2", "14874-2": "3948-7", "14877-5": "3968-5", "14946-8": "4086-5",
                  "20568-2": "2842-3", "31147-2": "20507-0"}
+# (#1520 slice 7) the units the page shows a lab or vital in, beside those the coverage test reads from the demo,
+# units.TESTS, common.VITALS and units' temperature and length choices: demo/generate.py --big's other lab units
+# (2026-12-19), and spellings the importers' fixtures carry
+UNITS_SHOWN = {"ng/mL", "ug/dL", "pg", "fL", "M/uL", "mL/min/1.73m2", "pg/mL", "uIU/mL", "mg/L", "ng/dL", "mm/hr",
+               "x10E3/uL", "10*3/uL", "Thousand/uL", "x10E6/uL", "Million/uL", "gm/dL", "IU/L", "mIU/L", "mm[Hg]", "Cel",
+               "degC", "degF", "[in_i]", "mL/min/{1.73_m2}"}
 P0, U0, T0 = (lambda d: d["panels"][0]), (lambda d: d["units"][0]), (lambda d: d["terms"][0])   # noqa: E731
 
 
@@ -622,7 +627,16 @@ class Coverage(unittest.TestCase):
         self.assertEqual({p for p in panels if p.lower() not in explanations.index()["panelNames"]}, KNOWN_MISSING_PANELS)
         units = {explanations.unit_key(u) for t in units_mod.TESTS.values() for u in t[:2]} | \
             {explanations.unit_key(s["unit"]) for s in self.demo_labs}
-        self.assertEqual(units - set(explanations.index()["units"]), KNOWN_MISSING_UNITS)
+        self.assertEqual(units - set(explanations.index()["units"]), set())   # (#1520 slice 7, owner OK 2026-12-19)
+
+    def test_units_are_complete(self):   # (#1520 slice 7) every unit the page shows a lab or a vital in has its words
+        shown = ({u for t in units_mod.TESTS.values() for u in t[:2]} | {s["unit"] for s in self.demo_labs}
+                 | {u for _, u in common.VITALS.values()} | set(units_mod.TEMP_UNITS.values())
+                 | set(units_mod.LENGTH_UNITS.values()) | UNITS_SHOWN)
+        self.assertEqual(len(shown), 41)
+        self.assertEqual(sorted(u for u in shown if explanations.unit_key(u) not in explanations.index()["units"]), [])
+        self.assertEqual(len(explanations.load()["units"]), 28)
+        self.assertEqual(len(explanations.index()["units"]), 36)
 
 
 class Route(unittest.TestCase):
