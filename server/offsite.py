@@ -47,7 +47,7 @@ Unsealing fails closed: the plaintext goes to dest + ".part" (mode 600, made new
 last chunk authenticates; on any failure nothing is left behind and Refused is raised. place() puts a backup brought back
 in place, never over a file.
 """
-import base64, binascii, contextlib, datetime, functools, hashlib, itertools, json, os, re, secrets, shutil
+import base64, binascii, contextlib, datetime, functools, hashlib, itertools, json, os, re, secrets, shutil, tempfile
 from collections import namedtuple
 
 from cryptography.exceptions import InvalidTag
@@ -255,36 +255,49 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+WORK = ".sanguity-offsite-"   # backup.OFFSITE_WORK (a test pins that they agree): a folder so named is cleared at start-up
+
+
 def place(local, dest):
     """local put at dest, never over a file there: "placed", or "same" / "different" for what's there already.
-    Linked (local is in the run's folder, beside it), else copied to dest.part (made new) and that linked."""
+    Linked (local is in the run's folder, beside it), else copied into a folder of its own beside dest and renamed
+    over dest, first taken with an empty file (O_EXCL), as a rename alone would go over a file. A kill between those
+    two leaves the empty file: no backup is empty, so the next place() goes over it."""
     def here():
         return "same" if os.path.isfile(dest) and not os.path.islink(dest) and sha256_of(dest) == sha256_of(local) else "different"
-    if os.path.lexists(dest):
+
+    def only_taken():
+        return os.path.isfile(dest) and not os.path.islink(dest) and os.path.getsize(dest) == 0
+    if os.path.lexists(dest) and not only_taken():
         return here()
     os.chmod(local, 0o600)
-    try:
-        os.link(local, dest)
-        return "placed"
-    except FileExistsError:
-        return here()
-    except OSError:   # (another file system, or one without links)
-        pass
-    part = dest + ".part"
-    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
+    if not os.path.lexists(dest):
+        try:
+            os.link(local, dest)
+            return "placed"
+        except FileExistsError:
+            return here()
+        except OSError:   # (another file system, or one without links)
+            pass
+    with tempfile.TemporaryDirectory(prefix=WORK, dir=os.path.dirname(dest) or ".") as work:
+        part = os.path.join(work, os.path.basename(dest))
+        fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with open(local, "rb") as src, os.fdopen(fd, "wb") as out:
             shutil.copyfileobj(src, out, 1 << 20)
             out.flush()
             os.fsync(out.fileno())
         try:
-            os.link(part, dest)
+            os.close(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))   # the name taken, never over a file
         except FileExistsError:
-            return here()
-        return "placed"
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(part)
+            if not only_taken():
+                return here()
+        try:
+            os.replace(part, dest)
+        except BaseException:
+            if only_taken():
+                os.remove(dest)
+            raise
+    return "placed"
 
 
 # ---------------------------------------------------------------- the recovery phrase

@@ -12,7 +12,7 @@ fictional keys only.
 
   python3 tests/test_offsite.py
 """
-import ast, base64, contextlib, datetime, hashlib, json, os, re, sqlite3, stat, sys, tempfile, time, unittest
+import ast, base64, contextlib, datetime, hashlib, json, os, re, shutil, sqlite3, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 from cryptography.exceptions import InvalidTag
@@ -1664,6 +1664,73 @@ class Place(unittest.TestCase):
         with open(self.dest, "rb") as f:
             self.assertEqual(f.read(), b"zq7 fictional backup bytes")
         self.assertFalse(os.path.exists(self.dest + ".part"))
+
+    def _no_links(self):
+        import errno
+        return mock.patch("os.link", side_effect=OSError(errno.EPERM, "Operation not permitted"))   # weakened: a folder without hard links (exFAT, some shares)
+
+    def _bytes(self, path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def test_placed_where_no_link_can_be_made(self):   # review 1221, I1
+        with self._no_links():
+            self.assertEqual(offsite.place(self.src, self.dest), "placed")
+            self.assertEqual(self._bytes(self.dest), b"zq7 fictional backup bytes")
+            self.assertEqual(stat.S_IMODE(os.stat(self.dest).st_mode), 0o600)
+            self.assertEqual(sorted(os.listdir(self.dir)), ["dest", "src"], "nothing else is left in the folder")
+            self.assertEqual(offsite.place(self.src, self.dest), "same")
+            other = os.path.join(self.dir, "other")
+            with open(other, "wb") as f:
+                f.write(b"zq7 different bytes")
+            self.assertEqual(offsite.place(other, self.dest), "different")
+        self.assertEqual(self._bytes(self.dest), b"zq7 fictional backup bytes")
+
+    def test_never_over_a_file_that_came_meanwhile_without_links(self):
+        real = shutil.copyfileobj
+
+        def copied(src, out, n):
+            real(src, out, n)
+            with open(self.dest, "wb") as f:
+                f.write(b"zq7 a backup made meanwhile")
+        with self._no_links(), mock.patch("shutil.copyfileobj", copied):   # weakened: only adds a file there during the copy
+            self.assertEqual(offsite.place(self.src, self.dest), "different")
+        self.assertEqual(self._bytes(self.dest), b"zq7 a backup made meanwhile")
+        self.assertEqual(sorted(os.listdir(self.dir)), ["dest", "src"])
+
+    def test_a_failed_rename_leaves_nothing(self):
+        import errno
+        with self._no_links(), mock.patch("os.replace", side_effect=OSError(errno.EIO, "io")):   # weakened: the rename fails, as a share gone away gives
+            with self.assertRaises(OSError):
+                offsite.place(self.src, self.dest)
+        self.assertEqual(os.listdir(self.dir), ["src"])
+
+    def test_what_a_kill_leaves_never_blocks_the_next_try(self):
+        """Killed at the rename, it leaves the name taken by an empty file, and its copy in a folder of its own (which
+        backup.clean_leftovers clears): the next one is placed all the same, with links or without."""
+        class Killed(BaseException):
+            pass
+        for links in (False, True):
+            with self.subTest(links=links):
+                pid = os.fork()
+                if pid == 0:   # a process of its own, ended at the rename with nothing tidied
+                    try:
+                        with self._no_links(), mock.patch("os.replace", side_effect=lambda *a: os._exit(9)):   # weakened: the kill itself
+                            offsite.place(self.src, self.dest)
+                    finally:
+                        os._exit(1)
+                self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 9)
+                self.assertEqual(os.path.getsize(self.dest), 0)
+                left = [n for n in os.listdir(self.dir) if n not in ("src", "dest")]
+                self.assertEqual([n.startswith(backup.OFFSITE_WORK) for n in left], [True])
+                with contextlib.ExitStack() as after:
+                    if not links:
+                        after.enter_context(self._no_links())
+                    self.assertEqual(offsite.place(self.src, self.dest), "placed")
+                self.assertEqual(self._bytes(self.dest), b"zq7 fictional backup bytes")
+                self.assertEqual(backup.clean_leftovers(self.dir), 1)
+                self.assertEqual(sorted(os.listdir(self.dir)), ["dest", "src"])
+                os.remove(self.dest)
 
 
 if __name__ == "__main__":
