@@ -209,7 +209,7 @@ class Words(unittest.TestCase):
         self.assertEqual(got, ["turned on notifications of supply running low", "turned off notifications of supply running low",
                                "turned on the medication's name in notifications of supply running low",
                                "turned off the medication's name in notifications of supply running low",
-                               "turned on notifications of dose reminders", "turned off notifications of new results",
+                               "turned on notifications of dose reminders", "turned off notifications of new records",
                                "couldn't send a notification of a supply running low after 4 tries (The notification server answered 500.)"])
 
     def test_a_dispute_of_a_bill(self):   # claim appeals 3 (#1673): what was done, never its bill, amount or note
