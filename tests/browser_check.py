@@ -1211,6 +1211,75 @@ def sharing_port_links_check(browser, base, cookies, check):
     return errs
 
 
+def sharing_port_feed_check(browser, base, cookies, check):
+    """(sharing-port 5, #1339) The calendar feed with a sharing port on.
+    - A new feed's From the internet, ticked, says the address. Made with it, its address is the sharing address's and
+      the port answers a calendar; its own switch is on, and owners' list says “from the internet”.
+    - Turned off, it asks. Cancelled, the switch is back with focus on it. Confirmed, the feed has a new address at the
+      app's, focused: the sharing port refuses it and the app's answers, and the old internet address answers nowhere.
+    - axe light and dark on both. Returns script errors."""
+    sbase = sharing_port_up()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies(cookies)
+    pg, errs, got, serious = ctx.new_page(), [], {}, []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    def status(url):
+        r = ctx.request.get(url)
+        return [r.status, r.headers.get("content-type", "").split(";")[0]]
+    try:
+        pg.goto(base + "/sharing.html?profile=1#calendar")
+        pg.wait_for_selector("#calendar:not([hidden])", timeout=10000)
+        pg.evaluate("fetch('api/profiles/1/calendar', {method: 'DELETE', headers: {'X-Sanguity': '1'}})")   # (any feed of an earlier part: none here)
+        pg.reload()
+        pg.wait_for_selector("#calNew:not([hidden]) #calNetRow:not([hidden])", timeout=10000)
+        got["new"] = pg.evaluate("[document.getElementById('calNet').checked, document.getElementById('calNet').closest('label').textContent.trim(), "
+                                 "document.getElementById('calNetHint').textContent, document.getElementById('calNet').getAttribute('aria-describedby')]")
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            serious += axe_check(pg, f"Calendar feed, new, with a sharing port, {theme}")[0]
+        pg.emulate_media(color_scheme="light")
+        pg.click("#calCreate")
+        pg.wait_for_selector("#calSetup:not([hidden])", timeout=10000)
+        out = pg.input_value("#calUrl")
+        got["out"] = [out.split("api/")[0], status(out)]
+        got["have"] = pg.evaluate("""[document.getElementById('calNetNowRow').hidden, document.getElementById('calNetNow').checked,
+          document.getElementById('calNetNowHint').textContent, [...document.querySelectorAll('#calList tr')].map(r => r.cells[1].textContent)]""")
+        pg.click("#calNetNow")
+        got["cancel"] = answer_ask(pg, yes=False)
+        got["cancelled"] = pg.evaluate("[document.getElementById('calNetNow').checked, document.activeElement.id]")
+        pg.click("#calNetNow")
+        got["ask"] = answer_ask(pg)
+        demo_until(pg, f"(v => !!v && v !== {json.dumps(out)})(document.getElementById('calUrl').value)", ms=10000)
+        home = pg.input_value("#calUrl")
+        got["home"] = [home.split("api/")[0], status(home), status(sbase + "/" + home.split("/", 3)[3]), status(out),
+                       pg.evaluate("document.activeElement.id"), pg.evaluate("document.getElementById('calNetNow').checked")]
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            serious += axe_check(pg, f"Calendar feed, its own, with a sharing port, {theme}")[0]
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        try:
+            pg.evaluate("fetch('api/profiles/1/calendar', {method: 'DELETE', headers: {'X-Sanguity': '1'}})")
+        except Exception:
+            pass
+        ctx.close()
+    check("Calendar feed with a sharing port (#1339): a new feed's From the internet, ticked, says the address; made with it, "
+          "its address is the sharing address's and the port answers a calendar; its switch on, owners' list says so; axe clean",
+          "stopped" not in got and got["new"] == [True, "Can be fetched from the internet",
+              f"At {sbase}. Google Calendar and Outlook on the web need it; without it, only a calendar app on your home network gets updates.", "calNetHint"]
+          and got["out"] == [sbase + "/", [200, "text/calendar"]]
+          and got["have"][:3] == [False, True, f"At {sbase}. Changing it gives your feed a new address: subscribe again with it."]
+          and any(s.endswith(", from the internet") for s in got["have"][3]) and not serious, [got, serious])
+    check("…turned off it asks first (Cancel: the switch back, focus on it); confirmed, a new address at the app's, focused, "
+          "which the sharing port refuses and the app answers; the old internet address answers nowhere",
+          "stopped" not in got and got["cancel"][0] == "Keep your feed on your home network?" and got["cancelled"] == [True, "calNetNow"]
+          and got["ask"][0] == "Keep your feed on your home network?"
+          and got["home"][:2] == [base + "/", [200, "text/calendar"]] and got["home"][2][0] == 404 and got["home"][3][0] == 404
+          and got["home"][4:] == ["calUrl", False], got)
+    return errs
+
+
 def sharing_port_refuses_check(browser, base, cookies, check):
     """(sharing-port 5, #1339) Through the sharing port a browser gets only the share page's files and robots.txt: the
     sign-in page, /, Settings, setup, the service worker and /api/me are the bare "Not found.", with no cookie set, even
@@ -24597,7 +24666,7 @@ def main():
         try:
             start_part("sharing")   # sharing-port 5 (#1339): --part sharing, the sharing port's listener opened in-process beside the app: General's Check now, share links and a calendar feed through it, what it refuses
             sp_cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
-            for f in (sharing_port_open_check, sharing_port_links_check, sharing_port_refuses_check):   # (Task 6 adds feed between links and refuses)
+            for f in (sharing_port_open_check, sharing_port_links_check, sharing_port_feed_check, sharing_port_refuses_check):
                 errs1339p = f(browser, base, sp_cookies, check)
                 check(f"…{f.__name__}: no script error", not errs1339p, errs1339p)
         except Skip:   # #1029: a part this run leaves out

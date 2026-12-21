@@ -191,6 +191,11 @@
           <label class="check switch"><input type="checkbox" role="switch" id="calMeds" checked> Also show medication reminders (repeating, at the times set on each medication) and supply running low, for medications with Remind me on under Supply</label>
         </div></div>
       </div>
+      <!-- (#1339, sharing-port 5) only while a sharing port is on (calendar-feed.js): ticked to start with -->
+      <div class="set-row" id="calNetRow" hidden>
+        <div class="set-row-lbl"><p class="set-row-name">From the internet</p><p class="hint" id="calNetHint"></p></div>
+        <div class="set-row-ctl"><label class="check switch"><input type="checkbox" role="switch" id="calNet" checked aria-describedby="calNetHint"> Can be fetched from the internet</label></div>
+      </div>
       <div class="row"><button class="btn primary" id="calCreate" type="button">Create my calendar feed</button></div>
     </div>
     <div id="calHave" hidden>
@@ -205,6 +210,11 @@
           <label class="check switch"><input type="checkbox" role="switch" id="calLabsNow"> Expected lab draws</label>
           <label class="check switch"><input type="checkbox" role="switch" id="calMedsNow"> Medication reminders and supply running low</label>
         </div></div>
+      </div>
+      <!-- (#1339, sharing-port 5) a feed's mark, changed with a new address (calendar-feed.js); while a sharing port is on, or the feed is marked -->
+      <div class="set-row" id="calNetNowRow" hidden>
+        <div class="set-row-lbl"><p class="set-row-name">From the internet</p><p class="hint" id="calNetNowHint"></p></div>
+        <div class="set-row-ctl"><label class="check switch"><input type="checkbox" role="switch" id="calNetNow" aria-describedby="calNetNowHint"> Can be fetched from the internet</label></div>
       </div>
       <div class="set-row">
         <div class="set-row-lbl"><p class="set-row-name">The feed's address</p>

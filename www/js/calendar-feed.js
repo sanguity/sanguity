@@ -4,7 +4,8 @@
    Follows the page's profile picker (#profile, filled by sharing.js) without changing sharing.js. Like the profile's
    other parts (settings.js setShow), till the profile picked has its feed drawn, the last one's can't be used (busy);
    what's answered for a profile no longer picked is said in a toast with its name, never drawn under another's (#367:
-   a feed's address, shown once, never under another profile's name). */
+   a feed's address, shown once, never under another profile's name). While a sharing port is on (#1339), a feed can be
+   made for the internet, and moved there or back with a new address. */
 "use strict";   // $, el and api come from util.js, copyBtn from util-app.js; qrShow from qr.js
 /* Calendar feed's sentence under its title (#1311, sharing.js's sidebar, o.found): whether your feed of the profile pid
    is on, and when your calendar app last fetched it, once it's loaded (CAL_NOW: {pid, feed}) */
@@ -22,6 +23,7 @@ function calFound(pid) {
   const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; } };
   const when = t => t ? fmtDT(t * 1000) : "not yet";   // this person's time zone and format (dates.js)
   const SAYS = {minimal: "Minimal", full: "Full"};
+  let NET_AT = null;   // (#1339, sharing-port 5) the sharing address while a sharing port is on (the listing's sharing), else null
 
   async function call(path, method = "GET", body) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -53,8 +55,8 @@ function calFound(pid) {
     qr = qrShow(url, {what: "the feed's address", caption: "Scan it with the phone's camera to take the address there, then subscribe to it.", field: true});
     if (qr) { copy.after(qr.btn); $("#calSetup .cal-url").after(qr.fig); }
     const r = reach(u);
-    // (#1679) at a local address, where the public address is set, as beside a share link
-    $("#calReach").replaceChildren(r, ...localAddress(u.hostname) ? [" ", ...publicAddressAt()] : []);
+    // (#1679) at a local address, where the public address is set (or the feed's switch while a sharing port is on, #1339), as beside a share link
+    $("#calReach").replaceChildren(r, ...localAddress(u.hostname) ? [" ", ...(NET_AT && !CAL_NOW?.feed?.internet ? ["Turn on “From the internet”, above, for an address they can reach."] : publicAddressAt())] : []);
     $("#calReach").hidden = !r;
     $("#calSetup").hidden = false;
     $("#calUrl").focus();
@@ -70,6 +72,9 @@ function calFound(pid) {
     catch (e) { if (n === loads) { card.hidden = true; busyPart(card, false); CAL_NOW = null; sideFound(); } return; }
     if (n !== loads) return;   // loaded again since (another profile picked, or this one away and back): that one's drawn
     CAL_NOW = {pid, feed: d.mine}; sideFound();
+    NET_AT = d.sharing?.address || null;
+    $("#calNetRow").hidden = !NET_AT;   // a new feed's box: only while a sharing port is on (its ticked state kept as the person left it)
+    if (NET_AT) $("#calNetHint").textContent = `At ${NET_AT}. Google Calendar and Outlook on the web need it; without it, only a calendar app on your home network gets updates.`;
     busyPart(card, false);
     card.hidden = false;
     $("#calSetup").hidden = true;
@@ -84,12 +89,16 @@ function calFound(pid) {
       $("#calLabsNow").checked = f.labs;
       $("#calMedsNow").checked = f.meds;   // medication reminders (#162)
       shown = {details: f.details, labs: f.labs, meds: f.meds};
+      $("#calNetNowRow").hidden = !NET_AT && !f.internet;   // (#1339) a marked feed keeps its switch, to turn it off
+      $("#calNetNow").checked = f.internet;
+      $("#calNetNowHint").textContent = NET_AT ? `At ${NET_AT}. Changing it gives your feed a new address: subscribe again with it.`
+        : "No sharing port is on now, so nothing fetches it from the internet. Turning this off gives your feed a new address: subscribe again with it.";
     }
     const others = d.everyone || [];
     $("#calOthers").hidden = !others.length;
     $("#calList").replaceChildren(...others.map(o => el("tr", {},
       el("td", {text: o.username + (o.user_id === me ? " (you)" : "")}),
-      el("td", {text: SAYS[o.details] + (o.labs ? ", with expected labs" : "") + (o.meds ? ", with medication reminders" : "")}),
+      el("td", {text: SAYS[o.details] + (o.labs ? ", with expected labs" : "") + (o.meds ? ", with medication reminders" : "") + (o.internet && NET_AT ? ", from the internet" : "")}),
       el("td", {text: when(o.last_fetched)}),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Turn off", "aria-label": `Turn off ${possessive(o.username)} feed`,
         onclick: async ev => {
@@ -121,7 +130,7 @@ function calFound(pid) {
     const details = document.querySelector("input[name=calDetails]:checked").value, p = pid, name = nameOf(p);
     $("#calCreate").disabled = true;
     try {
-      const j = await call(`profiles/${p}/calendar`, "POST", {details, labs: $("#calLabs").checked, meds: $("#calMeds").checked, tz: zone()});
+      const j = await call(`profiles/${p}/calendar`, "POST", {details, labs: $("#calLabs").checked, meds: $("#calMeds").checked, tz: zone(), ...(NET_AT ? {internet: $("#calNet").checked} : {})});
       await made(p, name, j, "Calendar feed made.", "Your calendar feed is ready. Add it to your calendar app with the address below.");
     } catch (e) { if (!theirs(p, name, e.message)) say(e.message, true); }
     $("#calCreate").disabled = false;
@@ -161,6 +170,21 @@ function calFound(pid) {
   $("#calDetailsNow").onchange = () => patch({details: $("#calDetailsNow").value});
   $("#calLabsNow").onchange = () => patch({labs: $("#calLabsNow").checked});
   $("#calMedsNow").onchange = () => patch({meds: $("#calMedsNow").checked});   // (#162)
+  /* (#1339, sharing-port 5) the feed's mark, changed with a new address: its base changes either way (the sharing address
+     or the home one) and the address is shown once, so its calendar apps subscribe again; a token given out for the home
+     network never starts answering on the internet. Asked first; Cancel puts the switch back. */
+  $("#calNetNow").onchange = async () => {
+    const box = $("#calNetNow"), want = box.checked, p = pid, name = nameOf(p);
+    const yes = await ask(want
+      ? {title: "Let calendar apps fetch your feed from the internet?", action: "Get internet address",
+         message: `Your feed gets a new address, at ${NET_AT}. The one it has now stops working at once: subscribe again with the new one.`}
+      : {title: "Keep your feed on your home network?", action: "Get new address",
+         message: "Your feed gets a new address for your home network. The one it has now stops working at once: subscribe again with the new one."});
+    if (!yes) { box.checked = !want; box.focus(); return; }
+    const said = want ? "New address made, for the internet; the old one no longer works." : "New address made, for your home network; the old one no longer works.";
+    try { await made(p, name, await call(`profiles/${p}/calendar/rotate`, "POST", {internet: want}), said, said); }
+    catch (e) { box.checked = !want; if (!theirs(p, name, e.message)) say(e.message, true); }
+  };
   // the address put away, focus on Get a new address, the feed's own controls (#1204: it fell to the page with Done)
   $("#calDone").onclick = () => { $("#calSetup").hidden = true; $("#calUrl").value = ""; unQr(); say(""); $("#calRotate").focus(); };
 
