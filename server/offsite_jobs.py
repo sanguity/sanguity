@@ -728,9 +728,10 @@ def _envelope(db, ctx, listing, force=False, new=None):
     has ended (_tidy), while Sanguity deletes old copies; never in "storage" mode.
 
     new (slice 4, Q7 a; M7, slice 5): a new recovery phrase's 16 bytes. The envelope is written under the next number
-    (offsite.next_envelope_name), never in place, read back and opened with it; on a failed read-back the name just
-    written is tidied (and whatever is left is stored as retired on the failed run, so it never holds the lease) and
-    the old phrase and envelope stay untouched. Only after read-back succeeds is it kept (offsite.set_recovery_entropy)
+    (offsite.next_envelope_name), never in place, read back and opened with it. Its name and this install's older ones
+    are noted as retired on the run before it's sent (_note_retired), so however the run ends none of them holds the
+    lease; on a failed read-back the name just written is tidied, and only what is left stays noted. The old phrase
+    and envelope stay untouched. Only after read-back succeeds is it kept (offsite.set_recovery_entropy)
     and offsite.phrase noted; then this install's envelopes under the old phrase are tidied, and those left (locked, or
     "storage" mode) are "retired": named in the result, so they never hold the lease."""
     out = dict(_NO_ENVELOPE)
@@ -791,9 +792,10 @@ def _envelope(db, ctx, listing, force=False, new=None):
     if not db.execute("SELECT 1 FROM offsite_copies WHERE target=? AND state != 'deleted' LIMIT 1", (ctx.tid,)).fetchone():
         out["envelope"] = mine and mine[0]
         if new is not None:   # (nothing sent there yet: nothing for an envelope to open, so the phrase is kept at once)
+            _note_retired(db, ctx, [*ours, *retired])
             _new_phrase(db, ctx, new)
             out["envelope"] = None
-            out["retired"] = _tidy(db, ctx, listing, at, ours + sorted(retired), now)
+            out["retired"] = _tidy(db, ctx, listing, at, _once(ours + sorted(retired)), now)
         return out   # (nothing sent there yet: nothing for an envelope to open)
     if not (force or new is not None or mine is None or mine[1]["keys"] != keys or now - mine[1]["updated"] >= REFRESH
             or mine[1]["updated"] > now):
@@ -811,15 +813,14 @@ def _envelope(db, ctx, listing, force=False, new=None):
     blob = offsite.seal_envelope(under, keys, uid, now)
     if ctx.cfg.lock_days:
         offsite.note_lock(db, ctx.cfg.lock_days, now + ctx.cfg.lock_days * 86400, now)
+    if new is not None:   # (M7: whatever stops the run from here, none of these ever holds the lease)
+        _note_retired(db, ctx, [name, *ours, *retired])
     ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
     if _read_envelope(ctx, name, under, blob) is not True:
         if new is not None:   # M7: remove or retire the failed new envelope so it never holds the lease
             listing.append({"name": name, "size": len(blob), "at": now})
             at[name] = now
-            left = _tidy(db, ctx, listing, at, [name], now)
-            if left:
-                db.execute("UPDATE offsite_runs SET result=? WHERE id=?",
-                           (json.dumps({"retired": left, "target": ctx.tid}), ctx.rid))
+            _note_retired(db, ctx, [*_tidy(db, ctx, listing, at, [name], now), *retired])
         raise Refused(Refused.READ_BACK)
     listing.append({"name": name, "size": len(blob), "at": now})
     at[name] = now
@@ -827,15 +828,28 @@ def _envelope(db, ctx, listing, force=False, new=None):
     number = offsite._envelope_number(name)
     if new is not None:
         _new_phrase(db, ctx, new)
-        out["retired"] = _tidy(db, ctx, listing, at, [n for n in ours + sorted(retired) if n != name], now)
+        out["retired"] = _tidy(db, ctx, listing, at, [n for n in _once(ours + sorted(retired)) if n != name], now)
     else:
         _tidy(db, ctx, listing, at, [n for n in ours if offsite._envelope_number(n) < number], now)
-        left = _tidy(db, ctx, listing, at, sorted(retired - {name}), now)
+        left = _tidy(db, ctx, listing, at, sorted(retired - {name, *ours}), now)   # (ours still open: no lease)
         if left:
             out["retired"] = left   # (carried on, so they stay known while older runs' rows go)
     if "retired" in out:
         out["target"] = ctx.tid
     return out
+
+
+def _once(names):
+    """names, each once, in order: one noted as retired by a run that then failed can still be one of ours."""
+    return list(dict.fromkeys(names))
+
+
+def _note_retired(db, ctx, names):
+    """The run's result for as long as it hasn't ended done: names, this install's own envelopes that never hold the
+    lease however it ends (_retired), or nothing. Written before what it guards against (a new phrase's envelope sent,
+    or the phrase kept), so a failure, a kill or an update's freeze after it changes nothing."""
+    db.execute("UPDATE offsite_runs SET result=? WHERE id=?",
+               (json.dumps({"retired": sorted(set(names)), "target": ctx.tid}) if names else None, ctx.rid))
 
 
 def _new_phrase(db, ctx, new):
@@ -847,9 +861,10 @@ def _new_phrase(db, ctx, new):
 
 def _retired(db, tid):
     """The names of this install's own envelopes at target tid under a phrase since replaced (Q7 a), or a new-phrase
-    envelope whose read-back failed (M7), as the runs' results kept name them."""
+    envelope whose run didn't end well (M7), as the runs' results kept name them: this run's own too, from before an
+    update's freeze put it back in the queue."""
     out = set()
-    for r in db.execute("SELECT result FROM offsite_runs WHERE state IN ('done', 'failed') AND result LIKE '%\"retired\"%'"):
+    for r in db.execute("SELECT result FROM offsite_runs WHERE result LIKE '%\"retired\"%'"):
         got = json.loads(r["result"])
         if got.get("target") == tid and isinstance(got.get("retired"), list):
             out |= {n for n in got["retired"] if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)}
