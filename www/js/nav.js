@@ -42,10 +42,16 @@ function bugDetails(label, stage) {
   return [`Sanguity ${label}${stage ? " " + stage : ""}`, `${browser} on ${os}`, `screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
     dark ? "dark" : "light", `text ${text}%`].join(" · ");
 }
-/* (#1974) a profile's initials: the first letter or digit of the first and last word that have one, uppercased, or "?" */
+/* (#1974) a profile's initials: the first letter or digit of the first and last word that have one, uppercased; or the
+   first emoji of an all-emoji name; or "?" */
 function profileInitials(name) {
-  const words = plainText(name).trim().split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean);
-  return ((words.length > 1 ? [words[0], words.at(-1)] : words).join("") || "?").toUpperCase();
+  const text = plainText(name).trim();
+  const words = text.split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean);
+  if (words.length) return (words.length > 1 ? [words[0], words.at(-1)] : words).join("").toUpperCase();
+  const parts = typeof Intl?.Segmenter === "function"
+    ? [...new Intl.Segmenter(undefined, {granularity: "grapheme"}).segment(text)].map(x => x.segment)
+    : [...text];
+  return parts.find(g => /(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u.test(g)) || "?";
 }
 function menuWire(m) {
   const {btn, list} = m, its = () => [...list.querySelectorAll("[role^=menuitem]")].filter(x => !x.hidden);
