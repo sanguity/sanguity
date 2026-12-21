@@ -18,8 +18,7 @@ seconds. Then **Settings → Install → Connected sources (experimental)** appe
 again, and so does `… config set CONNECTED_SOURCES 0`. Setting `CONNECTED_SOURCES` in the environment alone does
 nothing after the first start (#1158).
 
-On, the profile's Sources has **Portals and health plans**, the connect step has Find your provider, **Settings →
-Notifications** offers **New results**, and **Settings → Install → Outside connections** lists the connected sources and
+On, the profile's Sources has **Portals and health plans**, the connect step has Find your provider, and **Settings → Install → Outside connections** lists the connected sources and
 provider directory switches. Off, the server refuses every connection, sync and directory route and contacts nobody for
 them.
 
@@ -86,9 +85,8 @@ looks anything up.
 
 ## Notifications
 
-With a notification server set up ([Notifications](../README.md#notifications)), each person can turn on **New results**
-under **Settings → Notifications**, for each profile they can see: a connected portal's sync brought new records. A
-notification says only which profile and what kind.
+With a notification server set up ([Notifications](../README.md#notifications)), each person can turn on **New records**
+under **Settings → Notifications**, for each profile they can see: a connected portal's pull that brought new records sends one, as any import someone else brings does (not to whoever pressed Sync now). A notification says only which profile and what kind.
 
 ## Privacy
 
