@@ -132,7 +132,7 @@ def sweep(every, sample):
 # parts left: an `if PART == …` prelude makes it through the app (never by writing what a check reads), and a module
 # main() needs goes in the imports at the top, since an `import` inside main() makes the name main()'s own in every
 # part.
-PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6", "demo", "smoke")
+PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6", "demo", "sharing", "smoke")
 # a pull request's quick check (smoke, CI's on every pull request and push to main): only with --part smoke, never in a
 # whole run, where the other parts check all it does and more. A full run (the nightly, a release, the full-ci label) runs
 # every part, smoke too
@@ -963,6 +963,151 @@ def demo_until(pg, expr, ms=20000):
             return
         pg.wait_for_timeout(100)
     raise TimeoutError(f"waited {ms} ms for {expr}")
+
+
+# (sharing-port 5, #1339) the sharing part: python -m server's own sharing listener (__main__.sharing_listener) opened in this
+# process beside the app, on a free port, its address http://127.0.0.1:<port> (a local address may be http://), on the
+# settings in force; General saves them and sharing_restart puts them in force as a restart that ran healthy does
+# (in-process, as #1121's check restarts). Closed, with the four back at their defaults in force, when the part ends.
+SHARING_APP = None   # [uvicorn.Server, thread, base_url] while it listens
+SHARING_FOUR = ("SHARING_PORT", "SHARING_ADDRESS", "SHARING_TLS", "SHARING_TRUSTED_PROXIES")
+
+
+def sharing_restart():
+    """The restart settings saved for the next start put in force, as a restart that ran healthy would."""
+    from server import server_settings as ss
+    ss.start(say=lambda *a: None)
+    ss.promote(say=lambda *a: None)
+
+
+def sharing_free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def sharing_port_up():
+    """The sharing listener's base URL, opened once on the settings in force; for a check run on its own (--checks) with
+    none in force, they're saved first as the command line saves them, on a free port."""
+    global SHARING_APP
+    if SHARING_APP:
+        return SHARING_APP[2]
+    from server import __main__ as entry, main, server_settings as ss
+    if ss.sharing_address_in_force() is None:
+        port = sharing_free_port()
+        ss.change({"SHARING_PORT": port, "SHARING_ADDRESS": f"http://127.0.0.1:{port}"}, by="the browser check")
+        sharing_restart()
+    srv = entry.sharing_listener(main.app)
+    assert srv is not None, "the sharing listener didn't open on the settings in force"
+    run = threading.Thread(target=srv.run, daemon=True)
+    run.start()
+    for _ in range(200):
+        if srv.started or not run.is_alive():
+            break
+        time.sleep(0.05)
+    assert srv.started, "the sharing listener didn't start"
+    SHARING_APP = [srv, run, ss.sharing_address_in_force()]
+    return SHARING_APP[2]
+
+
+def sharing_port_down():
+    """The listener closed, and the four settings back at their defaults, in force (nothing done if they are)."""
+    global SHARING_APP
+    from server import server_settings as ss
+    if SHARING_APP:
+        SHARING_APP[0].should_exit = True
+        SHARING_APP[1].join(10)
+        SHARING_APP = None
+    nxt = ss.next_values()
+    if any(ss.value(n) != ss.DEFS[n].default or nxt.get(n, ss.DEFS[n].default) != ss.DEFS[n].default for n in SHARING_FOUR):
+        ss.change({n: None for n in SHARING_FOUR}, by="the browser check")
+        sharing_restart()
+
+
+def sharing_port_open_check(browser, base, cookies, check):
+    """(sharing-port 5, #1339) General → Sharing port set through the page (its port and address, asked first, Later),
+    then in force as a restart puts it: a last row, Check it from outside, whose Check now is a link to the address's
+    robots.txt opened in a new tab (never fetched by the page), which the listener answers; none before the restart.
+    Tab reaches it after the last setting; axe in both themes. Returns script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies(cookies)
+    pg, errs, got, serious = ctx.new_page(), [], {}, []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    port = sharing_free_port()
+    address = f"http://127.0.0.1:{port}"
+    try:
+        pg.goto(base + "/settings.html?profile=1#general")
+        pg.wait_for_selector("#rs-sharing-port", timeout=20000)
+        pg.fill("#rs-sharing-port", str(port))
+        pg.fill("#rs-sharing-address", address)
+        pg.click("#setBar button:has-text('Save')")
+        answer_ask(pg, fill="change it")
+        answer_ask(pg, yes=False)   # Later
+        pg.wait_for_selector("#rsRestart", timeout=10000)
+        got["before"] = pg.locator("#rsSharingCheck").count()
+        sharing_restart()   # (as Docker's restart would: the start-up path, in-process)
+        got["base"] = sharing_port_up()
+        pg.reload()
+        pg.wait_for_selector("#rsSharingCheck", timeout=20000)
+        got["row"] = pg.evaluate("""(a => [a.closest('section').id, a.textContent, a.getAttribute('href'), a.target, a.rel,
+          a.getAttribute('aria-describedby').split(' ').map(i => document.getElementById(i)?.textContent),
+          a.closest('.set-row').previousElementSibling?.dataset.name])(document.getElementById('rsSharingCheck'))""")
+        pg.focus("#rs-sharing-trusted-proxies")
+        pg.keyboard.press("Tab")
+        got["tab"] = pg.evaluate("document.activeElement.id")
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            serious += axe_check(pg, f"General → Sharing port with Check now, {theme}")[0]
+        pg.emulate_media(color_scheme="light")
+        with ctx.expect_page() as opened:
+            pg.click("#rsSharingCheck")
+        tab = opened.value
+        tab.wait_for_load_state()
+        got["robots"] = [tab.url, tab.evaluate("document.body.innerText")]
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        ctx.close()
+    hint = (f"Opens {address}/robots.txt in a new tab. If it shows “User-agent: *” and “Disallow: /”, that address reaches this "
+            "sharing port. Open it on a phone off your Wi-Fi to check from outside.")
+    check("General → Sharing port (#1339): once it's on (not while it only waits for a restart), a last row, Check it from "
+          "outside, whose Check now is a link to its address's robots.txt in a new tab, described by the row's name and hint",
+          "stopped" not in got and got["before"] == 0 and got["base"] == address
+          and got["row"] == ["gen-sharing", "Check now", address + "/robots.txt", "_blank", "noopener noreferrer",
+                             ["Check it from outside", hint], "SHARING_TRUSTED_PROXIES"], got)
+    check("…Tab reaches it after the last setting; axe finds nothing serious, light and dark; it opens the listener's "
+          "robots.txt", "stopped" not in got and got["tab"] == "rsSharingCheck" and not serious
+          and got["robots"] == [address + "/robots.txt", "User-agent: *\nDisallow: /\n"], [got, serious])
+    return errs
+
+
+def sharing_port_refuses_check(browser, base, cookies, check):
+    """(sharing-port 5, #1339) Through the sharing port a browser gets only the share page's files and robots.txt: the
+    sign-in page, /, Settings, setup, the service worker and /api/me are the bare "Not found.", with no cookie set, even
+    with a session's cookie sent along (cookies don't keep to a port). Returns script errors."""
+    sbase = sharing_port_up()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies(cookies)   # (the app's own session, sent to the sharing port too: same host)
+    pg, errs, got = ctx.new_page(), [], {}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        for path in ("/login.html", "/", "/settings.html", "/setup.html", "/sw.js", "/api/me"):
+            r = ctx.request.get(sbase + path)
+            got[path] = [r.status, r.text(), "set-cookie" in r.headers]
+        r = ctx.request.get(sbase + "/robots.txt")
+        got["robots"] = [r.status, r.text()]
+        pg.goto(sbase + "/login.html")
+        got["page"] = pg.evaluate("document.body.innerText.trim()")
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        ctx.close()
+    check("sharing port (#1339): the sign-in page, /, Settings, setup, the service worker and /api/me are the bare “Not found.” "
+          "there, no cookie set, a session's cookie sent along; robots.txt turns every crawler away",
+          "stopped" not in got and all(got[p] == [404, "Not found.\n", False] for p in ("/login.html", "/", "/settings.html", "/setup.html", "/sw.js"))
+          and got["/api/me"][0] == 404 and not got["/api/me"][2] and got["robots"] == [200, "User-agent: *\nDisallow: /\n"]
+          and got["page"] == "Not found.", got)
+    return errs
 
 
 def demo_banner_check(browser, base, cookies, check):
@@ -24318,6 +24463,19 @@ def main():
             pass
         except Exception as e:
             problems.append(f"demo check stopped: {stopped(e)}")
+
+        try:
+            start_part("sharing")   # sharing-port 5 (#1339): --part sharing, the sharing port's listener opened in-process beside the app: General's Check now, share links and a calendar feed through it, what it refuses
+            sp_cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
+            for f in (sharing_port_open_check, sharing_port_refuses_check):   # (Tasks 5-6 add theirs, in this order: open, links, feed, refuses)
+                errs1339p = f(browser, base, sp_cookies, check)
+                check(f"…{f.__name__}: no script error", not errs1339p, errs1339p)
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:
+            problems.append(f"sharing check stopped: {stopped(e)}")
+        finally:
+            sharing_port_down()
 
         try:
             start_part("smoke")   # --part smoke (only by name): a pull request's quick check, under a minute
