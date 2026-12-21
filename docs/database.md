@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 77**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 78**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -197,7 +197,8 @@ in a unit Sanguity can't convert to its chart's: kept apart, or the same unit wr
 factor of 1, nothing converted). Found by a keyed hash (`lookup`) of the test (its LOINC code, else its name) and the
 unit's comparable form, so it applies to later imports; the test, unit, choice and who are encrypted (`value`). Saved
 again, changed in place (`changed`, `changed_by`). One an import's review made (needs-a-look 5) notes the import and is
-forgotten with its Undo unless used since (`used`). A choice moves the records' revision: the records are named and
+forgotten with its Undo unless used since (`used`). An import's review asks before it's saved (needs-a-look 5): its picks
+wait in `jobs.units` (schema version 78, LOOK-3, sealed) until the save writes them, noting the import. A choice moves the records' revision: the records are named and
 joined by it.
 
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
@@ -438,6 +439,7 @@ erDiagram
         text summary "🔒 JSON: counts, duplicates, range"
         text keep "duplicates saved anyway"
         text labs "🔒 JSON: lab-name matches chosen at the preview"
+        text units "🔒 JSON: unit questions answered at the preview (#1648)"
         text same "possible matches confirmed as the same result"
         int import_id FK
         int aside FK "the upload set aside (#1863)"
@@ -652,7 +654,9 @@ profile's later imports, pulls and results typed in only; a match an admin made 
 name as reported, its unit and LOINC code, and the profile for a profile's own; the name and the series it goes to are
 encrypted. Only admins can change or remove one, but for undoing the import whose review made it (`import_id`, schema
 version 36, #500): that forgets it, unless another import has been saved with it since (`used`) or an admin has
-changed it. Deleting a profile forgets its own (#591, #927). A name a choice was remembered for that a later
+changed it. Deleting a profile forgets its own (#591, #927). This also holds the matches an import's unit question made
+(#1648: a test in two units within one import charted together or kept apart, another test chosen), undone with that
+import the same way. A name a choice was remembered for that a later
 `lab-aliases.json` makes a spelling of a listed lab, or gives a LOINC code, is still read as reported by that profile's
 imports, so the choice still applies (#1337). At the upgrade to version 41 a review's match became its
 import's profile's (keyed with it at the next start), an admin's stayed for every profile, and one whose import was
@@ -1413,7 +1417,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `documents` | `path` |
 | `uploads` | `manifest` |
 | `upload_files` | `path` |
-| `jobs` | `message`, `warnings`, `summary`, `labs` |
+| `jobs` | `message`, `warnings`, `summary`, `labs`, `units` |
 | `import_undos` | `entry` |
 | `edits` | `target_key`, `other_key`, `value` |
 | `same_results` | `a_key`, `b_key`, `value` |
