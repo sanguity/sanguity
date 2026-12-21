@@ -31,7 +31,8 @@ named; or the same unit written another way (ALIAS, only where may_alias allows:
 another it places, two a power of ten apart, nor a percent beside a ratio of units), which annotate joins to the chart by
 a factor of 1, the values as reported. An exact factor always wins: a choice is read only where there's none. Its keys
 (crossmatch.point_key), drawer rows and Same result follow the test, not the name (test_of). Weights, temperatures and
-lengths are never named so: conversions() puts them in the person's unit already.
+lengths are never named so: conversions() puts them in the person's unit already. pair and holds are the one rule,
+shared with an import's review (unitreview.py, needs-a-look 5).
 """
 import math, re
 from decimal import Decimal
@@ -134,6 +135,31 @@ def may_alias(canon, ua, ub):
     return not ((a == "%" and "/" in b) or (b == "%" and "/" in a))
 
 
+def pair(s, f):
+    """(needs-a-look 5) Whether lab series s, beside f (its test's chart: the first series annotate joins to), may be
+    asked about: (its code, lab_factor from its unit to f's, or None) where both units' forms (common.unit_key) are
+    something and differ, the two have one code (_code: else two tests) and aren't both weights, temperatures or
+    lengths (_kin); else None. name_apart's rule (a factor: annotate joins it), shared with an import's review."""
+    uk, fk = common.unit_key(s.get("unit")), common.unit_key(f.get("unit"))
+    if uk == fk or not uk or not fk or _kin(s["unit"], f["unit"]):
+        return None
+    code = _code(s)
+    if code != _code(f):
+        return None
+    return code, lab_factor(_canon(s), s["unit"], f["unit"])
+
+
+def holds(said, canon, unit, to):
+    """(needs-a-look 5) What a person's unit choice (unitchoices.chosen's {"choice", "to_unit"}, or None) says of results
+    in unit beside a chart in unit to: "alias" where it was made against to's form and may_alias still holds, "apart",
+    else None (asked again)."""
+    said = said or {}
+    if (said.get("choice") == "alias" and common.unit_key(said.get("to_unit")) == common.unit_key(to)
+            and may_alias(canon, unit, to)):
+        return "alias"
+    return "apart" if said.get("choice") == "apart" else None
+
+
 def exact_factor(canon, ua, ub):
     """The exact Decimal that turns a value in unit ua into one in ub by a change of prefix, or None."""
     a, b = _unit(canon, ua), _unit(canon, ub)
@@ -229,6 +255,25 @@ def test_of(s):
     return a["test"] if isinstance(a, dict) and isinstance(a.get("test"), str) else s.get("name")
 
 
+TARGETS_MOST = 100   # tests offered as "another test", at most (look.unit_items', unitreview's)
+
+
+def unit_targets(labs, test, unit, most, skip=()):
+    """(#1648) The tests results of test in unit may be said to be ("They're another test"): the first series of each
+    name in labs (not a watch's, a visit's Vitals or one name_apart named) other than test and skip, whose unit has
+    unit's form or is a power of ten from it (exact_factor; never a molar mass, which is one substance's: needs-a-look 5,
+    review M2), by name, at most most: [{"name", "unit"}]."""
+    first = {}
+    for s in labs:
+        if (isinstance(s, dict) and not s.get("watch") and s.get("panel") != "Vitals" and ASKED not in s
+                and isinstance(s.get("name"), str) and isinstance(s.get("unit"), str) and s.get("pts")):
+            first.setdefault(s["name"], s)
+    uk = common.unit_key(unit)
+    return sorted(({"name": n, "unit": f["unit"]} for n, f in first.items() if n != test and n not in skip and (
+        common.unit_key(f["unit"]) == uk or exact_factor(_canon(f), unit, f["unit"]) is not None)),
+        key=lambda t: t["name"].casefold())[:most]
+
+
 def name_apart(data, choice_of):
     """(needs-a-look 4, #1648) Name each lab series in a unit with no exact conversion to its name's first series' (the
     one annotate joins to: the first with results and a unit) for its unit, "<test> (<unit>)", the unit spelled as the
@@ -256,19 +301,16 @@ def name_apart(data, choice_of):
         f = first.get(s["name"]) if named(s) else None
         if f is None or f is s or not (s.get("pts") or s.get("txt")):
             continue
-        uk, fk = common.unit_key(s["unit"]), common.unit_key(f["unit"])
-        if uk == fk or not uk or not fk or _kin(s["unit"], f["unit"]):
+        p = pair(s, f)
+        if p is None or p[1] is not None:
             continue
-        code = _code(s)
-        if code != _code(f) or lab_factor(_canon(s), s["unit"], f["unit"]) is not None:
-            continue
-        test, said = s["name"], choice_of(s["name"], code, s["unit"]) or {}
-        if (said.get("choice") == "alias" and common.unit_key(said.get("to_unit")) == fk
-                and may_alias(_canon(s), s["unit"], f["unit"])):
+        code, test = p[0], s["name"]
+        said = holds(choice_of(test, code, s["unit"]), _canon(s), s["unit"], f["unit"])
+        if said == "alias":
             s[ALIAS] = f["unit"]
             continue
-        s[ASKED] = {"test": test, "to": f["unit"], "code": code, "chosen": "apart" if said.get("choice") == "apart" else None}
-        s["name"] = f"{test} ({spelled.setdefault((test, uk), s['unit'].strip())})"
+        s[ASKED] = {"test": test, "to": f["unit"], "code": code, "chosen": said}
+        s["name"] = f"{test} ({spelled.setdefault((test, common.unit_key(s['unit'])), s['unit'].strip())})"
     return data
 
 

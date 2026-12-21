@@ -269,7 +269,7 @@ def points(data, imp, day, said=frozenset()):
 
 # ---------------------------------------------------------------- results in a unit Sanguity can't convert (needs-a-look 4, #1648)
 
-TARGETS_MOST = 100   # tests offered as "another test", at most (Owner question 7)
+TARGETS_MOST = units.TARGETS_MOST   # (Owner question 7; patched in tests)
 
 
 def unit_items(data):
@@ -277,7 +277,7 @@ def unit_items(data):
     with no choice made: [{"ref", "test", "unit", "loinc", "name", "to_unit", "n", "imports": [{id, label}], "first",
     "last", "may_alias", "targets": [{name, unit}]}], by test and unit. ref: ref("unit", unitchoices.ident(test, code),
     unit_key, test: two charts by one code are two items, review M1). targets: the tests charted (not a watch's, a visit's Vitals or one named for its unit) whose first series'
-    unit is this one or converts from it exactly, TARGETS_MOST by name (Owner question 7)."""
+    unit is this one or a power of ten from it, never a molar mass (needs-a-look 5, review M2), TARGETS_MOST by name (Owner question 7)."""
     labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
     groups = {}
     for s in labs:
@@ -286,19 +286,12 @@ def unit_items(data):
             groups.setdefault((a["test"], common.unit_key(s.get("unit"))), []).append(s)
     if not groups:
         return []
-    first = {}
-    for s in labs:
-        if (not s.get("watch") and s.get("panel") != "Vitals" and units.ASKED not in s and isinstance(s.get("name"), str)
-                and isinstance(s.get("unit"), str) and s.get("pts")):
-            first.setdefault(s["name"], s)
     out = []
     for (test, uk), ss in groups.items():
         s0, a = ss[0], ss[0][units.ASKED]
         days = sorted(d for s in ss for p in _results(s) if (d := _day(p[0])))
         imps = sorted({s["imp"] for s in ss if isinstance(s.get("imp"), int) and not isinstance(s["imp"], bool)})
-        targets = sorted(({"name": n, "unit": f["unit"]} for n, f in first.items() if n != test and (
-            common.unit_key(f["unit"]) == uk or units.lab_factor(units._canon(f), s0["unit"], f["unit"]) is not None)),
-            key=lambda t: t["name"].casefold())[:TARGETS_MOST]
+        targets = units.unit_targets(labs, test, s0["unit"], TARGETS_MOST)
         out.append({"ref": ref("unit", unitchoices.ident(test, a.get("code")), uk, test), "test": test, "unit": s0["unit"].strip(),
                     "loinc": a.get("code"), "name": s0["name"], "to_unit": a["to"],
                     "n": sum(1 for s in ss for _ in _results(s)), "imports": [{"id": i, "label": _label(data, i)} for i in imps],

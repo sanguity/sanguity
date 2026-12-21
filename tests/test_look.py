@@ -1354,14 +1354,17 @@ class Units(Profiles):
         self.assertEqual(g["targets"], [], "mg per dL converts exactly to no test charted")
         pt = ("2025-03-04T09:00:00", 1)
         self.two()
-        self.store(labs_only(vitd("nmol/L", "a:b1", pt, code=None, name="Vitamin B1"), vitd("ng/mL", "a:fe", pt, code=None, name="Ferritin"),
+        self.store(labs_only(vitd("nmol/L", "a:b1", pt, code=None, name="Vitamin B1"),
+                             vitd("pmol/L", "a:fo", pt, code=None, name="Folate (fictional)"),   # owner OK 2026-12-19 (Q5)
+                             vitd("ng/mL", "a:fe", pt, code=None, name="Ferritin"),
                              {**vitd("nmol/L", "a:vt", pt, code=None, name="Vital marker (fictional)"), "panel": "Vitals"}), "Lab file T")
         got = {x["test"]: x for x in self.part()["units"]}
-        self.assertEqual(got["Vitamin D, 25-OH"]["targets"], [{"name": "Glucose", "unit": "mg/dL"}, {"name": "Vitamin B1", "unit": "nmol/L"}],
-                         "the same unit, or one it converts from exactly (Glucose's molar mass); never a visit's Vitals, the test itself or a chart named for its unit")
+        # owner OK 2026-12-19 (Q5, review M2): never a molar mass (Glucose)
+        self.assertEqual(got["Vitamin D, 25-OH"]["targets"], [{"name": "Folate (fictional)", "unit": "pmol/L"}, {"name": "Vitamin B1", "unit": "nmol/L"}],
+                         "the same unit or a power of ten from it; never a molar mass (Glucose), a visit's Vitals, the test itself or a chart named for its unit")
         with mock.patch.object(look, "TARGETS_MOST", 1):   # weakened: only the cap is lowered
             look._cache.clear()
-            self.assertEqual({x["test"]: x["targets"] for x in self.part()["units"]}["Vitamin D, 25-OH"], [{"name": "Glucose", "unit": "mg/dL"}], "by name")
+            self.assertEqual({x["test"]: x["targets"] for x in self.part()["units"]}["Vitamin D, 25-OH"], [{"name": "Folate (fictional)", "unit": "pmol/L"}], "by name")   # owner OK 2026-12-19 (Q5)
         with mock.patch.object(look, "TARGETS_MOST", 0):   # weakened: only the cap is lowered
             look._cache.clear()
             self.assertEqual({x["test"]: x["targets"] for x in self.part()["units"]}["Vitamin D, 25-OH"], [])

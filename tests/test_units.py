@@ -438,6 +438,44 @@ class NamedApart(unittest.TestCase):
         self.assertEqual(got, ["Vitamin B1"])
 
 
+class ReviewRules(unittest.TestCase):
+    """(needs-a-look 5) pair, holds and unit_targets: the one rule shared by name_apart, Waiting for you and an import's review."""
+    PT = [["2026-10-02T08:10:00", 1.0, None, None, "", "1"]]
+
+    def test_pair(self):
+        self.assertEqual(units.pair(lab("Vitamin D, 25-OH", "nmol/L", self.PT, loinc="1989-3"),
+                                    lab("Vitamin D, 25-OH", "ng/mL", self.PT, loinc="1989-3")), ("1989-3", None))
+        hb_gl = lab("Hemoglobin", "g/L", self.PT)
+        self.assertEqual(units.pair(hb_gl, lab("Hemoglobin", "g/dL", self.PT)), (units._code(hb_gl), Decimal("0.1")))
+        for a, b in ((lab("Vitamin D, 25-OH", "nmol/L", self.PT, loinc="1989-3"), lab("Vitamin D, 25-OH", "NMOL/l", self.PT, loinc="1989-3")),
+                     (lab("Weight", "lb", self.PT), lab("Weight", "kg", self.PT)),
+                     (lab("TSH", "", self.PT), lab("TSH", "mIU/L", self.PT)),
+                     (lab("Creatinine", "mg/dL", self.PT, loinc="2160-0"), lab("Creatinine", "mmol/L", self.PT, loinc="14683-7"))):
+            with self.subTest(a=a["unit"], b=b["unit"]):
+                self.assertIsNone(units.pair(a, b))
+
+    def test_holds(self):
+        self.assertEqual(units.holds({"choice": "alias", "to_unit": "U/L"}, "Lipase", "units/L", "U/L"), "alias")
+        self.assertIsNone(units.holds({"choice": "alias", "to_unit": "mg/dL"}, "Lipase", "units/L", "U/L"))
+        self.assertIsNone(units.holds({"choice": "alias", "to_unit": "ng/mL"}, "Vitamin D, 25-OH", "nmol/L", "ng/mL"))
+        self.assertEqual(units.holds({"choice": "apart", "to_unit": "x"}, "Vitamin D, 25-OH", "nmol/L", "ng/mL"), "apart")
+        self.assertIsNone(units.holds(None, "Vitamin D, 25-OH", "nmol/L", "ng/mL"))
+
+    def test_unit_targets(self):
+        labs = [lab("Vitamin B1", "nmol/L", self.PT),
+                lab("Folate (fictional)", "pmol/L", self.PT),
+                lab("Glucose", "mg/dL", self.PT, loinc="2345-7"),
+                lab("Ferritin", "ng/mL", self.PT),
+                {**lab("Vital marker (fictional)", "nmol/L", self.PT), "panel": "Vitals"},
+                {**lab("Watch marker (fictional)", "nmol/L", self.PT), "watch": True},
+                {**lab("Vitamin D, 25-OH (nmol/L)", "nmol/L", self.PT), units.ASKED: {"test": "Vitamin D, 25-OH"}},
+                lab("Vitamin D, 25-OH", "nmol/L", self.PT)]
+        want = [{"name": "Folate (fictional)", "unit": "pmol/L"}, {"name": "Vitamin B1", "unit": "nmol/L"}]
+        self.assertEqual(units.unit_targets(labs, "Vitamin D, 25-OH", "nmol/L", 100), want)
+        self.assertEqual(units.unit_targets(labs, "Vitamin D, 25-OH", "nmol/L", 1), want[:1])
+        self.assertEqual(units.unit_targets(labs, "Vitamin D, 25-OH", "nmol/L", 100, skip=("Vitamin B1",)), want[:1])
+
+
 class Served(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
