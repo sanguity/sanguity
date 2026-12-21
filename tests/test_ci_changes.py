@@ -798,6 +798,19 @@ class UpdaterJob(unittest.TestCase):
                 self.assertIn('test "$(sudo stat -c \'%u %a\' data/updater/runner.json)" = "0 600"', lines)
                 self.assertIn("sudo test ! -e data/updater/WHAT-HAPPENED.txt", lines)
 
+    def test_the_readme_takes_it_out(self):
+        steps = workflow()["jobs"]["updater"]["steps"]
+        names = [st.get("name", "") for st in steps]
+        rb = next(i for i, n in enumerate(names) if n.startswith("Rolled back (design §7, path 2)"))
+        rm_i = next(i for i, n in enumerate(names) if n == "README's way to take the updater out (One-click updates)")
+        self.assertGreater(rm_i, rb)
+        run = str(steps[rm_i]["run"])
+        self.assertIn("sed -i '/^COMPOSE_PROFILES=updater$/d' .env", run)
+        self.assertIn("docker compose rm -sf updater", run)
+        self.assertIn('test -z "$(docker compose ps -a -q updater)"', run)
+        self.assertIn("docker compose ps --status running --services | grep -qx app", run)
+        self.assertFalse([line for line in run.splitlines() if line.strip().startswith("! ")])
+
 
 def release_workflow():
     """.github/workflows/release.yml as YAML, read as workflow() reads check.yml."""
