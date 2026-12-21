@@ -5,7 +5,8 @@ The marker is the newest import the account had been shown when it last said Don
 An import is new to the account when its id is greater (ids only grow and never come again, db.py versions 37 and 39)
 and someone else brought it: not typed in by the account (imports.created_by), not an upload or a pull it started or
 saved (its job's created_by or confirmed_by), and never the setup build's rebuild, which stores every record again. An
-import of nothing (no event, lab series, document or watch data) isn't news. So:
+import of nothing (no event, lab series, document or watch data) isn't news. Who brought one is `brought()`'s, which
+the notification of new records reads (notify.imported, whats-new 4). So:
   - a membership starts at its profile's newest import (start(), wherever one is made; step NEWS for those there
     already): nothing already there is new to someone newly given access;
   - an import undone takes what it brought with it, and its id stays below a marker set after it;
@@ -47,6 +48,23 @@ def new_imports(db, uid, pid):
                           AND (j.created_by=? OR j.confirmed_by=?))
            ORDER BY i.id""", (pid, m["import"], uid, uid, uid)).fetchall()
     return [r[0] for r in rows if r[1] or watch_store.has_import(pid, r[0])]
+
+
+def brought(db, pid, iid):
+    """(whats-new 4) Who brought import iid of pid, by new_imports' own rule: the accounts it is no news to (who typed it
+    in, who started or saved its job), a set; None when it's news to no one (not pid's, the setup build's rebuild, an
+    import of nothing). notify.imported tells everyone else who wants it."""
+    from . import watch_store
+    r = db.execute(
+        """SELECT i.created_by, i.origin, EXISTS(SELECT 1 FROM events WHERE import_id=i.id) OR EXISTS(SELECT 1 FROM series WHERE import_id=i.id)
+                  OR EXISTS(SELECT 1 FROM documents d WHERE d.profile_id=i.profile_id AND d.import_id=i.id) AS rows
+           FROM imports i WHERE i.id=? AND i.profile_id=?""", (iid, pid)).fetchone()
+    if r is None or r["origin"] == "build" or not (r["rows"] or watch_store.has_import(pid, iid)):
+        return None
+    by = {r["created_by"]} - {None}
+    for j in db.execute("SELECT created_by, confirmed_by FROM jobs WHERE profile_id=? AND import_id=?", (pid, iid)):
+        by |= {j[0], j[1]} - {None}
+    return by
 
 
 def mark(db, uid, pid, upto):

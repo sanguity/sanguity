@@ -206,6 +206,24 @@ class Marker(Case):
         self.assertEqual(self.new("kim"), [c, d, f])
         self.assertEqual(self.new("vera"), [a, b, c, d, e, f])
 
+    def test_who_brought_it_is_new_imports_own_rule(self):   # (whats-new 4) the notification's "less whoever brought it"
+        a = self.store(ONE, "manual", by="kim")              # typed in by kim
+        b = self.store(ONE, "upload", job=("kim", "robin"))  # kim's upload robin saved
+        c = self.store(ONE, "upload", job=("robin", None))   # robin's upload, saved without a Save
+        d = self.store(ONE, "sync", job=(None, None))        # a scheduled pull
+        e = self.store(ONE, "sync", job=("kim", None))       # a pull kim started (Sync now)
+        f = self.store(ONE, "dataset")                       # the command line
+        g = self.store(ONE, "build")                         # the setup build's rebuild
+        h = self.store({"events": [], "details": {}, "costs": [], "labs": []}, "sync")   # an import of nothing
+        db, u, every = self.db(), self.uid, (a, b, c, d, e, f, g, h)
+        got = {i: whats_new.brought(db, self.pid, i) for i in every}
+        self.assertEqual(got, {a: {u["kim"]}, b: {u["kim"], u["robin"]}, c: {u["robin"]}, d: set(), e: {u["kim"]},
+                               f: set(), g: None, h: None})
+        for who in ("robin", "kim", "vera"):   # the one rule: new to an account exactly when it didn't bring it
+            self.assertEqual(self.new(who), [i for i in every if got[i] is not None and u[who] not in got[i]], who)
+        self.assertIsNone(whats_new.brought(db, self.other, a), "another profile's import")
+        self.assertIsNone(whats_new.brought(db, self.pid, 999_999), "no such import")
+
     def test_an_import_of_nothing_isnt_news(self):
         upcoming = {"events": [], "details": {}, "costs": [], "labs": [],
                     "upcoming": [{"t": "2027-01-14T10:00:00", "title": "Checkup (fictional)"}]}
