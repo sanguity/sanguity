@@ -18,7 +18,8 @@ const WHAT = {
   unshare: (d, e) => d.username === e.actor ? "left the profile" : `removed ${d.username}’s access`,
   import: d => d.action === "choose" ? `read a payments file again with a choice of what counts as care, keeping ${d.kept} of ${d.read}` : d.counts ? `imported an upload${d.skipped && (d.skipped.events || d.skipped.results)
     ? `, skipping ${d.skipped.events + d.skipped.results} duplicate${d.skipped.events + d.skipped.results === 1 ? "" : "s"}` : ""}` +
-    (d.labs && d.labs.matched ? `, matching ${d.labs.matched} lab name${d.labs.matched === 1 ? "" : "s"} to existing series` : "")
+    (d.labs && d.labs.matched ? `, matching ${d.labs.matched} lab name${d.labs.matched === 1 ? "" : "s"} to existing series` : "") +
+    (d.units ? `, choosing for ${d.units} test${d.units === 1 ? "" : "s"} in another unit` : "")
     : `imported records (${d.documents} documents)`,
   reload: () => "loaded the latest records",
   export: d => (d.format === "tax" ? `downloaded Costs' tax-year report for ${d.year}` : d.format === "fhir" ? "exported as FHIR" : "exported everything") + (d.cycle ? ", with the cycle records" : ""),   // #183, #205, #1136

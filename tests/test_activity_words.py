@@ -239,6 +239,12 @@ class Words(unittest.TestCase):
                 if said == a]
         self.assertEqual(bare, [])
 
+    def test_an_import_with_unit_choices(self):   # needs-a-look 5 (#1648)
+        imp = lambda **d: {"action": "import", "detail": {"counts": {"results": 3}, "skipped": {"events": 0, "results": 0}, **d}}
+        self.assertEqual(words([imp(units=2), imp(labs={"matched": 1}, units=1)]), [
+            "imported an upload, choosing for 2 tests in another unit",
+            "imported an upload, matching 1 lab name to existing series, choosing for 1 test in another unit"])
+
 
 class ReviewWords(unittest.TestCase):
     def test_every_part_an_export_brings_is_said_in_its_review(self):   # (documents 4, #1402: its rules)
