@@ -107,6 +107,48 @@ def _bump(db, pid):
         dbm._bumped.setdefault(id(db), set()).add(pid)   # (setdefault: a transaction begun by hand, not transaction())
 
 
+def _set_doses(raw, doses):
+    """(#1959) raw (a cached body or page JSON blob) with its "doses" replaced, or omitted when empty."""
+    if raw is None:
+        return None
+    data = json.loads(raw)
+    if doses:
+        data["doses"] = doses
+    else:
+        data.pop("doses", None)
+    return _dumps(data)
+
+
+def keep_doses(db, pid):
+    """(#1959) Advance records_rev for a dose write and update the cached entry in place after commit, so the next
+    read of the records or supply counts keeps the cache warm without calling _assemble."""
+    from . import db as dbm, med_log
+    r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    _bump(db, pid)
+    if not r:
+        return
+    old_key = (r["records_rev"], r["created"])
+    new_key = (r["records_rev"] + 1, r["created"])
+    with _cache_lock:
+        hit = _cache.get(pid)
+        cached = hit is not None and hit["key"] == old_key
+    if not cached:
+        return
+    doses = med_log.listing(db, pid)
+
+    def update():
+        with _cache_lock:
+            cur = _cache.get(pid)
+            if cur is None or cur["key"] != old_key:
+                return
+        body = _set_doses(cur["body"], doses)
+        page = _set_doses(cur["page"], doses)
+        with _cache_lock:
+            if _cache.get(pid) is cur:
+                _cache[pid] = {**cur, "key": new_key, "rev": _rev(new_key), "body": body, "page": page}
+    dbm.after_commit(db, update)
+
+
 def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
     """Add data (the data.json shape, already checked to have an events list) to profile pid as one new import.
     by: the account that typed it in (imports.created_by, #325). Call inside a transaction. Returns the import's id."""

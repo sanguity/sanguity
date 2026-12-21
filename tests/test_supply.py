@@ -829,6 +829,71 @@ class Routes(unittest.TestCase):
             r = self.call("vic", "GET")
             self.assertEqual((r.status_code, len(r.json()["estimates"])), (200, 2), r.text[:200])
 
+    def test_a_dose_write_keeps_the_records_warm_for_supply(self):   # #1959
+        def clear_doses():
+            db = dbm.connect()
+            with dbm.transaction(db):
+                db.execute("DELETE FROM med_doses WHERE profile_id=?", (self.pid,))
+            db.close()
+        self.addCleanup(clear_doses)
+        data_url = f"/api/profiles/{self.pid}/data"
+        doses_url = f"/api/profiles/{self.pid}/medications/doses"
+        r0 = self.c["eli"].get(data_url)
+        self.assertEqual(r0.status_code, 200, r0.text[:200])
+        rev0 = r0.headers["X-Records-Rev"]
+        self.assertNotIn("doses", r0.json())
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+
+        def fictorin():
+            r = self.call("vic", "GET")
+            self.assertEqual(r.status_code, 200, r.text[:200])
+            return next(e for e in r.json()["estimates"] if e["key"] == "fictorin")
+
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):   # weakened: guard fails if records are put together; routes run as they are
+            self.assertEqual(fictorin()["end"], "2026-12-20")
+            # log an extra dose: cache stays warm, X-Records-Rev advances, supply and data reflect it
+            ra = self.c["eli"].post(doses_url, headers=H, json={
+                "med": "fictorin", "t": "2026-12-10T10:00", "status": "taken", "amount": 5, "unit": "tablets", "asneeded": True})
+            self.assertEqual(ra.status_code, 201, ra.text)
+            did, rev1 = ra.json()["id"], ra.headers["X-Records-Rev"]
+            self.assertNotEqual(rev1, rev0)
+            self.assertEqual(fictorin()["end"], "2026-12-18")
+            rd = self.c["vic"].get(data_url)
+            self.assertEqual((rd.status_code, rd.headers["X-Records-Rev"], [d["id"] for d in rd.json()["doses"]]),
+                             (200, rev1, [did]))
+            # change the dose: cache stays warm, supply and data reflect the new amount
+            rc = self.c["eli"].put(f"{doses_url}/{did}", headers=H, json={
+                "med": "fictorin", "t": "2026-12-10T10:00", "status": "taken", "amount": 10, "unit": "tablets", "asneeded": True})
+            self.assertEqual(rc.status_code, 200, rc.text)
+            rev2 = rc.headers["X-Records-Rev"]
+            self.assertNotEqual(rev2, rev1)
+            self.assertEqual(fictorin()["end"], "2026-12-16")
+            rd = self.c["vic"].get(data_url)
+            self.assertEqual((rd.headers["X-Records-Rev"], rd.json()["doses"][0]["amount"]), (rev2, 10))
+            # remove the dose: cache stays warm, "doses" omitted again when empty
+            rr = self.c["eli"].delete(f"{doses_url}/{did}", headers=H)
+            self.assertEqual(rr.status_code, 200, rr.text)
+            rev3 = rr.headers["X-Records-Rev"]
+            self.assertNotEqual(rev3, rev2)
+            self.assertEqual(fictorin()["end"], "2026-12-20")
+            rd = self.c["vic"].get(data_url)
+            self.assertEqual(rd.headers["X-Records-Rev"], rev3)
+            self.assertNotIn("doses", rd.json())
+
+        # rollback inside a transaction never leaks the dose into the cached records
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        with self.assertRaises(RuntimeError):
+            with dbm.transaction(db):
+                med_log.add(db, self.pid, {"id": self.uid["eli"], "username": "eli"},
+                            {"med": "fictorin", "name": "Fictorin", "t": "2026-12-10T10:00", "status": "taken",
+                             "note": "", "slot": None, "amount": 10, "unit": "tablets", "asneeded": True})
+                raise RuntimeError("abort dose")
+        self.assertEqual(fictorin()["end"], "2026-12-20")
+        self.assertNotIn("doses", self.c["vic"].get(data_url).json())
+
     def test_an_editor_or_owner_sets_its_numbers(self):
         set_ = {"med": "fictorin", "usual_days": 30, "usual_qty": {"amount": 60, "unit": "tablets"}, "lead": 10}
         r = self.call("eli", "PUT", json={**set_, "was": ""})
