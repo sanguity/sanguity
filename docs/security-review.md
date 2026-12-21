@@ -583,7 +583,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 6.2.8 | Constant-time comparisons | Met | `hmac.compare_digest` for the setup code, TOTP and the receiver's signatures and secrets (every profile's compared, so the time doesn't say which matched). Tokens are looked up by their hash. |
 | 6.3.1 | Approved random generator | Met | `secrets` everywhere. |
 | 6.3.2 | Random GUIDs | N/A | None. A calendar event's UID is a keyed hash that says nothing (`calendar._uid`). |
-| 6.4.1 | Key management | Met | Key file outside the data and the backups, mode 600, rotation documented (`crypto.py`, README). Settings → Backups shows where it is, as a reminder to keep a copy elsewhere. Older data keys an off-site copy still needs are kept sealed in meta `offsite.keys` (#156; `server/offsite.py:460`, `:653-674`), and in the key envelope at the storage under the recovery phrase (`server/offsite_jobs.py:712-830`). |
+| 6.4.1 | Key management | Met | Key file outside the data and the backups, mode 600, rotation documented (`crypto.py`, README). Settings → Backups shows where it is, as a reminder to keep a copy elsewhere. Older data keys an off-site copy still needs are kept sealed in meta `offsite.keys` (#156; `server/offsite.py:460`, `:653-674`), and in the key envelope at the storage under the recovery phrase (`server/offsite_jobs.py:712-839`). On a new machine, `docker/setup.py recover-offsite` writes the key file back from the envelope (`server/offsite_recover.py`). |
 | 6.4.2 | Key kept in an isolated module | Accepted | The key is a file held in the app's memory. The README shows how to keep it in a Docker/Podman secret or a systemd credential instead. |
 
 ## V7 Errors and logging
@@ -622,7 +622,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.1.2 | Cached copies on the server purged | N/A | No server cache. An upload's decrypted copy for an import is in a private temporary folder removed when the import step ends (`uploads.open_plain`); the PDF is made in memory. |
 | 8.1.3 | Few parameters, no sensitive ones in URLs | Met; see 13.1.3 | Sensitive values go in request bodies. An upload's file name is a query parameter (the body is the file), no longer logged by nginx (#203). |
 | 8.1.4 | Abnormal request volume detected | Fixed (#78); **Fixed (#931)** | Failed sign-ins are throttled, logged and kept 30 days (`alerts.py`); admins see a notice over Settings → Install. So are a signed-in session's wrong passwords and codes (the fresh check, a password change, two-factor sign-in turned on or off, a passkey added or removed: #931), throttled per account as sign-in is (`security.password_keys`), and counted apart in the notice. Share links and feeds are throttled per link or feed. Other endpoints need a signed-in session and aren't rate-limited (Accepted). |
-| 8.1.5 | Backups made | Met | `server.manage backup`, or **Settings → Backups** (Back up now, or a daily or weekly schedule, #200): a consistent SQLite copy plus files, with a manifest of SHA-256 hashes and row counts, and the watch receiver's databases (each a whole snapshot it replaces at once) and archived uploads (#227), counted too. The database is snapshotted before the files are read, and again if a file is removed while they're read, so a backup holds every file its database names (#592). **Check a backup** restores one into a temporary folder in the backups folder, compares it (each table's rows, and every journal photo, uploaded file and document a row names) and deletes it, leaving the live data as it was. Admins only (with their second factor); turning the schedule off or keeping fewer needs the fresh check (4.3.3); no endpoint downloads or restores a backup. Off-site copies (#156): each verified backup sealed again and sent to S3-compatible storage an admin sets up, listed each day and checked monthly by restoring a copy into a temporary folder (`server/offsite_jobs.py:445-486`, `:1157-1178`). |
+| 8.1.5 | Backups made | Met | `server.manage backup`, or **Settings → Backups** (Back up now, or a daily or weekly schedule, #200): a consistent SQLite copy plus files, with a manifest of SHA-256 hashes and row counts, and the watch receiver's databases (each a whole snapshot it replaces at once) and archived uploads (#227), counted too. The database is snapshotted before the files are read, and again if a file is removed while they're read, so a backup holds every file its database names (#592). **Check a backup** restores one into a temporary folder in the backups folder, compares it (each table's rows, and every journal photo, uploaded file and document a row names) and deletes it, leaving the live data as it was. Admins only (with their second factor); turning the schedule off or keeping fewer needs the fresh check (4.3.3); no endpoint downloads or restores a backup. Off-site copies (#156): each verified backup sealed again and sent to S3-compatible storage an admin sets up, listed each day and checked monthly by restoring a copy into a temporary folder (`server/offsite_jobs.py:445-486`, `:1158-1179`). |
 | 8.1.6 | Backups stored securely | Met | The data in them is encrypted, and the key isn't included. Off-site copies are sealed again before they leave (`server/offsite.py:102-105`), and SigV4 never sends the secret key (`server/offsite_s3.py:94-112`). |
 | 8.2.1 | Anti-caching headers | Met | As 8.1.1. |
 | 8.2.2 | Nothing sensitive in browser storage | Met; see A5, and A6 (fixed, #220) | `localStorage` holds view preferences only: theme, period, tab, which lab series are picked (until sign-out, #220), the profile last opened. `sessionStorage` holds an entry's id across a reload. The one copy of records a device may keep is offline records (#56), off unless turned on per device. |
@@ -1853,7 +1853,7 @@ plain on purpose (`AtRest`).
   (`server/offsite.py:133-146`). The test file holds fixed words (`server/offsite_s3.py:130`).
 - **The storage is not trusted.** Its listing must be whole or nothing changes (`server/offsite_s3.py:742-757`,
   `:787`; `server/offsite_jobs.py:659-670`). A copy's SHA-256, chunks and manifest time are checked on every check
-  and fetch, so a swapped or renamed copy is refused before it is used (`server/offsite_jobs.py:1114-1154`). Its words
+  and fetch, so a swapped or renamed copy is refused before it is used (`server/offsite_jobs.py:1115-1155`). Its words
   never reach a page, a log or the database: an error is the sentence for its code, from an allow-list
   (`server/offsite_s3.py:176-183`, `:239-252`), and a run's message one of the thread's own
   (`server/offsite_jobs.py:541-547`).
@@ -1872,7 +1872,7 @@ plain on purpose (`AtRest`).
 - **Accepted.** An off-site run has no overall deadline: each socket wait is at most 60 s (`server/offsite_s3.py:117`,
   `:458`), so a storage that answers slowly but steadily can hold one off-site run. It holds up only other off-site
   runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:114-122`), and `recover` marks the run
-  interrupted at the next start (`server/offsite_jobs.py:1426-1430`). Tests: `tests/test_offsite_s3.py`,
+  interrupted at the next start (`server/offsite_jobs.py:1395-1399`). Tests: `tests/test_offsite_s3.py`,
   `tests/test_offsite_jobs.py`.
 - **The routes** (`server/routes_offsite.py`, off-site 4). Every one is an admin's (`Depends(admin)`, with the admin's
   own second factor), hidden in the demo and absent on the sharing port. Setting up or changing where copies go, both
@@ -1888,6 +1888,21 @@ plain on purpose (`AtRest`).
   activity detail, run row or outside contact holds the sign-in, the phrase, its bytes or the storage's own words
   (`tests/test_offsite_routes.py` `NoLeaks`); the page keeps the words in its dialog alone, never in a URL or the
   browser's storage (`tests/browser_check.py` `offsite_check`). Tests: `tests/test_offsite_routes.py`.
+- **Disaster recovery** (`server/offsite_recover.py`, `docker/setup.py:247`, off-site 5):
+  - it runs in the setup service, with no database and no route; it never imports `outside`, `settings` or
+    `offsite_jobs` (`tests/test_offsite_recover.py` `Command.test_isolated`);
+  - secrets (secret key and recovery phrase) are read hidden when stdin is a TTY, never in argv, never printed
+    (`tests/test_offsite_recover.py` `NoLeaks`);
+  - only the typed host is contacted, through `server/net.py`, with TLS checked and `http://` only to a local address
+    (`server/offsite_recover.py:58`, `:93-104`);
+  - key envelopes are read at most 256 × 64 KiB (`server/offsite_recover.py:25`, `:107-125`), and the phrase is
+    checked by key id before any decryption;
+  - the copy is size-checked, GCM-authenticated, `verify()`ed and `check_name`d before it's placed, never over a file
+    (`server/offsite_recover.py:245-283`, `server/offsite.py`);
+  - the key file is written atomically, mode 600, never dropping a line: kept aside as `.before-recover` when there
+    are no records, or appended when there are (`server/offsite_recover.py:195-225`);
+  - **Accepted:** the contact isn't recorded under Outside connections (there's no database yet), and the host is
+    printed instead. Tests: `tests/test_offsite_recover.py`.
 
 ### One-click update, the updater and its runner (#1598)
 - Three containers from one image (`ghcr.io/sanguity/sanguity-updater`, `docker/updater.py`, the standard library

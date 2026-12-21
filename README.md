@@ -1228,7 +1228,7 @@ then still asks it to). Where the app can't write `WATCH_DIR/keys/`, the restore
 `before-restore-<time>/` folders, and the app deletes it 30 days after the restore too, or sooner with **Delete now**
 (the backup still has it).
 
-**Restoring on another machine** needs the `auth/data_key` the backup was made with: put it in place first.
+**Restoring on another machine** needs the `auth/data_key` the backup was made with: put it in place first. With off-site copies, `recover-offsite` puts the key in place (Off-site copies → Recovering on a new machine).
 A restore checks the key opens the backup, by a sealed file in it or, when it has none, by its database, and refuses before replacing anything if it doesn't.
 
 ### Off-site copies
@@ -1271,9 +1271,56 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 
 #### Recovering on a new machine
 
-With the storage's sign-in and the recovery phrase (or the key file), every copy can be opened on a new machine. The
-command that does it comes in the next part of this feature (#156); until then, keep a copy of the key file too, and
-a server that still runs brings a copy back with **Bring back**.
+If this server is lost, the off-site copies get your records back on a new machine. You need the storage's sign-in (its
+access key ID and secret key), where the copies are (the recovery sheet: address, region, bucket, folder and
+addressing), and either the recovery phrase or a copy of the key file.
+
+1. Install Sanguity on the new machine as above, but don't create an account. It's fine if it has started once: stop it
+   (`docker compose stop app web receiver`).
+2. With the key file instead of the phrase, put it at `auth/data_key` first.
+3. Run:
+
+   ```sh
+   docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite
+   ```
+
+4. It asks its questions one at a time. The secret key and the phrase aren't shown as you type. With the phrase, it gets
+   the encryption key back from the storage and writes `auth/data_key`: when the data folder holds no records yet, any
+   key file there is kept as `auth/data_key.before-recover`; otherwise the keys are added after its own. Then it lists
+   the copies, newest first, and brings the one you choose (Enter for the newest) to the backups folder, checked: every
+   part is authenticated, and the backup must be the one its name says.
+5. Then the restore, as printed:
+
+   ```sh
+   docker compose stop app web receiver
+   docker compose run --rm --no-deps app python -m server.manage restore /backups/<name>
+   docker compose up -d
+   ```
+
+**From a release install** (`compose.release.yaml`): the same, with `-f compose.release.yaml`, and the key file in
+`AUTH_DIR`.
+
+**Unraid and the all-in-one container**, and **TrueNAS** (its setup step has no network) **and CasaOS**: from the host's
+shell, with the app's own folders:
+
+```sh
+docker run --rm -it -e PUID=99 -e PGID=100 -v /mnt/user/appdata/sanguity/data:/data \
+  -v /mnt/user/appdata/sanguity-key:/run/secrets/sanguity -v /mnt/user/appdata/sanguity/backups:/backups \
+  ghcr.io/sanguity/sanguity python3 -I /app/docker/setup.py recover-offsite
+```
+
+(Unraid's default folders and user. On CasaOS they're `/DATA/AppData/sanguity/data`, `…/key` and `…/backups`; on TrueNAS,
+the Data, Key and Backups storage set in the app, and its user and group.) Then restore as **Restore** above says for
+that install.
+
+**Behind an outbound proxy:** add `-e HTTPS_PROXY=http://proxy.lan:3128` (or `--proxy …` after the command). The app's
+own proxy setting is in the database, which isn't there yet.
+
+**Afterwards.** The restore brings back the off-site settings, so the new server carries on sending to the same storage.
+It counts as another install there: with the recovery phrase, nothing is sent until you make a new one (**Settings →
+Install → Backups → Off-site copies → New recovery phrase**), and until the old server's last key envelope is 7 days old
+the card says another Sanguity uses the folder and deletes nothing there. If the old server comes back, give one of
+them another folder.
 
 ### Encryption at rest
 
