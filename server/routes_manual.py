@@ -343,9 +343,6 @@ def _unit_missing_msg(e, ns):
     return f"{_rows_label(ns)} {verb} a unit choice: Sanguity can't convert {e['unit']} to this test's {e['to_unit']}."
 
 
-_EMPTY_LAB_PLAN = {"auto": {}, "listed": [], "ids": [], "targets": []}
-
-
 def _unit_key(e):
     """Deterministic identity for a unit question, independent of its positional u:<i> ref."""
     raw = json.dumps([e["kind"], e["test"], common.unit_key(e["unit"]), common.unit_key(e["to_unit"])],
@@ -356,7 +353,9 @@ def _unit_key(e):
 def _unit_plan(db, pid, lab):
     if not lab.get("labs"):
         return {"asked": [], "ids": []}
-    return unitreview.plan(db, pid, NAME, lab, _EMPTY_LAB_PLAN, have=_have_labs(db, pid))[1]
+    # (no lab names are asked about here; an answer remembered, kept as its own chart too, isn't asked for again)
+    lab_plan = {"auto": {}, "listed": [], "ids": labmap.remembered_refs(db, pid, MATCHED_AS, lab), "targets": []}
+    return unitreview.plan(db, pid, NAME, lab, lab_plan, have=_have_labs(db, pid))[1]
 
 
 @router.post("/api/profiles/{pid}/manual")

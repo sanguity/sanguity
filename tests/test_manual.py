@@ -1092,6 +1092,23 @@ class ManualUnits(unittest.TestCase):
         self.assertEqual(ok_beta.status_code, 200, ok_beta.text)
         self.assertIn("Beta marker (baz/x)", ok_beta.json()["series"])
 
+    def test_a_split_kept_apart_is_remembered(self):   # (review of 2026-12-21, I1)
+        pid = self._profile("Unit apart twice")
+        rows = lambda m: [{"date": f"2026-0{m}-10", "test": "Hemoglobin", "value": "13.5", "unit": "g/dL"},   # noqa: E731
+                          {"date": f"2026-0{m}-11", "test": "Hemoglobin", "value": "132", "unit": "g/L"}]
+        u = self._post(pid, rows(3), save=False).json()["units"][0]
+        first = self._post(pid, rows(3), units={u["ref"]: {"choice": "apart", "key": u["key"]}})
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(self._post(pid, rows(4), save=False).json()["units"], [])
+        self.assertEqual(self._post(pid, rows(4)).status_code, 200)
+        labs = whole(self.c, pid)["labs"]
+        self.assertEqual({n: sorted(p[1] for s in labs if s["name"] == n for p in s["pts"]) for n in {s["name"] for s in labs}},
+                         {"Hemoglobin": [13.5, 13.5], "Hemoglobin (g/l)": [132, 132]})
+        self.assertFalse([s for s in labs if s.get("join")])
+        # used by the second save, so the first's Undo keeps it
+        self.assertEqual(self.c.post(f"/api/profiles/{pid}/imports/{first.json()['import_id']}/undo", headers=H).status_code, 200)
+        self.assertEqual(self._post(pid, rows(5), save=False).json()["units"], [])
+
     def test_skipped_duplicate_does_not_block_other_row(self):
         pid = self._profile("Unit dup skip")
         self._seed_labs(pid, [self._lab("Vitamin D, 25-Hydroxy", "ng/mL", "loinc:62292-8", 30, "62292-8")])

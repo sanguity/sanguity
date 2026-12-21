@@ -664,6 +664,14 @@ def remembered(db, pid, importers, idents, flagged=False):
     return out
 
 
+def remembered_refs(db, pid, importers, data):
+    """{ref: labmaps id} for data's lab series a choice was remembered for, kept as a test of its own (target None) too,
+    by their names as reported, so after apply as before it (a typed-in save's ids, as a review's plan() has them)."""
+    idents = {f"s:{i}": (_reported(s), *_ident(s)[1:]) for i, s in enumerate(data.get("labs") or [])
+              if isinstance(s, dict) and isinstance(s.get("name"), str)}
+    return {ref: f["id"] for ref, f in remembered(db, pid, importers, idents).items()}
+
+
 def apply_remembered(db, pid, importers, data):
     """data with profile pid's remembered choices applied to its series (hand entry): (data, {old name: new name},
     [their ids], marked used once it's saved)."""
