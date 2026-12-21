@@ -413,6 +413,22 @@ To add a new payments format:
 3. Add its `NAME` to `diagnostic.IMPORT_FORMATS` and its `CHOOSES` key to `diagnostic.PAYMENT_KINDS`.
 4. Add fictional fixtures under `tests/fixtures/importers/<NAME>/`.
 
+### Lab spreadsheets: refusal and template (#1383)
+
+`csv_labs.py` (`NAME = "csv"`) reads lab result spreadsheets (`.csv`, `.tsv`, `.txt`) when the header names the date,
+test and value columns (`REQUIRED = ("date", "test", "value")`). When an upload of spreadsheets alone doesn't match
+any importer, `csv_labs.refusal(files)` returns a plain-language failure listing which of those required columns each
+file lacks and which columns it has, instead of the generic list of formats.
+
+`GET /api/import/templates/lab-results.csv` (`server/routes_uploads.py`, signed-in accounts only; hidden in public
+demo mode) serves `csv_labs.TEMPLATE` with `Content-Disposition: attachment; filename="lab-results.csv"`. The upload
+failure card links to it alongside **Sources → Type records in**.
+
+The `csv_maps` table (`server/csvmap.py`, schema version 72; see [docs/database.md](database.md)) and `look.forget`
+exist for remembered column mappings (keyed by an HMAC of the evened-out header row, forgotten on import undo unless
+used since), and `csv_labs.parse(files, mapping=None)` accepts a mapping argument. The interactive column-matching
+review step in `jobs.py` has not been merged onto this branch yet.
+
 ### PDF lab reports: layouts
 
 `pdf_labs.py` (`NAME = "pdf-labs"`) reads the lab reports that Quest's and Labcorp's patient portals give as PDFs.

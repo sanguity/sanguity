@@ -466,6 +466,10 @@ with open(os.path.join(OUT, "payments.csv"), "w", encoding="utf-8", newline="") 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from server.importers import payments_csv, payments_firefly, payments_ofx, payments_qif   # noqa: E402  (standard library only, as build.py imports them)
 payments = payments_csv.parse({"payments.csv": os.path.join(OUT, "payments.csv")})["data"]["outOfPocket"]["payments"]
+# (#1671) One duplicate statement payment, marked with another export source (via: "2") so Costs counts it once while
+# Sources -> Waiting for you lists it under Possibly the same (kept before firefly/ofx/qif, so the tail order stays fixed).
+_dup_src = next(p for p in reversed(payments) if p["payee"] == CLINIC and p["group"] == "Medical bills")
+payments.append({**_dup_src, "key": "payments-csv:demo:dup", "via": "2"})
 
 FF_HEADER = ["user_id", "group_id", "journal_id", "created_at", "updated_at", "group_title", "type", "amount", "foreign_amount",
              "currency_code", "foreign_currency_code", "description", "date", "source_name", "source_iban", "source_type",
@@ -987,9 +991,31 @@ add(at(END - timedelta(days=10), 17), "rx", "Acyclovir 400 mg tablet", "Pharmacy
 add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy fill · 30-day supply",
     {"type": "med", "pharmacy": "Corner Pharmacy", "daysSupply": 30})
 
+# ------------------------------------------------------------------ Waiting for you examples (#1671, #1648)
+# Added here without drawing from R and without claims, so no earlier event id, claim or payment moves:
+# - One result in an unconvertible unit (Total Bilirubin in umol/L beside the mg/dL chart; umol/L has no exact factor).
+# - One visit dated well ahead of END (still ahead of today when tests pass an earlier --end).
+# (The duplicate payment is added beside the other payments-csv rows above.)
+_bili_d = END - timedelta(days=15)
+_bili_t = at(_bili_d, 8, 30)
+_bili_det = {"type": "result", "order": "COMPREHENSIVE METABOLIC PANEL", "collected": _bili_t[:16].replace("T", " "),
+             "resulted": _bili_d.isoformat(), "provider": ONC, "status": "Final", "specimen": "Blood",
+             "lab": f"{CANCER} Laboratory", "dx": [], "rows": [["Total Bilirubin", "10.3", "umol/L", "2 - 21", ""]],
+             "report": [], "comments": []}
+_bili_id = add(_bili_t, "labitem", "COMPREHENSIVE METABOLIC PANEL", f"{ONC} · Final · {CANCER}", _bili_det,
+               hidden=1, key="demo:labitem:bili-umol")
+add(_bili_t, "lab", "1 lab result", "COMPREHENSIVE METABOLIC PANEL", {"type": "labday", "ids": [_bili_id]},
+    key="demo:labday:bili-umol")
+add(at(END + timedelta(days=450), 9, 30), "visit", "Office visit", f"{PCP} · {CLINIC}",
+    {"type": "visit", "who": PCP, "where": CLINIC, "dx": "", "src": "Demo data", "procs": [],
+     "note": "Fictional ahead-dated visit to show Waiting for you."},
+    key="demo:visit:ahead")
+
 # ------------------------------------------------------------------ write
 events.sort(key=lambda e: e["t"])
 lab_series = [{"name": n, "unit": LABS[n][0], "panel": LABS[n][1], "n": len(p), "pts": sorted(p), "txt": []} for n, p in series.items()]
+lab_series.append({"name": "Total Bilirubin", "unit": "umol/L", "panel": "COMPREHENSIVE METABOLIC PANEL", "n": 1,
+                   "pts": [[_bili_t, 10.3, 2, 21, "", "10.3"]], "txt": [], "key": "demo:lab:total-bilirubin|umol/L"})
 lab_series += VITALS
 lab_series.sort(key=lambda s: (-s["n"], s["name"]))
 data = {"built": at(END, 6), "source": "Sanguity demo data (fictional)", "events": events, "details": details, "labs": lab_series,
