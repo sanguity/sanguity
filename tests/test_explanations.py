@@ -577,6 +577,13 @@ class File(unittest.TestCase):
         self.assertNotIn("main sugar", p["text"])
         self.assertNotIn("kidneys, liver and fluid balance", p["text"])
 
+    def test_inflammation_panel_text(self):   # (#1520 slice 8 review)
+        p = {e["id"]: e for e in explanations.load()["panels"]}["inflammation"]
+        self.assertIn("C-reactive protein is made by the liver", p["text"])
+        self.assertIn("Ferritin is a protein that stores iron.", p["text"])
+        self.assertIn("to check the body's iron.", p["text"])
+        self.assertNotIn("proteins and markers in blood linked to inflammation", p["text"])
+
 
 class Coverage(unittest.TestCase):
     """What has an entry: equalities, not subsets, so a slice that writes an entry must take it off its list."""
