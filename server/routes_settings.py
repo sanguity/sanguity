@@ -518,13 +518,19 @@ def updates_check_now(s=Depends(admin), db=Depends(get_db)):
     return _instance(db)
 
 
+class UpdateSeen(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run: str | None = Field(default=None, max_length=40)
+
+
 @router.post("/api/settings/install/updates/seen")
-def updates_seen(s=Depends(admin), db=Depends(get_db)):
-    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version, and (#1598) the last update's
-    went-back or stuck notice."""
+def updates_seen(body: UpdateSeen | None = None, s=Depends(admin), db=Depends(get_db)):
+    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version, and (#1598) the shown
+    went-back or stuck notice, only when body.run names it and it is still the latest."""
     from . import updater, updates
     updates.seen(db)
-    updater.dismiss(db)
+    if body and body.run is not None:
+        updater.dismiss(db, body.run)
     return {"updated": None}
 
 

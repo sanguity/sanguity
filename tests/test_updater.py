@@ -2538,13 +2538,13 @@ class Page(unittest.TestCase):
     def test_seen_dismisses_it_for_every_admin(self):
         db = self.db
         row(db, "rolled_back", message="Went back (fictional 1598).", finished=dbm.now())
-        r = C["ada"].post("/api/settings/install/updates/seen", headers=H)
+        r = C["ada"].post("/api/settings/install/updates/seen", json={"run": R}, headers=H)
         self.assertEqual((r.status_code, r.json()), (200, {"updated": None}))
         self.assertIsNone(C["ada"].get("/api/me").json()["update_ended"])
         self.assertEqual(dbm.meta_get(db, "update.dismissed"), R)
         row(db, "stuck", run=R2, message="Stuck (fictional 1598).", created=dbm.now() + 1, finished=dbm.now() + 1)
         self.assertEqual(C["ada"].get("/api/me").json()["update_ended"]["run"], R2)
-        r = C["vera"].post("/api/settings/install/updates/seen", headers=H)
+        r = C["vera"].post("/api/settings/install/updates/seen", json={"run": R2}, headers=H)
         self.assertEqual(r.status_code, 403)
         self.assertEqual(dbm.meta_get(db, "update.dismissed"), R)
 
@@ -2554,6 +2554,24 @@ class Page(unittest.TestCase):
         r = C["ada"].post("/api/settings/install/updates/seen", headers=H)
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(dbm.meta_get(db, "update.dismissed"))
+
+    def test_seen_dismisses_only_the_shown_run(self):
+        db = self.db
+        now_t = dbm.now()
+        row(db, "rolled_back", run=R, message="Went back (fictional 1598).", created=now_t, finished=now_t)
+        row(db, "stuck", run=R2, message="Stuck (fictional 1598).", created=now_t + 1, finished=now_t + 1)
+        r = C["ada"].post("/api/settings/install/updates/seen", json={"run": R}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIsNone(dbm.meta_get(db, "update.dismissed"))
+        self.assertEqual(C["ada"].get("/api/me").json()["update_ended"]["run"], R2)
+        r = C["ada"].post("/api/settings/install/updates/seen", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIsNone(dbm.meta_get(db, "update.dismissed"))
+        self.assertEqual(C["ada"].get("/api/me").json()["update_ended"]["run"], R2)
+        r = C["ada"].post("/api/settings/install/updates/seen", json={"run": R2}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(dbm.meta_get(db, "update.dismissed"), R2)
+        self.assertIsNone(C["ada"].get("/api/me").json()["update_ended"])
 
     def test_a_restore_keeps_todays_dismissal(self):
         from server import backup
@@ -2835,6 +2853,36 @@ var call = (p, m, b) => CALL(p, m, b);
         self.assertTrue(out["afterErr"])
         self.assertFalse(out["afterDone"])
         self.assertEqual(out["left"], 0)
+
+    def test_nav_update_ended_sends_shown_run_id(self):
+        from tests.pagejs import page_js
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "www", "js", "nav.js"), encoding="utf-8") as f:
+            nav = f.read()
+        start = nav.index("function updateEnded(e) {")
+        end = nav.index("/* nothing to go to but Log out", start)
+        snippet = nav[start:end]
+        out = page_js(r"""(async () => {
+          let sent = null, removed = false, closeBtn = null;
+          const el = (tag, attrs = {}, ...kids) => {
+            const x = {tag, attrs, id: attrs.id || '', kids, onclick: attrs.onclick,
+              contains: () => false, remove() { removed = true; }, append() {}};
+            if (tag === 'button') closeBtn = x;
+            return x;
+          };
+          const main = {prepend() {}, querySelector: () => null};
+          const document = {querySelector: s => s === 'main' ? main : null, getElementById: () => null, activeElement: null};
+          const MutationObserver = class { observe() {} disconnect() {} };
+          const requestAnimationFrame = () => {};
+          const sayIn = () => {};
+          const api = (p, o) => { sent = {p, o}; return Promise.resolve({ok: true}); };
+        """ + snippet + r"""
+          updateEnded({run: 'run-abc', to: '9.0.1', state: 'rolled_back'});
+          await closeBtn.onclick();
+          return {sent, removed};
+        })()""", [])
+        self.assertEqual(out["sent"], {"p": "settings/install/updates/seen",
+                                       "o": {"method": "POST", "body": '{"run":"run-abc"}'}})
+        self.assertTrue(out["removed"])
 
 
 if __name__ == "__main__":

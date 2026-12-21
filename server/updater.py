@@ -518,9 +518,10 @@ def ended(db):
     return None if dbm.meta_get(db, DISMISSED) == r["run"] else _public(r)
 
 
-def dismiss(db):
-    """Mark the latest went-back or stuck run dismissed for every admin (stores its own id, never a request value)."""
-    if (r := ended(db)) is not None:
+def dismiss(db, run=None):
+    """Mark the latest went-back or stuck run dismissed for every admin when run matches it (or when run is None).
+    Stores the database's own id, never a request value."""
+    if (r := ended(db)) is not None and (run is None or r["run"] == run):
         dbm.meta_set(db, DISMISSED, r["run"])
 
 
