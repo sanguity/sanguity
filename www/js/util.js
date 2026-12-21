@@ -639,12 +639,23 @@ function aboutSheet(btn, w) {
   let d = aboutSheet.d;
   if (!d) {
     d = aboutSheet.d = phoneSheet("", el("div", {class: "sheet-body pop-text"}));
-    d.addEventListener("close", () => { const s = d.sgShows; if (!s) return; s.w.append(...d.querySelector(".sheet-body").childNodes); s.btn.setAttribute("aria-expanded", "false"); d.sgShows = null; });
+    d.addEventListener("close", () => {
+      const s = d.sgShows;
+      if (!s) return;
+      const body = d.querySelector(".sheet-body");
+      body.removeAttribute("tabindex");
+      s.w.append(...body.childNodes);
+      s.btn.setAttribute("aria-expanded", "false");
+      d.sgShows = null;
+    });
   }
+  const body = d.querySelector(".sheet-body");
   d.querySelector(".sheet-hd h2").textContent = w.getAttribute("aria-label");
-  d.querySelector(".sheet-body").append(...w.childNodes);
+  body.append(...w.childNodes);
   d.sgShows = {btn, w}; d.sgFrom = btn;
   openDialog(d, {as: "sheet"});
+  if (body.scrollHeight > body.clientHeight) body.setAttribute("tabindex", "0");
+  else body.removeAttribute("tabindex");
   btn.setAttribute("aria-expanded", "true");
 }
 aboutWire();
