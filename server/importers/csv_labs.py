@@ -25,6 +25,7 @@ with them, so a typed result gets the same keys, names, ranges and flags as the 
 import codecs
 import collections
 import csv
+import difflib
 import hashlib
 import io
 import os
@@ -207,10 +208,89 @@ def detect(files):
 
 
 
+def even_header(h):
+    """A header evened out for comparing header rows across uploads: letters, marks and digits in any script
+    (Unicode categories L, M and N; NFKC, case folded), each run of the rest (spaces, punctuation, symbols,
+    underscores) one space."""
+    kept = (c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFKC", h or "").casefold())
+    return " ".join("".join(kept).split())
+
+
+def sniff(files):
+    """(#1383) Header cells, sample data rows and column guesses for an upload of unrecognised spreadsheets.
+
+    Returns {rel: {"headers": [...], "sample": [[...]], "guess": {str(idx): {"field": f, "guessed": bool}}}} when every
+    kept file is in EXTENSIONS and has a header row of at least SNIFF_MIN_COLS cells (at most SNIFF_MAX_COLS) and at
+    least one data row; else None so refusal() still handles files that can't be a lab spreadsheet. Headers are cut to
+    SNIFF_HEADER_CHARS and sample cells to SNIFF_CELL_CHARS, with control and direction characters stripped (_shown)."""
+    if not only_spreadsheets(files):
+        return None
+    cands = _candidates({r: p for r, p in files.items() if _kept(r)})
+    if not cands:
+        return None
+    out = {}
+    for rel, path in cands:
+        try:
+            text = _head(path)
+        except (OSError, UnicodeError):
+            return None
+        lines = text.split("\n")
+        h = _header(lines)
+        if not h:
+            return None
+        idx, delim, raw_cells, _ = h
+        if len(raw_cells) < SNIFF_MIN_COLS or len(raw_cells) > SNIFF_MAX_COLS:
+            return None
+        headers = [_shown(c)[:SNIFF_HEADER_CHARS] for c in raw_cells]
+        if not any(headers):
+            return None
+        body = "\n".join(lines[idx + 1:])
+        sample = []
+        try:
+            for cells in csv.reader(io.StringIO(body), delimiter=delim):
+                if not any(c.strip() for c in cells):
+                    continue
+                sample.append([_shown(cells[j])[:SNIFF_CELL_CHARS] if j < len(cells) else "" for j in range(len(headers))])
+                if len(sample) >= SNIFF_SAMPLE_ROWS:
+                    break
+        except csv.Error:
+            return None
+        if not sample:
+            return None
+        guess, used = {}, set()
+        for j, cell in enumerate(raw_cells):
+            f = _field(cell)
+            if f and f not in used:
+                guess[str(j)] = {"field": f, "guessed": False}
+                used.add(f)
+        for j, cell in enumerate(raw_cells):
+            if str(j) in guess or len(cell) > MAX_HEADER:
+                continue
+            n = _norm(cell)
+            if not n:
+                continue
+            hits = difflib.get_close_matches(n, _LOOKUP, n=3, cutoff=SNIFF_FUZZ)
+            if not hits:
+                b = bare_header(cell)
+                if b:
+                    hits = difflib.get_close_matches(b, _LOOKUP, n=3, cutoff=SNIFF_FUZZ)
+            for match in hits:
+                f = _LOOKUP[match]
+                if f not in used:
+                    guess[str(j)] = {"field": f, "guessed": True}
+                    used.add(f)
+                    break
+        out[rel] = {"headers": headers, "sample": sample, "guess": guess}
+    return out or None
+
+
 # ------------------------------------------------------------------ refused (#1383)
 # An upload of spreadsheets alone that no importer recognises is refused as a lab spreadsheet, saying what it lacks,
 # not as unknown (importers.read asks an importer's refusal when nothing matches). It reads what detect reads (the first
 # 16 KB of each), in the child; what it names is bounded, as it's the job's message.
+SNIFF_MIN_COLS, SNIFF_MAX_COLS = 3, 500
+SNIFF_HEADER_CHARS, SNIFF_CELL_CHARS, SNIFF_SAMPLE_ROWS = 80, 60, 5
+SNIFF_FUZZ = 0.85
 NEEDS = ("A lab spreadsheet needs a column for the date, the test name and the result value (headers such as “Date”, "
          "“Test” and “Value”), and can have the unit and the reference range too.")
 SAID_FILES, SAID_COLUMNS, SAID_CHARS = 3, 12, 40   # at most: spreadsheets named, columns found in one, characters of a name
@@ -512,7 +592,7 @@ def _missing_message(rel, header, cols):
             f"such as {examples}, or choose the columns by hand. Columns found: {found}.")
 
 
-def _rows(rel, path, mapping):
+def _rows(rel, path, mapping, exact=False):
     """(cells of each data row with its line number, columns, delimiter) for one file."""
     text = _read_text(path)
     lines = text.split("\n")
@@ -521,7 +601,8 @@ def _rows(rel, path, mapping):
         raise ValueError(f"{rel} is empty.")
     i, delim, header, cols = h
     if mapping:
-        cols = {**cols, **_resolve_mapping(header, mapping)}
+        mapped = _resolve_mapping(header, mapping)
+        cols = mapped if exact else {**cols, **mapped}
     if any(f not in cols for f in REQUIRED):
         raise ValueError(_missing_message(rel, header, cols))
     body = "\n".join(lines[i + 1:])
@@ -538,14 +619,17 @@ def _rows(rel, path, mapping):
 def parse(files, mapping=None):
     """Lab results from every spreadsheet in the upload, as {"data": data.json shape, "warnings": [...]}.
 
-    mapping: optional {field: header text or column index} for files whose headers aren't recognised, with
-    fields date, time, test, value, unit, range, low, high, flag, panel and lab. Raises ValueError with a
-    plain-language message when no file can be read."""
+    mapping: optional {field: header text or column index} for files whose headers aren't recognised, or
+    {relative path: {field: header text or column index}} for per-file explicit column maps (fields date, time, test,
+    value, unit, range, low, high, flag, panel, lab and loinc). Raises ValueError with a plain-language message when
+    no file can be read."""
+    per_file = isinstance(mapping, dict) and bool(mapping) and all(isinstance(v, dict) for v in mapping.values())
     warn = _Warnings()
     found, errors = [], []
     for rel, path in _candidates(files):
+        file_map = mapping.get(rel) if per_file else mapping
         try:
-            rows, cols, delim = _rows(rel, path, mapping)
+            rows, cols, delim = _rows(rel, path, file_map, exact=per_file and file_map is not None)
         except ValueError as e:
             errors.append(str(e))
             continue

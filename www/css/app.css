@@ -1255,6 +1255,21 @@ dialog.ins-desk:not([open]){display:none}
 .import-job .imp-sheet{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}   /* (as .acct .row, which a drop's dialog on another page isn't in) */
 .import-job .imp-sheet .btn{max-width:100%}
 .import-job .imp-stuck{font-size:var(--fs-3);color:var(--ink2)}
+/* (#1383) lab spreadsheet column matching: table of headers, samples and selects, live status, template links */
+.imp-cols{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0;container-type:inline-size}
+.imp-cols-lead,.imp-cols-status,.imp-cols-used{margin:0}
+.imp-cols-name{margin:0 0 var(--sp-1);font-size:var(--fs-3);overflow-wrap:anywhere}
+.imp-cols-table{font-size:var(--fs-3);width:100%}
+.imp-cols-table.data th{position:static}
+.imp-cols-table td{overflow-wrap:anywhere;vertical-align:top}
+.imp-cols-table select{width:100%;max-width:100%}
+.imp-cols-guess{margin-left:var(--sp-1);font-size:var(--fs-1);font-weight:var(--fw-semibold);color:var(--ink2)}
+.imp-cols-samples{color:var(--muted);font-size:var(--fs-2);overflow-wrap:anywhere}
+.imp-cols-status{font-size:var(--fs-3);color:var(--ink2)}
+.imp-cols-help{margin-top:0}
+.imp-cols-used{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--fs-3);color:var(--ink2)}
+@container (width < 35rem){ .imp-cols-table td:last-child{flex-basis:100%} }
+@media (max-width:640px),(pointer:coarse){ .imp-cols-sel{min-height:44px} }
 /* (#1164) a payments file chosen from: lists to tick, a flag, payee word chips; stacked, wrapping, nothing wider than 320 px */
 .imp-choose{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
 .imp-choose-lead,.imp-choose .hint{margin:0}
@@ -1317,7 +1332,7 @@ dialog.ins-desk:not([open]){display:none}
 .import-job .imp-units ul{list-style:none;margin:var(--sp-2) 0 0;padding:0;font-size:var(--fs-3)}
 .import-job .imp-units li{border-top:1px solid var(--grid);padding:var(--sp-2) 0;overflow-wrap:anywhere}
 .imp-labs .before{font-weight:var(--fw-semibold)}
-.imp-labs .err{color:var(--crit)}
+.imp-labs .err,.imp-cols-status.err{color:var(--crit)}
 @container (width < 35rem){ .imp-labs td:last-child{flex-basis:100%} }   /* with .stack's switch (35rem): the Series box a line of its own */
 .import-job :is(.imp-dups,.imp-same,.imp-changes) ul{list-style:none;margin:var(--sp-2) 0 0;padding:0;font-size:var(--fs-3)}
 .import-job :is(.imp-dups,.imp-same,.imp-changes) li{border-top:1px solid var(--grid);padding:var(--sp-1) 0;overflow-wrap:anywhere}

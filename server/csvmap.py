@@ -17,7 +17,6 @@ the database nor the pepper (it runs in the importer's sandboxed child, export.c
 rows with this install's pepper, the maps noting no import (no Undo takes them).
 """
 import json
-import unicodedata
 
 from . import crypto, db as dbm, security as sec
 from .importers import csv_labs
@@ -27,12 +26,8 @@ BY_MAX = 200   # export.BY_MAX's
 
 
 def _even(h):
-    """A header evened out for lookup(): its letters, marks and digits in any script (Unicode categories L, M and N;
-    NFKC, case folded), each run of the rest (spaces, punctuation, symbols, underscores) one space. Not csv_labs._norm,
-    which keeps only a-z and 0-9 for the English spellings it matches, and so would leave a Cyrillic or Japanese header
-    row empty, and all of them the same (review I1)."""
-    kept = (c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFKC", h).casefold())
-    return " ".join("".join(kept).split())
+    """A header evened out for lookup(): csv_labs.even_header, shared with the sandboxed child."""
+    return csv_labs.even_header(h)
 
 
 def lookup(headers):
@@ -110,6 +105,16 @@ def find(db, pid, headers):
         return None
     m = json.loads(crypto.dec(r[1]))
     return {"id": r[0], "headers": m["headers"], "columns": {int(i): f for i, f in m["columns"].items()}, "created": r[2]}
+
+
+def all_for_profile(db, pid):
+    """All remembered column maps for profile pid, for matching in the sandboxed child without reading uploaded bytes
+    outside it (#1186): [{"id", "headers", "columns": {int: field}, "created"}]."""
+    out = []
+    for mid, mapping, created in db.execute("SELECT id, mapping, created FROM csv_maps WHERE profile_id=? ORDER BY id", (pid,)):
+        m = json.loads(crypto.dec(mapping))
+        out.append({"id": mid, "headers": m["headers"], "columns": {int(i): f for i, f in m["columns"].items()}, "created": created})
+    return out
 
 
 def used(db, ids):
