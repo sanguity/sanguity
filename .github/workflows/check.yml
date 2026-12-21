@@ -1482,19 +1482,26 @@ jobs:
               print(r['id'], r['new_app'], r['recoveries'])" 2>/dev/null) || info=""
             if [ -n "$info" ] && [ "$st" = applying ]; then
               read -r run_id new_app rec_before <<< "$info"
-              app_cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app --filter status=running)
-              if [ -n "$app_cid" ] && [ "$(docker inspect --format '{{.Image}}' "$app_cid" 2>/dev/null)" = "$new_app" ]; then
+              all_new=1
+              for svc in app web receiver; do
+                cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running)
+                if [ -z "$cid" ] || [ "$(docker inspect --format '{{.Image}}' "$cid" 2>/dev/null)" != "$new_app" ]; then
+                  all_new=0
+                  break
+                fi
+              done
+              if [ "$all_new" = 1 ]; then
                 test "$rec_before" = 0 || { echo "expected recoveries=0 before restart, got $rec_before"; exit 1; }
                 echo "$run_id" > "$RUNNER_TEMP/p3a-run-id"
                 echo "$new_app" > "$RUNNER_TEMP/p3a-new-app"
                 ready_to_restart=1
-                echo "Restarting Docker during applying (run $run_id, app image $new_app)"
+                echo "Restarting Docker during applying (run $run_id, app/web/receiver image $new_app)"
                 break
               fi
             fi
             sleep 1
           done
-          test "$ready_to_restart" = 1 || { echo "did not reach up_started with new app container within 5 minutes"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+          test "$ready_to_restart" = 1 || { echo "did not reach up_started with app, web and receiver on new image within 5 minutes"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
           echo "LiveRestoreEnabled=$(docker info --format '{{.LiveRestoreEnabled}}')"
           docker update --restart unless-stopped registry >/dev/null
           sudo systemctl restart docker
@@ -1553,6 +1560,7 @@ jobs:
           test "$reg_ok" = 1 || { echo "registry did not restart after Docker restart"; exit 1; }
           test "$ended" = 1 && test "$st" = done || { echo "path 3a did not end done (ended=$ended st=$st)"; exit 1; }
           test "$saw_recover" = 1 && test "$saw_recover_count" = 1 || { echo "recovery runner was not observed with recoveries=1 (saw_recover=$saw_recover)"; exit 1; }
+          test "$saw_starting" = 1 || { echo "services were not observed starting after Docker restart (saw_starting=$saw_starting)"; exit 1; }
           test "$saw_healthy" = 1 || { echo "services were not observed healthy via ps --filter health=healthy"; exit 1; }
           test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
           app_cid=$(docker ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app --filter status=running)
