@@ -1365,13 +1365,28 @@ def parse(files):
                         "each profile, and its records come only from the phone apps.")
 
     # --- assemble data.json
-    series = []
+    # (#1962) names differing only in letter case (or outer spaces) under one code and unit fold into one series
+    # before keys are made unique, so they never end with the same key and refuse the whole upload
+    by_slot, folded = {}, []
     for name, s in labs.items():
+        key = f"loinc:{s['loinc']}" if s["loinc"] else f"fhir:{s['code']}" if s["code"] else None
+        slot = (key, s["unit"], name.strip().lower()) if key else None
+        if slot and slot in by_slot:
+            keep = by_slot[slot]
+            keep["pts"] += s["pts"]
+            keep["txt"] += s["txt"]
+            keep["panels"] += s["panels"]
+            continue
+        if slot:
+            by_slot[slot] = s
+        folded.append((name, s, key))
+    series = []
+    for name, s, key in folded:
         pts = sorted(s["pts"], key=lambda p: p[0])
         panel = s["panels"].most_common(1)[0][0] if s["panels"] else ""
         series.append({"name": name, "unit": s["unit"], "panel": panel, "n": len(pts),
                        **({"loinc": s["loinc"]} if s["loinc"] else {}),
-                       **({"key": f"loinc:{s['loinc']}"} if s["loinc"] else {"key": f"fhir:{s['code']}"} if s["code"] else {}),
+                       **({"key": key} if key else {}),
                        "pts": pts, "txt": common.text_results(s["txt"], key=lambda p: p[0])})
     # series keys are unique within an import: one test code split by unit gets "|<unit as reported>" on each,
     # and (rarely) the same code and unit under two reported names gets "|<name>" as well
