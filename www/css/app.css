@@ -843,7 +843,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .lt-row>.lbl>:is(.n,.r){min-width:0;overflow-wrap:break-word}   /* a lab's name and range broken between words first, mid-word only where one word is wider than its column */
 .lt-v>.val{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:var(--sp-1);font-size:var(--fs-5);font-weight:var(--fw-semibold);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lt-v>.val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
-:is(#ovNews,#histNews) .v.out>.val{color:var(--crit)}   /* a flagged result's value, as Latest's (What's new's and What it brought's, #1670) */
+.lt-v.out>.val,:is(#ovNews,#histNews) .v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' (and What's new's and What it brought's, #1670) */
 .lt-row>svg{grid-area:spark;width:120px;height:30px;margin:0}
 .lt-row>.c>.s{display:block;font-size:var(--fs-1);color:var(--muted)}   /* "since" the day of the result before (#1694) */
 .lt-row.old,.lt-row.old :is(.n,.c,.val:not(.out>*)){color:var(--muted)}   /* taken a year or more ago (#995): still 4.5:1 */
@@ -1806,22 +1806,10 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
   .med-rows>.med-row,.med-rows.past>.med-row{grid-template-columns:52px minmax(0,1fr);grid-template-areas:"date n" "date s" "date r" "date c" "date strip" "date sched"}
 }
 /* (these rules' comment is in records.css, with the first of them) */
+#view-medications .ov-card-h{justify-content:flex-start;align-items:center}
+#view-medications .ov-card-h>.btn{margin-left:auto}   /* Add a medication on its heading's right, an ⓘ beside the heading */
 #view-medications .ov-card-h+.hint{margin:2px 0 var(--sp-2)}
 .med-scheds>li:last-child{border-bottom:0}
-/* ---- refill running low (#1667, refill 5, supply.js): the Supply card's rows (a name, its count with the Running low
-   pill, where it's from under them), the Overview's line in Today's doses, and a medication's Supply section */
-.sup-rows,.sup-off-list{list-style:none;margin:var(--sp-2) 0 0;padding:0}
-.sup-rows>li:last-child{border-bottom:0}
-.sup-rows .cell-btn,.sup-off-list .cell-btn{text-align:left}
-.sup-row .badge{margin-left:var(--sp-1)}
-.sup-row>.btn{flex:none}
-.sup-off{margin-top:var(--sp-2);font-size:var(--fs-3)}
-#medSupply>:is(.sup-state,.sup-none){margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-3)}   /* what it says of the count: its content, under its one line of hint (#280) */
-#ovDoses>.ov-supply{margin:0 0 var(--sp-2);font-weight:var(--fw-medium)}
-section.sup .sup-now{margin:var(--sp-1) 0;font-weight:var(--fw-medium)}
-section.sup .sup-counts{list-style:none;margin:var(--sp-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
-section.sup .sup-counts>li,section.sup .sup-qty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
-section.sup .sup-counts>li>span{min-width:0;overflow-wrap:anywhere}   /* a unit of 40 letters as typed, broken in the drawer at 320 px, not past it */
 .mr-time,.mr-time>div{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 .mr-time>div{flex-basis:100%;padding-left:var(--sp-4)}   /* the time's amount and unit, a line under it and its Remove (#1094) */
 .mr-time>.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}   /* the only time's Remove: its tip says why (#837) */
@@ -1882,6 +1870,7 @@ svg.ck-meter{display:block;width:100%;height:20px;overflow:visible}
 /* (#1301) a card's head as the Overview's (.ov-card-h, costs.js costHead): its h3 in the cards' title type, wrapped
    with its ⓘ or not; its controls (Add a bill, By month | By year, Chart | Table) in a row at its end; the sub-parts'
    titles h4s, as a card's h3.sub was. The Summary's year beside the views, its label on the line */
+#view-costs .ov-card-h{align-items:center;margin-bottom:2px}
 #view-costs .ov-card-h h3{font-family:var(--font-display);font-size:var(--fs-4);font-weight:var(--fw-semibold);line-height:1.3;margin:0}
 .cost-year select{min-width:0;max-width:100%}
 /* a table's rows stacked where its box is narrow for its words: 35rem, 560 px at the usual text size, growing with it
@@ -2129,56 +2118,6 @@ path.pt.abn{stroke-width:1.5}
 .bk .bk-keep input{width:5.5em}
 .acct .tag.bk-late{color:var(--ink);background:color-mix(in srgb,var(--warn) 30%,transparent)}
 .menu-item .badge.bk-late{color:var(--ink);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 20%,transparent)}
-/* ---- Off-site copies (#156, admin-offsite.js): the card under Backups */
-.ofs .ofs-warn{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--warn);border-radius:0 var(--r-md) var(--r-md) 0;max-width:75ch}
-.ofs .ofs-warn p{margin:var(--sp-1) 0;font-size:var(--fs-3)}
-.ofs .ofs-warn-h{display:flex;align-items:center;gap:var(--sp-1)}
-.ofs .ofs-where code{overflow-wrap:anywhere}
-.ofs .ofs-name{font-size:var(--fs-1);overflow-wrap:anywhere}
-.ofs .ofs-list td.acts{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
-.ofs .ofs-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
-.ofs .ofs-progress{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0;font-size:var(--fs-3);color:var(--ink2);max-width:480px}
-.ofs .ofs-progress progress{width:100%;height:8px}
-/* the set-up dialog: a side panel (a sheet on a phone) that clips (#369), so its body scrolls between the header and the
-   buttons at its foot; each step a fieldset, its fields one column */
-dialog.ofs-dlg[open]{display:flex;flex-direction:column;padding:var(--sp-3) 0 0}
-.ofs-dlg .ofs-dlg-body{flex:1 1 auto;min-height:0;overflow:auto;padding:0 var(--sp-4) var(--sp-3)}
-.ofs-dlg .ofs-dlg-foot{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--grid)}
-.ofs-dlg .ofs-step{border:0;margin:0;padding:0;min-width:0}
-.ofs-dlg .ofs-step>legend{padding:0;margin-bottom:var(--sp-2);font-size:var(--fs-4);font-weight:var(--fw-semibold)}
-.ofs-dlg .ofs-field{display:grid;gap:var(--sp-1);margin:var(--sp-3) 0;max-width:36rem}
-.ofs-dlg .ofs-field>label{font-size:var(--fs-3);font-weight:var(--fw-medium)}
-.ofs-dlg .ofs-field>input{width:100%;max-width:100%}
-.ofs-dlg .ofs-field>input.set-num{width:8em}
-.ofs-dlg :is(.hint,.ofs-err){margin:0;font-size:var(--fs-2);max-width:65ch}
-.ofs-dlg .hint{color:var(--muted)}
-.ofs-dlg .ofs-err{font-weight:var(--fw-semibold);border-left:3px solid var(--warn);padding-left:var(--sp-2)}   /* (no new red: test_css_tokens) */
-:is(.ofs-dlg,.ofs-off-ask) .ofs-radios{border:0;margin:var(--sp-3) 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
-.ofs-dlg .ofs-radios>legend{padding:0;margin-bottom:var(--sp-1);font-size:var(--fs-3);font-weight:var(--fw-medium)}
-:is(.ofs-dlg,.ofs-off-ask) .ofs-radio{display:flex;align-items:flex-start;gap:var(--sp-2);font-size:var(--fs-3)}
-.ofs-dlg .ofs-choice-hint{margin-left:calc(var(--sp-2) + 1.25em)}
-.ofs-dlg .ofs-counts{display:flex;flex-wrap:wrap;gap:0 var(--sp-4)}
-.ofs-dlg .ofs-counts .ofs-field{margin:var(--sp-1) 0}
-.ofs-dlg .ofs-more{margin:var(--sp-3) 0;font-size:var(--fs-3)}
-.ofs-dlg .ofs-more>p{max-width:65ch}
-.ofs-dlg .ofs-check{display:flex;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-2) 0;font-size:var(--fs-3)}
-.ofs-dlg .ofs-check>input{margin-top:.2em;flex:none}
-.ofs-dlg .ofs-steps{list-style:none;margin:var(--sp-2) 0;padding:0;display:grid;gap:var(--sp-1);font-size:var(--fs-3)}
-.ofs-dlg .ofs-steps li{overflow-wrap:anywhere}
-.ofs-dlg .ofs-steps li.bad,.ofs-dlg #ofsTestSaid.bad{border-left:3px solid var(--warn);padding-left:var(--sp-2);font-weight:var(--fw-medium)}
-.ofs-dlg .good{color:var(--good-text)}
-.ofs-dlg .ofs-words{margin:var(--sp-3) 0;padding-left:var(--sp-6);columns:2;column-gap:var(--sp-6);font-family:var(--font-mono);font-size:var(--fs-4);max-width:28rem}
-.ofs-dlg .ofs-words li{padding:var(--sp-1) 0;break-inside:avoid}
-.ofs-dlg .ofs-pair{display:flex;flex-wrap:wrap;gap:0 var(--sp-4)}
-.ofs-dlg .ofs-pair .ofs-field{width:12rem;max-width:100%}
-@media (max-width:640px),(pointer:coarse){ :is(.ofs-dlg,.ofs-off-ask) :is(.ofs-radio,.ofs-check){min-height:44px} .ofs-dlg .ofs-more>summary{min-height:44px;display:flex;align-items:center} }
-@media (max-width:360px){ .ofs-dlg .ofs-words{columns:1} }
-/* the recovery sheet, printed (admin-offsite.js ofsPrint): only it, while it's printed */
-.ofs-sheet{display:none}
-@media print{
-  html.ofs-printing body>:not(.ofs-sheet){display:none!important;transition:none!important}   /* (a dialog's display eases out otherwise) */
-  html.ofs-printing .ofs-sheet{display:block;margin:0;font-family:var(--font-mono);font-size:var(--fs-3);white-space:pre-wrap;color:var(--ink)}
-}
 @media (max-width:640px){   /* the counts stay a table with its headings on a phone */
   .acct .tbl.bk-counts thead{display:table-header-group}
   .acct .tbl.bk-counts tr{display:table-row}
@@ -2563,6 +2502,7 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 .ov-cost-spark>svg.spark{display:block;width:100%;height:36px}
 .ov-cost-spark>.r{font-size:var(--fs-1);color:var(--muted)}
 /* (these rules' comment is in records.css, with the first of them) */
+#ovFeatured>.ov-card-h{flex-direction:column;align-items:flex-start;gap:0}   /* its title, then the labs to pick on their own row (#1316) */
 #ovFeatured>.ov-card-h>h3{font-weight:var(--fw-semibold)}
 /* the zoom strip under the featured trend (chartkit.js ckZoom, #1316): its whole history small, the line muted, the
    window the chart shows and its grips controls in ink (as the period strip's, .sb-win: never the band's wash); 44 px tall to
@@ -2692,15 +2632,6 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 #histNews .news-line{margin:var(--sp-1) 0}
 #histNews .news-msg:empty{display:none}
 @media (max-width:640px),(pointer:coarse){ #histNews .news-go a{display:inline-flex;align-items:center;min-height:44px} }
-/* (#1673, claim appeals 2) Costs' appeals: a claim's chip (after its status and a space), the Which claims menu, the
-   Appeals card, the Summary's line, the drawer's Show its words */
-.cost-show{min-width:0}
-.apl-lines{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-1)}
-.apl-lines .cell-btn{display:block;width:100%;text-align:start;overflow-wrap:anywhere;margin:0;min-height:24px}   /* (a 24 px target, none over the next: 2.5.8) */
-.apl-fold>summary{cursor:pointer;padding-block:var(--sp-1)}
-.sum-apl{margin:var(--sp-2) 0 0}
-.apl-show>.btns{margin:0}
-@media (max-width:640px),(pointer:coarse){ .apl-lines .cell-btn,.apl-fold>summary,.cost-show,.apl-show label.toggle{min-height:44px} }
 #ovProblems .prob-row>.s{grid-column:1 / -1;color:var(--muted)}
 @container (width < 12em){     /* (these rules' comment is in records.css, with the first of them) */
   #ovRecent>.rec-row>:is(.r,.s){grid-column:2}
@@ -2726,23 +2657,8 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .sets .set-profiles{border:0;margin:var(--sp-1) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 .doc-list>li+li{border-top:1px solid var(--grid)}
 /* (these rules' comment is in records.css, with the first of them) */
-/* (documents 5, #1402) saved views (doc-views.js), after the Inbox and All documents: each view a button as theirs, the one
-   shown pressed; Pin to Overview, Delete and Save this view… under them, and Save's small form, wrapping when narrow */
-.dv{display:grid;gap:var(--sp-1);min-width:0}
-.dv-h{font-weight:var(--fw-semibold);font-size:var(--fs-3);margin:0}
-.dv-tools,.dv-form{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
-.dv-tools .btn,.dv-form .btn{margin:0}
-.dv-form>label{flex:1 0 100%;color:var(--ink2);font-size:var(--fs-3)}
-.dv-form>input{flex:1 1 10em;min-width:0}
-.dv>.hint{margin:0}
-.dv-msg:empty{display:none}
-/* (documents 5, #1402) a pinned view's card on the Overview (doc-views.js docViewCards): its rows the record rows the
-   Key documents card has, or a line saying why there are none, and its link to the tab */
-.dv-card-body{display:grid}
-.dv-card-body>.hint{margin:0}
 .doc-list>li{display:flex;align-items:flex-start;gap:var(--sp-1)}
 /* (these rules' comment is in records.css, with the first of them) */
-@media (max-width:640px),(pointer:coarse){ .dv-tools .btn,.dv-form .btn,.dv-form>input{min-height:44px} }
 .doc-suggest>.btn{margin:0}
 .doc-suggest>.btn[aria-busy=true]{cursor:progress}
 /* (these rules' comment is in records.css, with the first of them) */
@@ -2909,4 +2825,34 @@ main.sets.with-nav>.demo-banner{grid-column:1 / -1}
 /* (#1321, cold-load 2) a records tab whose scripts are on their way: only its line saying so (app.js tabWait). In
    this layer it wins over any page rule showing one of its parts */
 main>section[aria-busy="true"]>:not(.tab-wait){display:none}
+@media (max-width:640px),(pointer:coarse){ :is(.ofs-dlg,.ofs-off-ask) :is(.ofs-radio,.ofs-check){min-height:44px} }
+
+/* (train 6: rules that pair with a page-sheet rule on order, kept in app.css; see cold-load 2b, #1321) */
+.apl-fold>summary{cursor:pointer;padding-block:var(--sp-1)}
+.apl-lines .cell-btn{display:block;width:100%;text-align:start;overflow-wrap:anywhere;margin:0;min-height:24px}   /* (a 24 px target, none over the next: 2.5.8) */
+.dv-card-body>.hint{margin:0}
+.dv-form>input{flex:1 1 10em;min-width:0}
+.dv-form>label{flex:1 0 100%;color:var(--ink2);font-size:var(--fs-3)}
+.dv-tools .btn,.dv-form .btn{margin:0}
+.dv>.hint{margin:0}
+.med-scheds .cell-btn{text-align:left}
+.sup-rows .cell-btn,.sup-off-list .cell-btn{text-align:left}
+.sup-rows>li:last-child{border-bottom:0}
+@media (max-width:640px),(pointer:coarse){ .apl-lines .cell-btn,.apl-fold>summary,.cost-show,.apl-show label.toggle{min-height:44px} }
+.ofs .ofs-list td.acts{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.ofs .ofs-warn p{margin:var(--sp-1) 0;font-size:var(--fs-3)}
+.ofs .ofs-where code{overflow-wrap:anywhere}
+.ofs-dlg .hint{color:var(--muted)}
+.ofs-dlg .ofs-check>input{margin-top:.2em;flex:none}
+.ofs-dlg .ofs-field>input{width:100%;max-width:100%}
+.ofs-dlg .ofs-field>input.set-num{width:8em}
+.ofs-dlg .ofs-field>label{font-size:var(--fs-3);font-weight:var(--fw-medium)}
+.ofs-dlg .ofs-more>p{max-width:65ch}
+.ofs-dlg .ofs-radios>legend{padding:0;margin-bottom:var(--sp-1);font-size:var(--fs-3);font-weight:var(--fw-medium)}
+.ofs-dlg .ofs-step>legend{padding:0;margin-bottom:var(--sp-2);font-size:var(--fs-4);font-weight:var(--fw-semibold)}
+.ofs-dlg .ofs-steps li{overflow-wrap:anywhere}
+.ofs-dlg .ofs-words li{padding:var(--sp-1) 0;break-inside:avoid}
+.ofs-dlg :is(.hint,.ofs-err){margin:0;font-size:var(--fs-2);max-width:65ch}
+dialog.ofs-dlg[open]{display:flex;flex-direction:column;padding:var(--sp-3) 0 0}
+
 }

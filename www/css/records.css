@@ -171,7 +171,6 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .lt-row>.lbl>.r{flex-basis:100%;font-size:var(--fs-1)}
 .lt-row>.v{grid-area:val;text-align:right}
 .lt-v{display:block}
-.lt-v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' */
 .lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
 .lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
 .lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
@@ -497,10 +496,7 @@ details.res summary .res-t{font-family:var(--font-ui,system-ui,sans-serif)}
   html.sg-docked .med-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
   html.sg-docked :is(.med-main,.med-side-top,.med-side-rec){grid-column:1;grid-row:auto}
 }
-#view-medications .ov-card-h{justify-content:flex-start;align-items:center}
-#view-medications .ov-card-h>.btn{margin-left:auto}   /* Add a medication on its heading's right, an ⓘ beside the heading */
 .med-scheds{list-style:none;margin:var(--sp-2) 0 0;padding:0}
-.med-scheds .cell-btn{text-align:left}
 /* (#1743) a name of 200 letters with no space wraps in the rows, Today and the schedules, and in the drawer's heading, not widening the page;
    break-word with max-width keeps an ordinary word whole (#1365): only a word wider than its row is broken */
 #view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:break-word;max-width:100%}
@@ -568,7 +564,6 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
 /* chart text #346's rule doesn't reach (its own rule later or more specific), and the heatmap's axis, an SVG that
    keeps its theme's background: in the system's colours (#657) */
 @media (forced-colors:active){ #hmAxis{background:Canvas} }
-#view-costs .ov-card-h{align-items:center;margin-bottom:2px}
 #view-costs .ov-card-h>.set-hd{min-width:0}
 .cost-hd-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-left:auto}
 #view-costs h4.sub{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:0 0 var(--sp-1);color:var(--ink2)}
@@ -636,8 +631,6 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
   .kind-more{background:Canvas;color:CanvasText;border:1px dashed CanvasText}
   .kind>.toggle[aria-pressed="true"]+.kind-more,.kind>.toggle[aria-pressed="true"]+.kind-more:is(:hover,[aria-expanded="true"]){forced-color-adjust:none;background:Highlight;color:HighlightText;border:1px solid Highlight}
   .kind-more:focus-visible{outline-color:CanvasText}
-}
-
 /* ---- what the filters leave out (#190, filters.js): one line under a tab's filters while any narrows what's shown,
    "Showing 3 of 11 kinds · matching “visit” · Reset filters", marked by an accent bar at its start; Reset as a link
    (the ink's colour, underlined in the accent: the accent itself is too light for small text on the light theme).
@@ -884,7 +877,6 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 /* the featured trend */
 .ov-feat-find{font-family:var(--font-display);font-size:var(--fs-5);font-weight:var(--fw-semibold);letter-spacing:-.01em;line-height:1.25;margin:var(--sp-3) 0 var(--sp-2);text-wrap:balance}
 #ovFeatured>.ov-feat-find{line-height:1.5;max-width:30em}   /* the featured trend's own, as the mockup's (the other tabs' findings keep theirs) */
-#ovFeatured>.ov-card-h{flex-direction:column;align-items:flex-start;gap:0}   /* its title, then the labs to pick on their own row (#1316) */
 #ovFeatured .ov-feat-pick{margin-top:var(--sp-3);justify-content:flex-start}
 /* (these rules' comment is in app.css, with the first of them) */
 .ov-feat-key .abn-key{font-size:var(--fs-2);letter-spacing:0}
@@ -1074,4 +1066,34 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 }
 /* (these rules' comment is in app.css, with the first of them) */
 .scan-from,.scan-fixed{margin:var(--sp-2) 0 0}
+}
+
+/* ---- refill running low (#1667, refill 5, supply.js): the Supply card's rows (a name, its count with the Running low
+   pill, where it's from under them), the Overview's line in Today's doses, and a medication's Supply section */
+.sup-rows,.sup-off-list{list-style:none;margin:var(--sp-2) 0 0;padding:0}
+.sup-row .badge{margin-left:var(--sp-1)}
+.sup-row>.btn{flex:none}
+.sup-off{margin-top:var(--sp-2);font-size:var(--fs-3)}
+#medSupply>:is(.sup-state,.sup-none){margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-3)}   /* what it says of the count: its content, under its one line of hint (#280) */
+#ovDoses>.ov-supply{margin:0 0 var(--sp-2);font-weight:var(--fw-medium)}
+section.sup .sup-now{margin:var(--sp-1) 0;font-weight:var(--fw-medium)}
+section.sup .sup-counts{list-style:none;margin:var(--sp-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
+section.sup .sup-counts>li,section.sup .sup-qty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
+section.sup .sup-counts>li>span{min-width:0;overflow-wrap:anywhere}   /* a unit of 40 letters as typed, broken in the drawer at 320 px, not past it */
+/* (#1673, claim appeals 2) Costs' appeals: a claim's chip (after its status and a space), the Which claims menu, the
+   Appeals card, the Summary's line, the drawer's Show its words */
+.cost-show{min-width:0}
+.apl-lines{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-1)}
+.sum-apl{margin:var(--sp-2) 0 0}
+.apl-show>.btns{margin:0}
+/* (documents 5, #1402) saved views (doc-views.js), after the Inbox and All documents: each view a button as theirs, the one
+   shown pressed; Pin to Overview, Delete and Save this view… under them, and Save's small form, wrapping when narrow */
+.dv{display:grid;gap:var(--sp-1);min-width:0}
+.dv-h{font-weight:var(--fw-semibold);font-size:var(--fs-3);margin:0}
+.dv-tools,.dv-form{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
+.dv-msg:empty{display:none}
+/* (documents 5, #1402) a pinned view's card on the Overview (doc-views.js docViewCards): its rows the record rows the
+   Key documents card has, or a line saying why there are none, and its link to the tab */
+.dv-card-body{display:grid}
+@media (max-width:640px),(pointer:coarse){ .dv-tools .btn,.dv-form .btn,.dv-form>input{min-height:44px} }
 }

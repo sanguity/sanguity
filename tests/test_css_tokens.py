@@ -614,7 +614,7 @@ CRIT = re.compile(r"var\(\s*--crit(?:-fill)?\s*[,)]")
 # brings it down; a new use goes through review, and the number with it. (#1321) auth.css's four: sign-in's error line
 # and plain-HTTP warning (three, moved from app.css) and a field marked invalid (copied from app.css, which keeps it).
 # (#1321, cold-load 2b) the page sheets' (PAGE_SHEETS), app.css's till then (owner OK 2026-12-18)
-CRIT_ALLOWED = {"www/css/app.css": 30, "www/css/records.css": 4, "www/css/sources.css": 3, "www/css/settings.css": 1, "www/css/share.css": 1,
+CRIT_ALLOWED = {"www/css/app.css": 31, "www/css/records.css": 3, "www/css/sources.css": 3, "www/css/settings.css": 1, "www/css/share.css": 1,
                 "www/css/auth.css": 4, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
                 "www/js/timeline.js": 1, "www/js/trends.js": 2}
 

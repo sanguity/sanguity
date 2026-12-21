@@ -79,4 +79,39 @@
 .bk .bk-replaced caption{text-align:left;font-size:var(--fs-2);color:var(--muted);padding-bottom:var(--sp-1)}   /* what restores replaced (#595) */
 .bk .bk-counts td{font-variant-numeric:tabular-nums}
 main[data-group=backups] #backupNotice{display:none}   /* the Backups group says it itself */
+/* ---- Off-site copies (#156, admin-offsite.js): the card under Backups */
+.ofs .ofs-warn{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--warn);border-radius:0 var(--r-md) var(--r-md) 0;max-width:75ch}
+.ofs .ofs-warn-h{display:flex;align-items:center;gap:var(--sp-1)}
+.ofs .ofs-name{font-size:var(--fs-1);overflow-wrap:anywhere}
+.ofs .ofs-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.ofs .ofs-progress{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0;font-size:var(--fs-3);color:var(--ink2);max-width:480px}
+.ofs .ofs-progress progress{width:100%;height:8px}
+/* the set-up dialog: a side panel (a sheet on a phone) that clips (#369), so its body scrolls between the header and the
+   buttons at its foot; each step a fieldset, its fields one column */
+.ofs-dlg .ofs-dlg-body{flex:1 1 auto;min-height:0;overflow:auto;padding:0 var(--sp-4) var(--sp-3)}
+.ofs-dlg .ofs-dlg-foot{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--grid)}
+.ofs-dlg .ofs-step{border:0;margin:0;padding:0;min-width:0}
+.ofs-dlg .ofs-field{display:grid;gap:var(--sp-1);margin:var(--sp-3) 0;max-width:36rem}
+.ofs-dlg .ofs-err{font-weight:var(--fw-semibold);border-left:3px solid var(--warn);padding-left:var(--sp-2)}   /* (no new red: test_css_tokens) */
+:is(.ofs-dlg,.ofs-off-ask) .ofs-radios{border:0;margin:var(--sp-3) 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
+:is(.ofs-dlg,.ofs-off-ask) .ofs-radio{display:flex;align-items:flex-start;gap:var(--sp-2);font-size:var(--fs-3)}
+.ofs-dlg .ofs-choice-hint{margin-left:calc(var(--sp-2) + 1.25em)}
+.ofs-dlg .ofs-counts{display:flex;flex-wrap:wrap;gap:0 var(--sp-4)}
+.ofs-dlg .ofs-counts .ofs-field{margin:var(--sp-1) 0}
+.ofs-dlg .ofs-more{margin:var(--sp-3) 0;font-size:var(--fs-3)}
+.ofs-dlg .ofs-check{display:flex;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-2) 0;font-size:var(--fs-3)}
+.ofs-dlg .ofs-steps{list-style:none;margin:var(--sp-2) 0;padding:0;display:grid;gap:var(--sp-1);font-size:var(--fs-3)}
+.ofs-dlg .ofs-steps li.bad,.ofs-dlg #ofsTestSaid.bad{border-left:3px solid var(--warn);padding-left:var(--sp-2);font-weight:var(--fw-medium)}
+.ofs-dlg .good{color:var(--good-text)}
+.ofs-dlg .ofs-words{margin:var(--sp-3) 0;padding-left:var(--sp-6);columns:2;column-gap:var(--sp-6);font-family:var(--font-mono);font-size:var(--fs-4);max-width:28rem}
+.ofs-dlg .ofs-pair{display:flex;flex-wrap:wrap;gap:0 var(--sp-4)}
+.ofs-dlg .ofs-pair .ofs-field{width:12rem;max-width:100%}
+@media (max-width:640px),(pointer:coarse){ .ofs-dlg .ofs-more>summary{min-height:44px;display:flex;align-items:center} }
+@media (max-width:360px){ .ofs-dlg .ofs-words{columns:1} }
+/* the recovery sheet, printed (admin-offsite.js ofsPrint): only it, while it's printed */
+.ofs-sheet{display:none}
+@media print{
+  html.ofs-printing body>:not(.ofs-sheet){display:none!important;transition:none!important}   /* (a dialog's display eases out otherwise) */
+  html.ofs-printing .ofs-sheet{display:block;margin:0;font-family:var(--font-mono);font-size:var(--fs-3);white-space:pre-wrap;color:var(--ink)}
+}
 }
