@@ -688,6 +688,7 @@ def _restart_state():
     st = server_settings.state()
     st["https"] = _https_state()
     st["sharing"] = _sharing_state()
+    st["sharing_open"] = server_settings.sharing_state()   # (#1339, sharing-port 5) the address in force, for General's Check now
     nxt = server_settings.next_values().get("OUTBOUND_PROXY", "")   # (#1159) its password: write-only, or the environment's
     st["proxy_password"] = {"source": outside.proxy_password_source(address=nxt),
                             "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV,
