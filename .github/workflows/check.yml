@@ -654,7 +654,7 @@ jobs:
           retry timeout -k 10 120 python -m playwright install chromium
 
       - name: Browser check, part ${{ matrix.part }}
-        run: python tests/browser_check.py --part ${{ matrix.part }}${{ matrix.part == 'smoke' && ' --slim' || '' }}
+        run: python tests/browser_check.py --part ${{ matrix.part }}${{ matrix.part == 'smoke' && ' --slim' || '' }}   # weakened: smoke runs on the published image's comment-free copies (--slim); every full part stays on www/ as before (#1321)
 
   # What branch protection asks for: the tests and every part of the browser check passed, or were skipped as the
   # pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)
