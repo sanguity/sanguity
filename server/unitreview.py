@@ -209,7 +209,9 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
                 ids.add(c["id"])
                 continue
         differs = {}
-        for others in ([main] if main is not None else [], stored.of(f) if f is not main else []):
+        # (one in its chart's own unit is that chart's or not, whatever the import has beside it in another)
+        beside = [main] if main is not None and (not same or f is main) else []
+        for others in (beside, stored.of(f) if f is not main else []):
             for k, v in _differs(s, others).items() if others else ():
                 differs.setdefault(k, v)
         if cased:
