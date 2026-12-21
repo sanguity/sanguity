@@ -13,8 +13,8 @@ Where readings come from (watch/receiver.py hands each upload's glucose here):
 Each reading is turned into mg/dL by the app's exact conversion (server/units.py, #41: glucose's molar mass,
 180.156 g/mol, so 1 mmol/L is 18.0156 mg/dL) and kept in the receiver's database, sealed like the rest of it:
 glucose(app, src, id, t, wall, v, kind). app is "hae" for Health Auto Export's, else which Life Dashboard Protocol
-sender's (#1966, watch/receiver.py ld_app): "hc" for the Android app's (and every one sent that way before #1966),
-IPHONE for an iPhone's, another sender's own source for another's. id is Health Connect's uuid, or the time for
+sender's (#1966, watch/receiver.py ld_app): "hc" for the Android app's (and one from before #1966 whose sender isn't
+known), IPHONE for an iPhone's (those from before too: from_before), another sender's own source for another's. id is Health Connect's uuid, or the time for
 Health Auto Export, so a reading sent again (overlapping uploads, "Today" sent every hour) replaces itself; wall is
 the local time it was taken ("2026-03-04T07:12"), which also gives its day.
 
@@ -146,6 +146,24 @@ def _put(c, app, src, rid, t, v, kind):
               (app, src, rid, int(t.timestamp()), t.strftime("%Y-%m-%dT%H:%M"), v, kind))
 
 
+def _replaced(c, r):
+    """(#1966) An iPhone's reading is kept as its own: its copy from before, kept as "hc", goes. By source and uuid,
+    HealthKit's own, so never one of the Android app's; one sent without a uuid could be that, and stays. Never done for
+    another sender's: it may pass on an Android phone's Health Connect records, uuids and all."""
+    if r.get("uuid"):
+        c.execute("DELETE FROM glucose WHERE app='hc' AND src=? AND id=?", (str(r.get("source") or ""), str(r["uuid"])))
+
+
+def from_before(c, p):
+    """(#1966) An iPhone's upload's readings that a version from before kept as "hc" are made the iPhone's; one it has
+    as its own too is the newer, and stays. No reading is added."""
+    for r in p.get("blood_glucose") or []:
+        if isinstance(r, dict) and r.get("uuid"):
+            c.execute(f"UPDATE OR IGNORE glucose SET app='{IPHONE}' WHERE app='hc' AND src=? AND id=?",
+                      (str(r.get("source") or ""), str(r["uuid"])))
+            _replaced(c, r)
+
+
 def from_health_connect(c, p, tz, app="hc"):
     """Fold a Life Dashboard upload's glucose in (tz: the upload's zone, for the local time; app: its sender's key, see
     the docstring). Returns (readings, left out). A deletion takes the reading out whichever sender sent it, as the
@@ -165,6 +183,8 @@ def from_health_connect(c, p, tz, app="hc"):
             continue
         _put(c, app, str(r.get("source") or ""), str(r.get("uuid") or f"glucose@{r['time']}"), t.astimezone(tz), v,
              specimen(r.get("specimen_source")))
+        if app == IPHONE:
+            _replaced(c, r)
         n += 1
     for d in p.get("deleted_records") or []:
         if isinstance(d, dict) and d.get("type") == "blood_glucose" and d.get("uuid"):
