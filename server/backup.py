@@ -938,7 +938,7 @@ INSTALL_META = ("backup.schedule", "backup.keep",
                 *offsite.SEALED_META, offsite.UID_META)   # (#156) its sign-in, phrase, older keys, host key; its id
 OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
-UPDATE_META = ("update.freeze",)   # (#1598) an update's freeze: today's, as its runs are
+UPDATE_META = ("update.freeze", "update.dismissed")   # (#1598) an update's freeze and the went-back notice dismissed: today's, as its runs are
 
 
 def _pepper(con, schema):
