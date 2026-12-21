@@ -984,9 +984,10 @@ class PagePanels(unittest.TestCase):
     def test_explain_panel_lookup(self):
         from pagejs import page_js
         ix = explanations.index()
-        mapped = ["Blood count", "CBC WITH DIFFERENTIAL", "CBC W/ AUTO DIFF", "CBC panel - Blood by Automated count",
-                  "Metabolic", "Comp. Metabolic Panel (14)", "Liver", "Hepatic Function Panel", "Pancreas",
-                  "Coagulation", "Inflammation", "Lipids", "LIPID PANEL", "Viral load", "Hepatitis", "Urine", "URINALYSIS"]
+        mapped = ["Blood count", "CBC WITH DIFFERENTIAL", "CBC W/ AUTO DIFF", "CBC w/o diff", "CBC panel - Blood by Automated count",
+                  "Metabolic", "Metabolic panel", "Comp. Metabolic Panel (14)", "Liver", "Hepatic Function Panel", "Pancreas",
+                  "Coagulation", "Protime-INR", "Inflammation", "Lipids", "LIPID PANEL", "Viral load",
+                  "Hepatitis", "Hepatitis panel, acute", "Urine", "URINALYSIS", "Urinalysis, Complete"]
         unmapped = ["Other", "Vitals", "Results given in words", "PCR", "Electrolyte panel", "constructor", "__proto__", ""]
         names = mapped + unmapped
         got = page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, {json.dumps(names)}.map(n => explainPanel(n)?.text ?? null))",
