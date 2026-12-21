@@ -1557,6 +1557,29 @@ class Jobs(unittest.TestCase):
         finally:
             db.close()
 
+    def test_1164_separators_in_a_payments_files_name_are_masked(self):   # (#1956)
+        from server import history
+        self.remember(None)
+        self.addCleanup(self.remember, None)
+        for name, want in (("statement_0001_2345_4471.csv", "statement_…4471.csv"),
+                           ("statement.0001.2345.4471.csv", "statement.…4471.csv")):
+            with self.subTest(name=name):
+                up = self.bank(name)
+                jid, _ = self.bank_by_words(up)
+                j = self.wait(jid)
+                self.assertEqual(j["state"], "done")
+                try:
+                    db = dbm.connect()
+                    try:
+                        self.assertEqual(history.entries(db, self.pid)[0]["files"], [want])
+                        row = db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()
+                        self.assertNotIn("2345", crypto.dec(row["summary"]))
+                    finally:
+                        db.close()
+                finally:
+                    self.assertEqual(
+                        self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200)
+
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
         job: what the rows said then, (the job's state, its upload's, the upload's files Export everything would take)."""
