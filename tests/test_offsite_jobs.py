@@ -1991,17 +1991,17 @@ class NewPhrase(Base):
     def test_the_new_phrase_takes_over(self):
         self.sent()
         r = self.new_phrase()
-        self.assertEqual((r["state"], r["result"]["envelope"], r["result"]["retired"]), ("done", "sanguity-keys.sge", []))
-        self.assertEqual(self.envelope(phrase=P2)["writer"], offsite.install_uid(self.db))
-        with self.assertRaises(offsite.WrongPhrase):
-            self.envelope(phrase=P1)
+        # M7 (owner OK 2026-12-19): a new phrase's envelope takes the next number, never over ours in place
+        self.assertEqual((r["state"], r["result"]["envelope"], r["result"]["retired"]), ("done", "sanguity-keys-1.sge", []))
+        self.assertEqual(self.envelope("sanguity-keys-1.sge", P2)["writer"], offsite.install_uid(self.db))
+        self.assertNotIn("sanguity/sanguity-keys.sge", self.fake.keys())
         self.assertEqual(offsite.recovery_entropy(self.db), P2)
         self.assertEqual(noted(self.db, "offsite.phrase"), [("ada", {"first": False})])
         self.assertNotIn("entropy", json.dumps(r["result"]))
         self.assertNotIn(P2.hex(), json.dumps(runs(self.db)))
         self.assertEqual(offsite_jobs._params, {}, "forgotten once the run ends")
         r = self.ask("list")
-        self.assertEqual((r["result"]["lease"], r["result"]["envelope"]), (False, "sanguity-keys.sge"))
+        self.assertEqual((r["result"]["lease"], r["result"]["envelope"]), (False, "sanguity-keys-1.sge"))
 
     def test_written_before_kept(self):
         self.sent()
@@ -2087,7 +2087,10 @@ class NewPhrase(Base):
         r = self.new_phrase()
         self.assertEqual(r["state"], "done", r["message"])
         self.assertEqual(r["result"]["retired"], [])
-        self.assertEqual(self.fake.seen("DELETE", "object"), [])
+        # M7 (owner OK 2026-12-19): our old sanguity-keys.sge is deleted after -9 reads back; -7 and -8 are untouched
+        self.assertEqual([x[1] for x in self.fake.seen("DELETE", "object")],
+                         [f"/{fakes3.BUCKET}/sanguity/sanguity-keys.sge"])
+        self.assertEqual(r["result"]["envelope"], "sanguity-keys-9.sge")
         self.assertIn("sanguity/sanguity-keys-7.sge", self.fake.keys())
         self.assertIn("sanguity/sanguity-keys-8.sge", self.fake.keys())
         self.assertEqual(self.envelope("sanguity-keys-7.sge", P1)["writer"], "other")
@@ -2111,6 +2114,65 @@ class NewPhrase(Base):
                         (json.dumps({"retired": ["sanguity-keys-5.sge", "../x"], "target": "here"}),))
         self.assertEqual(offsite_jobs._retired(self.db, "here"), {"sanguity-keys-5.sge"})
         self.assertEqual(offsite_jobs._retired(self.db, "elsewhere"), {"sanguity-keys-4.sge"})
+
+    def test_a_new_phrase_s_envelope_takes_the_next_number(self):
+        self.sent()
+        self.assertIn("sanguity/sanguity-keys.sge", self.fake.keys())
+        r = self.new_phrase()
+        self.assertEqual((r["state"], r["result"]["envelope"], r["result"]["retired"]), ("done", "sanguity-keys-1.sge", []))
+        self.assertEqual(self.envelope("sanguity-keys-1.sge", P2)["writer"], offsite.install_uid(self.db))
+        self.assertNotIn("sanguity/sanguity-keys.sge", self.fake.keys())
+        self.assertEqual(self.ask("list")["result"]["lease"], False)
+
+    def _fail_read_back_for(self, target_name):
+        real_read = offsite_s3.Target.read
+
+        def altered_read(target_self, name, *a, **kw):
+            data = real_read(target_self, name, *a, **kw)
+            return data[:-1] + bytes([data[-1] ^ 0xFF]) if name == target_name else data
+        return mock.patch.object(offsite_s3.Target, "read", altered_read)   # weakened: only the read-back of that one name differs
+
+    def test_a_failed_read_back_keeps_the_old_one(self):
+        self.sent()
+        before = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"]
+        with self._fail_read_back_for("sanguity-keys-1.sge"):
+            r = self.new_phrase()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.READ_BACK))
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], before)
+        self.assertEqual(self.envelope("sanguity-keys.sge", P1)["writer"], offsite.install_uid(self.db))
+        self.assertNotIn("sanguity/sanguity-keys-1.sge", self.fake.keys())
+        lr = self.ask("list")
+        self.assertEqual(lr["result"]["lease"], False)
+        self.assertNotIn(offsite_jobs.Refused.LEASE, offsite_jobs.status(self.db)["warnings"])
+
+    def test_a_failed_read_back_under_a_lock_is_retired(self):
+        self.fake.lock = True
+        self.sent(lockDays=30)
+        self.assertEqual([k for k in self.fake.keys() if "keys" in k], ["sanguity/sanguity-keys-1.sge"])
+        with self._fail_read_back_for("sanguity-keys-2.sge"):
+            r = self.new_phrase()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.READ_BACK))
+        self.assertEqual(r["result"], {"retired": ["sanguity-keys-2.sge"], "target": offsite_jobs.target_id(offsite_jobs.config(self.db))})
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        lr = self.ask("list")
+        self.assertEqual(lr["result"]["lease"], False)
+        self.assertEqual(offsite_jobs.status(self.db)["state"], "ok")
+
+    def test_the_same_in_storage_mode(self):
+        self.sent(deletes="storage")
+        with self._fail_read_back_for("sanguity-keys-1.sge"):
+            r = self.new_phrase()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.READ_BACK))
+        self.assertEqual(self.fake.seen("DELETE", "object"), [])
+        self.assertEqual(r["result"], {"retired": ["sanguity-keys-1.sge"], "target": offsite_jobs.target_id(offsite_jobs.config(self.db))})
+        self.assertEqual(self.ask("list")["result"]["lease"], False)
+
+    def test_a_write_without_a_new_phrase_is_as_before(self):
+        self.sent()
+        r = self.ask("rekey", now=self.t + 1)
+        self.assertEqual((r["state"], r["result"]["envelope"]), ("done", "sanguity-keys.sge"))
+        self.assertEqual(self.envelope("sanguity-keys.sge", P1)["updated"], self.t + 1)
 
 
 class Deleting(Base):
@@ -2289,6 +2351,25 @@ class Rekey(Base):
         self.assertEqual((r["state"], r["result"]["envelope"]), ("done", "sanguity-keys.sge"))
         self.assertEqual(len(self.envelope_puts()), 2)
         self.assertEqual(self.envelope()["updated"], t + 1)
+
+
+class OffFailureSkip(Base):
+    """Carry-over from off-site 4 (M6): uploads failed with Refused.OFF leave no warning or retry delay after turning back on."""
+
+    def test_off_failure_causes_no_warning_or_retry_delay(self):
+        t = int(time.time())
+        self.backups(D1)
+        rid = offsite_jobs.submit(self.db, "upload", origin="schedule", now=t)
+        offsite_jobs.run(rid, t)
+        r = runs(self.db)[-1]
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.OFF))
+        configure(self.db, self.fake)
+        st = offsite_jobs.status(self.db, t + 1)
+        self.assertEqual(st["warnings"], [])
+        self.assertNotEqual(st["state"], "failed")
+        self.assertEqual(offsite_jobs._retry_at(self.db), 0)
+        made = offsite_jobs.run_due(t + 1)
+        self.assertTrue(made, "upload ran right away without waiting for RETRY")
 
 
 if __name__ == "__main__":

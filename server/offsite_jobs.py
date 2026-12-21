@@ -391,13 +391,13 @@ def _local():
 
 def _retry_at(db):
     """When the next scheduled upload may be tried: RETRY[min(n, 4) - 1] after the last of n scheduled uploads that
-    failed in a row (any upload done ends the spell); 0 when none failed."""
+    failed in a row (any upload done ends the spell; Refused.OFF failures are skipped); 0 when none failed."""
     n, last = 0, None
-    for r in db.execute("""SELECT state, origin, created, finished FROM offsite_runs WHERE kind='upload'
+    for r in db.execute("""SELECT state, origin, message, created, finished FROM offsite_runs WHERE kind='upload'
                            AND state IN ('done', 'failed') ORDER BY id DESC"""):
         if r["state"] == "done":
             break
-        if r["origin"] == "schedule":
+        if r["origin"] == "schedule" and r["message"] != Refused.OFF:
             n += 1
             last = last or r["finished"] or r["created"]
     return last + RETRY[min(n, len(RETRY)) - 1] if n else 0
@@ -727,9 +727,11 @@ def _envelope(db, ctx, listing, force=False, new=None):
     After a write, this install's older envelopes (a lower number) and its retired ones are deleted once their lock
     has ended (_tidy), while Sanguity deletes old copies; never in "storage" mode.
 
-    new (slice 4, Q7 a): a new recovery phrase's 16 bytes. The envelope is written under it (as a new number in lock
-    mode, else over ours), read back and opened with it, and only then is it kept (offsite.set_recovery_entropy) and
-    offsite.phrase noted; then this install's envelopes under the old phrase are tidied, and those left (locked, or
+    new (slice 4, Q7 a; M7, slice 5): a new recovery phrase's 16 bytes. The envelope is written under the next number
+    (offsite.next_envelope_name), never in place, read back and opened with it; on a failed read-back the name just
+    written is tidied (and whatever is left is stored as retired on the failed run, so it never holds the lease) and
+    the old phrase and envelope stay untouched. Only after read-back succeeds is it kept (offsite.set_recovery_entropy)
+    and offsite.phrase noted; then this install's envelopes under the old phrase are tidied, and those left (locked, or
     "storage" mode) are "retired": named in the result, so they never hold the lease."""
     out = dict(_NO_ENVELOPE)
     need = needed(db)
@@ -797,7 +799,7 @@ def _envelope(db, ctx, listing, force=False, new=None):
             or mine[1]["updated"] > now):
         out["envelope"] = mine[0]
         return out
-    if ctx.cfg.lock_days:
+    if ctx.cfg.lock_days or new is not None:
         name = offsite.next_envelope_name(list(at))
     elif mine is not None:
         name = mine[0]
@@ -811,6 +813,13 @@ def _envelope(db, ctx, listing, force=False, new=None):
         offsite.note_lock(db, ctx.cfg.lock_days, now + ctx.cfg.lock_days * 86400, now)
     ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
     if _read_envelope(ctx, name, under, blob) is not True:
+        if new is not None:   # M7: remove or retire the failed new envelope so it never holds the lease
+            listing.append({"name": name, "size": len(blob), "at": now})
+            at[name] = now
+            left = _tidy(db, ctx, listing, at, [name], now)
+            if left:
+                db.execute("UPDATE offsite_runs SET result=? WHERE id=?",
+                           (json.dumps({"retired": left, "target": ctx.tid}), ctx.rid))
         raise Refused(Refused.READ_BACK)
     listing.append({"name": name, "size": len(blob), "at": now})
     at[name] = now
@@ -837,10 +846,10 @@ def _new_phrase(db, ctx, new):
 
 
 def _retired(db, tid):
-    """The names of this install's own envelopes at target tid under a phrase since replaced (Q7 a), as the runs'
-    results kept name them."""
+    """The names of this install's own envelopes at target tid under a phrase since replaced (Q7 a), or a new-phrase
+    envelope whose read-back failed (M7), as the runs' results kept name them."""
     out = set()
-    for r in db.execute("SELECT result FROM offsite_runs WHERE state='done' AND result LIKE '%\"retired\"%'"):
+    for r in db.execute("SELECT result FROM offsite_runs WHERE state IN ('done', 'failed') AND result LIKE '%\"retired\"%'"):
         got = json.loads(r["result"])
         if got.get("target") == tid and isinstance(got.get("retired"), list):
             out |= {n for n in got["retired"] if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)}
@@ -1255,7 +1264,7 @@ def _warnings(db, cfg, tid, now):
     if cfg.escrow and _no_phrase(db):
         failed.append(Refused.NO_PHRASE)
     last = db.execute("""SELECT state, message FROM offsite_runs WHERE kind='upload' AND state IN ('done', 'failed')
-                         ORDER BY id DESC LIMIT 1""").fetchone()
+                         AND COALESCE(message, '') != ? ORDER BY id DESC LIMIT 1""", (Refused.OFF,)).fetchone()
     if last is not None and last["state"] == "failed":
         failed.append(Warn.FAILING.format(message=last["message"] or Refused.WENT_WRONG))
     check = db.execute("SELECT file, ok FROM offsite_runs WHERE kind='check' AND state='done' ORDER BY id DESC LIMIT 1").fetchone()
