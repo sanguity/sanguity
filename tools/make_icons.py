@@ -29,6 +29,18 @@ ICONS = [("icon-192.png", 192, None, 1.0), ("icon-512.png", 512, None, 1.0),
          (os.path.join(ROOT, "docs", "logo", "sanguity-avatar.png"), 500, PAGE, 0.72)]   # an absolute path: not in OUT
 
 
+def draw(browser, svg, path, size, bg, share):
+    """svg (a 64-unit square) centred on a size-px square, taking share of its side, on bg (None = transparent), as
+    a PNG at path."""
+    page = browser.new_page(viewport={"width": size, "height": size})
+    side = size * share
+    page.set_content(f"""<html><body style="margin:0;background:{bg or 'transparent'}">
+      <div style="width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center">
+      <div style="width:{side}px;height:{side}px">{svg.replace('<svg ', '<svg width="100%" height="100%" ', 1)}</div></div></body></html>""")
+    page.screenshot(path=path, omit_background=bg is None)
+    page.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     svg = open(MARK, encoding="utf-8").read()
@@ -36,13 +48,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for name, size, bg, share in ICONS:
-            page = browser.new_page(viewport={"width": size, "height": size})
-            side = size * share
-            page.set_content(f"""<html><body style="margin:0;background:{bg or 'transparent'}">
-              <div style="width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center">
-              <div style="width:{side}px;height:{side}px">{svg.replace('<svg ', '<svg width="100%" height="100%" ', 1)}</div></div></body></html>""")
-            page.screenshot(path=os.path.join(OUT, name), omit_background=bg is None)
-            page.close()
+            draw(browser, svg, os.path.join(OUT, name), size, bg, share)
         browser.close()
     print("wrote", ", ".join(os.path.basename(n) for n, *_ in ICONS), "and icon.svg")
 
