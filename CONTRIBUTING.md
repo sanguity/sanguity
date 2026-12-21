@@ -35,6 +35,8 @@ SANGUITY_DATA=dev-data SANGUITY_KEY_FILE=dev-keys/data_key SANGUITY_RECORDS=dev-
   SANGUITY_WATCH_FILE=dev-data/watch/daily.json SANGUITY_SERVE_STATIC=1 HOST=127.0.0.1 PORT=8000 python3 -m server
 ```
 
+This serves `www/` as it is. The published image sends its scripts and stylesheets with every comment blanked (`tools/slim.py`, each line and column kept), so a line number from an install's console is the source's at that release; `python3 tests/browser_check.py --part smoke --slim` loads them.
+
 Open `http://127.0.0.1:8000/` and enter the setup code from the output to create the first account; it owns the
 demo records. `dev-data/` and `dev-keys/` are ignored by git. To try a branch beside a real install instead, see
 "Testing a branch beside your real install" in the [README](README.md#testing-a-branch-beside-your-real-install).

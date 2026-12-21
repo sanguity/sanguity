@@ -80,15 +80,15 @@ every machine, the issue's where this slice reaches them and the median measured
 | `phone_pan_frame_ms` | `pan_frame_ms` at 375 px with the CPU four times slower | 91 ms (Body and activity; the heatmap 55 ms) | 250 ms |
 | `share_page_px` | A share link's page with every section, of any date, at 1400 px (#491, below) | 11,347 px | 20,000 px |
 | `static_bytes` | The app's stylesheets, fonts and SVG icons in `www/`, as nginx sends them (#253, below) | 250.2 KB | 320 KB |
-| `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps (#1321, `ColdLoad`, below) | 448 ms (both) | 600 ms |
-| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 1,120 ms (the Overview; each page's own stylesheet, #1321 slice 2b) | 1,200 ms (the issue's) |
-| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 6,055 ms (the tabs' own scripts later, #1321 slice 2a) | 6,700 ms; the issue's goal 4,000 ms |
-| `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as nginx sends them, the larger (#1321) | 63.8 KB (sign-in) | 71 KB |
-| `records_sent_bytes` | The same for the records page | 708.3 KB (Labs', Body and activity's and Costs' own scripts fetched later; `app.css` and `records.css` in place of the whole `app.css`) | 780 KB |
+| `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps as the published image sends them (#1321, `ColdLoad`, below) | 420 ms (setup; sign-in 412 ms; comment-free copies, #1321 slice 3a) | 600 ms |
+| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 712 ms (Sources; Overview 708 ms; comment-free copies, #1321 slice 3a) | 1,200 ms (the issue's) |
+| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 4,848 ms (comment-free copies, #1321 slice 3a) | 5,400 ms; the issue's goal 4,000 ms |
+| `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as the published image sends them, the larger (#1321) | 33.7 KB (sign-in; checkout 63.8 KB) | 38 KB |
+| `records_sent_bytes` | The same for the records page | 443.0 KB (comment-free copies; checkout 745.8 KB) | 488 KB |
 
 Measured on 2026-12-04, with Redesign 8's shell, Overview and chart kit, on a 20-thread desktop (Intel Core Ultra 7
 265K), Chromium headless, one run; the five #1321 rows on 2026-12-18, on the same processor with other work running
-beside (load 2 to 5), and the three lowered in slice 2b on 2026-12-19, the higher median of two runs (load 1.5 to 3.6). The page's times are about twice the last measurement's (the records page ready on Body and
+beside (load 2 to 5), the three lowered in slice 2b on 2026-12-19, and the #1321 rows on 2026-12-21 in slice 3a, the higher median of two runs (load 2.5 to 4.7). The page's times are about twice the last measurement's (the records page ready on Body and
 activity in 132 ms then, 285 ms now), all well within their budgets; the run wasn't repeated to tell how much of that
 is the redesign and how much the machine. Each tab's own numbers, and the size of each part of the records data, are
 printed at the end of the test's output; `PERF_REPORT=file.json` also writes
@@ -124,6 +124,15 @@ rules that only one page uses are in that page's own sheet, `records.css` 30.8 K
 `share.css` 4.2, `sharing.css` 2.9 and `settings.css` 2.8, and `app.css` is 82.5 KB (121.7 before). The six files
 compress apart, and each sheet has its own header and `@layer` statement, so together they are 8.0 KB more than one
 `app.css` was; a page is sent less of them (below).
+
+On 2026-12-21 (#1321 slice 3a), `static_bytes` stays on the checkout's commented files so its history stays comparable (290.7 KB: stylesheets 151.7 KB as sent, 435.7 KB on disk; fonts 133.3 KB; icons 5.6 KB). The published image's comment-free copies (`tools/slim.py`) are printed beside it as `static_slim_bytes`: **217.7 KB** (stylesheets 78.7 KB as sent, fonts 133.3 KB, icons 5.6 KB).
+
+| | Checkout (as sent) | Image (comment-free, as sent) | On disk (checkout) |
+|---|---:|---:|---:|
+| Stylesheets (`www/css/*.css`) | 151.7 KB | 78.7 KB | 435.7 KB |
+| Fonts (`www/fonts/*.woff2`) | 133.3 KB | 133.3 KB | 133.3 KB |
+| Icons (`www/icons/*.svg`) | 5.6 KB | 5.6 KB | 16.0 KB |
+| All (`static_bytes` / `static_slim_bytes`) | 290.7 KB | 217.7 KB | 585.0 KB |
 
 The stylesheets are twice what they were before Redesigns 4 to 8 (51.7 KB as sent, 159 KB on disk): the shell's
 sidebar, rail and phone bars, every tab's and page's rework, and the chart kit's marks. Source Serif's 93 KB going
@@ -172,25 +181,27 @@ on #1319's (1,252, 2,216, 5,676 and 2,412 ms), so the columns can be compared. B
 as sent and its scripts from 221 to 578 KB (at 1.6 Mbps each 100 KB is half a second), and sign-in fetched `app.css`
 (its buttons are the app's, #258) and a `util.js` grown from 17 to 107 KB on disk.
 
-| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | page sheets | Budget |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 444 ms | 600 ms |
-| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 460 ms | 600 ms |
-| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,124 ms | 1,200 ms |
-| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 6,060 ms | 6,700 ms |
-| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 940 ms | 1,200 ms |
-| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,016 ms | 1,200 ms |
-| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 960 ms | 1,200 ms |
-| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 976 ms | 1,200 ms |
-| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 992 ms | 1,200 ms |
-| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 992 ms | 1,200 ms |
+| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | page sheets | comment-free (3a) | Budget |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 444 ms | 412 ms | 600 ms |
+| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 460 ms | 420 ms | 600 ms |
+| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,124 ms | 708 ms | 1,200 ms |
+| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 6,060 ms | 4,848 ms | 5,400 ms |
+| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 940 ms | 652 ms | 1,200 ms |
+| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,016 ms | 712 ms | 1,200 ms |
+| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 960 ms | 668 ms | 1,200 ms |
+| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 976 ms | 676 ms | 1,200 ms |
+| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 992 ms | 684 ms | 1,200 ms |
+| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 992 ms | 688 ms | 1,200 ms |
 
 **Before** and **defer** (the slice's end) were measured one after the other; each step's column was measured right
 after the commit before it, so its own gain is the difference from its left neighbour. **tab scripts** (slice 2a, below)
 was measured right after dev without it, on 2026-12-18 with other work running beside (load 1 to 2.5): dev's paints
 within 8 ms of **defer**'s, its ready 6,926 ms. **page sheets** (slice 2b, below) was measured right after slice 2a's
 head, on 2026-12-19 (load 1.8 to 3.6): its paints within 12 ms of **tab scripts**' (the Overview 1,252 ms, Settings
-1,196 ms), its ready 6,014 ms.
+1,196 ms), its ready 6,014 ms. **comment-free** (slice 3a, below) was measured on 2026-12-21 right after its base
+(Train 6, load 2.5 to 4.7; base Overview paint 1,136 ms, ready 6,345 ms; sign-in 448 ms, setup 452 ms; higher median of
+two runs).
 
 - **auth.css.** Sign-in and setup loaded `app.css` (120.9 KB as sent) to draw one form. They load `tokens.css`,
   `base.css` and `auth.css` (3.6 KB as sent) now: the sign-in rules and word-for-word copies of the `app.css` rules
@@ -224,14 +235,23 @@ head, on 2026-12-19 (load 1.8 to 3.6): its paints within 12 ms of **tab scripts*
   `tab_draw_ms`, and the phone's; past it in one pair: Labs' heatmap ready 295 → 325 ms, then 320 → 325; the
   phone's Latest 631 → 699 ms, then 692 → 650; the phone's Documents 603 → 616 ms, then 566 → 647; Costs' draw
   27 → 30 ms, then 28 → 28).
+- **comment-free copies** (slice 3a). In the published image's build (`docker/app.Dockerfile`, stage `pages`),
+  `tools/slim.py` blanks every comment in `www/js/*.js` and `www/css/*.css`: each comment character becomes a space,
+  line breaks are kept, and trailing spaces outside strings and templates are dropped. Nothing else moves, so every
+  line and column in an install's console matches the source at that release, with no source maps. Only the published
+  image serves these copies (`compose.yaml`, `python3 -m server` and the checkout's `www/` keep the commented files);
+  the CSP is unchanged, and the `release-image` job checks every served script and stylesheet matches `tools/slim.py`.
+  Before the Overview's ready, 302.8 KB less is sent (CSS 127.8 → 64.3 KB, JS 618.1 → 378.7 KB); its ready drops
+  1,497 ms (6,345 → 4,848 ms), its paint 428 ms (1,136 → 708 ms), and deep links to Labs' charts (7,195 → 5,567 ms)
+  and Costs (6,729 → 5,155 ms) drop with it.
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
-| | Before | After | Tab scripts | Page sheets |
-|---|---:|---:|---:|---:|
-| Sign-in | 1.8 KB page, 132.9 KB CSS, 75.1 KB JS | 1.8 KB page, 15.6 KB CSS, 0.6 KB JS (`theme.js`) | the same | the same |
-| Records (Overview) | 6.7 KB page, 132.9 KB CSS, 246.5 KB JS | 6.7 KB page, 132.3 KB CSS, 40.7 KB JS | 6.7 KB page, 133.7 KB CSS, 40.7 KB JS | 6.7 KB page, 125.2 KB CSS, 26.5 KB JS |
-| Settings | 10.0 KB page, 132.9 KB CSS, 313.2 KB JS | 10.0 KB page, 132.3 KB CSS, 28.9 KB JS | the same | 10.0 KB page, 97.3 KB CSS, 3.0 KB JS |
+| | Before | After | Tab scripts | Page sheets | Comment-free (3a) |
+|---|---:|---:|---:|---:|---:|
+| Sign-in | 1.8 KB page, 132.9 KB CSS, 75.1 KB JS | 1.8 KB page, 15.6 KB CSS, 0.6 KB JS (`theme.js`) | the same | the same | 1.8 KB page, 6.1 KB CSS, 0.5 KB JS |
+| Records (Overview) | 6.7 KB page, 132.9 KB CSS, 246.5 KB JS | 6.7 KB page, 132.3 KB CSS, 40.7 KB JS | 6.7 KB page, 133.7 KB CSS, 40.7 KB JS | 6.7 KB page, 125.2 KB CSS, 26.5 KB JS | 6.7 KB page, 64.3 KB CSS, 0.5 KB JS |
+| Settings | 10.0 KB page, 132.9 KB CSS, 313.2 KB JS | 10.0 KB page, 132.3 KB CSS, 28.9 KB JS | the same | 10.0 KB page, 97.3 KB CSS, 3.0 KB JS | 10.2 KB page, 50.7 KB CSS, 1.6 KB JS |
 
 The scripts that arrive before an app page's paint now are the first ones its markup lists, fetched beside the
 stylesheets; nothing waits for them, so with less stylesheet fewer of them are in by the paint. Before the tab scripts the Overview was sent 748.9 KB of scripts before its
