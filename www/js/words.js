@@ -11,30 +11,72 @@
 const WORDS_ORDER = ["results", "panels", "labs", "units", "costs", "records"];
 const WORDS_HEADINGS = {results: "Results", panels: "Panels", labs: "Labs", units: "Units", costs: "Costs", records: "Record kinds"};
 const WORDS_ACRONYMS = new Set([
-  "acth", "alt", "ana", "anc", "ast", "bnp", "bun", "cbc", "cmp", "crp", "cmv", "dhea", "ebv", "egfr", "esr", "fsh",
-  "ggt", "hdl", "hct", "hgb", "hiv", "ig", "iga", "ige", "igg", "igm", "inr", "ldh", "ldl", "lh", "mch", "mchc", "mcv",
-  "mpv", "pcr", "psa", "pt", "pth", "ptt", "rbc", "rdw", "shbg", "tsh", "vldl", "wbc",
+  "abl", "acth", "alt", "ana", "anc", "anca", "ast", "bcr", "bk", "bkv", "bmi", "bnp", "bun", "cbc", "ck", "ckd", "cmp", "cmv",
+  "cpk", "crp", "dhea", "dna", "ebv", "epi", "esr", "fpg", "fsh", "gfr", "ggt", "ggtp", "gt", "hbv", "hct", "hcv", "hdl", "hgb",
+  "hiv", "inr", "is", "iu", "ldh", "ldl", "lh", "mch", "mchc", "mcv", "mma", "mpo", "mpv", "naat", "nih", "nt",
+  "ogtt", "oh", "pcr", "pra", "prl", "psa", "pt", "pth", "ptt", "rbc", "rdw", "rna", "rpr", "sgot", "sgpt", "shbg",
+  "t3", "t4", "tbii", "tg", "tibc", "tpo", "trab", "tsat", "tsh", "tsi", "ua", "ufc", "vldl", "wbc",
 ]);
 const WORDS_SPECIAL = {
-  "hba1c": "HbA1c", "a1c": "A1c", "b12": "B12", "b2m": "B2M", "co2": "CO2", "ft3": "FT3", "ft4": "FT4",
-  "hs-crp": "hs-CRP", "nt-probnp": "NT-proBNP", "t3": "T3", "t4": "T4", "c3": "C3", "c4": "C4", "cd4": "CD4", "cd8": "CD8",
-  "d-dimer": "D-dimer",
+  "a1c": "A1c", "abl1": "ABL1", "aptt": "aPTT", "b12": "B12", "b2m": "B2M", "bcr": "BCR", "c3": "C3", "c4": "C4",
+  "ca125": "CA-125", "cd4": "CD4", "cd8": "CD8", "cea": "CEA", "co2": "CO2", "dsdna": "dsDNA", "e2": "E2",
+  "egfr": "eGFR", "ft3": "FT3", "ft4": "FT4", "hba1c": "HbA1c", "hbeag": "HBeAg", "hbf": "HbF", "hbs": "HbS",
+  "hbsag": "HBsAg", "hcg": "hCG", "hgba1c": "HgbA1c", "hs": "hs", "iga": "IgA", "ige": "IgE", "igg": "IgG",
+  "igm": "IgM", "lpa": "Lp(a)", "p24": "p24", "pr3": "PR3", "probnp": "proBNP", "spo2": "SpO2", "tgab": "TgAb",
+  "ttg": "tTG", "uacr": "uACR", "upcr": "uPCR",
 };
+const WORDS_LETTER_AFTER = new Set(["vitamin", "hepatitis", "hep", "hemoglobin", "hgb", "immunoglobulin", "cyclosporine", "group"]);
 const wordsState = {q: "", allLabs: false};
 
 const wordsCap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 function wordsTitle(raw) {
-  const s = String(raw || "").trim(), low = s.toLowerCase();
+  const s = String(raw || "").trim();
   if (!s) return "";
-  if (Object.hasOwn(WORDS_SPECIAL, low)) return WORDS_SPECIAL[low];
-  if (WORDS_ACRONYMS.has(low)) return low.toUpperCase();
-  return wordsCap(s);
+  const parts = s.split(/([\s()/,+-]+)/);
+  let prev = "", first = true;
+  const out = parts.map(tok => {
+    if (!tok || /^[\s()/,+-]+$/.test(tok)) return tok;
+    const low = tok.toLowerCase();
+    let res = tok;
+    if (Object.hasOwn(WORDS_SPECIAL, low)) {
+      res = WORDS_SPECIAL[low];
+    } else if (WORDS_ACRONYMS.has(low)) {
+      res = low.toUpperCase();
+    } else if (/^[a-g,s]$/i.test(low) && WORDS_LETTER_AFTER.has(prev)) {
+      res = low.toUpperCase();
+    } else if (first) {
+      res = wordsCap(low);
+    } else {
+      res = low;
+    }
+    prev = low;
+    first = false;
+    return res;
+  }).join("");
+  return out;
+}
+function wordsNameScore(s) {
+  let score = 0;
+  if (/\(external\)|lymphcyte/i.test(s)) score += 100;
+  if (/by naat|iu\/ml|\.total|calc \(nih\)|westergren/i.test(s)) score += 80;
+  if (/,\s*auto$|#/i.test(s)) score += 40;
+  if (/,\s*(serum|plasma|blood|bld|urine|stool|saliva)\b/i.test(s)) score += 30;
+  if (/\b(sgot|sgpt|fk506)\b/i.test(s)) score += 30;
+  if (/\b(qnt|cnt|ag|ab|bili|chol|creat|plat|trig|microalb|retic|squam|hep|alk|phos|baso|lymph|lymphs|mono|neut|abs|hgb|tg)\b/i.test(s)) score += 25;
+  if (/^%|-c$/i.test(s)) score += 25;
+  if (/,/.test(s)) score += 20;
+  if (/\//.test(s) && !/\b(ag\/ab|kappa\/lambda|albumin\/creatinine|protein\/creatinine)\b/i.test(s)) score += 15;
+  if (/\([^)]*\)/.test(s) && !/\((ckd-epi|a|24 hr|clinic|log|absolute)\)/i.test(s)) score += 10;
+  if (/^[a-z]{1,3}$/i.test(s) && !/^(alt|ast|bnp|bun|ck|crp|esr|ggt|hdl|inr|ldh|ldl|mch|mcv|mpv|psa|pt|pth|ptt|rbc|rdw|rpr|tsh|tsi|wbc|bmi|c3|c4|cd4|t3|t4|b12|e2)$/i.test(s)) score += 12;
+  if (s.length <= 4) score += 6;
+  if (s.length > 30) score += s.length - 30;
+  return score;
 }
 function wordsPickName(list) {
   if (!list || !list.length) return "";
-  const clean = list.filter(x => !/\(external\)|,\s*auto$|#/i.test(x));
-  const pool = clean.length ? clean : list;
-  return pool.slice().sort((a, b) => b.length - a.length || a.localeCompare(b, "en", {sensitivity: "base"}))[0];
+  return list.slice().sort((a, b) =>
+    wordsNameScore(a) - wordsNameScore(b) || a.length - b.length || a.localeCompare(b, "en", {sensitivity: "base"})
+  )[0];
 }
 function wordsLabPage(n, names, codesByLab) {
   if (!TEST_PAGES) return null;
@@ -173,6 +215,12 @@ function wordsClearSearch() {
   wordsDraw();
 }
 
+function wordsAllLabsToggle() {
+  wordsState.allLabs = !wordsState.allLabs;
+  wordsDraw();
+  $("#wordsAllLabs")?.focus();
+}
+
 function wordsDraw() {
   const body = $("#wordsBody"), count = $("#wordsCount"), clear = $("#wordsClear");
   if (!body || !count) return;
@@ -184,6 +232,10 @@ function wordsDraw() {
   const q = wordsState.q.trim();
   const shown = wordsFilter(full, q);
   const shownCount = shown.reduce((n, s) => n + s.items.length, 0);
+  const extraLabMatches = !wordsState.allLabs && q
+    ? (wordsFilter(wordsSections({allLabs: true}), q).find(s => s.id === "labs")?.items.length || 0)
+    : 0;
+  const shownHasLabs = shown.some(s => s.id === "labs");
   const word = n => `${n} ${n === 1 ? "entry" : "entries"}`;
 
   if (q) {
@@ -193,13 +245,31 @@ function wordsDraw() {
   }
 
   if (q && !shown.length) {
+    const labMsg = extraLabMatches
+      ? el("p", {class: "hint", text: `${extraLabMatches} ${extraLabMatches === 1 ? "lab" : "labs"} outside this profile ${extraLabMatches === 1 ? "matches" : "match"} “${q}”.`})
+      : null;
+    const showAllBtn = extraLabMatches
+      ? el("button", {type: "button", class: "btn small", id: "wordsAllLabs", "aria-pressed": "false",
+          text: "Show all labs", onclick: wordsAllLabsToggle})
+      : null;
     body.replaceChildren(el("div", {class: "card words-empty"},
       el("p", {text: `No words match “${q}”.`}),
-      el("button", {type: "button", class: "btn small", text: "Clear search", onclick: wordsClearSearch})));
+      labMsg,
+      el("div", {class: "words-sec-acts"},
+        showAllBtn,
+        el("button", {type: "button", class: "btn small", text: "Clear search", onclick: wordsClearSearch}))));
     return;
   }
 
-  const nodes = shown.map(sec => {
+  const list = shown.slice();
+  if (q && !shownHasLabs && extraLabMatches > 0) {
+    const labsPos = WORDS_ORDER.indexOf("labs");
+    const insertAt = list.findIndex(s => WORDS_ORDER.indexOf(s.id) > labsPos);
+    const stub = {id: "labs", title: WORDS_HEADINGS.labs, items: [], extraLabMatches};
+    if (insertAt < 0) list.push(stub); else list.splice(insertAt, 0, stub);
+  }
+
+  const nodes = list.map(sec => {
     const hd = el("div", {class: "words-sec-hd"},
       el("h2", {id: `words-h-${sec.id}`, text: sec.title}),
       sec.id === "labs" ? el("div", {class: "words-sec-acts"},
@@ -208,18 +278,16 @@ function wordsDraw() {
           : `${mineCount} in this profile`}),
         el("button", {type: "button", class: "btn small", id: "wordsAllLabs", "aria-pressed": wordsState.allLabs ? "true" : "false",
           text: wordsState.allLabs ? "Show profile labs only" : "Show all labs",
-          onclick: () => {
-            wordsState.allLabs = !wordsState.allLabs;
-            wordsDraw();
-            $("#wordsAllLabs")?.focus();
-          }})) : null);
+          onclick: wordsAllLabsToggle})) : null);
     let inner;
     if (!sec.items.length) {
-      const msg = sec.id === "panels"
-        ? "No panel explanations are included yet."
-        : sec.id === "labs"
-          ? "No labs in this profile have an explanation yet. Use Show all labs to browse every lab."
-          : "No entries yet.";
+      const msg = sec.extraLabMatches
+        ? `No labs in this profile match “${q}”. ${sec.extraLabMatches} other ${sec.extraLabMatches === 1 ? "lab matches" : "labs match"}.`
+        : sec.id === "panels"
+          ? "No panel explanations are included yet."
+          : sec.id === "labs"
+            ? "No labs in this profile have an explanation yet. Use Show all labs to browse every lab."
+            : "No entries yet.";
       inner = el("p", {class: "hint", text: msg});
     } else {
       inner = el("div", {class: "words-grid"}, ...sec.items.map(it => wordsItemNode(it, sec.id)));
@@ -232,7 +300,7 @@ function wordsDraw() {
 function renderWords() {
   const root = $("#view-words");
   if (!root) return;
-  tabHead(null, "Plain-language notes on what the tests, units and words in Sanguity mean. They describe each word in general, not about any result in these records.");
+  tabHead(null, "Plain-language notes on what the tests, units and words in Sanguity mean. They describe each word in general, not any result in these records.");
   if (!EXPLAIN) {
     root.replaceChildren(el("div", {class: "card words-empty"},
       el("p", {text: "Explanations aren't available right now. Your records still work as usual."})));

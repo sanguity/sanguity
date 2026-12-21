@@ -1310,6 +1310,33 @@ class WordsPage(unittest.TestCase):
         self.assertEqual(res["none"], [])
         self.assertEqual([s["id"] for s in res["empty"]], ["results", "panels", "labs", "units", "costs", "records"])
 
+    def test_words_readable_titles_and_embedded_acronyms(self):
+        from pagejs import page_js
+        ix = explanations.index()
+        got = page_js(
+            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = null, (() => {{ "
+            "const all = wordsSections({allLabs: true}).find(s => s.id === 'labs').items; "
+            "const byId = Object.fromEntries(all.map(x => [x.id, x.title])); "
+            "const cases = ['cmv pcr', 'hbv dna', 'hcv rna', 'bkv dna', 'hiv-1 rna', 'egfr (ckd-epi)', 'beta-hcg', "
+            "'immunoglobulin a', 'immunoglobulin g', 'hemoglobin f', 'hemoglobin s', 'bcr-abl is', 'anti-tg antibodies', "
+            "'vitamin d', 'vitamin b12', 'spo2 (clinic)', 'ttg-iga', 'hba1c']; "
+            "return {byId, formatted: cases.map(c => wordsTitle(c))}; })())",
+            ["explain.js", "words.js"],
+            "var SERIES = [], nice = n => n;",
+        )
+        self.assertEqual(got["formatted"], [
+            "CMV PCR", "HBV DNA", "HCV RNA", "BKV DNA", "HIV-1 RNA", "eGFR (CKD-EPI)", "Beta-hCG",
+            "Immunoglobulin A", "Immunoglobulin G", "Hemoglobin F", "Hemoglobin S", "BCR-ABL IS", "Anti-TG antibodies",
+            "Vitamin D", "Vitamin B12", "SpO2 (clinic)", "tTG-IgA", "HbA1c",
+        ])
+        self.assertEqual(got["byId"]["lab-49"], "CMV PCR")
+        self.assertEqual(got["byId"]["lab-53"], "HbA1c")
+        self.assertEqual(got["byId"]["lab-27"], "CKD-EPI eGFR")
+        self.assertEqual(got["byId"]["lab-125"], "Tacrolimus")
+        self.assertEqual(got["byId"]["lab-8"], "Neutrophils (absolute)")
+        self.assertNotIn("by naat", got["byId"]["lab-49"].lower())
+        self.assertNotIn("hemoglobin.total", got["byId"]["lab-53"].lower())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
