@@ -7,7 +7,7 @@ Needs PyYAML, as deploy/stores.py does: check.yml's templates job runs this on t
 
   python3 tests/test_deploy_stores.py
 """
-import ast, collections, copy, importlib.util, os, re, shutil, subprocess, sys, tarfile, tempfile, unittest
+import ast, collections, copy, importlib.util, os, re, shutil, struct, subprocess, sys, tarfile, tempfile, unittest, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORES = os.path.join(ROOT, "deploy", "stores.py")
@@ -831,6 +831,90 @@ class Bundle(Base):
         claimed = {arch[a] for a in yaml.safe_load(read(ROOT, CASAOS))["x-casaos"]["architectures"]}
         self.assertEqual(claimed, {"linux/amd64", "linux/arm64", "linux/arm/v7"})
         self.assertLessEqual(claimed | {"linux/amd64"}, built)
+
+
+def png(path, pixels=False):
+    """(width, height, bit depth, colour type) from a PNG's IHDR; with pixels, also its rows, each a bytes of its
+    samples, unfiltered (8-bit, not interlaced: what Chromium writes)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"{path} isn't a PNG")
+    pos, head, idat = 8, None, b""
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR":
+            head = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"IEND":
+            break
+        pos += n + 12
+    w, h, depth, colour, _, _, interlace = head
+    if not pixels:
+        return w, h, depth, colour
+    assert depth == 8 and interlace == 0, (depth, interlace)
+    bpp = {0: 1, 2: 3, 4: 2, 6: 4}[colour]
+    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytes(w * bpp)
+    for y in range(h):
+        kind, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b, c = prev[x], prev[x - bpp] if x >= bpp else 0
+            if kind == 1:
+                line[x] = (line[x] + a) & 255
+            elif kind == 2:
+                line[x] = (line[x] + b) & 255
+            elif kind == 3:
+                line[x] = (line[x] + (a + b) // 2) & 255
+            elif kind == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(bytes(line))
+        prev = line
+    return w, h, depth, colour, rows
+
+
+class Assets(Base):
+    """(#1757 slice 2) The stores' pictures in docs/stores/, which tools/make_store_assets.py draws: each at its size,
+    the icons the mark on a transparent square with a 10% margin, and the ones store.yaml names linked by every store."""
+    PICS = os.path.join(ROOT, "docs", "stores")
+    N = 5   # make_store_assets.py's SHOTS: Overview, Documents, Labs, Timeline, Costs
+
+    def setUp(self):
+        super().setUp()
+        self.store = self.s.load(ROOT)
+
+    def test_the_files_and_their_sizes(self):
+        want = {"icon.svg": None, "icon-1024.png": (1024, 1024), "icon-512.png": (512, 512), "icon-256.png": (256, 256),
+                "thumbnail-1200x630.png": (1200, 630),
+                **{f"screenshot-{i}-1280x800.png": (1280, 800) for i in range(1, self.N + 1)},
+                **{f"gallery-{i}-2160x1350.png": (2160, 1350) for i in range(1, self.N + 1)}}
+        self.assertEqual(sorted(os.listdir(self.PICS)), sorted(want), "only what make_store_assets.py draws")
+        for name, size in want.items():
+            if size:
+                with self.subTest(name):
+                    self.assertEqual(png(os.path.join(self.PICS, name))[:3], (*size, 8))
+
+    def test_the_icons_are_the_mark_on_a_transparent_square(self):
+        for size in (1024, 512, 256):
+            self.assertEqual(png(os.path.join(self.PICS, f"icon-{size}.png"))[3], 6, f"icon-{size}.png has an alpha channel")
+        w, h, _, _, rows = png(os.path.join(self.PICS, "icon-256.png"), pixels=True)
+        edge = 25   # 10% of 256, rounded down: nothing of the mark there
+        alpha = lambda x, y: rows[y][x * 4 + 3]
+        seen = [(x, y) for y in range(h) for x in range(w) if (x < edge or y < edge or x >= w - edge or y >= h - edge) and alpha(x, y)]
+        self.assertEqual(seen[:3], [], f"the margin is transparent: {len(seen)} pixels of it aren't")
+        r, g, b, a = rows[128][128 * 4:128 * 4 + 4]   # the mark's (32, 32): inside the drop, off its line
+        self.assertEqual(a, 255)
+        for got, want in zip((r, g, b), (0x8a, 0x24, 0x38)):
+            self.assertLessEqual(abs(got - want), 3, (r, g, b))
+
+    def test_the_svg_icon_is_the_mark_with_its_margin(self):
+        mark = read(ROOT, "docs/logo/sanguity-mark.svg")
+        self.assertEqual(mark.count('viewBox="0 0 64 64"'), 1)
+        self.assertEqual(read(ROOT, "docs/stores/icon.svg"), mark.replace('viewBox="0 0 64 64"', 'viewBox="-8 -8 80 80"'))
 
 
 class CommandLine(Base):
