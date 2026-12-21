@@ -4,7 +4,7 @@ and someone turns them on; https only unless the server is on the local network,
 address checked; the access token write-only (never in an answer), sent as Authorization: Bearer, the environment's
 winning (a bad one ignored, never quoted), each sent only to the scheme and host it's for; each person's own topic
 (unguessable, made new on request), a profile's notifications only to the topics of the people who turned them on
-and can still see it, one each; each person's choice per profile they can see and per kind; new results (a pull's own call is test_connections.py's, in
+and can still see it, one each; each person's choice per profile they can see and per kind; new records (a pull's own call is test_connections.py's, in
 its incremental pull) and doses due, each sent once (a restart makes none again), a paused line or one with Remind me
 off none, in the line's time zone; retried, and logged in Install activity without its words when it never goes
 through; listed under Outside connections; and no notification carries anything of the records (every payload's words
@@ -360,7 +360,7 @@ class Notify(unittest.TestCase):
             notify.new_results(db, self.pid, 80)
         self.assertEqual(notify.run_queued(db), 2)
         self.assertEqual(sorted(p["path"] for p in self.ntfy.posts), sorted([self.topic("kim"), self.topic("lee")]))
-        self.assertEqual(self.bodies(), ["Sanguity: new results for Ben"] * 2)
+        self.assertEqual(self.bodies(), ["Sanguity: new records for Ben"] * 2)   # (#1670) decision 9  # owner OK 2026-12-19
         # kept encrypted
         raw = db.execute("SELECT topic FROM notify_topics WHERE user_id=?", (self.uid["kim"],)).fetchone()[0]
         self.assertNotIn("sanguity-", raw)
@@ -383,8 +383,8 @@ class Notify(unittest.TestCase):
             notify.new_results(db, self.other, 83)
         notify.run_queued(db)
         got = sorted((p["path"], p["body"]) for p in self.ntfy.posts)
-        self.assertEqual(got, sorted([(self.topic("kim"), "Sanguity: new results for Ben")] * 2
-                                     + [(self.topic("lee"), "Sanguity: new results for Mira (fictional)")]))
+        self.assertEqual(got, sorted([(self.topic("kim"), "Sanguity: new records for Ben")] * 2   # (#1670) decision 9  # owner OK 2026-12-19
+                                     + [(self.topic("lee"), "Sanguity: new records for Mira (fictional)")]))   # (#1670) decision 9  # owner OK 2026-12-19
         self.assertEqual(db.execute("SELECT state FROM notify_sent WHERE key=?", (f"results:81:{self.uid['lee']}",)).fetchone()[0], "dropped")
         # a disabled account gets none either
         db.execute("UPDATE users SET disabled=1 WHERE id=?", (self.uid["kim"],))
@@ -702,7 +702,7 @@ class Notify(unittest.TestCase):
                 notify.new_results(db, self.pid, 42)
         self.assertEqual(notify.run_queued(db), 1)
         self.assertEqual(notify.run_queued(db), 0)
-        self.assertEqual(self.bodies(), ["Sanguity: new results for Ben"])
+        self.assertEqual(self.bodies(), ["Sanguity: new records for Ben"])   # (#1670) decision 9  # owner OK 2026-12-19
         # a pull rolled back makes none
         with self.assertRaises(RuntimeError), dbm.transaction(db):
             notify.new_results(db, self.pid, 43)
@@ -896,7 +896,7 @@ class Notify(unittest.TestCase):
             self.assertFalse(any(w in body.decode().lower() for w in RECORD_WORDS))
         with self.assertRaises(ValueError):
             notify.message("labs", "Ben")
-        self.assertEqual(notify.message("results", "  Ben\n\tExample " + "x" * 100), "Sanguity: new results for Ben Example " + "x" * 48)
+        self.assertEqual(notify.message("results", "  Ben\n\tExample " + "x" * 100), "Sanguity: new records for Ben Example " + "x" * 48)   # (#1670) decision 9  # owner OK 2026-12-19
 
 
     def test_the_token_may_come_from_a_file(self):
