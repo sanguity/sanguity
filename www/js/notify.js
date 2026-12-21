@@ -116,11 +116,13 @@ const NOTIFY_KINDS = [["results", "New results", "when a connected portal brings
 function notifyNamed(p, msg) {
   const hint = el("p", {class: "hint", id: "notifyNamedHint" + p.id, text: "The medication's name then shows on your lock screen and passes through the notification server."});
   const box = el("input", {type: "checkbox", checked: !!p.refills_named, "data-kind": "refills_named", "aria-describedby": hint.id, onchange: async () => {
+    const had = document.activeElement === box;
     box.disabled = true;
     try { await call("me/notify", "PUT", {profile: p.id, kind: "refills_named", on: box.checked}); p.refills_named = box.checked;
       sayIn(msg, `Say which medication for ${p.name}: ${box.checked ? "on" : "off"}.`); }
     catch (e) { box.checked = !box.checked; sayIn(msg, e.message, true); }
     box.disabled = false;
+    if (had && document.activeElement === document.body) box.focus();
   }});
   return el("div", {class: "notify-named"}, el("label", {class: "check"}, box, " Say which medication"), hint);
 }
@@ -161,6 +163,7 @@ async function loadNotify() {
     const group = el("div", {class: "notify-kinds", role: "group", "aria-labelledby": "notifyP" + p.id});
     group.append(...kinds.map(([k, label]) => {
       const box = el("input", {type: "checkbox", checked: !!p[k], "data-kind": k, onchange: async () => {
+        const had = document.activeElement === box;
         box.disabled = true;
         try {
           await call("me/notify", "PUT", {profile: p.id, kind: k, on: box.checked});
@@ -172,6 +175,7 @@ async function loadNotify() {
           sayIn(msg, `${label} for ${p.name}: ${box.checked ? "on" : "off"}.`);
         } catch (e) { box.checked = !box.checked; sayIn(msg, e.message, true); }
         box.disabled = false;
+        if (had && document.activeElement === document.body) box.focus();
       }});
       return el("label", {class: "check"}, box, " " + label);
     }));
