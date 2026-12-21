@@ -185,9 +185,13 @@ def _copy_aside(path, aside):
 
 
 def _write_atomic(path, text):
-    """Write text to path + .tmp (O_EXCL, mode 600) and replace path atomically with crypto.replace_synced."""
+    """Write text to path + .tmp (O_EXCL, mode 600) and replace path atomically with crypto.replace_synced. One a kill
+    left there first (here, or in crypto.add_key) is removed: it never became the key file, so nothing is sealed with
+    a key only it has."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = path + ".tmp"
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(tmp)
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     f = os.fdopen(fd, "w", encoding="ascii")
     try:

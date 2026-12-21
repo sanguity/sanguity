@@ -361,6 +361,26 @@ class KeyFile(unittest.TestCase):
         self.assertEqual(read_bytes(self.key_file), old_bytes)
         self.assertFalse(os.path.exists(self.key_file + ".tmp"))
 
+    def test_a_tmp_a_kill_left_is_cleared(self):   # review 1221, I2
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        with open(elsewhere, "wb") as f:
+            f.write(b"zq7 not the key file")
+        for records, want in ((False, [K1]), (True, [K1, K2])):
+            for link in (False, True):   # a link there is removed itself, never written through
+                with self.subTest(records=records, link=link):
+                    if link:
+                        os.symlink(elsewhere, self.key_file + ".tmp")
+                    else:
+                        with open(self.key_file + ".tmp", "wb") as f:
+                            f.write(b"# half")
+                    offsite_recover.write_keys(self.key_file, want, records=records)
+                    self.assertEqual(list(crypto.Keyring(self.key_file).load()[1].values()), want)
+                    self.assertFalse(os.path.lexists(self.key_file + ".tmp"))
+                    self.assertEqual(stat.S_IMODE(os.stat(self.key_file).st_mode), 0o600)
+                    self.assertEqual(read_bytes(elsewhere), b"zq7 not the key file")
+                    if records:
+                        offsite_recover.write_keys(self.key_file, [K1], records=False)
+
 
 class Bringing(unittest.TestCase):
     def setUp(self):
@@ -573,6 +593,15 @@ class Command(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(read_bytes(os.path.join(new, "auth", "data_key.before-recover")), fresh_key)
         self.assertTrue(os.path.isfile(os.path.join(new, "backups", self.bkp_name)))
+
+    def test_again_after_a_kill_while_the_key_file_was_written(self):   # review 1221, I2
+        new = fresh_dirs("cmd-killed-")
+        with open(os.path.join(new, "auth", "data_key.tmp"), "wb") as f:
+            f.write(b"# half")
+        r = run_setup(new, self._answers())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(os.listdir(os.path.join(new, "auth")), ["data_key"])
+        self.assertEqual(list(crypto.Keyring(os.path.join(new, "auth", "data_key")).load()[1].values()), self.old_keys)
 
     def test_with_the_key_file(self):
         new = fresh_dirs("cmd-keyfile-")
