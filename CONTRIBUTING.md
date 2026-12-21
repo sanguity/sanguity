@@ -123,6 +123,7 @@ python tests/test_offsite.py           # off-site backups (#156): sealing core, 
 python tests/test_offsite_s3.py        # off-site S3 target (#156): signing, parts, lock, listings, a fake S3
 python tests/test_offsite_jobs.py      # off-site thread (#156): send, envelope, lease, prune, check, fetch, manage
 python tests/test_offsite_routes.py    # off-site routes and page (#156): admin only, fresh check, phrase, runs, no leaks
+python tests/test_offsite_recover.py   # off-site recovery (#156): setup.py recover-offsite, key file, copies, no leaks
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
 python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
 python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written, the visitor, the start checks, no outside contact, the limits
