@@ -752,8 +752,9 @@ def _assert_no_phrase(case, text, words, where, english):
     word like "stage" or "state" doesn't collide with them."""
     import re
     low = text.lower()
+    words = [w.lower() for w in words]
     case.assertNotIn(" ".join(words), low, where)
-    tokens = re.findall(r"[a-z]+", low)
+    tokens = re.findall(r"[a-z]+(?:-[a-z]+)*", low)
     for w in words:
         if w not in english:
             case.assertNotIn(w, tokens, f"{where}: {w}")
@@ -804,6 +805,8 @@ class NoLeaks(Base):
             _assert_no_phrase(self, json.dumps({"stage": "state"}), words, "adjacent json", english)
         with self.assertRaises(AssertionError):
             _assert_no_phrase(self, json.dumps({"status": {"message": " ".join(words)}}), words, "full", english)
+        with self.assertRaises(AssertionError):
+            _assert_no_phrase(self, json.dumps({"status": {"message": "drop-down"}}), ["drop-down"] + words[1:], "hyphen", english)
 
     def test_no_secret_or_word_anywhere(self):
         self.fake.message = self.PROVIDER   # (every error the fake answers carries it)
@@ -812,7 +815,7 @@ class NoLeaks(Base):
         class Keep(logging.Handler):
             def emit(self, record):
                 msg = record.getMessage()
-                if record.name == "asyncio" and msg.startswith("Using selector:"):
+                if record.name == "asyncio" and record.levelno == logging.DEBUG and msg.startswith("Using selector:"):
                     return
                 logs.append(msg + " " + repr(record.args) + (self.format(record) if record.exc_info else ""))
         handler, root = Keep(level=logging.DEBUG), logging.getLogger()
