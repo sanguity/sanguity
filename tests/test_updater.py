@@ -2716,6 +2716,38 @@ var call = (p, m, b) => CALL(p, m, b);
         self.assertEqual(out["said"], [["guMsg", "", False]])
         self.assertEqual(out["timers"], [5000])
 
+    def test_poll_error_cleared_after_good_poll(self):
+        from tests.pagejs import page_js
+        out = page_js(r"""(async () => {
+          NODES.set('guMsg', el('span', {id: 'guMsg'}));
+          let n = 0;
+          CALL = async () => {
+            n++;
+            if (n === 1) throw new Error('temporary hiccup');
+            return {run: {run: 'r1', state: 'preparing', to: '9.0.1', from: '9.0.0', cancel: true}, freeze: null};
+          };
+          guPoll(true);
+          await Promise.resolve();
+          await Promise.resolve();
+          const afterErr = SAID.slice();
+          const next = [...TIMERS.values()][0].fn;
+          next();
+          await Promise.resolve();
+          await Promise.resolve();
+          const afterOk = SAID.slice();
+          guRefused = 'Not updated: busy';
+          guDraw();
+          SAID.length = 0;
+          const next2 = [...TIMERS.values()][0].fn;
+          next2();
+          await Promise.resolve();
+          await Promise.resolve();
+          return {afterErr, afterOk, afterRefusedPoll: SAID.slice()};
+        })()""", ["gen-update.js"], self.PRE)
+        self.assertEqual(out["afterErr"], [["guMsg", "temporary hiccup", True]])
+        self.assertEqual(out["afterOk"], [["guMsg", "temporary hiccup", True], ["guMsg", "", False]])
+        self.assertEqual(out["afterRefusedPoll"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
