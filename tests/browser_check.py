@@ -14415,7 +14415,8 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function(f"!!document.querySelector('#ltRows {CBC_INFO}')", timeout=10000)
         lt_p = js(f"""(() => {{ const b = document.querySelector('#ltRows {CBC_INFO}'), h = b?.previousElementSibling;
           const words = [...document.querySelectorAll('#ltWordsBox .panel-info')].length;
-          const other = [...document.querySelectorAll('#ltRows h3.ov-panel')].filter(x => x.textContent === 'Other').some(x => !!(x.closest('.panel-h')?.querySelector('.panel-info') || x.nextElementSibling?.matches('.panel-info')));
+          const others = [...document.querySelectorAll('#ltRows h3.ov-panel')].filter(x => x.textContent.trim() === 'Other');
+          const other = others.length > 0 && others.every(x => !x.closest('.panel-h')?.querySelector('.panel-info') && !x.nextElementSibling?.matches('.panel-info'));
           return [!!b && h?.matches('h3.ov-panel') && h.textContent === {json.dumps(CBC_P)}, !b?.closest('h3'), words, other,
             explainPanelButton('Blood count')?.getAttribute('aria-label'), explainPanelButton('Other'), explainPanelButton('Results given in words'), explainPanelButton('Vitals')]; }})()""")
         page.click(f"#ltRows {CBC_INFO}")
@@ -14429,7 +14430,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_timeout(100)
         lt_esc = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector('#ltRows {CBC_INFO}'), document.querySelector('#ltRows {CBC_INFO}').getAttribute('aria-expanded')]")
         check("…panels in Latest: ⓘ sits beside h3.ov-panel (not inside it), Other and Results given in words have none, popover shows text, general line, credit, review line and Read more on MedlinePlus, Escape closes and returns focus",
-              lt_p == [True, True, 0, False, "About Blood count", None, None, None]
+              lt_p == [True, True, 0, True, "About Blood count", None, None, None]
               and ppop and ppop["open"] and ppop["label"] == f"About {CBC_P}"
               and "complete blood count" in ppop["text"].lower()
               and "This is about this group of tests in general, not about any result in these records." in ppop["text"]
@@ -14451,11 +14452,12 @@ def explain_check(check, browser, base, cookies):
         js("state.tables.add('#hm'); renderHeatmap()")
         page.wait_for_function(f"!!document.querySelector('#hmTable th[scope=rowgroup] {CBC_INFO}')", timeout=10000)
         hm_p = js(f"""(() => {{ const b = document.querySelector('#hmTable th[scope=rowgroup] {CBC_INFO}');
-          const other = [...document.querySelectorAll('#hmTable th[scope=rowgroup]')].filter(x => x.textContent.trim() === 'Other').some(x => x.querySelector('.panel-info'));
+          const others = [...document.querySelectorAll('#hmTable th[scope=rowgroup]')].filter(x => x.textContent.trim() === 'Other');
+          const other = others.length > 0 && others.every(x => !x.querySelector('.panel-info'));
           return [!!b, other]; }})()""")
         js("state.tables.delete('#hm'); renderHeatmap()")
         check("…panels in the heatmap table: ⓘ sits inside th[scope=rowgroup] and Other has none",
-              hm_p == [True, False], hm_p)
+              hm_p == [True, True], hm_p)
 
         # 4. Drawer lab day panel heading (info BEFORE details.res in DOM order, not inside <summary>) + switching + standalone result + phone sheet at 390 px
         js("setWide(true)")   # use the wide drawer at 1400 px; docked 560 px drawer hits #1994 (.res-wrap col-1 collapse)
