@@ -379,5 +379,7 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
             db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({"counts": counts}), iid))
             activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts, **({"skipped": skipped} if skipped else {})},
                          ip=_client_ip(request))
+            from . import notify   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it, not to whoever typed it
+            notify.imported(db, pid, iid)
     return {"import_id": iid, "counts": counts, "range": summary["range"], "rows": shown, "items": items,
             "skipped": skipped, "series": [x["name"] for x in new["labs"]]}

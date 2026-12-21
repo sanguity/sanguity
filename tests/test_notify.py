@@ -12,7 +12,7 @@ checked). Fictional people only; nothing real is contacted.
 
   python3 tests/test_notify.py
 """
-import json, logging, os, re, socket, sys, tempfile, time, unittest
+import ast, glob, io, json, logging, os, re, socket, sys, tempfile, time, unittest
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -29,7 +29,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, atrest, crypto, db as dbm, main, med_reminders, med_supply, notify,   # noqa: E402
+from server import (accounts, activity, atrest, crypto, db as dbm, jobs, main, manage, med_reminders, med_supply, notify,   # noqa: E402
                     profiles as prof, records, settings, supply, twofactor, uploads)
 from tests import netguard   # noqa: E402
 from tests.fakentfy import FakeNtfy   # noqa: E402
@@ -48,6 +48,10 @@ RECORDS = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional",
            "labs": [{"id": 3, "name": LAB, "unit": "mg/dL", "pts": [[D(-3), 187]]}], "costs": []}
 RECORD_WORDS = ("fictionamide", "10 mg", "tablet", "breakfast", "glucose", "187", "mg/dl", "physical", "dr example",
                 "08:00", "dose of", "metformin")
+LABS_CSV = ("Date,Test,Result,Units,Reference Range,Flag,Panel\n"   # (whats-new 4) a lab file to upload; fictional
+            "03/04/2025,Hemoglobin,121,g/L,135-175,L,CBC\n"
+            "03/04/2025,Platelet Count,455,x10E9/L,150-400,H,CBC\n")
+WIRE = {"Host", "Accept-Encoding", "Content-Length", "Title", "Content-Type", "Click"}   # http.client's own and request()'s
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 logging.getLogger("sanguity.notify").setLevel(logging.ERROR)
 
@@ -987,6 +991,89 @@ class Notify(unittest.TestCase):
             self.assertEqual(notify.request(db, "test", claim=True)[1]["Authorization"], "Bearer tk_from_a_file_two")
             os.unlink(path)
             self.assertIsNone(notify.token_source(db))
+
+    def told(self):
+        """(whats-new 4) each post as (its topic, its body), sorted; each with Title "Sanguity", Click the install's address
+        and no header but WIRE's (no token is set in these tests)."""
+        for p in self.ntfy.posts:
+            self.assertLessEqual(set(p["headers"]), WIRE, p["headers"])
+            self.assertEqual((p["headers"]["Title"], p["headers"]["Click"]), ("Sanguity", ORIGIN))
+        return sorted((p["path"], p["body"]) for p in self.ntfy.posts)
+
+    def test_an_upload_kim_saved_tells_lee_and_not_kim(self):   # (#1670, whats-new 4) jobs._save: an upload, a Health Link, a first pull
+        self.set_server()
+        self.opt_in("kim", "results")
+        self.opt_in("lee", "results")
+        self.keep_imports()
+        db, kim = self.db(), self.uid["kim"]
+        up = uploads.create(db, self.pid, kim)
+        uploads.add_file(db, self.pid, up, "labs.csv", io.BytesIO(LABS_CSV.encode()))
+        uploads.finish(db, self.pid, up)
+        jid = jobs.submit(db, self.pid, up, kim)   # (no worker in this module: run() reads it, then saves it)
+        jobs.run(jid)
+        self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0], "preview")
+        jobs.confirm(db, self.pid, jid, kim)
+        jobs.run(jid)
+        self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0], "done")
+        self.assertEqual(notify.run_queued(db), 1)
+        self.assertEqual(self.told(), [(self.topic("lee"), "Sanguity: new records for Ben")])
+
+    def test_records_kim_typed_in_tell_lee_and_not_kim(self):   # (#1670, whats-new 4) routes_manual
+        self.set_server()
+        self.opt_in("kim", "results")
+        self.opt_in("lee", "results")
+        self.keep_imports()
+        r = self.signed_in("kim").post(f"/api/profiles/{self.pid}/manual", headers=H, json={"save": True, "rows": [
+            {"date": D(-1), "time": "08:00", "test": "Fictional ferritin", "value": "9", "unit": "ng/mL", "range": "15-150"}]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(notify.run_queued(self.db()), 1)
+        self.assertEqual(self.told(), [(self.topic("lee"), "Sanguity: new records for Ben")])
+
+    def test_the_command_lines_import_tells_everyone_who_wants_it(self):   # (#1670, whats-new 4) manage import
+        self.set_server()
+        self.opt_in("kim", "results")
+        self.opt_in("lee", "results")
+        folder = tempfile.mkdtemp(dir=TMP)
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(RECORDS, f)   # Ben's own records again: the import replaces them with the same
+        manage.run(["import", str(self.pid), folder])
+        self.assertEqual(notify.run_queued(self.db()), 2)
+        self.assertEqual(self.told(), sorted([(self.topic("kim"), "Sanguity: new records for Ben"),
+                                              (self.topic("lee"), "Sanguity: new records for Ben")]))
+
+
+class EveryImport(unittest.TestCase):
+    """(#1670, whats-new 4) Every function in server/ that stores an import (records.store, or a dataset or an export
+    loaded: import_dataset, import_archive) calls notify.imported, but those EXEMPT, each for its reason (Owner question 4)."""
+    EXEMPT = {("demo.py", "add"): "the demo's fictional records, into a profile only its adder is on",
+              ("demo.py", "reset"): "demo mode's reset: the same fictional records again",
+              ("export.py", "_import_archive"): "manage's import, which calls it, notifies",
+              ("profiles.py", "import_dataset"): "its callers notify, or are exempt",
+              ("profiles.py", "sync_build"): "the setup build's rebuild: never news (whats-new 1, Owner question 5)",
+              ("profiles.py", "migrate_files"): "a start moving a data.json from before schema 10 into the tables",
+              ("sync.py", "remove_kind"): "a removal brings nothing"}
+    STORES = ("import_dataset", "import_archive")
+
+    def stores(self, fn):
+        return any((isinstance(n, ast.Attribute) and (n.attr in self.STORES or (n.attr == "store" and isinstance(n.value, ast.Name)
+                                                                                 and n.value.id == "records")))
+                   or (isinstance(n, ast.Name) and n.id in self.STORES) for n in ast.walk(fn))
+
+    def test_every_import_stored_notifies(self):
+        found, missing = set(), []
+        server = os.path.join(ROOT, "server")
+        for path in sorted(glob.glob(os.path.join(server, "**", "*.py"), recursive=True)):
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and self.stores(node):
+                    where = (os.path.relpath(path, server), node.name)
+                    found.add(where)
+                    if where not in self.EXEMPT and "notify.imported(" not in (ast.get_source_segment(text, node) or ""):
+                        missing.append(where)
+        self.assertEqual(missing, [], "an import stored without notify.imported: someone who turned New records on isn't told")
+        self.assertLessEqual(set(self.EXEMPT), found)
+        self.assertGreaterEqual(len(found), 13, sorted(found))
 
 
 # (#1667, refill 7) Fictorin's 30 days from 25 days ago end in 5 (7 days before: begun); Examplomab's from 5 days ago in 25

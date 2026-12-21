@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 import pypdf   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, documents, edits, history, journal_photos, main, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, documents, edits, history, journal_photos, main, notify, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
 
 db = None
 
@@ -996,6 +996,7 @@ class Label(unittest.TestCase):
 
 
 LETTER5, LETTER6, LETTER7 = letter("A fifth fictional letter"), letter("A sixth fictional letter"), letter("A seventh one")
+LETTER8 = letter("An eighth fictional letter (whats-new 4)")
 H = {"X-Sanguity": "1"}
 ROLES = {"robin": None, "eddie": "editor", "vera": "viewer", "stan": None}   # robin owns the profile; stan's isn't shared
 
@@ -1047,6 +1048,13 @@ class Routes(unittest.TestCase):
         return [(r["action"], json.loads(crypto.dec(r["detail"])) if r["detail"] else None, r["actor"])
                 for r in db.execute("SELECT action, detail, actor FROM activity WHERE profile_id=? AND action='documents' "
                                     "ORDER BY id", (self.pid,))]
+
+    def test_a_document_added_tells_the_others(self):   # (#1670, whats-new 4) doc_add._store: new records, not to who added it
+        with mock.patch.object(notify, "new_results") as told:
+            r = self.c["eddie"].post(self.url, json={"upload": self.up("eddie", ("n.pdf", LETTER8)), "files": ["n.pdf"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        (added,) = r.json()["added"]
+        self.assertEqual([(c.args[1:], c.kwargs) for c in told.call_args_list], [((self.pid, added["import"]), {"besides": {self.uid["eddie"]}})])
 
     def test_roles(self):
         url = f"/api/profiles/{self.pid}/documents/add"
