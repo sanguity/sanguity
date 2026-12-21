@@ -644,6 +644,67 @@ window.fetch = (input) => {
         self.assertIn('catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard(', app_js)
         self.assertGreaterEqual(app_js.count("sgEarlyEnd()"), 4)
 
+    def test_early_drops_failed_and_server_error_prefetches(self):
+        # (#1321) a rejected early fetch (offline blip) or a 5xx response is dropped so boot retries once the server
+        # is back; 4xx and 2xx responses stay cached for the first matching api() call.
+        from pagejs import page_js
+        pre = r"""
+var REAL_CALLS = [], window = {}, location = {search: '', hash: ''};
+var localStorage = {getItem() { return null; }};
+var REPLIES = {
+  'api/me': () => Promise.resolve({ok: true, status: 200, clone() { return this; }, json: async () => ({user: {}, profiles: [{id: 1, role: 'owner'}]})}),
+  'api/profiles/1/watch': () => Promise.reject(new TypeError('offline')),
+  'api/profiles/1/data': () => Promise.resolve({ok: false, status: 502}),
+  'api/profiles/1/settings': () => Promise.resolve({ok: false, status: 500}),
+  'api/profiles/1/latest/seen': () => Promise.resolve({ok: false, status: 404}),
+  'api/explanations': () => Promise.resolve({ok: true, status: 200}),
+};
+window.fetch = (input) => {
+  REAL_CALLS.push(input);
+  const fn = REPLIES[input];
+  return fn ? fn() : Promise.resolve({ok: true, status: 200, clone() { return this; }, json: async () => ({})});
+};
+"""
+        out = page_js(r"""(async () => {
+          for (let i = 0; i < 12; i++) await Promise.resolve();
+          const before = REAL_CALLS.slice();
+          const opts = {cache: 'no-store', credentials: 'same-origin', headers: {}};
+          const got = {};
+          for (const p of ['profiles/1/watch', 'profiles/1/data', 'profiles/1/settings', 'profiles/1/latest/seen', 'explanations']) {
+            REPLIES['api/' + p] = () => Promise.resolve({ok: true, status: 200, retried: true});
+            const r = await window.fetch('api/' + p, opts);
+            got[p] = {status: r.status, retried: !!r.retried};
+          }
+          sgEarlyEnd();
+          return {before, after: REAL_CALLS.slice(before.length), got, left: sgEarlyEnd.left};
+        })()""", ["early.js"], pre)
+        self.assertEqual(out["got"]["profiles/1/watch"], {"status": 200, "retried": True})
+        self.assertEqual(out["got"]["profiles/1/data"], {"status": 200, "retried": True})
+        self.assertEqual(out["got"]["profiles/1/settings"], {"status": 200, "retried": True})
+        self.assertEqual(out["got"]["profiles/1/latest/seen"], {"status": 404, "retried": False})
+        self.assertEqual(out["got"]["explanations"], {"status": 200, "retried": False})
+        self.assertEqual(out["after"], ["api/profiles/1/watch", "api/profiles/1/data", "api/profiles/1/settings"])
+
+        pre_me = r"""
+var REAL_CALLS = [], window = {}, location = {search: '', hash: ''};
+var localStorage = {getItem() { return null; }};
+var FIRST = true;
+window.fetch = (input) => {
+  REAL_CALLS.push(input);
+  if (input === 'api/me' && FIRST) { FIRST = false; return Promise.resolve({ok: false, status: 502}); }
+  return Promise.resolve({ok: true, status: 200, retried: true, clone() { return this; }, json: async () => ({})});
+};
+"""
+        out_me = page_js(r"""(async () => {
+          for (let i = 0; i < 12; i++) await Promise.resolve();
+          const r = await window.fetch('api/me', {cache: 'no-store', credentials: 'same-origin', headers: {}});
+          sgEarlyEnd();
+          return {calls: REAL_CALLS, retried: !!r.retried, left: sgEarlyEnd.left};
+        })()""", ["early.js"], pre_me)
+        self.assertEqual(out_me["calls"], ["api/settings/user", "api/me", "api/me"])
+        self.assertTrue(out_me["retried"])
+        self.assertNotIn("me", out_me["left"])
+
     def test_save_before_restore_leaves_saved_view_alone(self):
         # (#1968) clicking a tab while the page loads can call save() before restore() has read ht-state:<profile>
         from pagejs import page_js
