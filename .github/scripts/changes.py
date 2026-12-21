@@ -47,7 +47,7 @@ def browser_parts():
     return found["PARTS"], found["QUICK"]
 
 
-IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py",   # what the image jobs run against the image
+IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/offsite_recover_smoke.py",   # what the image jobs run against the image
                "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/*",   # (#1178: its RealTesseract, in the image)
                "tests/updater_path.py"]   # (#1598) the updater job's driver
 
