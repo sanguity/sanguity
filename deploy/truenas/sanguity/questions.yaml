@@ -232,7 +232,7 @@ questions:
                           - definitions/node_bind_ip
         - variable: sharing_port
           label: Sharing Port (off unless published)
-          description: 'The sharing port (Settings, Install, General, Sharing port): only share links and calendar feeds you mark for the internet answer there, never the sign-in page, Settings or the rest of the app. Not published by default: publish it once it is set there.'
+          description: 'The sharing port (Settings, Install, General, Sharing port): only share links and calendar feeds you mark for the internet answer there, never the sign-in page, Settings or the rest of the app. Not published by default: set it to 8444 there, then publish it.'
           schema:
             type: dict
             attrs:

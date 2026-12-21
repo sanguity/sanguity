@@ -95,11 +95,21 @@ def restart(**kw):
     return ss.start(say=QUIET, **kw)
 
 
+def signed_in():
+    """RestartSettings's admin, for another class; made as it makes it where that class hasn't run (one class run alone)."""
+    if not hasattr(RestartSettings, "c"):
+        RestartSettings.setUpClass()
+        RestartSettings.tearDownClass()   # (its app closed, as after its own tests)
+    return RestartSettings.c
+
+
 class RestartSettings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with contextlib.redirect_stdout(io.StringIO()):
             cls.ctx = TestClient(main.app).__enter__()
+        if hasattr(cls, "c"):
+            return   # (made for another class, signed_in, run before this one)
         db = dbm.connect()
         accounts.create(db, "ada", password=PW, is_admin=True)
         db.close()
@@ -870,7 +880,7 @@ class SharingPort(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.c = RestartSettings.c
+        cls.c = signed_in()
 
     def setUp(self):
         for p in (ss.path(), ss.receiver_path()):
@@ -903,6 +913,7 @@ class SharingPort(unittest.TestCase):
         self.assertEqual(rows["SHARING_TLS"]["choices"], {"off": "Off", "builtin": "Built-in certificate"})
         self.assertTrue(rows["SHARING_PORT"]["help"].startswith("Only share links and calendar feeds you mark for the internet "
                         "answer on this port; the sign-in page, Settings and the rest of the app don't."))
+        self.assertIn("Use 8444 in a container: it's the port every template can publish.", rows["SHARING_PORT"]["help"])
         self.assertEqual(ss.where("SHARING_PORT"), "Settings → Install → General → Sharing port")
         self.assertEqual(ss.RISKY["Sharing port"], "SHARING_PORT")
         self.assertIsNone(self.state_sharing())
@@ -1155,7 +1166,7 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.c = RestartSettings.c
+        cls.c = signed_in()
 
     def setUp(self):
         for p in (ss.path(), ss.receiver_path()):

@@ -74,8 +74,8 @@ ports:
     without a reverse proxy. Not published by default: publish it once a certificate is set there.
   sharing: >-
     The sharing port (Settings, Install, General, Sharing port): only share links and calendar feeds you mark for the
-    internet answer there, never the sign-in page, Settings or the rest of the app. Not published by default: publish
-    it once it is set there.
+    internet answer there, never the sign-in page, Settings or the rest of the app. Not published by default: set it
+    to 8444 there, then publish it.
 variables:
   TZ: >-
     The containers' time zone. On the first start Sanguity takes it in as the phone receiver's, which assigns watch
