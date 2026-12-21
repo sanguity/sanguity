@@ -12948,8 +12948,8 @@ def general_security_check(check, browser, base, cookies):
     dp.goto(base + "/?profile=1")
     dp.wait_for_function("() => window.__me1050 === true", timeout=15000)
     try:
-        dp.wait_for_function("() => !document.getElementById('newProfileLink')?.hidden", timeout=5000)
-    except Exception:
+        dp.wait_for_function("() => document.getElementById('newProfileLink')?.hidden === false", timeout=5000)
+    except PlaywrightTimeout:
         pass
     late1050 = dp.evaluate("() => [window.__np1050.length, window.__np1050.filter(Boolean).length, !document.getElementById('newProfileLink').hidden]")
     dp.close()
