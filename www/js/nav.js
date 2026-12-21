@@ -813,11 +813,23 @@ const SgNav = (() => {
       el("a", {href: "https://sanguity.com", rel: "noopener", text: "About Sanguity"})));
   }
   /* (#1598) first in <main> on every page while an update holds changes (every account, locked too) */
+  let updatingTimer = null;
   function updatingBanner() {
     const main = document.querySelector("main");
     if (!main || document.getElementById("updatingBanner")) return;
     main.prepend(el("p", {class: "sg-updating", id: "updatingBanner",
       text: "Sanguity is updating and will be back in a few minutes. Changes can't be saved until then."}));
+    if (updatingTimer) return;
+    updatingTimer = setInterval(() => {
+      if (!document.getElementById("updatingBanner")) { clearInterval(updatingTimer); updatingTimer = null; return; }
+      api("me").then(r => r.ok ? r.json() : null).then(me => {
+        if (me && !me.updating) {
+          document.getElementById("updatingBanner")?.remove();
+          clearInterval(updatingTimer);
+          updatingTimer = null;
+        }
+      }).catch(() => {});
+    }, 60000);
   }
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
