@@ -617,7 +617,7 @@
  "panels": [
   {"id": "blood-count", "names": ["Blood count"],
    "aka": ["CBC", "CBC W/ AUTO DIFF", "CBC w/ diff", "CBC with differential", "CBC (includes diff/PLT)", "CBC With Differential/Platelet", "CBC panel - Blood by Automated count", "Complete blood count", "Manual Differential", "RED CELL INDICES"],
-   "text": "A complete blood count and related panels measure the cells in blood: red cells, which carry oxygen, white cells, which fight infection, and platelets, which help blood clot, or a group such as red cell indices or a white cell differential. They are often done at a checkup or to follow a condition that affects blood cells.",
+   "text": "A complete blood count measures the cells in blood: red cells, which carry oxygen, white cells, which fight infection, and platelets, which help blood clot. Related tests count each type of white cell or measure the size of red cells. They are often done at a checkup or to follow a condition that affects blood cells.",
    "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/complete-blood-count-cbc/", "https://medlineplus.gov/lab-tests/blood-differential/", "https://medlineplus.gov/lab-tests/red-blood-cell-rbc-indices/"],
    "page": "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/", "reviewed": false},
   {"id": "metabolic", "names": ["Metabolic"],
@@ -657,12 +657,12 @@
    "page": "https://medlineplus.gov/lab-tests/pcr-tests/", "reviewed": false},
   {"id": "hepatitis", "names": ["Hepatitis"],
    "aka": ["Hepatitis panel", "Acute hepatitis panel", "Viral hepatitis panel"],
-   "text": "Hepatitis tests check the blood for markers of hepatitis viruses, including proteins on a virus and antibodies the immune system makes against it. They are done to screen for hepatitis infections and to look into or follow a liver infection.",
+   "text": "Hepatitis tests check the blood for markers of hepatitis viruses, including proteins on a virus and antibodies the immune system makes against it. They are done to screen for hepatitis infections and to look into a possible liver infection.",
    "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/hepatitis-testing/", "https://www.cdc.gov/hepatitis-b/testing/index.html", "https://www.cdc.gov/hepatitis-c/testing/index.html"],
    "page": "https://medlineplus.gov/lab-tests/hepatitis-testing/", "reviewed": false},
   {"id": "urine", "names": ["Urine"],
    "aka": ["Urinalysis", "UA", "Urine panel", "Urinalysis with microscopy"],
-   "text": "Urine tests examine a sample of urine, including its appearance, chemical makeup and contents looked at with a microscope. They are done at routine checkups and to look into or follow conditions of the urinary tract, kidneys or metabolism.",
+   "text": "Urine tests examine a sample of urine, including its appearance, chemical makeup and contents looked at with a microscope. They are done at routine checkups, to look into or follow conditions of the urinary tract or kidneys, and to check for diabetes.",
    "source": "medlineplus", "checked": ["https://medlineplus.gov/urinalysis.html", "https://medlineplus.gov/lab-tests/epithelial-cells-in-urine/", "https://medlineplus.gov/lab-tests/protein-in-urine/"],
    "page": "https://medlineplus.gov/urinalysis.html", "reviewed": false}
  ],

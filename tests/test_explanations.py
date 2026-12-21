@@ -591,6 +591,15 @@ class File(unittest.TestCase):
         self.assertIn("https://medlineplus.gov/lab-tests/d-dimer-test/", panels["coagulation"]["checked"])
         self.assertNotIn("https://medlineplus.gov/lab-tests/partial-thromboplastin-time-ptt-test/", panels["coagulation"]["checked"])
 
+    def test_hepatitis_urine_and_blood_count_panel_text(self):   # (#1520 slice 8 review)
+        panels = {e["id"]: e for e in explanations.load()["panels"]}
+        self.assertTrue(panels["hepatitis"]["text"].endswith("to look into a possible liver infection."))
+        self.assertNotIn("or follow a liver infection", panels["hepatitis"]["text"])
+        self.assertTrue(panels["urine"]["text"].endswith("urinary tract or kidneys, and to check for diabetes."))
+        self.assertNotIn("metabolism", panels["urine"]["text"])
+        self.assertTrue(panels["blood-count"]["text"].startswith("A complete blood count measures the cells in blood:"))
+        self.assertIn("Related tests count each type of white cell or measure the size of red cells.", panels["blood-count"]["text"])
+
 
 class Coverage(unittest.TestCase):
     """What has an entry: equalities, not subsets, so a slice that writes an entry must take it off its list."""
