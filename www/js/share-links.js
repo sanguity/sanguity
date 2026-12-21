@@ -2,7 +2,8 @@
    without an account read the part of the profile chosen here, until it expires or an owner revokes it. The form
    says plainly, as it's filled in, everything a holder of the link will see. The link's address is shown once.
    Uses call() and when() from sharing.js (loaded after this file; called only once the page has loaded). With open,
-   the panel is shown at once, with no button to open it. */
+   the panel is shown at once, with no button to open it. While a sharing port is on (#1339), a link can be made for the
+   internet; the list says where each opens. */
 "use strict";
 const SL_HOURS = [[1, "1 hour"], [24, "1 day"], [72, "3 days"], [168, "7 days"], [720, "30 days"], [2160, "90 days"]];
 /* (#1678) profile names that don't say whose records they are: the form says to put the person's name where the name
@@ -61,11 +62,11 @@ function publicAddressAt() {
     : [`To make links that open anywhere, an admin sets a public address in ${at}.`];
 }
 /* (#1679) beside a link just made (its address url): when it's at a local address, a note that it opens only there,
-   and where the public address is set; else null */
-function localLinkNote(url) {
+   and where the public address is set (or, while a sharing port is on, its box, #1339); else null */
+function localLinkNote(url, sharingOn = false) {
   return !localAddress(new URL(url).hostname) ? null : el("p", {class: "muted local-note"},
     "This link uses a local address, so it opens only on this computer or its network. Someone outside, like a doctor's office, can't open it. ",
-    ...publicAddressAt());
+    ...(sharingOn ? ["To make a link that opens anywhere, tick “Can be opened from the internet” on a new one."] : publicAddressAt()));   // (#1339) the sharing port's box, while one is on
 }
 
 function shareLinksPanel(p, {open = false} = {}) {
@@ -96,12 +97,15 @@ function shareLinksPanel(p, {open = false} = {}) {
       return;
     }
     const names = Object.fromEntries(info.sections.map(s => [s.id, s.label]));
+    // (#1339, sharing-port 5) where each link opens: said in its meta line while a sharing port is on, and for a marked one always
+    const reach = l => l.internet ? (info.sharing ? " · From the internet" : " · From the internet, once a sharing port is on")
+      : info.sharing ? " · Home network only" : null;
     // each date kept whole (keepDates, util-app.js), so a date and its time take two lines at most (#505: a word a line at
     // 768 px); where the list is too narrow for that, it's a cell a line (app.css)
     list.replaceChildren(scrollBox({class: "share-scroll", "aria-label": "Share links"}, el("table", {class: "tbl"},
       el("thead", {}, el("tr", {}, ...["Link", "Shows", "Ends", "Opened", ""].map(thOf))),
       el("tbody", {}, ...rows.map(l => el("tr", {class: l.state === "active" ? "" : "ended", "data-link": l.id},
-        el("td", {}, el("b", {text: l.label || "Unnamed link"}), el("div", {class: "muted"}, keepDates(`made by ${l.created_by}, ${when(l.created)}`))),
+        el("td", {}, el("b", {text: l.label || "Unnamed link"}), el("div", {class: "muted"}, keepDates(`made by ${l.created_by}, ${when(l.created)}`), reach(l))),
         el("td", {}, l.sections.map(s => names[s] || s).join(", ") + (l.labs.length ? ` (${l.labs.length} lab${l.labs.length === 1 ? "" : "s"})` : ""),
           el("div", {class: "muted"}, keepDates(slRange(l.from, l.to)))),
         el("td", {}, l.state === "active" ? keepDates(when(l.expires)) : SL_STATE[l.state],
@@ -144,11 +148,16 @@ function shareLinksPanel(p, {open = false} = {}) {
     // not live (#492): drawn again at each key typed in Name, it was all read out again each time; said once as the form opens
     const sees = el("div", {class: "share-sees"});
     const go = el("button", {class: "btn primary", type: "submit", text: "Make the link"});
+    // (#1339, sharing-port 5) while a sharing port is on: whether the link opens through it, ticked to start with (owner decision 1 (b))
+    const netAt = info.sharing?.address || null;
+    const netHint = netAt ? el("small", {class: "muted", id: `sl-net-${p.id}`, text: `Opens at ${netAt}. Without it, the link opens only on your home network.`}) : null;
+    const internet = netAt ? el("input", {type: "checkbox", checked: true, "aria-describedby": netHint.id}) : null;
 
     function chosen() {
       const sections = checks.filter(c => c.input.checked).map(c => c.s.id);
       const labs = sections.includes("results") && someLabs.checked ? labChecks.filter(c => c.input.checked).map(c => c.n) : [];
-      return {label: label.value.trim(), seen_as: seen.value.trim(), sections, labs, from: from.value || null, to: to.value || null, hours: +hours.value};
+      return {label: label.value.trim(), seen_as: seen.value.trim(), sections, labs, from: from.value || null, to: to.value || null, hours: +hours.value,
+              ...(internet ? {internet: internet.checked} : {})};
     }
     function explain() {
       const c = chosen();
@@ -182,7 +191,7 @@ function shareLinksPanel(p, {open = false} = {}) {
         shown = {id: j.link.id, label: j.link.label};   // named, as there may be others listed beside it (#535)
         made.replaceChildren(el("div", {class: "share-made"}, el("p", {}, el("b", {text: `${named(shown)} is made. Copy the link now.`}),
           " It's shown only this once: Sanguity keeps a fingerprint of it, not the link itself, so it can't show it again."),
-          el("div", {class: "row"}, field, copy, qr?.btn), localLinkNote(url), qr?.fig));   // (#1679) said where it opens only here
+          el("div", {class: "row"}, field, copy, qr?.btn), j.link.internet ? null : localLinkNote(url, !!netAt), qr?.fig));   // (#1679) said where it opens only here
         // focus on its Copy, as it says (#493): Make the link goes with the form; and that said (#1066: the live line
         // kept "New share link: choose what it shows…")
         copy.focus({preventScroll: true});
@@ -199,7 +208,8 @@ function shareLinksPanel(p, {open = false} = {}) {
           ...checks.map(c => el("label", {class: "check"}, c.input, el("span", {}, el("b", {id: `sl-t-${p.id}-${c.s.id}`, text: c.s.label}), el("span", {class: "muted sl-what", id: `sl-w-${p.id}-${c.s.id}`, text: ` ${c.s.what}`}))))),
         labsPart,
         el("div", {class: "row"}, el("label", {}, "Records from (empty: the first)", from), el("label", {}, "to (empty: no end)", to)),
-        el("label", {}, "Stops working after", hours)),
+        el("label", {}, "Stops working after", hours),
+        internet ? el("label", {class: "check"}, internet, " Can be opened from the internet") : null, netHint),
       el("div", {class: "share-side"}, sees,
         // Cancel (#498): focus back on New share link, which the form went under, not left on the page
         el("div", {class: "row"}, go, el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { f.remove(); add.focus({preventScroll: true}); add.scrollIntoView({block: "nearest"}); }}))));
