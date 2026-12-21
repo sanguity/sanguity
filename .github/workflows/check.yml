@@ -611,7 +611,7 @@ jobs:
 
   # tests/browser_check.py, a part a job (--part, each with its own app and data folder), beside the tests. The parts
   # are changes.py's: the quick smoke part (under a minute) on a pull request or a push to main, or on a full run every
-  # part, smoke and thirteen of about 8-12 minutes each (test_ci_changes.py checks they're browser_check.py's PARTS)
+  # part, smoke and fourteen of about 8-12 minutes each (test_ci_changes.py checks they're browser_check.py's PARTS)
   browser:
     needs: changes
     if: needs.changes.outputs.app == 'true'

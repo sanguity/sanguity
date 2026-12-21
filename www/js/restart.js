@@ -1,6 +1,6 @@
 /* Sanguity · the server settings that need a restart (#1121; server/server_settings.py: the upload and Health Link
    limits, the timeouts, the password checks at once, the trusted proxies, the URL base, built-in HTTPS, the log level,
-   the receiver's time zone and unclaimed data's days, what a restore replaced, the sharing port's four (#1339)).
+   the receiver's time zone and unclaimed data's days, what a restore replaced, the sharing port's four (#1339), and its Check now once it's on).
    (#1173, the owner's decision) no section of their own: each is drawn in the Install section its server definition
    names (its "section", the card's id), in a box of rows of its own (rsPlace keeps it there when that card's own script
    draws it again), each row marked "Applies after a restart". The outbound proxy's are Outside connections' own
@@ -50,6 +50,7 @@ function rsDrawIn(sec, typed = {}) {
     if (groups.length > 1 && group !== title) rows.push(el("h3", {class: "sub", text: group}));
     rows.push(...rsGroupNote(group));
     for (const st of list.filter(s => s.group === group)) rows.push(rsRow(sec, st, typed));
+    rows.push(...rsGroupEnd(group));
   }
   box.lastChild.replaceChildren(...rows);
   box.onkeydown = ev => { if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); $("#setBar .btn.primary")?.click(); } };   // Enter: the bar's Save
@@ -93,6 +94,18 @@ function rsGroupNote(group) {
   }
   if (group === "Sharing port" && RS.sharing) return [el("p", {class: "warn", text: RS.sharing.warn})];   // (#1339) what the next start's settings leave to put right
   return [];
+}
+/* (#1339, sharing-port 5) after the Sharing port's rows, while it's on (the address in force, RS.sharing_open): Check now,
+   a link the admin opens in a new tab to the address's robots.txt. The page fetches nothing (the CSP refuses another
+   origin) and the server contacts nothing. */
+function rsGroupEnd(group) {
+  const at = group === "Sharing port" && RS.sharing_open?.address;
+  if (!at) return [];
+  return [setRow([el("p", {class: "set-row-name", id: "rsSharingCheckLbl", text: "Check it from outside"}),
+                  el("p", {class: "hint", id: "rsSharingCheckH", text: `Opens ${at}/robots.txt in a new tab. If it shows “User-agent: *” and ` +
+                    "“Disallow: /”, that address reaches this sharing port. Open it on a phone off your Wi-Fi to check from outside."})],
+    el("a", {class: "btn", id: "rsSharingCheck", href: at + "/robots.txt", target: "_blank", rel: "noopener noreferrer",
+             "aria-describedby": "rsSharingCheckLbl rsSharingCheckH", text: "Check now"}), {class: "rs-check"})];
 }
 function rsCount(sec) {
   const card = document.getElementById(sec);
