@@ -1350,8 +1350,7 @@ dialog.ins-desk:not([open]){display:none}
 .imp .hist li.undone :is(.up-date b,.imp-k){color:var(--muted)}   /* (over its kind's colour attribute) */
 .imp .hist-rule>.n{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 @media (max-width:600px){
-  .imp .hist-row>.hist-act>.btn{margin-left:calc(-1 * var(--sp-2))}   /* its words in line with the row's */
-  .imp .hist-row>.hist-act{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .imp .hist-row>.hist-act{flex-direction:row;flex-wrap:wrap;align-items:center;margin-left:calc(-1 * var(--sp-2))}   /* its words in line with the row's */
 }
 /* settings page (settings.js) */
 .sets .set .row{margin:var(--sp-2) 0 var(--sp-2)}

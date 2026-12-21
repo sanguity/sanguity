@@ -631,6 +631,7 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
   .kind-more{background:Canvas;color:CanvasText;border:1px dashed CanvasText}
   .kind>.toggle[aria-pressed="true"]+.kind-more,.kind>.toggle[aria-pressed="true"]+.kind-more:is(:hover,[aria-expanded="true"]){forced-color-adjust:none;background:Highlight;color:HighlightText;border:1px solid Highlight}
   .kind-more:focus-visible{outline-color:CanvasText}
+}
 /* ---- what the filters leave out (#190, filters.js): one line under a tab's filters while any narrows what's shown,
    "Showing 3 of 11 kinds · matching “visit” · Reset filters", marked by an accent bar at its start; Reset as a link
    (the ink's colour, underlined in the accent: the accent itself is too light for small text on the light theme).
@@ -1066,7 +1067,6 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 }
 /* (these rules' comment is in app.css, with the first of them) */
 .scan-from,.scan-fixed{margin:var(--sp-2) 0 0}
-}
 
 /* ---- refill running low (#1667, refill 5, supply.js): the Supply card's rows (a name, its count with the Running low
    pill, where it's from under them), the Overview's line in Today's doses, and a medication's Supply section */

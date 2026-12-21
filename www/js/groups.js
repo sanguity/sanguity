@@ -73,7 +73,7 @@ const SG_PAGES = {
     {id: "manual", title: "Type records in", icon: "keyboard", part: "One-off", has: ["typeIn"], needs: "editor",
      words: "manual enter lab result home reading blood pressure weight payment cost"},
     {id: "link", title: "Paste a Health Link", icon: "link", part: "One-off", has: ["healthLink"], needs: "editor", words: "smart health link shl qr code experimental"},
-    {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove"},
+    {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove what it brought"},
   ]},
   /* (#1166, the owner's decision) the profile's own page, "<name>'s profile" in the profile menu: About (the person;
      Settings' This person's before, who: "profile", their settings this profile's, said so over them as Settings
