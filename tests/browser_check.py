@@ -1125,7 +1125,7 @@ def sharing_port_links_check(browser, base, cookies, check):
     - New share link's last choice, Can be opened from the internet, is ticked and says the address.
     - Made with it: the link is at the sharing address, with no local note; the list says From the internet; through the
       port it opens with its sections, a journal photo and Costs' Show all, and sets no cookie.
-    - Made without it: the link is at the app's address and says Home network only; on the sharing port it's the share
+    - Made without it: the link is at the app's address and says Not on the sharing port; on the sharing port it's the share
       page's “This link doesn't work”, and it opens on the app's port.
     - The view through the port is in the activity, “from the internet”. axe on the open form, light and dark.
     Returns script errors."""
@@ -1232,12 +1232,12 @@ def sharing_port_links_check(browser, base, cookies, check):
     check("Share links with a sharing port (#1339): New share link's last choice, Can be opened from the internet, ticked, "
           "says the address; axe finds nothing serious on the form, light and dark", "stopped" not in got
           and got["box"] == [True, "Can be opened from the internet",
-                             f"Opens at {sbase}. Without it, the link opens only on your home network.", True] and not serious, [got, serious])
+                             f"Opens at {sbase}. Without it, the link opens only where Sanguity itself can be reached.", True] and not serious, [got, serious])
     check("…made with it, it's at the sharing address with no local-address note and says From the internet; made without, "
-          "it's at the app's and says Home network only", "stopped" not in got and got["out_note"] == 0
+          "it's at the app's and says Not on the sharing port", "stopped" not in got and got["out_note"] == 0
           and got["urls"] == [sbase + "/share.html", app + "/share.html"]
           and got["list"].get("Sharing port (browser check)", "").endswith(" · From the internet")
-          and got["list"].get("Home only (browser check)", "").endswith(" · Home network only"), got)
+          and got["list"].get("Home only (browser check)", "").endswith(" · Not on the sharing port"), got)
     check("…through the sharing port the marked link opens with its sections, a journal photo and Costs' Show all, and sets no "
           "cookie; the unmarked one says “This link doesn't work” there and opens on the app's port; no script error",
           "stopped" not in got and got["through"][0] == sbase and {"share-journal", "share-costs"} <= set(got["through"][1])
@@ -1306,14 +1306,14 @@ def sharing_port_feed_check(browser, base, cookies, check):
     check("Calendar feed with a sharing port (#1339): a new feed's From the internet, ticked, says the address; made with it, "
           "its address is the sharing address's and the port answers a calendar; its switch on, owners' list says so; axe clean",
           "stopped" not in got and got["new"] == [True, "Can be fetched from the internet",
-              f"At {sbase}. Google Calendar and Outlook on the web need it; without it, only a calendar app on your home network gets updates.", "calNetHint"]
+              f"At {sbase}. Google Calendar and Outlook on the web fetch from the internet. Without it, a calendar app gets updates only where Sanguity itself can be reached.", "calNetHint"]
           and got["out"] == [sbase + "/", [200, "text/calendar"]]
           and got["have"][:3] == [False, True, f"At {sbase}. Changing it gives your feed a new address: subscribe again with it."]
           and any(s.endswith(", from the internet") for s in got["have"][3]) and not serious, [got, serious])
     check("…turned off it asks first (Cancel: the switch back, focus on it); confirmed, a new address at the app's, focused, "
           "which the sharing port refuses and the app answers; the old internet address answers nowhere",
-          "stopped" not in got and got["cancel"][0] == "Keep your feed on your home network?" and got["cancelled"] == [True, "calNetNow"]
-          and got["ask"][0] == "Keep your feed on your home network?"
+          "stopped" not in got and got["cancel"][0] == "Take your feed off the sharing port?" and got["cancelled"] == [True, "calNetNow"]
+          and got["ask"][0] == "Take your feed off the sharing port?"
           and got["home"][:2] == [base + "/", [200, "text/calendar"]] and got["home"][2][0] == 404 and got["home"][3][0] == 404
           and got["home"][4:] == ["calUrl", False], got)
     return errs

@@ -8,7 +8,7 @@ const KIND_NAME = {visit: "Visits", contact: "Chart activity", procedure: "Proce
 const setVal = v => v === true ? "on" : v === false ? "off" : Array.isArray(v) ? (v.length ? v.join(", ") : "none")
   : v === "" || v == null ? "none" : String(v);
 /* (#1339, sharing-port 5) a feed's mark for the sharing port, as a rotate or a change named it (true, false), or nothing */
-const actNet = d => d.internet === true ? ", for the internet" : d.internet === false ? ", for their home network only" : "";
+const actNet = d => d.internet === true ? ", for the internet" : d.internet === false ? ", not on the sharing port" : "";
 const WHAT = {
   view: d => d.on === "household" ? "opened the records on Household" : "opened the records",
   document: d => d.title ? `opened the document “${d.title}”` : `opened ${d.name || "a document"}`,   // its record's title (#342); before, its file's name
