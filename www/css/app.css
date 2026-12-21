@@ -2051,7 +2051,7 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .words-grid{display:grid;gap:var(--sp-3)}
 .words-item{display:grid;gap:var(--sp-1);padding-top:var(--sp-3);border-top:1px solid var(--grid);max-width:72ch}
 .words-item:first-child{padding-top:0;border-top:0}
-.words-item>h3{margin:0;color:var(--ink);font-size:var(--fs-4);font-weight:var(--fw-semibold);overflow-wrap:anywhere}
+.words-item>h3{margin:0;color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-semibold);overflow-wrap:anywhere}
 .words-item>p{margin:0;color:var(--ink2);font-size:var(--fs-3);overflow-wrap:anywhere}
 .words-item>.words-k{margin-top:var(--sp-1);color:var(--ink);font-size:var(--fs-2);font-weight:var(--fw-semibold)}
 .words-item>.words-aka{color:var(--muted);font-size:var(--fs-2);font-family:var(--font-mono)}

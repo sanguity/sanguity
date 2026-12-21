@@ -15209,8 +15209,31 @@ def explain_check(check, browser, base, cookies):
         page.fill("#wordsQ", "zzznomatch1520")
         page.wait_for_function("document.getElementById('wordsCount').textContent.startsWith('No matches')", timeout=5000)
         no_match = js("document.getElementById('wordsBody').textContent")
+        # Clear search button inside empty state restores full view and focuses #wordsQ
+        page.click("#wordsBody button:text-is('Clear search')")
+        page.wait_for_function("document.getElementById('wordsQ').value === ''", timeout=5000)
+        clear_empty_focus = js("document.activeElement?.id === 'wordsQ'")
+        # Searching a non-profile lab keeps Show all labs reachable to broaden the search without clearing it
+        non_profile = js("""(() => {
+          const all = wordsSections({allLabs: true}).find(s => s.id === 'labs').items;
+          const out = all.find(x => !x.inProfile && x.title.length >= 6);
+          return out ? out.title : null;
+        })()""")
+        broaden_ok = False
+        if non_profile:
+            page.fill("#wordsQ", non_profile)
+            page.wait_for_selector("#wordsAllLabs", timeout=5000)
+            page.click("#wordsAllLabs")
+            page.wait_for_function("document.getElementById('wordsAllLabs')?.getAttribute('aria-pressed') === 'true'", timeout=5000)
+            broaden_ok = js("t => document.getElementById('wordsQ').value === t && [...document.querySelectorAll('#view-words article.words-item h3')].some(h => h.textContent === t)", non_profile)
+            page.click("#wordsAllLabs")
+            page.wait_for_function("document.getElementById('wordsAllLabs')?.getAttribute('aria-pressed') === 'false'", timeout=5000)
+        # #wordsClear button clears and returns focus to #wordsQ
+        page.fill("#wordsQ", "hemoglobin")
+        page.wait_for_function("document.getElementById('wordsCount').textContent.includes(' of ')", timeout=5000)
         page.click("#wordsClear")
         page.wait_for_function("document.getElementById('wordsQ').value === ''", timeout=5000)
+        clear_focus = js("document.activeElement?.id === 'wordsQ'")
         # Zero personal data leaked across entire #view-words text (values, dates, flags, ranges)
         leaks11 = js("""(() => {
           const txt = document.getElementById('view-words')?.innerText || '';
@@ -15234,15 +15257,16 @@ def explain_check(check, browser, base, cookies):
             page.emulate_media(color_scheme=scheme)
             axe11 += axe_check(page, f"Words in your records, 1400 px, {scheme}")[0]
         page.emulate_media(color_scheme="light")
-        check("…Words in your records (#words) opens from More at 390 px without horizontal scroll, lists the six sections in order with clean heading hierarchy, shows only profile labs until Show all labs, filters live with status count and clear, leaks no personal dates or values, and axe finds nothing serious",
+        check("…Words in your records (#words) opens from More at 390 px without horizontal scroll, lists the six sections in order with clean heading hierarchy, shows only profile labs until Show all labs, broadens non-profile searches without clearing, returns focus on Clear, leaks no personal dates or values, and axe finds nothing serious",
               desk_order.index("words") == desk_order.index("documents") + 1
               and words_in_more and words_ph_overflow
               and sec_order == ["Results", "Panels", "Labs", "Units", "Costs", "Record kinds"]
               and h_levels["h1"] == "Words in your records" and h_levels["h2"] == 6 and h_levels["h3"] > 0 and not h_levels["skips"]
               and 0 < len(mine_labs) < len(all_labs) == all_count and mine_sorted
               and "Hemoglobin" in hgb_items and count_hgb != count_all and "No words match" in no_match
+              and clear_empty_focus and clear_focus and (non_profile is None or broaden_ok)
               and leaks11 == [] and not axe11,
-              [desk_order, words_in_more, words_ph_overflow, sec_order, h_levels, len(mine_labs), len(all_labs), all_count, count_all, count_hgb, hgb_items, no_match, leaks11[:5], axe11[:6]])
+              [desk_order, words_in_more, words_ph_overflow, sec_order, h_levels, len(mine_labs), len(all_labs), all_count, count_all, count_hgb, hgb_items, no_match, clear_empty_focus, clear_focus, non_profile, broaden_ok, leaks11[:5], axe11[:6]])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -36544,7 +36568,7 @@ def main():
             # the tab's h1, all in one style, a card title's look (the h3 card titles' font, size and weight elsewhere)
             scheme = []
             for t, view in (("overview", None), ("health", None), ("medications", None), ("timeline", "timeline"), ("timeline", "journal"),
-                            ("labs", "chart"), ("labs", "heatmap"), ("costs", "claims"), ("costs", "paid")):
+                            ("words", None), ("labs", "chart"), ("labs", "heatmap"), ("costs", "claims"), ("costs", "paid")):
                 js("([t, v]) => switchTab(t, v)", [t, view])
                 settle(300)
                 scheme.append([t, view, js("""(() => { const v = document.getElementById('view-' + state.tab), seen = x => x.checkVisibility();
@@ -36552,7 +36576,7 @@ def main():
                     const hs = [...v.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(seen);
                     const cards = [...v.querySelectorAll('.card')].filter(c => seen(c) && !c.parentElement.closest('.card'));
                     return {h2: [...new Set(hs.filter(h => h.tagName === 'H2').map(st))], cards: cards.map(c => {
-                      const h = c.querySelector(':scope > :is(h2, h3), :scope > :is(.set-hd, .list-hd, summary) > :is(h2, h3), :scope:is(#view-costs *, #view-overview *) > :is(.ov-card-h, .ov-h) :is(h2, h3)');   // Costs' card heads (#1301), the Overview's (#1316)
+                      const h = c.querySelector(':scope > :is(h2, h3), :scope > :is(.set-hd, .list-hd, .words-sec-hd, summary) > :is(h2, h3), :scope:is(#view-costs *, #view-overview *) > :is(.ov-card-h, .ov-h) :is(h2, h3)');   // Costs' card heads (#1301), the Overview's (#1316), Words' (#1520)
                       if (!h) return null;
                       const over = hs.filter(x => !x.closest('.card') && x.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
                       return [h.textContent.trim().slice(0, 32), over ? +over.tagName[1] : 1, +h.tagName[1], st(h)]; }).filter(Boolean)}; })()""")])
@@ -36560,7 +36584,7 @@ def main():
             h2_styles = {s for _, _, o in rest442 for s in o["h2"]}
             h3_styles = {c[3] for _, _, o in rest442 for c in o["cards"] if c[2] == 3}
             look442 = lambda st: st.rsplit(" | ", 1)[0]   # (font, size and weight: a card title's look, its line height its own)
-            check("the records tabs' headings are one scheme (#442): every h2 in one style on the five tabs after the Overview and their views, a card's title one level under "
+            check("the records tabs' headings are one scheme (#442): every h2 in one style on the tabs after the Overview and their views, a card's title one level under "
                   "its section's heading, the h3s smaller; on the Overview every card titled inside itself, an h2 in a card title's look (#1316)",
                   len(h2_styles) == 1 and len(h3_styles) == 1 and all(c[2] == c[1] + 1 for _, _, o in rest442 for c in o["cards"])
                   and {c[2] for _, _, o in rest442 for c in o["cards"]} == {2, 3} and float(next(iter(h3_styles)).split(" | ")[1][:-2]) < float(next(iter(h2_styles)).split(" | ")[1][:-2])
@@ -47230,7 +47254,7 @@ def main():
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("tabs: a hidden tab leaves the bar, the others in their new order",
-                  js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "labs"], js(shown_tabs))
+                  js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "words", "labs"], js(shown_tabs))
             check("…a saved view naming it opens the first shown tab", js("state.tab") == "overview" and js("!document.getElementById('view-overview').hidden"), js("state.tab"))
             # the tabs are links (#264): Tab goes from one to the next shown, the hidden one skipped, and Enter opens it
             page.focus("#tab-overview")
@@ -47242,8 +47266,8 @@ def main():
                   and js("[state.tab, location.hash, document.activeElement.id]") == ["timeline", "#timeline", "tab-timeline"],
                   [stop, js("[state.tab, location.hash, document.activeElement.id]")])
             page.goto(base + "/sources.html?profile=1")
-            page.wait_for_function("[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).length === 6", timeout=10000)
-            check("…the bar on the other pages has the profile's tabs too, each a link to it", js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "labs"]
+            page.wait_for_function("[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).length === 7", timeout=10000)
+            check("…the bar on the other pages has the profile's tabs too, each a link to it", js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "words", "labs"]
                   and js("document.getElementById('tab-labs').getAttribute('href')") == "./?profile=1#labs",
                   [js(shown_tabs), js("document.getElementById('tab-labs').getAttribute('href')")])
             page.goto(base + "/")
@@ -47276,7 +47300,7 @@ def main():
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("…Reset to defaults shows every tab again", js(shown_tabs) == ["overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"], js(shown_tabs))
             # a layout saved before #172, with Trends and Lab heatmap: Labs takes the first one's place, and stays shown
-            # while either was; the Settings page lists the seven tabs (Medications after Body and activity, #275; Documents after the Timeline)
+            # while either was; the Settings page lists the eight tabs (Medications after Body and activity, #275; Documents after the Timeline; Words after Documents, #1520)
             db = dbm.connect()
             db.execute("INSERT INTO settings(key, profile_id, user_id, value, sealed, changed, changed_by) VALUES('tabs', 1, NULL, ?, NULL, ?, NULL)",
                        (json.dumps({"order": ["overview", "heatmap", "health", "timeline", "labs", "costs"], "hidden": ["labs", "costs"]}), int(time.time())))
@@ -47324,7 +47348,7 @@ def main():
                 return {bar: [...bar.querySelectorAll(':scope > a')].filter(a => a.checkVisibility()).map(a => a.id.slice(4)),
                   more: more.checkVisibility() ? [...document.querySelectorAll('#tabMoreList > [role=menuitem]')].map(a => a.id.replace('tab-', '')) : null,
                   current: document.querySelector('.tabs [aria-current=page]').id.slice(4), fits: bar.scrollWidth <= bar.clientWidth && bar.getBoundingClientRect().right <= innerWidth}; }"""
-            fitted, seven = {}, ["overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"]
+            fitted, eight = {}, ["overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"]
             for w in (1400, 1050, 900):
                 page.set_viewport_size({"width": w, "height": 900})
                 for t in ("overview", "costs", "timeline"):
@@ -47332,10 +47356,10 @@ def main():
                     settle(150)
                     f = js(fit_js)
                     every = f["bar"] + [x for x in (f["more"] or []) if x != "editTabs"]
-                    ok = f["fits"] and f["current"] == t and f["more"] is None and f["bar"] == seven
+                    ok = f["fits"] and f["current"] == t and f["more"] is None and f["bar"] == eight
                     if not ok:
                         fitted[f"{w} px, {t}"] = f
-            check("tabs (#265): every one of the seven in the bar, in order, none under More, at 1400 px in the sidebar and at 1050 and 900 px in its rail (#1272)",
+            check("tabs (#265): every one of the eight in the bar, in order, none under More, at 1400 px in the sidebar and at 1050 and 900 px in its rail (#1272)",
                   not fitted, fitted)
             # More, on a phone the only place it is (#1272): four tabs in the bar, the one shown among them, the rest under More,
             # its sheet opened from the keyboard on its first tab, Edit tabs… (Settings → Tabs, for this profile) in it, and a
@@ -47456,9 +47480,9 @@ def main():
             check("Edit tabs… (#398): from More at 375 px, on Settings → Tabs with focus on its one heading; "
                   "the palette finds it by “edit tabs”; a tab hidden and saved there leaves the top bar at once, and Reset brings it back",
                   [m for m, _ in edit_tabs.values()] == [True] and all(f == ["sec-tabs-hd", "Tabs", 1] for _, f in edit_tabs.values()) and any(t.startswith("Tabs") for t in found_tabs)
-                  and gone == [True, ["overview", "health", "medications", "timeline", "documents", "labs"]], [edit_tabs, found_tabs, gone])
+                  and gone == [True, ["overview", "health", "medications", "timeline", "documents", "words", "labs"]], [edit_tabs, found_tabs, gone])
             # #415: the profile's tabs follow a switch made on a page other than the records page (Sources, Sharing,
-            # Account): My records' Costs hidden and Labs moved up, Second person's seven as they are
+            # Account): My records' Costs hidden and Labs moved up, Second person's eight as they are
             tabs415 = "[...document.querySelectorAll('header .tabs > a[id^=tab-], #tabMoreList > a[id^=tab-]')].filter(a => !a.hidden).map(a => a.id.slice(4)).join(',')"
             put415 = "v => api('profiles/1/settings/tabs', {method: v ? 'PUT' : 'DELETE', ...(v ? {body: JSON.stringify({value: v})} : {})}).then(r => r.status)"
             js(f"({put415})({{order: ['overview', 'health', 'labs', 'timeline', 'costs'], hidden: ['costs']}})")
@@ -49859,7 +49883,7 @@ def main():
                 profiles: [...document.querySelectorAll('#profileMenuList [role=menuitemradio]')].map(b => [b.childNodes[1].textContent, b.querySelector('.menu-note').textContent]),
                 pages: [...document.querySelectorAll('#profileMenuList a[role=menuitem]')].map(a => a.textContent), one: document.querySelectorAll('#profile').length === 1
                   && !!document.querySelector('header.topbar #profilePick > select#profile[hidden]') && !document.querySelector('main #profile, main label.set-profile')})"""
-            want_bar = {"brand": True, "tabs": ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Labs", "Costs"], "menus": ["addMenuBtn", "profileMenuBtn", "userMenuBtn"],
+            want_bar = {"brand": True, "tabs": ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Words in your records", "Labs", "Costs"], "menus": ["addMenuBtn", "profileMenuBtn", "userMenuBtn"],
                         "profiles": both, "pages": ["Household", "My records' profile", "Emergency card", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
             bars = {}
             filled = "!!document.querySelector('#profileMenuList [data-pid]')"
@@ -49872,7 +49896,7 @@ def main():
                 page.wait_for_function(ready, timeout=20000)
                 if js(bar_is) != want_bar:
                     bars[path] = js(bar_is)
-            check("every page has the same top bar: the brand, the profile menu (each profile by name and role, then its pages), the seven tabs (Medications since #275, Documents since documents 1), Add and your menu (#264)",
+            check("every page has the same top bar: the brand, the profile menu (each profile by name and role, then its pages), the eight tabs (Medications since #275, Documents since documents 1, Words since #1520), Add and your menu (#264)",
                   not bars, bars)
             page.focus("header .brand-link")
             page.keyboard.press("Tab")
@@ -50031,7 +50055,7 @@ def main():
                     if (bad := js(phone_bar, w)):
                         rows[f"{path or 'records'} at {w}"] = bad
             check("at 390, 375 and 320 px every page's top bar is one row (the brand, the profile menu, Add and your menu) and the tabs a bar at the screen's foot: "
-                  "five 44 px places each an icon and a short name (four tabs and More with six, #275), the page's end above it (#268, #315)", not rows, rows)
+                  "five 44 px places each an icon and a short name (four tabs and More with eight), the page's end above it (#268, #315)", not rows, rows)
             # every tab reachable from the bar, by touch and keyboard, at each width; focus at the foot of the page clear of it
             reach = {}
             for w in (390, 375, 320):

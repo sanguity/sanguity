@@ -83,7 +83,7 @@ function switchTab(t, view, push) {
 }
 /* the records bar: its period, on every tab and view with time that follows it (#171); each tab's own filters are in
    the tab (the Timeline's kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192).
-   Not on the Overview, Documents (a Year facet instead, documents.js) or Costs' Summary (its own Year, #1301, #1381):
+   Not on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
    called as a tab is switched to and as Costs draws a view. Shown again, its Since buttons are fitted to the row,
    which they can't be while it's hidden (core.js presetsFit) */
 function periodBar() {
