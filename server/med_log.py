@@ -92,7 +92,7 @@ def add(db, pid, who, dose):
     from . import db as dbm, records
     did = db.execute("INSERT INTO med_doses(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
                      (pid, _enc(dose), who["id"], who["username"], dbm.now())).lastrowid
-    records._bump(db, pid)
+    records.keep_doses(db, pid)
     return did
 
 
@@ -108,7 +108,7 @@ def change(db, pid, did, who, dose):
         return None
     db.execute("UPDATE med_doses SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
                (_enc(dose), who["id"], who["username"], dbm.now(), did, pid))
-    records._bump(db, pid)
+    records.keep_doses(db, pid)
     return was
 
 
@@ -117,7 +117,7 @@ def remove(db, pid, did):
     was = get(db, pid, did)
     if was is not None:
         db.execute("DELETE FROM med_doses WHERE id=? AND profile_id=?", (did, pid))
-        records._bump(db, pid)
+        records.keep_doses(db, pid)
     return was
 
 
