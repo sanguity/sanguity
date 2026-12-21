@@ -72,6 +72,7 @@ class FakeWebDAV:
         self.chunked_next_get = False
         self.wrong_length_next_propfind = False
         self.drop_put_next = False
+        self.drop_put_left = 0
         self.full_href = False
         self.saw_secret_in_body = False
         self.clock = time.time
@@ -242,8 +243,11 @@ class FakeWebDAV:
         return 201
 
     def _put(self, handler, path):
-        if self.drop_put_next:
-            self.drop_put_next = False
+        if self.drop_put_next or self.drop_put_left > 0:
+            if self.drop_put_left > 0:
+                self.drop_put_left -= 1
+            else:
+                self.drop_put_next = False
             handler.connection.close()
             return 0
         body = self._read_body(handler)
