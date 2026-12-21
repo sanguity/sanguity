@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, main, med_reminders, profiles, records,   # noqa: E402
-                    route_policy, watch_store)
+                    route_policy, watch_store, whats_new)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -208,6 +208,10 @@ MEDS = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional meds",
                      {"t": "2027-01-20", "title": "Scan (fictional)"},
                      {"t": "2026-12-10", "title": "Yesterday's visit (fictional)"}]}
 UPCOMING = {"events": [], "details": {}, "labs": [], "costs": [], "upcoming": MEDS["upcoming"]}
+NEWS_LABS = {"events": [{"id": 1, "t": "2026-12-09T08:00:00", "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],   # (whats-new 4) fictional
+             "labs": [{"name": n, "unit": u, "panel": "", "n": 1, "txt": [], "pts": [["2026-12-09T08:00:00", v, lo, hi, f, str(v)]]}
+                      for n, u, v, lo, hi, f in (("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L"), ("Platelets", "K/uL", 455, 150, 450, ""),
+                                                 ("Sodium", "mmol/L", 140, 135, 145, ""))]}
 EVERY = list(med_reminders.DAYS)
 
 
@@ -419,7 +423,25 @@ class Answer(unittest.TestCase):
         self.assertEqual({p["role"] for p in self.get("pat")["profiles"]}, {"editor"})
         self.assertEqual([p["name"] for p in self.get("lee")["profiles"]], ["Ada (fictional)"])
         self.assertIsNone(got["profiles"][1]["look"])                           # a viewer's; everyone's until slice 5
-        self.assertIsNone(got["profiles"][0]["news"])
+        self.assertEqual(got["profiles"][0]["news"], {"imports": 1, "results_flagged": 0})   # (#1670) MEDS, stored by store() as the command line after robin's marker started (create_profile)  # owner OK 2026-12-19
+
+    def test_whats_new_says_what_someone_else_brought(self):   # (#1670, whats-new 4) whats_new.count, null when nothing is new
+        pid = self.own("News (fictional)", times=None, data=None)   # robin's, pat its editor (shared by hand: no marker yet)
+        self.assertIsNone(self.part("robin", pid)["news"], "nothing new: null")
+        store(pid, NEWS_LABS)                                       # the command line's: someone else's, a Low and a High
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        whats_new.start(db, UID["pat"], pid)                        # pat starts after it
+        self.assertEqual(self.part("robin", pid)["news"], {"imports": 1, "results_flagged": 2})
+        self.assertIsNone(self.part("pat", pid)["news"])
+        glucose = {"events": [{"id": 1, "t": "2026-12-10T08:00:00", "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                   "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "", "n": 1, "txt": [], "pts": [["2026-12-10T08:00:00", 91, None, None, "", "91"]]}]}
+        with dbm.transaction(db):
+            records.store(db, pid, glucose, "manual", by=UID["robin"])   # robin's own typing: news to pat alone
+        self.assertEqual(self.part("robin", pid)["news"], {"imports": 1, "results_flagged": 2})
+        self.assertEqual(self.part("pat", pid)["news"], {"imports": 1, "results_flagged": 0})
+        whats_new.mark(db, UID["robin"], pid, 10 ** 9)               # robin's Done: up to the newest
+        self.assertIsNone(self.part("robin", pid)["news"])
 
     def test_left_off_and_stale_ids(self):
         self.put_left("robin", [self.mum, 999_999, self.ada])                   # 999_999: no profile; ada: lee's, not robin's
