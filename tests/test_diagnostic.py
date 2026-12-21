@@ -137,6 +137,7 @@ class Check(unittest.TestCase):
         for name in [m.NAME for m in importers.importers()] + [records.FORMAT, routes_manual.NAME]:
             self.assertIn(name, diagnostic.IMPORT_FORMATS)
         self.assertEqual(set(diagnostic.FIELDS["sanguity"]["deployment"]), set(general.KINDS))
+        self.assertEqual(set(diagnostic.PAYMENT_KINDS), {m.CHOOSES for m in importers.importers() if getattr(m, "CHOOSES", None)})
 
     GOOD_ERROR = {"hour_utc": "2026-12-12T14", "route": "PUT /api/profiles/{pid}/costs/mark", "thread": "request",
                   "type": "server.crypto.KeyError_", "frames": ["server/main.py:390 in guard", "<library>", "server/records.py:84 in _dec"]}
@@ -382,6 +383,21 @@ class Profiles(People):
         got = {p["role"]: p["news_seen"] for p in diagnostic.build(self.db, self.session("vic"))["profiles"]}
         self.assertEqual(got, {"owner": True, "viewer": False})   # p1 made with vic its owner (whats_new.start); p2 shared by hand
         self.assertEqual(diagnostic.FIELDS["profile"]["news_seen"], diagnostic.BOOL)
+
+    def test_payment_choices_say_only_whether_one_is_remembered(self):   # #1164, finance 6, F6
+        from server import settings
+        db = self.db
+        settings.put(db, "costs.paymentChoices", {"firefly": {"categories": ["Zq7Canary"]}, "csv": {"words": ["zq7canary"]}}, pid=self.p1)
+        self.addCleanup(lambda: settings.clear(db, ["costs.paymentChoices"], "profile", pid=self.p1))
+        vic = diagnostic.build(db, self.session("vic"))
+        owner = next(p for p in vic["profiles"] if p["role"] == "owner")
+        viewer = next(p for p in vic["profiles"] if p["role"] == "viewer")
+        self.assertEqual({k: owner[k] for k in owner if k.startswith("payment_choices.")},
+                         {"payment_choices.csv": True, "payment_choices.firefly": True,
+                          "payment_choices.ofx": False, "payment_choices.qif": False})
+        self.assertEqual([k for k in viewer if k.startswith("payment_choices.")], [])
+        self.assertNotIn("zq7canary", json.dumps(vic).lower())
+        self.assertEqual(diagnostic.FIELDS["profile"]["payment_choices.ofx"], diagnostic.BOOL)
 
     def test_order_is_shuffled(self):
         with mock.patch.object(diagnostic.random.SystemRandom, "shuffle", side_effect=lambda x: x.reverse()) as sh:

@@ -41,6 +41,7 @@ MAX_FRAMES = 12
 IMPORT_FORMATS = ("apple-health", "bcbs", "carespace", "ccda", "claims-csv", "csv", "epic-mychart", "fhir", "manual",
                   "payments-csv", "payments-firefly", "payments-ofx", "payments-qif", "pdf-labs", "sanguity",
                   "sanguity-data", "scan-labs", "uhc")
+PAYMENT_KINDS = ("csv", "firefly", "ofx", "qif")   # every payments importer's CHOOSES (tests/test_diagnostic.py keeps it so)
 
 FIELDS = {
     "sanguity": {"version": VERSION, "stage": STAGES, "schema": INT, "deployment": tuple(general.KINDS),
@@ -61,6 +62,7 @@ FIELDS = {
                 **{f"imports.origin.{o}": INT for o in IMPORT_ORIGINS + ("other",)},
                 **{f"imports.format.{f}": INT for f in IMPORT_FORMATS + ("other",)},
                 "phone_watch": BOOL, "phone_watch_days": INT, "news_seen": BOOL,
+                **{f"payment_choices.{k}": BOOL for k in PAYMENT_KINDS},
                 **{f"connections.{s}": INT for s in connections.STATES}},
     # filled by the page (slice 2), defined here so the route serves it
     "browser": {"browser": ("Firefox", "Chrome", "Edge", "Safari", "Samsung Internet", "other"), "browser_major": INT,
@@ -463,6 +465,10 @@ def _profile(db, pid, role, uid):
            # (#1670, F6) whether the reporting account has a marker of What's new there: never its value
            "news_seen": db.execute("SELECT 1 FROM news_seen WHERE user_id=? AND profile_id=?", (uid, pid)).fetchone() is not None,
            **{f"connections.{k}": n for k, n in _counts(states, connections.STATES).items()}}
+    if role in ("owner", "editor"):   # (#1164, finance 6, F6) whether a payments file's choice is remembered, per kind: never its names or words; a viewer is never given the setting
+        from . import settings
+        had = settings.stored(db, "profile", pid).get("costs.paymentChoices") or {}
+        out.update({f"payment_choices.{k}": bool(had.get(k)) for k in PAYMENT_KINDS})
     if out["phone_watch"]:
         watch = watch_store.load(db, pid) or {}
         days = {str(p[0])[:10] for m in watch.get("metrics") or [] if isinstance(m, dict)
