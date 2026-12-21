@@ -148,6 +148,26 @@ class Shared(unittest.TestCase):
         for plain in ("RX 12345678", "  Lakeside\u202e  Clinic ", "ref 2026-03-02"):
             self.assertIs(pay.masked(plain), plain, "nothing masked: the text as given, so its key is as before")
 
+    def test_long_numbers_masked_in_filenames(self):
+        """(#1956) In a payments file's name, 9 or more digits joined by underscores or dots are masked too, on the stem
+        without its extension so an extension never joins digits."""
+        cases = [
+            ("statement-000123454471.csv", "statement-…4471.csv"),
+            ("statement_0001_2345_4471.csv", "statement_…4471.csv"),
+            ("statement.0001.2345.4471.ofx", "statement.…4471.ofx"),
+            ("statement.123456789.csv", "statement.…6789.csv"),
+            ("0001_2345_4471", "…4471"),
+            (".123456789", ".…6789"),
+            ("rx-12345678.9", "rx-12345678.9"),
+            ("statement-2026-03-02.csv", "statement-2026-03-02.csv"),
+        ]
+        for given, want in cases:
+            with self.subTest(given=given):
+                self.assertEqual(pay.masked_filename(given), want)
+        self.assertEqual(pay.masked_filename(None), "")
+        plain = "statement-2026-03-02.csv"
+        self.assertIs(pay.masked_filename(plain), plain, "nothing masked: the text as given")
+
     def test_kinds_name_each_format_as_its_importer_does(self):   # (finance 6, #1164)
         from server.importers import payments_csv, payments_firefly, payments_ofx, payments_qif
         self.assertEqual(set(pay.KINDS), set(pay.FORMATS))

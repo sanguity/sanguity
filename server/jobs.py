@@ -746,7 +746,7 @@ def _save(db, j):
                     _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
                 # (finance 6) a long number in a payments file's name kept as its last four, as in its rows (#1956):
                 # Import history shows it to viewers
-                summary["files"] = sorted(_payments.masked(n) for n in names)
+                summary["files"] = sorted(_payments.masked_filename(n) for n in names)
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place

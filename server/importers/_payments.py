@@ -71,6 +71,8 @@ _KEY = re.compile(r"^[a-z]{1,20}$")
 LONG_NUMBER = re.compile(r"\d(?:[\s\-‐-―−]{0,3}\d){8,}")
 # 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between (finance 5, fin5-review I1)
 ACCOUNT_NUMBER = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
+# 9 or more digits (any script) in a file's name, up to 3 non-alphanumerics (incl. "_" and ".") between them (#1956)
+FILE_NUMBER = re.compile(r"\d(?:[\W_]{0,3}\d){8,}")
 
 
 def group_of(category, *texts):
@@ -106,6 +108,24 @@ def masked(text):
 def masked_account(text):
     """An account's name with each run of 5 or more digits "…" and its last four."""
     return _masking(ACCOUNT_NUMBER, text)
+
+
+def _splitext(name):
+    sep = name.rfind("/") + 1
+    dot = name.rfind(".", sep)
+    if dot <= sep or not name[sep:dot].strip("."):
+        return name, ""
+    return name[:dot], name[dot:]
+
+
+def masked_filename(name):
+    """A payments file's name with each run of 9 or more digits (incl. "_" and "." between) "…" and its last four,
+    checked on the stem without its extension so an extension never joins digits (#1956)."""
+    if not isinstance(name, str):
+        return ""
+    stem, ext = _splitext(name)
+    out = _masking(FILE_NUMBER, stem)
+    return out + ext if out is not stem else name
 
 
 def clean(text, most):
