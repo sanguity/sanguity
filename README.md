@@ -124,7 +124,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, dates that can't be right (answered there: **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, dates that can't be right (answered there: **Fix the date…** for lab results, **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.
@@ -707,7 +707,9 @@ the test, the value and the rest; your choices are remembered for spreadsheets w
 review offers **Match again**. The review also says every row that wasn't read as a result, and why. A spreadsheet that
 can't be matched (fewer than three columns, no row of column names, or nothing under it) is refused saying which columns
 it lacks and which it has, with a template to download (lab-results.csv) and the way to **Sources → Type records in**,
-where rows copied from a spreadsheet can be pasted (#1383).
+where rows copied from a spreadsheet can be pasted (#1383). When an import has a lab result in a unit Sanguity can't
+convert to the profile's chart for that test (or a test in two units within one file), the review asks how to handle it
+before anything is saved (#1648; see Units below).
 
 Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
 `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload
@@ -772,7 +774,10 @@ same**. Owners and editors fix them in the event's panel (click it on the timeli
 **Rename**, **Fix date**, **Not a hospital stay** (for stays) or **Merge with…** another event within a week, which
 folds that event into the open one: the open one keeps its own title, date and details, gains the details it was
 missing, and takes over the other's cost row. A lab draw merges only with another lab draw, and a lab result only
-with another lab result (#1023). An edited event says **Edited**, with what changed and who changed
+with another lab result (#1023). A lab result's date can also be corrected (**Fix the date…** in the result's drawer,
+or from **Sources → Waiting for you** for all results of an import's day at once, `result_day`): it moves the result's
+day (keeping its time of day) and its row on the lab day as an undoable edit in **All edits** (#1671). An edited event
+says **Edited**, with what changed and who changed
 it, to everyone who can see the profile; owners and editors can undo it there, and **All edits** lists every edit,
 including those whose event is no longer in the records ("not found in the current records": its import was
 undone, or the source changed it). A fixed result date goes with the result's time and value as imported: when its
