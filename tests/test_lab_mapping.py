@@ -2146,6 +2146,42 @@ class LabMapping(unittest.TestCase):
                 self.assertEqual(len(self.points(pid, "Testosterone")), 3)
                 self.assertEqual({(m["name"], m["target"]) for m in self.own(pid)}, {("Testosterone (pg/mL)", "Testosterone")})
 
+    def test_unit_the_same_unit_holds_whichever_series_comes_first(self):
+        """(review of 2026-12-21, I3) The import brings the test's first chart, and its series are saved with the most
+        results first: the unit asked about can be the chart's. The answer holds both ways, so nothing is asked again."""
+        rows = [("Fictase", 40, "U/L", "2025-06-01")] + [("Fictase", 41 + i, "units/L", f"2025-06-0{2 + i}") for i in range(3)]
+        for made in ("as_csv", "as_fhir"):
+            with self.subTest(made=made):
+                pid = self.profile(f"First chart {made}")
+                files = getattr(self, made)(*rows)
+                j = self.previewed(pid, files)
+                self.assertEqual([(q["kind"], q["may_alias"]) for q in j["units"]], [("split", True)])
+                self.assertNotIn("new_chart", j["units"][0])
+                done = self.save(pid, j, units={j["units"][0]["ref"]: {"choice": "alias"}})
+                labs = self.data(pid)["labs"]
+                self.assertEqual([(s["name"], s["unit"], s.get("join")) for s in labs],
+                                 [("Fictase", "units/L", None), ("Fictase", "U/L", ["units/L", 1.0])])
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/look").json()["units"], [])
+                for unit in ("U/L", "units/L"):   # nor by a later file, in either
+                    self.assertEqual(self.previewed(pid, getattr(self, made)(("Fictase", 50, unit, "2025-08-01")))["units"], [], unit)
+                self.assertEqual(self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200)
+                self.assertEqual(self.unit_choices(pid), [], "its Undo forgets both")
+        # a chart the profile has comes first whatever the import holds: one answer, kept once
+        pid = self.profile("First chart had")
+        self.save(pid, self.previewed(pid, self.as_fhir(("Fictase", 39, "U/L", "2025-01-01"))))
+        j = self.previewed(pid, self.as_fhir(*rows))
+        self.save(pid, j, units={q["ref"]: {"choice": "alias"} for q in j["units"]})
+        self.assertEqual(self.unit_choices(pid), [("units/L", "alias", "U/L")])
+        self.assertEqual({s["name"] for s in self.data(pid)["labs"]}, {"Fictase"})
+
+    def unit_choices(self, pid):
+        db = dbm.connect()
+        try:
+            return sorted((v["unit"], v["choice"], v["to_unit"]) for v in (json.loads(crypto.dec(r[0])) for r in
+                          db.execute("SELECT value FROM unit_choices WHERE profile_id=?", (pid,))))
+        finally:
+            db.close()
+
     def test_unit_one_choice_split_not_asked(self):
         pid = self.profile("Unit split one choice")
         csv_text = HEAD + f'2025-06-02,"{self.VITD}",30,ng/mL,,,,\n2025-09-01,"{self.VITD}",32,ng/mL,,,,\n2025-09-02,"{self.VITD}",75,nmol/L,,,,\n'
