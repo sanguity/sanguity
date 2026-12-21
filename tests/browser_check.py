@@ -51879,6 +51879,9 @@ def main():
                   "day and Labs' headline say it (it said “4 of 5”)", [said1955(t) for t in got1955] == [want1955] * 3, [got1955, want1955])
             leave_profile(page)
             drop_profile([page], dpid)
+            errs1321s2 = page_sheets_check(browser, base, page.context.cookies(), check,
+                                           pages=("sources.html", "settings.html"))   # (#1321, cold-load 2b) Sources and Settings stylesheets
+            check("…and no script fails in page_sheets_check (sources.html, settings.html) (#1321)", not errs1321s2, errs1321s2)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
@@ -53397,8 +53400,9 @@ def main():
             leave_profile(page)
             drop_profile([page], cpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
-            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check, pages=("index.html",))   # (#1321, cold-load 2b) records page's own stylesheet
-            check("…and no script fails in page_sheets_check (index.html) (#1321)", not errs1321s, errs1321s)
+            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check,
+                                          pages=("index.html", "sharing.html", "share.html", "help.html"))   # (#1321, cold-load 2b) records, sharing and help stylesheets
+            check("…and no script fails in page_sheets_check (index.html, sharing.html, share.html, help.html) (#1321)", not errs1321s, errs1321s)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
@@ -55321,9 +55325,6 @@ def main():
             start_part("pages-6")   # #1029: --part pages-6 runs from here to the next start_part(…): Settings → You and its passwords and two-factor, the app's own dialog, role changes that ask first, sign-out (#220), passkeys; and the two blocks after: install as a phone app and offline records, first run
             if PART == "pages-6":   # (run alone: the server's db module, as pages' earlier sections import it)
                 from server import db as dbm
-            errs1321s2 = page_sheets_check(browser, base, page.context.cookies(), check,
-                                           pages=("sources.html", "settings.html", "sharing.html", "share.html", "help.html"))   # (#1321, cold-load 2b) other pages' own stylesheets
-            check("…and no script fails in page_sheets_check (other pages) (#1321)", not errs1321s2, errs1321s2)
             # ---- Settings → You (#991; the account page before): password and devices; profiles and their sharing on the
             # Sharing page (#168); Settings → Install: accounts (#167)
             page.goto(base + "/settings.html?profile=1#security")
