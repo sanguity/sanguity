@@ -320,7 +320,8 @@ function drawCosts() {
   // with filters on: what they keep, with Reset filters, and the totals for the claims shown (#190, filters.js)
   const on = !!(costState.q || costState.cat || costState.deniedOnly || costState.appealed);
   const totals = `${on ? "For the claims shown: billed" : `${list.length} claims · billed`} ${usd(sumOf(list, "billed"))} · insurance paid ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
-  tc.append(costHead("Claims", {tabindex: -1}), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, show),
+  const claimsInfo = explainTermsButton("costs-claims", "About these words");
+  tc.append(costHead("Claims", {tabindex: -1}, claimsInfo), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, show),
     filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} claims`, costState.cat && `type of care: ${costState.cat}`,
       costState.q && `matching “${costState.q.trim()}”`, {denied: "denied only", appealed: "appealed", unappealed: "denied, not appealed"}[costShowOf()]] : [],
       () => { Object.assign(costState, {q: "", cat: "", ...COST_SHOW[""]}); renderCosts(); }, () => $("#costTable input.search")),
@@ -716,7 +717,8 @@ function planForm(p) {   // a plan year typed: new (p null) or changed
 function planCard(y) {
   const o = DATA.oop || {}, plans = o.plans || [], byId_ = new Map(plans.map(p => [p.id, p]));
   const claimOf = new Map((DATA.costs || []).map(c => [c.id, c]));
-  const card = el("div", {class: "card ov-card", id: "planCard"}, costHead("Deductible and out-of-pocket max", {tabindex: -1},
+  const planInfo = explainTermsButton("costs-plan", "About these words");
+  const card = el("div", {class: "card ov-card", id: "planCard"}, costHead("Deductible and out-of-pocket max", {tabindex: -1}, planInfo,
     canEdit() ? el("button", {class: "btn needs-server", type: "button", id: "planAdd", "aria-expanded": planState.edit === "new", text: "Add a plan year",
       onclick: () => { planState.edit = planState.edit === "new" ? null : "new"; keepFocus(renderCosts); $("#plan-start")?.focus(); }}) : null),
     el("p", {class: "hint", text: y && y.plan != null ? "Your share, and the part toward the deductible."

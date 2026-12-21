@@ -895,6 +895,8 @@ function openEvent(e) {
     }
   } else if (d.type === "claim") {
     const st = (d.status || "").replace(/_/g, " ").toLowerCase();
+    const claimInfo = explainTermsButton("claim", "About these words");
+    if (claimInfo) main.push(el("div", {class: "set-hd sect-h"}, drawerSect("Summary"), claimInfo));
     facts([["Status", st, /denied/.test(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
     kv([["Insurer", d.insurer], ["Type", d.kind], ["Provider", d.provider], ["Drug", d.drug], ["Claim #", d.claimId], ["Network", (d.network || "").replace(/_/g, " ").toLowerCase()]]);
     { const ap = typeof aplClaimPart === "function" ? aplClaimPart(e, d) : null;   // its appeals, and Appeal this claim… (appeals.js, #1673)
@@ -903,7 +905,11 @@ function openEvent(e) {
       el("thead", {}, el("tr", {}, ["Date", "Service", "Code", "Billed"].map(h => el("th", {text: h})))),
       el("tbody", {}, d.lines.map(l => el("tr", {}, el("td", {text: recordDate(l.date) || ""}), el("td", {}, l.desc || "", ...(l.denied || []).map(x => el("div", {class: "abn denied", text: "Denied: " + x}))),
         el("td", {text: l.code || ""}), el("td", {text: l.billed ? usd(l.billed) : ""})))))));
-    if (/denied/.test(st)) main.push(note("\"Provider denied\" usually means the provider must correct or resubmit the claim and you aren't billed for it; \"denied\" can mean you are. The EOB on your insurer's site has the exact reason."));
+    if (/denied/.test(st)) {
+      const pd = explainTerm("provider-denied");
+      main.push(note(pd ? `${pd.term}: ${pd.text[0].toLowerCase()}${pd.text.slice(1)}`
+        : "Provider denied: the claim was returned for the provider to correct or resubmit, and the patient is usually not billed for it. Denied on its own can still result in a bill. The EOB on the insurer's site lists the exact reason."));
+    }
   } else if (d.type === "immunization") {   // #179: what the record says of a vaccine given, as recorded
     facts([["Dose", d.dose], ["Given by", d.performer], ["Where", d.where], ["Status", d.status]]);
     kv([["Vaccine", d.vaccine], ["Code", d.code ? `${d.system ? d.system + " " : ""}${d.code}` : ""], ["Given", fmtD(e.ts)], ["Amount", d.amount], ["Route", d.route],

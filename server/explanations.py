@@ -41,8 +41,9 @@ _PANEL = {"id", "names", "aka", "text", "source", "checked", "page", "reviewed",
 _UNIT = {"units", "says", "text", "source", "checked", "allow"}
 _TERM = {"id", "group", "term", "where", "text", "source", "checked", "allow"}
 _PLAIN = re.compile(r"[A-Za-z0-9 .,;:'()/%-]+")
-# a term is the page's words: the same plain characters, after one of FLAG_SAYS' marks (www/js/ranges.js) if it has one
-_TERM_PLAIN = re.compile(r"(?:[▲▼◆] )?[A-Za-z0-9 .,;:'()/%-]+")
+# a term is the page's words: the same plain characters (plus # for "Claim #"), after one of FLAG_SAYS' marks
+# (www/js/ranges.js) if it has one
+_TERM_PLAIN = re.compile(r"(?:[▲▼◆] )?[A-Za-z0-9 .,;:'()/%#-]+")
 _MARKUP = re.compile(r"[<>&\"]|http|www\.", re.I)
 
 
@@ -135,6 +136,8 @@ def _roman(word):
 # The words FLAG_SAYS (www/js/ranges.js) shows for a flag ("▲ High", "▼ Low", "Above range", "Below range"): a results
 # term may say the one its own name shows, and no other word.
 FLAG_WORDS = ("high", "low", "above", "below")
+# Exact costs UI labels that include "your" as printed on the page (never exempt in text, never any other advice word)
+COST_TERM_LABELS = ("Your share",)
 
 
 # verbs matched in their forms too (shouldn't, asked, needs, goes, lowered, reducing, getting, exceedingly), so a
@@ -487,16 +490,18 @@ def check(doc, size=None):
             bad.append(f"{where}: group must be one of {', '.join(GROUPS)}.")
         term = e.get("term")
         if not isinstance(term, str) or not lab_pages._text(term) or not _TERM_PLAIN.fullmatch(term) or len(term) > 60:
-            bad.append(f"{where}: term must be the words the page shows: plain letters and punctuation after a flag's "
-                       f"mark (▲, ▼ or ◆) if any, no doubled or outer spaces, at most 60 characters.")
+            bad.append(f"{where}: term must be the words the page shows: plain letters and punctuation (including #) after a "
+                       f"flag's mark (▲, ▼ or ◆) if any, no doubled or outer spaces, at most 60 characters.")
             term = ""
         places = e.get("where")
         if not isinstance(places, list) or not places or not all(isinstance(p, str) and p in PLACES for p in places) \
                 or len(set(places)) != len(places):
             bad.append(f"{where}: where must name places from {', '.join(PLACES)}, each once.")
-        # a results term (a flag) may say the FLAG_SAYS word its own name shows, and no other
+        # a results term (a flag) may say the FLAG_SAYS word its own name shows, and no other; a costs term may match
+        # the exact page label in COST_TERM_LABELS (never exempt in text, never any other advice word)
         own = [w for w in FLAG_WORDS if _words(w).search(term)] if e.get("group") == "results" else []
-        bad.extend(f"{where}: term {x}" for x in lint(term, signed(e, "term"), own))
+        if not (e.get("group") == "costs" and term in COST_TERM_LABELS):
+            bad.extend(f"{where}: term {x}" for x in lint(term, signed(e, "term"), own))
         text(e, where, "text", 3, 350, exempt=own)
         allowed(e, where, ("term", "text"))
         source(e, where)

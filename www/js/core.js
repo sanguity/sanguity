@@ -313,7 +313,7 @@ fSheet.addEventListener("close", () => $("#ftoggle").setAttribute("aria-expanded
 function barOrSheet() {
   if (!$("#periodWords") || !$("#chips")) return;   // an empty profile's Get started has no records bar or Events card (#500)
   if (PHONE.matches) { datesBox.append($("#dates")); qSlot.append($("#qBox")); }   // the search with its icon (#1267)
-  else { $("#periodWords").after($("#dates")); $("#chips").after($("#qBox")); fSheet.close(); }
+  else { $("#periodWords").after($("#dates")); ($("#tlKindsInfo") || $("#chips")).after($("#qBox")); fSheet.close(); }
   if (typeof booted !== "undefined" && booted) renderPeriod();
 }
 PHONE.addEventListener("change", barOrSheet);

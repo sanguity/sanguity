@@ -345,6 +345,11 @@ class Lint(unittest.TestCase):
             self.assertIn("text says “risk”", said, term)
         self.assertIn("term says “normal”", bad(lambda d: T0(d).update(term="Normal range")))   # the page's words too
         self.assertIn("term says “you”", bad(lambda d: T0(d).update(term="You owe")))
+        self.assertIn("term says “your”", bad(lambda d: T0(d).update(term="Your deductible")))
+        self.assertIn("term says “your”", bad(lambda d: d["terms"].append({**flag, "term": "Your share"})))
+        self.assertIn("text says “your”", bad(lambda d: T0(d).update(term="Your share", text="What your plan paid.")))
+        self.assertEqual(bad(lambda d: T0(d).update(term="Your share")), "")
+        self.assertEqual(bad(lambda d: T0(d).update(term="Claim #")), "")
         self.assertIn("term says “risk”", bad(lambda d: d["terms"].append({**flag, "term": "▲ High risk"})))
 
     def test_command_line(self):
@@ -579,6 +584,80 @@ class File(unittest.TestCase):
         by_id = {e["id"]: e["text"] for e in explanations.load()["terms"]}
         for tid, then in (("range-from-settings", "the result is coloured against"), ("settings-range", "this row uses")):
             self.assertEqual(by_id[tid], f"The report printed no range in numbers, so {then} a range set in Profile, Labs and ranges.")
+
+    def test_costs_and_records_terms_agree_with_page(self):   # (#1520 slice 10)
+        def src_of(*parts):
+            with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
+                return f.read()
+        drawer_src = src_of("www", "js", "drawer.js")
+        costs_src = src_of("www", "js", "costs.js")
+        tl_src = src_of("www", "js", "timeline.js")
+        util_app_src = src_of("www", "js", "util-app.js")
+        journal_src = src_of("www", "js", "journal.js")
+
+        terms = explanations.load()["terms"]
+        costs = {e["id"]: e for e in terms if e["group"] == "costs"}
+        want_costs = {
+            "billed": (["claim", "costs-claims"], "Billed"),
+            "plan-paid": (["claim"], "Plan paid"),
+            "insurance-paid": (["costs-claims"], "Insurance paid"),
+            "your-share": (["claim", "costs-claims", "costs-plan"], "Your share"),
+            "network": (["claim", "costs-claims"], "Network"),
+            "denied": (["claim", "costs-claims"], "Denied"),
+            "provider-denied": (["claim", "costs-claims"], "Provider denied"),
+            "deductible": (["costs-plan"], "Deductible"),
+            "toward-deductible": (["costs-plan"], "Toward the deductible"),
+            "oop-max": (["costs-plan"], "Out-of-pocket max"),
+            "family-deductible": (["costs-plan"], "Family deductible"),
+            "plan-year": (["costs-plan"], "Plan year"),
+            "claim-number": (["claim"], "Claim #"),
+            "eob": (["claim"], "EOB"),
+            "services-billed": (["claim"], "Services billed"),
+        }
+        self.assertEqual(set(costs), set(want_costs))
+        for tid, (places, label) in want_costs.items():
+            e = costs[tid]
+            self.assertEqual(e["source"], "sanguity", tid)
+            self.assertEqual(e["where"], places, tid)
+            self.assertEqual(e["term"], label, tid)
+            self.assertNotIn("allow", e, tid)
+            for u in e.get("checked", []):
+                self.assertEqual(urllib.parse.urlsplit(u).hostname, "www.healthcare.gov", (tid, u))
+
+        # UI wiring and provider-denied note source
+        self.assertIn('explainTermsButton("claim", "About these words")', drawer_src)
+        self.assertIn('explainTerm("provider-denied")', drawer_src)
+        self.assertIn('explainTermsButton("costs-claims", "About these words")', costs_src)
+        self.assertIn('explainTermsButton("costs-plan", "About these words")', costs_src)
+        self.assertIn('explainTermsButton("timeline-kinds", "About record kinds")', tl_src)
+        self.assertIn("EOB", costs["provider-denied"]["text"])
+        self.assertIn("Denied", costs["provider-denied"]["text"])
+
+        records = {e["id"]: e for e in terms if e["group"] == "records"}
+        want_records = {
+            "visit": "Visit",
+            "hospital-stay": "Hospital stay",
+            "procedure": "Procedure",
+            "imaging": "Imaging",
+            "report-study": "Report / study",
+            "note": "Note",
+            "claim": "Claim",
+            "immunization": "Immunization",
+            "document": "Document",
+            "symptom": "Symptom",
+            "side-effect": "Side effect",
+        }
+        self.assertEqual(set(records), set(want_records))
+        for tid, label in want_records.items():
+            e = records[tid]
+            self.assertEqual(e["source"], "sanguity", tid)
+            self.assertEqual(e["where"], ["timeline-kinds"], tid)
+            self.assertEqual(e["term"], label, tid)
+            self.assertNotIn("allow", e, tid)
+        for label in ("Visit", "Hospital stay", "Procedure", "Imaging", "Report / study", "Insurance claim", "Immunization", "Document"):
+            self.assertIn(f'"{label}"', util_app_src)
+        for label in ("Note", "Symptom", "Side effect"):
+            self.assertIn(f'"{label}"', journal_src)
 
     def test_each_lab_is_written_from_a_public_domain_source(self):   # (#1520, owner 2026-12-12) MedlinePlus, NCI or CDC
         site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
@@ -1073,7 +1152,7 @@ class PageTerms(unittest.TestCase):
     def test_explain_terms_lookup_and_safety(self):
         from pagejs import page_js
         ix = explanations.index()
-        places = ("lab-results", "labs-legend", "latest", "overview-keylabs")
+        places = ("lab-results", "labs-legend", "latest", "overview-keylabs", "claim", "costs-claims", "costs-plan", "timeline-kinds")
         got = page_js(
             f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
             f"Object.fromEntries({json.dumps(list(places) + ['missing', 'constructor', '__proto__', 'toString', 'hasOwnProperty'])}"
@@ -1088,13 +1167,37 @@ class PageTerms(unittest.TestCase):
             f"(EXPLAIN = null, {json.dumps(list(places))}.map(p => explainTerms(p)))",
             ["explain.js"],
         )
-        self.assertEqual(null_got, [[], [], [], []])
+        self.assertEqual(null_got, [[] for _ in places])
         bad_id = {"terms": {"flag-high": ix["terms"]["flag-high"]}, "places": {"latest": ["constructor", "flag-high", "nope"]}}
         filtered = page_js(
             f"(EXPLAIN = {json.dumps(bad_id, ensure_ascii=False)}, explainTerms('latest').map(t => t.term))",
             ["explain.js"],
         )
         self.assertEqual(filtered, ["▲ High"])
+        term_got = page_js(
+            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
+            "[explainTerm('provider-denied')?.term, explainTerm('provider-denied')?.text, "
+            "explainTerm('missing'), explainTerm('constructor'), explainTerm('__proto__')])",
+            ["explain.js"],
+        )
+        self.assertEqual(term_got, ["Provider denied", ix["terms"]["provider-denied"]["text"], None, None, None])
+        self.assertIsNone(page_js("(EXPLAIN = null, explainTerm('provider-denied'))", ["explain.js"]))
+
+    def test_explain_terms_body_foot_line(self):
+        from pagejs import page_js
+        ix = explanations.index()
+        stub = ("var present = (...a) => a.flat().filter(Boolean), "
+                "el = (tag, props, ...kids) => ({tag, cls: props?.class || '', text: props?.text ?? '', kids});")
+        got = page_js(
+            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
+            "Object.fromEntries(['lab-results', 'claim', 'costs-claims', 'costs-plan', 'timeline-kinds']"
+            ".map(p => [p, explainTermsBody(p, {title: 'T'}).find(n => n.cls === 'ex-foot')?.text ?? null])))",
+            ["explain.js"],
+            stub,
+        )
+        self.assertEqual(got["lab-results"], "Each range is the report's own, or the range set in Profile, Labs and ranges. A mark is the report's, or comes from comparing the value with that range. Sanguity doesn't judge results.")
+        for p in ("claim", "costs-claims", "costs-plan", "timeline-kinds"):
+            self.assertEqual(got[p], "Written for Sanguity.", p)
 
 
 if __name__ == "__main__":
