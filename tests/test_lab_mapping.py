@@ -1760,6 +1760,48 @@ class LabMapping(unittest.TestCase):
         finally:
             db.close()
 
+    def test_unit_rules(self):
+        from server import unitreview
+        for name, want in (("Hemoglobin (g/L)", "Hemoglobin"),
+                           ("Glucose, Blood (Other Clinic)", "Glucose, Blood"),
+                           ("A (b) (c)", "A (b)"),
+                           ("Hemoglobin", None), ("(x)", None), (" (x)", None)):
+            with self.subTest(name=name):
+                self.assertEqual(unitreview._split_base(name), want)
+        self.assertEqual(unitreview.offers({"exact": True}), ("together", "apart"))
+        self.assertEqual(unitreview.offers({"exact": False, "may_alias": True, "targets": [{"name": "T"}]}), ("apart", "alias", "other"))
+        self.assertEqual(unitreview.offers({}), ("apart",))
+        asked = [{"ref": "u:1", "exact": False, "may_alias": False, "targets": [{"name": "Vitamin B1", "unit": "nmol/L"}]}]
+        self.assertEqual(unitreview.check_sent(asked, {"u:1": {"choice": "other", "target": " Vitamin  B1 "}, "u:9": {"choice": "apart"}}),
+                         {"u:1": {"choice": "other", "target": "Vitamin B1"}})
+        from server import unitchoices
+        for sent, msg in (({"u:1": {"choice": "alias"}}, unitchoices.NOT_OFFERED),
+                          ({"u:1": {"choice": "together"}}, unitchoices.NOT_OFFERED),
+                          ({"u:1": {"choice": "other", "target": "Nothing (fictional)"}}, unitchoices.NO_TARGET),
+                          ({"u:1": {"choice": "other"}}, unitchoices.NO_TARGET)):
+            with self.subTest(sent=sent), self.assertRaises(unitreview.NotOffered) as ctx:
+                unitreview.check_sent(asked, sent)
+            self.assertEqual(str(ctx.exception), msg)
+        # Ruling 5's table
+        q = lambda ref, kind, exact=False, may_alias=False, targets=(): {
+            "ref": ref, "of": [2], "kind": kind, "test": "B", "name": "B (u)", "unit": "u", "to_unit": "t",
+            "loinc": None, "n": 1, "exact": exact, "may_alias": may_alias, "targets": list(targets), "apart": "B (u)"}
+        tgt = [{"name": "T", "unit": "u"}]
+        cases = (
+            (q("u:0", "chart"), {"u:0": {"choice": "apart"}}, ({}, {}, [("B", None, "u", "apart", "t")], 1)),
+            (q("u:0", "chart", may_alias=True), {"u:0": {"choice": "alias"}}, ({}, {}, [("B", None, "u", "alias", "t")], 1)),
+            (q("u:0", "chart", targets=tgt), {"u:0": {"choice": "other", "target": "T"}}, ({"s:2": "T"}, {"s:2": "T"}, [], 1)),
+            (q("u:0", "split", exact=True), {"u:0": {"choice": "together"}}, ({"s:2": "B"}, {"s:2": "B"}, [], 1)),
+            (q("u:0", "split", exact=True), {"u:0": {"choice": "apart"}}, ({}, {"s:2": None}, [], 1)),
+            (q("u:0", "split", may_alias=True), {"u:0": {"choice": "alias"}}, ({"s:2": "B"}, {"s:2": "B"}, [("B", None, "u", "alias", "t")], 1)),
+            (q("u:0", "split", targets=tgt), {"u:0": {"choice": "other", "target": "T"}}, ({"s:2": "T"}, {"s:2": "T"}, [], 1)),
+            (q("u:0", "chart"), {"u:0": {"choice": "alias"}}, ({}, {}, [], 0)),
+        )
+        for item, sent, want in cases:
+            with self.subTest(kind=item["kind"], sent=sent):
+                got = unitreview.choices({"asked": [item]}, sent)
+                self.assertEqual((got["rename"], got["keep"], got["unit"], got["n"]), want)
+
 
 if __name__ == "__main__":
     try:
