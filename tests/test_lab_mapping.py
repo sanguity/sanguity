@@ -2340,6 +2340,16 @@ class LabMapping(unittest.TestCase):
                                                                        ("Fictocytes", 7, "10*3/uL", "2025-06-03")))
         self.assertEqual([(q["sure"], q["same"]) for q in j["units"]], [(True, "import")])
 
+    def test_unit_results_in_the_charts_own_unit_are_told_apart_by_the_chart(self):   # (re-review, F1)
+        """The profile charts serum protein; a file mostly of urine protein has a serum result too, in the chart's unit and
+        panel. It was compared with the file's urine results: nothing was picked, and Keep apart took the serum off its chart."""
+        pid = self.profile("Own unit, a mixed file")
+        self.save(pid, self.previewed(pid, self.paneled(("Protein", 7.1, "g/dL", "2025-01-01", "Chemistry"))))
+        j = self.previewed(pid, self.paneled(("Protein", 30, "mg/dL", "2025-06-01", "Urinalysis"), ("Protein", 31, "mg/dL", "2025-06-02", "Urinalysis"),
+                                             ("Protein", 7.3, "g/dL", "2025-06-01", "Chemistry")))
+        self.assertEqual([(q["name"], q["sure"], q["same"], q.get("panels")) for q in j["units"] if q.get("same")],
+                         [("Protein (g/dl)", True, "profile", None)])
+
     def test_unit_a_review_open_since_before_the_rule_is_looked_at_again(self):
         """A page that has shown "Chart them together" picked for two panels' Protein, by a plan without "sure": its answer
         is refused, the review read again asks with nothing picked; and one already on its way to be saved charts nothing together."""
