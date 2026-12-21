@@ -795,7 +795,8 @@ to) on it: then your own feed alone shows them, and only while it has full detai
 of day, which days, from and until. The feed lists them as repeating events in the time zone they were set in, saying
 only "Medication" unless you choose full details; they end on their until day, or on the day the records say the
 medication stopped, and each can be turned off. For medications with **Remind me** on under **Supply** (#1667),
-the feed also lists an all-day event some days before the counted supply ends (7 by default, or the medication's own
+the feed also lists an all-day event some days before the counted supply ends (the profile's **Days before a supply
+ends to say it's running low** under **Profile → Dashboard → Medications**, 7 by default, or the medication's own
 number): it says only "Sanguity refill" unless you choose full details, which gives "Supply: <name>, counted to
 <day>". It is a count from fills, schedules and logged doses, not a prescription or pharmacy refill remaining, and
 never holds a dose, amount or instruction. Your calendar app does the reminding.

@@ -1298,6 +1298,15 @@ class Pages(unittest.TestCase):
             self.assertIn(words, text)
         self.assertEqual(PageWords.BAD.findall(text), [])
 
+    def test_readme_names_the_profiles_days_before_setting(self):   # refill 8, #1667 (review M7)
+        readme = self.read("README.md")
+        start = readme.index("**Medication reminders**")
+        end = readme.index("Your calendar app does the reminding.", start)
+        text = " ".join(readme[start:end].replace("**", "").split())
+        lead_label = settings.SETTINGS["meds.refillLead"].label
+        for words in (lead_label, "Profile → Dashboard → Medications", f"{supply.LEAD} by default, or the medication's own number"):
+            self.assertIn(words, text)
+
 
 if __name__ == "__main__":
     try:
