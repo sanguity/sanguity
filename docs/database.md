@@ -1218,12 +1218,12 @@ envelope) was sent under while its locks last, and when the last of them ends (`
 each copy for" never lets a copy the storage still locks be chosen for deleting; one that can't be read keeps every copy
 from the last 365 days.
 
-`offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 (`server/offsite.py:506-516`).
-`offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:535-543`). `offsite.uid` is
-32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:546-555`). A run works in a
-folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:451-453`), removed when it
+`offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 (`server/offsite.py:563-573`).
+`offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:592-600`). `offsite.uid` is
+32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:603-612`). A run works in a
+folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:585-587`), removed when it
 ends and at start-up (`backup.clean_leftovers`, `server/backup.py:644-648`). `offsite_runs.message` is one of the
-thread's own sentences, never what the storage said (`server/offsite_jobs.py:419-428`).
+thread's own sentences, never what the storage said (`server/offsite_jobs.py:545-549`).
 
 A restore keeps all of it as today's (`backup.INSTALL_META`, `backup.OFFSITE_TABLES`), so an older backup never takes
 the server back to an older recovery phrase than the one the key envelope is under, or forgets an older key a copy
