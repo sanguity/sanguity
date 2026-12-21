@@ -23359,12 +23359,12 @@ def lab_sheet_refusal_1383_check(check, browser, base, cookies):
         page.goto(base + "/sources.html")
         page.wait_for_function("typeof api === 'function'", timeout=20000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
-        up("lab 1383.csv", "text/csv", b"Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n",
+        up("lab 1383.csv", "text/csv", b"Date,Lab test\n2025-03-14,Hemoglobin (fictional)\n",
            f" && !!{last_card}.querySelector('.imp-sheet')")
         said = js(f"{last_card}.querySelector('p').textContent")
         check("Upload files (#1383): a CSV with two of the three columns is refused as a lab spreadsheet, saying it has no column for the result value and the columns it has, then what one needs",
               said == "Not imported. lab 1383.csv has no column for the result value, so it can't be read as a lab spreadsheet. "
-                      "Columns found: Date, Lab test, Number, Unit. " + csv1383.NEEDS + " Nothing was saved.", said)
+                      "Columns found: Date, Lab test. " + csv1383.NEEDS + " Nothing was saved.", said)
         helps = js(f"""(c => [c.querySelector('.imp-sheet-words')?.textContent,
             [...c.querySelectorAll('.imp-sheet a')].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('download')]),
             c.querySelector('.imp-stuck')?.textContent,
@@ -23424,6 +23424,102 @@ def lab_sheet_refusal_1383_check(check, browser, base, cookies):
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:   # weakened: reported as a failed check
                 check("…(#1383) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def csv_mapper_1383_check(check, browser, base, cookies):
+    """(#1383, #1671) lab spreadsheet column matching on a fresh profile (deleted after): upload a 4-column CSV with
+    unfamiliar Date/Value headers -> Waiting for you lists it as 'Columns to match' with 'Match columns' -> open it,
+    pick Date and Value by keyboard, read, review, save -> Labs shows results -> upload a 2nd file with the same headers
+    -> read automatically with 'Match again' -> phone width (375 px) fits and axe-core is clean. Returns script errors."""
+    errs, name, pid = [], "Sam Mapper 1383 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errs.append(f"console error: {m.text}"))
+    js = page.evaluate
+    body1 = b"Drawn on,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"
+    body2 = b"Drawn on,Lab test,Number,Unit\n2025-04-02,Hemoglobin (fictional),13.9,g/dL\n"
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+
+        # 1. Upload unrecognised 4-col CSV -> column-matching card appears
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[{"name": "drawn 1383.csv", "mimeType": "text/csv", "buffer": body1}])
+        page.wait_for_function(f"!!{last_card} && !!{last_card}.querySelector('.imp-cols')", timeout=30000)
+        state = js(f"[{last_card}.querySelector('.imp-state')?.textContent, {last_card}.querySelector('.imp-cols-status')?.textContent, "
+                   f"{last_card}.querySelector('.imp-actions .primary')?.disabled, "
+                   f"[...{last_card}.querySelectorAll('.imp-cols-table select')].map(s => s.value)]")
+        check("Column matching (#1383): 4-col CSV opens the column-matching card with Test and Unit filled and Read disabled",
+              state[0] == "Columns to match" and "date" in state[1] and "value" in state[1] and state[2] is True
+              and state[3][1] == "test" and state[3][3] == "unit", state)
+
+        # Axe & phone width on column-matching card
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(200)
+            found += axe_check(page, f"Column matching (#1383), {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 375, "height": 812})
+        page.wait_for_timeout(200)
+        found += phone_fits(page, "Column matching (#1383), 375 px")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious on column matching in light and dark; fits 375 px (#1383)", not found, found)
+
+        # 2. Waiting for you lists it as "Columns to match" with [Match columns]
+        page.goto(base + f"/sources.html?profile={pid}#waiting")
+        page.wait_for_selector("#lookImports", state="visible", timeout=20000)
+        row_info = js("[document.querySelector('#srcWait .src-wait-row p')?.textContent, document.querySelector('#srcWait .src-wait-row button.primary')?.textContent]")
+        check("…Waiting for you lists it as Columns to match with Match columns (#1383)",
+              bool(row_info[0] and row_info[0].startswith("Columns to match")) and row_info[1] == "Match columns", row_info)
+        page.locator("#srcWait .src-wait-row button.primary").first.click()
+        page.wait_for_selector("#srcReview .imp-cols", state="visible", timeout=20000)
+
+        # 3. Pick date and value by keyboard and read
+        date_sel = page.locator("#srcReview .imp-cols-table select[data-col='0']")
+        date_sel.focus()
+        date_sel.press("ArrowDown")   # Not used -> Date
+        val_sel = page.locator("#srcReview .imp-cols-table select[data-col='2']")
+        val_sel.focus()
+        val_sel.press("ArrowDown")    # Not used -> Date
+        val_sel.press("ArrowDown")    # -> Time
+        val_sel.press("ArrowDown")    # -> Test
+        val_sel.press("ArrowDown")    # -> Value
+        page.wait_for_function("!document.querySelector('#srcReview .imp-actions .primary').disabled", timeout=10000)
+        page.locator("#srcReview .imp-actions .primary").click()
+        page.wait_for_function("document.querySelector('#srcReview .imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        page.locator("#srcReview .imp-actions .primary").click()
+        page.wait_for_function("document.querySelector('#srcReview .import-job')?.textContent.startsWith('Imported.')", timeout=30000)
+
+        # 4. Labs shows the saved result
+        page.goto(base + f"/index.html?profile={pid}#labs")
+        page.wait_for_function("document.body.textContent.includes('Hemoglobin (fictional)') && document.body.textContent.includes('14.2')", timeout=20000)
+        check("…after matching, reviewing and saving, Labs shows the result (#1383)", True)
+
+        # 5. Upload 2nd file with same headers -> read automatically with Match again
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[{"name": "drawn 2.csv", "mimeType": "text/csv", "buffer": body2}])
+        page.wait_for_function(f"{last_card}.querySelector('.imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        used_info = js(f"[{last_card}.querySelector('.imp-cols-used')?.textContent, {last_card}.querySelector('.imp-cols-used button')?.textContent]")
+        check("…2nd upload with the same headers is read automatically with Match again (#1383)",
+              bool(used_info[0] and used_info[0].startswith("Read with the columns you matched on")) and used_info[1] == "Match again", used_info)
+    except Exception as e:   # weakened: reported as a failed check
+        check("column matching (#1383) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:   # weakened: reported as a failed check
+                check("…(#1383) mapper profile deleted", False, stopped(e))
         ctx.close()
     return errs
 
@@ -46305,6 +46401,8 @@ def main():
             # ---- (#1383) a lab spreadsheet with other column names: what it lacks, the template, Type records in, Still stuck?
             errs1383 = lab_sheet_refusal_1383_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a lab spreadsheet's refusal (#1383)", not errs1383, errs1383)
+            errs1383m = csv_mapper_1383_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in lab spreadsheet column matching (#1383)", not errs1383m, errs1383m)
 
         except Skip:   # #1029: a part this run leaves out
             pass

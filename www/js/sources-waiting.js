@@ -130,14 +130,14 @@
     focusAfter("imports", at);   // the next thing waiting, else the heading
   }
   function importRow(job) {
-    const conn = job.conn, r = job.range;
-    const said = [job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
-      r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
+    const conn = job.conn, r = job.range, cols = job.question === "columns";
+    const said = [cols ? "Columns to match" : job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
+      !cols && r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
       `${conn ? "pulled" : "uploaded"} ${ago(job.created)}`].filter(Boolean).join(" · ");
     const li = el("li", {class: "src-wait-row", "data-job": job.id}, icon(conn ? "plug" : "upload"),
       el("div", {class: "src-wait-t"}, el("b", {text: conn ? `${conn.source}: its first pull` : job.label || "An import"}), el("p", {text: said})));
     li.append(el("div", {class: "src-wait-acts"},
-      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "review" + job.id, onclick: () => open(job)}, "Review"),
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "review" + job.id, onclick: () => open(job)}, cols ? "Match columns" : "Review"),
       el("button", {class: "btn small needs-server", type: "button", "data-key": "cancel" + job.id, onclick: () => cancel(job, conn, li)}, "Cancel import…")));
     return li;
   }

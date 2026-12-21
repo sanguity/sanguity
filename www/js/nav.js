@@ -129,7 +129,7 @@ function sgWaiting(jobs, conns) {
 }
 /* a preview with nothing in it, new or already here (#534: an upload of cycle records only, once tracking is turned
    off): its review says so (import-jobs.js), and it isn't waiting for anyone */
-const sgNothing = j => j.new === false && !j.stale && !j.choices && !(j.possible || []).length
+const sgNothing = j => j.new === false && !j.stale && !j.choices && !j.columns && !(j.possible || []).length
   && !((j.scan?.rows || []).length || (j.scan?.unread || []).length)   // (a scanned read's values and lines not read are to check: #1672)
   && !["events", "results", "other"].some(k => (j.duplicates || {})[k]) && !Object.values((j.duplicates || {}).watch || {}).some(n => n > 0);
 /* the top bar's Search (#273): opens the command palette (palette.js wires it, and puts the keys that open it too in

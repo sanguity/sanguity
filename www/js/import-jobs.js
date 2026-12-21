@@ -745,6 +745,106 @@
       node("p", {class: "hint", text: "The file is kept, encrypted, only until you save or discard this, then deleted."})];
   }
 
+  // (#1383) lab spreadsheet column matching: fields csv_labs.parse takes, in review order
+  const CSV_FIELDS = [["", "Not used"], ["date", "Date"], ["time", "Time"], ["test", "Test"], ["value", "Value"],
+    ["unit", "Unit"], ["range", "Reference range"], ["low", "Low"], ["high", "High"], ["flag", "Flag"],
+    ["panel", "Panel"], ["lab", "Lab"], ["loinc", "LOINC code"]];
+  const CSV_REQUIRED = [["date", "the date"], ["test", "the test's name"], ["value", "the value"]];
+  const joinAnd = xs => xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs.at(-1) : xs[0] || "";
+  function typeInLink(pid, label) {
+    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}#manual`, text: label});
+    if (typeof SgSources !== "undefined" && SgSources.pid() === +pid) a.addEventListener("click", ev => {
+      ev.preventDefault();
+      SgSources.show("manual");
+      const h = document.querySelector("#groupTitle");
+      if (h) { h.tabIndex = -1; h.focus(); }
+    });
+    return a;
+  }
+  function columnForm(j, pid, onChange) {
+    const files = Object.entries(j.columns || {}), selects = {};
+    const status = node("p", {class: "imp-cols-status", role: "status", "aria-live": "polite"});
+    const sections = files.map(([file, info]) => {
+      const headers = info.headers || [], sample = info.sample || [], guess = info.guess || {};
+      const shownFile = plainText(file);
+      selects[file] = [];
+      const rows = headers.map((rawH, idx) => {
+        const h = plainText(rawH), g = guess[String(idx)], vals = sample.map(r => plainText(r?.[idx] ?? "")).filter(Boolean);
+        const sel = node("select", {class: "imp-cols-sel", "aria-label": `What ${h || `column ${idx + 1}`} is in ${shownFile}`, "data-col": String(idx),
+          onchange: () => update()},
+          CSV_FIELDS.map(([val, lbl]) => node("option", {value: val, text: lbl, selected: g?.field === val ? "" : null})));
+        selects[file].push(sel);
+        return node("tr", {},
+          node("td", {"data-label": "Column"},
+            node("b", {text: h || `Column ${idx + 1}`}),
+            g?.guessed ? node("span", {class: "tag imp-cols-guess", text: "guessed"}) : null),
+          node("td", {"data-label": "Sample values"},
+            vals.length ? node("span", {class: "imp-cols-samples", text: vals.join(" · ")})
+              : node("span", {class: "muted", text: "No sample values"})),
+          node("td", {"data-label": "What it is"}, sel));
+      });
+      return node("section", {class: "imp-cols-file", "data-file": shownFile},
+        files.length > 1 ? node("h4", {class: "imp-cols-name", text: shownFile}) : null,
+        node("table", {class: "data stack imp-cols-table"},
+          node("caption", {class: "vh", text: `Columns in ${shownFile}`}),
+          node("thead", {}, node("tr", {},
+            node("th", {scope: "col", text: "Column"}),
+            node("th", {scope: "col", text: "Sample values"}),
+            node("th", {scope: "col", text: "What it is"}))),
+          node("tbody", {}, rows)));
+    });
+    const check = () => {
+      const problems = [];
+      for (const [file, list] of Object.entries(selects)) {
+        const seen = new Set(), dupes = new Set();
+        for (const s of list) {
+          if (!s.value) continue;
+          if (seen.has(s.value)) dupes.add(s.value);
+          seen.add(s.value);
+        }
+        const prefix = files.length > 1 ? `${plainText(file)}: ` : "";
+        if (dupes.size) {
+          const names = [...dupes].map(k => (CSV_FIELDS.find(([v]) => v === k) || [k, k])[1]);
+          problems.push(`${prefix}${joinAnd(names)} matched to more than one column.`);
+        } else {
+          const missing = CSV_REQUIRED.filter(([k]) => !seen.has(k)).map(([, lbl]) => lbl);
+          if (missing.length) problems.push(`${prefix}Choose the column with ${joinAnd(missing)}.`);
+        }
+      }
+      return problems;
+    };
+    const update = () => {
+      const probs = check(), ok = !probs.length;
+      status.classList.toggle("err", !ok);
+      status.textContent = ok ? "Ready to read with these columns." : probs.join(" ");
+      if (onChange) onChange(ok);
+      return ok;
+    };
+    const sent = () => Object.fromEntries(Object.entries(selects).map(([file, list]) =>
+      [file, Object.fromEntries(list.map((s, i) => [String(i), s.value]).filter(([, v]) => v))]));
+    const links = node("div", {class: "row imp-sheet imp-cols-help"},
+      node("a", {class: "btn small", href: "api/import/templates/lab-results.csv", download: "lab-results.csv", text: "Download the template (lab-results.csv)"}),
+      typeInLink(pid, "Type them in instead"));
+    const part = node("div", {class: "imp-cols"},
+      node("p", {class: "imp-cols-lead", text: "Choose which column holds each part of your lab results. Your choices are remembered for spreadsheets with the same column names."}),
+      ...sections, status, links);
+    return {part, sent, ready: () => !check().length, sync: update};
+  }
+  function csvMapLine(j, rematch) {
+    const used = j.csv_map_used && Object.entries(j.csv_map_used);
+    if (used && used.length) {
+      const dates = [...new Set(used.map(([, m]) => m?.created ? fmtD(m.created * 1000) : "").filter(Boolean))];
+      const btn = node("button", {class: "btn small", type: "button", text: "Match again", onclick: rematch});
+      const words = dates.length === 1 ? `Read with the columns you matched on ${dates[0]}. ` : "Read with the columns you matched before. ";
+      return node("p", {class: "imp-cols-used"}, words, btn);
+    }
+    if (j.csv_columns && Object.keys(j.csv_columns).length) {
+      const btn = node("button", {class: "btn small", type: "button", text: "Match again", onclick: rematch});
+      return node("p", {class: "imp-cols-used"}, "Read with the columns you chose. ", btn);
+    }
+    return null;
+  }
+
   function jobReview(job, card) {
     const pid = job.profile_id, base = `profiles/${encodeURIComponent(pid)}/jobs/${job.id}`, f = FRAMES.get(card);
     return new Promise(finish => {
@@ -860,6 +960,52 @@
           showCancelled(card);
           done(j);
         });
+        if (j.columns) {   // (#1383) unrecognised lab spreadsheet: match its columns before parsing
+          const read = node("button", {class: "btn primary", type: "button", text: "Read with these columns"});
+          const form = columnForm(j, pid, ok => { read.disabled = !ok; });
+          form.sync();
+          const title = Object.keys(j.columns).length === 1 ? plainText(Object.keys(j.columns)[0]) : `${Object.keys(j.columns).length} spreadsheets`;
+          read.addEventListener("click", async () => {
+            if (!form.ready()) return;
+            f.held = card.contains(document.activeElement);
+            cancel.disabled = true; read.disabled = true; say("Reading it…");
+            const ok = await act("reread", {columns: form.sent()});
+            if (ok === null) return;
+            if (!ok) { cancel.disabled = false; read.disabled = !form.ready(); back(read); return; }
+            card.replaceChildren();
+            f.step("find", STAGES.parsing);
+            f.progress(null);
+            f.hold();
+            done(poll(card, pid, j.id, STAGES.parsing));
+          });
+          fill(card,
+            node("p", {class: "imp-state", text: COLUMNS}),
+            node("h3", {class: "imp-title", text: title}),
+            form.part,
+            node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Read this spreadsheet with these columns or cancel"},
+              node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Nothing saved yet"}), msg),
+              node("span", {class: "sg-bar-acts"}, cancel, read)));
+          sgFoot();
+          if (again) return;
+          f.step("review");
+          f.text("");
+          f.progress(false);
+          if (!f.focus() && !f.card.hidden) announce(`${COLUMNS}: ${f.title}.`);
+          return;
+        }
+        const rematch = async ev => {
+          const btn = ev.currentTarget;
+          f.held = card.contains(document.activeElement);
+          busy(true); btn.disabled = true; say("Opening column matching…");
+          const ok = await act("reread", {match_again: true});
+          if (ok === null) return;
+          if (!ok) { busy(false); btn.disabled = false; back(btn); return; }
+          card.replaceChildren();
+          f.step("find", STAGES.parsing);
+          f.progress(null);
+          f.hold();
+          done(poll(card, pid, j.id, STAGES.parsing));
+        };
         if (j.choices && (!j.choice || changing)) {   // (#1164) a payments file chosen from: which are care, before anything is read
           const form = chooseForm(j, changing ? j.choice?.applied : null);
           const read = node("button", {class: "btn primary", type: "button", text: "Read with these"});
@@ -904,6 +1050,7 @@
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
+          csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
           labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
@@ -925,7 +1072,7 @@
         try { const r = await call(base); if (r.ok) j = await r.json(); } catch (e) {}
         if (j?.state === "discarded" && f.card.dataset.step === "review") { showCancelled(card, j.message, null, {restored: j.restored, prepOwnNote: j.prepOwnNote}, j.links_dropped); done(j); return; }   // (#539: nothing left once cycle tracking was turned off)
         if (!j || j.state !== "preview" || f.card.dataset.step !== "review") return;   // (saved or cancelled meanwhile)
-        if (card.querySelector(".imp-choose")) return;   // (#1164) a form being filled in isn't drawn over
+        if (card.querySelector(".imp-choose, .imp-cols")) return;   // (#1164, #1383) a form being filled in isn't drawn over
         // each list's open state, and focus on the same control, found again by what it's for (#500), where it's
         // still offered; else on the card
         const a = document.activeElement, had = card.contains(a), back = had && a !== card ? spot(card, a) : null;
@@ -941,7 +1088,8 @@
   // what a review says it is: one with nothing in it (#534: its cycle records left out once tracking was turned off)
   // isn't all duplicates
   const ASKED = "Choose what counts as care";   // (#1164) a payments file's choice asked, first or under Change
-  const stateWords = j => j.choices && !j.choice ? ASKED : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
+  const COLUMNS = "Columns to match";   // (#1383) an unrecognised lab spreadsheet waiting for column matching
+  const stateWords = j => j.columns ? COLUMNS : j.choices && !j.choice ? ASKED : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
     : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.left(j) ? "Waiting for your check"
     : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.out(j) ? "Every value left out" : "All duplicates";
   // a review drawn again (f.fresh, above): one opened again (Sources' Waiting for you), or each other one of the
@@ -1238,17 +1386,10 @@
      group (this settled card goes with it, #283) and focus goes to its title, as the way back does; elsewhere (a drop's
      dialog on another page) it's a link there */
   function sheetHelp(pid) {
-    const typeIn = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}#manual`, text: "Type records in"});
-    if (typeof SgSources !== "undefined" && SgSources.pid() === +pid) typeIn.addEventListener("click", ev => {
-      ev.preventDefault();
-      SgSources.show("manual");   // (pushed to the history, as a group's link is)
-      const h = document.querySelector("#groupTitle");
-      if (h) { h.tabIndex = -1; h.focus(); }
-    });
     return [node("p", {class: "imp-sheet-words", text: SHEET_WORDS}),
       node("div", {class: "row imp-sheet"},
         node("a", {class: "btn small", href: "api/import/templates/lab-results.csv", download: "lab-results.csv", text: "Download the template (lab-results.csv)"}),
-        typeIn),
+        typeInLink(pid, "Type records in")),
       node("p", {class: "imp-stuck"}, "Still stuck? ",
         node("a", {href: ISSUES, target: "_blank", rel: "noopener noreferrer", text: "Open an issue on GitHub"}), STUCK_WORDS)];
   }

@@ -455,6 +455,7 @@ def nothing(job):
     watch = dup.get("watch") if isinstance(dup.get("watch"), dict) else {}
     scan = job.get("scan") if isinstance(job.get("scan"), dict) else {}
     return (job.get("new") is False and not job.get("stale") and not job.get("choices") and not job.get("possible")
+            and not job.get("columns")   # (#1383) a lab spreadsheet waiting for column matching
             and not scan.get("rows") and not scan.get("unread")   # (#1672) a scanned read's values and lines not read are to check
             and not any(dup.get(k) for k in ("events", "results", "other"))
             and not any(isinstance(n, (int, float)) and n > 0 for n in watch.values()))
@@ -475,7 +476,8 @@ def imports(db, pid, conns=None):
         if nothing(job):
             continue
         c = next((c for c in live if c["first_job"] == job["id"]), None)
-        out.append({**job, "question": "review", "conn": {"id": c["id"], "source": c["source"]} if c else None})
+        out.append({**job, "question": "columns" if job.get("columns") else "review",
+                    "conn": {"id": c["id"], "source": c["source"]} if c else None})
     return out
 
 

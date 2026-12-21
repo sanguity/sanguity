@@ -263,22 +263,52 @@ def check(out, files=None):
 CHOSE_NOTHING = "it returned payments before anything was chosen"
 
 
-def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None):
+def _match_csv_maps(sniffed, csv_maps):
+    """Match sniffed CSV files against a profile's remembered csv_maps by evened-out header row. Pure (no DB/pepper).
+    Returns {rel: map_dict} for every file whose headers match a remembered map."""
+    if not csv_maps:
+        return {}
+    from . import csv_labs
+    by_hdr = {}
+    for m in csv_maps:
+        if isinstance(m, dict) and isinstance(m.get("headers"), list) and isinstance(m.get("columns"), dict):
+            key = tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in m["headers"])
+            by_hdr[key] = m
+    matched = {}
+    for rel, info in sniffed.items():
+        key = tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in info["headers"])
+        if key in by_hdr:
+            matched[rel] = by_hdr[key]
+    return matched
+
+
+def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None,
+         csv_maps=None, csv_columns=None, match_again=False):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
     labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
     for a first read, and hints, the profile's own care words, #1164; scan, a scanned document's pages as plain
     values, only to an importer that READS_SCAN, #1672; account_key, the profile's key for a payments file's accounts'
-    lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164) and check(), as plain values:
-    {"importer", "problems"} with problems, else
-    {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
-    "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
-    importer's, dicts, else None), and for a READS_SCAN importer "scan" ({"rows", "unread"}, shape-checked by
-    _scan_ok: SCAN_SHAPE the problem when it isn't)}; None when no importer recognises the files and none refuses them as its
-    kind (an importer's optional refusal(files), #1383: spreadsheets alone are the lab spreadsheet importer's, raised as
-    its ValueError after found(its NAME))."""
-    tied = []
+    lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164; csv_maps, the profile's
+    remembered lab spreadsheet column maps, matched inside the child against csv_labs.sniff (#1383); csv_columns,
+    {rel: {field: index}} chosen by hand on reread; match_again, True to re-enter column matching) and check(), as
+    plain values: {"importer", "problems"} with problems, else {"importer", "tied" (NAMEs), "problems": [], "cycle"
+    (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a
+    dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
+    "scan" ({"rows", "unread"}, shape-checked by _scan_ok: SCAN_SHAPE the problem when it isn't)}; or {"importer":
+    "csv", "problems": [], "columns": sniffed} when unrecognised spreadsheets go to column matching (#1383); None when
+    no importer recognises the files and none refuses them as its kind (an importer's optional refusal(files), #1383:
+    spreadsheets alone are the lab spreadsheet importer's, raised as its ValueError after found(its NAME))."""
+    tied, csv_map_used = [], None
+    if match_again:
+        from . import csv_labs
+        found("csv")
+        sniffed = csv_labs.sniff(files)
+        if not sniffed:
+            why = csv_labs.refusal(files)
+            raise ValueError(str(why) if why else "These files can't be matched as a lab spreadsheet.")
+        return {"importer": "csv", "problems": [], "columns": sniffed}
     if name:
         mod = get(name)
         if not mod:
@@ -286,13 +316,29 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     else:
         hit = match(files)
         mod, tied = hit["importer"], hit["tied"]
-        if not mod:   # (#1383) an importer whose kind of file these are says why it can't read them: not "unknown"
-            for m in importers():
-                why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
-                if why:
-                    found(m.NAME)
-                    raise ValueError(str(why))
-            return None
+        if not mod:   # (#1383) unrecognised spreadsheets go to column matching or remembered map, else refusal
+            from . import csv_labs
+            sniffed = csv_labs.sniff(files)
+            if sniffed:
+                matched = _match_csv_maps(sniffed, csv_maps)
+                if len(matched) == len(sniffed):
+                    mod = get("csv")
+                    csv_columns = {rel: {f: int(i) for i, f in m["columns"].items()} for rel, m in matched.items()}
+                    csv_map_used = {rel: {"id": m["id"], "headers": m["headers"],
+                                          "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
+                                    for rel, m in matched.items()}
+                else:
+                    for rel, m in matched.items():
+                        sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()}
+                    found("csv")
+                    return {"importer": "csv", "problems": [], "columns": sniffed}
+            else:
+                for m in importers():
+                    why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
+                    if why:
+                        found(m.NAME)
+                        raise ValueError(str(why))
+                return None
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
@@ -300,6 +346,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     with as_reported((reported or {}).get(mod.NAME)):
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
+        if mod.NAME == "csv" and csv_columns:
+            kw["mapping"] = csv_columns
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
             picked = (choose or {}).get(chooses)
@@ -323,7 +371,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
             "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
             "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
-            **({"scan": out["scan"]} if scanned else {})}
+            **({"scan": out["scan"]} if scanned else {}),
+            **({"csv_map_used": csv_map_used} if csv_map_used else {})}
 
 
 SCAN_SHAPE = "The scan's rows weren't in the expected shape."

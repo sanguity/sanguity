@@ -307,10 +307,13 @@ class Jobs(unittest.TestCase):
 
     def test_a_spreadsheet_nothing_reads_says_what_it_lacks(self):   # #1383
         before = count(self.pid)
-        for rel, head, lacks in (("lab 1383.csv", "Date,Lab test,Number,Unit", "the result value"),           # two of three
-                                 ("drawn 1383.csv", "Drawn on,Lab test,Number,Unit", "the date or the result value"),
-                                 ("one 1383.csv", "Notes", "the date, the test name or the result value")):   # one column
-            j = self.wait(self.start(self.upload({rel: head + "\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"})))
+        for rel, head, body, lacks in (
+                ("lab 1383.csv", "Date,Lab test", "2025-03-14,Hemoglobin (fictional)", "the result value"),   # two cols
+                ("drawn 1383.csv", "Drawn on,Lab test", "2025-03-14,Hemoglobin (fictional)", "the date or the result value"),
+                ("one 1383.csv", "Notes", "2025-03-14", "the date, the test name or the result value"),   # one column
+                ("empty 1383.csv", "Drawn on,Lab test,Number,Unit", "", "the date or the result value")):   # no data rows
+            csv_text = head + ("\n" + body + "\n" if body else "\n")
+            j = self.wait(self.start(self.upload({rel: csv_text})))
             self.assertEqual((j["state"], j["importer"]), ("failed", "csv"), rel)
             self.assertEqual(j["message"], f"{rel} has no column for {lacks}, so it can't be read as a lab spreadsheet. "
                                            f"Columns found: {', '.join(head.split(','))}. {csv_labs.NEEDS} Nothing was saved.")

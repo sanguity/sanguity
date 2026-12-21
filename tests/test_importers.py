@@ -61,12 +61,17 @@ class Registry(unittest.TestCase):
                 f.write(body.encode() if isinstance(body, str) else body)
             return path
 
-        files = {"lab 1383.csv": write("lab 1383.csv", "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")}
+        files = {"lab 1383.csv": write("lab 1383.csv", "Date,Lab test\n2025-03-14,Hemoglobin (fictional)\n")}
         seen = []
         with self.assertRaises(ValueError) as cm:
             reg.read(seen.append, None, files, False)
         self.assertEqual((seen, str(cm.exception)), (["csv"], csv_labs.refusal(files)))
         self.assertIn("no column for the result value", str(cm.exception))
+        near = {"near 1383.csv": write("near 1383.csv", "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")}
+        seen = []
+        got = reg.read(seen.append, None, near, False)
+        self.assertEqual((seen, got["importer"], got["problems"]), (["csv"], "csv", []))
+        self.assertIn("near 1383.csv", got["columns"])
         files["photo.jpg"] = write("photo.jpg", b"\xff\xd8not records")   # not spreadsheets alone: nothing answers
         seen = []
         self.assertIsNone(reg.read(seen.append, None, files, False))
