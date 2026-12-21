@@ -42,6 +42,11 @@ function bugDetails(label, stage) {
   return [`Sanguity ${label}${stage ? " " + stage : ""}`, `${browser} on ${os}`, `screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}`,
     dark ? "dark" : "light", `text ${text}%`].join(" · ");
 }
+/* (#1974) a profile's initials: the first letter or digit of the first and last word that have one, uppercased, or "?" */
+function profileInitials(name) {
+  const words = plainText(name).trim().split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean);
+  return ((words.length > 1 ? [words[0], words.at(-1)] : words).join("") || "?").toUpperCase();
+}
 function menuWire(m) {
   const {btn, list} = m, its = () => [...list.querySelectorAll("[role^=menuitem]")].filter(x => !x.hidden);
   list.removeAttribute("hidden");
@@ -328,8 +333,7 @@ const SgNav = (() => {
     const name = el("span", {class: "profile-name", text: p.name});
     // (#1272) its initials, a circle before the name in the sidebar and the rail's button in place of the name and role
     // (app.css), which are still its name: drawn from data-i, so they're no part of its words
-    const words = plainText(p.name).trim().split(/\s+/).filter(Boolean), initials = (words.length > 1 ? [words[0], words.at(-1)] : words).map(w => [...w][0]).join("");
-    const init = el("span", {class: "profile-init", "aria-hidden": "true", "data-i": (initials || "?").toUpperCase()});
+    const init = el("span", {class: "profile-init", "aria-hidden": "true", "data-i": profileInitials(p.name)});
     // the name over its role in the sidebar ("owner · switch" there while there's another profile to switch to)
     prof.btn.classList.toggle("profile-many", known.length > 1);
     prof.btn.replaceChildren(el("span", {class: "vh", text: "Profile: "}), init,
