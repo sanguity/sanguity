@@ -216,13 +216,12 @@ class Config(Base):
         self.assertEqual(offsite_jobs.config(self.db)[6:], ("weekly", 3, 0, 24, "storage", 30, "off", 500, False))
         self.assertEqual(offsite_jobs.config(self.db).addressing, "virtual")
 
-    def test_sftp_and_webdav_not_yet(self):
-        for kind in ("sftp", "webdav"):
-            settings.put(self.db, "offsite.kind", kind)
-            with self.subTest(kind), self.assertRaises(offsite_jobs.Refused) as cm:
-                offsite_jobs.config(self.db)
-            self.assertEqual(str(cm.exception), "Off-site copies over SFTP or WebDAV aren't ready in this version.")
-            self.assertEqual(str(cm.exception), offsite_jobs.Refused.NOT_YET)
+    def test_sftp_not_yet(self):
+        settings.put(self.db, "offsite.kind", "sftp")
+        with self.assertRaises(offsite_jobs.Refused) as cm:
+            offsite_jobs.config(self.db)
+        self.assertEqual(str(cm.exception), "Off-site copies over SFTP aren't ready in this version.")
+        self.assertEqual(str(cm.exception), offsite_jobs.Refused.NOT_YET)
 
     def test_settings_that_don_t_read_back(self):
         configure(self.db, self.fake)
@@ -1797,7 +1796,7 @@ class Manage(Base):
 
     def test_off(self):
         self.assertEqual(self.manage("send"), ("", "Off-site copies are off."))
-        settings.put(self.db, "offsite.kind", "webdav")
+        settings.put(self.db, "offsite.kind", "sftp")
         self.assertEqual(self.manage("list"), ("", offsite_jobs.Refused.NOT_YET))
         self.assertEqual(runs(self.db), [])
 

@@ -29,7 +29,12 @@ What the storage says is never kept: a run fails with one of offsite_s3.S3Error'
 """
 import collections, contextlib, datetime, hashlib, json, logging, math, os, shutil, tempfile, threading, time
 
-from . import activity, backup, backup_jobs, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings, updater
+from . import activity, backup, backup_jobs, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, offsite_webdav, outside, settings, updater
+
+TARGET_ERRORS = (offsite_s3.S3Error, offsite_webdav.WebDAVError)
+_STOPPED_SAID = {offsite_s3.S3Error.STOPPED, offsite_webdav.WebDAVError.STOPPED}
+_WRONG_SIZE_SAID = {offsite_s3.S3Error.WRONG_SIZE, offsite_webdav.WebDAVError.WRONG_SIZE}
+_GONE_SAID = {offsite_s3.S3Error.GONE, offsite_webdav.WebDAVError.GONE}
 
 log = logging.getLogger("sanguity.offsite")
 
@@ -54,7 +59,7 @@ _SETTINGS = ("offsite.kind", "offsite.endpoint", "offsite.region", "offsite.buck
 class Refused(Exception):
     """A run's own sentence (offsite_runs.message, also printed by manage). The message is one of these."""
     OFF = "Off-site copies are off."
-    NOT_YET = "Off-site copies over SFTP or WebDAV aren't ready in this version."
+    NOT_YET = "Off-site copies over SFTP aren't ready in this version."
     SETTINGS_UNREADABLE = ("The off-site settings can't be read just now, so nothing is sent, checked or deleted until "
                            "they can be.")
     NO_SIGN_IN = offsite_s3.S3Error.NO_SIGN_IN
@@ -161,7 +166,7 @@ def config(db):
     got = [values[k] if k in values else settings.SETTINGS[k].default for k in _SETTINGS]
     if got[0] == "off":
         return None
-    if got[0] != "s3":
+    if got[0] not in ("s3", "webdav"):
         raise Refused(Refused.NOT_YET)
     return Config(*got)
 
@@ -173,10 +178,16 @@ def target_id(cfg):
 
 def url():
     """The storage's address as requests go to it ("https://host[:port]/", the bucket's own name first with virtual-host
-    addressing), from the install's settings as they are now; None while off-site copies don't go to S3."""
+    addressing for S3), from the install's settings as they are now; None while off-site copies are off or SFTP."""
     v = settings.install_value
-    endpoint, bucket = v("offsite.endpoint"), v("offsite.bucket")
-    if v("offsite.kind") != "s3" or not endpoint or not offsite_s3.bucket_name_ok(bucket):
+    kind, endpoint = v("offsite.kind"), v("offsite.endpoint")
+    if kind == "webdav":
+        if not endpoint:
+            return None
+        scheme = endpoint.split("://", 1)[0].lower()
+        return f"{scheme}://{net.host_of(endpoint)}/"
+    bucket = v("offsite.bucket")
+    if kind != "s3" or not endpoint or not offsite_s3.bucket_name_ok(bucket):
         return None
     scheme = endpoint.split("://", 1)[0].lower()
     host = net.host_of(endpoint)
@@ -200,7 +211,14 @@ def target(db, cfg, p, stop=None):
     """The storage as cfg sets it up, signed in with the sign-in kept sealed (offsite.storage_secret)."""
     sign_in = offsite.storage_secret(db)
     if sign_in is None:
-        raise Refused(Refused.NO_SIGN_IN)
+        raise Refused(offsite_webdav.WebDAVError.NO_SIGN_IN if cfg.kind == "webdav" else Refused.NO_SIGN_IN)
+    if cfg.kind == "webdav":
+        if "password" not in sign_in:
+            raise Refused(Refused.NEW_SECRET)
+        user = settings.install_values(db, "offsite.")["offsite.user"]
+        return offsite_webdav.Target(p, cfg.endpoint, cfg.prefix, user, sign_in["password"], cfg.limit_kbps, stop=stop)
+    if "access_key_id" not in sign_in:
+        raise Refused(Refused.NEW_SECRET)
     return offsite_s3.Target(p, cfg.endpoint, cfg.bucket, cfg.prefix, cfg.region, cfg.addressing,
                              sign_in["access_key_id"], sign_in["secret"], cfg.limit_kbps, stop=stop)
 
@@ -209,7 +227,7 @@ def target(db, cfg, p, stop=None):
 
 TESTED_FOR = 600   # seconds a passing test of a new place counts for saving it (routes_offsite's PUT)
 _TESTED = {}       # the tested key (_tested_key) -> (when its test passed, its deletes); in memory: a restart only means testing again
-_PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing")   # what a test is of, and the tested key's
+_PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing", "user")   # what a test is of, and the tested key's
 _SHORT = {"lock_days": "lockDays", "keep_daily": "keepDaily", "keep_weekly": "keepWeekly", "keep_monthly": "keepMonthly",
           "limit_kbps": "limitKbps"}   # the page's names -> the settings' (slice 2 Q6)
 LOCK_SAID = "Object lock is on for this bucket, so copies can be locked."   # offsite_s3.Target.test's lock step, when on
@@ -234,44 +252,60 @@ def _url_of(v):
     """As url(), from values: "scheme://host[:port]/", the bucket's own name first with virtual-host addressing."""
     scheme = v["endpoint"].split("://", 1)[0].lower()
     host = net.host_of(v["endpoint"])
+    if v["kind"] == "webdav":
+        return f"{scheme}://{host}/"
     return f"{scheme}://{v['bucket']}.{host}/" if v["addressing"] == "virtual" else f"{scheme}://{host}/"
 
 
 def _tested_key(v, sign_in):
-    inner = hashlib.sha256(f"{sign_in['access_key_id']}\0{sign_in['secret']}".encode("utf-8")).hexdigest()
+    if "password" in sign_in:
+        inner = hashlib.sha256(f"pw\0{sign_in['password']}".encode("utf-8")).hexdigest()
+    else:
+        inner = hashlib.sha256(f"{sign_in['access_key_id']}\0{sign_in['secret']}".encode("utf-8")).hexdigest()
     place = json.dumps({k: v[k] for k in _PLACE}, sort_keys=True)
     return hashlib.sha256(f"{place}\0{inner}".encode("utf-8")).hexdigest()
 
 
 def sign_in_for(db, values, secret):
-    """The sign-in a test or a save of values uses: secret ({"access_key_id", "secret"}) when given, checked
-    (ValueError BAD_SIGN_IN, never the value); else the one kept, only while the address, bucket, addressing and
-    region are as saved (R5: a kept secret never goes to another place): Refused NEW_SECRET otherwise, NO_SIGN_IN when
-    none is kept, offsite.Refused SECRET_UNREADABLE when it can't be read."""
+    """The sign-in a test or a save of values uses: secret ({"access_key_id", "secret"} for S3, {"password"} for
+    WebDAV) when given, checked; else the one kept, only while the place is as saved (R5: a kept secret never goes
+    to another place): Refused NEW_SECRET otherwise, NO_SIGN_IN when none is kept, SECRET_UNREADABLE when unreadable."""
+    kind = values.get("kind", "s3")
     if secret is not None:
+        if kind == "webdav":
+            if not (isinstance(secret, dict) and set(secret) == {"password"} and offsite._password_ok(secret["password"])):
+                raise ValueError(offsite.BAD_PASSWORD)
+            return dict(secret)
         if not (isinstance(secret, dict) and set(secret) == {"access_key_id", "secret"}
                 and all(isinstance(x, str) and offsite.SIGN_IN.fullmatch(x) for x in secret.values())):
             raise ValueError(offsite.BAD_SIGN_IN)
         return dict(secret)
     saved = settings.install_values(db, "offsite.")
+    if kind == "webdav":
+        if any(values[k] != saved["offsite." + k] for k in ("kind", "endpoint", "user")):
+            raise Refused(Refused.NEW_SECRET)
+        kept = offsite.storage_secret(db)
+        if kept is None:
+            raise Refused(offsite_webdav.WebDAVError.NO_SIGN_IN)
+        if "password" not in kept:
+            raise Refused(Refused.NEW_SECRET)
+        return kept
     if any(values[k] != saved["offsite." + k] for k in ("endpoint", "bucket", "addressing", "region")):
         raise Refused(Refused.NEW_SECRET)
     kept = offsite.storage_secret(db)
     if kept is None:
         raise Refused(Refused.NO_SIGN_IN)
+    if "access_key_id" not in kept:
+        raise Refused(Refused.NEW_SECRET)
     return kept
 
 
 def test_values(db, values, secret, who=None, ip=None, now=None):
-    """Test connection (offsite_s3.Target.test) of values not yet saved: {"kind", "endpoint", "region", "bucket",
-    "prefix", "addressing", "deletes", "lock_days"}, the page's names, cleaned first (settings.SettingError before any
-    request). secret: the sign-in typed, or None for the one kept (sign_in_for). The permit allows the typed place's
-    host alone, under Outside connections' switches as any off-site request (net.policy), each contact recorded. Notes
-    offsite.test {"host" (the address's, never the bucket), "ok"}; a test that passed every step, lock included, is
-    remembered for TESTED_FOR (tested). Nothing is saved. Returns {"steps", "ok", "lock_on"}; the lock step carries
-    "lock" (whether the bucket has object lock on)."""
+    """Test connection of values not yet saved (S3 or WebDAV): cleaned first (settings.SettingError before any request).
+    secret: the sign-in typed, or None for the one kept (sign_in_for). Notes offsite.test {"host", "ok"}; a passing
+    test is remembered for TESTED_FOR."""
     v = _target_values(values)
-    if v["kind"] != "s3":
+    if v["kind"] not in ("s3", "webdav"):
         raise Refused(Refused.OFF if v["kind"] == "off" else Refused.NOT_YET)
     sign_in = sign_in_for(db, v, secret)
     host = net.host_of(v["endpoint"]) if v["endpoint"] else ""
@@ -279,9 +313,12 @@ def test_values(db, values, secret, who=None, ip=None, now=None):
     try:
         p = net.Permit(PURPOSE, {net.host_of(_url_of(v))},
                        lambda h, purpose: outside.record(db, None, h, purpose, who, ip))
-        t = offsite_s3.Target(p, v["endpoint"], v["bucket"], v["prefix"], v["region"], v["addressing"],
-                              sign_in["access_key_id"], sign_in["secret"])
-    except offsite_s3.S3Error as e:   # (the address, the bucket's name: said before any request)
+        if v["kind"] == "webdav":
+            t = offsite_webdav.Target(p, v["endpoint"], v["prefix"], v["user"], sign_in["password"])
+        else:
+            t = offsite_s3.Target(p, v["endpoint"], v["bucket"], v["prefix"], v["region"], v["addressing"],
+                                  sign_in["access_key_id"], sign_in["secret"])
+    except TARGET_ERRORS as e:
         steps = [{"step": "write", "ok": False, "said": str(e)}]
     if steps is None:
         steps = t.test(v["deletes"], v["lock_days"])
@@ -540,12 +577,12 @@ def run(rid, now=None):
         try:
             ctx = _Run(db, r, now, who, ip, actor)
             globals()["_" + r["kind"]](db, r, ctx)
-        except (Refused, offsite.Refused, offsite_s3.S3Error, net.Refused) as e:   # each message a fixed sentence
+        except (Refused, offsite.Refused, *TARGET_ERRORS, net.Refused) as e:   # each message a fixed sentence
             said = str(e)
         except Exception:   # weakened: logged where, never what; the run says WENT_WRONG
             log.exception("off-site run %s", rid)
             said = Refused.WENT_WRONG
-        if said == offsite_s3.S3Error.STOPPED and updater.frozen() is not None and not _stop.is_set():
+        if said in _STOPPED_SAID and updater.frozen() is not None and not _stop.is_set():
             # (Q5 a) stopped by an update's freeze: back in the queue, as asked, for the first look after it
             db.execute("""UPDATE offsite_runs SET state='queued', stage=NULL, done=NULL, total=NULL, started=NULL
                           WHERE id=? AND state='running'""", (rid,))
@@ -637,7 +674,7 @@ def _upload(db, r, ctx):
         sealed_path = os.path.join(work, obj)
         sealed = offsite.seal_file(held, sealed_path)
         ctx.stage("sending")
-        with contextlib.suppress(offsite_s3.S3Error, net.Refused):   # (uploads a stop left: tidied when it can be)
+        with contextlib.suppress(*TARGET_ERRORS, net.Refused):   # (uploads a stop left: tidied when it can be)
             ctx.target.abort_stale()
         now = ctx.now()
         if cfg.lock_days:   # (noted before it's sent: a copy the storage locked is never taken as unlocked)
@@ -662,7 +699,7 @@ def _after_send(db, ctx):
     listing = None
     try:
         listing = _listing(ctx)
-    except (offsite_s3.S3Error, net.Refused):
+    except (*TARGET_ERRORS, net.Refused):
         listing = None
     if listing is None:
         return {**_NO_ENVELOPE, "listed": False}, Refused.LISTED_NOT
@@ -869,7 +906,7 @@ def _tidy(db, ctx, listing, at, names, now):
             continue
         try:
             ctx.target.delete(name)
-        except (offsite_s3.S3Error, net.Refused):   # (left for the next write)
+        except (*TARGET_ERRORS, net.Refused):   # (left for the next write)
             left.append(name)
             continue
         at.pop(name, None)
@@ -884,10 +921,10 @@ def _read_envelope(ctx, name, entropy, written=None):
     blob = None
     try:
         blob = ctx.target.read(name)
-    except offsite_s3.S3Error as e:
-        if e.said == offsite_s3.S3Error.WRONG_SIZE:
+    except TARGET_ERRORS as e:
+        if e.said in _WRONG_SIZE_SAID:
             return None if written is None else False   # too large to be an envelope: one that doesn't open
-        if e.said != offsite_s3.S3Error.GONE:
+        if e.said not in _GONE_SAID:
             raise
     if written is not None and blob != written:
         return False
@@ -968,7 +1005,7 @@ def _prune(db, r, ctx):
             break
         try:
             ctx.target.delete(offsite.object_name(name))
-        except (offsite_s3.S3Error, net.Refused) as e:
+        except (*TARGET_ERRORS, net.Refused) as e:
             failed = e
             break
         db.execute("UPDATE offsite_copies SET state='deleted', gone=? WHERE target=? AND name=?", (now, ctx.tid, name))
@@ -1125,8 +1162,8 @@ def _bring(db, ctx, row, work):
     bad = None
     try:
         ctx.target.get(obj, got, lambda d, t: ctx.say("downloading", d, t), most=row["size"])
-    except offsite_s3.S3Error as e:
-        if e.said != offsite_s3.S3Error.WRONG_SIZE:
+    except TARGET_ERRORS as e:
+        if e.said not in _WRONG_SIZE_SAID:
             raise
         bad = e.said
     if bad is None and os.path.getsize(got) != row["size"]:
@@ -1316,8 +1353,13 @@ def status(db, now=None):
     present = [r for r in rows if r["state"] == "present"]
     state = "failed" if failed else "lease" if lease else "missing" if missing else "late" if late else "ok"
     newest = present[-1] if present else None
+    target_info = {"host": net.host_of(cfg.endpoint), "bucket": cfg.bucket, "prefix": cfg.prefix}
+    if cfg.kind == "webdav":
+        _, _, base_path = offsite_webdav._endpoint(cfg.endpoint)
+        segs = [s for s in base_path.split("/") if s] + [s for s in (cfg.prefix or "").strip("/").split("/") if s]
+        target_info["path"] = ("/" + "/".join(segs) + "/") if segs else "/"
     return {"kind": cfg.kind, "state": state, "warnings": failed + lease + missing + late,
-            "target": {"host": net.host_of(cfg.endpoint), "bucket": cfg.bucket, "prefix": cfg.prefix},
+            "target": target_info,
             "send": cfg.send, "check": cfg.check, "deletes": cfg.deletes, "copies": len(present),
             "newest": newest and {k: newest[k] for k in ("name", "size", "uploaded", "checked", "check_ok")},
             "next_send": _next_send(db, cfg, tid, now), "next_check": _check_at(db, cfg, tid)[1],
@@ -1350,7 +1392,7 @@ def view(db, now=None):
     with contextlib.suppress(OSError):
         size = os.path.getsize(local[-1]) if local else None
     from . import general
-    return {"settings": {n: saved[k] for n, k in zip(_VIEW, _SETTINGS)},
+    return {"settings": {**{n: saved[k] for n, k in zip(_VIEW, _SETTINGS)}, "user": saved["offsite.user"]},
             "has_secret": dbm.meta_get(db, offsite.SECRET_META) is not None,
             "has_phrase": dbm.meta_get(db, offsite.RECOVERY_META) is not None,
             "status": st, "copies": rows, "backup_size": size,

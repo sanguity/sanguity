@@ -18,10 +18,13 @@ Order:
 """
 import base64, contextlib, datetime, math, os, shutil, sqlite3, tempfile, urllib.parse
 
-from . import backup, crypto, net, offsite, offsite_s3
+from . import backup, crypto, net, offsite, offsite_s3, offsite_webdav
 
 PURPOSE = "Off-site backups"   # matches outside.OFFSITE (pinned in tests/test_offsite_recover.py)
-KINDS = ("s3",)                # slices 6 and 7 add theirs
+KINDS = ("s3", "webdav")       # slice 6 adds sftp
+TARGET_ERRORS = (offsite_s3.S3Error, offsite_webdav.WebDAVError)
+_WRONG_SIZE_SAID = {offsite_s3.S3Error.WRONG_SIZE, offsite_webdav.WebDAVError.WRONG_SIZE}
+_GONE_SAID = {offsite_s3.S3Error.GONE, offsite_webdav.WebDAVError.GONE}
 ENVELOPES_TRIED = 256          # at most this many key envelopes read when looking for one the phrase opens
 ROOM = 2.2                     # free space needed, as a share of the copy's size (matches offsite_jobs.ROOM_GET)
 KEY_HEADER = ("# Sanguity's encryption key. Back this file up somewhere other than the data: without it, the\n"
@@ -90,12 +93,16 @@ def proxy_from_env(proxy_arg=None):
     return proxy_from(url, no_proxy)
 
 
-def target(values, access_key_id, secret):
-    """An offsite_s3.Target for values ({endpoint, region, bucket, prefix, addressing}) under a permit for the typed
-    host alone (virtual-host addressing puts the bucket before the endpoint host, as offsite_jobs.url does)."""
+def target(values, access_key_id="", secret="", user=None):
+    """An offsite_s3.Target or offsite_webdav.Target for values under a permit for the typed host alone."""
+    kind = values.get("kind") or "s3"
     endpoint = values.get("endpoint") or ""
-    bucket = values.get("bucket") or ""
     prefix = values.get("prefix") or ""
+    if kind == "webdav":
+        _, host, _ = offsite_webdav._endpoint(endpoint)
+        permit = net.Permit(PURPOSE, {host})
+        return offsite_webdav.Target(permit, endpoint, prefix, user if user is not None else (values.get("user") or ""), secret)
+    bucket = values.get("bucket") or ""
     region = values.get("region") or ""
     addressing = values.get("addressing") or "path"
     _, endpoint_host = offsite_s3._endpoint(endpoint)
@@ -114,8 +121,8 @@ def keys_from(tgt, listing, entropy):
         blob = None
         try:
             blob = tgt.read(name, most=offsite._ENVELOPE_MOST)
-        except offsite_s3.S3Error as e:
-            if e.said in (offsite_s3.S3Error.WRONG_SIZE, offsite_s3.S3Error.GONE):
+        except TARGET_ERRORS as e:
+            if e.said in _WRONG_SIZE_SAID or e.said in _GONE_SAID:
                 continue
             raise
         env = None
@@ -266,7 +273,8 @@ def bring(tgt, copy, folder, keys, progress=None, on_open=None):
         got = os.path.join(work, obj)
         tgt.get(obj, got, progress, most=size)
         if os.path.getsize(got) != size:
-            raise offsite_s3.S3Error(offsite_s3.S3Error.WRONG_SIZE)
+            err_cls = offsite_webdav.WebDAVError if isinstance(tgt, offsite_webdav.Target) else offsite_s3.S3Error
+            raise err_cls(err_cls.WRONG_SIZE)
         if on_open is not None:
             on_open()
         local = os.path.join(work, name)

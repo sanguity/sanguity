@@ -235,13 +235,18 @@ def _ask(prompt, secret=False):
     return line.rstrip("\r\n")
 
 
-def _ask_place():
+def _ask_place(kind="s3"):
+    if kind == "webdav":
+        endpoint = _ask("Folder URL (like https://cloud.example.com/remote.php/dav/files/alice): ").strip()
+        prefix = _ask("Folder within it (Enter for sanguity): ").strip() or "sanguity"
+        user = _ask("User name: ").strip()
+        return {"kind": "webdav", "endpoint": endpoint, "prefix": prefix, "user": user}
     endpoint = _ask("Address (like https://s3.us-west-004.backblazeb2.com): ").strip()
     region = _ask("Region (Enter for us-east-1; auto for Cloudflare R2): ").strip()
     bucket = _ask("Bucket: ").strip()
     prefix = _ask("Folder within it (Enter for sanguity): ").strip() or "sanguity"
     addressing = (_ask("Addressing, path or virtual (Enter for path): ").strip().lower() or "path")
-    return {"endpoint": endpoint, "region": region, "bucket": bucket, "prefix": prefix, "addressing": addressing}
+    return {"kind": "s3", "endpoint": endpoint, "region": region, "bucket": bucket, "prefix": prefix, "addressing": addressing}
 
 
 def recover_offsite(argv):
@@ -252,7 +257,7 @@ def recover_offsite(argv):
     args = ap.parse_args(argv)
     # Test hook (read only when set): writes sorted(sys.modules) at exit so tests verify no DB/outside imports (R2).
     report_path = os.environ.get("SANGUITY_TEST_REPORT")
-    from server import backup, config as appconfig, net, offsite, offsite_recover, offsite_s3
+    from server import backup, config as appconfig, net, offsite, offsite_recover, offsite_s3, offsite_webdav
     appconfig.DATA_DIR = DATA
     exit_code = 1
     try:
@@ -271,17 +276,29 @@ def recover_offsite(argv):
             print("Recovering Sanguity from off-site copies. You need the storage's sign-in, and the recovery phrase "
                   "or the key file. The recovery sheet says where the copies are. Nothing is changed until the key is "
                   "found; Ctrl-C stops at any question.")
-            print("The copies are on S3-compatible storage.")
+            kind = None
+            for attempt in range(3):
+                ans = _ask("Storage kind, s3 or webdav (Enter for s3): ").strip().lower() or "s3"
+                if ans in offsite_recover.KINDS:
+                    kind = ans
+                    break
+                print("Type s3 or webdav.")
+            if kind is None:
+                return 1
             tgt = None
             values = None
             for attempt in range(3):
-                values = _ask_place()
-                key_id = _ask("Access key ID: ").strip()
-                secret = _ask("Secret key (not shown as you type): ", secret=True)
+                values = _ask_place(kind)
+                if kind == "webdav":
+                    secret = _ask("Password or app password (not shown as you type): ", secret=True)
+                    key_id = ""
+                else:
+                    key_id = _ask("Access key ID: ").strip()
+                    secret = _ask("Secret key (not shown as you type): ", secret=True)
                 try:
                     tgt = offsite_recover.target(values, key_id, secret)
                     break
-                except (offsite_s3.S3Error, ValueError) as e:
+                except (*offsite_recover.TARGET_ERRORS, ValueError) as e:
                     print(str(e))
                     if attempt == 2:
                         return 1
@@ -404,7 +421,7 @@ def recover_offsite(argv):
             print("\n" + offsite_recover.Refused.STOPPED)
             exit_code = 130
             return 130
-        except (offsite_recover.Refused, offsite_s3.S3Error, offsite.Refused, net.Refused, backup.BackupError) as e:
+        except (offsite_recover.Refused, *offsite_recover.TARGET_ERRORS, offsite.Refused, net.Refused, backup.BackupError) as e:
             print(str(e))
             return 1
         except Exception:   # weakened: never a traceback or its words on the operator's screen

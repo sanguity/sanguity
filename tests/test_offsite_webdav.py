@@ -104,7 +104,7 @@ class AddressAndSecurity(unittest.TestCase):
     def test_bad_addresses_refused_before_request(self):
         for bad in (
             "ftp://cloud.example.test/dav",
-            "https://user:pass@cloud.example.test/dav",
+            "https://user:zq7-secret-pw@cloud.example.test/dav",
             "https://cloud.example.test/dav?x=1",
             "https://cloud.example.test/dav#frag",
             "cloud.example.test/dav",
@@ -113,7 +113,7 @@ class AddressAndSecurity(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(E) as cm:
                 make(endpoint=bad)
             self.assertEqual(cm.exception.said, E.BAD_ADDRESS)
-            self.assertNotIn("pass", str(cm.exception))
+            self.assertNotIn("zq7-secret-pw", str(cm.exception))
 
     def test_missing_credentials_refused(self):
         for kw in ({"user": ""}, {"password": ""}, {"user": "a:b"}, {"password": "bad\nline"}):
@@ -390,7 +390,7 @@ class Integration(unittest.TestCase):
         with TestClient(main.app, base_url="http://testserver") as c:
             offsite_jobs.stop()
             offsite_jobs._stop.clear()
-            uid = accounts.create(self.db, "wdadmin", ADMIN_PW, role="admin")
+            uid = accounts.create(self.db, "wdadmin", password=ADMIN_PW, is_admin=True)[0]
             self.addCleanup(lambda: self.db.execute("DELETE FROM users WHERE id=?", (uid,)))
             self.addCleanup(lambda: self.db.execute("DELETE FROM sessions WHERE user_id=?", (uid,)))
             r = c.post("/api/login", json={"username": "wdadmin", "password": ADMIN_PW}, headers=H)

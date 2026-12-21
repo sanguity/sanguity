@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import activity, backup, db as dbm, net, offsite, offsite_jobs as jobs, offsite_s3, settings
+from . import activity, backup, db as dbm, net, offsite, offsite_jobs as jobs, offsite_s3, offsite_webdav, settings
 from .main import _client_ip, admin, fresh, get_db
 
 router = APIRouter()
@@ -51,7 +51,7 @@ STORAGE_DELETES = jobs.Refused.STORAGE_DELETES
 WORD_MOST = 32   # characters of a typed word looked at; longer is a wrong word
 PENDING_FOR = 900   # seconds a phrase made waits to be confirmed
 _PENDING, _lock = {}, threading.Lock()   # session id -> {"entropy", "positions", "at", "uid"}: in memory alone
-_PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing")
+_PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing", "user")
 _POLICY = ("send", "keep_daily", "keep_weekly", "keep_monthly", "deletes", "lock_days", "check", "limit_kbps")
 
 
@@ -99,6 +99,15 @@ def _sign_in(access_key_id, secret):
     return {"access_key_id": access_key_id, "secret": secret}
 
 
+def _sign_in_webdav(password):
+    """The WebDAV password typed, or None when empty (kept one where allowed)."""
+    if password is None or (isinstance(password, str) and password == ""):
+        return None
+    if not offsite._password_ok(password):
+        _no(400, offsite.BAD_PASSWORD)
+    return {"password": password}
+
+
 def _resolved(db, values, typed):
     """The sign-in to use for values (offsite_jobs.sign_in_for), or the refusal as an HTTP answer."""
     said, status = None, 400
@@ -108,8 +117,8 @@ def _resolved(db, values, typed):
         said = str(e)
     except offsite.Refused as e:   # (the kept one can't be read)
         said, status = str(e), 409
-    except ValueError:
-        said = offsite.BAD_SIGN_IN
+    except ValueError as e:
+        said = offsite.BAD_PASSWORD if str(e) == offsite.BAD_PASSWORD else offsite.BAD_SIGN_IN
     _no(status, said)
 
 
@@ -169,8 +178,10 @@ class PlaceIn(BaseModel):
     bucket: str = Field("", max_length=255)
     prefix: str = Field("sanguity", max_length=200)
     addressing: Literal["path", "virtual"] = "path"
+    user: str = Field("", max_length=200)
     access_key_id: Any = None   # (typed loosely: a refusal never echoes it)
     secret: Any = None
+    password: Any = None
 
 
 class TestIn(PlaceIn):
@@ -179,10 +190,12 @@ class TestIn(PlaceIn):
 
 
 def _place(body):
-    """The place's values cleaned (400 for one refused), and the sign-in typed; NOT_YET (400) for SFTP and WebDAV."""
-    if body.kind != "s3":
+    """The place's values cleaned (400 for one refused), and the sign-in typed; NOT_YET (400) for SFTP."""
+    if body.kind not in ("s3", "webdav"):
         _no(400, jobs.Refused.NOT_YET)
     values = {n: _clean(n, getattr(body, n)) for n in _PLACE}
+    if body.kind == "webdav":
+        return values, _sign_in_webdav(body.password)
     return values, _sign_in(body.access_key_id, body.secret)
 
 

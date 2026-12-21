@@ -35,7 +35,7 @@ PW = {"ada": "granite willow ember compass", "robin": "harbour lantern pebble cr
 UID, C = {}, {}
 SIGN_IN = {"access_key_id": fakes3.ACCESS_KEY_ID, "secret": fakes3.SECRET}
 OFFSITE_KEYS = [k for k in settings.SETTINGS if k.startswith("offsite.")]
-DEFAULTS = {"kind": "off", "endpoint": "", "region": "", "bucket": "", "prefix": "sanguity", "addressing": "path",
+DEFAULTS = {"kind": "off", "endpoint": "", "region": "", "bucket": "", "prefix": "sanguity", "addressing": "path", "user": "",
             "send": "every", "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 12, "deletes": "sanguity", "lock_days": 0,
             "check": "monthly", "limit_kbps": 0, "escrow": True}
 

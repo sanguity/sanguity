@@ -448,7 +448,10 @@ def _offsite_status(st):
         return
     if "target" in st:
         t = st["target"]
-        print(f"Off-site copies: S3-compatible storage at {t['host']}, bucket {t['bucket']}, folder {t['prefix'] or '/'}.")
+        if st.get("kind") == "webdav":
+            print(f"Off-site copies: WebDAV at {t['host']}, folder {t.get('path') or t['prefix'] or '/'}.")
+        else:
+            print(f"Off-site copies: S3-compatible storage at {t['host']}, bucket {t['bucket']}, folder {t['prefix'] or '/'}.")
         print(f"Sending: {settings.OFFSITE_SEND[st['send']]}; checks: {settings.OFFSITE_CHECKS[st['check']]}; old copies "
               f"deleted by: {settings.OFFSITE_DELETES[st['deletes']]}.")
         n = st["newest"]
