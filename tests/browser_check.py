@@ -14754,13 +14754,30 @@ def explain_check(check, browser, base, cookies):
         page.click(sel_ll)
         page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
         pop_ll = js(TPOP)
+        exp_ll = js(f"document.querySelector({json.dumps(sel_ll)}).getAttribute('aria-expanded')")
         page.keyboard.press("Escape")
         page.wait_for_timeout(100)
         res_ok["labs-legend"] = (meta_ll == ["About these results", "About these results", "explainPop", "false", True]
-                                 and pop_ll["open"] and pop_ll["role"] == "group" and pop_ll["label"] == "About these results"
+                                 and exp_ll == "true" and pop_ll["open"] and pop_ll["role"] == "group" and pop_ll["label"] == "About these results"
                                  and pop_ll["title"] == "About these results" and pop_ll["terms"] == want_terms["labs-legend"]
                                  and all(pop_ll["dds"]) and pop_ll["foot"] == want_foot)
         res_esc["labs-legend"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_ll)}), document.querySelector({json.dumps(sel_ll)}).getAttribute('aria-expanded')]") == [False, True, "false"]
+
+        # labs-legend (Heatmap legend)
+        page.click("#labsView button[data-view=heatmap]")
+        page.wait_for_function("!!document.querySelector('#hmLegend button.ex-info[data-place=\"labs-legend\"]')", timeout=10000)
+        sel_hm = '#hmLegend button.ex-info[data-place="labs-legend"]'
+        meta_hm = js(NEST_CHECK, sel_hm)
+        page.click(sel_hm)
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        pop_hm = js(TPOP)
+        exp_hm = js(f"document.querySelector({json.dumps(sel_hm)}).getAttribute('aria-expanded')")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        res_ok["hm-legend"] = (meta_hm == ["About these results", "About these results", "explainPop", "false", True]
+                               and exp_hm == "true" and pop_hm["open"] and pop_hm["terms"] == want_terms["labs-legend"]
+                               and all(pop_hm["dds"]) and pop_hm["foot"] == want_foot)
+        res_esc["hm-legend"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_hm)}), document.querySelector({json.dumps(sel_hm)}).getAttribute('aria-expanded')]") == [False, True, "false"]
 
         # latest
         page.click("#labsView button[data-view=latest]")
@@ -14770,6 +14787,7 @@ def explain_check(check, browser, base, cookies):
         page.click(sel_lt)
         page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
         pop_lt = js(TPOP)
+        exp_lt = js(f"document.querySelector({json.dumps(sel_lt)}).getAttribute('aria-expanded')")
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)
             axe_res += axe_check(page, f"About these results popover, 1400 px, {scheme}")[0]
@@ -14777,7 +14795,7 @@ def explain_check(check, browser, base, cookies):
         page.keyboard.press("Escape")
         page.wait_for_timeout(100)
         res_ok["latest"] = (meta_lt == ["About these results", "About these results", "explainPop", "false", True]
-                            and pop_lt["open"] and pop_lt["terms"] == want_terms["latest"]
+                            and exp_lt == "true" and pop_lt["open"] and pop_lt["terms"] == want_terms["latest"]
                             and all(pop_lt["dds"]) and pop_lt["foot"] == want_foot)
         res_esc["latest"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_lt)}), document.querySelector({json.dumps(sel_lt)}).getAttribute('aria-expanded')]") == [False, True, "false"]
 
@@ -14789,10 +14807,11 @@ def explain_check(check, browser, base, cookies):
         page.click(sel_ov)
         page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
         pop_ov = js(TPOP)
+        exp_ov = js(f"document.querySelector({json.dumps(sel_ov)}).getAttribute('aria-expanded')")
         page.keyboard.press("Escape")
         page.wait_for_timeout(100)
         res_ok["overview-keylabs"] = (meta_ov == ["About these results", "About these results", "explainPop", "false", True]
-                                      and pop_ov["open"] and pop_ov["terms"] == want_terms["overview-keylabs"]
+                                      and exp_ov == "true" and pop_ov["open"] and pop_ov["terms"] == want_terms["overview-keylabs"]
                                       and all(pop_ov["dds"]) and pop_ov["foot"] == want_foot)
         res_esc["overview-keylabs"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_ov)}), document.querySelector({json.dumps(sel_ov)}).getAttribute('aria-expanded')]") == [False, True, "false"]
 
@@ -14806,18 +14825,33 @@ def explain_check(check, browser, base, cookies):
             page.click(sel_dr)
             page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
             pop_dr = js(TPOP)
+            exp_dr = js(f"document.querySelector({json.dumps(sel_dr)}).getAttribute('aria-expanded')")
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                axe_res += axe_check(page, f"About these results popover in modal drawer, 1400 px, {scheme}")[0]
+            page.emulate_media(color_scheme="light")
             page.keyboard.press("Escape")
             page.wait_for_timeout(100)
             res_ok["lab-results"] = (meta_dr == ["About these results", "About these results", "explainPop", "false", True]
-                                     and pop_dr["open"] and pop_dr["parent"] == "drawer"
+                                     and exp_dr == "true" and pop_dr["open"] and pop_dr["parent"] == "drawer"
                                      and pop_dr["terms"] == want_terms["lab-results"]
                                      and all(pop_dr["dds"]) and pop_dr["foot"] == want_foot)
             res_esc["lab-results"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.getElementById('drawer').open, document.activeElement === document.querySelector({json.dumps(sel_dr)}), document.querySelector({json.dumps(sel_dr)}).getAttribute('aria-expanded')]") == [False, True, True, "false"]
         finally:
             js("setWide(false); closeDrawer()")
 
-        check("…“About these results” ⓘ sits outside headings/controls in all four places, lists each place's terms with the fixed foot line, and Escape returns focus (modal drawer stays open)",
-              all(res_ok.values()) and all(res_esc.values()), [res_ok, res_esc, want_terms])
+        # labday drawer also exposes lab-results ⓘ
+        labday_ok = js("""async () => {
+          const e = EV.find(x => x.k === 'lab' && DATA.details[x.id]?.type === 'labday');
+          if (!e) return 'no-labday';
+          await openEvent(e);
+          const b = document.querySelector('#drawer button.ex-info[data-place="lab-results"]');
+          const ok = !!b && !b.closest('h2, h3, h4, summary, label');
+          closeDrawer();
+          return ok;
+        }""")
+        check("…“About these results” ⓘ sits outside headings/controls in all four places (plus Heatmap legend and lab-day drawer), sets aria-expanded while open, lists each place's terms with the fixed foot line, and Escape returns focus (modal drawer stays open)",
+              all(res_ok.values()) and all(res_esc.values()) and labday_ok in (True, "no-labday"), [res_ok, res_esc, labday_ok, want_terms])
 
         # where check: every term listed for a place appears as words on that place (with synthetic settings/converted/other-copy/flagged/words fixtures)
         try:
@@ -14869,7 +14903,7 @@ def explain_check(check, browser, base, cookies):
                 state.tables.add('Ex9 Rep');
                 for (const n of document.querySelectorAll('#view-labs .range-note')) n.textContent = RANGE_NOTE + RANGE_NOTE_SETTINGS;
                 renderSeriesList(); renderCharts(); renderHeatmap();
-                checkPlace('labs-legend', (document.getElementById('view-labs')?.textContent || '') + ' ' + (document.getElementById('legendList')?.textContent || '') + ' ' + (document.getElementById('hmLegend')?.textContent || ''));
+                checkPlace('labs-legend', ['#legendList', '.labs-head', '#charts', '#seriesRows', '#hmLegend', '#hm'].map(s => document.querySelector(s)?.textContent || '').join(' '));
                 // 4. lab-results (drawer resultTable)
                 const ev = {id: 999991, ts: now, k: 'lab', title: 'Ex9 Draw'};
                 const d = {type: 'result', rows: [

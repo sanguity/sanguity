@@ -117,12 +117,15 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const sw = lv => el("i", {style: {background: hmFill(lv)}});
   // a result with no range to judge it by is the opaque grey (#1300), keyed where one shows, as the ◆ is
   const noRange = cellPts.some(m => [...m.values()].some(ps => ps.some(p => hmLevel(p) == null)));
+  const hmInfo = explainTermsButton("labs-legend");
+  if (hmInfo) hmInfo.dataset.place = "labs-legend";
   $("#hmLegend").replaceChildren(...present(el("span", {}, sw(0), " in range"),
     noRange ? el("span", {}, el("i", {class: "hm-none"}), " no range") : null,
     el("span", {title: "How far outside its range, as a share of the range's width"}, "a little out ", sw(1), sw(2), sw(3), sw(4), " far out"),
     el("span", {class: "hm-key", title: dia ? "◆: flagged by its report, as neither above nor below" : null}, el("b", {"aria-hidden": "true", text: "▲"}), " above, ",
       el("b", {"aria-hidden": "true", text: "▼"}), " below", dia ? [", ", el("b", {"aria-hidden": "true", text: "◆"}), " flagged"] : null,
-      thin ? " (zoom in or show the table to see them)" : null)));   // (wrapped on a phone, all of it said)
+      thin ? " (zoom in or show the table to see them)" : null),
+    hmInfo));   // (wrapped on a phone, all of it said)
   // the counts' heading, "Outside", "Outside or flagged" with a ◆ (#819), right of the names' column on the first
   // panel's line: on as many lines as its room there takes, each word whole, the rows lower to make room over it (#849:
   // at 200% text on a phone its one line widened the grid past its box, which cut the counts off)

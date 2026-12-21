@@ -561,7 +561,7 @@ function resultBody(d, eid, top) {
   if (t) {
     const resInfo = top ? explainTermsButton("lab-results") : null;
     if (resInfo) resInfo.dataset.place = "lab-results";
-    out.push(top ? (resInfo ? el("div", {class: "set-hd res-hd"}, sect("Results"), resInfo) : sect("Results")) : null, t);
+    out.push(top ? (resInfo ? el("div", {class: "set-hd sect-h"}, sect("Results"), resInfo) : sect("Results")) : null, t);
   }
   const same = sameNotes(eid, d); if (same) out.push(same);   // the same result from another source (same.js)
   for (const [k, h, isHtml] of d.report || []) out.push(sect(k === "combinedRTFNarrativeImpression" ? "Report" : capFirst(k)),   // in sentence case: a report's own "impression" too
@@ -827,7 +827,7 @@ function openEvent(e) {
     go.push(goBtn("Show this day in Labs", () => { setRange(e.ts - 45*DAY, e.ts + 45*DAY); pickTab("labs"); }));
     pdf = labDayPdf(e); go.push(pdf.button);   // a PDF of this day's results (#1258)
     const resInfo = rs.some(r => r.rows?.length) ? explainTermsButton("lab-results") : null;
-    if (resInfo) { resInfo.dataset.place = "lab-results"; main.push(el("div", {class: "set-hd res-hd"}, el("h4", {class: "sect", text: "Results"}), resInfo)); }
+    if (resInfo) { resInfo.dataset.place = "lab-results"; main.push(el("div", {class: "set-hd sect-h"}, el("h4", {class: "sect", text: "Results"}), resInfo)); }
     for (const id of d.ids) {
       const r = DATA.details[id], ev2 = byId.get(id); if (!r) continue;
       const fl = rowsFlags(r, ev2), abn = fl.length, said = flaggedWords(fl);
