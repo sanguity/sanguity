@@ -351,12 +351,13 @@ async function settingsLoad() {
       emptyCard("No health profile yet", sgMayNew(ME)   // (#1001: an admin's alone, on this server: who to ask, nothing to create)
         ? emptyState(`No health profile is shared with you yet: create one of your own, or ask a profile's owner to share theirs with ${ME.user.username}.`, {href: "guide.html?new", text: "Create a profile"})
         : emptyState(`No health profile is shared with you yet: ask a profile's owner to share theirs with ${ME.user.username}, or an admin to create one for you.`));
+      if (typeof sgEarlyEnd === "function") sgEarlyEnd();
       return;
     }
     // the top bar's picker (nav.js, #170): the profile the address names, else this browser's last, else the first
     const pid = SgNav.profiles(ME.profiles);
     PROFILE = ME.profiles.find(p => p.id === pid);
-    if (!PROFILE) return;   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
+    if (!PROFILE) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); return; }   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
@@ -375,7 +376,7 @@ async function settingsLoad() {
       data = await r.json();
     }
     await settingsLoad();
-  } catch (e) { emptyCard("Records", "Couldn't load the records: " + e.message); return; }
+  } catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard("Records", "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
   if (typeof sgEarlyEnd === "function") sgEarlyEnd();   // (#1321, cold load 3b) early.js's answers nobody took, let go

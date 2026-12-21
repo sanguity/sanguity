@@ -605,6 +605,45 @@ class Pwa(unittest.TestCase):
             self.assertIn('fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,', f.read(),
                           "early.js hands its answers to api()'s GET as it makes them: change both")
 
+    def test_early_end_clears_and_stops_prefetches(self):
+        # (#1321) sgEarlyEnd() clears unused prefetches and stops a late me answer from starting more;
+        # app.js calls it on every early exit in boot() as well as after sanguity:ready.
+        from tests.pagejs import page_js
+        pre = r"""
+var REAL_CALLS = [], RESOLVE_ME = null, window = {}, location = {search: '', hash: ''};
+var localStorage = {getItem() { return null; }};
+window.fetch = (input) => {
+  REAL_CALLS.push(input);
+  if (input === 'api/me') return new Promise(r => { RESOLVE_ME = r; });
+  return Promise.resolve({ok: true, clone() { return this; }, json: async () => ({})});
+};
+"""
+        out = page_js(r"""(async () => {
+          RESOLVE_ME({ok: true, clone() { return this; }, json: async () => ({user: {}, profiles: [{id: 1, role: 'owner'}]})});
+          for (let i = 0; i < 10; i++) await Promise.resolve();
+          const beforeEnd = REAL_CALLS.length;
+          sgEarlyEnd();
+          const left = sgEarlyEnd.left;
+          await window.fetch('api/profiles/1/watch', {cache: 'no-store', credentials: 'same-origin', headers: {}});
+          return {beforeEnd, afterEnd: REAL_CALLS.length, lastCall: REAL_CALLS.at(-1), left};
+        })()""", ["early.js"], pre)
+        self.assertIn("profiles/1/watch", out["left"])
+        self.assertEqual(out["afterEnd"], out["beforeEnd"] + 1)
+        self.assertEqual(out["lastCall"], "api/profiles/1/watch")
+
+        out_late = page_js(r"""(async () => {
+          sgEarlyEnd();
+          RESOLVE_ME({ok: true, clone() { return this; }, json: async () => ({user: {}, profiles: [{id: 1, role: 'owner'}]})});
+          for (let i = 0; i < 10; i++) await Promise.resolve();
+          return {calls: REAL_CALLS};
+        })()""", ["early.js"], pre)
+        self.assertEqual(out_late["calls"], ["api/settings/user", "api/me"])
+
+        with open(os.path.join(WWW, "js", "app.js"), encoding="utf-8") as f:
+            app_js = f.read()
+        self.assertIn('catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard(', app_js)
+        self.assertGreaterEqual(app_js.count("sgEarlyEnd()"), 4)
+
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
             sw = f.read()
