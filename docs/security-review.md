@@ -110,7 +110,7 @@ check changes without updating the list, and it exercises this table against a l
 | Accounts, require two-factor, sign-in notices, account activity | No | No | No | Yes (with their own second factor) | No | No |
 | Connected-source apps (vendor setup), lab-name matches, install settings, backups | No | No | No | Yes (with their own second factor; the most powerful changes, and every change to an install setting (#1006), also need a fresh check) | No | No |
 | Off-site copies (#156): `/api/offsite…` | No | No | No | Set up, change, test, send, check, bring back, delete, turn off (with their own second factor; setting up or changing where copies go, a recovery phrase, keeping fewer, bringing a copy back, deleting copies and turning off also need a fresh check); never on the sharing port, hidden in the demo | No | No |
-| The update notice (#1597): a newer release's upgrade notes (GitHub's text, shown as text only, never markup or links), Back up now, how to update; "Updated to" once after an update, and dismissing it (`POST /api/settings/install/updates/seen`) | No | No | No | Yes (with their own second factor) | No | No |
+| The update notice (#1597): a newer release's upgrade notes (GitHub's text, shown as text only, never markup or links), Back up now, how to update; "Updated to" once after an update, and dismissing it (`POST /api/settings/install/updates/seen`); `/api/me` says to every account that an update holds changes (`updating`, its version), and to admins how the last one ended (`update_ended`) until dismissed through `…/updates/seen` | No | No | No | Yes (with their own second factor) | No | No |
 | One-click update (#1598): what it can do now, Update now, Cancel and the run's progress (`/api/settings/install/updates/oneclick`, `apply`, `cancel`, `run`); never on the sharing port, hidden in the demo (`tests/test_updater.py` `Routes`) | No | No | No | Yes (with their own second factor; Update now and Cancel also need a fresh check) | No | No |
 | The provider directory: search it | Yes | Yes | Yes | Yes | No | No |
 | The provider directory: add or update Epic's and Oracle Health's lists, the weekly update (#992, `/api/provider-directory`) | No | No | No | Yes (with their own second factor; turning the weekly update on or off also needs a fresh check) | No | No |
@@ -1797,6 +1797,7 @@ plain on purpose (`AtRest`).
   `Finish.test_status_for_another_run_is_ignored`, `Finish.test_done_on_the_wrong_version_fails`,
   `Finish.test_messages_are_cleaned`, `Cancel.test_too_late_once_taken`, `Timeouts.test_taken_is_not_a_timeout`,
   `Apply.test_refusals_write_no_request`, `Routes.*`.
+- The page: what the updater says (`why_not`, `stage`, `message`) reaches it only cleaned (`clean`) and as text; `updating` tells any account only what a 503 already tells it; `update_ended` and its dismissal are admins' (the dismissal names the server's latest ended run, never one from the request). Tests: `Page.*`, `oneclick_notice_check`, `oneclick_run_check`.
 - The freeze: from the backup before updating until the run ends, every write to the API on the app's own port waits
   (503 with Retry-After and code `updating`, route_policy's mode "updating"), but signing out and proving it's you (and
   Cancel) go on, and reads go on; share links on the sharing port go on too (its listener's mark wins, R3), what they

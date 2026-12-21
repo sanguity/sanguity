@@ -438,6 +438,8 @@ docker compose pull && docker compose up -d
 Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
 the Python and Alpine images of its day, so upgrading also brings their security patches.
 
+**One-click, a release install with the optional updater:** an admin presses **Update now** in the app instead; see [One-click updates](#one-click-updates-optional).
+
 **A checkout install:** back up, then run the update command in the checkout's folder:
 
 ```sh
@@ -471,7 +473,53 @@ check (shown as plain text; the notes of any release between yours and it are on
 (the same backup as Settings → Install → Backups) with when the last one was taken, and the steps above for the way
 this server runs, or all of them where it can't tell. After an update, an admin's next page says **Updated to**
 the new version once, with a link to its notes, until an admin dismisses it; this asks nobody, so it's there with
-the check off too. A fresh install says nothing.
+the check off too. A fresh install says nothing. With the optional updater, a release install also offers **Update now** there (#1598).
+
+### One-click updates (optional)
+
+On a release install, an admin can update Sanguity from the app, with no shell: **Update now** on the update
+notice (Settings → Install → General → This server) downloads the new release, makes a backup and checks it,
+restarts on the new version and checks that it started. If it doesn't start properly, Sanguity goes back to the
+version before, with the data as it was just before the update. A person always presses the button: nothing
+updates on its own. **Check for new versions** must be on.
+
+It needs the optional **updater**, a small second container (`ghcr.io/sanguity/sanguity-updater`, built with each
+release). It's the only container given the Docker socket, which is root on this machine, so it's off unless you
+add it. It has no network and no ports, reads and writes only `DATA_DIR/updater`, and only ever updates this install
+to a newer release whose image digests that release's notes list. The app never gets the socket. To add it, put
+this line in `.env`, then run `docker compose up -d`:
+
+```sh
+COMPOSE_PROFILES=updater
+```
+
+If the Docker socket isn't at `/var/run/docker.sock` (rootless Docker, say), set `DOCKER_SOCKET` in `.env` to its
+path. Settings → Install → General → This server then says the updater is answering.
+
+When an admin presses **Update now** (and confirms it's them):
+
+1. The updater downloads the new release's two images and checks their digests and versions. Sanguity works as
+   usual meanwhile.
+2. Sanguity holds every change (each page says so, and saving waits), makes a backup and checks it.
+3. The updater stops Sanguity, keeps copies of `.env` and `compose.yaml` (ending `.before-update-` and the
+   version), sets `SANGUITY_VERSION` in `.env` to the new version, replaces `compose.yaml` with the new release's
+   when that changed and yours wasn't edited by hand, and starts it. The database is upgraded as at any start.
+4. It checks the new version is healthy and runs, then updates itself, last.
+
+Sanguity is unavailable for a few minutes; the page comes back by itself. Install activity lists each update and
+its backup.
+
+If the new version doesn't start properly, the updater puts back `.env` and `compose.yaml`, restores the backup
+made just before (when the new version had started: everyone is then signed out), starts the version before and
+checks it; an admin's next page says why. An update interrupted by a restart of the machine or of Docker is
+finished, or gone back from, when the updater starts again. If going back fails too, Sanguity is stopped where it
+can be, and the page and `DATA_DIR/updater/WHAT-HAPPENED.txt` give the commands to finish by hand.
+`docker compose logs updater` shows where an update is, and the new version's last lines when it went back.
+
+**Update now** isn't offered when your `compose.yaml` was edited by hand and the new release changes it, when the
+release's upgrade notes ask for something by hand, on an install built from a checkout, or while a backup, a check
+or an import runs: the page says why, and the steps by hand above still work. To take the updater out, remove the
+line from `.env`, then run `docker compose rm -sf updater`.
 
 ### Upgrading to a release
 
@@ -809,7 +857,7 @@ too. With none set, every name works, as before.
   for the notifications people turn on; and, once an admin turns on downloading text recognition languages,
   raw.githubusercontent.com for a language file an admin asks for there (#1129); and, once an admin turns on **Check
   for new versions** (Settings → Install → General → This server; off by default), api.github.com once a day for
-  Sanguity's latest release, with nothing about the server or anyone on it sent; and, once an admin sets up off-site
+  Sanguity's latest release, with nothing about the server or anyone on it sent; and, when an admin presses **Update now** with the optional updater ([One-click updates](#one-click-updates-optional)), the Docker daemon pulls that release's two images from ghcr.io (listed as One-click update); and, once an admin sets up off-site
   copies (Settings → Install → Backups → Off-site copies), that storage's address. **Settings → Install →
   [Outside connections](www/settings.html)** (`settings.html#outside` on your install, for admins) lists every host the install
   may contact, grouped by purpose, with the scopes asked for and granted and when each was last contacted, for
