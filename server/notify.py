@@ -40,7 +40,9 @@ Each notification is made once per person, a row of notify_sent keyed by what it
 ("results:<import id>:<user>", "doses:<profile id>:<the dose's moment, Unix seconds>:<user>": #1572, two lines at
 08:00 in two time zones are two doses; on the day the clocks go forward, a 02:30 that doesn't exist is the moment of
 03:30, so lines at 02:30 and 03:30 then share one notification; "refills:<profile id>:<16 hex of a keyed hash of the
-medication's key>:<its end day>:<user>", kept REFILL_KEEP, dropped REFILL_LATE late), so a restart never makes it again; a dose whose
+medication's key>:<its end day>:<user>", kept REFILL_KEEP, dropped REFILL_LATE late, and queued again while its
+medication is still running low: one that failed on the next day, one dropped at the next look, #1667), so a restart
+never makes it again, and one that was sent never goes twice; a dose whose
 time had passed WINDOW before it was noticed (the server was stopped) isn't made at all. One thread
 ("sanguity-notify", beside backup_jobs.py's and sync.py's) looks every TICK seconds for doses due, then sends what's
 queued, each tried TRIES times in all, BACKOFF apart; one that never goes through is logged in Install activity
@@ -80,9 +82,10 @@ TOPIC_PREFIX = "sanguity-"
 NAME_MOST = 60       # characters of the profile's name in a message
 MED_MOST = 60        # characters of a medication's name in a refills_named message
 TICK = 30            # seconds between looks for doses due and notifications to send
-TRIES = 4            # sends of one notification in all
+TRIES = 4            # sends of one notification in all (a running-low one: a day, _again)
 BACKOFF = (60, 300, 1800)   # seconds after the first, second and third failure
 WINDOW = 15 * 60     # a dose whose time passed longer ago than this when first noticed isn't sent
+SENDING = 300        # seconds a notification being sent is left to the look that took it (longer than a send takes), then due again
 DOSE_LATE = 3600     # a dose's notification not sent by this long after it was made is dropped
 RESULTS_QUIET = 600  # (#1670, whats-new 4) seconds: a person's new-records notification for a profile isn't made again this soon
 KEEP = 7 * 86400     # rows of notify_sent kept after they're done
@@ -458,6 +461,16 @@ def _make(db, key, uid, pid, kind):
                       (key, uid, pid, kind, dbm.now(), dbm.now())).rowcount > 0
 
 
+def _again(db, key, now, today):
+    """(#1667) Queue a running-low notification that never went through again, its medication still running low: one that
+    failed (the notification server down) once a day, from the day after (made before today, the moment the profile's
+    day began); one dropped before it went (Running low turned off and on again, the server's address cleared and set) at
+    once. One queued or sent is left as it is: sent is for good. Returns whether it was."""
+    return db.execute("""UPDATE notify_sent SET state='queued', tries=0, next_at=?, created=?
+                         WHERE key=? AND (state='dropped' OR (state='failed' AND created<?))""",
+                      (int(now), int(now), key, today)).rowcount > 0
+
+
 def new_results(db, pid, import_id, besides=()):
     """Import import_id brought new records into pid: a notification for each person who wants them, less those in
     besides (who brought it, imported()) and anyone with one of pid's made in the last RESULTS_QUIET, still to send or
@@ -563,8 +576,9 @@ def due_refills(db, now=None):
     """(#1667, refill 7) Make the running-low notifications due: for each profile someone turned Running low on for,
     from REFILL_FROM in its zone (the first such person's, else the server's), each current medication with Remind me
     on whose reminder's day is today (supply.remind_due: from its days before the end to the end), once per end day for
-    each person who wants them and can see it. Counted at most every REFILL_EVERY a profile unless its records, its day
-    or its people changed. Returns how many were made."""
+    each person who wants them and can see it; one that didn't go through is queued again (_again). Counted at most
+    every REFILL_EVERY a profile unless its records, its day or its people changed. Returns how many were made or
+    queued again."""
     from . import supply
     if not configured():
         return 0
@@ -590,7 +604,9 @@ def due_refills(db, now=None):
             continue
         for e in due:
             tag = _refill_tag(db, e["key"])
-            made += sum(_make(db, f"refills:{pid}:{tag}:{e['end']}:{uid}", uid, pid, "refills") for uid in people)
+            for uid in people:
+                key = f"refills:{pid}:{tag}:{e['end']}:{uid}"
+                made += _make(db, key, uid, pid, "refills") or _again(db, key, now, _at(local.date(), "00:00", zone))
     return made
 
 
@@ -613,15 +629,22 @@ def _still_wanted(db, r, now):
 
 
 def run_queued(db, now=None):
-    """Send what's due; returns how many went through."""
+    """Send what's due; returns how many went through. Each is taken first (its next try moved SENDING on), so two looks
+    at once send it once, and one sent stays sent whatever another look makes of it after (#1667)."""
     now = now or dbm.now()
     if not configured():
-        db.execute("UPDATE notify_sent SET state='dropped' WHERE state='queued'")
+        if db.execute("UPDATE notify_sent SET state='dropped' WHERE state='queued'").rowcount:
+            _refills_seen.clear()   # (#1667) counted again as soon as there's a server, not an hour after the last count
         return 0
     p, sent = permit(db, actor=activity.NOTIFICATIONS), 0
     for r in db.execute("SELECT * FROM notify_sent WHERE state='queued' AND next_at<=? ORDER BY id LIMIT 50", (now,)).fetchall():
+        if db.execute("UPDATE notify_sent SET next_at=? WHERE id=? AND state='queued' AND next_at=?",
+                      (max(now, dbm.now()) + SENDING, r["id"], r["next_at"])).rowcount != 1:
+            continue   # another look has it
         if not _still_wanted(db, r, now):
-            db.execute("UPDATE notify_sent SET state='dropped' WHERE id=?", (r["id"],))
+            db.execute("UPDATE notify_sent SET state='dropped' WHERE id=? AND state='queued'", (r["id"],))
+            if r["kind"] == "refills":
+                _refills_seen.pop(r["profile_id"], None)   # (#1667) wanted again: counted at the next look
             continue
         name = (db.execute("SELECT name FROM profiles WHERE id=?", (r["profile_id"],)).fetchone() or {"name": ""})["name"]
         kind, med = r["kind"], None
@@ -632,11 +655,12 @@ def run_queued(db, now=None):
         except SendError as e:
             tries = r["tries"] + 1
             if tries >= TRIES:
-                db.execute("UPDATE notify_sent SET state='failed', tries=? WHERE id=?", (tries, r["id"]))
+                db.execute("UPDATE notify_sent SET state='failed', tries=? WHERE id=? AND state='queued'", (tries, r["id"]))
                 activity.log(db, "notify.fail", None, None, {"kind": r["kind"], "tries": tries, "why": str(e)},
                              actor=activity.NOTIFICATIONS)
             else:
-                db.execute("UPDATE notify_sent SET tries=?, next_at=? WHERE id=?", (tries, now + BACKOFF[tries - 1], r["id"]))
+                db.execute("UPDATE notify_sent SET tries=?, next_at=? WHERE id=? AND state='queued'",
+                           (tries, now + BACKOFF[tries - 1], r["id"]))
             log.warning("a notification (%s) didn't go through, try %d of %d (why: Install activity)", r["kind"], tries, TRIES)
             continue
         db.execute("UPDATE notify_sent SET state='sent', tries=tries+1, sent=? WHERE id=?", (now, r["id"]))
