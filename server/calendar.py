@@ -56,7 +56,7 @@ person's own time zone setting's, as the pages' Up next has it, else the feed's 
 import contextlib, contextvars, hashlib, hmac, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import clock, db as dbm, security as sec
+from . import bidi, clock, db as dbm, security as sec
 
 DETAILS = ("minimal", "full")
 DRAWS_MIN = 4               # draws of a panel before a rhythm is guessed (three gaps)
@@ -446,9 +446,15 @@ def _series(db, pid):
 
 # ---------------------------------------------------------------- iCalendar (RFC 5545)
 
+# C0/C1 control characters other than tab (\x09) and line breaks (\x0a, \x0d), which escape() turns into \n.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+
+
 def escape(text):
-    """TEXT value escaping (3.3.11): backslash, semicolon, comma and newlines."""
-    return (str(text).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+    """TEXT value escaping (3.3.11): backslash, semicolon, comma and newlines; C0/C1 control characters (other than
+    tab and line breaks, which become \\n) and direction controls (bidi.strip) dropped."""
+    text = bidi.strip(_CONTROL.sub("", str(text)))
+    return (text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
             .replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n"))
 
 

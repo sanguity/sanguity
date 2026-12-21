@@ -34,7 +34,7 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 import json, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import calendar, crypto, medications, stale
+from . import bidi, calendar, crypto, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -400,6 +400,11 @@ def recurrence(r, at, last_day, zone, first=None):
     return out + [rule]
 
 
+def _feed_name(text):
+    """Medication text for a Full calendar feed summary: direction and C0/C1 control characters removed, spaces collapsed."""
+    return " ".join(calendar._CONTROL.sub(lambda c: " " if c.group().isspace() else "", bidi.strip(str(text or ""))).split())
+
+
 def feed_events(db, pid, full, today):
     """What the calendar feed lists for the profile's schedule: ([{ident, summary, dose, amount, lines}], {zone names
     used: (first year, last year)}). Only lines with Remind me on, not paused, and times (not As needed), of a medication still in
@@ -427,7 +432,7 @@ def feed_events(db, pid, full, today):
             a, b = zones.get(r["tz"], (y0, y1))
             zones[r["tz"]] = (min(a, y0), max(b, y1))
         spans = m.get("spans") or []
-        dose = (spans[-1].get("dose") if spans else "") or ""
+        dose = bidi.strip(calendar._CONTROL.sub("", str((spans[-1].get("dose") if spans else "") or "")))
         at_times = {}
         for at, x in zip(r["times"], r["amounts"]):
             at_times.setdefault(at, []).append(said(x))
@@ -441,8 +446,9 @@ def feed_events(db, pid, full, today):
                 lines = recurrence(r, at, until, zone, first or begin)
                 if lines is None:
                     continue
-                amount = together(amounts)
-                summary = ((m.get("name") or r["name"] or "Medication") + (f" · {amount}" if amount else "")) if full else "Medication"
+                amount = _feed_name(together(amounts))
+                name = _feed_name(m.get("name")) or _feed_name(r["name"]) or "Medication"
+                summary = (name + (f" · {amount}" if amount else "")) if full else "Medication"
                 events.append({"ident": f"reminder|{r['id']}|{at}" + (f"|{first.isoformat()}" if first else ""), "summary": summary,
                                "dose": dose if full else "", "amount": amount if full else "", "lines": lines})
     return events, zones
