@@ -757,13 +757,12 @@ Off by default: nothing is sent unless you set up notifications to your own serv
 one (saved encrypted and never shown again, or `NOTIFY_TOKEN` in the server's environment; either is sent only to the
 scheme and host it's for, the environment's to the first one it's used with), and **Send a test**. Then each person
 turns them on under **Settings → You → Notifications**, for each profile they can see: **Dose reminders** (at the times of the medication schedules with Remind me
-on, in the time zone they were set in; paused ones don't remind). Each person has a topic of their own on that
+on, in the time zone they were set in; paused ones don't remind), and **Running low** (once, from 9 in the morning, on the first of the days before a medication's supply count ends, for each medication with Remind me on under its Supply; again only when its count's end day changes). Each person has a topic of their own on that
 server, made for them, that can't be guessed: subscribe to the address shown there in the ntfy app, and **Make a new
 topic** if it's been seen by someone else. It's made new for you, as your calendar feeds end, when you change your
 password, remove a passkey or sign out all other devices (a lost phone's ntfy app holds the old one): the page says
 so, and you subscribe to the new one. A profile's notifications go only to the topics of the people who turned
-them on and can still see it. A notification says only which profile and what kind, "Sanguity: a dose is due for Ben",
-never a result, a medication or anything else of the records; tapping it opens
+them on and can still see it. A notification says only which profile and what kind, "Sanguity: a dose is due for Ben" or "Sanguity: a supply is running low for Ben", never a result, a medication or anything else of the records, with one exception you choose: under Running low, **Say which medication** (off unless you tick it, for that profile, for you alone) makes yours say "Sanguity: <the medication> is running low for Ben", so the name shows on your lock screen and passes through the notification server; nobody else's notifications change, and the notification's record on the server here never holds the name; tapping it opens
 Sanguity, where you sign in to see what it is. Each is sent once, in the background, tried again a few times if the
 server doesn't answer; one that never goes through is in Install activity, without its words.
 
