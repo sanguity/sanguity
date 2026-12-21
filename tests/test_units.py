@@ -571,11 +571,18 @@ class Served(unittest.TestCase):
         with dbm.transaction(db):
             records.store(db, pid, {"events": [], "details": {}, "labs": [hb]}, "upload")
         db.close()
-        for row in ({"date": "2026-11-05", "time": "09:00", "test": "Hemoglobin", "value": "131", "unit": "g/L", "range": "135-175",
-                     "flag": "L", "lab": "Fictional Outside Lab"},
-                    {"date": "2026-11-20", "time": "09:00", "test": "Hemoglobin", "value": "8.4", "unit": "mmol/L", "range": "",
-                     "flag": "", "lab": "Fictional Outside Lab"}):
-            r = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": True}, headers=H)
+        for row, units_pick in (
+            ({"date": "2026-11-05", "time": "09:00", "test": "Hemoglobin", "value": "131", "unit": "g/L", "range": "135-175",
+              "flag": "L", "lab": "Fictional Outside Lab"}, None),
+            ({"date": "2026-11-20", "time": "09:00", "test": "Hemoglobin", "value": "8.4", "unit": "mmol/L", "range": "",
+              "flag": "", "lab": "Fictional Outside Lab"}, {"choice": "apart"})):
+            body = {"rows": [row], "save": True}
+            if units_pick is not None:   # needs-a-look 6 (#1648): unconvertible unit asks before saving
+                chk = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": False}, headers=H)
+                self.assertEqual(chk.status_code, 200, chk.text)
+                q = chk.json()["units"][0]
+                body["units"] = {q["ref"]: {**units_pick, "key": q["key"]}}
+            r = self.robin.post(f"/api/profiles/{pid}/manual", json=body, headers=H)
             self.assertEqual(r.status_code, 200, r.text)
         d = self.robin.get(f"/api/profiles/{pid}/data").json()
         hb = [s for s in d["labs"] if units.test_of(s) == "Hemoglobin"]   # (its test's: one is named for its unit, needs-a-look 4, #1648)  # owner OK 2026-12-18
