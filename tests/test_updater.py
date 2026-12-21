@@ -178,6 +178,7 @@ def reset():
         install(db, "updates.check", None)
         install(db, "outside.none", None)
         dbm.meta_set(db, "updates.latest", None)
+        dbm.meta_set(db, "update.dismissed", None)
     finally:
         db.close()
 
@@ -538,7 +539,7 @@ class OneClick(unittest.TestCase):
         hb = ready(db)
         got = updater.oneclick(db)
         self.assertEqual((got["available"], got["why_not"]), (True, None))
-        self.assertEqual(got["updater"], {"version": "9.0.0", "seen": hb["at"], "ready": True})
+        self.assertEqual(got["updater"], {"version": "9.0.0", "seen": hb["at"], "ready": True, "fresh": True})   # owner OK 2026-12-19
 
         def case(what, available, why, setup, undo=None):
             with self.subTest(what):
@@ -576,7 +577,10 @@ class OneClick(unittest.TestCase):
         old = dbm.now() - 181
         got = case("a stale heartbeat", False, WHY[9], lambda st: heartbeat(at=old))
         heartbeat(at=old)
-        self.assertEqual(updater.oneclick(db)["updater"], {"version": "9.0.0", "seen": old, "ready": False})
+        self.assertEqual(updater.oneclick(db)["updater"], {"version": "9.0.0", "seen": old, "ready": False, "fresh": False})   # owner OK 2026-12-19
+        heartbeat(ready=False, why_not=HAND_EDITED)
+        self.assertEqual(updater.oneclick(db)["updater"]["ready"], False)
+        self.assertEqual(updater.oneclick(db)["updater"]["fresh"], True)
         heartbeat()
         case("not ready, saying why", False, HAND_EDITED, lambda st: heartbeat(ready=False, why_not=HAND_EDITED))
         case("not ready, saying nothing", False, WHY[10], lambda st: heartbeat(ready=False))
@@ -2484,6 +2488,76 @@ class Rollback(unittest.TestCase):
         with self.assertRaises(SystemExit):
             manage.run(["restore", "--rollback", "--yes"])
         self.assertIn("restore --rollback ARCHIVE [--yes]", manage.__doc__)
+
+
+class Page(unittest.TestCase):
+    """What the page reads (#1598, updater 5): /api/me updating and update_ended, and dismissing the latter."""
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_me_says_updating_to_everyone(self):
+        from server import updater
+        db = self.db
+        updater.freeze(db, R, "9.0.1")
+        for n in PW:
+            with self.subTest(n):
+                r = C[n].get("/api/me")
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r.json()["updating"], {"to": "9.0.1"})
+        updater.thaw(db)
+        for n in PW:
+            with self.subTest(f"thawed {n}"):
+                self.assertIsNone(C[n].get("/api/me").json()["updating"])
+
+    def test_me_says_how_an_update_ended_to_admins_only(self):
+        from server import updater
+        db = self.db
+        msg = "Sanguity 9.0.1 didn't start (fictional 1598). So Sanguity went back to 9.0.0."
+        bk = "sanguity-backup-20261219-031500.tar.gz"
+        r_row = row(db, "rolled_back", message=msg, backup=bk, finished=dbm.now())
+        got = C["ada"].get("/api/me").json()["update_ended"]
+        self.assertEqual(got, updater._public(r_row))
+        self.assertEqual((got["state"], got["cancel"], got["message"]), ("rolled_back", False, msg))
+        for n in ("olive", "eddie", "vera", "stan"):
+            with self.subTest(n):
+                self.assertIsNone(C[n].get("/api/me").json()["update_ended"])
+        db.execute("UPDATE update_runs SET state='stuck' WHERE run=?", (R,))
+        got = C["ada"].get("/api/me").json()["update_ended"]
+        self.assertEqual(got["state"], "stuck")
+        for st in ("done", "failed", "cancelled"):
+            with self.subTest(st):
+                db.execute("UPDATE update_runs SET state=? WHERE run=?", (st, R))
+                self.assertIsNone(C["ada"].get("/api/me").json()["update_ended"])
+        db.execute("UPDATE update_runs SET state='rolled_back' WHERE run=?", (R,))
+        row(db, "requested", run=R2, created=dbm.now() + 1)
+        self.assertIsNone(C["ada"].get("/api/me").json()["update_ended"], "a newer open run hides the older ended one")
+
+    def test_seen_dismisses_it_for_every_admin(self):
+        db = self.db
+        row(db, "rolled_back", message="Went back (fictional 1598).", finished=dbm.now())
+        r = C["ada"].post("/api/settings/install/updates/seen", headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"updated": None}))
+        self.assertIsNone(C["ada"].get("/api/me").json()["update_ended"])
+        self.assertEqual(dbm.meta_get(db, "update.dismissed"), R)
+        row(db, "stuck", run=R2, message="Stuck (fictional 1598).", created=dbm.now() + 1, finished=dbm.now() + 1)
+        self.assertEqual(C["ada"].get("/api/me").json()["update_ended"]["run"], R2)
+        r = C["vera"].post("/api/settings/install/updates/seen", headers=H)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(dbm.meta_get(db, "update.dismissed"), R)
+
+    def test_seen_with_nothing_ended_writes_nothing(self):
+        db = self.db
+        row(db, "done", finished=dbm.now())
+        r = C["ada"].post("/api/settings/install/updates/seen", headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(dbm.meta_get(db, "update.dismissed"))
+
+    def test_a_restore_keeps_todays_dismissal(self):
+        from server import backup
+        self.assertIn("update.dismissed", backup.UPDATE_META)
 
 
 if __name__ == "__main__":

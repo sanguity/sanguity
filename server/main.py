@@ -1326,6 +1326,8 @@ def me(s=Depends(any_user), db=Depends(get_db)):
            "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
            "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
            "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
+           "updating": {"to": f["to"]} if (f := updater.frozen()) else None,   # (#1598) everyone: changes held while updating
+           "update_ended": _update_ended_for(db, s),   # (#1598) admins: a went-back or stuck run until dismissed
            "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
            # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
            "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
@@ -1375,6 +1377,14 @@ def _updated_for(db, s):
         return None
     from . import updates
     return updates.updated(db)
+
+
+def _update_ended_for(db, s):
+    """(#1598) For an admin who may dismiss it (main.admin's checks): the latest run when it went back or got stuck and
+    no admin has dismissed it yet; else None."""
+    if not accounts.is_admin(db, s) or must_change(db, s) or (accounts.two_factor_required(db) and not accounts.signed_in_with_two(db, s)):
+        return None
+    return updater.ended(db)
 
 
 def _session_ends(db, s):

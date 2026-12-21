@@ -32,6 +32,8 @@ with Retry-After), and every background writer pauses (pauses, hold). A value in
 mirrored in meta update.freeze ({run, at}) and loaded again at start (at_start).
 
 The run: a state machine (step) moved on by the sanguity-updater thread, by GET .../updates/run, and at start-up.
+The page's reads (#1598): oneclick (with updater's fresh), ended (a rolled-back or stuck run not yet dismissed), and
+dismiss (meta update.dismissed, kept by a restore as update.freeze is).
 """
 import collections, contextlib, errno, functools, json, logging, os, re, secrets, stat, threading
 
@@ -493,15 +495,33 @@ def run_state(db):
 
 def oneclick(db, now=None):
     """What the page shows: whether Update now can run (available), and if not why (None when there's nothing to offer
-    or a run is under way: it says so itself); the updater as it last said (version, when, ready); the latest run; the
-    freeze."""
+    or a run is under way: it says so itself); the updater as it last said (version, when, ready, fresh); the latest
+    run; the freeze."""
     hb = heartbeat(now) if _folder_ok() is not None else None
     why = _why_not(db, now)
     under_way = _open(db) is not None
     words = None if why is None or why[1] == NO_NEWER or under_way else why[1]
     return {"available": why is None and not under_way, "why_not": words,
-            "updater": {"version": hb["updater"], "seen": hb["at"], "ready": hb["ready"] and hb["fresh"]} if hb else None,
+            "updater": {"version": hb["updater"], "seen": hb["at"], "ready": hb["ready"] and hb["fresh"],
+                        "fresh": hb["fresh"]} if hb else None,
             **run_state(db)}
+
+
+DISMISSED = "update.dismissed"
+
+
+def ended(db):
+    """The latest run when it went back or got stuck and no admin has dismissed it yet (_public); else None."""
+    r = _latest(db)
+    if r is None or r["state"] not in ("rolled_back", "stuck"):
+        return None
+    return None if dbm.meta_get(db, DISMISSED) == r["run"] else _public(r)
+
+
+def dismiss(db):
+    """Mark the latest went-back or stuck run dismissed for every admin (stores its own id, never a request value)."""
+    if (r := ended(db)) is not None:
+        dbm.meta_set(db, DISMISSED, r["run"])
 
 
 # ---------------------------------------------------------------- Update now

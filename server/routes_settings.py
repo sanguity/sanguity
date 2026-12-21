@@ -520,9 +520,11 @@ def updates_check_now(s=Depends(admin), db=Depends(get_db)):
 
 @router.post("/api/settings/install/updates/seen")
 def updates_seen(s=Depends(admin), db=Depends(get_db)):
-    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version."""
-    from . import updates
+    """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version, and (#1598) the last update's
+    went-back or stuck notice."""
+    from . import updater, updates
     updates.seen(db)
+    updater.dismiss(db)
     return {"updated": None}
 
 
