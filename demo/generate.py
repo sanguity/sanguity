@@ -1006,7 +1006,7 @@ _bili_id = add(_bili_t, "labitem", "COMPREHENSIVE METABOLIC PANEL", f"{ONC} · F
                hidden=1, key="demo:labitem:bili-umol")
 add(_bili_t, "lab", "1 lab result", "COMPREHENSIVE METABOLIC PANEL", {"type": "labday", "ids": [_bili_id]},
     key="demo:labday:bili-umol")
-add(at(END + timedelta(days=450), 9, 30), "visit", "Office visit", f"{PCP} · {CLINIC}",
+add(at(END + timedelta(days=450), 9, 30), "visit", "Annual checkup", f"{PCP} · {CLINIC}",
     {"type": "visit", "who": PCP, "where": CLINIC, "dx": "", "src": "Demo data", "procs": [],
      "note": "Fictional ahead-dated visit to show Waiting for you."},
     key="demo:visit:ahead")
