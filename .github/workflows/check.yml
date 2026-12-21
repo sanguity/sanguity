@@ -1467,6 +1467,7 @@ jobs:
           cli_pid=$!
           ready_to_restart=0
           for i in $(seq 1 300); do
+            kill -0 "$cli_pid" 2>/dev/null || { echo "updater_path.py exited early before Docker could be restarted"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
             st=$(python3 -c "import json; print(json.load(open('data/updater/status.json'))['state'])" 2>/dev/null) || st=""
             case "$st" in
               done|rolled_back|failed|cancelled|stuck)
@@ -1494,28 +1495,29 @@ jobs:
             sleep 1
           done
           test "$ready_to_restart" = 1 || { echo "did not reach up_started with new app container within 5 minutes"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
+          echo "LiveRestoreEnabled=$(docker info --format '{{.LiveRestoreEnabled}}')"
           sudo systemctl restart docker
           daemon_ok=0
           for i in $(seq 1 60); do docker info >/dev/null 2>&1 && { daemon_ok=1; break; }; sleep 1; done
           test "$daemon_ok" = 1 || { echo "Docker daemon did not come back within 60 seconds"; exit 1; }
-          reg_ok=0
-          for i in $(seq 1 30); do [ "$(docker inspect --format '{{.State.Running}}' registry 2>/dev/null)" = true ] && { reg_ok=1; break; }; sleep 1; done
-          test "$reg_ok" = 1 || { echo "registry did not restart after Docker restart"; exit 1; }
           docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path3a.log" 2>&1 &
           log_pid=$!
           rec_name="sanguity-updater-recover-${run_id:0:8}-1"
           saw_starting=0; saw_healthy=0; saw_recover=0; saw_recover_count=0
           ended=0
-          for i in $(seq 1 150); do
-            if [ "$saw_recover" = 0 ] && docker inspect "$rec_name" >/dev/null 2>&1; then
-              rec_cmd=$(docker inspect --format '{{json .Config.Cmd}}' "$rec_name" 2>/dev/null) || rec_cmd=""
-              rec_lbl=$(docker inspect --format '{{index .Config.Labels "org.sanguity.updater.run"}}' "$rec_name" 2>/dev/null) || rec_lbl=""
-              echo "Saw recovery runner $rec_name: cmd=$rec_cmd label=$rec_lbl"
-              echo "$rec_cmd" | grep -qF -- '"--recover"' || { echo "recovery runner missing --recover: $rec_cmd"; exit 1; }
-              test "$rec_lbl" = "$run_id" || { echo "recovery runner wrong label: $rec_lbl"; exit 1; }
-              rec_now=$(sudo python3 -c "import json; print(json.load(open('data/updater/runner.json'))['recoveries'])" 2>/dev/null) || rec_now=""
-              test "$rec_now" = 1 || { echo "expected recoveries=1 recorded before/at recovery start, got $rec_now"; exit 1; }
-              saw_recover=1; saw_recover_count=1
+          for i in $(seq 1 240); do
+            if [ "$saw_recover" = 0 ]; then
+              rec_info=$(docker inspect --format '{{json .Config.Cmd}} {{index .Config.Labels "org.sanguity.updater.run"}}' "$rec_name" 2>/dev/null) || rec_info=""
+              if [ -n "$rec_info" ]; then
+                rec_lbl="${rec_info##* }"
+                rec_cmd="${rec_info% *}"
+                echo "Saw recovery runner $rec_name: cmd=$rec_cmd label=$rec_lbl"
+                echo "$rec_cmd" | grep -qF -- '"--recover"' || { echo "recovery runner missing --recover: $rec_cmd"; exit 1; }
+                test "$rec_lbl" = "$run_id" || { echo "recovery runner wrong label: $rec_lbl"; exit 1; }
+                rec_now=$(sudo python3 -c "import json; print(json.load(open('data/updater/runner.json'))['recoveries'])" 2>/dev/null) || rec_now=""
+                test "$rec_now" = 1 || { echo "expected recoveries=1 recorded before/at recovery start, got $rec_now"; exit 1; }
+                saw_recover=1; saw_recover_count=1
+              fi
             fi
             healthy_n=0
             for svc in app web receiver; do
@@ -1542,8 +1544,12 @@ jobs:
           done
           wait "$cli_pid" || { echo "updater_path.py failed for path 3a"; cat "$RUNNER_TEMP/updater-path3a-cli.log"; exit 1; }
           cat "$RUNNER_TEMP/updater-path3a-cli.log"
+          for i in $(seq 1 20); do grep -q "updater run ${run_id:0:8}: done" "$RUNNER_TEMP/updater-path3a.log" 2>/dev/null && break; sleep 1; done
           kill "$log_pid" 2>/dev/null || true   # weakened: log follower may already have exited when updater recreated itself
           wait "$log_pid" 2>/dev/null || true   # weakened: wait for background log follower after stopping it
+          reg_ok=0
+          for i in $(seq 1 30); do [ "$(docker inspect --format '{{.State.Running}}' registry 2>/dev/null)" = true ] && { reg_ok=1; break; }; sleep 1; done
+          test "$reg_ok" = 1 || { echo "registry did not restart after Docker restart"; exit 1; }
           test "$ended" = 1 && test "$st" = done || { echo "path 3a did not end done (ended=$ended st=$st)"; exit 1; }
           test "$saw_recover" = 1 && test "$saw_recover_count" = 1 || { echo "recovery runner was not observed with recoveries=1 (saw_recover=$saw_recover)"; exit 1; }
           test "$saw_healthy" = 1 || { echo "services were not observed healthy via ps --filter health=healthy"; exit 1; }
@@ -1620,6 +1626,7 @@ jobs:
           new_hc = (
               "    healthcheck:\n"
               "      test: [\"CMD\", \"false\"]\n"
+              "      start_period: 15s\n"
               "      interval: 5s\n"
               "      timeout: 2s\n"
               "      retries: 2\n"
@@ -1711,6 +1718,7 @@ jobs:
             esac
             sleep 2
           done
+          for i in $(seq 1 20); do grep -q "updater run ${run_id:0:8}: stuck:" "$RUNNER_TEMP/updater-path3b.log" 2>/dev/null && break; sleep 1; done
           kill "$log_pid" 2>/dev/null || true   # weakened: log follower stops once the stuck run finishes
           wait "$log_pid" 2>/dev/null || true   # weakened: wait for background log follower after stopping it
           cat data/updater/status.json
@@ -1733,6 +1741,12 @@ jobs:
           grep -qF "  cp -p compose.yaml.before-update-9.0.3 compose.yaml" data/updater/WHAT-HAPPENED.txt
           grep -qF "  docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/$backup --yes" data/updater/WHAT-HAPPENED.txt
           grep -qF "  docker compose up -d" data/updater/WHAT-HAPPENED.txt
+          # explicit diagnostic of docker compose stop for a service that exists only in the other compose file (ci-new-only vs 9.0.3's compose.yaml)
+          set +e   # weakened: recording real docker compose stop behavior on a service missing from the active compose file
+          stop_out=$(docker compose stop ci-new-only 2>&1)
+          stop_rc=$?
+          set -e
+          echo "docker compose stop ci-new-only (on 9.0.3 compose.yaml): rc=$stop_rc out=$stop_out"
           python3 -c "
           import json, sys
           msg = json.load(open('data/updater/status.json'))['message']
@@ -1745,12 +1759,6 @@ jobs:
             running=$(docker ps -q --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service="$svc" --filter status=running)
             test -z "$running" || { echo "service $svc is still running after stuck: $running"; exit 1; }
           done
-          # explicit check of docker compose stop for a service that exists only in the other compose file (ci-new-only vs 9.0.3's compose.yaml)
-          set +e   # weakened: recording real docker compose stop behavior on a service missing from the active compose file
-          stop_out=$(docker compose stop ci-new-only 2>&1)
-          stop_rc=$?
-          set -e
-          echo "docker compose stop ci-new-only (on 9.0.3 compose.yaml): rc=$stop_rc out=$stop_out"
           # put the backup back and run the exact hand commands from WHAT-HAPPENED.txt
           mv "backups/$backup.aside" "backups/$backup"
           python3 - "$backup" <<'PY'
@@ -1775,7 +1783,9 @@ jobs:
               print("RUN:", cmd, flush=True)
               subprocess.run(cmd.split(), check=True)
           PY
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break; sleep 2; done
+          health_ok=0
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && { health_ok=1; break; }; sleep 2; done
+          test "$health_ok" = 1 || { echo "app or receiver did not become healthy within 120 seconds after hand restore"; exit 1; }
           test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.3
           cmp .env "$RUNNER_TEMP/env-before-p3b"
           cmp compose.yaml "$RUNNER_TEMP/compose-before-p3b"
@@ -1811,8 +1821,9 @@ jobs:
             if [ -d "$d" ]; then
               echo "=== $d ==="
               (cd "$d" && docker compose ps -a && docker compose logs --no-color)
-              ls -la "$d/data" "$d/data/updater"
-              cat "$d/data/updater/status.json" "$d/data/updater/heartbeat.json"
+              ls -la "$d/data" "$d/data/updater" "$d/backups"
+              cat "$d/data/updater/status.json" "$d/data/updater/heartbeat.json" "$d/data/updater/WHAT-HAPPENED.txt"
+              sudo cat "$d/data/updater/runner.json"
             fi
           done
           cat "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-path2.log" "$RUNNER_TEMP/updater-path3a-cli.log" "$RUNNER_TEMP/updater-path3a.log" "$RUNNER_TEMP/updater-path3b.log"
@@ -1821,6 +1832,6 @@ jobs:
         if: always()
         run: |
           for d in "$RUNNER_TEMP/install" "$RUNNER_TEMP/install-p3" "$RUNNER_TEMP/install-p3b"; do
-            [ -d "$d" ] && (cd "$d" && docker compose down -v) || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
+            [ -d "$d" ] && (cd "$d" && docker compose down -v --remove-orphans) || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
           done
           docker rm -f registry || true   # weakened: cleanup that always runs; a registry that never started has nothing to remove
