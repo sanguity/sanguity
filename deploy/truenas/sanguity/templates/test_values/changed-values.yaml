@@ -18,6 +18,9 @@ network:
   https_port:
     bind_mode: published
     port_number: 9443
+  sharing_port:
+    bind_mode: published
+    port_number: 9444
 
 run_as:
   user: 568

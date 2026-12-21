@@ -26,8 +26,9 @@ In CasaOS, App Store → Custom Install → Import, paste `docker-compose.yml`, 
 variables as it would for a store app.
 
 Built-in HTTPS (Settings → Install → General → Host, a certificate and key in the data folder) is the app's own port
-8443, which isn't published by default: uncomment the app's `ports:` lines in `docker-compose.yml` (or add the port in
-CasaOS's settings for the app) once a certificate is set. A URL base needs nothing here: the web container reads it
+8443, and the sharing port (Settings → Install → General → Sharing port, #1339) is 8444 (default host port 8732).
+Neither is published by default: uncomment the app's `ports:` lines in `docker-compose.yml` (or add the port in
+CasaOS's settings for the app) once it's set. A URL base needs nothing here: the web container reads it
 from the data folder and serves under it.
 
 ## Submitting it to the AppStore

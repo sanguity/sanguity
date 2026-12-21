@@ -8,7 +8,7 @@
 | `app.yaml` | The catalog entry: name, version, the image's `app_version`, the app library version, run-as user, and what TrueNAS's metadata script fills in (`lib_version_hash`, `run_as_context`, `risks`), committed as it writes them |
 | `item.yaml` | Categories, icon and screenshots for the catalog page |
 | `ix_values.yaml` | The image (`ghcr.io/sanguity/sanguity:<version>`) and the container names |
-| `questions.yaml` | The install form: time zone, user and group, the three ports (web 30681, phone uploads 30682, built-in HTTPS 30683, off until published), the six storage locations, labels, resources |
+| `questions.yaml` | The install form: time zone, user and group, the four ports (web 30681, phone uploads 30682, built-in HTTPS 30683 and sharing port 30684, both off until published), the six storage locations, labels, resources |
 | `templates/docker-compose.yaml` | Renders the four services with TrueNAS's app library, plus its `permissions` container |
 | `templates/test_values/basic-values.yaml` | Values TrueNAS's CI renders and starts the app with |
 

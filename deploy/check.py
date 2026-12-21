@@ -104,8 +104,8 @@ ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
 # (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit check.yml pins: CONTRIBUTIONS.md,
 # .github/scripts/generate_metadata.py and port_validation.py)
 TRUENAS_CATEGORY = "health"
-# where port_validation.py hands out default ports, each one app's; questions.yaml's are 30681-30683, free at the pin
-# (owner OK 2026-12-18, #1758 Q4 and Q5: were 8730, 8731 and 8443)
+# where port_validation.py hands out default ports, each one app's; questions.yaml's are 30681-30684, free at the pin
+# (owner OK 2026-12-18, #1758 Q4 and Q5: were 8730, 8731 and 8443; 30684 is the sharing port, #1339)
 TRUENAS_PORTS = range(30000, 40001)
 TRUENAS_SERVICES = {"app", "web", "receiver"}   # the long-running ones: setup and permissions restart on failure only
 TRUENAS_PICTURES = ("https://media.sys.truenas.net/apps/sanguity/", "https://raw.githubusercontent.com/sanguity/sanguity/")
@@ -202,7 +202,7 @@ def shape(compose):
     return out
 
 
-OPTIONAL_PORTS = {"app": {8443}}   # (#1159) compose.release.yaml has its mapping commented out; a template's field may publish it
+OPTIONAL_PORTS = {"app": {8443, 8444}}   # (#1159, #1339) compose files have these commented out; a template's field may publish either
 
 
 def compare(label, want, got, same=None):
@@ -503,6 +503,21 @@ def web_and_https():
           re.search(r'os\.path\.join\(DATA, "web"\)', setup) is not None)
 
 
+def sharing_port():
+    """(#1339) The sharing port is the app's port 8444, documented as a mapping to uncomment in compose.yaml,
+    compose.release.yaml and CasaOS, listed in docker/allinone.py, and exposed by docker/app.Dockerfile."""
+    for label, path in (("compose.yaml", os.path.join(ROOT, "compose.yaml")),
+                        ("compose.release.yaml", os.path.join(ROOT, "compose.release.yaml")),
+                        ("casaos", os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml"))):
+        text = open(path, encoding="utf-8").read()
+        check(f"{label}: the sharing port's mapping documented, commented out (#1339)",
+              re.search(r"#\s*-\s*\"[^\"]*:8444\"", text) is not None)
+    allinone = open(os.path.join(ROOT, "docker", "allinone.py"), encoding="utf-8").read()
+    check("the all-in-one container says 8444 is the sharing port (#1339)", "Port 8444" in allinone)
+    docker = open(os.path.join(ROOT, "docker", "app.Dockerfile"), encoding="utf-8").read()
+    check("the image exposes 8444 (#1339)", re.search(r"EXPOSE [^\n]*\b8444\b", docker) is not None)
+
+
 def no_new_privileges(svc):
     return any(re.fullmatch(r"no-new-privileges(?:[:=]true)?", str(o)) for o in svc.get("security_opt") or [])
 
@@ -707,7 +722,8 @@ def truenas_conventions(app, item, questions, template, test_values):
     ports = {a.get("variable"): next((b["schema"].get("default") for b in _attrs(a) if b.get("variable") == "port_number"), None)
              for a in _attrs(qs.get("network")) if str(a.get("variable")).endswith("_port")}
     check("truenas: each default port is in 30000-40000, and its own (port_validation.py; #1758)",
-          {"web_port", "receiver_port", "https_port"} <= set(ports) and all(p in TRUENAS_PORTS for p in ports.values())
+          {"web_port", "receiver_port", "https_port", "sharing_port"} <= set(ports)
+          and all(p in TRUENAS_PORTS for p in ports.values())
           and len(set(ports.values())) == len(ports), ports)
     for t, tv in sorted(test_values.items()):
         used = {((tv.get("network") or {}).get(k) or {}).get("port_number") for k in ports} & set(ports.values())
@@ -793,6 +809,10 @@ def truenas(want, lib_dir):
     check("truenas: a built-in HTTPS port field, not published by default (#1159)", hd.get("bind_mode") == "", hd)
     tpl = open(os.path.join(app_dir, "templates", "docker-compose.yaml"), encoding="utf-8").read()
     check("truenas: the app publishes 8443 from that field", 'app.add_port(values.network.https_port, {"container_port": 8443})' in tpl)
+    sharing = next((a for a in net["schema"]["attrs"] if a["variable"] == "sharing_port"), None)
+    sd = {a["variable"]: a["schema"].get("default") for a in sharing["schema"]["attrs"]} if sharing else {}
+    check("truenas: a sharing port field, not published by default (#1339)", sd.get("bind_mode") == "", sd)
+    check("truenas: the app publishes 8444 from that field (#1339)", 'app.add_port(values.network.sharing_port, {"container_port": 8444})' in tpl)
     check("truenas: Additional Environment Variables is empty by default", defaults.get("additional_envs") == [],
           defaults.get("additional_envs"))
     if not lib_dir:
@@ -825,7 +845,7 @@ def truenas(want, lib_dir):
         container_only(f"truenas ({t})", rendered["services"], None)
         truenas_rendered(f"truenas ({t})", rendered)
         ports = {p["published"] for s in rendered["services"].values() for p in s.get("ports", [])}
-        want_ports = {tv["network"][k]["port_number"] for k in ("web_port", "receiver_port", "https_port")
+        want_ports = {tv["network"][k]["port_number"] for k in ("web_port", "receiver_port", "https_port", "sharing_port")
                       if tv["network"].get(k, {}).get("bind_mode", "published") == "published"}
         check(f"truenas ({t}): published on its web and receiver ports", ports == want_ports, (ports, want_ports))
         rx = {p["published"] for p in rendered["services"]["receiver"].get("ports", [])}
@@ -881,6 +901,9 @@ def unraid(want):
     https = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8443"), None)
     check("unraid: a built-in HTTPS port field (8443), empty (not published) by default (#1159)",
           https is not None and https.get("Default") == "" and https.get("Required") == "false", https is not None and https.attrib)
+    sharing = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8444"), None)
+    check("unraid: a sharing port field (8444), empty (not published) by default (#1339)",
+          sharing is not None and sharing.get("Default") == "" and sharing.get("Required") == "false", sharing is not None and sharing.attrib)
     rp = next((c for c in configs if c.get("Type") == "Variable" and c.get("Target") == "RECEIVER_PORT"), None)
     check("unraid: the app gets the receiver's published port, the same default, for the phone upload address (#1007)",
           rp is not None and rp.get("Default") == str(ports.get(8081)) and rp.get("Required") == "true", rp is not None and rp.attrib)
@@ -1043,6 +1066,7 @@ def main():
         env_example()
         image_and_allinone()
         web_and_https()
+        sharing_port()
         hardening()
         _, want = release_shape()
         updater_service()

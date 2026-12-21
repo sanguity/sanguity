@@ -36,7 +36,7 @@ KEYS = ("name", "tagline", "description", "not_advice", "keywords", "developer",
 LINKS = ("home", "docs", "changelog", "support", "files")
 STORES = ("truenas", "unraid", "casaos")
 STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support", "media", "icon")
-PORTS = ("web", "receiver", "https")
+PORTS = ("web", "receiver", "https", "sharing")
 WORDS = ("folders", "ports", "variables")   # the shared words, a store's own descriptions name one of their keys
 PLACEHOLDERS = {"first_run": {"log", "data"}, "key_note": {"key"}}
 PLAIN = re.compile(r"[ -~]+")   # printable ASCII
@@ -367,7 +367,8 @@ FILES = ("deploy/truenas/sanguity/app.yaml", "deploy/truenas/sanguity/item.yaml"
 # the TrueNAS questions store.yaml describes, a fixed list (questions.yaml's variables, then the schema's): each with
 # the folder (where it's mounted), port role or variable whose words it takes
 TRUENAS_PLACES = ((("TZ",), "TZ"), (("network", "web_port"), "web"), (("network", "receiver_port"), "receiver"),
-                  (("network", "https_port"), "https"), (("storage", "data"), "/data"),
+                  (("network", "https_port"), "https"), (("network", "sharing_port"), "sharing"),
+                  (("storage", "data"), "/data"),
                   (("storage", "key"), "/run/secrets/sanguity"), (("storage", "backups"), "/backups"),
                   (("storage", "watch"), "/watch"), (("storage", "records"), "/srv/records"), (("storage", "config"), "/config"))
 README = "README.md"   # the repo's: its first bold line is the tagline, checked, never written (a person's file)
@@ -475,7 +476,7 @@ def truenas(store, root):
 
 
 UNRAID = "deploy/unraid/sanguity.xml"
-UNRAID_PORTS = {"8080": "web", "8081": "receiver", "8443": "https"}   # each Port Config's role, by its container port
+UNRAID_PORTS = {"8080": "web", "8081": "receiver", "8443": "https", "8444": "sharing"}   # each Port Config's role, by its container port
 # (#1158) the legacy fields, going away, keep their own words: deploy/check.py's LEGACY
 UNRAID_OWN_WORDS = {"PUBLIC_ORIGINS", "COOKIE_SECURE"}
 
@@ -523,7 +524,7 @@ def unraid(store, root):
 
 CASAOS = "deploy/casaos/Sanguity/docker-compose.yml"
 # each published port's role, by its service and container port (the web and receiver containers both listen on 8080)
-CASAOS_PORTS = {("web", "8080"): "web", ("receiver", "8080"): "receiver", ("app", "8443"): "https"}
+CASAOS_PORTS = {("web", "8080"): "web", ("receiver", "8080"): "receiver", ("app", "8443"): "https", ("app", "8444"): "sharing"}
 
 
 # what a compose service has, read here rather than from deploy/check.py, so that stores.py runs from a copied tree;
