@@ -2116,8 +2116,54 @@ class NewPhrase(Base):
         self.db.execute("""INSERT INTO offsite_runs(kind, origin, state, created_name, created, result)
                            VALUES('rekey', 'manual', 'done', 'ada', 1, ?)""",
                         (json.dumps({"retired": ["sanguity-keys-5.sge", "../x"], "target": "here"}),))
-        self.assertEqual(offsite_jobs._retired(self.db, "here"), {"sanguity-keys-5.sge"})
-        self.assertEqual(offsite_jobs._retired(self.db, "elsewhere"), {"sanguity-keys-4.sge"})
+        at = {"sanguity-keys-4.sge": 1, "sanguity-keys-5.sge": 1}
+        self.assertEqual(offsite_jobs._retired(self.db, "here", at), {"sanguity-keys-5.sge"})
+        self.assertEqual(offsite_jobs._retired(self.db, "elsewhere", at), {"sanguity-keys-4.sge"})
+        self.assertEqual(offsite_jobs._retired(self.db, "here", {}), set(), "gone from the storage")
+
+    # review 1221, I4: a retired name counts only for what was there around when the run that named it began
+
+    def test_a_retired_name_is_ours_only_as_it_was(self):
+        for started, finished, state in ((5000, 5010, "done"), (5000, 900000, "failed"), (None, None, "failed")):
+            # (the second: killed, and marked interrupted when the app next started, days later)
+            with self.subTest(started=started, finished=finished):
+                self.db.execute("DELETE FROM offsite_runs")
+                self.db.execute("""INSERT INTO offsite_runs(kind, origin, state, created_name, created, started, finished, result)
+                                   VALUES('rekey', 'manual', ?, 'ada', 5000, ?, ?, ?)""",
+                                (state, started, finished, json.dumps({"retired": ["sanguity-keys-5.sge"], "target": "here"})))
+                for at, ours in ((10, True), (5000 + offsite_jobs.NAMED_FOR, True), (5001 + offsite_jobs.NAMED_FOR, False)):
+                    self.assertEqual(offsite_jobs._retired(self.db, "here", {"sanguity-keys-5.sge": at}),
+                                     {"sanguity-keys-5.sge"} if ours else set(), at)
+
+    def _anothers_under_a_name_once_ours(self):
+        """Our plain envelope retired, then deleted; then another install's, under its own phrase, takes that name."""
+        self.sent()
+        self.fake.fail("DELETE", "object", 403, "AccessDenied")
+        self.assertEqual(self.new_phrase()["result"]["retired"], ["sanguity-keys.sge"])
+        self.assertEqual(self.ask("rekey", now=self.t + 1)["state"], "done")
+        self.assertNotIn("sanguity/sanguity-keys.sge", self.fake.keys())
+        later = self.t + 2 * DAY
+        theirs = offsite.seal_envelope(bytes(16), [K9], "other", later)
+        self.fake.put_object("sanguity/sanguity-keys.sge", theirs, at=later)
+        return later, theirs
+
+    def test_another_install_s_envelope_under_that_name_holds_the_lease(self):
+        later, theirs = self._anothers_under_a_name_once_ours()
+        self.assertTrue(self.ask("list", now=later + 1)["result"]["lease"])
+        r = self.ask("rekey", now=later + 2)
+        self.assertEqual((r["state"], r["result"]["lease"], "retired" in r["result"]), ("done", True, False))
+        self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], theirs)
+
+    def test_turning_off_never_deletes_another_install_s(self):
+        later, theirs = self._anothers_under_a_name_once_ours()
+        then = later + 8 * DAY   # their lease over
+        for escrow in (True, False):
+            with self.subTest(escrow=escrow):
+                configure(self.db, self.fake, phrase=P2, escrow=escrow)
+                rid = offsite_jobs.submit(self.db, "prune", who=ADMIN, params={"all": True})
+                offsite_jobs.run(rid, then)
+                self.assertEqual(self.last("prune")["state"], "done", self.last("prune")["message"])
+                self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], theirs)
 
     def test_a_new_phrase_s_envelope_takes_the_next_number(self):
         self.sent()
