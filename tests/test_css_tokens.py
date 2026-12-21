@@ -1366,6 +1366,19 @@ class CssTokens(unittest.TestCase):
             self.assertEqual([f"{m[1]}{{{m[2]}}} and app.css's {s[1]}{{{s[2]}}}" for m, s in pairs], [],
                              f"{sheet}: this rule's place against app.css's decides an element's style: keep it in app.css")
 
+    def test_offsite_choice_hint_overrides_utilities_margin_reset(self):   # #1321, #156
+        """p.hint.ofs-choice-hint carries both classes: .ofs-dlg .ofs-choice-hint must follow .ofs-dlg :is(.hint,.ofs-err)
+        inside app.css's @layer utilities so margin:0 doesn't drop its left indent."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            app = layered_rules(f.read())
+        with open(os.path.join(ROOT, "www", "css", "settings.css"), encoding="utf-8") as f:
+            settings = layered_rules(f.read())
+        self.assertEqual([s for _, s, _ in settings if s == ".ofs-dlg .ofs-choice-hint"], [])
+        util = [(s, d) for ctx, s, d in app if "@layer utilities" in ctx]
+        reset_i = next(i for i, (s, d) in enumerate(util) if s == ".ofs-dlg :is(.hint,.ofs-err)" and "margin:0" in d)
+        hint_i = next((i for i, (s, d) in enumerate(util) if s == ".ofs-dlg .ofs-choice-hint" and "margin-left:" in d), -1)
+        self.assertGreater(hint_i, reset_i, ".ofs-dlg .ofs-choice-hint must follow .ofs-dlg :is(.hint,.ofs-err) in @layer utilities")
+
 
 if __name__ == "__main__":
     if "--counts" in sys.argv[1:]:

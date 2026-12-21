@@ -95,7 +95,6 @@ main[data-group=backups] #backupNotice{display:none}   /* the Backups group says
 .ofs-dlg .ofs-err{font-weight:var(--fw-semibold);border-left:3px solid var(--warn);padding-left:var(--sp-2)}   /* (no new red: test_css_tokens) */
 :is(.ofs-dlg,.ofs-off-ask) .ofs-radios{border:0;margin:var(--sp-3) 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
 :is(.ofs-dlg,.ofs-off-ask) .ofs-radio{display:flex;align-items:flex-start;gap:var(--sp-2);font-size:var(--fs-3)}
-.ofs-dlg .ofs-choice-hint{margin-left:calc(var(--sp-2) + 1.25em)}
 .ofs-dlg .ofs-counts{display:flex;flex-wrap:wrap;gap:0 var(--sp-4)}
 .ofs-dlg .ofs-counts .ofs-field{margin:var(--sp-1) 0}
 .ofs-dlg .ofs-more{margin:var(--sp-3) 0;font-size:var(--fs-3)}
