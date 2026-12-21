@@ -16533,7 +16533,7 @@ def notify_check(check, browser, base, cookies):
     General → Notifications drawn, an http:// server on the internet refused, the server and its access token saved
     from the group's bar (the token never on the page after), Send a test reaching the admin's own topic; You →
     Notifications shown only once a server is set, with this person's own topic to subscribe to (Make a new topic
-    replacing it) and each profile's New results, Dose reminders and Running low (Say which medication under it, by the
+    replacing it) and each profile's New records, Dose reminders and Running low (Say which medication under it, by the
     keyboard: refill 7) turned on at once; Outside connections listing
     it. Each part at 320 px, at 200% text, dark, in forced colours, with no serious axe finding. Puts everything back
     as it was. Returns script errors."""
@@ -16613,10 +16613,10 @@ def notify_check(check, browser, base, cookies):
         db = dbm1130.connect()
         kinds = [r[0] for r in db.execute("SELECT kind FROM notify_optins WHERE profile_id=1")]
         db.close()
-        check("…You → Notifications, once a server is set: each profile this person can see with New results, Dose "
+        check("…You → Notifications, once a server is set: each profile this person can see with New records, Dose "
               "reminders and Running low, a box turned on at once and said",
               len(rows) >= 2 and all(n == 3 for _, n in rows) and kinds == ["doses"], [rows, kinds])   # owner OK 2026-12-19 (Question 6)
-        # (#1442) connected sources off: only Dose reminders, and the card's words don't name New results or a portal
+        # (#1442, #1670 whats-new 4) connected sources off: New records, Dose reminders and Running low still, and the card's words name no portal
         from server import settings as set1442n
         def cs1442n(on):
             dbc = dbm1130.connect()
@@ -16629,14 +16629,17 @@ def notify_check(check, browser, base, cookies):
             page.goto(base + "/settings.html?profile=1#notify")
             page.wait_for_selector("#notify:not([hidden]) [data-profile]", timeout=20000)
             off1442 = js("""() => [[...document.querySelectorAll('#notify [data-profile]')].map(r => [...r.querySelectorAll('input[type=checkbox]')].map(i => i.dataset.kind).join()),
-              document.getElementById('notify').innerText]""")
+              document.getElementById('notify').textContent + '\\n' + (document.querySelector('#groupTitle + .info .about-words')?.textContent || '')]""")
         finally:
             cs1442n(True)
-        check("…with connected sources off, each profile offers Dose reminders and Running low alone and the card's words don't name New results",
-              off1442[0] and all(k == "doses,refills" for k in off1442[0]) and "New results" not in off1442[1] and "portal" not in off1442[1], off1442)   # owner OK 2026-12-19 (Question 6)
+        check("…with connected sources off, each profile offers New records, Dose reminders and Running low, and the card's words name no portal",   # (#1670, #1667)
+              off1442[0] and all(k == "results,doses,refills" for k in off1442[0]) and "New records" in off1442[1] and "portal" not in off1442[1], off1442)
         page.goto("about:blank")
         page.goto(base + "/settings.html?profile=1#notify")
         page.wait_for_selector("#notify:not([hidden]) input[data-kind=results]", timeout=20000)
+        on1670 = js("document.getElementById('notify').textContent + '\\n' + (document.querySelector('#groupTitle + .info .about-words')?.textContent || '')")
+        check("…with them on, New records is described with the connected portal too (#1670)",
+              "New records: when someone else's import or a connected portal brings new records" in on1670, on1670)
         # (#1667, refill 7) Running low and Say which medication under it, by the keyboard, focus kept, said
         rl = "#notify [data-profile='1']"
         def rkinds():

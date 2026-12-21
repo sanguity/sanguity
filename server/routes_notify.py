@@ -119,7 +119,7 @@ class Choice(BaseModel):
 def choose(body: Choice, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, body.profile, "viewer")
     if body.kind not in notify.KINDS and body.kind not in notify.OPTIONS:
-        raise HTTPException(400, "The kinds are new results, dose reminders, running low and say which medication.")
+        raise HTTPException(400, "The kinds are new records, dose reminders, running low and say which medication.")
     if body.on and not notify.configured():
         raise HTTPException(409, "This server sends no notifications: an admin sets its notification server first.")
     if body.on and body.kind in notify.OPTIONS and not notify.wants(db, s["id"], body.profile, notify.OPTIONS[body.kind]):
