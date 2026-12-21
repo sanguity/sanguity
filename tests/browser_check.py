@@ -14457,19 +14457,27 @@ def explain_check(check, browser, base, cookies):
         check("…panels in the heatmap table: ⓘ sits inside th[scope=rowgroup] and Other has none",
               hm_p == [True, False], hm_p)
 
-        # 4. Drawer lab day panel heading (not inside <summary>) + phone sheet at 390 px
+        # 4. Drawer lab day panel heading (info BEFORE details.res in DOM order, not inside <summary>) + switching + standalone result + phone sheet at 390 px
         js(HGB_DRAW)
         page.wait_for_function(f"!!document.querySelector('#drawer {CBC_INFO}')", timeout=10000)
-        dr_p = js(f"""(() => {{ const b = document.querySelector('#drawer {CBC_INFO}'), det = b?.previousElementSibling;
+        dr_p = js(f"""(() => {{ const b = document.querySelector('#drawer {CBC_INFO}'), det = b?.nextElementSibling;
           const h4 = det?.querySelector('summary > h4');
-          return [!!b, !b?.closest('summary'), !!det?.matches('details.res'), h4?.textContent, det?.open]; }})()""")
+          return [!!b, !b?.closest('summary'), !!det?.matches('details.res'), b?.previousElementSibling === null, h4?.textContent, det?.open]; }})()""")
         page.click(f"#drawer {CBC_INFO}")
-        page.wait_for_function("document.getElementById('explainPop').matches(':popover-open')", timeout=5000)
-        dr_open = js(f"[document.querySelector('#drawer {CBC_INFO}').previousElementSibling.open, document.getElementById('explainPop').parentElement.id]")
+        page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
+        dr_open = js(f"[document.querySelector('#drawer {CBC_INFO}').nextElementSibling.open, document.getElementById('explainPop').parentElement.id]")
+        # Switching directly between a panel ⓘ and a lab ? popover on desktop
+        page.click(DR_Q)
+        page.wait_for_function("document.getElementById('explainPop').getAttribute('aria-label') === 'What is Hemoglobin?'", timeout=5000)
+        sw_lab = js(f"[document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded'), document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded')]")
+        page.click(f"#drawer {CBC_INFO}")
+        page.wait_for_function(f"document.getElementById('explainPop').getAttribute('aria-label') === 'About {CBC_P}'", timeout=5000)
+        sw_pan = js(f"[document.querySelector({json.dumps(DR_Q)}).getAttribute('aria-expanded'), document.querySelector('#drawer {CBC_INFO}').getAttribute('aria-expanded')]")
         page.keyboard.press("Escape")
         page.wait_for_timeout(100)
-        check("…panels in the drawer: ⓘ sits beside details.res (not inside <summary>), keeps h4 text strictly the panel name and does not toggle <details>",
-              dr_p[:4] == [True, True, True, CBC_P] and dr_open[0] == dr_p[4] and dr_open[1] in ("body", "drawer"), [dr_p, dr_open])
+        check("…panels in the drawer: ⓘ precedes details.res (not inside <summary>), keeps h4 text strictly the panel name, does not toggle <details>, hosts #explainPop in #drawer, and switches cleanly with a lab ?",
+              dr_p[:5] == [True, True, True, True, CBC_P] and dr_open[0] == dr_p[5] and dr_open[1] == "drawer"
+              and sw_lab == ["false", "true"] and sw_pan == ["false", "true"], [dr_p, dr_open, sw_lab, sw_pan])
 
         # Phone sheet (390 px) for panel ⓘ
         page.set_viewport_size({"width": 390, "height": 844})
@@ -14493,6 +14501,20 @@ def explain_check(check, browser, base, cookies):
             page.set_viewport_size({"width": 1400, "height": 900})
             page.emulate_media(color_scheme="light")
             js("closeDrawer()")
+
+        # Standalone result drawer: panel title gets ⓘ beside #dtitle; non-panel title (e.g. Magnesium) gets none
+        res_st = js(f"""(async () => {{
+          const cbc = EV.find(e => e.k === 'labitem' && DATA.details[e.id]?.type === 'result' && panelName(DATA.details[e.id].order || e.title) === {json.dumps(CBC_P)});
+          const oth = EV.find(e => e.k === 'labitem' && !explainPanel(e.title));
+          if (!cbc || !oth) return [!!cbc, !!oth];
+          openEvent(cbc);
+          const a = [!!document.querySelector('#drawer .dtl.has-info > button.panel-info[aria-label="About {CBC_P}"]'), document.getElementById('dtitle').textContent];
+          await openEvent(oth);
+          const b = [!!document.querySelector('#drawer .dtl .panel-info'), document.querySelector('#drawer .dtl').classList.contains('has-info')];
+          closeDrawer();
+          return [a, b]; }})()""")
+        check("…standalone result drawer: panel title gets ⓘ beside #dtitle (keeping #dtitle text clean) and non-panel result gets none",
+              res_st == [[True, CBC_P], [False, False]], res_st)
         check("…the open panel popover and sheet, light and dark, at 1400 and 390 px: axe-core finds nothing serious", not axe_panel, axe_panel[:6])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
