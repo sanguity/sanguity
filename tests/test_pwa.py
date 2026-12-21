@@ -17,9 +17,10 @@ PAGES = ["index", "login", "setup", "account", "import", "settings", "providers"
 # index.html's order: Labs' charts call Body's (trends.js chartCard → health.js vitalLink)
 TAB_SCRIPTS = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"],
                "health": ["growth", "health"], "costs": ["costs"]}
-# (#1321) the records page's scripts in their order, theme.js first: its markup's, with TAB_FILES' in their places. One a
+# (#1321) the records page's scripts in their order, early.js and theme.js first: its markup's, with TAB_FILES' in their places. One a
 # line: a script added to the records page (its markup, the first load, unless it only draws a waiting tab) is a line here
 RECORDS_SCRIPTS = [
+    "early",
     "theme",
     "util",
     "pwa",
@@ -558,12 +559,15 @@ class Pwa(unittest.TestCase):
     def test_every_page_defers_its_scripts(self):
         # (#1321) a page paints without waiting for its scripts: every script in its body is deferred, so the browser
         # runs them in order once the page is read, and the first paint waits for the stylesheets alone. theme.js stays
-        # in the head, not deferred: it sets the theme before that first paint. While deferred scripts run the document
-        # is "interactive", never "loading", so no script waits on that: it waits for what it needs (pwa.js datesReady)
+        # in the head, not deferred: it sets the theme before that first paint. On index.html, early.js comes first in
+        # the head too, not deferred (cold-load 3b: owner OK 2026-12-21): it starts the boot's first API reads before
+        # the stylesheets arrive. While deferred scripts run the document is "interactive", never "loading", so no script
+        # waits on that: it waits for what it needs (pwa.js datesReady)
         for page in PAGES:
             with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
                 head, body = f.read().split("<body", 1)
-            self.assertEqual(re.findall(r"<script\b[^>]*>", head), ['<script src="js/theme.js">'], page)
+            want_head = ['<script src="js/early.js">', '<script src="js/theme.js">'] if page == "index" else ['<script src="js/theme.js">']
+            self.assertEqual(re.findall(r"<script\b[^>]*>", head), want_head, page)
             tags = re.findall(r"<script\b[^>]*>", body)
             self.assertTrue(tags, page)
             self.assertEqual([t for t in tags if not re.fullmatch(r'<script src="js/[\w-]+\.js" defer>', t)], [], page)
@@ -574,6 +578,32 @@ class Pwa(unittest.TestCase):
                     if re.search(r"readyState\s*===?\s*[\"']loading[\"']", f.read()):
                         waits.append(name)
         self.assertEqual(waits, [], "a script that waits on the document's \"loading\": deferred, it never is")
+
+    def test_the_records_page_asks_early_and_hands_over_to_api(self):
+        # (#1321, cold-load 3b) early.js starts the boot's first GETs from index.html's <head> before any stylesheet,
+        # declares one global (sgEarlyEnd), is kept by the service worker, is called by app.js right after the ready
+        # mark, and matches util.js api()'s GET call shape.
+        with open(os.path.join(WWW, "index.html"), encoding="utf-8") as f:
+            head = f.read().split("<body", 1)[0]
+        self.assertIn('<script src="js/early.js"></script>', head)
+        self.assertLess(head.index('<script src="js/early.js"></script>'), head.index('<link rel="stylesheet"'))
+        for page in PAGES:
+            if page == "index":
+                continue
+            with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
+                self.assertNotIn("early.js", f.read(), page)
+        with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
+            listed = set(json.loads("[" + re.search(r"const FILES = \[(.*?)\];", f.read(), re.S).group(1).strip().rstrip(",") + "]"))
+        self.assertIn("js/early.js", listed)
+        with open(os.path.join(WWW, "js", "early.js"), encoding="utf-8") as f:
+            self.assertEqual({n for n, _ in top_level_names(f.read())}, {"sgEarlyEnd"})
+        with open(os.path.join(WWW, "js", "app.js"), encoding="utf-8") as f:
+            app_lines = f.read().splitlines()
+        mark = next(i for i, l in enumerate(app_lines) if 'performance.mark("sanguity:ready")' in l)
+        self.assertIn("sgEarlyEnd()", app_lines[mark + 1])
+        with open(os.path.join(WWW, "js", "util.js"), encoding="utf-8") as f:
+            self.assertIn('fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,', f.read(),
+                          "early.js hands its answers to api()'s GET as it makes them: change both")
 
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
