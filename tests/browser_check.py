@@ -23152,6 +23152,99 @@ def unit_review_check(check, browser, base, cookies):
     return errs
 
 
+def manual_unit_check(check, browser, base, cookies):
+    """(needs-a-look 6, #1648, #1671) Typing in a Vitamin D, 25-Hydroxy result in nmol/L into a profile charting ng/mL
+    shows the inline unit question in .man-check, disables Save until chosen, saves as Vitamin D, 25-Hydroxy (nmol/L),
+    and stays clean on 375 px phone width and axe-core (light and dark)."""
+    from server import db as dbm_m, profiles as prof_m, records as rec_m
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    page, errs, pid, name = ctx.new_page(), [], None, "Manual unit check (fictional)"
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        db = dbm_m.connect()
+        try:
+            owner = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+            pid = prof_m.create_profile(db, name, owner_id=owner)
+            with dbm_m.transaction(db):
+                rec_m.store(db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                    {"name": "Vitamin D, 25-Hydroxy", "key": "loinc:62292-8", "loinc": "62292-8", "unit": "ng/mL", "panel": "",
+                     "n": 1, "pts": [["2025-03-04T09:00:00", 30, None, None, "", "30", "Lab A"]], "txt": []}
+                ]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        page.goto(base + f"/sources.html?profile={pid}#manual")
+        page.wait_for_selector("#manAdd", timeout=15000)
+        if not page.locator("#manRows .man-row").count():
+            page.click("#manAdd")
+        row = page.locator("#manRows .man-row").first
+        row.locator("[data-f=date]").fill("2026-03-10")
+        row.locator("[data-f=test]").fill("Vitamin D, 25-Hydroxy")
+        row.locator("[data-f=value]").fill("75")
+        row.locator("[data-f=unit]").fill("nmol/L")
+        page.wait_for_selector("#manRows .man-check fieldset.man-unit", timeout=15000)
+        state = js("""(() => {
+            const fs = document.querySelector('#manRows .man-check fieldset.man-unit');
+            return {
+                legend: fs.querySelector('legend')?.textContent || '',
+                labels: [...fs.querySelectorAll('label.check')].map(l => l.textContent),
+                checked: [...fs.querySelectorAll('input[type=radio]')].map(r => r.checked),
+                disabled: document.getElementById('manSave').disabled,
+                msg: document.getElementById('manMsg').textContent,
+            };
+        })()""")
+        check("(needs-a-look 6, #1648) typing Vitamin D in nmol/L against ng/mL shows the inline unit choice and disables Save until chosen",
+              "Sanguity can't convert nmol/L to this test's ng/mL." in state["legend"]
+              and state["checked"] == [False] * len(state["checked"])
+              and state["disabled"] and "unit choice before saving" in state["msg"], state)
+        # 375 px layout and axe-core in light and dark at 1400 and 375 px
+        bad_m, serious_m = [], []
+        theme_m = js("document.documentElement.dataset.theme || null")
+        for width in (1400, 375):
+            page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+            page.wait_for_timeout(300)
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                if width < 400:
+                    bad_m += phone_fits(page, f"Manual unit question ({theme})")
+                serious_m += axe_check(page, f"Manual unit question at {width} px ({theme})")[0]
+            if width < 400:
+                bad_m += js("""(() => {
+                    const out = [];
+                    if (document.documentElement.scrollWidth > 375) out.push('scrolls sideways: ' + document.documentElement.scrollWidth);
+                    for (const l of document.querySelectorAll('#manRows fieldset.man-unit label.check'))
+                        if (l.getBoundingClientRect().height < 44) out.push('under 44 px: ' + l.textContent);
+                    return out;
+                })()""")
+        js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_m)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…inline unit question fits 375 px with 44 px choices and passes axe-core at 1400 and 375 px, light and dark",
+              not bad_m and not serious_m, (bad_m + serious_m)[:6])
+        # Pick Keep apart, verify Save enables, save, and check Labs
+        row.locator("fieldset.man-unit input[value='apart']").click()
+        page.wait_for_function("!document.getElementById('manSave').disabled", timeout=10000)
+        page.click("#manSave")
+        page.locator("main a:text-is('See them on Labs')").wait_for(timeout=15000)
+        page.locator("main a:text-is('See them on Labs')").click()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && SERIES.length > 0", timeout=20000)
+        names = js("SERIES.filter(s => !s.watch).map(s => s.name).sort()")
+        check("…after choosing Keep apart and saving, Labs charts Vitamin D, 25-Hydroxy (nmol/L) apart",
+              names == ["Vitamin D, 25-Hydroxy", "Vitamin D, 25-Hydroxy (nmol/L)"], names)
+    except Exception as e:
+        check("typing in's unit question (needs-a-look 6) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(needs-a-look 6) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -43400,6 +43493,8 @@ def main():
             drop_profile([page], pidU)
             errs1648r = unit_review_check(check, browser, base, page.context.cookies())
             check("…and no script fails in the import review's unit question (needs-a-look 5, #1648)", not errs1648r, errs1648r)
+            errs1648m = manual_unit_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in typing in's unit question (needs-a-look 6, #1648)", not errs1648m, errs1648m)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one

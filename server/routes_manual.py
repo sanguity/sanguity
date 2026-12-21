@@ -48,7 +48,7 @@ the profile has another for (#822: the phone's scale's, an export's, or one type
 history (routes_person.apply, in the same transaction, logged as that setting's change), not the import: undo leaves
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
-import collections, os
+import collections, json, os
 from datetime import timedelta
 from typing import Any, Dict, List
 
@@ -57,7 +57,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import (activity, db as dbm, importers as registry, jobs, labmap, manual_items, person, preview, profiles as prof,
-               records, routes_person, uploads, watch_store)
+               records, routes_person, unitchoices, unitreview, uploads, watch_store)
 from . import clock, lab_pages   # "What is this test?" pages (#163)
 from . import explanations   # what records mean, in plain words (#1520)
 from .importers import common, csv_labs
@@ -91,6 +91,7 @@ class Row(BaseModel):
 class Rows(BaseModel):
     rows: List[Row] = Field(default_factory=list, max_length=MAX_ROWS)
     items: List[Dict[str, Any]] = Field(default_factory=list, max_length=MAX_ITEMS)
+    units: Dict[str, Any] = Field(default_factory=dict)
     save: bool = False
     keep_duplicates: bool = False
 
@@ -296,6 +297,55 @@ def _heights(db, pid, recs):
     return dup
 
 
+def _have_labs(db, pid):
+    """The profile's charted lab series from the cached records page (no reassembly per keystroke)."""
+    got = records.page(db, pid)
+    return (json.loads(got[0]).get("labs") or []) if got else []
+
+
+def _row_series(got, raw_lab, results):
+    """{series index in raw_lab['labs']: [1-based typed row numbers]} for the valid lab rows."""
+    if not results:
+        return {}
+    series_names = csv_labs._series_names(results)
+    idx_by_name = {s["name"]: i for i, s in enumerate(raw_lab.get("labs") or []) if isinstance(s, dict)}
+    out = {}
+    for n, r, p, _ in got:
+        if not r or p:
+            continue
+        key = (*csv_labs._test(r), csv_labs._unit_key(r["unit"]))
+        sname = series_names.get(key) if r["x"] is not None else series_names.get(key, csv_labs._base_name(r))
+        if sname in idx_by_name:
+            out.setdefault(idx_by_name[sname], []).append(n)
+    return out
+
+
+def _rows_label(ns):
+    if len(ns) == 1:
+        return f"Row {ns[0]}"
+    if len(ns) == 2:
+        return f"Rows {ns[0]} and {ns[1]}"
+    return "Rows " + ", ".join(str(n) for n in ns[:-1]) + f" and {ns[-1]}"
+
+
+def _unit_missing_msg(e, ns):
+    verb = "needs" if len(ns) == 1 else "need"
+    if e.get("exact"):
+        return f"{_rows_label(ns)} {verb} a unit choice: {e['test']} is in {e['unit']} and {e['to_unit']}."
+    if e.get("kind") == "split":
+        return f"{_rows_label(ns)} {verb} a unit choice: {e['test']} is in {e['unit']} and {e['to_unit']}, and Sanguity can't convert between them."
+    return f"{_rows_label(ns)} {verb} a unit choice: Sanguity can't convert {e['unit']} to this test's {e['to_unit']}."
+
+
+_EMPTY_LAB_PLAN = {"auto": {}, "listed": [], "ids": [], "targets": []}
+
+
+def _unit_plan(db, pid, lab):
+    if not lab.get("labs"):
+        return {"asked": [], "ids": []}
+    return unitreview.plan(db, pid, NAME, lab, _EMPTY_LAB_PLAN, have=_have_labs(db, pid))[1]
+
+
 @router.post("/api/profiles/{pid}/manual")
 def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(get_db)):
     """Check typed results and records, and with save, store them. A refusal (400) says which and why, and saves
@@ -308,7 +358,11 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     with common.as_reported(kept):
         matched = _matched(db, pid, got)
         results = [r for _, r, p, _ in got if r and not p]
-        lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, csv_labs.build(results, source=SOURCE, sub=SOURCE)) if results else ({}, {}, [])
+        raw_lab = csv_labs.build(results, source=SOURCE, sub=SOURCE) if results else {}
+        lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
+    row_series = _row_series(got, raw_lab, results)
+    unit_plan = _unit_plan(db, pid, lab)
+    unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
     recs = read_items(db, pid, body.items)
     base = max([e["id"] for e in lab.get("events") or []], default=0)
     found_heights = _heights(db, pid, recs)   # #224, before building: one refused isn't built
@@ -326,10 +380,11 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     with common.as_reported(kept):
         shown = [_describe(*x, matched, dup_rows.get(x[0], False), copy_rows.get(x[0])) for x in got]
     items = [_item(r, found.get(r["n"])) for r in recs]
+    public_units = [{**unitreview.public(e), "rows": unit_rows[e["ref"]]} for e in unit_plan["asked"]]
     bad = [f"Row {n} {'; '.join(p)}." for n, _, p, _ in got if p]
     bad += [f"Record {r['n']} ({(r.get('label') or 'record').lower()}) {'; '.join(r['problems'])}." for r in recs if r["problems"]]
     n_dups = sum(1 for d in dup_rows.values() if d) + sum(1 for d in found.values() if d == "all")
-    answer = {"rows": shown, "items": items, "problems": bad, "duplicates": n_dups}
+    answer = {"rows": shown, "items": items, "units": public_units, "problems": bad, "duplicates": n_dups}
     if not body.save:
         return answer
     if not got and not recs:
@@ -337,7 +392,22 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     if bad:
         msg = " ".join(bad[:5]) + (f" And {len(bad) - 5} more." if len(bad) > 5 else "") + " Nothing was saved."
         return JSONResponse({"detail": msg, **answer}, status_code=400)
-    new = data if body.keep_duplicates else preview.trim(data, dups)
+    active_rows = {e["ref"]: [n for n in unit_rows[e["ref"]] if body.keep_duplicates or not dup_rows.get(n)]
+                   for e in unit_plan["asked"]}
+    active_asked = [e for e in unit_plan["asked"] if active_rows[e["ref"]]]
+    sent_units = {str(k)[:20]: v for k, v in list((body.units or {}).items())[:MAX_ROWS] if isinstance(v, dict)}
+    try:
+        checked_units = unitreview.check_sent(active_asked, sent_units)
+    except unitreview.NotOffered as e:
+        return JSONResponse({"detail": str(e), **answer}, status_code=400)
+    missing_units = [_unit_missing_msg(e, active_rows[e["ref"]]) for e in active_asked if e["ref"] not in checked_units]
+    if missing_units:
+        msg = " ".join(missing_units[:5]) + (f" And {len(missing_units) - 5} more." if len(missing_units) > 5 else "") + " Nothing was saved."
+        return JSONResponse({"detail": msg, **answer}, status_code=400)
+    active_plan = {"asked": active_asked, "ids": unit_plan["ids"]}
+    picks = unitreview.choices(active_plan, checked_units)
+    renamed = labmap.apply(data, picks["rename"]) if picks["rename"] else data
+    new = renamed if body.keep_duplicates else preview.trim(renamed, dups)
     watch = _without_watch_dups(built["watch"], origin["watch"], found, body.keep_duplicates)
     heights = [h for n, h in origin["heights"] if body.keep_duplicates or n not in found]   # #224
     if not preview.adds_anything(new) and not watch and not heights:
@@ -351,6 +421,8 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     saved_rows = sum(1 for n, r, p, _ in got if r and not p and (body.keep_duplicates or not dup_rows.get(n)))
     kinds = ["labs"] * saved_rows + [r["kind"] for r in recs if body.keep_duplicates or found.get(r["n"]) != "all"]
     counts["typed"] = dict(sorted(collections.Counter(kinds).items()))
+    if picks["n"]:
+        counts["unit_choices"] = picks["n"]
     files, iid = built["files"], None
     with dbm.transaction(db):
         # the duplicates found again, now that nothing else can save (#592): the same records sent twice at once (two
@@ -361,6 +433,9 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
             if (again[0], again[2]) != seen:
                 raise HTTPException(409, "Some of these records were saved in this profile just now, from another tab or "
                                          "by someone else. Nothing was saved: check them again, then save.")
+        if results and _unit_plan(db, pid, lab) != unit_plan:
+            raise HTTPException(409, "This profile's units or unit choices changed just now, from another tab or "
+                                     "by someone else. Nothing was saved: check them again, then save.")
         if heights:   # About this person's history, not the import's (manual_items.py, HEIGHT): first, so a refusal saves nothing
             days = {h["date"] for h in heights}
             routes_person.apply(db, s, pid, lambda have: {"heights": [h for h in have["heights"] if h["date"] not in days] + heights},
@@ -371,13 +446,21 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
             iid = records.store(db, pid, new, NAME, fmt=NAME, by=s["id"])   # who typed it in, for the history (#325)
             prof.link_documents(db, iid, keepdocs)
             labmap.used(db, matches)   # the lab-name matches it's saved with (#500)
+            labmap.keep_review(db, pid, NAME, raw_lab, picks["keep"], s, import_id=iid)   # (needs-a-look 6, #1648)
+            for test, code, unit, choice, to in picks["unit"]:
+                unitchoices.write(db, pid, s, test, code, unit, choice, to, import_id=iid)
+            if picks["unit"]:
+                records._bump(db, pid)
+            unitchoices.used(db, unit_plan["ids"])
             if watch:   # last: its file is written once everything else is in the transaction
                 w = watch_store.save_import(db, pid, watch, import_id=iid)
                 counts.update(watch_days=w["days"], workouts=w["workouts"], **({"readings": w["readings"]} if w.get("readings") else {}))
             # what was typed, for Import history and the Undo's question (history.py, #517): the rows can't say it (a
             # problem is in the profile's lists, a vitals entry is charted as results, a weight is watch data)
             db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({"counts": counts}), iid))
-            activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts, **({"skipped": skipped} if skipped else {})},
+            activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts,
+                                                **({"skipped": skipped} if skipped else {}),
+                                                **({"units": picks["n"]} if picks["n"] else {})},
                          ip=_client_ip(request))
             from . import notify   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it, not to whoever typed it
             notify.imported(db, pid, iid)
