@@ -896,24 +896,45 @@ class PageJs(unittest.TestCase):
         self.assertEqual(got, [*table.values(), "Working", "Working"])
 
     def test_the_recovery_sheet(self):
+        # Q3 (a, owner OK 2026-12-19): the sheet adds Address, Region, Addressing and the recover-offsite command
         words = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse"]
-        place = {"server": "Zq7 Home (fictional)", "endpoint": "https://s3.zq7.example:9000", "bucket": "zq7-bucket",
-                 "prefix": "sanguity/home", "access_key_id": "ZQ7FICTIONALKEYID000", "secret": "zq7-fictional-secret-0000"}
+        place = {"server": "Zq7 Home (fictional)", "endpoint": "https://s3.zq7.example:9000", "region": "",
+                 "bucket": "zq7-bucket", "prefix": "sanguity/home", "addressing": "virtual",
+                 "access_key_id": "ZQ7FICTIONALKEYID000", "secret": "zq7-fictional-secret-0000"}
         got = ofs_js(f"ofsSheetText({json.dumps(place)}, {json.dumps(words)}, Date.UTC(2026, 11, 18, 12))")
         self.assertEqual(got, "\n".join([
             "Sanguity recovery sheet",
             "Server: Zq7 Home (fictional)",
             "Made: Dec 18, 2026",
-            "Storage: S3-compatible at s3.zq7.example:9000",
+            "Storage: S3-compatible",
+            "Address: https://s3.zq7.example:9000",
+            "Region: us-east-1",
             "Bucket: zq7-bucket",
             "Folder: sanguity/home",
+            "Addressing: virtual",
             "Recovery phrase:",
             *[f"{i:2d} {w}" for i, w in enumerate(words, 1)],
             "Keep this somewhere other than the server. With this phrase and the storage's own sign-in (not written here), every "
-            "copy can be opened on a new machine: README → Off-site copies → Recovering on a new machine.",
+            "copy can be opened on a new machine. Install Sanguity there, then run:",
+            "  docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite",
+            "It asks for what this sheet says. README → Off-site copies → Recovering on a new machine has the rest, and the command "
+            "for TrueNAS, Unraid and CasaOS.",
             ""]))
         self.assertNotIn("ZQ7FICTIONALKEYID000", got)
         self.assertNotIn("zq7-fictional-secret", got)
+
+    def test_one_command_everywhere(self):
+        """The recovery sheet, README, setup.py's docstring and its Next line all give the exact same command."""
+        cmd = "docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite"
+        words = ["abandon"] * 10
+        sheet = ofs_js(f"ofsSheetText({json.dumps({'server': 's', 'endpoint': 'https://s3.zq7.example', 'region': 'r', 'bucket': 'b', 'prefix': 'p', 'addressing': 'path'})}, {json.dumps(words)}, Date.UTC(2026, 11, 18, 12))")
+        self.assertIn(cmd, sheet)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        self.assertIn(cmd, readme.split("#### Recovering on a new machine", 1)[1].split("### ", 1)[0])
+        with open(os.path.join(ROOT, "docker", "setup.py"), encoding="utf-8") as f:
+            setup_src = f.read()
+        self.assertIn(cmd, setup_src)
 
     def test_what_s_not_saved(self):
         """ofsDirty: values typed, or a phrase shown and not confirmed, are asked about before the dialog closes."""
@@ -997,14 +1018,17 @@ class PageJs(unittest.TestCase):
     def test_turned_off_says_what_was_deleted(self):
         """(I3) turning off with the copies deleted says the copies and key envelopes deleted, and what's locked there."""
         got = ofs_js("[{deleted: 1, locked: 0, envelopes: 1, envelopes_left: 0}, {deleted: 3, locked: 2, envelopes: 0, envelopes_left: 1},"
-                     " {deleted: 0, locked: 0, envelopes: 0, envelopes_left: 0}, {deleted: 0, locked: 1, envelopes: 2, envelopes_left: 2}].map(ofsOffSaid)")
+                     " {deleted: 0, locked: 0, envelopes: 0, envelopes_left: 0}, {deleted: 0, locked: 1, envelopes: 2, envelopes_left: 2},"
+                     " {deleted: 0, locked: 0, envelopes: 0, envelopes_left: 1}, {deleted: 0, locked: 0, envelopes: 0, envelopes_left: 2}].map(ofsOffSaid)")
         self.assertEqual(got, [
             "Off-site copies are off. Deleted 1 copy and the key envelope.",
             "Off-site copies are off. Deleted 3 copies. 2 copies are locked at the storage and stay there until their lock ends. "
             "A key envelope is locked there too, and still opens with the recovery phrase until then.",
             "Off-site copies are off.",
             "Off-site copies are off. Deleted 2 key envelopes. 1 copy is locked at the storage and stays there until its lock ends. "
-            "2 key envelopes are locked there too, and still open with the recovery phrase until then."])
+            "2 key envelopes are locked there too, and still open with the recovery phrase until then.",
+            "Off-site copies are off. A key envelope is locked there, and still opens with the recovery phrase until its lock ends.",
+            "Off-site copies are off. 2 key envelopes are locked there, and still open with the recovery phrase until their lock ends."])
 
     def test_nothing_at_load(self):
         """Its names alone, each ofs/OFS (test_pwa's rule): nothing drawn, asked or listened for as it loads."""

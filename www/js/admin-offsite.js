@@ -34,15 +34,17 @@ function ofsEstimateSaid(keep, bytes) {
   return `At most ${ofsCopies(e.n)}` + (e.size ? `; about ${e.size} at today's backup size.` : ".");
 }
 /* the recovery sheet, printed or downloaded (sanguity-recovery.txt): where the copies are and the phrase, never the
-   storage's sign-in. place: {server, endpoint, bucket, prefix}; made: when (ms) */
+   storage's sign-in. place: {server, endpoint, region, bucket, prefix, addressing}; made: when (ms) */
 function ofsSheetText(place, words, made) {
-  let host = place.endpoint;
-  try { host = new URL(place.endpoint).host; } catch (e) { /* weakened: an address that isn't one is written as typed */ }
-  return ["Sanguity recovery sheet", `Server: ${place.server}`, `Made: ${fmtD(made)}`, `Storage: S3-compatible at ${host}`,
-    `Bucket: ${place.bucket}`, `Folder: ${place.prefix}`, "Recovery phrase:",
+  return ["Sanguity recovery sheet", `Server: ${place.server}`, `Made: ${fmtD(made)}`, "Storage: S3-compatible",
+    `Address: ${place.endpoint}`, `Region: ${place.region || "us-east-1"}`, `Bucket: ${place.bucket}`,
+    `Folder: ${place.prefix}`, `Addressing: ${place.addressing || "path"}`, "Recovery phrase:",
     ...words.map((w, i) => `${String(i + 1).padStart(2)} ${w}`),
     "Keep this somewhere other than the server. With this phrase and the storage's own sign-in (not written here), every " +
-    "copy can be opened on a new machine: README → Off-site copies → Recovering on a new machine.", ""].join("\n");
+    "copy can be opened on a new machine. Install Sanguity there, then run:",
+    "  docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite",
+    "It asks for what this sheet says. README → Off-site copies → Recovering on a new machine has the rest, and the command " +
+    "for TrueNAS, Unraid and CasaOS.", ""].join("\n");
 }
 
 /* ---------------------------------------------------------------- the card */
@@ -189,9 +191,10 @@ function ofsFinished(run, was) {
 function ofsOffSaid(res) {
   const n = res.deleted || 0, m = res.locked || 0, e = res.envelopes || 0, k = res.envelopes_left || 0;
   const gone = [n ? ofsCopies(n) : null, e ? (e === 1 ? "the key envelope" : `${e} key envelopes`) : null].filter(Boolean).join(" and ");
+  const until = m ? "until then" : k === 1 ? "until its lock ends" : "until their lock ends";
   return "Off-site copies are off." + (gone ? ` Deleted ${gone}.` : "") +
     (m ? ` ${ofsCopies(m)} ${m === 1 ? "is locked at the storage and stays there until its lock ends." : "are locked at the storage and stay there until their lock ends."}` : "") +
-    (k ? ` ${k === 1 ? "A key envelope is locked there too, and still opens" : `${k} key envelopes are locked there too, and still open`} with the recovery phrase until then.` : "");
+    (k ? ` ${k === 1 ? "A key envelope is locked there" : `${k} key envelopes are locked there`}${m ? " too" : ""}, and still ${k === 1 ? "opens" : "open"} with the recovery phrase ${until}.` : "");
 }
 
 /* ---------------------------------------------------------------- the card's buttons */
@@ -489,7 +492,8 @@ async function ofsConfirm(st) {
 /* where the sheet says the copies are: the dialog's values, else what's saved */
 function ofsPlaceOf(st) {
   const v = st.inputs.endpoint ? ofsValues(st) : OFS.settings;
-  return {server: (typeof ME !== "undefined" && ME?.instance_name) || location.host, endpoint: v.endpoint, bucket: v.bucket, prefix: v.prefix};
+  return {server: (typeof ME !== "undefined" && ME?.instance_name) || location.host, endpoint: v.endpoint,
+    region: v.region, bucket: v.bucket, prefix: v.prefix, addressing: v.addressing};
 }
 /* printed: the sheet alone (app.css: html.ofs-printing), gone once printing's done or the dialog closes */
 function ofsPrint(st) {
