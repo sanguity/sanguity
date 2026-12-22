@@ -2971,10 +2971,10 @@ class ReadCopyGoesWithTheDocument(unittest.TestCase):
         self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid), 0)
         self.assertEqual(len(self.holders()), 1, "the document's own file stays")
 
-    def leave_copy(self, doc, job=True):   # an upload holding the document's bytes under its read copy's name
+    def leave_copy(self, doc, job=True, data=None):   # an upload holding the document's bytes under its read copy's name
         db = dbm.connect()
         up = uploads.create(db, self.pid, self.robin)
-        uploads.add_file(db, self.pid, up, f"{doc}.pdf", io.BytesIO(self.data))
+        uploads.add_file(db, self.pid, up, f"{doc}.pdf", io.BytesIO(data or self.data))
         uploads.finish(db, self.pid, up)
         if job:
             db.execute("INSERT INTO jobs(profile_id, upload_id, importer, state, created, created_by) VALUES(?, ?, 'scan-labs', 'done', 0, ?)",
@@ -3026,6 +3026,42 @@ class ReadCopyGoesWithTheDocument(unittest.TestCase):
         db.close()
         self.assertEqual((e.exception.status, str(e.exception)), (404, "Document not found."))
         self.assertEqual(self.holders(), [])
+
+    def test_an_undo_looks_once_however_many_documents_it_holds(self):
+        from server import history
+        bytes_of = {self.add(self.data + b"\n% " + str(i).encode(), f"d{i}.pdf"): self.data + b"\n% " + str(i).encode()
+                    for i in range(12)}
+        docs = set(bytes_of)
+        for _ in range(4):   # uploads of the profile no scan-labs job names
+            db = dbm.connect()
+            up = uploads.create(db, self.pid, self.robin)
+            uploads.add_file(db, self.pid, up, "plain.pdf", io.BytesIO(b"%PDF-1.4 fictional"))
+            uploads.finish(db, self.pid, up)
+            db.close()
+        db, real, seen = dbm.connect(), uploads.ready_entries, []
+
+        def counted(*a):   # weakened: counts the manifests opened, as they are
+            seen.append(a[2])
+            return real(*a)
+        with mock.patch.object(uploads, "ready_entries", counted):
+            self.assertEqual(jobs.read_copies(db, self.pid, docs), [])
+            self.assertEqual(jobs.reading_jobs(db, self.pid, docs), {})
+        self.assertEqual(seen, [], "no scan-labs job: no manifest opened")
+        mine = sorted(docs)[:3]
+        copies = [self.leave_copy(d, data=bytes_of[d]) for d in mine]
+        with mock.patch.object(uploads, "ready_entries", counted):
+            self.assertEqual(jobs.read_copies(db, self.pid, docs), copies)
+        self.assertEqual(sorted(seen), copies, "one manifest per read copy, not one per document")
+        calls = []
+        for name in ("read_copies", "reading_jobs"):
+            fn = getattr(jobs, name)
+            p = mock.patch.object(jobs, name, lambda *a, fn=fn, name=name: calls.append(name) or fn(*a))
+            p.start()
+            self.addCleanup(p.stop)
+        iid = one("SELECT import_id FROM documents WHERE id=?", mine[0])
+        history.undo(db, self.pid, iid, self.who)
+        db.close()
+        self.assertEqual(calls, ["reading_jobs", "read_copies"])
 
     def test_a_damaged_manifest_doesnt_fail_a_delete(self):
         doc = self.add()

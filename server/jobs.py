@@ -1471,51 +1471,64 @@ READING_ALREADY = "Its results are being read already: the import waits for you 
 def read_copy(db, pid, upload_id, doc=None):
     """The id of the stored document an upload is the copy of, else None: a ready upload of one file named <doc>.<ext>
     (read_results' name for it) of a document of the profile, of that ext and as many bytes as the document's file.
-    doc: only that document's. A scan sent on Sources, whatever its name, is never one; nor is a file no scan-labs job of
-    the profile names, one another kind of job read, or one a stored document lies in (a bill's or a typed-in document's
-    file with the same name and bytes)."""
+    doc: only that document's (an id), or only one of a set of ids. A scan sent on Sources, whatever its name, is never
+    one; nor is a file no scan-labs job of the profile names, one another kind of job read, or one a stored document lies
+    in (a bill's or a typed-in document's file with the same name and bytes). The cheap conditions (jobs) come first: a
+    manifest is opened, and a path looked at, only for an upload a scan-labs job names."""
+    if not db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND importer='scan-labs' LIMIT 1",
+                      (upload_id, pid)).fetchone() \
+            or db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND IFNULL(importer, '')<>'scan-labs' LIMIT 1",
+                          (upload_id, pid)).fetchone():
+        return None
     entries = uploads.ready_entries(db, pid, upload_id)
     m = re.fullmatch(r"([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9]{1,5})", entries[0]["p"]) if len(entries) == 1 else None
-    if not m or doc not in (None, m.group(1)):
+    if not m or (doc is not None and m.group(1) != doc and m.group(1) not in (doc if isinstance(doc, (set, frozenset)) else ())):
         return None
     row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
     path = crypto.dec(row["path"]) if row else None
     if not path or (row["ext"] or "").lower() != m.group(2).lower() or not os.path.isfile(path) \
-            or crypto.plain_size(path) != entries[0]["n"]:
-        return None
-    if not db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND importer='scan-labs' LIMIT 1",
-                      (upload_id, pid)).fetchone() \
-            or db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND IFNULL(importer, '')<>'scan-labs' LIMIT 1",
-                          (upload_id, pid)).fetchone() or uploads.in_use(db, pid, upload_id):
+            or crypto.plain_size(path) != entries[0]["n"] or uploads.in_use(db, pid, upload_id):
         return None
     return m.group(1)
 
 
-def read_copies(db, pid, doc):
-    """The ids of the uploads that are read copies (read_copy) of document doc of the profile: those of reads now over,
-    and those an earlier version left. One whose manifest can't be read is skipped (logged, ids only)."""
+def read_copies(db, pid, docs):
+    """The ids of the uploads that are read copies (read_copy) of document docs (an id, or a set of ids) of the profile:
+    those of reads now over, and those an earlier version left. One pass whatever the number of documents: only the
+    uploads a scan-labs job of the profile names are looked at, each opened once. One whose manifest can't be read is
+    skipped (logged, ids only)."""
     out = []
-    for r in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state='ready'", (pid,)).fetchall():
+    for r in db.execute("""SELECT DISTINCT u.id FROM uploads u JOIN jobs j ON j.upload_id=u.id AND j.profile_id=u.profile_id
+                           WHERE u.profile_id=? AND u.state='ready' AND j.importer='scan-labs' ORDER BY u.id""", (pid,)).fetchall():
         try:
-            if read_copy(db, pid, r["id"], doc):
+            if read_copy(db, pid, r["id"], docs):
                 out.append(r["id"])
         except Exception as e:   # weakened: (#1398) a manifest that won't read (damaged, another key) never fails a Delete
             log.error("upload %s: couldn't be checked for a copy of a document (%s)", r["id"], type(e).__name__)
     return out
 
 
-def reading_job(db, pid, doc):
-    """The id of a job of the profile reading this document's lab results (queued, running or in its review), else
-    None."""
+def reading_jobs(db, pid, docs):
+    """{document id: the id of the first job of the profile reading its lab results (queued, running or in its review)}
+    for those of docs (a set of ids) with one; each open job's manifest read once, however many documents."""
+    out = {}
     for j in db.execute("SELECT id, upload_id FROM jobs WHERE profile_id=? AND importer='scan-labs' "
                         "AND state IN ('queued', 'running', 'preview') ORDER BY id", (pid,)).fetchall():
         try:
             names = uploads.manifest(db, pid, j["upload_id"])
         except uploads.UploadError:
             continue
-        if any(n.rsplit(".", 1)[0] == doc for n in names):
-            return j["id"]
-    return None
+        for n in names:
+            d = n.rsplit(".", 1)[0]
+            if d in docs:
+                out.setdefault(d, j["id"])
+    return out
+
+
+def reading_job(db, pid, doc):
+    """The id of a job of the profile reading this document's lab results (queued, running or in its review), else
+    None."""
+    return reading_jobs(db, pid, {doc}).get(doc)
 
 
 def _scan(mod, files):
