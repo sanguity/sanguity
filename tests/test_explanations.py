@@ -634,16 +634,21 @@ class File(unittest.TestCase):
 
         # (slice 10 review) the meter adds every claim's share (costplan.years), so it isn't the plan's own total
         self.assertEqual(costs["oop-max"]["text"],
-                         "The limit a health plan puts on covered, in-network cost sharing in a plan year, after which it pays"
-                         " covered, in-network services in full. Sanguity adds the patient share of every claim, including out-of-network and denied claims, so the plan's own total can differ.")
+                         "The limit a health plan puts on covered, in-network cost sharing in a plan year, after which it pays "
+                         "covered, in-network services in full. Sanguity adds the patient share of every claim, including "
+                         "out-of-network and denied claims, so the plan's own total can differ.")
         # (slice 10 review) usually: no page says it of every such claim
         self.assertEqual(costs["provider-denied"]["text"],
                          "On a claim, this usually says that the provider has to correct or resubmit it, and that the patient "
                          "isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason.")
         # (slice 10 review) every importer files a pharmacy claim as a fill
         self.assertEqual(next(e for e in terms if e["id"] == "claim")["text"],
-                         "An insurance claim sent to a health plan for a visit, test or procedure, with its billed, paid and p"
-                         "atient share amounts. Pharmacy claims are kept as pharmacy fills, with Medications.")
+                         "An insurance claim sent to a health plan for a visit, test or procedure, with its billed, paid and "
+                         "patient share amounts. Pharmacy claims are kept as pharmacy fills, with Medications.")
+        # (slice 10 review) CMS: a remark code, no word of appeal steps
+        self.assertEqual(costs["denied"]["text"],
+                         "A claim or line the insurer declined to pay as submitted. The explanation of benefits usually gives "
+                         "the reason.")
         # UI wiring and provider-denied note source + offline fallback parity
         self.assertIn('explainTermsButton("claim", "About these words")', drawer_src)
         self.assertIn('explainTerm("provider-denied")', drawer_src)
