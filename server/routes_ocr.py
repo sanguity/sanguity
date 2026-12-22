@@ -76,9 +76,11 @@ def ocr_download(body: Code, request: Request, s=Depends(admin), db=Depends(get_
 def ocr_remove(code: str, request: Request, s=Depends(admin), db=Depends(get_db)):
     fresh(request, s, "remove a text recognition language")
     name = next((x["name"] for x in ocr.languages() if x["code"] == code and not x["built_in"]), None)
-    if name is None or not ocr.remove_language(code):
+    if name is None:
         raise HTTPException(404, "There's no such language file here.")
-    with dbm.transaction(db):
+    with dbm.transaction(db):   # the admin asked again before the file goes
+        if not ocr.remove_language(code):
+            raise HTTPException(404, "There's no such language file here.")
         wanted = settings.stored(db, "install").get("ocr.languages")
         if wanted and code in wanted:
             settings.put(db, "ocr.languages", [c for c in wanted if c != code], by=s["id"])

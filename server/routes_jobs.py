@@ -23,7 +23,7 @@ from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from . import crypto, importers as registry, jobs, labmap, main
+from . import crypto, db as dbm, importers as registry, jobs, labmap, main
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -50,7 +50,8 @@ def start_import(pid: int, upload_id: str, request: Request, body: Optional[Star
             return {"id": jid}
         if state == "done":
             raise HTTPException(409, "This upload has been imported already.")
-    return {"id": jobs.submit(db, pid, upload_id, s["id"], name or None, _client_ip(request))}
+    with dbm.transaction(db):   # the person's access asked again under the write lock, as for every write
+        return {"id": jobs.submit(db, pid, upload_id, s["id"], name or None, _client_ip(request))}
 
 
 @router.get("/api/profiles/{pid}/jobs")

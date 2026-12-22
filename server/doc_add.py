@@ -271,8 +271,7 @@ def _link_ref(db, pid, link):
         raise Refused(str(e), doccat.status_of(e)) from None
 
 
-def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None,
-        recheck=None):
+def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None):
     """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
     document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
     "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
@@ -280,8 +279,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     leaves as it is) or UploadError (no such upload in the profile);
     then nothing is added and the upload sent is kept. Once added, the upload sent is discarded, and the Add logged in
     its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it).
-    recheck (#1398): called first under the write lock, for the route's check of the person's access once more (what
-    it raises, a 403 or 404, adds nothing and leaves the upload sent); link (documents 3b, #1766: an Add from a record's drawer): the record ({type, id}, as POST …/documents/{doc}/links
+    The person's access is asked again by dbm.transaction under the write lock (#1398: a 403 or 404 adds nothing and
+    leaves the upload sent); link (documents 3b, #1766: an Add from a record's drawer): the record ({type, id}, as POST …/documents/{doc}/links
     takes it) each document added is linked to in the same transaction, and with skip_known each one already here
     too (owner question 7); checked before any file is read, and again under the write lock (a record not the
     profile's 404, what isn't a record 400, a link past doccat's caps 400: nothing added). The reply then also has
@@ -349,8 +348,6 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         records.document_list(db, pid)   # read before the write lock: the one under it (a file already here) finds it kept
         with dbm.transaction(db):
             dbm.after_commit(db, lambda: committed.append(True))   # first of what runs once it's committed
-            if recheck:   # (#1398) the person's access asked again under the write lock: what it raises adds nothing
-                recheck()
             if taken(db, pid, upload_id):   # asked again: an import may have taken it up since
                 raise Refused(IN_USE_WORDS, 409)
             found = []
@@ -592,19 +589,17 @@ def _drop_catalogue(db, pid, iid):
         doccat.drop_links(db, pid, ref={"type": "event", "key": k})   # (#1398) a link to it from another document
 
 
-def delete(db, pid, doc, who, ip=None, recheck=None):
+def delete(db, pid, doc, who, ip=None):
     """Delete document doc of profile pid with every copy of it (who: the account's row): its import undone
     (history.undo), logged as "documents" {"change": "delete", "count": 1} in place of the undo's entry, no title in it.
     {"deleted": doc}. Refused: no such document listed for the profile (404: one no record shown links to isn't
-    offered either), or it isn't its import's alone (409, in why_not's words), asked again under the undo's lock; recheck
-    (#1398) is called there first, the route's check of the person's access once more."""
+    offered either), or it isn't its import's alone (409, in why_not's words), asked again under the undo's lock, where
+    dbm.transaction asks the person's access again first (#1398)."""
     iid = _deletable(db, pid, doc)
     if isinstance(iid, Refused):
         raise iid
 
     def still(db):
-        if recheck:   # (#1398) the person's access asked again under the undo's write lock
-            recheck()
         now = _deletable(db, pid, doc)
         if isinstance(now, Refused):
             raise now

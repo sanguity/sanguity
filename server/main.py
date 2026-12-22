@@ -638,7 +638,15 @@ def admin(request: Request, s=Depends(user), db=Depends(get_db)):
     if accounts.admin_needs_second_factor(db, s):
         _audit("access.denied", request, s, need="admin second factor", path=request.url.path)
         raise HTTPException(403, "admin_two_factor_required")
+    note_admin(db, s)
     return s
+
+
+def note_admin(db, s):
+    """An admin's access, kept on the request's connection for _recheck_access (as _note_access keeps a role): the admin
+    check's, and a setting's change that only an admin may make (routes_settings._check)."""
+    if isinstance(db, dbm.Connection) and not db.in_transaction and "sid" in s.keys():
+        db.asked_admin, db.recheck = (s["id"], s["sid"]), _recheck_access
 
 
 def connected(s=Depends(user)):
@@ -672,7 +680,53 @@ def need(db, u, pid, at_least):
         raise HTTPException(404, "No such profile.")
     if RANK[r] < RANK[at_least]:
         raise HTTPException(403, f"This needs the {at_least} role on this profile.")
+    _note_access(db, u, pid, at_least)
     return r
+
+
+def _note_access(db, u, pid, at_least):
+    """What a request was let in by, kept on its connection: dbm.transaction asks it again right after taking the write
+    lock (_recheck_access), as access may have ended while the request waited for it. Asked inside a transaction, it
+    was just read under the lock: nothing to keep. The strongest role asked of a profile is the one kept."""
+    if not isinstance(db, dbm.Connection) or db.in_transaction or "sid" not in u.keys():
+        return
+    if db.asked is None:
+        db.asked = {}
+    k = (u["id"], u["sid"], pid)
+    if k not in db.asked or RANK[db.asked[k]] < RANK[at_least]:
+        db.asked[k] = at_least
+    db.recheck = _recheck_access
+
+
+def _recheck_access(db):
+    """Under the write lock (dbm.transaction): each session the request was let in by is still there and its account
+    enabled (else 401), the role on each profile still what was asked (else 404 or 403, need's words), an admin still
+    an enabled admin. Nothing is written when one has ended."""
+    if db.asked_admin:   # an admin's own words, whichever way the admin's access ended (as every admin check answers)
+        uid, sid = db.asked_admin
+        if not db.execute("SELECT 1 FROM users WHERE id=? AND is_admin=1 AND disabled=0 "
+                          "AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)", (uid, sid)).fetchone():
+            _audit("access.denied", None, db.execute("SELECT id, username FROM users WHERE id=?", (uid,)).fetchone(), need="admin")
+            raise HTTPException(403, "Only an admin can do that.")
+    seen = set()
+    for (uid, sid, pid), at_least in list((db.asked or {}).items()):
+        if (uid, sid) not in seen:
+            _session_still(db, uid, sid)
+            seen.add((uid, sid))
+        r = role_of(db, uid, pid)
+        if not r or RANK[r] < RANK[at_least]:
+            _audit("access.denied", None, db.execute("SELECT id, username FROM users WHERE id=?", (uid,)).fetchone(),
+                   profile=pid, need=at_least, role=r)
+        if not r:
+            raise HTTPException(404, "No such profile.")
+        if RANK[r] < RANK[at_least]:
+            raise HTTPException(403, f"This needs the {at_least} role on this profile.")
+
+
+def _session_still(db, uid, sid):
+    if not db.execute("SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=? AND u.id=? AND u.disabled=0",
+                      (sid, uid)).fetchone():
+        raise HTTPException(401, "Not signed in.")
 
 
 def page_or_fetch(request: Request):
@@ -1347,16 +1401,27 @@ def _offsite_kept(db, s):
     {"months"}, {"weeks"} or {"days"}; {"storage": True} when the storage's own rule deletes them; None while off-site
     copies are off. Never where the storage is."""
     have = settings.install_values(db, "offsite.")
+    from . import offsite, offsite_jobs
+    left = {"left": True} if offsite_jobs.copies_left(db, _offsite_here(db)) else {}   # (copies sent earlier, to a place no longer in use)
     if have["offsite.kind"] == "off":
-        return None
+        return left or None
     if have["offsite.deletes"] == "storage":
-        return {"storage": True}
-    from . import offsite
+        return {"storage": True, **left}
     lock = max(have["offsite.lockDays"], offsite.lock_days_at(offsite.lock_most(db), dbm.now()))
     spans = [(have["offsite.keepMonthly"], "months", 31), (have["offsite.keepWeekly"], "weeks", 7),
              (have["offsite.keepDaily"], "days", 1), (lock, "days", 1)]
     n, unit, _ = max(spans, key=lambda x: x[0] * x[2])
-    return {unit: n} if n else {"days": 1}   # (none kept by day, week or month: the newest copy alone)
+    return {**({unit: n} if n else {"days": 1}), **left}   # (none kept by day, week or month: the newest copy alone)
+
+
+def _offsite_here(db):
+    """The target id of the place copies go to now, None while off-site copies are off or can't be read."""
+    from . import offsite_jobs
+    try:
+        cfg = offsite_jobs.config(db)
+    except offsite_jobs.Refused:
+        return None
+    return None if cfg is None else offsite_jobs.target_id(cfg)
 
 
 def _update_for(db, s):
@@ -1839,8 +1904,7 @@ def revoke_session(sid: int, s=Depends(any_user), db=Depends(get_db)):
 def revoke_others(s=Depends(any_user), db=Depends(get_db)):
     """Sign out everywhere else. The account's calendar feeds go too (#590), and its notification topic is made new
     (#1194): it may follow a lost phone, whose calendar and ntfy apps hold their addresses."""
-    with dbm.transaction(db):
-        n, feeds, topic = accounts.sign_out_others(db, s)
+    n, feeds, topic = _session_holds(db, s, None, lambda checked: accounts.sign_out_others(db, s))   # (an ended session signs no one out)
     return {"ok": True, "revoked": n, "calendar_feeds": feeds, **_topic_new(topic)}
 
 
@@ -1870,9 +1934,16 @@ def may_create_profiles(db, s):
 def new_profile(body: ProfileIn, request: Request, s=Depends(user), db=Depends(get_db)):
     if not may_create_profiles(db, s):
         raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
-    pid = prof.create_profile(db, _profile_name(body.name), owner_id=s["id"])
-    activity.log(db, "create", s, pid, ip=_client_ip(request))
-    return {"id": pid}
+    name = _profile_name(body.name)
+
+    def make(checked):   # with the session confirmed and who may make a profile asked again: an ended session makes none
+        now = db.execute("SELECT is_admin FROM users WHERE id=?", (s["id"],)).fetchone()
+        if not may_create_profiles(db, {**dict(s), "is_admin": now["is_admin"] if now else 0}):
+            raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
+        pid = prof.create_profile(db, name, owner_id=s["id"])
+        activity.log(db, "create", s, pid, ip=_client_ip(request))
+        return pid
+    return {"id": _session_holds(db, s, None, make)}
 
 
 class ProfileDelete(BaseModel):
@@ -1949,10 +2020,12 @@ def demo_remove(request: Request, s=Depends(admin), db=Depends(get_db)):
 @app.patch("/api/profiles/{pid}")
 def rename_profile(pid: int, body: ProfileIn, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "owner")
-    name, old = _profile_name(body.name), db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
-    if name != old:
-        db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
-        activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
+    name = _profile_name(body.name)
+    with dbm.transaction(db):
+        old = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
+        if name != old:
+            db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
+            activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
     return {"ok": True}
 
 
@@ -2263,12 +2336,15 @@ def new_user(body: UserIn, request: Request, s=Depends(admin), db=Depends(get_db
     """Create an account with a one-time password; its owner chooses their own at first sign-in."""
     if body.is_admin:
         fresh(request, s, "make an admin")
+    pw = accounts.temp_password()
+    hashed = sec.hash_password(pw)   # the slow hash before the write lock
     try:
-        uid, pw = accounts.create(db, body.username, is_admin=body.is_admin)
+        with dbm.transaction(db):
+            uid, pw = accounts.create(db, body.username, is_admin=body.is_admin, temp=pw, pw_hash=hashed)
+            activity.log(db, "account.create", s, detail={"username": body.username.strip(), **({"admin": True} if body.is_admin else {})},
+                         ip=_client_ip(request))
     except accounts.AccountError as e:
         raise HTTPException(e.status, str(e))
-    activity.log(db, "account.create", s, detail={"username": body.username.strip(), **({"admin": True} if body.is_admin else {})},
-                 ip=_client_ip(request))
     return {"id": uid, "username": body.username.strip(), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
             "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)}   # no longer the only account
 
@@ -2291,16 +2367,6 @@ class UserRemove(BaseModel):
     confirm_name: str               # the account's username, typed by the admin (Admin's danger zone, #287)
     hand_to: Optional[str] = None   # username to become owner of the profiles this account alone owned
     force: bool = False             # remove anyway, leaving those profiles without an active owner
-
-
-def _still_admin(request, db, s):
-    """Inside a write transaction (#1565): confirm the caller is still an active admin with a live session, so two
-    admins demoting, disabling, removing or resetting each other at once can't both succeed."""
-    if not db.execute("SELECT 1 FROM users WHERE id=? AND is_admin=1 AND disabled=0 "
-                      "AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND user_id=users.id)",
-                      (s["id"], s["sid"])).fetchone():
-        _audit("access.denied", request, s, need="admin", path=request.url.path)
-        raise HTTPException(403, "Only an admin can do that.")
 
 
 def _remove_check(db, uid, body):
@@ -2335,7 +2401,6 @@ def remove_user(uid: int, body: UserRemove, request: Request, s=Depends(admin), 
     hand_to, sole = _remove_check(db, uid, body)
     fresh(request, s, "hand profiles over" if sole and hand_to is not None else "remove an account")   # (#590, #1564)
     with dbm.transaction(db):
-        _still_admin(request, db, s)
         hand_to, _ = _remove_check(db, uid, body)
         gone = accounts.remove(db, uid, hand_to)
         activity.log(db, "account.remove", s, detail=gone, ip=_client_ip(request))
@@ -2385,9 +2450,9 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
         db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')
                       ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (u["id"], pid))
         whats_new.start(db, u["id"], pid)   # (#1670) nothing already there is new to them
-    ip = _client_ip(request)   # in both logs: the profile's owners see who was given it, and by whom
-    activity.log(db, "share", s, pid, {"username": u["username"], "role": "owner", **({"from": old} if old else {}), "repair": True}, ip)
-    activity.log(db, "profile.repair", s, detail={"name": p["name"], "username": u["username"]}, ip=ip)
+        ip = _client_ip(request)   # in both logs: the profile's owners see who was given it, and by whom
+        activity.log(db, "share", s, pid, {"username": u["username"], "role": "owner", **({"from": old} if old else {}), "repair": True}, ip)
+        activity.log(db, "profile.repair", s, detail={"name": p["name"], "username": u["username"]}, ip=ip)
     return {"ok": True}
 
 
@@ -2427,7 +2492,6 @@ def edit_user(uid: int, body: UserPatch, request: Request, s=Depends(admin), db=
     pw, pw_hash = (t := accounts.temp_password(), sec.hash_password(t)) if body.reset_password else (None, None)
     out = {"ok": True}
     with dbm.transaction(db):
-        _still_admin(request, db, s)
         target = _edit_check(request, db, s, uid, body)
         note = lambda action: activity.log(db, action, s, detail={"username": target["username"]}, ip=_client_ip(request))
         if body.is_admin is not None and body.is_admin != bool(target["is_admin"]):
@@ -2459,8 +2523,9 @@ def security_notice(s=Depends(admin), db=Depends(get_db)):
 
 @app.post("/api/security/notice/dismiss")
 def security_notice_dismiss(request: Request, s=Depends(admin), db=Depends(get_db)):
-    alerts.dismiss(db)
-    activity.log(db, "security.notice_dismissed", s, ip=_client_ip(request))
+    with dbm.transaction(db):
+        alerts.dismiss(db)
+        activity.log(db, "security.notice_dismissed", s, ip=_client_ip(request))
     return {"ok": True}
 
 
@@ -2479,8 +2544,9 @@ def change_server_settings(body: ServerSettings, request: Request, s=Depends(adm
         if body.require_2fa and not accounts.has_second_factor(db, s):
             raise HTTPException(409, "Turn on two-factor sign-in for your own account first.")
         fresh(request, s, "change a server setting")   # (#1006) as every install setting's change
-        dbm.meta_set(db, "require_2fa", "1" if body.require_2fa else None)
-        activity.log(db, "settings.require_2fa", s, detail={"on": body.require_2fa}, ip=_client_ip(request))
+        with dbm.transaction(db):
+            dbm.meta_set(db, "require_2fa", "1" if body.require_2fa else None)
+            activity.log(db, "settings.require_2fa", s, detail={"on": body.require_2fa}, ip=_client_ip(request))
     return {"require_2fa": body.require_2fa}
 
 

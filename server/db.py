@@ -1781,10 +1781,26 @@ SCHEMA = [
 ]
 
 
+class Connection(sqlite3.Connection):
+    """A request's connection (main.get_db) also holds what the request's access checks allowed, so dbm.transaction can
+    ask it again under the write lock: it goes when the connection does, never kept apart under an id that a later
+    connection could reuse."""
+    asked = None      # {(account, session, profile): the role main.need was given}
+    asked_admin = None   # (account, session) of the admin check
+    recheck = None    # main._recheck_access, set by the first check made
+
+
+def forget_access(db):
+    """The request's own write has just ended the access it was let in by (leaving a profile, removing it, removing
+    or demoting oneself): later writes of that request, which it makes for the caller as it ends, aren't asked again."""
+    if isinstance(db, Connection):
+        db.asked, db.asked_admin = None, None
+
+
 def connect():
     # autocommit (explicit BEGIN where needed). One connection per request, but FastAPI may run a request's
     # dependencies and handler on different worker threads, so the same-thread check is off.
-    db = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None, check_same_thread=False)
+    db = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None, check_same_thread=False, factory=Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
@@ -1851,6 +1867,12 @@ def transaction(db):
     _bumped[id(db)] = moved = set()
     try:
         try:
+            if isinstance(db, Connection) and db.recheck and (db.asked or db.asked_admin):
+                try:
+                    db.recheck(db)   # what the request was let in by, asked again now that nothing else is writing
+                except BaseException:   # refused: what the request then does is only to take back what it wrote already
+                    forget_access(db)
+                    raise
             yield db
         except BaseException:
             db.execute("ROLLBACK")
