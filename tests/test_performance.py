@@ -88,7 +88,7 @@ BUDGETS = {
     "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
     "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
                                         # Household and Help (the issue's, since slice 2b; 776 ms on 3b)
-    "cold_ready_ms": 4000,              # the Overview's sanguity:ready (the issue's, owner OK 2026-12-21; was 4,700 in 3b, 5,400 in 3a, 6,700 before; 3,773 ms on slice 4)
+    "cold_ready_ms": 4000,              # the Overview's sanguity:ready (the issue's, owner OK 2026-12-21; was 4,700 in 3b, 5,400 in 3a, 6,700 before; 3,781 ms on slice 4)
     "signin_sent_bytes": 38_000,        # the stylesheets and scripts a page links, as the image sends them (#1321,
     "records_sent_bytes": 489_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
                                         # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000; 3b adds early.js)
