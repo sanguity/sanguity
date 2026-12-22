@@ -72,7 +72,11 @@ LONG_NUMBER = re.compile(r"\d(?:[\s\-‐-―−]{0,3}\d){8,}")
 # 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between (finance 5, fin5-review I1)
 ACCOUNT_NUMBER = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
 # 9 or more digits (any script) in a file's name, up to 3 non-alphanumerics (incl. "_" and ".") between them (#1956)
-FILE_NUMBER = re.compile(r"\d(?:[\W_]{0,3}\d){8,}")
+# but for a date as banks write one there (2026-01-31, 01_31_2026), which is matched first and kept
+_FILE_DATE = (r"(?<!\d)(?:(?:19|20)\d\d([-_.])(?:0[1-9]|1[0-2])\%d(?:0[1-9]|[12]\d|3[01])"
+              r"|(?:0[1-9]|[12]\d|3[01])([-_.])(?:0[1-9]|[12]\d|3[01])\%d(?:19|20)\d\d)(?!\d)")
+FILE_NUMBER = re.compile(rf"(?P<date>{_FILE_DATE % (2, 3)})|\d(?:[\W_]{{0,3}}(?!{_FILE_DATE % (4, 5)})\d){{8,}}")
+_EXT = re.compile(r"\.(?:[A-Za-z][A-Za-z0-9]{0,7}|\d{1,2})")
 
 
 def group_of(category, *texts):
@@ -87,6 +91,8 @@ def group_of(category, *texts):
 
 
 def _last_four(m):
+    if m.groupdict().get("date"):   # (a date in a file's name)
+        return m[0]
     return "…" + "".join(c for c in m[0] if c.isdecimal())[-4:]
 
 
@@ -113,19 +119,19 @@ def masked_account(text):
 def _splitext(name):
     sep = name.rfind("/") + 1
     dot = name.rfind(".", sep)
-    if dot <= sep or not name[sep:dot].strip("."):
+    if dot <= sep or not name[sep:dot].strip(".") or not _EXT.fullmatch(name[dot:]):
         return name, ""
     return name[:dot], name[dot:]
 
 
 def masked_filename(name):
     """A payments file's name with each run of 9 or more digits (incl. "_" and "." between) "…" and its last four,
-    checked on the stem without its extension so an extension never joins digits (#1956)."""
+    a written date in it kept, checked on the stem without its extension so an extension never joins digits (#1956)."""
     if not isinstance(name, str):
         return ""
     stem, ext = _splitext(name)
     out = _masking(FILE_NUMBER, stem)
-    return out + ext if out is not stem else name
+    return name if out == clean(stem, len(stem)) else out + ext   # (nothing masked but a date found: as given)
 
 
 def clean(text, most):
