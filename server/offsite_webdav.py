@@ -845,7 +845,7 @@ class Target:
                 continue
             is_dir, size, at = _entry(r)
             if not is_folder and not is_dir and (not _response_ok(r) or size is None) and not (
-                    self._dated and any(p.fullmatch(rel) for p in (offsite.NAME, offsite.ENVELOPE, TEMP))):
+                    self._dated and any(p.fullmatch(rel) for p in (offsite.NAME, offsite.ENVELOPE))):
                 continue   # (not one of ours: it changes nothing; recovering, the others can still be brought back)
             if not _response_ok(r) or (is_folder and not is_dir):
                 raise WebDAVError(WebDAVError.LIST_INCOMPLETE)
