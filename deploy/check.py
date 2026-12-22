@@ -868,6 +868,10 @@ def truenas(want, lib_dir):
 
 # ---------------------------------------------------------------- Unraid
 
+# (#1759) the template's own address in the repository Community Applications reads, which release.yml fills
+UNRAID_TEMPLATE = "https://raw.githubusercontent.com/sanguity/unraid-templates/main/templates/sanguity.xml"
+
+
 def unraid_plain(root):
     """(#1757) Overview and Requires are plain text: in CA's policy anything like an HTML tag breaks them (deploy/
     stores.py writes both from deploy/store.yaml, which refuses < and > too)."""
@@ -888,6 +892,7 @@ def unraid(want):
     for k in ("Name", "Repository", "Registry", "Network", "Support", "Project", "Overview", "Category", "WebUI",
               "TemplateURL", "Icon"):
         check(f"unraid: has {k}", (root.findtext(k) or "").strip() != "")
+    check("unraid: TemplateURL is the file in sanguity/unraid-templates (#1759)", root.findtext("TemplateURL") == UNRAID_TEMPLATE, root.findtext("TemplateURL"))
     image_ok("unraid", root.findtext("Repository"))
     unraid_plain(root)
     check("unraid: runs the image's default command (the all-in-one container)", not (root.findtext("PostArgs") or "").strip())

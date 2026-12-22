@@ -3,7 +3,7 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, datetime, io, json, os, re, sys, tempfile, unittest
+import contextlib, datetime, io, json, os, re, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
@@ -1068,6 +1068,61 @@ class StoreDeployTests(unittest.TestCase):
         self.assertIn('[ "$v" = "$TAG" ]', run)
         step = next(st for st in self.job["steps"] if st.get("run") == run)
         self.assertNotIn("if", step)
+
+
+class UnraidTemplatesJob(unittest.TestCase):
+    """(#1759) release.yml pushes the release's unraid/ folder to sanguity/unraid-templates, after the deploy test ran it,
+    with a token that only this job reads; without the token it says so and the release goes on."""
+
+    def test_the_job(self):
+        jobs = release_workflow()["jobs"]
+        job = jobs["unraid-templates"]
+        self.assertEqual(job["needs"], ["version", "deploy-test"])
+        self.assertEqual(job["if"], "${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}",
+                         "never for a prerelease or in a fork")
+        self.assertEqual(job["permissions"], {"contents": "read"})
+        ask, out, push = job["steps"]
+        self.assertIn("::warning::", ask["run"])
+        self.assertEqual(ask["env"], {"THERE": "${{ secrets.UNRAID_TEMPLATES_TOKEN != '' }}"}, "whether it's set, not the token")
+        self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", out["uses"])
+        self.assertEqual(out["with"]["token"], "${{ secrets.UNRAID_TEMPLATES_TOKEN }}")
+        self.assertEqual(sorted(push["env"]), ["GH_REPO", "GH_TOKEN", "VERSION"])
+        self.assertEqual(push["env"]["GH_TOKEN"], "${{ github.token }}")
+        self.assertEqual((out["if"], push["if"]), ("steps.token.outputs.there == 'true'",) * 2)
+        self.assertEqual(out["with"]["repository"], "sanguity/unraid-templates")
+        self.assertIn('cp -r "store-files-$VERSION/unraid/." templates/', push["run"])
+        self.assertEqual(re.findall(r"git push.*", push["run"]), ["git push -q origin HEAD"])
+        self.assertFalse([st for st in job["steps"] if "${{" in str(st.get("run"))], "outside text reaches a script as a variable only")
+
+    def test_a_failed_push_leaves_the_release_as_it_is(self):
+        """The release is published jobs before, and no job waits for this one."""
+        jobs = release_workflow()["jobs"]
+        self.assertIn("release", jobs["deploy-test"]["needs"])
+        self.assertEqual([n for n, j in jobs.items() if "unraid-templates" in j.get("needs", [])], [])
+
+    def test_an_older_releases_re_run_changes_nothing(self):
+        """Re-running an old release's job (once the token is there, say) never puts its older template back."""
+        push = release_workflow()["jobs"]["unraid-templates"]["steps"][-1]["run"]
+        for latest, said in (("v1.2.0", ""), ("v1.3.0", "::warning::v1.2.0 isn't the latest release (v1.3.0)")):
+            with self.subTest(latest), tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "gh"), "w", encoding="utf-8") as f:   # answers for the latest release, then fails the download
+                    f.write(f'#!/bin/sh\n[ "$1" = api ] && echo {latest} && exit 0\necho downloading; exit 3\n')
+                os.chmod(os.path.join(d, "gh"), 0o755)
+                got = subprocess.run(["bash", "-e", "-c", push], cwd=d, capture_output=True, text=True,
+                                     env={"PATH": d + ":" + os.environ["PATH"], "VERSION": "1.2.0", "GH_REPO": "x/y"})
+                self.assertEqual((got.returncode, "downloading" in got.stdout), (0, False) if said else (3, True), got.stderr)
+                self.assertIn(said, got.stdout)
+
+    def test_no_other_job_reads_the_token(self):
+        named = [n for n, j in release_workflow()["jobs"].items() if "UNRAID_TEMPLATES_TOKEN" in yaml.safe_dump(j)]
+        self.assertEqual(named, ["unraid-templates"])
+        folder = os.path.join(changelog.ROOT, ".github", "workflows")
+        for f in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertNotRegex(text, r"secrets:\s*inherit", f)
+            if f != "release.yml":   # which only a version tag starts (test_only_a_tag_starts_it)
+                self.assertNotIn("UNRAID_TEMPLATES_TOKEN", text, f)
 
 
 if __name__ == "__main__":

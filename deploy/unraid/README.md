@@ -57,17 +57,18 @@ Docker → Add Container, pick **Sanguity** under Template, check the paths and 
 
 ## Submitting it to Community Applications
 
-1. Tag a release first (the image must exist), and make the GHCR package public (see [`../README.md`](../README.md)).
-   The template uses `:latest`, so it follows releases. If you change that to a version tag, bump it with each
-   release.
-2. CA reads templates from a GitHub repository that holds only templates. Either point CA at this repository's
-   `deploy/unraid/` folder, if its maintainers accept a subfolder, or copy `sanguity.xml` to a templates
-   repository of its own (e.g. `sanguity/unraid-templates`). Then update `<TemplateURL>`, which Unraid uses for
-   template updates, to the file's raw URL there. The release's `store-files-X.Y.Z.tar.gz` (see
-   [`../README.md`](../README.md)) holds `unraid/`, that repository's layout: `LICENSE`, `ca_profile.xml` and
-   `templates/sanguity.xml`.
-3. Open a support thread for Sanguity in the Docker Containers section of the Unraid forums and set `<Support>`
-   to it. CA expects one per application.
-4. Submit the repository to CA as its current policy describes (the "Community Applications" policies and
-   submission thread on the Unraid forums). CA's maintainers check templates themselves; there is no lint to run
-   beforehand beyond the XML parsing and the checks in `deploy/check.py`.
+Community Applications (CA) reads the template from a repository that holds nothing else,
+[sanguity/unraid-templates](https://github.com/sanguity/unraid-templates): `LICENSE`, `ca_profile.xml` and
+`templates/sanguity.xml`, which `<TemplateURL>` names. Release.yml's `unraid-templates` job copies the release's `unraid/`
+folder there (see [`../README.md`](../README.md)), with the `UNRAID_TEMPLATES_TOKEN` secret, a token that can write only
+that repository. Without the secret, the job says so and changes nothing; with one that has expired, the
+job fails and the release stands: renew it and re-run the job. Change the template here, never there.
+
+The owner does this once, in their own words: nothing in this repository posts to Unraid.
+
+1. Turn on two-factor authentication for the GitHub organisation (CA's policy).
+2. Open a support thread for Sanguity in the forums' Docker Containers section, and put its address in
+   [`../store.yaml`](../store.yaml) as `stores.unraid.support`: `python3 deploy/stores.py` writes it as `<Support>`, and
+   the next release puts it in the templates repository, in `ca_profile.xml`'s `<Forum>` too.
+3. After a release has filled the templates repository: at [ca.unraid.net/submit](https://ca.unraid.net/submit), give that
+   repository, run Validate, then Scan, and submit it for review once every scan check passes.

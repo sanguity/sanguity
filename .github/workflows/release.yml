@@ -26,13 +26,16 @@
 #             any store
 # 7. deploy-test: the release installed and upgraded with compose, and each store's files run as the store runs them
 #             (deploy-test.yml)
+# 8. unraid-templates: (#1759) its Unraid files pushed to our own repository of them, sanguity/unraid-templates, which
+#             Community Applications reads, with a token that can write only that repository (UNRAID_TEMPLATES_TOKEN)
 #
 # So nothing about the release can fail once the images are pushed but writing the digests line and publishing, both
 # re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it checks the pulls
 # again, writes the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
 # (weakened: replaces "re-run the failed job: it only publishes": the job now also checks pulls and writes the digests line; re-run: still safe)
 # (#1757) Immutable releases must stay off while the stores job attaches its files after publishing.
-# The jobs from 6 on run after publishing: if one fails, the release stands; re-run it (stores replaces both files).
+# The jobs from 6 on run after publishing: if one fails, the release stands; re-run it (stores replaces both files, and
+# unraid-templates pushes only what differs).
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.
 name: release
@@ -354,3 +357,49 @@ jobs:
     uses: ./.github/workflows/deploy-test.yml
     with:
       version: ${{ needs.version.outputs.version }}
+
+  # (#1759) our own repository of the Unraid template, kept as the release's unraid/ folder has it, once the deploy test
+  # ran that template. Unraid and Community Applications read it from there; nothing is submitted to anyone
+  unraid-templates:
+    needs: [version, deploy-test]
+    if: ${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Whether the token is there
+        id: token
+        env:
+          THERE: ${{ secrets.UNRAID_TEMPLATES_TOKEN != '' }}   # only whether it's set
+        run: |
+          if [ "$THERE" = true ]; then echo "there=true" >> "$GITHUB_OUTPUT"; else
+            echo "::warning::sanguity/unraid-templates wasn't updated: there is no UNRAID_TEMPLATES_TOKEN secret (deploy/unraid/README.md). Add it and re-run this job, or copy the release's unraid/ folder there by hand"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.there == 'true'
+        with:
+          repository: sanguity/unraid-templates
+          token: ${{ secrets.UNRAID_TEMPLATES_TOKEN }}   # writes that repository's contents, and nothing else
+          path: templates
+
+      - name: The release's Unraid files, pushed if they differ
+        if: steps.token.outputs.there == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)   # an old release's job, re-run, would put its template back
+          [ "$latest" = "v$VERSION" ] || { echo "::warning::v$VERSION isn't the latest release ($latest): sanguity/unraid-templates stays as it is"; exit 0; }
+          gh release download "v$VERSION" --pattern "store-files-$VERSION.tar.gz"
+          tar -xzf "store-files-$VERSION.tar.gz"
+          cp -r "store-files-$VERSION/unraid/." templates/
+          cd templates
+          git add -A
+          if git diff --cached --quiet; then echo "the same as before: nothing to push"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Sanguity $VERSION"
+          git push -q origin HEAD
+          git show --stat HEAD

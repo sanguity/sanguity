@@ -395,6 +395,7 @@ class TrueNAS(Base):
 
 
 UNRAID = "deploy/unraid/sanguity.xml"
+UNRAID_SUPPORT = "https://github.com/sanguity/sanguity/issues"   # store.yaml's stores.unraid.support, once the owner opened a thread (#1759)
 FIRST_STEPS_UNRAID = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the "
                       "container's log (Docker, Sanguity's icon, Logs), and in setup-code.txt in the Data folder. Keep a copy of "
                       "the Encryption key folder somewhere other than the data and its backups: without it, the records can't be read.")
@@ -419,7 +420,7 @@ class Unraid(Base):
         self.assertEqual(got, {
             "Name": "Sanguity", "Overview": OVERVIEW, "Requires": FIRST_STEPS_UNRAID, "Category": "Productivity: Tools:",
             "Icon": FILES + ICON, "Screenshot": SHOTS,
-            "Support": "https://github.com/sanguity/sanguity/issues", "Project": "https://github.com/sanguity/sanguity",
+            "Support": UNRAID_SUPPORT, "Project": "https://github.com/sanguity/sanguity",
             "Changes": "[b]See the changelog:[/b] https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md"})
 
     def test_every_config_has_words_but_the_legacy_ones(self):
@@ -611,9 +612,10 @@ def read(root, file):
 CDN = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Sanguity/"   # the AppStore's Apps/Sanguity/
 FAKE = "sha256:" + "0123456789abcdef" * 4   # a made-up digest: no image has it
 PROFILE = ('<?xml version="1.0"?>\n<CommunityApplications>\n'
-           "  <Profile>The Unraid template for Sanguity. " + TAGLINE + ". Support: https://github.com/sanguity/sanguity/issues</Profile>\n"
+           "  <Profile>The Unraid template for Sanguity. " + TAGLINE + ". Support: " + UNRAID_SUPPORT + "</Profile>\n"
            "  <Icon>" + FILES + ICON + "</Icon>\n"
-           "  <WebPage>https://github.com/sanguity/sanguity</WebPage>\n</CommunityApplications>\n")
+           "  <WebPage>https://github.com/sanguity/sanguity</WebPage>\n"
+           + (f"  <Forum>{UNRAID_SUPPORT}</Forum>\n" if UNRAID_SUPPORT.startswith("https://forums.unraid.net/") else "") + "</CommunityApplications>\n")
 
 
 def files_under(top):
