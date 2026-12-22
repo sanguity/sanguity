@@ -1334,6 +1334,8 @@ class Warn:
     CHECK_FAILED = "The newest check of an off-site copy failed: {name}."
     NOT_GOOD = ("{n} off-site {copies} didn't pass a check, or {are} listed at another size than was sent. Check {them} "
                 "again to see why; the newest can be sent again.")
+    NOT_LISTED = ("The last look at the off-site folder failed, so the key envelope there isn't kept up to date and nothing "
+                  "old is deleted: {message}")
 
 
 def _run_row(r):
@@ -1383,6 +1385,14 @@ def _warnings(db, cfg, tid, now):
                          AND COALESCE(message, '') != ? ORDER BY id DESC LIMIT 1""", (Refused.OFF,)).fetchone()
     if last is not None and last["state"] == "failed":
         failed.append(Warn.FAILING.format(message=last["message"] or Refused.WENT_WRONG))
+    # the newest look at the folder: a failed list run, unless an upload has listed it since (stopped ones aside)
+    for r in db.execute("""SELECT kind, state, message, result FROM offsite_runs WHERE kind IN ('list', 'upload')
+                           AND state IN ('done', 'failed') AND COALESCE(message, '') NOT IN (?, ?, ?) ORDER BY id DESC""",
+                        (Refused.OFF, Refused.INTERRUPTED, offsite_webdav.WebDAVError.STOPPED)) if cfg.kind == "webdav" else ():
+        if r["kind"] == "list" and r["state"] == "failed":
+            failed.append(Warn.NOT_LISTED.format(message=r["message"] or Refused.WENT_WRONG))
+        if r["kind"] == "list" or (r["state"] == "done" and json.loads(r["result"] or "{}").get("listed") is not False):
+            break
     check = db.execute("SELECT file, ok FROM offsite_runs WHERE kind='check' AND state='done' ORDER BY id DESC LIMIT 1").fetchone()
     if check is not None and not check["ok"]:
         failed.append(Warn.CHECK_FAILED.format(name=check["file"]))
