@@ -187,7 +187,8 @@ result by result, a row each, all of one answer with one batch (in `value`, encr
 listed and who answered); Undo and Ask again take the whole batch, and a result added to that day later is asked about
 on its own. **csv_maps** (the same step, `server/csvmap.py`; read from needs-a-look 7 on, #1383) are a lab
 spreadsheet's columns matched by hand, found by a keyed hash of its header row evened out (`lookup`: letters in any
-script kept), the header row and columns encrypted (`mapping`). One an import's review made notes the import
+script kept), the header row and columns encrypted (`mapping`); a file is read with them only when its header row is
+exactly the one kept. One an import's review made notes the import
 (`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo, unless another import
 was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK (for
 needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id is given again (#588).

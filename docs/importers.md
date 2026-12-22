@@ -43,7 +43,11 @@ payments spreadsheet its categories and words, never "Every row is care".
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
 its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone
 (`.csv`, `.tsv`, `.txt`, hidden files aside) is refused saying which of the date, test and value columns each lacks,
-and the columns it has.
+and the columns it has. It's asked only once their columns can't be matched by hand: `csv_labs.sniff(files)` finds each
+file's header row (at least three columns, with a result under it), the job waits for the profile's choice or takes
+the one remembered for exactly that header row (`server/csvmap.py`), and `parse(files, mapping, header_rows)` reads
+each file with that row or not at all. At most ten different header rows are matched in one upload. Every row that
+doesn't become a result is in `parse`'s warnings.
 
 ### `files`
 
