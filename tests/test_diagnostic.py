@@ -647,7 +647,10 @@ class Words(unittest.TestCase):
         self.assertNotIn("settings.html#report", html[html.index('id="step-view"'):])   # Ruling 5: the end step only
 
     def test_the_changelog_says_so(self):
-        with open(os.path.join(ROOT, "changelog.d", "1118.added.md"), encoding="utf-8") as f:
+        path = os.path.join(ROOT, "changelog.d", "1118.added.md")
+        if not os.path.exists(path):   # a release folded it into CHANGELOG.md
+            path = os.path.join(ROOT, "CHANGELOG.md")
+        with open(path, encoding="utf-8") as f:
             text = f.read()
         self.assertIn("Report a problem", text)
         self.assertIn("(#1118)", text)
