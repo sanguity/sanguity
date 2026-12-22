@@ -108,11 +108,10 @@ def _bills(data):
 
 
 def listed(data):
-    """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind", "cat"}}
+    """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind"}}
     of the assembled records data (see the module's docstring). kind: the "doc" of its first record (the lowest id), as
     doccat.annotate gave it, else default_kind's of the record its title is (with its "docType"), or of the first
-    record when none has a title. cat: that "doc" as it is (None when there's none), for the page to tell its records are
-    older than its list (#1402)."""
+    record when none has a title."""
     events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
     bills = _bills(data)
     order = details_order(data)
@@ -141,8 +140,7 @@ def listed(data):
         else:   # (doccat.annotate always gives one) the Kind of the record the title is, else of the lowest id
             kind = default_kind(events[tr], bills, doc_type(data, tr))
         out[doc] = {"events": sorted(ids), "title": title,
-                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None, "kind": kind,
-                    "cat": cat if isinstance(cat, dict) else None}
+                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None, "kind": kind}
     return out
 
 
