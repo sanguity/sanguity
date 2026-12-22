@@ -584,6 +584,35 @@ class Served(RouteCase):
         self.assertEqual(doccat.clean({"ruled": {}, "kind": "bill"}, set(), was)["ruled"], was["ruled"], "ruled is never a change's")
 
 
+    def doc_row(self):
+        return doccat.row(db, self.pid, self.KEY)["body"]
+
+    def details(self, **body):
+        return self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{self.doc}/details", body)
+
+    @property
+    def doc(self):
+        e = self.served()[1]
+        return documents.DOC_URL.search(json.loads(records.details(db, self.pid, [e["id"]])[0])["details"][str(e["id"])]["url"]).group(1)
+
+    def test_saving_details_keeps_a_tag_added_since_the_page_loaded(self):
+        a = self.make_rule()
+        self.put({"kind": "insurance", "tags": [self.ins], "filed": True, "ruled": {"kind": [a, "insurance"], "tags": {str(self.ins): a}}})
+        r = self.details(add_tags=[self.den])   # the page loaded before the rule's Insurance was there, and ticks Dental
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.doc_row()["tags"], [self.ins, self.den])
+        self.assertEqual(self.doc_row()["ruled"]["tags"], {str(self.ins): a}, "the rule's tag is still the rule's")
+        self.assertEqual(self.details(remove_tags=[self.den]).status_code, 200)
+        self.assertEqual(self.doc_row()["tags"], [self.ins])
+        self.assertEqual(self.details(remove_tags=[self.den], add_tags=[self.den, self.den]).status_code, 200)   # as the row is now
+        self.assertEqual(self.doc_row()["tags"], [self.ins], "unticked wins")
+        for bad in ({"add_tags": [999999]}, {"remove_tags": [999999]}, {"add_tags": [True]}):
+            self.assertEqual(self.details(**bad).status_code, 400 if bad != {"add_tags": [True]} else 422, bad)
+        self.assertEqual(self.doc_row()["tags"], [self.ins])
+        self.assertEqual(self.details(tags=[self.den]).status_code, 200, "the whole list, from an older page")
+        self.assertEqual(self.doc_row()["tags"], [self.den])
+
+
 T = datetime.date(2026, 12, 18)
 NAMES = ["Dr. Lin", "Dr. Avery Lin", "Harbour Dental", "Lab"]
 

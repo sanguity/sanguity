@@ -87,7 +87,9 @@ class Details(BaseModel):
     kind: Optional[str] = Field(None, max_length=40)
     keyKind: Optional[str] = Field(None, max_length=40)
     from_: Optional[str] = Field(None, alias="from", max_length=doccat.FROM_MOST * 2)
-    tags: Optional[List[int]] = Field(None, max_length=1000)   # (as F8) doccat.clean says its 50 in words
+    tags: Optional[List[int]] = Field(None, max_length=1000)   # (as F8) doccat.clean says its 50 in words; the whole list, from an older page
+    add_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)   # (#1398) ticked, and unticked: applied to the row as it is
+    remove_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)
     note: Optional[str] = Field(None, max_length=doccat.NOTE_MOST * 2)
     kept: Optional[str] = Field(None, max_length=doccat.KEPT_MOST * 2)
     filed: Optional[Literal[True]] = None

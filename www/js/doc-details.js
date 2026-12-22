@@ -173,7 +173,10 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
     if (k === "key" && (k !== wasKind || keyKind.value !== doc.keyKind)) body.keyKind = keyKind.value;
     for (const [name, input] of [["from", from], ["note", note], ["kept", kept]]) if (input.value !== (doc[name] || "")) body[name] = input.value;
     const now = [...picks.querySelectorAll("input.tag-pick:checked")].map(x => +x.value);
-    if (now.length !== was.size || now.some(t => !was.has(t))) body.tags = now;
+    // only what was ticked and unticked, so a tag added since the page loaded (by a rule, or another editor) stays
+    const added = now.filter(t => !was.has(t)), taken = [...was].filter(t => !now.includes(t));
+    if (added.length) body.add_tags = added;
+    if (taken.length) body.remove_tags = taken;
     if (!Object.keys(body).length) { sayIn(msg, "There's nothing to change.", true); return; }
     send(body, form, save);
   };

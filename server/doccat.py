@@ -179,6 +179,19 @@ def first_event(db, pid, doc):
     return {**e, "id": ids[0]}
 
 
+def _tag_moves(said, was, known):
+    """(#1398) The tags a change names as add_tags and remove_tags (taken out of said), applied to the tags of the row as it
+    is now: said["tags"] is then the whole list. A tag not of the profile's is refused, in words. -> (added, taken off)."""
+    add, drop = said.pop("add_tags", None) or [], said.pop("remove_tags", None) or []
+    for t in (*add, *drop):
+        if not isinstance(t, int) or isinstance(t, bool) or t not in known:
+            raise CatalogError(NO_TAG)
+    if add or drop:
+        held = [t for t in was.get("tags") or [] if t in known]
+        said["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
+    return add, drop
+
+
 def change(db, pid, key, change, by):
     """The row of the record key changed: change(was) gives the change (clean()'s keys) from the row's body now ({}
     when none), cleaned over it and kept (put). A document becoming a key document is refused past keydocs.MOST of
@@ -186,7 +199,10 @@ def change(db, pid, key, change, by):
     refused for it). Returns the body kept. Call inside a transaction; raises CatalogError, writing nothing."""
     have = row(db, pid, key)
     was = have["body"] if have else {}
-    body = clean(change(was), {t["id"] for t in tags(db, pid)}, was)
+    known = {t["id"] for t in tags(db, pid)}
+    said = dict(change(was))
+    _tag_moves(said, was, known)   # (#1398) ticked and unticked tags, applied to the row as it is now
+    body = clean(said, known, was)
     if body.get("kind") == "key" and was.get("kind") != "key":
         if sum(b.get("kind") == "key" for b in rows(db, pid).values()) >= keydocs.MOST:
             raise CatalogError(f"At most {keydocs.MOST} key documents.")
