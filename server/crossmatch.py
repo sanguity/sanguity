@@ -348,8 +348,9 @@ def word_flags(data, hidden=None):
     study's own, in its import, with its words and its test's name, as charted or as saved (units.SAVED_AS).
     Of those, the ones at its time, else on its day, else (a report dated another day than its result) the ones no other
     result of the test is on the day of, where they all say the same and there's one for each result left. One with no row of its test's name (charted by its
-    code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only row with its words that day, where no other
-    series has that row's name and no other result it could be is there; never another test's."""
+    code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only row with its words that day, where no series has
+    that row's name and no other result it could be is there, and only where every such result of its import with those
+    words can have a row on its own day: one that can't has a report dated another day, whose row may be the one here."""
     labs = data.get("labs") or []
     if not any(isinstance(s, dict) and s.get("txt") and not s.get("watch") for s in labs):
         return
@@ -365,46 +366,66 @@ def word_flags(data, hidden=None):
                 name = str(row[0] or "").strip()
                 rows[(imp, fold(row[1]))].append(({fold(name), fold(common.canonical_lab(name))} - {""}, day, when[eid], row))
     said = lambda row: ranges.read_flag(row[4] if len(row) > 4 else "", None, None, None, row[1])   # noqa: E731
-    texts = {i: [(n, p) for n, p in enumerate(s["txt"]) if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str) and p[1].strip()]
-             for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch") and isinstance(s.get("txt"), list)}
     called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS))} - {""}
               for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch")}
-    own = lambda i, p: [r for r in rows.get((labs[i].get("imp"), fold(p[1]))) or () if r[0] & called[i]]   # noqa: E731
-    nameless = collections.Counter((labs[i].get("imp"), _day(p[0]), fold(p[1])) for i, ps in texts.items() for _, p in ps
-                                   if not any(r[1] == _day(p[0]) for r in own(i, p)))
+    known = set().union(*called.values())
+    texts = collections.defaultdict(lambda: collections.defaultdict(list))   # (import, words) -> {series index: [(point index, point)]}
+    for i in called:
+        for n, p in enumerate(labs[i]["txt"] if isinstance(labs[i].get("txt"), list) else ()):
+            if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str) and p[1].strip():
+                texts[(labs[i].get("imp"), fold(p[1]))][i].append((n, p))
+    marks, unknown = collections.defaultdict(dict), {"unknown": 1}
 
-    def only(i, p):
-        """The one row a result without a row of its name can be, or None."""
-        on = [r for r in rows.get((labs[i].get("imp"), fold(p[1]))) or () if r[1] == _day(p[0])]
-        alone = len(on) == 1 and nameless[(labs[i].get("imp"), _day(p[0]), fold(p[1]))] == 1
-        return on[0][3] if alone and not any(on[0][0] & names for j, names in called.items() if j != i) else None
-    for i, ps in texts.items():
-        s, marks, later = labs[i], {}, collections.defaultdict(list)
-
-        def mark(n, found):
-            hit = next((r for r in found if said(r)), None)
-            if hit:
-                rng = hit[3] if len(hit) > 3 else ""
-                marks[str(n)] = {"flag": said(hit), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
-        for n, p in ps:
-            mine = own(i, p)
-            on = [r[3] for r in mine if r[2] == str(p[0])] or [r[3] for r in mine if r[1] == _day(p[0])]
-            if on:
-                mark(n, on)
+    def mark(rs):
+        """What the first of a report's rows with a flag says of it, or None."""
+        hit = next((r for r in rs if said(r)), None)
+        rng = hit[3] if hit and len(hit) > 3 else ""
+        return hit and {"flag": said(hit), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
+    for at, results in texts.items():
+        named, day_rows, days = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(set)
+        for k, r in enumerate(rows.get(at) or ()):
+            day_rows[r[1]].append(r)
+            for x in r[0]:
+                named[x].append((k, r))
+        for i, ps in results.items():
+            for x in called[i]:
+                days[x].update(_day(p[0]) for _, p in ps)   # the days with a result of that name
+        # by day: how many have no row of their name that day; how many aren't told by later ones of their name, and the rows left for them
+        late, need, there, left = collections.Counter(), collections.Counter(), collections.Counter({d: len(rs) for d, rs in day_rows.items()}), []
+        for i, ps in results.items():
+            mine = [r for _, r in sorted({k: (k, r) for x in called[i] for k, r in named[x]}.values(), key=lambda q: q[0])]
+            on, later = collections.defaultdict(list), []
+            for _, day, t, row in mine:
+                on[("t", t)].append(row)
+                on[("d", day)].append(row)
+            on = {k: mark(rs) for k, rs in on.items()}
+            for n, p in ps:
+                k = next((k for k in (("t", str(p[0])), ("d", _day(p[0]))) if k in on), None)
+                if k is None:
+                    later.append((n, p))
+                elif on[k]:
+                    marks[i][str(n)] = on[k]
+            late.update(_day(p[0]) for _, p in later)
+            need.update(_day(p[0]) for _, p in ps)
+            taken = set().union(*(days[x] for x in called[i]))
+            rest = [r for r in mine if r[1] not in taken] if later else []
+            if later and len(rest) == len(later) and len({said(r[3]) for r in rest}) == 1:
+                m = mark([r[3] for r in rest])
+                marks[i].update({str(n): m for n, _ in later if m})
+                need.subtract(_day(p[0]) for _, p in later)
+                there.subtract(r[1] for r in rest)
             else:
-                later[fold(p[1])].append((n, mine, p))
-        for w, left in later.items():
-            taken = {_day(p[0]) for j, qs in texts.items() if labs[j].get("imp") == s.get("imp") and called[j] & called[i] for _, p in qs if fold(p[1]) == w}
-            rest = [r[3] for r in left[0][1] if r[1] not in taken]
-            for n, mine, p in left:
-                if len(rest) == len(left) and len({said(r) for r in rest}) == 1:
-                    mark(n, rest)
-                elif not mine and (row := only(i, p)):
-                    mark(n, [row])
-                else:
-                    marks[str(n)] = {"unknown": 1}
-        if marks:
-            labs[i] = {**s, "txtFlags": marks}
+                left += [(i, n, _day(p[0]), bool(mine)) for n, p in later]
+        # a report dated another day than its result shows as a day with fewer rows than results, or than those left and rows of no known name: then none is told
+        told = all(there[d] >= k for d, k in need.items()) and all(
+            sum(not r[0] & known for r in day_rows[d]) >= k for d, k in collections.Counter(d for _, _, d, _ in left).items())
+        for i, n, d, has in left:
+            m = mark([day_rows[d][0][3]]) if told and not has and late[d] == len(day_rows[d]) == 1 else unknown
+            if m:
+                marks[i][str(n)] = m
+    for i, m in marks.items():
+        if m:
+            labs[i] = {**labs[i], "txtFlags": m}
 
 
 def _unlisted(s, field, n):
