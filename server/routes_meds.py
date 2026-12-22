@@ -12,6 +12,7 @@ from datetime import timedelta
 from typing import List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
 from . import activity, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
@@ -138,6 +139,8 @@ class Dose(BaseModel):
     unit: Optional[str] = None
     asneeded: bool = False         # logged As needed: never one of the schedule's doses
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
+    seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
+                                   # t's day that the page listed; one logged since is said and nothing added; none sent: not asked
 
 
 NEW_DAY = "It's a new day since today's doses were shown: they're shown again, and nothing was logged."
@@ -165,6 +168,9 @@ def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depen
     need(db, s, pid, "editor")
     d = _dose(db, pid, s, body)
     with dbm.transaction(db):
+        # (#1669) another carer's dose the page doesn't show: "unseen" tells it from a new day's 409 (_dose)
+        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen)):
+            return JSONResponse({"detail": med_log.said_unseen(new), "unseen": True}, status_code=409)
         did = med_log.add(db, pid, s, d)
         activity.log(db, "medication", s, pid, med_log.log_detail("add", d), _client_ip(request))
     records.stamp(response, db, pid)

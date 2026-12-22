@@ -96,6 +96,25 @@ def add(db, pid, who, dose):
     return did
 
 
+def unseen(db, pid, dose, seen):
+    """(#1669) The typed doses logged of a dose's medication on its day that aren't among seen, the ids of those its page
+    listed: logged since, by anyone. Call inside the transaction that adds it, so two at once can't both find none. A
+    dose the page listed that's gone since isn't one; nor is the phone's, which has no id."""
+    seen = set(seen)
+    return [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] == dose["t"][:10] and d["id"] not in seen]
+
+
+def said_unseen(doses):
+    """What's said of them, nothing having been logged: each as the log shows it to everyone on the profile."""
+    def one(d):
+        h, by = int(d["t"][11:13]), f", by {d['by']}" if d["by"] else ""
+        return f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}, {LABEL.get(d['status'], d['status']).lower()}{by}"
+    n = len(doses)
+    said = "; ".join(map(one, doses[:3])) + (f"; and {n - 3} more" if n > 3 else "")
+    return (f"{'Another dose' if n == 1 else f'{n} more doses'} of this {'was' if n == 1 else 'were'} logged since this page was "
+            f"shown: {said}. Nothing was added.")
+
+
 def get(db, pid, did):
     r = db.execute("SELECT body FROM med_doses WHERE id=? AND profile_id=?", (did, pid)).fetchone()
     return json.loads(crypto.dec(r["body"])) if r else None

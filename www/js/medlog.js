@@ -194,11 +194,22 @@ function doseForm(m, d, preset = {}) {
   if (drawerHeld(doseForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", d ? "Correct a dose" : "Log a dose", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
-  const {form, first} = doseSheet({med: m, d, preset, send: (out, msg) => doseSend(d ? `/${d.id}` : "", {method: d ? "PUT" : "POST", body: JSON.stringify(out)}, msg, {med: m.key}),
+  const {form, first} = doseSheet({med: m, d, preset, send: (out, msg) => doseSend(d ? `/${d.id}` : "", {method: d ? "PUT" : "POST", body: JSON.stringify(d ? out : {...out, seen: doseSeen(m.key, out.t.slice(0, 10))})}, msg, {med: m.key}),
     cancel: ev => { drawerForget(ev.target); openMedication(m); }});   // (Cancel: what's typed is given up, drawer.js)
   body.append(form);
   showDrawer();
   first.focus({preventScroll: true});
+}
+/* (#1669) the ids of a medication's typed doses on a day that the page has: what a dose logged says it knew of */
+const doseSeen = (key, day) => DOSES.filter(d => d.id != null && d.key === key && d.t.slice(0, 10) === day).map(d => d.id);
+/* (#1669) the profile's typed doses read again and, if they changed, put in the records in place; not over a change that
+   came meanwhile, or another profile. One that fails leaves the page as it is */
+async function doseRead() {
+  const pid = PROFILE.id, was = DATA.doses;
+  const j = await api(`profiles/${pid}/medications/doses`, background()).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!Array.isArray(j?.doses) || PROFILE?.id !== pid || DATA.doses !== was || JSON.stringify(j.doses) === JSON.stringify(was || [])) return;
+  const now = new Set(j.doses.map(d => d.id));
+  storePut("doses", {doses: j.doses, removed: (was || []).map(d => d.id).filter(id => !now.has(id))});
 }
 /* every change from the drawer: the reply's dose put in the records in place (store.js, #271), which draws again what
    shows the doses (today's, the lanes, the charts), and the medication's drawer drawn again (after: {med}). Today's
@@ -211,6 +222,11 @@ async function doseSend(path, opts, msg, after) {
   const pid = PROFILE.id;
   try { r = await api(`profiles/${pid}/medications/doses${path}`, opts); j = await r.json().catch(() => ({})); }
   catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  if (r.status === 409 && j.unseen) {   // (#1669) one logged since: said in the form, kept as typed; read, so pressed again it's logged
+    sayIn(msg, j.detail, true);
+    await doseRead();
+    return free();
+  }
   free();
   if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true); return; }
   // saved from the drawer (its form, msg's, forgotten: drawer.js); drawn again only if it still shows what it was sent
@@ -248,6 +264,10 @@ function doseNewDay(quiet) {
 const doseDayCheck = () => { if (DOSE_DAY && zToday() !== DOSE_DAY) doseNewDay(true); };
 setInterval(doseDayCheck, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) doseDayCheck(); });
+// (#1669) shown again: the doses another carer logged meanwhile; not with a dialog over the page or a change on its way
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && DOSE_DAY && PROFILE && DATA && !document.querySelector("dialog:modal, [data-sending]")) doseRead();
+});
 function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication doses"}), few = 0} = {}) {
   const today = zToday();
   const cur = MEDS.filter(mrStarted);   // (#1359) one not started yet: not today's
