@@ -80,6 +80,27 @@ class Generator(unittest.TestCase):
         generate(a, "2026-11-15"); generate(b, "2026-11-15")
         self.assertEqual(tree_hashes(a), tree_hashes(b))   # every file, PNGs and demo-profile.json included
 
+    def test_waiting_for_yous_examples_change_nothing_before_them(self):
+        """(#1671) What the demo has for Sources → Waiting for you is added after everything else: each earlier event keeps
+        its id (EARLIER, of the demo without them; new when the demo's own story changes), and the latest lab day, whose
+        results the Overview reads, stays the full draw it was; no visit is ahead, which would head Recent activity."""
+        EARLIER, LATEST = (315, "34f4711d6db74e8f"), {
+            "Automated Abs Neutrophil Cnt": 4.25, "Hemoglobin": 14.3, "Lymphocytes Absolute": 1.58, "Platelet Count":
+            259, "WBC": 6.9, "ALT": 24, "AST": 21, "Total Bilirubin": 0.6, "Creatinine": 0.93, "Potassium, Blood":
+            4.2, "Sodium, Blood": 140}
+        data = generate(os.path.join(TMP, "g-waiting"), "2026-12-11")
+        events = sorted(data["events"], key=lambda e: e["id"])
+        added = [e for e in events if (e.get("key") or "").startswith("demo:")][-3:]
+        self.assertEqual([e["key"] for e in added], ["demo:labitem:bili-umol", "demo:labday:bili-umol", "demo:message:ahead"])
+        earlier = [[e["id"], e["t"], e["k"], e["title"]] for e in events if e not in added]
+        self.assertEqual((len(earlier), hashlib.sha256(json.dumps(earlier).encode()).hexdigest()[:16]), EARLIER)
+        self.assertGreater(added[0]["id"], earlier[-1][0])
+        days = sorted((e["t"][:10], e["title"]) for e in events if e["k"] == "lab")
+        self.assertEqual(days[-1], ("2026-11-12", "11 lab results"))
+        self.assertLess(added[1]["t"], days[-1][0], "the lone result before it")
+        self.assertEqual({s["name"]: s["pts"][-1][1] for s in data["labs"] if s["pts"][-1][0][:10] == days[-1][0]}, LATEST)
+        self.assertEqual([e["k"] for e in events if e["t"][:10] > "2026-12-11"], ["auto_msg"])
+
     def test_allergies_and_conditions_for_the_visit_summary(self):   # #1373
         data = generate(os.path.join(TMP, "g-problems"), "2026-11-15")
         rows, nka, _ = problems.allergies(data)

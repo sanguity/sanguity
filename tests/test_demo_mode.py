@@ -1113,7 +1113,7 @@ def section(path, heading):
 
 
 class WaitingForYou(unittest.TestCase):
-    """The generated demo includes one unconvertible unit item, one duplicate payment, and one ahead-dated visit so an
+    """The generated demo includes one unconvertible unit item, one duplicate payment, and one message dated ahead so an
     owner viewing the demo profile sees Waiting for you populated (while the demo visitor still gets 404 on /look)."""
     def test_demo_has_waiting_for_you_items(self):
         db = dbm.connect()
@@ -1129,7 +1129,7 @@ class WaitingForYou(unittest.TestCase):
         (same,) = got["same"]
         self.assertEqual((same["kind"], same["counted_once"]), ("payment", True))
         (dt,) = got["dates"]
-        self.assertEqual((dt["kind"], dt["why"]), ("visit", "ahead"))
+        self.assertEqual((dt["kind"], dt["why"]), ("auto_msg", "ahead"))
 
 
 class Docs(unittest.TestCase):

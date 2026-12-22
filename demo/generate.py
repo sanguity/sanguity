@@ -993,10 +993,13 @@ add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy
 
 # ------------------------------------------------------------------ Waiting for you examples (#1671, #1648)
 # Added here without drawing from R and without claims, so no earlier event id, claim or payment moves:
-# - One result in an unconvertible unit (Total Bilirubin in umol/L beside the mg/dL chart; umol/L has no exact factor).
-# - One visit dated well ahead of END (still ahead of today when tests pass an earlier --end).
+# - One result in an unconvertible unit (Total Bilirubin in umol/L beside the mg/dL chart; umol/L has no exact factor), a
+#   few days after the last draw but one, so the latest lab day stays the full panel the Overview reads.
+# - One automated message dated ahead of END, three days: listed while END is today or yesterday (demo mode's is each
+#   day's). No further, and no visit: every period ends at the latest record (www/js/store.js storeSpan), and a visit
+#   would head the Overview's Recent activity.
 # (The duplicate payment is added beside the other payments-csv rows above.)
-_bili_d = END - timedelta(days=15)
+_bili_d = sorted(draw_days)[-2][0] + timedelta(days=5)
 _bili_t = at(_bili_d, 8, 30)
 _bili_det = {"type": "result", "order": "COMPREHENSIVE METABOLIC PANEL", "collected": _bili_t[:16].replace("T", " "),
              "resulted": _bili_d.isoformat(), "provider": ONC, "status": "Final", "specimen": "Blood",
@@ -1006,10 +1009,10 @@ _bili_id = add(_bili_t, "labitem", "COMPREHENSIVE METABOLIC PANEL", f"{ONC} · F
                hidden=1, key="demo:labitem:bili-umol")
 add(_bili_t, "lab", "1 lab result", "COMPREHENSIVE METABOLIC PANEL", {"type": "labday", "ids": [_bili_id]},
     key="demo:labday:bili-umol")
-add(at(END + timedelta(days=450), 9, 30), "visit", "Annual checkup", f"{PCP} · {CLINIC}",
-    {"type": "visit", "who": PCP, "where": CLINIC, "dx": "", "src": "Demo data", "procs": [],
-     "note": "Fictional ahead-dated visit to show Waiting for you."},
-    key="demo:visit:ahead")
+add(at(END + timedelta(days=3), 9, 30), "auto_msg", "Your statement is ready", CLINIC,
+    {"type": "conversation", "messages": [{"from": CLINIC, "t": at(END + timedelta(days=3), 9, 30), "att": [],
+     "body": "Your statement is ready to view. (Fictional, and dated ahead of today to show Waiting for you.)"}]},
+    key="demo:message:ahead")
 
 # ------------------------------------------------------------------ write
 events.sort(key=lambda e: e["t"])
