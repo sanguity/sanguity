@@ -158,11 +158,11 @@ function labAxisDraw(svg = $("#charts .ck-axis")) {
    #301): a plus and a square, never a ● like a result or a ▲ or ▼, which on the same chart say above or below range
    (#250). The Legend draws the same. */
 const evHead = (k, cx, cy) => shapeMark(KIND_SHAPE[k], cx, cy, 3.7, {class: "evhead", "data-k": k, fill: CAT_OF[k].color});
-function legendTermsWire() {
-  const aids = document.querySelector("#view-labs .chart-aids");
-  if (!aids || aids.querySelector(".ex-info")) return;
+function legendTermsWire() {   // at the end of the caption on ranges: in the header's row it pushed the Legend to a second line at 1400 px
+  const note = document.querySelector("#view-labs .labs-head .range-note");
+  if (!note || note.querySelector(".ex-info")) return;
   const b = explainTermsButton("labs-legend");
-  if (b) { b.dataset.place = "labs-legend"; aids.querySelector("#legendBtn")?.closest(".pop")?.after(b); }
+  if (b) { b.dataset.place = "labs-legend"; b.classList.add("chart-only"); note.append(" ", b); }
 }
 function legendSync() { for (const k of document.querySelectorAll("#view-labs .chart-legend [data-legend]")) k.hidden = !LEGEND_HAS[k.dataset.legend]?.(); legendTermsWire(); }
 {

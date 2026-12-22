@@ -310,12 +310,12 @@ const fSheet = phoneSheet("Filters", el("div", {class: "sheet-body"}, qSlot, kin
 $("#ftoggle").onclick = () => { openDialog(fSheet, {as: "sheet"}); $("#ftoggle").setAttribute("aria-expanded", "true"); };
 fSheet.addEventListener("close", () => $("#ftoggle").setAttribute("aria-expanded", "false"));
 /* the date boxes, the search and the record-kinds info button: in the sheets on a phone; wider, the dates in the records
-   bar and the info button and search after the kinds, in the Events card's header (#277, #1520) */
+   bar, the info button before the kinds and the search after them, in the Events card's header (#277, #1520) */
 function barOrSheet() {
   if (!$("#periodWords") || !$("#chips")) return;   // an empty profile's Get started has no records bar or Events card (#500)
   const tk = $("#tlKindsInfo");
   if (PHONE.matches) { datesBox.append($("#dates")); qSlot.append($("#qBox")); if (tk) kindChecksHdRow.append(tk); }   // the search with its icon (#1267)
-  else { $("#periodWords").after($("#dates")); if (tk) $("#chips").after(tk); (tk || $("#chips")).after($("#qBox")); fSheet.close(); }
+  else { $("#periodWords").after($("#dates")); if (tk) $("#chips").before(tk); $("#chips").after($("#qBox")); fSheet.close(); }
   if (typeof booted !== "undefined" && booted) renderPeriod();
 }
 PHONE.addEventListener("change", barOrSheet);
