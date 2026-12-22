@@ -1251,6 +1251,7 @@ dialog.ins-desk:not([open]){display:none}
 /* (#1863) an upload's PDFs and pictures no importer reads, offered as documents: a box as .up-waiting's, its button at the start */
 .import-job .imp-aside{display:grid;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid var(--grid);border-radius:var(--r-lg)}
 .import-job .imp-aside p{margin:0;overflow-wrap:anywhere}
+.import-job .imp-check{margin:var(--sp-3) 0;padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);border-left:3px solid var(--warn);overflow-wrap:anywhere}
 .import-job .imp-aside .btn{justify-self:start}
 /* (#1383) a lab spreadsheet refused: the template and Type records in, then Still stuck? */
 .import-job :is(.imp-sheet-words,.imp-stuck){margin:var(--sp-3) 0 0;overflow-wrap:anywhere}

@@ -161,6 +161,10 @@
   // (#1432) open when one says records were left out (an importer's "left out …"), so it's seen beside the counts
   const notes = j => (j.warnings || []).length ? node("details", {open: j.warnings.some(w => /\bleft out\b/.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
                                                  node("ul", {}, j.warnings.map(w => node("li", {text: w})))) : null;
+  // (#1383) in a review, those marked to be looked at before Add stand open (j.check: dates read either way); the rest stay notes
+  const reviewNotes = j => { const open = new Set(j.check || []), all = j.warnings || [];
+    return [...all.filter(w => open.has(w)).map(w => node("p", {class: "imp-check", text: w})),
+      notes({...j, warnings: all.filter(w => !open.has(w))})]; };
 
   /* (#1863) the files an upload set aside (aside: {upload, files}, the job's: PDFs and pictures no importer reads)
      offered as documents: where "review" under the review's notes, "over" under a failed, cancelled or saved card's words.
@@ -1069,7 +1073,7 @@
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
-          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
+          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));

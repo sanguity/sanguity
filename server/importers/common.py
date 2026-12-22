@@ -14,6 +14,11 @@ _IMPOSSIBLE = contextvars.ContextVar("impossible_dates", default=None)
 _ISO_START = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?)?")
 
 
+class Check(str):
+    """A warning the import's review shows open, before Add, not among its other notes: something to look at in what
+    was read (#1383: dates that could be read either way)."""
+
+
 def real(s):
     """s, an ISO date or time ("2026-03-01", "2026-03-01T08:30:00-05:00"), when its date and time are on the calendar
     and the clock; None, noted for the parse's warning (says_impossible_dates), when they aren't: never another day
