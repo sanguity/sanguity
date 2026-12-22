@@ -349,6 +349,13 @@ class Preview(unittest.TestCase):
         self.assertEqual(self.confirmed(pid, again["id"], labs={"s:0": "zQx marker"}), 202)
         self.assertEqual({s["name"] for s in assembled(pid)["labs"]}, {"zQx marker"})
 
+    def test_kept_apart_keeps_the_imports_name_whatever_the_box_says(self):
+        pid, again = self.reopened("Apart, typed", [("ZQX marker", "g/L", "")], [("zQx marker", "g/dL", "")])
+        ref = again["units"][0]["ref"]
+        self.assertEqual(self.confirmed(pid, again["id"], labs={"s:0": "zQx marker"}, units={ref: {"choice": "apart"}}), 202)
+        self.assertEqual(sorted((s["name"], s["unit"], s["n"]) for s in assembled(pid)["labs"]),
+                         [("ZQX marker", "g/L", 1), ("zQx marker", "g/dL", 1)])
+
     def test_a_name_that_wont_join_its_namesake_is_marked(self):
         saved = [("Zeta marker", "kat/L", "11111-5")]
         for name, unit, code, own in (("Other code", "U/L", "22222-2", True), ("No code, other unit", "U/L", "", True),
