@@ -20,6 +20,9 @@ becomes an issue again, with a proposal to agree first.
   gets a private, throwaway copy of the fictional profile, swept after a while idle, so saves work without anyone else
   seeing them. Turned down for 0.4.0 (2026-12-11): the app assumes one database per install, so routing each visitor
   to their own copy is the most invasive change for the demo alone; 0.4.0's demo is read-only.
+- **More for Documents** (from [#1398](https://github.com/sanguity/sanguity/issues/1398)). A watched folder a scanner
+  saves into, whose files wait in the Inbox (it needs an opt-in and a review of its own: a server folder); and pictures
+  of the pages in the list, which would open and decrypt every file to draw it today.
 
 ## Testing and releases
 
