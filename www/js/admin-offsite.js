@@ -417,7 +417,7 @@ function ofsWhere(st, s, v) {
   const davBox = el("div", {id: "ofsDavFields"}, ...davFields);
   const kindRadios = ofsRadios(st, "kind", "Storage", [["s3", "S3-compatible bucket"], ["webdav", "WebDAV folder"]], initialKind);
   const endpointHint = el("span", {id: "ofsEndHint"});
-  const helpText = el("p", {id: "ofsHelpText"});
+  const helpText = el("p", {id: "ofsHelpText"}), helpHead = el("summary", {id: "ofsHelpHead"});
   const applyKind = (changed = true) => {
     const isDav = st.form.elements.kind?.value === "webdav";
     s3Box.hidden = isDav;
@@ -425,8 +425,9 @@ function ofsWhere(st, s, v) {
     endpointHint.textContent = isDav
       ? "Like https://cloud.example.com/remote.php/dav/files/alice: a folder URL (https://, or http:// on your local network)."
       : "Like https://s3.us-west-004.backblazeb2.com: the storage's address alone, without the bucket.";
+    helpHead.textContent = isDav ? "What the account needs" : "What permissions the key needs";
     helpText.textContent = isDav
-      ? "Sanguity creates, lists, reads and deletes files in this folder. Each copy is sent as one upload, so check your server's upload size limit for large backups."
+      ? "Sanguity creates, lists, reads, renames and deletes files in this folder: each file is sent under a temporary name and renamed once it's whole. Each copy is sent as one upload, so check your server's upload size limit for large backups."
       : "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission to delete, which is safer: this server then can't delete copies. README → Off-site copies names each provider's settings.";
     if (changed && st.lastKind !== isDav) {
       if (isDav) {
@@ -448,7 +449,7 @@ function ofsWhere(st, s, v) {
     ofsField(st, "prefix", "Folder within it", ofsText(s.prefix || "sanguity")),
     s3Box,
     davBox,
-    el("details", {class: "ofs-more"}, el("summary", {text: "What permissions the key needs"}), helpText),
+    el("details", {class: "ofs-more"}, helpHead, helpText),
     el("div", {class: "row"}, st.testBtn), st.testOut];
 }
 /* the step that deletes or locks copies: what step 3 says now (Set up), else what's saved */
@@ -474,7 +475,7 @@ async function ofsTest(st) {
       icon(x.ok ? "check" : "x"), " ", el("b", {text: x.ok ? "Passed:" : "Failed:"}), " ", x.said))),
     el("p", {id: "ofsTestSaid", class: r.ok ? "good" : "bad", text: r.ok ? "Passed. Nothing is saved until you start sending." : "The test stopped at this step. Nothing was saved."}),
     failed && failed.step === "delete" && st.mode === "setup" && st.form.elements.deletes?.value !== "storage"
-      ? el("p", {class: "hint"}, "A key without permission to delete works with “My storage does”. ",
+      ? el("p", {class: "hint"}, `${v.kind === "webdav" ? "An account" : "A key"} without permission to delete works with “My storage does”. `,
         el("button", {class: "btn small", type: "button", text: "Test with “My storage does”", onclick: () => {
           st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null);
   if (failed && ofsFieldOf(failed.said, st)) ofsErr(st, ofsFieldOf(failed.said, st), failed.said);
@@ -588,9 +589,7 @@ function ofsHow(st, s, v) {
   const out = [
     ofsRadios(st, "send", "Send", [["every", "Every backup"], ["daily", "The newest, once a day"], ["weekly", "The newest, once a week"]], s.send),
     el("fieldset", {class: "ofs-radios ofs-keep"}, el("legend", {text: "Keep"}), el("div", {class: "ofs-counts"}, ...counts), est),
-    ofsRadios(st, "deletes", "Who deletes old copies", [["sanguity", "Sanguity"], ["storage", "My storage does",
-      "Sanguity then never deletes anything there: set a lifecycle rule at the storage, and give Sanguity a key without permission to " +
-      "delete. That keeps copies safe even from someone who takes over this server."]], s.deletes),
+    ofsRadios(st, "deletes", "Who deletes old copies", [["sanguity", "Sanguity"], ["storage", "My storage does", OFS_STORAGE_DELETES.s3]], s.deletes),
     ofsField(st, "lock_days", "Lock each copy for (days)", ofsNum(s.lock_days, 0, 365), "Object lock: S3 only, on a bucket made with it on. 0: no lock."),
     st.lockNote,
     ofsRadios(st, "check", "Check a copy by downloading and test-restoring it", [["monthly", "Monthly"], ["weekly", "Weekly"], ["off", "Never"]], s.check,
@@ -600,11 +599,20 @@ function ofsHow(st, s, v) {
   said();
   return out;
 }
-/* the lock offered only where the test found object lock on (it stays 0, held, where it found it off or on WebDAV) */
+const OFS_STORAGE_DELETES = {
+  s3: "Sanguity then never deletes anything there: set a lifecycle rule at the storage, and give Sanguity a key without permission to " +
+    "delete. That keeps copies safe even from someone who takes over this server.",
+  webdav: "Sanguity then never deletes a copy or a key envelope there, only a temporary file of its own left by a broken upload. Your server " +
+    "needs a rule that deletes old copies. An account that can rename files can usually delete them too, so this doesn't keep copies safe " +
+    "from someone who takes over this server."};
+/* step 3 as the storage's kind has it: the lock offered only where the test found object lock on (it stays 0, held,
+   where it found it off or on WebDAV), and what “My storage does” asks for */
 function ofsLockOffered(st) {
   const lock = st.inputs.lock_days;
   if (!lock) return;
   const isDav = (st.form?.elements.kind?.value || OFS.settings.kind) === "webdav";
+  const hint = st.form?.querySelector("#ofsH-deletes-storage");
+  if (hint) hint.textContent = OFS_STORAGE_DELETES[isDav ? "webdav" : "s3"];
   const off = isDav || st.lockOn === false;
   if (st.lockNote) {
     st.lockNote.textContent = isDav

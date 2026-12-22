@@ -47,6 +47,8 @@ class Refused(Exception):
     KEY_FILE_BAD = ("The key file at {path} can't be read, so it was left as it is. Mend it or put the right one there, "
                     "or use the recovery phrase, then run this again.")
     NO_COPIES = "There's no copy of a backup in that folder. Check the bucket and the folder against the recovery sheet."
+    NO_COPIES_WEBDAV = ("There's no copy of a backup in that folder. Check the folder URL and the folder within it against "
+                        "the recovery sheet.")
     NO_ROOM = "There isn't room in {folder} to bring that copy back: about {size} more is needed."
     DIFFERENT_HERE = "A different backup of that name is already here. ({folder})"   # matches offsite_jobs.Refused.DIFFERENT_HERE
     NO_KEY_HINT = " Use the recovery phrase, or the key file from before."

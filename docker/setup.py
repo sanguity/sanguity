@@ -370,7 +370,7 @@ def recover_offsite(argv):
                     except crypto.KeyError_:
                         pass   # (already wrote recovered keys above; keep them)
             if not found:
-                print(offsite_recover.Refused.NO_COPIES)
+                print(offsite_recover.Refused.NO_COPIES_WEBDAV if kind == "webdav" else offsite_recover.Refused.NO_COPIES)
                 return 1
             print("Copies at the storage, newest first:")
             for i, c in enumerate(found, 1):
