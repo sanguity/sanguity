@@ -402,14 +402,20 @@ class Look(Profiles):
         self.assertEqual(len(back["dates"]), 1)
         self.assertEqual(back["dates"][0]["t"], "2028-03-04")
 
-        # Move one result to another ahead date first (2029-01-01), then batch-fix 2029-01-01 to 2026-03-04:
-        # original was/t (2028-03-04T08:00:00) is preserved on the re-moved edit.
-        imp_id = next(iter(self.robin.get(f"/api/profiles/{self.pid}/data").json()["imports"]))
-        r1 = self.robin.post(f"/api/profiles/{self.pid}/edits/result-day", json={
-            "imp": int(imp_id), "test": "Glucose", "unit": "mg/dL",
-            "t": "2028-03-04T08:00:00", "value": "95", "day": "2029-01-01",
-        }, headers=H)
-        self.assertEqual(r1.status_code, 201, r1.text)
+        # A day that can't be right either is refused, the item kept
+        for day in ("2029-01-01", "1899-12-31"):
+            r = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": day}, headers=H)
+            self.assertEqual(r.status_code, 400, (day, r.text))
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"], back["dates"])
+
+        # One result moved to another ahead date (2029-01-01, by an export's edit: the app refuses it), then batch-fixed
+        # to 2026-03-04: original was/t (2028-03-04T08:00:00) is preserved on the re-moved edit.
+        db = dbm.connect()
+        glu = next(s for s in records.assemble(db, self.pid)["labs"] if s["name"] == "Glucose")
+        with dbm.transaction(db):
+            edits.add_result_day(db, self.pid, None, crossmatch.result_key(glu, 0), "2029-01-01",
+                                 {"name": "Glucose", "t": "2028-03-04T08:00:00", "value": "95", "unit": "mg/dL", "imp": glu["imp"]})
+        db.close()
         listed2 = self.robin.get(f"/api/profiles/{self.pid}/look").json()
         d2029 = next(x for x in listed2["dates"] if x["t"] == "2029-01-01")
         rf2 = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": d2029["ref"], "day": "2026-03-04"}, headers=H)

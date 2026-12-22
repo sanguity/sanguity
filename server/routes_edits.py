@@ -8,7 +8,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, crossmatch, db as dbm, edits, medications, records, units
+from . import activity, crossmatch, db as dbm, edits, look, medications, records, units
 from .importers import common
 from .main import _client_ip, get_db, need, user
 
@@ -113,6 +113,7 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
     need(db, s, pid, "editor")
     try:
         day = edits.valid_day(body.day)
+        look.check_day(db, pid, s["id"], day)
         with dbm.transaction(db):
             if body.edit is not None:
                 r = db.execute("SELECT target_key, value FROM edits WHERE id=? AND profile_id=? AND action='result_day'",
