@@ -14840,6 +14840,22 @@ def explain_check(check, browser, base, cookies):
         finally:
             js("setWide(false); closeDrawer()")
 
+        # (slice 9 review) filled again while it's open, the popover starts at its first line, whatever was scrolled before
+        page.set_viewport_size({"width": 1400, "height": 420})
+        try:
+            js("switchTab('labs', 'latest')")
+            page.wait_for_function(f"!!document.querySelector('#ltRows {CBC_INFO}') && !!document.querySelector({json.dumps(sel_lt)})", timeout=10000)
+            tops = {}
+            for way, first, then in (("terms to panel", sel_lt, f"#ltRows {CBC_INFO}"), ("panel to terms", f"#ltRows {CBC_INFO}", sel_lt)):
+                tops[way] = js("""([first, then]) => { const p = explainPop(), at = () => Math.round(p.scrollTop);
+                  document.querySelector(first).click(); placeAt(p, {"--ex-room": 60}); p.scrollTop = 40; const was = at();
+                  document.querySelector(then).click(); placeAt(p, {"--ex-room": 60}); const got = at(); p.hidePopover();
+                  return [was, got]; }""", [first, then])
+        finally:
+            page.set_viewport_size({"width": 1400, "height": 900})
+        check("…a popover scrolled down and filled again from another button starts at its first line (terms and panel, both ways)",
+              all(was > 0 and got == 0 for was, got in tops.values()), tops)
+
         # labday drawer also exposes lab-results ⓘ
         labday_ok = js("""async () => {
           const e = EV.find(x => x.k === 'lab' && DATA.details[x.id]?.type === 'labday');
@@ -14851,7 +14867,7 @@ def explain_check(check, browser, base, cookies):
           return ok;
         }""")
         check("…“About these results” ⓘ sits outside headings/controls in all four places (plus Heatmap legend and lab-day drawer), sets aria-expanded while open, lists each place's terms with the fixed foot line, and Escape returns focus (modal drawer stays open)",
-              all(res_ok.values()) and all(res_esc.values()) and labday_ok in (True, "no-labday"), [res_ok, res_esc, labday_ok, want_terms])
+              all(res_ok.values()) and all(res_esc.values()) and labday_ok is True, [res_ok, res_esc, labday_ok, want_terms])
 
         # where check: every term listed for a place appears as words on that place (with synthetic settings/converted/other-copy/flagged/words fixtures)
         try:
@@ -14881,7 +14897,6 @@ def explain_check(check, browser, base, cookies):
                 mkS('Ex9 Words', '', null, {txt: [[dayIso, 'Negative']]}),
               ];
               const savedSeries = SERIES.slice(), savedDataLabs = DATA.labs.slice(), savedKey = CFG.overview.keyLabs.slice(), savedUsed = RANGES_USED;
-              const savedNotes = [...document.querySelectorAll('.range-note')].map(n => [n, n.textContent]);
               const savedFrom = state.from, savedTo = state.to, savedSel = new Set(state.sel), hadTable = state.tables.has('Ex9 Rep');
               try {
                 SERIES.splice(0, SERIES.length, ...savedSeries, ...syn);
@@ -14900,8 +14915,7 @@ def explain_check(check, browser, base, cookies):
                 if (savedShow !== undefined) CFG.latest.show = savedShow;
                 // 3. labs-legend (Charts view + table + legend popover + Heatmap legend)
                 state.sel = new Set(['Ex9 Hi', 'Ex9 Lo', 'Ex9 Flag', 'Ex9 Set', 'Ex9 Rep']);
-                state.tables.add('Ex9 Rep');
-                for (const n of document.querySelectorAll('#view-labs .range-note')) n.textContent = RANGE_NOTE + RANGE_NOTE_SETTINGS;
+                state.tables.add('Ex9 Rep').add('Ex9 Set');   // (its table says "range from settings"; the note under Labs isn't written here)
                 renderSeriesList(); renderCharts(); renderHeatmap();
                 checkPlace('labs-legend', ['#legendList', '.labs-head', '#charts', '#seriesRows', '#hmLegend', '#hm'].map(s => document.querySelector(s)?.textContent || '').join(' '));
                 // 4. lab-results (drawer resultTable)
@@ -14929,9 +14943,9 @@ def explain_check(check, browser, base, cookies):
                 DATA.labs.splice(0, DATA.labs.length, ...savedDataLabs);
                 CFG.overview.keyLabs = savedKey;
                 RANGES_USED = savedUsed;
-                for (const [n, t] of savedNotes) n.textContent = t;
                 state.from = savedFrom; state.to = savedTo; state.sel = savedSel;
                 if (!hadTable) state.tables.delete('Ex9 Rep');
+                state.tables.delete('Ex9 Set');
               }
               return bad;
             }""")

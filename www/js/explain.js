@@ -244,6 +244,7 @@ function explainOpen(name, from, {kind = "lab"} = {}) {
   explainOpen.at = {kind, name: label, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
   p.setAttribute("aria-label", heading);
   p.replaceChildren(...body);
+  p.scrollTop = 0;   // (scrolled down in the words it held before)
   explainTabindex(p);
   explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
@@ -353,6 +354,7 @@ function explainTermsOpen(place, from, label = EXPLAIN_SAYS.resultsTitle) {
   explainOpen.at = {name: place, label: from.getAttribute("aria-label"), near: from.parentElement?.closest("[id]") || null};
   p.setAttribute("aria-label", label);
   p.replaceChildren(...body);
+  p.scrollTop = 0;   // (scrolled down in the words it held before)
   explainTabindex(p);
   explainExpanded(from, true);
   if (!p.matches(":popover-open")) p.showPopover(from instanceof HTMLElement ? {source: from} : undefined);
