@@ -93,6 +93,24 @@ def _numbered(data):
             x["imp"] = nums[v]
 
 
+def _left_out(files, base):
+    """What an export holds that an upload of it doesn't bring (the command line does), in words; "" with none."""
+    out = []
+    if posixpath.join(base, "watch", "daily.json") in files:
+        out.append("watch and phone data and home readings (steps, sleep, blood pressure and the like)")
+    rel, own = posixpath.join(base, "settings.json"), {}
+    if rel in files:
+        try:
+            own = load_json(files[rel], rel, **finite_json([0]))
+        except (ValueError, RecursionError):   # (not read: there, so said; never what stops the records)
+            own = {"?": None}
+    if isinstance(own, dict) and set(own) - {"_format"}:
+        person = own.get("person") if isinstance(own.get("person"), dict) else {}
+        card = own.get("emergency") or person.get("bloodType") or person.get("contacts")
+        out.append("settings (milestones and the like" + (", and its emergency card)" if card else ")"))
+    return " and its ".join(out)
+
+
 def parse(files):
     rel = _data_file(files)
     if not rel:
@@ -157,9 +175,9 @@ def parse(files):
     if gone:
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
-    if posixpath.join(base, "watch", "daily.json") in files and _exported(files, rel):   # (#2042) said, never left out quietly
-        warnings.append("This export's watch and phone data and home readings (steps, sleep, blood pressure and the like) aren't "
-                        "added by an upload. The command in the export's README.txt brings them back; keep the zip until then.")
+    if _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
+        warnings.append(f"This export's {out} aren't added by an upload. The command in the export's README.txt brings them "
+                        "back; keep the zip until then.")
     if missing:
         warnings.append(f"{missing} document{'s are' if missing != 1 else ' is'} linked in {rel} but not in the upload; "
                         "the records are kept without them.")

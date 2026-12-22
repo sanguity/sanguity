@@ -1152,6 +1152,19 @@ def _row_series(data):
                 if by[e["id"]].get(r):
                     names[(imp, t)].add(by[e["id"]][r])
             e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in e[edits.FOLDED]]
+    # (#2041) and of two lab days with lab events of one import and day (an export's, one of them corrected, so not made
+    # one as it was loaded: one_import.py), each lab event the same way: its results are the lab day's that lists it
+    at, own = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and e.get("k") == "labitem"}, collections.defaultdict(dict)
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and e.get("k") == "lab":
+            ids = (details.get(str(e["id"])) or {}).get("ids")
+            for x in (at[str(i)] for i in ids if str(i) in at) if isinstance(ids, list) else ():
+                own[(x.get("imp"), str(x.get("t") or "")[:10])].setdefault(e["id"], []).append(x)
+    for e in (x for of in own.values() if len(of) > 1 for xs in of.values() for x in xs):
+        came = edits.rows_from(e, details.get(str(e["id"])))
+        names = {n for r, n in by[e["id"]].items() if n and r < len(came) and came[r] == (e.get("imp"), e.get("t"))}
+        if names:
+            e[edits.FOLDED] = [*(e.get(edits.FOLDED) or []), [e.get("imp"), e.get("t"), sorted(names)]]
 
 
 # the page asks for a profile's records on every load; putting them together decrypts every row, so the result
