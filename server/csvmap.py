@@ -4,7 +4,7 @@ away, and its review says so.
 
 Each is found by lookup(), a keyed hash (security.pepper_mac) of its header row evened out (letter case, width, spaces
 and punctuation aside; letters in any script kept), in the file's order; the profile is in the table's unique index, not
-the hash. The mapping is sealed (atrest.FIELDS): the header row as kept (each cell at most csv_labs.MAX_HEADER
+the hash. A file is read with one only when its header row is exactly the one kept (csv_labs.same_headers). The mapping is sealed (atrest.FIELDS): the header row as kept (each cell at most csv_labs.MAX_HEADER
 characters), the columns matched ({"<index>": field}, a field csv_labs.parse reads), and who matched them, by name.
 
 A map remembered at an import's review notes the import (import_id; no foreign key, as import ids are never given

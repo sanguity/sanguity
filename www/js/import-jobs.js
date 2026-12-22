@@ -791,7 +791,8 @@
           node("td", {"data-label": "What it is"}, sel));
       });
       return node("section", {class: "imp-cols-file", "data-file": shownFile},
-        files.length > 1 ? node("h4", {class: "imp-cols-name", text: shownFile}) : null,
+        files.length > 1 || info.files > 1 ? node("h4", {class: "imp-cols-name", text: info.files > 1
+          ? `${shownFile} and ${info.files - 1} more with the same column names` : shownFile}) : null,
         node("table", {class: "data stack imp-cols-table"},
           node("caption", {class: "vh", text: `Columns in ${shownFile}`}),
           node("thead", {}, node("tr", {},
@@ -822,7 +823,9 @@
     const update = () => {
       const probs = check(), ok = !probs.length;
       status.classList.toggle("err", !ok);
-      status.textContent = ok ? "Ready to read with these columns." : probs.join(" ");
+      const bare = Object.entries(selects).filter(([, list]) => !list.some(s => s.value === "unit"))   // (its unit question isn't asked either)
+        .map(([file]) => (files.length > 1 ? `${plainText(file)}: ` : "") + "No column is chosen for the unit, so results are saved without one.");
+      status.textContent = (ok ? ["Ready to read with these columns.", ...bare] : probs).join(" ");
       if (onChange) onChange(ok);
       return ok;
     };
@@ -970,7 +973,8 @@
           const read = node("button", {class: "btn primary", type: "button", text: "Read with these columns"});
           const form = columnForm(j, pid, ok => { read.disabled = !ok; });
           form.sync();
-          const title = Object.keys(j.columns).length === 1 ? plainText(Object.keys(j.columns)[0]) : `${Object.keys(j.columns).length} spreadsheets`;
+          const all = Object.values(j.columns).reduce((n, x) => n + x.files, 0);
+          const title = all === 1 ? plainText(Object.keys(j.columns)[0]) : `${all} spreadsheets`;
           read.addEventListener("click", async () => {
             if (!form.ready()) return;
             f.held = card.contains(document.activeElement);

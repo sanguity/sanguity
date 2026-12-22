@@ -1348,8 +1348,8 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
     "accounts": [...], "deposits": bool, "words": [...]}, checked against what its review offered (400, never the
     text sent); who is the account, for the activity entry once it's read. (finance 7) A choice keeps the signs its
     review was read with where they were chosen, and signs read the other way keep the choice the review was read with.
-    With columns (#1383), {file: {index: field}} for a spreadsheet waiting at column matching, checked against its
-    headers via csvmap.check_columns (400 on any missing required field, duplicate, or invalid index/field).
+    With columns (#1383), {file: {index: field}} for a spreadsheet waiting at column matching (the first of those with
+    one header row, for them all), checked against its headers via csvmap.check_columns (400 on any missing required field, duplicate, or invalid index/field).
     With match_again (#1383), re-enter column matching with the previously used/chosen columns preselected."""
     r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if not r:
@@ -1386,7 +1386,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             except ValueError as e:
                 why = str(e).rstrip(".")
                 raise Refused(f"{rel}: {why}.", 400) from None
-            entry = {"headers": headers, "line": sniffed[rel]["line"], "columns": {str(i): f for i, f in good.items()}}
+            entry = {"headers": headers, "files": sniffed[rel]["files"], "columns": {str(i): f for i, f in good.items()}}
             mid = sniffed[rel].get("matched_map_id")
             if isinstance(mid, int) and not isinstance(mid, bool):
                 entry["matched_map_id"] = mid
@@ -1854,7 +1854,7 @@ def _check_sniffed(raw, files):
     from .importers import csv_labs
     if not isinstance(raw, dict) or not raw:
         return None
-    out = {}
+    out, seen = {}, set()
     for rel, info in raw.items():
         if (rel not in files or not isinstance(rel, str) or not csv_labs._kept(rel)
                 or not rel.lower().endswith(csv_labs.EXTENSIONS) or not isinstance(info, dict)):
@@ -1863,12 +1863,15 @@ def _check_sniffed(raw, files):
         if (not isinstance(headers, list) or not (csv_labs.SNIFF_MIN_COLS <= len(headers) <= csv_labs.SNIFF_MAX_COLS)
                 or any(not _sniff_text_ok(h, csv_labs.SNIFF_HEADER_CHARS) for h in headers)):
             return None
-        lookup_headers, line = info.get("lookup_headers"), info.get("line")
+        lookup_headers, rows = info.get("lookup_headers"), info.get("files")
         if (not isinstance(lookup_headers, list) or len(lookup_headers) != len(headers)
                 or any(not _sniff_text_ok(h, csv_labs.MAX_HEADER) for h in lookup_headers)):
             return None
-        if not isinstance(line, int) or isinstance(line, bool) or not 0 <= line < csv_labs.HEAD_BYTES:   # (a byte a line)
-            return None
+        if (not isinstance(rows, dict) or rel not in rows or seen & set(rows)   # each file once, with its header row's line
+                or any(r not in files or not csv_labs._kept(r) or not r.lower().endswith(csv_labs.EXTENSIONS) for r in rows)
+                or any(not isinstance(n, int) or isinstance(n, bool) or not 0 <= n < csv_labs.HEAD_BYTES for n in rows.values())):
+            return None   # (a line is a byte at least)
+        seen |= set(rows)
         if (not isinstance(sample, list) or len(sample) > csv_labs.SNIFF_SAMPLE_ROWS
                 or any(not isinstance(row, list) or len(row) > len(headers)
                        or any(not _sniff_text_ok(c, csv_labs.SNIFF_CELL_CHARS) for c in row)
@@ -1881,7 +1884,7 @@ def _check_sniffed(raw, files):
                         and isinstance(v, dict) and v.get("field") in csv_labs.FIELDS
                         and isinstance(v.get("guessed"), bool)):
                     clean_guess[k] = {"field": v["field"], "guessed": v["guessed"]}
-        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "line": line, "sample": sample, "guess": clean_guess}
+        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "files": rows, "sample": sample, "guess": clean_guess}
     return out
 
 
@@ -1909,8 +1912,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     opt_cols = (options or {}).get("columns")
     match_again = bool((options or {}).get("match_again"))
     saved_maps = csvmap.all_for_profile(db, pid) if (pid and not name and not match_again and not opt_cols) else []
-    csv_columns = {rel: csvmap.as_mapping(info["columns"]) for rel, info in opt_cols.items()} if opt_cols else None
-    csv_rows = {rel: {"line": info["line"], "headers": info["headers"]} for rel, info in opt_cols.items()} if opt_cols else None
+    csv_columns = {rel: csvmap.as_mapping(x["columns"]) for x in opt_cols.values() for rel in x["files"]} if opt_cols else None
+    csv_rows = {rel: {"line": n, "headers": x["headers"]} for x in opt_cols.values() for rel, n in x["files"].items()} \
+        if opt_cols else None   # (#1383) every file with the header row its columns were matched in
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
                             _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
                             saved_maps or None, csv_columns, match_again, csv_rows,
@@ -2022,6 +2026,12 @@ def summarise(data):
 
 # ---------------------------------------------------------------- reading jobs
 
+def _matched(maps):
+    """(#1383) The columns a lab spreadsheet was read with, as the page takes them, {file: {"columns", "created"}}: a header
+    row's names stay in the job's own summary."""
+    return {rel: {k: m[k] for k in ("columns", "created") if k in m} for rel, m in maps.items()} if isinstance(maps, dict) else None
+
+
 def describe(r, stamp=None, uid=None, aside=None):
     """A job for the page; with the profile's records stamp, a preview says whether it was read before they changed
     ("stale"). The cycle records a saved one brought ("cycle") only to uid, who saved it (#534): never to others
@@ -2042,11 +2052,11 @@ def describe(r, stamp=None, uid=None, aside=None):
             "labs_first": bool(summary.get("labs_first")),   # (#1103)
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
             "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
-            "columns": ({rel: {k: v for k, v in info.items() if k in ("headers", "sample", "guess")}
+            "columns": ({rel: {**{k: v for k, v in info.items() if k in ("headers", "sample", "guess")}, "files": len(info["files"])}
                          for rel, info in summary["columns"].items()}
                         if isinstance(summary.get("columns"), dict) else None),   # (#1383) unrecognised lab spreadsheet waiting for column matching
-            "csv_map_used": summary.get("csv_map_used"),   # (#1383) remembered column map used to read this upload
-            "csv_columns": summary.get("csv_columns"),   # (#1383) columns chosen by hand for this preview
+            "csv_map_used": _matched(summary.get("csv_map_used")),   # (#1383) remembered column map used to read this upload
+            "csv_columns": _matched(summary.get("csv_columns")),   # (#1383) columns chosen by hand for this preview
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
             "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
             "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],

@@ -307,18 +307,19 @@ def even_header(h):
 def sniff(files):
     """(#1383) Header cells, sample data rows and column guesses for an upload of unrecognised spreadsheets.
 
-    Returns {rel: {"headers": [...], "lookup_headers": [...], "line": the header row's, 0-based, "sample": [[...]],
-    "guess": {str(idx): {"field": f, "guessed": bool}}}} when every
+    Returns {rel: {"headers": [...], "lookup_headers": [...], "files": {rel: its header row's line, 0-based}, "sample":
+    [[...]], "guess": {str(idx): {"field": f, "guessed": bool}}}}, one entry (its first file's) for the files with exactly
+    the same header row, when every
     kept file is in EXTENSIONS and has a header row of at least SNIFF_MIN_COLS cells (at most SNIFF_MAX_COLS) and at
     least one data row; else None so refusal() still handles files that can't be a lab spreadsheet. parse is
-    given lookup_headers and line back (header_rows), and reads with that row alone. Headers are cut to
+    given lookup_headers and each file's line back (header_rows), and reads with that row alone. Headers are cut to
     SNIFF_HEADER_CHARS and sample cells to SNIFF_CELL_CHARS, with control and direction characters stripped (_shown)."""
     if not only_spreadsheets(files):
         return None
     cands = _candidates({r: p for r, p in files.items() if _kept(r)})
     if not cands:
         return None
-    out = {}
+    out, by_row = {}, {}
     for rel, path in cands:
         try:
             text = _head(path)
@@ -347,6 +348,11 @@ def sniff(files):
             return None
         if not sample:
             return None
+        one = by_row.get(tuple(full))
+        if one:   # matched once, with the first of them
+            one["files"][rel] = h.line
+            one["sample"] += sample[:SNIFF_SAMPLE_ROWS - len(one["sample"])]
+            continue
         guess, used = {}, set()
         for j, cell in enumerate(raw_cells):
             f = _field(cell)
@@ -370,8 +376,23 @@ def sniff(files):
                     guess[str(j)] = {"field": f, "guessed": True}
                     used.add(f)
                     break
-        out[rel] = {"headers": headers, "lookup_headers": full, "line": h.line, "sample": sample, "guess": guess}
+        out[rel] = by_row[tuple(full)] = {"headers": headers, "lookup_headers": full, "files": {rel: h.line},
+                                          "sample": sample, "guess": guess}
     return out or None
+
+
+MAX_LAYOUTS = 10   # different header rows matched in one upload
+
+
+def too_many(n):
+    """(#1383) An upload with more different header rows than are matched at once (MAX_LAYOUTS), refused in these words."""
+    return (f"These spreadsheets have {n} different rows of column names, and at most {MAX_LAYOUTS} can be matched at a time. "
+            f"Upload fewer of them together: spreadsheets with the same column names are matched once.")
+
+
+def header_rows(sniffed):
+    """(#1383) parse's header_rows for every file of what sniff() returned (or of what was matched from it)."""
+    return {rel: {"line": line, "headers": x["lookup_headers"]} for x in sniffed.values() for rel, line in x["files"].items()}
 
 
 # ------------------------------------------------------------------ refused (#1383)
@@ -677,13 +698,14 @@ def _resolve_mapping(header, mapping):
     return cols
 
 
-def _missing_message(rel, header, cols):
+def _missing_message(rel, h, cols):
     missing = [f for f in REQUIRED if f not in cols]
     names = " and ".join(DESCRIBE[f] for f in missing)
     examples = "; ".join(f"{DESCRIBE[f]}: " + ", ".join(repr(s.title()) for s in FIELDS[f][:3]) for f in missing)
-    found = ", ".join(h.strip() for h in header if h.strip()) or "nothing"
+    found = ", ".join(c.strip() for c in h.cells if c.strip()) or "nothing"
+    alone = ", or upload it on its own to choose its columns by hand" if len(h.cells) >= MIN_COLS and not h.unnamed else ""
     return (f"{rel} has no column for {names}. Name the column{'s' if len(missing) > 1 else ''} with a header "
-            f"such as {examples}, or choose the columns by hand. Columns found: {found}.")
+            f"such as {examples}{alone}. Columns found: {found}.")
 
 
 _END = "\x1eend of the file\x1e"   # a row put after the last: read inside another, a quote mark was never closed
@@ -710,7 +732,7 @@ def _rows(rel, path, mapping, exact=False, header_row=None):
         mapped = _resolve_mapping(h.cells, mapping)
         cols = mapped if exact else {**cols, **mapped}
     if any(f not in cols for f in REQUIRED):
-        raise ValueError(_missing_message(rel, h.cells, cols))
+        raise ValueError(_missing_message(rel, h, cols))
     sep_at = _sep_line(lines)[0]
     # above the header row: every line of a file matched by hand, whose row may be the wrong one; under names known for
     # sure, only one that could be a result, not a title

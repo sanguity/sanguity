@@ -265,7 +265,7 @@ CHOSE_NOTHING = "it returned payments before anything was chosen"
 
 def _match_csv_maps(sniffed, csv_maps):
     """Match sniffed CSV files against a profile's remembered csv_maps by header row. Pure (no DB/pepper). Returns {rel:
-    map_dict} for every file whose header row is exactly a remembered map's (csv_labs.same_headers)."""
+    map_dict} for every entry of csv_labs.sniff's whose header row is exactly a remembered map's (csv_labs.same_headers)."""
     if not csv_maps:
         return {}
     from . import csv_labs
@@ -297,7 +297,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a
     dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
     "scan" ({"rows", "unread"}, shape-checked by _scan_ok: SCAN_SHAPE the problem when it isn't)}; or {"importer":
-    "csv", "problems": [], "columns": sniffed} when unrecognised spreadsheets go to column matching (#1383); None when
+    "csv", "problems": [], "columns": sniffed} when unrecognised spreadsheets go to column matching (#1383), one entry for the files with the
+    same header row (ValueError past csv_labs.MAX_LAYOUTS of them); None when
     no importer recognises the files and none refuses them as its kind (an importer's optional refusal(files), #1383:
     spreadsheets alone are the lab spreadsheet importer's, raised as its ValueError after found(its NAME))."""
     tied, csv_map_used = [], None
@@ -323,12 +324,16 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                 matched = _match_csv_maps(sniffed, csv_maps)
                 if len(matched) == len(sniffed):
                     mod = get("csv")
-                    csv_columns = {rel: {f: int(i) for i, f in m["columns"].items()} for rel, m in matched.items()}
-                    csv_rows = {rel: {"line": x["line"], "headers": x["lookup_headers"]} for rel, x in sniffed.items()}
+                    csv_columns = {rel: {f: int(i) for i, f in matched[first]["columns"].items()}
+                                   for first, x in sniffed.items() for rel in x["files"]}
+                    csv_rows = csv_labs.header_rows(sniffed)
                     csv_map_used = {rel: {"id": m["id"], "headers": m["headers"],
                                           "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
                                     for rel, m in matched.items()}
                 else:
+                    if len(sniffed) > csv_labs.MAX_LAYOUTS:
+                        found("csv")
+                        raise ValueError(csv_labs.too_many(len(sniffed)))
                     for rel, m in matched.items():
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()}
                     found("csv")

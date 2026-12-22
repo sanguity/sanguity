@@ -23432,7 +23432,8 @@ def csv_mapper_1383_check(check, browser, base, cookies):
     """(#1383, #1671) lab spreadsheet column matching on a fresh profile (deleted after): upload a 4-column CSV with
     unfamiliar Date/Value headers -> Waiting for you lists it as 'Columns to match' with 'Match columns' -> open it,
     pick Date and Value by keyboard, read, review, save -> Labs shows results -> upload a 2nd file with the same headers
-    -> read automatically with 'Match again' -> phone width (375 px) fits and axe-core is clean. Returns script errors."""
+    -> read automatically with 'Match again' -> phone width (375 px) fits and axe-core is clean -> three files, two with
+    the same header row, matched in two tables, 320 px. Returns script errors."""
     errs, name, pid = [], "Sam Mapper 1383 (fictional)", None
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -23492,6 +23493,17 @@ def csv_mapper_1383_check(check, browser, base, cookies):
         val_sel.press("ArrowDown")    # -> Test
         val_sel.press("ArrowDown")    # -> Value
         page.wait_for_function("!document.querySelector('#srcReview .imp-actions .primary').disabled", timeout=10000)
+        words = "document.querySelector('#srcReview .imp-cols-status')?.textContent"
+        unit_sel = page.locator("#srcReview .imp-cols-table select[data-col='3']")
+        said = [js(words)]
+        unit_sel.select_option("")
+        said.append(js(words))
+        unit_sel.select_option("unit")
+        said.append(js(words))
+        ready = "Ready to read with these columns."
+        check("…with no column for the unit it says results are saved without one, and can still be read (#1383)",
+              said == [ready, ready + " No column is chosen for the unit, so results are saved without one.", ready]
+              and not js("document.querySelector('#srcReview .imp-actions .primary').disabled"), said)
         page.locator("#srcReview .imp-actions .primary").click()
         page.wait_for_function("document.querySelector('#srcReview .imp-state')?.textContent === 'Ready to import'", timeout=30000)
         page.locator("#srcReview .imp-actions .primary").click()
@@ -23515,6 +23527,30 @@ def csv_mapper_1383_check(check, browser, base, cookies):
         pre = js(f"[...{last_card}.querySelectorAll('.imp-cols-table select')].map(s => s.value)")
         check("…Match again re-enters column matching with previous choices preselected (#1383)",
               pre == ["date", "test", "value", "unit"], pre)
+
+        # 6. Several files: one table for those with the same column names, at 320 px too
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[
+            {"name": f"{n} 1383.csv", "mimeType": "text/csv", "buffer": head + b"\n2025-05-02,Hemoglobin (fictional),13.9,low\n"}
+            for n, head in (("a", b"Datum,Analyse,Ergebnis,Urteil"), ("b", b"Datum,Analyse,Ergebnis,Urteil"), ("c", b"Tag,Test,Wert,Urteil"))])
+        page.wait_for_function(f"!!{last_card}?.querySelector('.imp-cols')", timeout=30000)
+        many = js(f"(c => [c.querySelector('.imp-title').textContent, [...c.querySelectorAll('.imp-cols-name')].map(h => h.textContent), "
+                  f"[...c.querySelectorAll('.imp-cols-table')].map(t => [...t.querySelectorAll('tbody td:first-child b')].map(b => b.textContent).join())])({last_card})")
+        check("…files with the same column names are matched in one table, never with a result's row as the names (#1383)",
+              many == ["3 spreadsheets", ["a 1383.csv and 1 more with the same column names", "c 1383.csv"],
+                       ["Datum,Analyse,Ergebnis,Urteil", "Tag,Test,Wert,Urteil"]], many)
+        for sel, value in (("0", "date"), ("1", "test"), ("2", "value")):
+            for table in (0, 1):
+                page.locator(".import-job").last.locator(".imp-cols-table").nth(table).locator(f"select[data-col='{sel}']").select_option(value)
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(200)
+        fits = phone_fits(page, "Column matching (#1383), several files, 320 px")
+        check("…and fit 320 px (#1383)", not fits, fits)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.locator(".import-job").last.locator(".imp-actions .primary").click()
+        page.wait_for_function(f"{last_card}?.querySelector('.imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        check("…and every file's results are read (#1383)", "3 lab results" in js(f"{last_card}.textContent"), js(f"{last_card}.textContent")[:600])
     except Exception as e:   # weakened: reported as a failed check
         check("column matching (#1383) ran", False, stopped(e))
     finally:
