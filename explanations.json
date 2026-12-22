@@ -811,7 +811,7 @@
    "text": "The part of a claim's patient share that the insurer counted toward the plan year's deductible, shown only where the claims file reports that split.",
    "source": "sanguity", "checked": ["https://www.healthcare.gov/glossary/"]},
   {"id": "oop-max", "group": "costs", "term": "Out-of-pocket max", "where": ["costs-plan"],
-   "text": "The limit a health plan puts on covered, in-network cost sharing in a plan year. After reaching that limit, the plan pays covered, in-network services in full for the rest of the year.",
+   "text": "The limit a health plan puts on covered, in-network cost sharing in a plan year, after which it pays covered, in-network services in full. Sanguity adds the patient share of every claim, including out-of-network and denied claims, so the plan's own total can differ.",
    "source": "sanguity", "checked": ["https://www.healthcare.gov/glossary/"]},
   {"id": "family-deductible", "group": "costs", "term": "Family deductible", "where": ["costs-plan"],
    "text": "The combined deductible limit shared by everyone covered on a family health plan in a plan year. Sanguity counts only this profile's claims toward it.",

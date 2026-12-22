@@ -630,6 +630,10 @@ class File(unittest.TestCase):
         self.assertIn("providers or pharmacies", costs["insurance-paid"]["text"])
         self.assertIn("start or renewal date", costs["plan-year"]["text"])
 
+        # (slice 10 review) the meter adds every claim's share (costplan.years), so it isn't the plan's own total
+        self.assertEqual(costs["oop-max"]["text"],
+                         "The limit a health plan puts on covered, in-network cost sharing in a plan year, after which it pays"
+                         " covered, in-network services in full. Sanguity adds the patient share of every claim, including out-of-network and denied claims, so the plan's own total can differ.")
         # UI wiring and provider-denied note source + offline fallback parity
         self.assertIn('explainTermsButton("claim", "About these words")', drawer_src)
         self.assertIn('explainTerm("provider-denied")', drawer_src)
