@@ -123,7 +123,7 @@ class AddressAndSecurity(unittest.TestCase):
             self.assertNotIn("bad", str(cm.exception))
 
     def test_http_only_to_local_address(self):
-        with mock.patch.object(net, "resolve", return_value=["93.184.215.14"]):
+        with mock.patch.object(net, "resolve", return_value=["93.184.215.14"]):   # weakened: a public address without asking DNS
             t = make(endpoint="http://cloud.example.test/dav")
             with self.assertRaises(E) as cm:
                 t.list()
