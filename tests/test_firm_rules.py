@@ -213,6 +213,11 @@ XML_READERS = {
     ("server/offsite_s3.py", "_xml", "xml.parsers.expat.ParserCreate"):
         "an S3 answer of at most XML_MOST bytes, a DOCTYPE or ENTITY refused (_Unreadable), into (path, text) pairs: no "
         "tree (offsite 3, #156)",
+    ("server/offsite_webdav.py", "_safe_xml_tree", "xml.parsers.expat.ParserCreate"):
+        "a WebDAV answer of at most XML_MOST bytes read once for its declarations: a DOCTYPE, entity or notation refused "
+        "(_Unreadable) (offsite 7, #156)",
+    ("server/offsite_webdav.py", "_safe_xml_tree", "xml.etree.ElementTree.fromstring"):
+        "the same bytes, only after that read refused nothing, into a tree (offsite 7, #156)",
 }
 # ... the restricted unpickler
 PICKLE_READERS = {
