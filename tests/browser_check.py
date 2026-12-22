@@ -53592,12 +53592,13 @@ def main():
               document.querySelector('#ltHd h2').textContent, document.getElementById('ltSays').textContent, document.activeElement.id || document.activeElement.value || document.activeElement.tagName]"""
             SEEN1259 = f"fetch('api/profiles/{pid1259}/latest/seen').then(r => r.json())"
 
-            def open1259():
+            def open1259(first=False):
                 p1259.goto(base + f"/?profile={pid1259}#labs-latest")
-                p1259.reload()   # (from another of its addresses the same page: loaded again)
+                if not first:
+                    p1259.reload()   # (from another of its addresses the same page: loaded again)
                 p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1259} && state.labsView === 'latest'", timeout=20000)
                 p1259.wait_for_timeout(400)
-            open1259()
+            open1259(first=True)   # loaded once: a page drawn before it's loaded again has been looked at
             first1259 = [p1259.evaluate(SHOW1259), p1259.evaluate(SEEN1259)]
             p1259.focus("#ltShow input[value=all]")
             with p1259.expect_response(lambda r: r.url.endswith("/api/settings/user/latest.show") and r.request.method == "PUT"):
