@@ -1357,8 +1357,9 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 - **Setting up** takes three steps. *Where:* for S3, the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
   `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
   writes, lists and reads a small test file, deletes it too (unless “My storage does” is chosen), and says whether
-  the bucket has object lock; nothing is saved until a test of those values has passed (a test with "My storage
-  does" counts only for saving that). For WebDAV, the folder's URL, a folder within it, a user name and a password. An S3
+  the bucket has object lock, or that it couldn't tell (Sanguity then won't lock copies there); nothing is saved
+  until a test of those values has passed (a test with "My storage does" counts only for saving that). For WebDAV,
+  the folder's URL, a folder within it, a user name and a password. An S3
   key needs permission to write, list, read and delete in that folder, or no
   permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
   if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
@@ -1384,7 +1385,15 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   "late" shows beside Backups in the sidebar.
 - **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on; or deletes
   every copy and this server's key envelope there, except what's still locked, and forgets both (not offered with "My
-  storage does"). Locked copies and envelopes stay until their lock ends.
+  storage does"). Locked copies and envelopes stay until their lock ends. Where the storage keeps older
+  versions of files (Backblaze B2 does unless told not to), a deleted copy or key envelope stays there as an older version
+  until the storage's own rule removes it.
+
+#### Settings by provider
+
+[docs/off-site-storage.md](docs/off-site-storage.md) has the address, the permissions and the deletion rule for Amazon S3,
+Backblaze B2, Cloudflare R2, Hetzner Storage Box, Nextcloud and Wasabi, each checked against the provider's own pages.
+They're listed because people use them. Sanguity has no tie to any of them.
 
 #### A WebDAV folder
 
@@ -1399,8 +1408,8 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   once it's whole, so an upload cut short never replaces a good copy. **Test connection** tries each of these, but with a
   small file.
 - **Upload size limit:** each copy is sent as one upload. The server, and any reverse proxy before it, must take a file as
-  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; PHP's limits for
-  Nextcloud). A refused or broken upload is said on the card.
+  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; for
+  Nextcloud, PHP's and the web server's time limits). A refused or broken upload is said on the card.
 - **No object lock:** WebDAV has none, so copies can't be locked. With "My storage does" the server needs a rule of its own
   that deletes old copies, and old key envelopes with them. An account that can rename files can usually delete them too, so
   unlike an S3 key without permission to delete, this doesn't protect copies from someone who takes over this server.
