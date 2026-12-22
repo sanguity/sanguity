@@ -564,6 +564,12 @@ class File(unittest.TestCase):
             self.assertEqual(e["source"], "sanguity", e["id"])
             self.assertTrue(set(e["where"]) <= allowed_places, e["id"])
 
+    def test_flag_terms_say_where_a_mark_comes_from(self):   # (#1520 slice 9 review) a report's flag may come with no range
+        by_id = {e["id"]: e["text"] for e in explanations.load()["terms"]}
+        for tid, way, side in (("flag-high", "high", "above"), ("flag-low", "low", "below")):
+            self.assertEqual(by_id[tid], f"The lab's report marked this result as {way}, or its value is {side} the range shown "
+                             "with it: the report's own, or the range set in Profile, Labs and ranges when the report gave none.")
+
     def test_each_lab_is_written_from_a_public_domain_source(self):   # (#1520, owner 2026-12-12) MedlinePlus, NCI or CDC
         site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
         for e in explanations.load()["labs"]:
