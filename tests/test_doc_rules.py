@@ -612,6 +612,15 @@ class Served(RouteCase):
         self.assertEqual(self.details(tags=[self.den]).status_code, 200, "the whole list, from an older page")
         self.assertEqual(self.doc_row()["tags"], [self.den])
 
+    def test_a_choice_that_equals_a_rules_is_the_persons(self):
+        a = self.make_rule()
+        ruled = {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a, str(self.den): a}}
+        body = {"kind": "insurance", "from": INSURER, "tags": [self.ins, self.den], "filed": True, "ruled": ruled}
+        self.put(body)
+        r = self.call("eddie", "POST", f"/api/profiles/{self.pid}/documents/bulk", {"docs": [self.doc], "kind": "insurance", "add_tags": [self.ins]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.doc_row()["ruled"], {"from": [a, INSURER], "tags": {str(self.den): a}})
+
 
 T = datetime.date(2026, 12, 18)
 NAMES = ["Dr. Lin", "Dr. Avery Lin", "Harbour Dental", "Lab"]

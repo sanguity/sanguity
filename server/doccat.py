@@ -192,6 +192,28 @@ def _tag_moves(said, was, known):
     return add, drop
 
 
+def _personal(body, said, added=()):
+    """(#1398) A person's change that names a Kind or From, or adds a tag, is theirs even where it equals a rule's: that
+    field's or tag's "ruled" entry is dropped from body (a copy), so a rule's Undo or a later Apply leaves it as chosen."""
+    ruled = body.get("ruled")
+    if not isinstance(ruled, dict):
+        return body
+    ruled = dict(ruled)
+    for f in ("kind", "from"):
+        if f in said:
+            ruled.pop(f, None)
+    if isinstance(ruled.get("tags"), dict):
+        held = {t: v for t, v in ruled["tags"].items() if not (t.isdigit() and int(t) in set(added))}
+        if held:
+            ruled["tags"] = held
+        else:
+            ruled.pop("tags")
+    out = {k: v for k, v in body.items() if k != "ruled"}
+    if ruled:
+        out["ruled"] = ruled
+    return out
+
+
 def change(db, pid, key, change, by):
     """The row of the record key changed: change(was) gives the change (clean()'s keys) from the row's body now ({}
     when none), cleaned over it and kept (put). A document becoming a key document is refused past keydocs.MOST of
@@ -784,7 +806,7 @@ def bulk(db, pid, docs, change, by):
         if add or drop:
             held = was.get("tags") or []
             step["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
-        made[h] = (key, clean(step, known, was))
+        made[h] = (key, _personal(clean(step, known, was), step, add))
     for key, body in made.values():
         put(db, pid, key, body, by)
     return {"changed": len(docs) - len(missing), "missing": missing}
