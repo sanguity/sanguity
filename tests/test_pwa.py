@@ -705,6 +705,78 @@ window.fetch = (input) => {
         self.assertTrue(out_me["retried"])
         self.assertNotIn("me", out_me["left"])
 
+    def test_a_late_me_answer_asks_for_the_records_once(self):
+        # (#2014) the scripts already waiting for "me" when it answers: early.js asks for the profile's records before
+        # it hands "me" over, so the boot takes those instead of asking again; the same when "me" answers first. What
+        # nobody took is let go: its body cancelled, and only its (never one handed over).
+        # weakened: fetch is a stand-in, so which answer comes first is exact; early_requests_check loads the real page
+        from pagejs import page_js
+        pre = r"""
+var REAL_CALLS = [], CANCELLED = [], RESOLVE_ME = null, window = {}, location = {search: '', hash: ''};
+var localStorage = {getItem() { return null; }};
+var reply = (path, body, status = 200) => {
+  const r = {ok: status < 400, status, body: {cancel: async () => { CANCELLED.push(path); }}, json: async () => body};
+  r.clone = () => ({...r});
+  return r;
+};
+window.fetch = input => {
+  REAL_CALLS.push(input);
+  if (input === 'api/me') return new Promise(r => { RESOLVE_ME = r; });
+  return Promise.resolve(reply(input, {}));
+};
+var api = path => window.fetch('api/' + path, {cache: 'no-store', credentials: 'same-origin', headers: {}});
+var ticks = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+var boot = async () => {   // app.js boot(), the asks alone
+  const m = await api('me'), me = m.ok ? await m.json() : null;
+  if (!me || me.user.must_change_pw || me.user.needs_two_factor) return {status: m.status};
+  const pid = me.profiles[0].id;
+  api('explanations'); api('lab-test-pages');
+  await api(`profiles/${pid}/data`);
+  for (const p of ['settings', 'watch', 'latest/seen', 'cycle']) await api(`profiles/${pid}/${p}`);
+  return {status: m.status};
+};
+"""
+        run = r"""(async () => {
+          const me = reply('api/me', %s, %d), first = %s;
+          await api('settings/user');
+          if (first) { RESOLVE_ME(me); await ticks(); }
+          const b = boot();
+          await ticks();
+          if (!first) RESOLVE_ME(me);
+          const got = await b;
+          sgEarlyEnd();
+          await ticks();
+          return {calls: REAL_CALLS, got, left: sgEarlyEnd.left, cancelled: CANCELLED};
+        })()"""
+        owner = "{user: {}, profiles: [{id: 7, role: 'owner'}]}"
+        records = ["api/profiles/7/" + p for p in ("data", "settings", "watch", "latest/seen", "cycle")]
+        for first in ("true", "false"):
+            with self.subTest(me_answers_first=first):
+                out = page_js(run % (owner, 200, first), ["early.js"], pre)
+                self.assertEqual(sorted(out["calls"]),
+                                 sorted(["api/settings/user", "api/me", "api/explanations", "api/lab-test-pages"] + records))
+                self.assertEqual((out["got"], out["left"], out["cancelled"]), ({"status": 200}, [], []))
+            for flag in ("must_change_pw", "needs_two_factor"):
+                with self.subTest(me_answers_first=first, pending=flag):
+                    out = page_js(run % ("{user: {%s: true}, profiles: [{id: 7, role: 'owner'}]}" % flag, 200, first), ["early.js"], pre)
+                    self.assertEqual(out["calls"], ["api/settings/user", "api/me"])
+        with self.subTest("me fails while the boot waits for it"):   # its own answer: no records asked, no second ask
+            out = page_js(run % ("{}", 502, "false"), ["early.js"], pre)
+            self.assertEqual((out["calls"], out["got"]), (["api/settings/user", "api/me"], {"status": 502}))
+        with self.subTest("the boot stops after the records"):
+            out = page_js(r"""(async () => {
+              await api('settings/user');
+              const m = api('me');
+              RESOLVE_ME(reply('api/me', %s));
+              await m; await api('profiles/7/data');
+              const asked = REAL_CALLS.length;
+              sgEarlyEnd();
+              await ticks();
+              return {cancelled: CANCELLED, more: REAL_CALLS.length - asked};
+            })()""" % owner, ["early.js"], pre)
+            self.assertEqual(sorted(out["cancelled"]), sorted(records[1:] + ["api/explanations", "api/lab-test-pages"]))
+            self.assertEqual(out["more"], 0)
+
     def test_save_before_restore_leaves_saved_view_alone(self):
         # (#1968) clicking a tab while the page loads can call save() before restore() has read ht-state:<profile>
         from pagejs import page_js

@@ -252,8 +252,9 @@ median of two runs).
   the same conditions as `app.js` and `nav.js`: not when changing a password, setting up two-factor, starting on
   Household, or opening a missing profile), asks `data`, `settings`, `watch`, `latest/seen`, `cycle` (owners and editors
   only), `explanations` and `lab-test-pages`. Each answer is handed once to the first plain `util.js` `api()` GET of
-  that path, and `app.js` drops anything unused at the ready mark (`sgEarlyEnd()`). It leaves out `visit-workouts`
-  (depends on settings), `news` (added after the slice 3 plan), `connections/warnings`, documents, visit prep and the
+  that path (`me` once the requests it leads to are made, so a late answer doesn't ask for them twice, #2014), and
+  `app.js` lets go of anything unused at the ready mark (`sgEarlyEnd()`), its download cancelled. It leaves out
+  `visit-workouts` (depends on settings), `news` (added after the slice 3 plan), `connections/warnings`, documents, visit prep and the
   sidebar's Waiting-for-you count. The Overview's ready drops 644 ms (4,848 → 4,204 ms; deep links: Labs' charts
   5,567 → 4,895 ms, Costs 5,155 → 4,510 ms), because all nine requests now arrive while the scripts do (at 363–1,717 ms
   instead of after `scripts_end` at 3,413 ms). The Overview's first paint rises 68 ms (708 → 776 ms, still 424 ms under
