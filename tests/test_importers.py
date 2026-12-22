@@ -808,6 +808,33 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         with open(os.path.join(FIXTURES, "build", "expected-all.json"), "rb") as f:
             self.assertEqual(self.build("all-sources.json", wrapper), f.read())
 
+    def test_a_file_that_cant_be_opened_stops_the_build(self):
+        """An export's file the disk can't read stops the build with a message, and the last build stays: one without that
+        file's records would have taken its place."""
+        wrapper = """
+import builtins, errno, runpy, sys
+real = builtins.open
+def failing(path, *a, **k):
+    if "otherclinic" in str(path) and str(path).endswith("_raw.json"):
+        raise OSError(errno.EIO, "Input/output error", str(path))
+    return real(path, *a, **k)
+builtins.open = failing
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "data.json")
+            with open(out, "w") as f:
+                f.write("the last build")
+            r = subprocess.run([sys.executable, "-I", "-c", wrapper, os.path.join(ROOT, "build.py"), "--config",
+                                os.path.join(FIXTURES, "build", "sources.json"), "--out", out], capture_output=True, text=True,
+                               env={k: v for k, v in os.environ.items() if k != "RECORDS_ROOT"})
+            self.assertEqual(r.returncode, 1)
+            self.assertRegex(r.stderr, r"otherclinic-20261020: a file couldn't be opened or read, so nothing was built: .*Input/output")
+            self.assertNotIn("Traceback", r.stderr)
+            with open(out) as f:
+                self.assertEqual(f.read(), "the last build")
+
 
 class BuildVitals(unittest.TestCase):
     """Clinic vitals from Epic visit records through build.py: a reading repeated in two exports counts once, but two

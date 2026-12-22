@@ -86,8 +86,8 @@ def _looks_json(path):
     try:
         with open(path, "rb") as f:
             head = f.read(HEAD_BYTES)
-    except OSError:
-        return False
+    except OSError:   # still this export's file: read as one, so that _load_json stops the import
+        return True
     return head.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] == b"{"
 
 
@@ -417,8 +417,9 @@ def _cda_files(out, files, root):
                             return
                         yield name, raw
             except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, OSError, RuntimeError) as e:
-                if isinstance(e, OSError) and e.errno not in (None, errno.EINVAL):
-                    raise   # it can't be opened or read (_load_json); the two left are how a damaged zip's data and offsets fail
+                cause = e.__context__ if isinstance(e, zipfile.BadZipFile) else e   # (zipfile says a disk's error at its end so)
+                if isinstance(cause, OSError) and cause.errno not in (None, errno.EINVAL):
+                    raise cause   # it can't be opened or read (_load_json); those two are how a damaged zip's data and offsets fail
                 out.warnings.append(f"{rel} couldn't be unpacked ({type(e).__name__}) and was left out.")
 
 

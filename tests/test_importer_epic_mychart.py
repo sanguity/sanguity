@@ -7,7 +7,8 @@ build.py's output. The differences allowed are listed in BuildComparison; everyt
 
   python -m unittest tests.test_importer_epic_mychart -v
 """
-import collections, copy, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import collections, copy, errno, io, json, os, shutil, sys, tempfile, unittest, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "tests", "fixtures", "build")
@@ -442,9 +443,17 @@ class Parse(Tmp):
         for rel in read:
             with self.subTest(rel), self.assertRaises(FileNotFoundError):
                 epic.parse({**files, rel: files[rel] + ".gone"})
+        with mock.patch.object(zipfile, "_EndRecData", side_effect=OSError(errno.EIO, "Input/output error")):   # a zip's last bytes
+            with self.assertRaisesRegex(OSError, "Input/output"):
+                epic.parse(files)
+        # nor does the C-CDA importer take the visit records alone when the results are what can't be opened
+        files = reg.files_in(os.path.join(BUILD, "mychart-20261101"))
+        rel = next(r for r in files if r.endswith("test_results_raw.json"))
+        with mock.patch.object(reg.log, "exception"), self.assertRaises(FileNotFoundError):
+            reg.run({**files, rel: files[rel] + ".gone"})
 
     def test_a_zip_damaged_inside_is_skipped_with_a_warning(self):
-        """What unpacking says of a damaged zip can look like a disk's error (OSError): it's left out, said, all the same."""
+        """Damaged bzip2 data fails to unpack with an OSError, as a disk does, but one with no errno: left out, and said."""
         d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
         p = os.path.join(d, "visit-records", "damaged.zip")
         with zipfile.ZipFile(p, "w", zipfile.ZIP_BZIP2) as z:
