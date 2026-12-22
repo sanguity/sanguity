@@ -287,6 +287,41 @@ class Preview(unittest.TestCase):
         self.assertEqual([(e["name"], e.get("same")) for e in again["labs"]], [("Zeta marker XR", "Zeta marker XR")], again["labs"])
         self.assertTrue(again["lab_targets"])
 
+    def test_a_reopened_review_asks_about_a_unit_as_a_fresh_one_does(self):
+        head = "Date,Test,Result,Units,Reference Range\n"
+        labs = lambda name, day, value, unit: {"labs.csv": f"{head}{day},{name},{value},{unit},1 - 99\n"}
+        for name, later in (("Zeta marker", "Zeta marker"), ("zQx marker", "ZQX marker")):
+            pid = self.profile(f"Units meanwhile {later}")
+            left, _ = self.previewed(pid, labs(later, "03/15/2025", "47", "U/L"))
+            self.save(pid, self.previewed(pid, labs(name, "03/14/2025", "92", "kat/L"))[0])
+            fresh, _ = self.previewed(pid, labs(later, "03/15/2025", "47", "U/L"))
+            again = self.robin.get(f"/api/profiles/{pid}/jobs/{left['id']}").json()
+            self.assertEqual([(q["kind"], q["name"], q["test"]) for q in fresh["units"]], [("chart", later, name)])
+            self.assertEqual(again["units"], fresh["units"], again)
+            # the names table keeps its row, so what's typed there isn't lost, and says the unit question is asked
+            self.assertEqual([(e["name"], e.get("same"), e.get("asked")) for e in again["labs"]], [(later, name, True)])
+            # a series picked there wins over the unit question
+            r = self.robin.post(f"/api/profiles/{pid}/jobs/{left['id']}/confirm", headers=H,
+                                json={"labs": {"s:0": "Ferritin"}, "units": {again["units"][0]["ref"]: {"choice": "apart"}}})
+            self.assertEqual(r.status_code, 202, r.text)
+            self.assertEqual(self.until(pid, left["id"], ("done", "failed"))["state"], "done")
+            self.assertEqual(sorted(s["name"] for s in assembled(pid)["labs"]), sorted([name, "Ferritin"]))
+
+    def test_a_reopened_review_says_what_was_kept_apart_before(self):
+        pid = self.profile("Kept apart meanwhile")
+        head = "Date,Test,Result,Units,Reference Range\n"
+        labs = lambda day, unit: {"labs.csv": f"{head}{day},Zeta marker,47,{unit},1 - 99\n"}
+        left, _ = self.previewed(pid, labs("03/16/2025", "U/L"))
+        self.save(pid, self.previewed(pid, labs("03/14/2025", "kat/L"))[0])
+        second, _ = self.previewed(pid, labs("03/15/2025", "U/L"))
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{second['id']}/confirm", headers=H,
+                            json={"units": {second["units"][0]["ref"]: {"choice": "apart"}}})
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until(pid, second["id"], ("done",))
+        again = self.robin.get(f"/api/profiles/{pid}/jobs/{left['id']}").json()
+        self.assertEqual(again["units"], [], again)
+        self.assertEqual([(e.get("kept_apart"), e.get("asked")) for e in again["labs"]], [(True, None)], again["labs"])
+
     def test_two_refreshes_of_one_preview_together(self):   # #521: neither fails on the file, both see the new summary
         pid = self.profile("Refreshed together")
         files = {"labs.csv": CSV_HEAD + "03/14/2025,Zeta marker XS,4.2,U/L,1 - 9,,\n"}
