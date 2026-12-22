@@ -367,7 +367,7 @@ NO_TAG = "That tag isn't one of this profile's."
 
 
 class TagConflict(CatalogError):
-    """A tag that can't come back (restore_tag): its name or its id taken since (409)."""
+    """A tag that can't come back (restore_tag): its name taken since, or its id held by a tag of this profile (409)."""
 
 
 def _tag_name(v):
@@ -405,8 +405,8 @@ def _tag(db, pid, tid):
 
 def make_tag(db, pid, name, colour, tid=None):
     """A new tag of the profile, {"id", "name", "colour"}: its name folded and unique on the profile ignoring case, its
-    colour 0-11, at most MAX_TAGS. tid: restore_tag's, the id it had, refused (TagConflict) when a tag of any profile
-    holds it or its name is taken since. Moves the records' revision. Call inside a transaction; raises CatalogError,
+    colour 0-11, at most MAX_TAGS. tid: restore_tag's, the id it had (never one another profile's tag holds:
+    restore_tag refuses that first), refused (TagConflict) when a tag holds it or its name is taken since. Moves the records' revision. Call inside a transaction; raises CatalogError,
     in words, writing nothing."""
     name, colour = _tag_name(name), _colour(colour)
     if tid is not None:
@@ -522,18 +522,20 @@ def _undo_docs(db, pid, undo):
 
 def restore_tag(db, pid, undo):
     """A deleted tag made again from delete_tag's undo, with its id, name and colour (TagConflict, writing nothing, when
-    a tag named so was made since or its id is held), and put back, last, on those of undo's rows still the profile's
+    a tag named so was made since or one of the profile's holds its id), and put back, last, on those of undo's rows still the profile's
     (a row gone since skipped, as one holding TAGS_MOST tags already); CatalogError(NO_TAG) for an id
-    no tag ever had, CatalogError(UNDO_FORGED) for an undo not signed by delete_tag for this profile, or one whose
+    no tag ever had or another profile's tag holds, whatever the name, CatalogError(UNDO_FORGED) for an undo not signed by delete_tag for this profile, or one whose
     docs name a row of the profile it doesn't (#1880; rows not the profile's are skipped, as before). Returns the tag.
     Call inside a transaction."""
     if not isinstance(undo, dict) or not isinstance(undo.get("docs"), list):
         raise CatalogError("There's nothing to change.")
     tid = undo.get("id")
     seq = db.execute("SELECT seq FROM sqlite_sequence WHERE name='doc_tags'").fetchone()
-    if not _an_id(tid) or not seq or tid > seq[0]:
+    if not _an_id(tid) or not seq or tid > seq[0] \
+            or db.execute("SELECT 1 FROM doc_tags WHERE id=? AND profile_id<>?", (tid, pid)).fetchone():
         # an id AUTOINCREMENT never handed out was never a deleted tag's: made with it, a made-up undo would move the
-        # table's sequence (to its end, 2**63-1, and no profile could make a tag again)
+        # table's sequence (to its end, 2**63-1, and no profile could make a tag again). Another profile's tag's id
+        # reads the same, before the name is looked at, so it says nothing of that profile
         raise CatalogError(NO_TAG)
     t = make_tag(db, pid, undo.get("name"), undo.get("colour"), tid=tid)
     # (#1880) checked after make_tag's refusals, which say why a tag can't come back whatever the undo; a refusal
