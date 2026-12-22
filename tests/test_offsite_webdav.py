@@ -145,7 +145,7 @@ class AddressAndSecurity(unittest.TestCase):
                 setattr(fake, attr, True)
                 with self.assertRaises(E) as cm:
                     t.list()
-                self.assertEqual(cm.exception.said, E.NOT_WEBDAV)
+                self.assertEqual(cm.exception.said, E.LIST_TOO_MANY if attr == "huge_next" else E.NOT_WEBDAV)
                 self.assertIsNone(cm.exception.__context__)
 
     def test_unpermitted_host_refused_by_net_gateway(self):
@@ -736,6 +736,14 @@ class PlainServer(WithFake):
                 with self.assertRaises(E) as cm:
                     self.t.list()
                 self.assertEqual(cm.exception.said, E.LIST_INCOMPLETE)
+
+    def test_a_folder_with_too_many_files_says_so(self):
+        for i in range(4000):
+            self.fake.put_object(f"sanguity/holiday-photograph-number-{i:04d}.jpeg", b"x")
+        self.fake.requests.clear()
+        with self.assertRaises(E) as cm:
+            self.t.list()
+        self.assertEqual((cm.exception.said, len(self.fake.requests)), (E.LIST_TOO_MANY, 1))
 
     def test_no_date_is_ever_made_up(self):
         self.fake.put_object("sanguity/notes.txt", b"x")

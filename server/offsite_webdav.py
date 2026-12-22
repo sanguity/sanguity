@@ -503,7 +503,7 @@ class Target:
         status, resp_headers = resp.status, resp.headers
         conn.close()
         if too_big:
-            raise WebDAVError(WebDAVError.NOT_WEBDAV, status=status) from None
+            raise WebDAVError(WebDAVError.NOT_WEBDAV, code="too_big" if status == 207 else None, status=status) from None
         return status, resp_headers, raw
 
     def _await(self, conn, wait):
@@ -806,12 +806,20 @@ class Target:
     def list(self):
         """Every file directly in the folder (collections and subfolders ignored): [{"name", "size", "at"}], sorted. The
         listing is whole or WebDAVError, as S3's: LIST_INCOMPLETE unless the folder's own entry is there and every
-        entry in it was given (a 207 can hold refused ones, and RFC 4918 says a list cut short by a 507 for the
-        folder), each a collection or a file with its size; NO_DATE for a copy or a key envelope without a date it can
-        be told old by (dated)."""
-        _, _, raw = self._request("PROPFIND", self.folder_path,
-                                  headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8"},
-                                  body=_PROPFIND_LIST, want=(200, 207))
+        entry of ours in it was given with its size (a 207 can hold refused ones, and RFC 4918 says a list cut short by a
+        507 for the folder); LIST_TOO_MANY past XML_MOST; NO_DATE for a copy or a key envelope without a date it can be
+        told old by. When recovering (dated False), those of ours refused or undated don't stop the rest."""
+        raw, many = None, False
+        try:
+            _, _, raw = self._request("PROPFIND", self.folder_path,
+                                      headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8"},
+                                      body=_PROPFIND_LIST, want=(200, 207))
+        except WebDAVError as e:
+            many = e.code == "too_big"
+            if not many:
+                raise
+        if many:
+            raise WebDAVError(WebDAVError.LIST_TOO_MANY)
         root = None
         try:
             root = _safe_xml_tree(raw)
