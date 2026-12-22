@@ -207,10 +207,9 @@ def _results(s):
     return (p for k in ("pts", "txt") if isinstance(s.get(k), list) for p in s[k] if isinstance(p, list) and p)
 
 
-def dates(data, birth, today, said=frozenset()):
-    """Each record, and each import's day of lab results, dated where none can be (the module's docstring), oldest
-    first. birth: the birth date ("" for none); today: a date; said: the answers "the date is right" (lookmarks.said's
-    targets), whose records and results are left out (a day whose results all are, with them)."""
+def _why(birth, today):
+    """Why no record can have a day, as a function of the day: "too_early", "before_birth", "ahead", or None (the
+    module's docstring). birth: the birth date ("" for none); today: a date."""
     after = (today + timedelta(days=1)).isoformat()
     before = None
     if _day(birth):
@@ -227,6 +226,24 @@ def dates(data, birth, today, said=frozenset()):
         if before and d < before:
             return "before_birth"
         return "ahead" if d > after else None
+    return why
+
+
+WRONG_DAY = {"too_early": "That date is before 1900.", "before_birth": "That date is before the birth date.",
+             "ahead": "That date is after today."}
+
+
+def check_day(db, pid, uid, day):
+    """edits.EditError where a result's date can't be fixed to day (#1671): not a date, or one dates() would list."""
+    if w := _why(person.of(settings.merged(db, pid, uid))["birthDate"], date.today())(edits.valid_day(day)):
+        raise edits.EditError(WRONG_DAY[w])
+
+
+def dates(data, birth, today, said=frozenset()):
+    """Each record, and each import's day of lab results, dated where none can be (the module's docstring), oldest
+    first. birth: the birth date ("" for none); today: a date; said: the answers "the date is right" (lookmarks.said's
+    targets), whose records and results are left out (a day whose results all are, with them)."""
+    why = _why(birth, today)
 
     def imp_of(imp):
         return {"id": imp, "label": _label(data, imp)}
@@ -412,7 +429,7 @@ def fix_date(db, pid, who, ref, day, days=None, mins=None):
     the item's time ("at"), as its viewer sees both (dates.js dayShift; edits.day_shift). They move together, as far
     each. Call inside the transaction that writes them. Returns
     (first_edit_id, edit_ids, item); raises edits.EditError, Gone or TooMany."""
-    day = edits.valid_day(day)
+    check_day(db, pid, who["id"], day)
     part = records_part(db, pid, who["id"])
     x = next((x for x in part["dates"] if x["ref"] == ref), None)
     if x is None or x.get("kind") != "lab":

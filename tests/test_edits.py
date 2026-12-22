@@ -7,6 +7,7 @@ rest, and corrections.json moving into edits once. Fictional data only.
   python3 tests/test_edits.py
 """
 import io, json, os, re, shutil, sys, tempfile, time, unittest, zipfile
+from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-edits-test-")
@@ -1208,6 +1209,24 @@ class Edits(unittest.TestCase):
         for i in ids:
             self._undo(pid, "edits", i)
         self.assertEqual((len(listed()), self._glucose(pid)), (2, [("2028-03-04", a)]))
+
+    def test_a_date_that_cant_be_right_is_refused(self):   # as Waiting for you lists them (look.dates)
+        pid, imp = self._seed_result_day_profile()
+        today = date.today()
+        body = {"imp": imp, "test": "Glucose", "unit": "mg/dL", "t": "2028-03-04T08:30:00", "value": "95"}
+        for day, words in (((today + timedelta(days=2)).isoformat(), "after today"), ("2999-01-01", "after today"),
+                           ("0001-01-01", "before 1900"), ("1900-01-01", "before 1900")):
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**body, "day": day}, headers=H)
+            self.assertEqual(r.status_code, 400, (day, r.text[:200]))
+            self.assertIn(words, r.json()["detail"])
+        self.robin.put(f"/api/profiles/{pid}/person", json={"birthDate": "1980-05-01"}, headers=H).raise_for_status()
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**body, "day": "1979-12-30"}, headers=H)
+        self.assertEqual((r.status_code, "birth" in r.text), (400, True), r.text[:200])
+        self.assertNotIn("edits", self._assembled(pid))
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**body, "day": (today + timedelta(days=1)).isoformat()}, headers=H)
+        self.assertEqual(r.status_code, 201, "tomorrow: a time zone ahead")
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": r.json()["id"], "day": "2999-01-01"}, headers=H)
+        self.assertEqual(r.status_code, 400, "an edit changed too")
 
     # ---- (#1671) the day chosen is the day shown, in the viewer's zone
 
