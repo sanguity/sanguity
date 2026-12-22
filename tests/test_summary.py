@@ -1615,18 +1615,51 @@ class SayTrue(unittest.TestCase):
         self.assertEqual(got, [("Influenza A", "Flagged")])
         self.assertNotIn("judged here", text)
 
-    def test_a_word_result_whose_flag_cant_be_told_is_said_so(self):
+    def test_a_word_result_charted_by_its_code_takes_the_only_row_it_can_be(self):
+        """FHIR's "HEP C AB" is charted as Hepatitis C Virus Antibody by its code: its report's row has the other name."""
+        from server.importers import fhir
+        obs = {"resourceType": "Observation", "id": "a", "status": "final", "effectiveDateTime": "2026-12-14T08:00:00Z", "valueString": "Reactive",
+               "code": {"text": "HEP C AB", "coding": [{"system": "http://loinc.org", "code": "16128-1"}]},
+               "category": [{"coding": [{"code": "laboratory"}]}], "interpretation": [{"coding": [{"code": "A"}]}]}
+        path = os.path.join(TMP, "hcv.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": obs}]}, f)
+        s, text = self.build(self.profile({"events": [self.VISIT]}, fhir.parse({"hcv.json": path})["data"]))
+        self.assertEqual([(r["name"], r["value"], r["flag"]) for r in s["out_of_range"]], [("Hepatitis C Virus Antibody", "Reactive", "Flagged")])
+        self.assertNotIn("not judged here", text)
+
+    def test_a_word_result_never_takes_another_tests_row(self):
+        d, hcv = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody"
+        row = self.report(1, d, ["HEP C AB", "Reactive", "", "", "A"])
+        for why, texts, reports in (
+                ("a series has the row's name", [(hcv, d, "Reactive"), ("HEP C AB", "2026-12-01T08:00:00", "Nonreactive")], [row]),
+                ("another result could be the row's", [(hcv, d, "Reactive"), ("Syphilis screen", d, "Reactive")], [row]),
+                ("two rows it could be", [(hcv, d, "Reactive")], [row, self.report(2, d, ["RPR", "Reactive", "", "", ""])]),
+                ("another day's row", [(hcv, "2026-12-13T08:00:00", "Reactive")], [row])):
+            with self.subTest(why):
+                got, text = self.said_by(texts, *reports)
+                self.assertEqual(got, [])
+                self.assertIn(hcv, text[text.index("on their own report."):text.index("given in words, not judged here")])
+        # the row's test is known from another import
+        pid = self.profile({"events": [self.VISIT], "labs": [{"name": "HEP C AB", "unit": "", "panel": "", "pts": [], "txt": [["2026-10-01T08:00:00", "Nonreactive"]]}]},
+                           {"events": [row[0]], "details": {"1": row[1]}, "labs": [{"name": hcv, "unit": "", "panel": "", "pts": [], "txt": [[d, "Reactive"]]}]})
+        s, _ = self.build(pid)
+        self.assertEqual((s["out_of_range"], s["not_judged"]), ([], [hcv]))
+
+    def test_word_results_whose_flag_cant_be_told_are_named(self):
         d = "2026-12-14T08:00:00"
         flu = self.report(1, d, ["Influenza A", "Positive", "", "", "A"])
         got, text = self.said_by([("Rh Factor", d, "Positive"), ("Influenza A", d, "Positive")], flu)
         self.assertEqual(got, [("Influenza A", "Flagged")])
-        self.assertIn("1 result given in words isn't judged here.", text)
-        got, text = self.said_by([("Rh Factor", d, "Positive")], flu)   # a row of another name may be another test's
+        self.assertIn("Rh Factor: given in words, not judged here.", text)
+        got, text = self.said_by([("Rh Factor", d, "Positive")])
         self.assertEqual(got, [])
-        self.assertIn("No results given in numbers since then are outside the reference range on their own report. 1 result given in words isn't judged here.", text)
+        self.assertIn("No results given in numbers since then are outside the reference range on their own report. Rh Factor: given in words, not judged here.", text)
         self.assertNotIn("No results since then are outside", text)
         two = self.report(1, "2026-12-13", ["Culture", "Growth", "", "", "A"]), self.report(2, "2026-12-12", ["Culture", "Growth", "", "", ""])
-        self.assertIn("isn't judged here", self.said_by([("Culture", d, "Growth")], *two)[1], "two reports of it, which one unknown")
+        self.assertIn("Culture: given in words, not judged here", self.said_by([("Culture", d, "Growth")], *two)[1], "two reports of it, which one unknown")
+        _, text = self.said_by([(f"Marker {x}", d, "Seen") for x in "EDCBA"])
+        self.assertIn("Marker A, Marker B, Marker C and 2 more: given in words, not judged here.", text)
 
     def test_a_newer_result_in_words_is_a_trends_now(self):
         """Never an older number, whichever side of the last visit's day it's on."""
