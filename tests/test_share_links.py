@@ -1281,9 +1281,10 @@ class PickedByTest(unittest.TestCase):
                 before = self.left_out(pid, lid)
                 self.merge(pid, self.NAME, "Vit D Total")
                 self.assertEqual(set(self.left_out(pid, lid)), {("Vit D Total", "ng/mL")})
-                self.store(pid, [{**self.NMOL, "pts": [[D(-2) + "T08:00:00", 33, 75, 250, "L"]]}])
-                self.assertEqual(set(self.left_out(pid, lid)), {("Vit D Total", "ng/mL")}, "a later one beside it neither")
                 from server import labmap
+                later = {"events": [], "details": {}, "costs": [], "labs": [{**self.NMOL, "pts": [[D(-2) + "T08:00:00", 33, 75, 250, "L"]]}]}
+                self.store(pid, labmap.apply(later, labmap.plan(self.db, pid, "fhir", later)["auto"])["labs"])   # (as an import's job files it, by the match)
+                self.assertEqual(set(self.left_out(pid, lid)), {("Vit D Total", "ng/mL")}, "a later one beside it neither")
                 with dbm.transaction(self.db):
                     for r in self.db.execute("SELECT id FROM labmap_changes WHERE profile_id=? ORDER BY id DESC", (pid,)).fetchall():
                         labmap.undo(self.db, pid, r["id"])

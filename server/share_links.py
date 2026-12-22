@@ -31,11 +31,14 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
 
   sections   chosen from SECTIONS; each says plainly what it shows on the owner's form, and the link's page says
              SHORT's one line instead (#1375)
-  labs       for "results": the lab series to show, by name; empty = every lab. A test's name brings its results in each
-             unit that came since (#1648), but never a unit's left unticked as the link was made (_picked)
+  labs       for "results": the lab series to show, by name; empty = every lab. Those ticked and no
+             other: a test's results in a unit that can't be converted to its chart's are a series of their own, named
+             for it (#1648), offered beside it. The owner's list says where a test shown has some in a unit the link
+             doesn't show (other_units); the link never does (_picked)
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
              are also only those from the day of the view on. Days and times are those of the owner who made the link
-             (their time zone, #1671), as their pages say them.
+             (their time zone, #1671), as their pages say them; a time worked out in it says its offset ("UTC−8"),
+             never the zone, whose name can tell the maker's city.
   seenAs     (#1678) the name the link's page is headed by, where its maker gave one other than the profile's;
              without it (as in every link made before it was asked), the profile's name as it reads at the view
 
@@ -51,10 +54,10 @@ label and scope are encrypted at rest (atrest.FIELDS): lab names and a clinician
 A link marked for the internet as it's made (internet, #1339; only while a sharing port is on) may be opened through
 the sharing port too; any other answers there as a wrong token does, and opens only on the app's own port.
 """
-import collections, json, re, unicodedata
+import json, re, unicodedata
 from datetime import date
 
-from . import activity, bidi, clock, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
+from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
 from .importers import common
 
 SECTIONS = [   # #576: each line names everything its page shows, and _build sends nothing more (test_share_links.py ties them)
@@ -65,7 +68,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
     ("results", "Lab results", "each test by the profile's name for it and its reports' name, under its panel: each result's "
                 "date, value and unit (or its words, such as Negative), with the reference range printed on its own report and its flag (the report's, or worked out "
                 "against that range where it prints none), how many there are, "
-                "a trend line and a chart of each test's history"),   # (#302; no issue number in the words, #650; #1236: a result in words, no
+                "a trend line and a chart of each test's history, all in the unit shown"),   # (#302; no issue number in the words, #650; #1236: a result in words, no
                 # longer than it was: one more line under the heading moved a printed year's page breaks, #501)
     ("medications", "Medications", "the name and its status in the records, its strength, the instructions, and the dates it was started "
                     "and stopped; each one taken in the dates chosen, so one started before them is listed too"),
@@ -89,7 +92,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
 SECTION_IDS = [s for s, _, _ in SECTIONS]
 SHORT = {   # #1375: the link's page says one plain line under each heading, not the form's long one above (sent as "what")
     "visits": "Each visit and hospital stay, with its details.",
-    "results": "Each test's latest result. A test's name opens its history.",
+    "results": "Each test's latest result, in the unit shown. A test's name opens its history.",
     "medications": "Each medication, with its instructions and dates.",
     "procedures": "Each procedure, imaging study and report, by date and title.",
     "appointments": "Appointments from today on.",
@@ -212,17 +215,39 @@ def _out(db, r, now):
     # revoked with no one's name: stopped with its maker (stop_unowned)
     state = ("maker_not_owner" if r["revoked"] and r["revoked_name"] is None else "revoked" if r["revoked"]
              else "expired" if r["expires"] <= now else "active" if working else "maker_not_owner")
-    return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **{k: v for k, v in scope.items() if k not in (LABS_AS, AS_MADE)},
+    return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **{k: v for k, v in scope.items() if k != LABS_AS},
             "created": r["created"],
             "created_by": r["created_name"], "expires": r["expires"], "revoked": r["revoked"], "revoked_by": r["revoked_name"],
             "views": r["views"], "last_viewed": r["last_viewed"], "state": state, "internet": bool(r["internet"])}
 
 
-def listing(db, pid):
-    """The profile's links, newest first, working or ended within KEEP_ENDED_DAYS (never their tokens)."""
+def listing(db, pid, uid=None):
+    """The profile's links, newest first, working or ended within KEEP_ENDED_DAYS (never their tokens); a working one
+    with "otherUnits" where there are some (other_units), by the names uid, the owner asking, sees labs by."""
     stop_unowned(db, pid)
-    now = dbm.now()
-    return [_out(db, r, now) for r in db.execute("SELECT * FROM share_links WHERE profile_id=? ORDER BY id DESC", (pid,))]
+    now, data, out = dbm.now(), None, []
+    for r in db.execute("SELECT * FROM share_links WHERE profile_id=? ORDER BY id DESC", (pid,)).fetchall():
+        x = _out(db, r, now)
+        if x["state"] == "active" and x["labs"] and "results" in x["sections"]:
+            data = data if data is not None else json.loads(records.served(db, pid) or "{}")
+            if (more := other_units(db, r, data, settings.merged(db, pid, uid).get("labNicknames") or {})):
+                x["otherUnits"] = more
+        out.append(x)
+    return out
+
+
+def other_units(db, link, data, nick):
+    """(#1648) For the owner's list, never the link: the tests a link shows that also have results, in its dates, in a
+    unit it doesn't show: [{"lab": the test's name as shown, "unit"}], so the owner can make another."""
+    scope, day = json.loads(crypto.dec(link["scope"])), summary.days(db, link["created_by"])
+    form = lambda s: (units.test_of(s), common.unit_key(s.get("unit")))   # noqa: E731
+    labs = [s for s in data.get("labs") or [] if isinstance(s, dict) and not s.get("watch")]
+    here, out = {form(s) for s in _picked(db, link["profile_id"], scope, labs)}, {}
+    for s in labs:
+        if form(s) not in here and any(form(s)[0] == t for t, _ in here) \
+                and any(isinstance(p, list) and p and _in(day(p[0]), scope) for p in [*(s.get("pts") or []), *(s.get("txt") or [])]):
+            out.setdefault(form(s), {"lab": _text(common.display_name(form(s)[0], nick, data.get("labNames") or {}), 200), "unit": _text(units.said(s.get("unit")), 50)})
+    return list(out.values())
 
 
 # (#1695) a link made since lab-aliases.json's "learned" spellings are charted as their lab: its labs picked by the names
@@ -230,86 +255,28 @@ def listing(db, pid):
 # the names its results were charted under before ("ALT (SGPT)", "ALT"), so it keeps showing only what it showed
 LABS_AS, CHARTED = "labsAs", "charted"
 # (#1648) a link made since a test's results in a unit that can't be converted to its chart's are a series named for it
-# ("Vitamin D, 25-OH (nmol/L)", units.name_apart), offered in the form beside the test's own: it shows the series ticked,
-# and never one named for its unit that was there and wasn't (AS_MADE, as the records were when it was made; never
-# listed). One made before had no such choice: its picks bring each unit's, as they did then
-BY_TEST, AS_MADE = "test", "labsAt"
-
-
-def _held(db, pid, upto):
-    """[how many lab series rows of the profile up to id upto there are, how many results in them]: fewer (or other)
-    than as a link was made, some of what it was made over has gone or moved since."""
-    return [db.execute("SELECT COUNT(*) FROM series WHERE profile_id=? AND id<=?", (pid, upto)).fetchone()[0],
-            db.execute("SELECT COUNT(*) FROM results r JOIN series s ON s.id=r.series_id WHERE s.profile_id=? AND s.id<=?", (pid, upto)).fetchone()[0]]
-
-
-def _as_made(db, pid, labs):
-    """(#1648) What a link being made with these picks keeps to tell later what it left out, by the rows the results are
-    in and never by a test's name, which a merge or a later import changes: {"left": the rows (series.id) of the series
-    named for their unit that aren't ticked, "off": their [test, unit's form], "units": {pick: its units' forms}, "series", "import": the newest ids there
-    are, "held": _held}."""
-    left, off, forms = [], set(), {}
-    for s in records.served_labs(db, pid).get("labs") or []:   # (the kept ones, as the form's list of labs just read them)
-        if not isinstance(s, dict) or s.get("watch"):
-            continue
-        if s.get("name") in labs:
-            forms.setdefault(s["name"], set()).add(common.unit_key(s.get("unit")))
-        elif s.get(units.ASKED):
-            left.append(s.get("sid"))
-            off.add((units.test_of(s), common.unit_key(s.get("unit"))))
-    last = db.execute("SELECT IFNULL(MAX(id), 0) FROM series").fetchone()[0]
-    return {"left": left, "off": sorted(off), "units": {n: sorted(u) for n, u in forms.items()}, "series": last,
-            "import": db.execute("SELECT IFNULL(MAX(id), 0) FROM imports").fetchone()[0], "held": _held(db, pid, last)}
+# ("Vitamin D, 25-OH (nmol/L)", units.name_apart), offered in the form beside the test's own: exactly the series ticked,
+# by name. One made before had no such choice: its picks bring each unit's, as they did then
+TICKED = "ticked"
 
 
 def _picked(db, pid, scope, labs):
-    """The lab series a link shows: every one, or those it picks (scope's "labs"). A link made since AS_MADE is kept
-    fails closed: a series ticked shows by its name; one named for its unit that isn't ticked shows for a picked test
-    only when every result of that test in that unit came after the link was made; and one left out as it was made
-    never shows, whatever its test is called now."""
+    """The lab series a link shows: every one, or those it picks (scope's "labs"), by the name each went by as the link
+    was made (LABS_AS)."""
     pick, as_ = set(scope["labs"]), scope.get(LABS_AS)
     if not pick:
         return labs
     labs = [s for s in labs if isinstance(s, dict)]
-    if as_ not in (CHARTED, BY_TEST):
+    if as_ is None:
         # (#1695) a link made before: each series by the name it was charted under then (a series of "ALT (SGPT)"
         # charted as ALT since is "ALT (SGPT)"'s), so it shows only what it showed, by the name it's charted under now
         return [s for s in labs if (s.get(labmap.JOINED_FROM) or units.test_of(s)) in pick]
-    joined = {}
     if any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
         # (#1695) a link made since that picked a name charted as its lab since ("ALT (SGPT)", picked while it was the
         # only ALT): that lab, as a link made since picks it, so it isn't left blank
-        joined = {n: to for n, to in labmap.joined_names(db, pid).items() if n in pick}
-        pick |= set(joined.values())
-    if as_ == CHARTED:   # (before a unit's own series was offered)
-        return [s for s in labs if s.get("name") in pick or units.test_of(s) in pick]
-    made = scope.get(AS_MADE)
-    if not isinstance(made, dict):
-        return [s for s in labs if s.get("name") in pick]
-    kept = _held(db, pid, made["series"]) == made["held"]   # else what was there then may have come again since
-    forms, off = collections.defaultdict(set), {(joined.get(t, t), u) for t, u in made["off"]} | {(t, u) for t, u in made["off"]}
-    for n, u in made["units"].items():
-        forms[joined.get(n, n)] |= set(u)
-        forms[n] |= set(u)
-
-    def came_since(s):
-        """Whether every result of s surely came after the link: its row, its import and each copy's import."""
-        imps = [s.get("imp"), *(x.get("imp") for xs in (s.get("same") or {}).values() for x in xs)]
-        return kept and s["sid"] > made["series"] and all(isinstance(i, int) and i > made["import"] for i in imps)
-
-    form = lambda s: (units.test_of(s), common.unit_key(s.get("unit")))   # noqa: E731
-    earlier = {form(s) for s in labs if not s.get("watch") and not came_since(s)}
-
-    def shows(s):
-        if s["sid"] in made["left"] or s["sid"] > made["series"] and form(s) in off:   # (nor a later one in a unit left out)
-            return False
-        if s.get("name") in pick:   # ticked: one there then, one that came since, or (its age unknown) one in a unit it was ticked in
-            if s["sid"] <= made["series"] or came_since(s):
-                return True
-            was, canon = forms[s["name"]], common.canonical_lab(s["name"]) or s["name"]
-            return form(s)[1] in was or any(units.lab_factor(canon, s.get("unit") or "", u) is not None for u in was)
-        return bool(s.get(units.ASKED)) and units.test_of(s) in pick and form(s) not in earlier
-    return [s for s in labs if shows(s)]
+        joined = labmap.joined_names(db, pid)
+        pick |= {joined[n] for n in pick if n in joined}
+    return [s for s in labs if (units.test_of(s) if as_ == CHARTED else s.get("name")) in pick]
 
 
 def working(db, pid, now=None):
@@ -321,7 +288,7 @@ def working(db, pid, now=None):
 def create(db, pid, who, label, scope, hours, internet=False):
     """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row. internet
     (#1339): it may be opened through the sharing port."""
-    scope = {**scope, LABS_AS: BY_TEST, **({AS_MADE: _as_made(db, pid, scope["labs"])} if scope.get("labs") else {})}   # (#1695, #1648)
+    scope = {**scope, LABS_AS: TICKED}   # (#1695, #1648)
     _prune(db, pid)
     now = dbm.now()
     if working(db, pid, now) >= MAX_ACTIVE:
@@ -473,8 +440,10 @@ def _build(db, link, today, section):
         scope = {**scope, "sections": [section]}
     day, tz = summary.days(db, link["created_by"]), summary.time_zone(db, link["created_by"])   # (#1671) its maker's days
     at = lambda t: _text(summary.local_time(t, tz), 25)   # noqa: E731
+    when = lambda t: {"t": at(t), **({"offset": o} if (o := summary.utc_offset(t, tz)) else {})}   # noqa: E731 (where the page says a time of day)
     today = today or settings.local_now(db, link["created_by"]).date().isoformat()
-    data = records.served_labs(db, pid)
+    body = records.served(db, pid)
+    data = json.loads(body) if body else {}
     events = [e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")]
     out = {"profile": _text(scope.get(SEEN_AS) or link["profile_name"]),   # (#1678) the name its maker chose, else the profile's
            "expires": link["expires"], "from": scope["from"], "to": scope["to"],
@@ -482,7 +451,7 @@ def _build(db, link, today, section):
     want = set(scope["sections"])
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)
-        got = [{"t": at(e.get("t")), "kind": e.get("k"), "title": _text(e.get("title"), 300),
+        got = [{**(when(e.get("t")) if more and not e.get("end") else {"t": at(e.get("t"))}), "kind": e.get("k"), "title": _text(e.get("title"), 300),
                 **({"end": at(e.get("end")) or None, "sub": _text(e.get("sub"), 300)} if more else {})}
                for e in events if e.get("k") in kinds and _in(day(e.get("t")), scope)]
         return sorted(got, key=lambda r: r["t"], reverse=True)
@@ -522,7 +491,7 @@ def _build(db, link, today, section):
         labs = []
         for s in summary.each(summary._series(rdata, day=day)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
-            pts = [{"t": at(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
+            pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
                     "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
                     **({"reported": _text(p["reported"], 120)} if p.get("reported") else {})}   # (#1540: shown in another unit)
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
@@ -533,7 +502,7 @@ def _build(db, link, today, section):
         # (#1236) each test's results given in words ("Negative", "No growth": a series' txt, [time, words]) in the
         # link's dates, newest first: with its results above, or a test of its own where it has none (a profile of
         # such results alone said "No lab results in this range")
-        words, unsure = {}, 0
+        words, unsure = {}, []
         for s in rdata.get("labs") or []:
             if not isinstance(s, dict) or not s.get("name") or s.get("watch"):
                 continue
@@ -547,24 +516,24 @@ def _build(db, link, today, section):
                 lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",
                        **({"renamed": True} if common.renamed(name, nick, shown) else {}), "results": []}
                 labs.append(lab)
-            # (#1236) a test whose latest is in words that may be flagged on their report or not: counted, for the page's headline
+            # (#1236) a test whose latest is in words that may be flagged on their report or not: named, for the page's headline
             last = next((w for w in said if w["t"][:10] <= today), None)
             if last and last.get("unknown") and not any(last["t"] < p["t"] and p["t"][:10] <= today for p in lab["results"]):
-                unsure += 1
+                unsure.append(lab["label"])
             lab["texts"] = [{k: v for k, v in w.items() if k != "unknown"} for w in said]
         if unsure:
-            out["notJudged"] = unsure
+            out["notJudged"] = sorted(unsure, key=str.lower)
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]
-        out["appointments"] = sorted(({"t": at(u.get("t")), "title": _text(u.get("title"), 300) or "Appointment",
+        out["appointments"] = sorted(({**when(u.get("t")), "title": _text(u.get("title"), 300) or "Appointment",
                                        "who": _text(u.get("who"), 200), "where": _text(u.get("where"), 200)}
                                       for u in ups if _in(day(u.get("t")), scope) and day(u.get("t")) >= today),
                                      key=lambda u: u["t"])
     if "journal" in want:   # with where on the body, the group and the day's mood (#161), an entry's medication
         pics = "journal_photos" in want   # (#518) unless it's one hidden by hand (#1093); photos only when ticked
         hid = medications.hidden_test(data)
-        out["journal"] = sorted(({"t": at(j.get("t")), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
+        out["journal"] = sorted(({**when(j.get("t")), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
                                   "severity": j.get("severity"), "note": str(j.get("note") or "")[:4000],
                                   **({"med": _text(j["med"], journal.MED_MAX)} if j.get("med") and not hid(j["med"]) else {}),
                                   **({"mood": j.get("mood"), "energy": j.get("energy")} if j.get("kind") == "mood" else {}),
@@ -592,8 +561,4 @@ def _build(db, link, today, section):
                         "heights": [{"date": h["date"], "cm": h["cm"],
                                      "text": f"{person.text(h['cm'])} ({person.text(h['cm'], 'ftin')})"}
                                     for h in reversed(p["heights"]) if _in(h["date"], scope)]}
-    zone = getattr(tz, "key", None) or clock.now().astimezone().tzname() or ""
-    for x in out["sections"]:   # (#1671) a section with times in it says whose they are: its maker's, not its visitor's
-        if zone and re.search(r"\dT\d\d:\d\d", json.dumps(out.get(x["id"]))):
-            x["zone"] = zone
     return out

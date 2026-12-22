@@ -216,7 +216,7 @@ function renderLatest() {
   // the heading's hint (#1298): how many of the labs Show lists are outside their range at their latest, whatever the
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
-  const unsure = words.filter(w => w.last.unknown).length + rows.filter(r => r.words?.unknown).length;
+  const unsure = [...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)].map(x => nice(x.s.name));
   const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure);
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
@@ -224,7 +224,7 @@ function renderLatest() {
   const by = new Map(shown.map(r => [r.s, r])), groups = labGroups(byFrequency(shown.map(r => r.s)));
   const panelH = panel => { const h = el("h3", {class: "ov-panel lab-panel", text: panel}), b = explainPanelButton(panel); return b ? el("div", {class: "panel-h"}, h, b) : h; };
   $("#ltRows").replaceChildren(...!n ? []
-    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"}${unsure ? " given in numbers" : ""} in this period is flagged${unsure ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
+    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"}${unsure.length ? " given in numbers" : ""} in this period is flagged${unsure.length ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
     : groups.flatMap(({panel, labs}) => [groups.length > 1 ? panelH(panel) : null,
       // each panel's columns named over its rows, as Key labs' (#1297)
       el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "6 months", "Change"].map(t => el("span", {text: t}))),

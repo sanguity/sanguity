@@ -339,16 +339,17 @@ def unlisted(data, hidden):
             labs[i] = {**s, "unlisted": marks}
 
 
-def word_flags(data, hidden=None, names=None):
+def word_flags(data, hidden=None):
     """(#1236) The results given in words ("Detected": a series' txt, which has only their time and words) that their own
     report flags, marked in their series: "txtFlags": {index: {"flag": "H", "L" or "A" (ranges.read_flag), "range": its
     report's as printed}}, or {"unknown": 1} for one whose own report's row can't be told, so that no page says it isn't
     flagged; one its report prints without a flag has no mark. The rows are those of a lab event (one hidden by hand
     among them: hidden, as unlisted()'s: its flags still stand in summaries, as a number's do), or of a procedure's or a
-    study's own, in its import, with its words and its test's name, as charted or as saved (names: {the series' row:
-    that}); never one of another name, which may be another test's ("Positive"). Of those, the ones at its time, else
-    on its day, else (a report dated another day than its result) the ones no other result of the test is on the day of,
-    where they all say the same and there's one for each result left."""
+    study's own, in its import, with its words and its test's name, as charted or as saved (units.SAVED_AS).
+    Of those, the ones at its time, else on its day, else (a report dated another day than its result) the ones no other
+    result of the test is on the day of, where they all say the same and there's one for each result left. One with no row of its test's name (charted by its
+    code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only row with its words that day, where no other
+    series has that row's name and no other result it could be is there; never another test's."""
     labs = data.get("labs") or []
     if not any(isinstance(s, dict) and s.get("txt") and not s.get("watch") for s in labs):
         return
@@ -366,8 +367,17 @@ def word_flags(data, hidden=None, names=None):
     said = lambda row: ranges.read_flag(row[4] if len(row) > 4 else "", None, None, None, row[1])   # noqa: E731
     texts = {i: [(n, p) for n, p in enumerate(s["txt"]) if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str) and p[1].strip()]
              for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch") and isinstance(s.get("txt"), list)}
-    called = {i: {fold(x) for x in (units.test_of(labs[i]), _canon_name(labs[i]), labs[i].get("reported"), (names or {}).get(labs[i].get("sid")))} - {""}
-              for i in texts}
+    called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS))} - {""}
+              for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch")}
+    own = lambda i, p: [r for r in rows.get((labs[i].get("imp"), fold(p[1]))) or () if r[0] & called[i]]   # noqa: E731
+    nameless = collections.Counter((labs[i].get("imp"), _day(p[0]), fold(p[1])) for i, ps in texts.items() for _, p in ps
+                                   if not any(r[1] == _day(p[0]) for r in own(i, p)))
+
+    def only(i, p):
+        """The one row a result without a row of its name can be, or None."""
+        on = [r for r in rows.get((labs[i].get("imp"), fold(p[1]))) or () if r[1] == _day(p[0])]
+        alone = len(on) == 1 and nameless[(labs[i].get("imp"), _day(p[0]), fold(p[1]))] == 1
+        return on[0][3] if alone and not any(on[0][0] & names for j, names in called.items() if j != i) else None
     for i, ps in texts.items():
         s, marks, later = labs[i], {}, collections.defaultdict(list)
 
@@ -377,18 +387,20 @@ def word_flags(data, hidden=None, names=None):
                 rng = hit[3] if len(hit) > 3 else ""
                 marks[str(n)] = {"flag": said(hit), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
         for n, p in ps:
-            mine = [r for r in rows.get((s.get("imp"), fold(p[1]))) or () if r[0] & called[i]]
+            mine = own(i, p)
             on = [r[3] for r in mine if r[2] == str(p[0])] or [r[3] for r in mine if r[1] == _day(p[0])]
             if on:
                 mark(n, on)
             else:
-                later[fold(p[1])].append((n, mine))
+                later[fold(p[1])].append((n, mine, p))
         for w, left in later.items():
             taken = {_day(p[0]) for j, qs in texts.items() if labs[j].get("imp") == s.get("imp") and called[j] & called[i] for _, p in qs if fold(p[1]) == w}
             rest = [r[3] for r in left[0][1] if r[1] not in taken]
-            for n, _ in left:
+            for n, mine, p in left:
                 if len(rest) == len(left) and len({said(r) for r in rest}) == 1:
                     mark(n, rest)
+                elif not mine and (row := only(i, p)):
+                    mark(n, [row])
                 else:
                     marks[str(n)] = {"unknown": 1}
         if marks:
