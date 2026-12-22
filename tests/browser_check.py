@@ -19334,6 +19334,71 @@ def period_words_1682_check(check, browser, base, cookies, devices):
     return errs
 
 
+def fictional_labs(name, labs):
+    """A profile of the browser check's own account with these lab results alone, a lab day for each date: labs is
+    {name: (unit, [(day, value, low, high, flag)])}. -> its id"""
+    from server import db as dbm, profiles as prof, records as rec
+    days = sorted({p[0] for _, pts in labs.values() for p in pts})
+    db = dbm.connect()
+    pid = prof.create_profile(db, name, owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+    with dbm.transaction(db):
+        rec.store(db, pid, {"source": "fictional", "details": {}, "costs": [], "upcoming": [],
+                            "events": [{"id": i + 1, "t": f"{d}T12:00:00", "k": "lab", "title": "1 lab result"} for i, d in enumerate(days)],
+                            "labs": [{"name": n, "unit": u, "panel": "", "n": len(pts), "txt": [],
+                                      "pts": [[f"{d}T12:00:00", v, lo, hi, f, str(v), "Typed in"] for d, v, lo, hi, f in pts]}
+                                     for n, (u, pts) in labs.items()]}, "upload", fmt="csv")
+    db.close()
+    return pid
+
+
+def fictional_gone(*pids):
+    from server import db as dbm, profiles as prof
+    db = dbm.connect()
+    for pid in pids:
+        prof.delete_profile(db, pid)
+    db.close()
+
+
+def lab_ahead_1671_check(check, browser, base, cookies):
+    """(#1671) One lab result dated 2031 beside two real ones: the usual periods still end at the latest result up to
+    today, so Labs, its Latest list and the Timeline keep the real ones; All still runs to the one dated ahead.
+    Returns script errors."""
+    from server import clock
+    errs, pid = [], None
+    ctx = page_clock(browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        d200, d30 = [(clock.today() - dt1751.timedelta(days=n)).isoformat() for n in (200, 30)]
+        pid = fictional_labs("A date ahead (fictional)", {"LDL Cholesterol": ("mg/dL", [(d200, 130.5, None, 100, "H"), (d30, 118.5, None, 100, "H"),
+                                                                                        ("2031-01-01", 99, None, 100, "")])})
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
+        got = js("""() => { const out = {span: [state.preset, isoDay(state.max), isoDay(state.last)]};
+            out.overview = document.getElementById('tabHead').textContent;
+            switchTab('labs', 'latest'); out.labs = document.getElementById('tabHead').textContent;
+            out.latest = [...document.querySelectorAll('#ltRows .lt-day')].map(x => x.textContent);
+            out.want = fmtD(dayTs(%s)).replace(/, \\d{4}$/, '').replace(' ', '\\u00a0');
+            switchTab('timeline', 'timeline'); out.rows = document.querySelectorAll('#list .tl-row').length;
+            applyPreset('all'); out.allRows = document.querySelectorAll('#list .tl-row').length;
+            switchTab('labs', 'latest'); out.all = [...document.querySelectorAll('#ltRows .lt-day')].map(x => x.textContent);
+            return out; }""" % json.dumps(d30))
+        check("one lab result dated 2031 (#1671): the period ends at the latest result up to today, so Labs' headline and Latest and the "
+              "Timeline keep the real results; All still runs to the one dated ahead, said as dated ahead of today",
+              got["span"] == ["2y", d30, "2031-01-01"] and got["want"] in got["labs"] and got["want"] in got["overview"]
+              and len(got["latest"]) == 1 and "2031" not in got["latest"][0] and got["rows"] == 2 and got["allRows"] == 3
+              and len(got["all"]) == 1 and "dated ahead of today" in got["all"][0], got)
+    except Exception as e:
+        check("one lab result dated 2031 (#1671) ran", False, stopped(e))
+    finally:
+        ctx.close()
+        if pid:
+            fictional_gone(pid)
+    return errs
+
+
 def med_lane_stale_1682_check(check, browser, base, cookies):
     """(#1682, review) As the owner whose cookies are given, on profile 1's Medications at 1400 px, with a dose logged
     today from Today (deleted after) and the records ending 400 days before today (the records' span, state.max, set
@@ -54900,6 +54965,8 @@ def main():
             errs1321s = page_sheets_check(browser, base, page.context.cookies(), check,
                                           pages=("index.html",))   # (#1321, cold-load 2b) the records page's stylesheet (the others: pages-3 and sharing)
             check("…and no script fails in page_sheets_check (index.html) (#1321)", not errs1321s, errs1321s)
+            errs1671 = lab_ahead_1671_check(check, browser, base, page.context.cookies())
+            check("…and no script fails with a lab result dated ahead (#1671)", not errs1671, errs1671)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
