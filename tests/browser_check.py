@@ -8260,7 +8260,8 @@ def lazy_tabs_check(browser, base, cookies, check):
     while they load again, then draws the tab, focus on its link; (4) every tab script refused: the page is ready and
     the Overview drawn, tabsAllIn stays false, each waiting tab says it couldn't load, and (once Body and activity
     waits) a vital tile on the Overview and an exercise's "Body and activity around this day" show Body's line. Returns
-    the page's script errors (pageerror: a refused file's console line isn't one)."""
+    the page's script errors (pageerror: a refused file's console line isn't one). A page opened with scripts held isn't
+    waited for till "load": they're asked for as soon as the page is ready, and "load" waits for them."""
     errs = []
     ctx, pg, gate = lazy_page(browser, base, cookies, errs)
     try:
@@ -8276,7 +8277,7 @@ def lazy_tabs_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups[t], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             tab_click(pg, f"#tab-{t}")
             pg.wait_for_selector(f"#view-{t} > .tab-wait", timeout=10000)
@@ -8298,7 +8299,7 @@ def lazy_tabs_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups[a] + groups[b], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             tab_click(pg, f"#tab-{a}")
             tab_click(pg, f"#tab-{b}")
@@ -8316,7 +8317,7 @@ def lazy_tabs_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups[t], "abort")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             tab_click(pg, f"#tab-{t}")
             pg.wait_for_function("t => document.querySelector('#view-' + t + ' > .tab-wait button')", arg=t, timeout=20000)
@@ -8341,7 +8342,7 @@ def lazy_tabs_check(browser, base, cookies, check):
     ctx, pg, gate = lazy_page(browser, base, cookies, errs)
     try:
         gate.set({f for fs in groups.values() for f in fs}, "abort")
-        pg.goto(base + "/?profile=1#overview")
+        pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
         pg.wait_for_function(LAZY_BOOTED + " && performance.getEntriesByName('sanguity:ready').length > 0", timeout=20000)
         pg.wait_for_timeout(1000)
         ready = pg.evaluate("() => [state.tab, document.querySelectorAll('#view-overview .card').length > 0, tabsAllIn]")
@@ -8423,7 +8424,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["costs"], "hold")
-            pg.goto(base + "/?profile=1#costs", wait_until="load")
+            pg.goto(base + "/?profile=1#costs", wait_until="domcontentloaded")
             pg.wait_for_timeout(2500)
             held = pg.evaluate(f"() => [{ready}, typeof booted !== 'undefined' && booted]")
             gate.release()
@@ -8454,7 +8455,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["labs"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             found = palette(pg, lab[1], lab[1], "result")
             pg.wait_for_selector("#view-labs > .tab-wait", timeout=10000)
@@ -8469,7 +8470,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["costs"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             found = palette(pg, "insurance card", "Insurance card at the desk")
             pg.wait_for_selector("dialog.ins-desk[open]", timeout=10000)
@@ -8505,7 +8506,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             journal(pg)
             pg.click("#tab-health")
@@ -8529,7 +8530,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["labs"], "hold")
-            pg.goto(base + "/?profile=1#costs")
+            pg.goto(base + "/?profile=1#costs", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED + " && !!document.querySelector('#view-costs .card')", timeout=20000)
             journal(pg)
             pg.click("#tab-labs")
@@ -8544,7 +8545,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; renderAll(); }")
             journal(pg)
@@ -8567,7 +8568,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; renderAll(); }")
             pg.click("#view-overview .home-tile[data-home=bp]")
@@ -8586,7 +8587,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             at = pg.evaluate("() => { const e = EV.find(e => e.k === 'exercise' && !e.hidden); openEvent(e); return e.ts; }")
             go = pg.locator("#drawer button", has_text="Body and activity around this day")
