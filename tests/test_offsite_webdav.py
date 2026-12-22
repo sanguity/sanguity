@@ -100,6 +100,13 @@ class WithFake(unittest.TestCase):
         return path
 
 
+class Dates(unittest.TestCase):
+    def test_a_time_past_the_calendar_isn_t_a_time(self):
+        self.assertEqual(offsite_webdav._when("Tue, 01 Dec 2026 10:00:00 GMT"), 1796119200)
+        for bad in ("9999-12-31T23:59:59-23:59", "Fri, 31 Dec 9999 23:59:59 GMT", "Thu, 01 Jan 1970 00:00:00 GMT", "x"):
+            self.assertIsNone(offsite_webdav._when(bad), bad)
+
+
 class AddressAndSecurity(unittest.TestCase):
     def test_bad_addresses_refused_before_request(self):
         for bad in (

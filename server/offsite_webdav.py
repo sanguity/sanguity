@@ -311,7 +311,7 @@ def _when(text):
         at = int(dt.timestamp())
     except (ValueError, OverflowError):
         at = None
-    return at if at is not None and at > 0 else None   # (1 January 1970: how a server without the date says so)
+    return at if at is not None and 0 < at < offsite.CALENDAR_END else None   # (1 January 1970: how a server without the date says so; past the calendar isn't a date)
 
 
 def _bytes_words(n):

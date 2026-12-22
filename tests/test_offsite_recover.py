@@ -203,6 +203,20 @@ class Envelopes(unittest.TestCase):
         reads = [r[1] for r in self.fake.seen("GET", "object")]
         self.assertEqual(reads, [f"/{fakes3.BUCKET}/sanguity/sanguity-keys-2.sge", f"/{fakes3.BUCKET}/sanguity/sanguity-keys.sge"])
 
+    def test_the_one_written_last_wins_over_the_higher_number(self):
+        now = int(time.time())
+        self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K2, K1], "u1", now))
+        self.fake.put_object("sanguity/sanguity-keys-9.sge", offsite.seal_envelope(P1, [K1], "u1", now - 5000))
+        keys, at = offsite_recover.newest_keys(self.t, self.t.list(), P1)
+        self.assertEqual((keys, at), ([K2, K1], now))
+        self.assertEqual(offsite_recover.keys_from(self.t, self.t.list(), P1), [K2, K1])
+
+    def test_a_name_with_no_real_time_is_not_a_copy(self):
+        listing = [{"name": "sanguity-backup-20260230-000000.tar.gz.sge", "size": 5, "at": 1},
+                   {"name": "sanguity-backup-20261211-030000.tar.gz.sge", "size": 5, "at": 1}]
+        self.assertEqual([c["name"] for c in offsite_recover.copies(listing)], ["sanguity-backup-20261211-030000.tar.gz"])
+        self.assertEqual(offsite_recover.copy_when("sanguity-backup-20260230-000000.tar.gz"), "sanguity-backup-20260230-000000.tar.gz")
+
     def test_wrong_words_before_any_download(self):
         now = int(time.time())
         self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K1], "u1", now))

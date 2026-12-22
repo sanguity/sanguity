@@ -56,7 +56,7 @@ def write(p, data):
 def reset_install(db):
     """The off-site settings, meta, tables and the activity as a new install has them."""
     settings.clear(db, OFFSITE_KEYS, "install")
-    for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META):
+    for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META, offsite_jobs.ENV_META):
         dbm.meta_set(db, k, None)
     for t in ("offsite_copies", "offsite_runs", "activity", "outside_contacts"):
         db.execute(f"DELETE FROM {t}")
@@ -1282,6 +1282,7 @@ class Locks(Base):
 
     def test_kept_by_a_restore(self):
         self.assertIn(offsite.LOCK_META, backup.INSTALL_META)
+        self.assertIn(offsite.ENV_META, backup.INSTALL_META, "a restore keeps what is known of the envelopes there now")
         self.assertEqual(backup.INSTALL_META[-5:], offsite.SEALED_META + (offsite.UID_META,))
         self.assertNotIn(offsite.LOCK_META, offsite.SEALED_META, "plain: it holds no secret")
 
@@ -1641,6 +1642,15 @@ class Status(Base):
             offsite_jobs.Refused.LEASE,
             f"A key envelope at the storage is dated after {day}, so Sanguity won't delete copies there until then. If "
             "no other server uses this folder, check this server's clock."]))
+
+    def test_a_date_kept_past_the_calendar_doesn_t_break_the_status(self):
+        self.ready()
+        self.db.execute("UPDATE offsite_runs SET result=? WHERE id=(SELECT MAX(id) FROM offsite_runs WHERE result IS NOT NULL)",
+                        (json.dumps({"lease": True, "future": 10**13, "keys_unreadable": False, "missing_keys": 0}),))
+        st = offsite_jobs.status(self.db, self.t)
+        self.assertEqual(st["state"], "lease")
+        self.assertIn("is dated after the year 9999", " ".join(st["warnings"]))
+        self.assertIsInstance(offsite_jobs.late(self.db), bool)
 
     def test_keys_that_can_t_be_read_and_keys_gone(self):
         dbm.meta_set(self.db, offsite.KEYS_META, crypto.enc("["))

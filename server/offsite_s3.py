@@ -116,6 +116,7 @@ def sign(method, host, path, query, headers, payload_sha256, access_key_id, secr
 # ---------------------------------------------------------------- the target
 
 TIMEOUT, XML_MOST, SMALL_MOST = 60, 1 << 20, 1 << 16   # seconds per socket operation; bytes of an answer; of a small object
+XML_DEEPEST = 16   # elements inside one another that an answer may nest
 LIST_PAGES_MOST, TRIES, WAITS = 100, 3, (2, 8)   # pages of 1000 objects; tries in all; seconds waited before the 2nd, 3rd
 PIECE, READ_PIECE = 64 << 10, 1 << 20   # bytes sent at a time; read at a time
 _BUCKET = re.compile(r"(?=.{3,63}$)[a-z0-9][a-z0-9.-]*[a-z0-9]")
@@ -208,6 +209,8 @@ def _xml(raw):
     out, stack, texts = [], [], []
 
     def start(name, _attrs):
+        if len(stack) >= XML_DEEPEST:
+            raise _Unreadable()
         stack.append(name.rsplit(" ", 1)[-1])
         texts.append([])
 
@@ -318,7 +321,11 @@ def _when(text):
         pass
     if at is None or at.tzinfo is None:
         return None
-    return int(at.timestamp())
+    try:
+        out = int(at.timestamp())
+    except (OverflowError, ValueError, OSError):
+        return None
+    return out if 0 < out < offsite.CALENDAR_END else None   # (a date past the calendar isn't one)
 
 
 class _File:

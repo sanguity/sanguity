@@ -474,10 +474,19 @@ def _check_due(db, cfg, tid, now):
     return name if at is not None and now >= at else None
 
 
-def _due(db, kind, name=None, now=None):
+def _phrase_off_due(db, cfg, now):
+    """Whether the key envelopes are to be deleted again: the recovery phrase was turned off and is still kept, and the
+    last try was TRY_AGAIN ago or more. Once the phrase is forgotten, what's left is tried at each look (_envelope)."""
+    note = _env_note(db)
+    if cfg.escrow or note["asked"] is None or not phrase_off_asked(db):
+        return False
+    return now - note["tried"] >= TRY_AGAIN
+
+
+def _due(db, kind, name=None, now=None, params=None):
     """Queue and run one of the schedule's runs; its row, or None when another got in first."""
     try:
-        rid = submit(db, kind, name=name, origin="schedule", now=now)
+        rid = submit(db, kind, name=name, origin="schedule", now=now, params=params)
     except Busy:
         return None
     run(rid, now)
@@ -493,6 +502,13 @@ def run_due(now=None):
         if cfg is None or (cfg.escrow and _no_phrase(db)):
             return made
         t, tid = now or dbm.now(), target_id(cfg)
+        if _phrase_off_due(db, cfg, t):   # (turned off, its envelopes not all deleted: tried again)
+            r = _due(db, "prune", None, now, params={"envelopes": True})
+            if r is None:
+                return made
+            made.append(r["id"])
+            if _stop.is_set():
+                return made
         sent = False
         if t >= _retry_at(db):
             for name in _to_send(db, cfg, tid, t):
@@ -811,6 +827,11 @@ def _envelope(db, ctx, listing, force=False, new=None):
     if not ctx.cfg.escrow:
         if new is not None:   # (the routes set a phrase at once while escrow is off: never a run's)
             raise Refused(Refused.NO_PHRASE)
+        at = {i["name"]: i["at"] for i in listing}   # (this install's own, under a phrase turned off, tried again here)
+        _note_seen(db, ctx.tid, at)
+        left = _tidy(db, ctx, listing, at, sorted(_retired(db, ctx.tid, at)), ctx.now())
+        if left:
+            out["retired"], out["target"] = left, ctx.tid
         return out
     entropy = offsite.recovery_entropy(db)
     if entropy is None:
@@ -843,6 +864,7 @@ def _envelope(db, ctx, listing, force=False, new=None):
         if mine is None:
             mine = (name, env)
     out["future"] = max(future) if future else None
+    _note_seen(db, ctx.tid, at, ours)
     if remembered is None:
         if new is not None:
             raise Refused(Refused.KEYS_UNREADABLE)
@@ -895,6 +917,8 @@ def _envelope(db, ctx, listing, force=False, new=None):
     listing.append({"name": name, "size": len(blob), "at": now})
     at[name] = now
     out["envelope"] = name
+    with contextlib.suppress(*TARGET_ERRORS, net.Refused):   # (the envelope as the storage dates it, for the record of what is there)
+        _note_seen(db, ctx.tid, {i["name"]: i["at"] for i in ctx.target.list()}, [name] if new is not None else [*ours, name])
     number = offsite._envelope_number(name)
     if new is not None:
         _new_phrase(db, ctx, new)
@@ -912,6 +936,99 @@ def _envelope(db, ctx, listing, force=False, new=None):
 def _once(names):
     """names, each once, in order: one noted as retired by a run that then failed can still be one of ours."""
     return list(dict.fromkeys(names))
+
+
+ENV_META = offsite.ENV_META   # meta, plain: {"asked", "tried", "left"}: see _env_note
+TRY_AGAIN = 3600   # seconds between tries at deleting the key envelopes after the recovery phrase was turned off
+
+
+def _env_note(db):
+    """What is kept of this install's own key envelopes that are still at a storage after Sanguity tried to delete them,
+    and of a turned-off recovery phrase whose envelopes aren't all deleted yet: {"asked": when the phrase was turned
+    off (None: it wasn't, or it's forgotten), "tried": when the deletes were last tried, "left": {target id: {envelope
+    name: when the storage last changed it}}, "known": the same of those there while a phrase is kept, which become
+    "left" when it's forgotten}. Never a name of another install's: only those _tidy found to be ours.
+    One that can't be read is as none."""
+    out = {"asked": None, "tried": 0, "left": {}, "known": {}}
+    try:
+        got = json.loads(dbm.meta_get(db, ENV_META) or "{}")
+    except ValueError:
+        return out
+    if not isinstance(got, dict):
+        return out
+    if isinstance(got.get("asked"), int) and not isinstance(got.get("asked"), bool):
+        out["asked"] = got["asked"]
+    if isinstance(got.get("tried"), int) and not isinstance(got.get("tried"), bool):
+        out["tried"] = got["tried"]
+    for k in ("left", "known"):
+        for tid, names in (got[k].items() if isinstance(got.get(k), dict) else ()):
+            if isinstance(tid, str) and isinstance(names, dict):
+                out[k][tid] = {n: t for n, t in names.items() if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)
+                               and isinstance(t, int) and not isinstance(t, bool)}
+    return out
+
+
+def _env_save(db, note):
+    """note (_env_note's) kept, or nothing kept when it says nothing."""
+    note = {"asked": note["asked"], "tried": note["tried"], **{k: {t: n for t, n in note[k].items() if n} for k in ("left", "known")}}
+    if note["asked"] is None:
+        note["tried"] = 0
+    dbm.meta_set(db, ENV_META, None if note == {"asked": None, "tried": 0, "left": {}, "known": {}} else
+                 json.dumps(note, sort_keys=True, separators=(",", ":")))
+
+
+def phrase_off_asked(db):
+    """Whether the recovery phrase was turned off and is still kept: its key envelopes at the storage are being deleted
+    first (_forget_phrase), and tried again until they are."""
+    return _env_note(db)["asked"] is not None and dbm.meta_get(db, offsite.RECOVERY_META) is not None
+
+
+def ask_phrase_off(db, now=None, tried=0):
+    """Note that the recovery phrase was turned off (the deletes tried at tried)."""
+    with _env_edit(db) as note:
+        note["asked"], note["tried"] = now or dbm.now(), tried
+
+
+def forget_phrase_asked(db):
+    """The note that the recovery phrase was turned off dropped: it's wanted again (escrow on)."""
+    with _env_edit(db) as note:
+        note["asked"] = None
+
+
+def forget_phrase_now(db):
+    """The recovery phrase forgotten, and with it the note that it was waiting to be: the envelopes that stay named."""
+    offsite.set_recovery_entropy(db, None)
+    with _env_edit(db) as note:
+        note["asked"] = None
+        for tid, names in note["known"].items():   # (what the phrase opened, wherever it is, is left there from now on)
+            note["left"][tid] = {**names, **note["left"].get(tid, {})}
+        note["known"] = {}
+
+
+@contextlib.contextmanager
+def _env_edit(db):
+    """The note read, handed to be changed, and kept, in one write: two threads never write over each other's."""
+    with contextlib.nullcontext() if db.in_transaction else dbm.transaction(db):
+        note = _env_note(db)
+        yield note
+        _env_save(db, note)
+
+
+def _note_seen(db, tid, at, own=None):
+    """A whole listing of the target tid just read (at: name -> when it was last changed): an envelope noted there that is
+    gone, or was changed since, is noted no more; own (while the phrase is on): this install's, as it opened them, and
+    those noted before that are still as they were."""
+    with _env_edit(db) as note:
+        note["left"][tid] = {n: at[n] for n, t in note["left"].get(tid, {}).items() if n in at and at[n] == t}
+        if own is not None:
+            before = note["known"].get(tid, {})
+            note["known"][tid] = {**{n: t for n, t in before.items() if at.get(n) == t}, **{n: at[n] for n in own if n in at}}
+
+
+def envelopes_left(db, tid, now=None):
+    """The key envelopes this install wrote that are known to be still at the target tid, by name and when each was last
+    changed; {} for none."""
+    return dict(_env_note(db)["left"].get(tid, {}))
 
 
 def _note_retired(db, ctx, names, sent=None):
@@ -965,7 +1082,8 @@ def _retired(db, tid, at):
             until = (r["started"] or r["created"]) + NAMED_FOR
             out |= {n for n in got["retired"] if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)
                     and n in at and at[n] <= until}
-    return out
+    kept = _env_note(db)["left"].get(tid, {})   # (kept past the runs' own rows: one counts while it's as it was)
+    return out | {n for n, t in kept.items() if n in at and at[n] == t}
 
 
 def _tidy(db, ctx, listing, at, names, now):
@@ -973,6 +1091,7 @@ def _tidy(db, ctx, listing, at, names, now):
     lock days (lock_days: the setting, or the longest lock noted) is now or earlier. Only while Sanguity deletes old
     copies; a refused delete is left for the next write. Returns the names left, in order."""
     left, days = [], lock_days(db, ctx.cfg, now)
+    when = {n: at[n] for n in names if n in at}
     for name in names:
         if name not in at:
             continue
@@ -986,7 +1105,19 @@ def _tidy(db, ctx, listing, at, names, now):
             continue
         at.pop(name, None)
         listing[:] = [i for i in listing if i["name"] != name]
+    _note_left(db, ctx.tid, names, {n: when[n] for n in left})
     return left
+
+
+def _note_left(db, tid, tried, left):
+    """Kept for as long as they're there: of the envelopes tried (names), those still at the target tid (left: name ->
+    when it was last changed), so they stay named when the runs that named them are gone. Others' stay as they are."""
+    with _env_edit(db) as note:
+        here = {n: t for n, t in note["left"].get(tid, {}).items() if n not in tried}
+        here.update(left)
+        note["left"][tid] = here
+        if note["known"].get(tid):   # (one deleted is known there no more)
+            note["known"][tid] = {n: t for n, t in note["known"][tid].items() if n not in tried or n in left}
 
 
 def _read_envelope(ctx, name, entropy, written=None):
@@ -1043,6 +1174,8 @@ def _prune(db, r, ctx):
         return _delete_one(db, r, ctx)
     if (ctx.params or {}).get("all") is True:
         return _delete_all(db, r, ctx)
+    if (ctx.params or {}).get("envelopes") is True:
+        return _forget_phrase(db, r, ctx)
     cfg, now = ctx.cfg, ctx.now()
     last = db.execute("""SELECT state FROM offsite_runs WHERE kind='upload' AND state IN ('done', 'failed')
                          ORDER BY id DESC LIMIT 1""").fetchone()
@@ -1109,8 +1242,17 @@ def _deletes_held(env):
         raise Refused(Refused.LEASE)
 
 
+def day_of(t):
+    """The date of t (epoch seconds) as YYYY-MM-DD; a time that isn't a date on the calendar (one an earlier run kept)
+    is said as a date far ahead."""
+    try:
+        return datetime.date.fromtimestamp(t).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return "the year 9999"
+
+
 def locked_said(end):
-    return Refused.LOCKED.format(date=datetime.date.fromtimestamp(end).isoformat())
+    return Refused.LOCKED.format(date=day_of(end))
 
 
 def _delete_one(db, r, ctx):
@@ -1155,7 +1297,7 @@ def _delete_all(db, r, ctx):
     rows = db.execute("SELECT name, uploaded FROM offsite_copies WHERE target=? AND state='present' ORDER BY name",
                       (ctx.tid,)).fetchall()
     at = {i["name"]: i["at"] for i in listing}
-    ours = _own_envelopes(db, ctx, listing) if cfg.escrow else sorted(_retired(db, ctx.tid, at))
+    ours = _own_envelopes(db, ctx, listing)
     days = lock_days(db, cfg, now)
     ctx.stage("deleting")
     deleted = held = 0
@@ -1172,12 +1314,13 @@ def _delete_all(db, r, ctx):
         db.execute("UPDATE offsite_copies SET state='deleted', gone=? WHERE target=? AND name=?", (now, ctx.tid, x["name"]))
         deleted += 1
         ctx.say("deleting", deleted, total)
-    envelopes = 0
+    envelopes, kept = 0, {}
     for name in ours:
         if _should_stop():
             raise (offsite_webdav.WebDAVError(offsite_webdav.WebDAVError.STOPPED) if cfg.kind == "webdav"
                    else offsite_s3.S3Error(offsite_s3.S3Error.STOPPED))
         if days and at[name] + days * 86400 > now:
+            kept[name] = at[name]
             continue
         ctx.target.delete(name)
         envelopes += 1
@@ -1188,16 +1331,46 @@ def _delete_all(db, r, ctx):
     with dbm.transaction(db):
         settings.put(db, "offsite.kind", "off", by=who["id"] if who else None)
         offsite.set_storage_secret(db, None)
-        offsite.set_recovery_entropy(db, None)
+        _note_left(db, ctx.tid, ours, kept)   # (what's still locked stays named, with the place it is at)
+        forget_phrase_now(db)
         ctx.note("offsite.off", {"deleted": deleted, "locked": held})
     _done(db, ctx, result={"deleted": deleted, "locked": held, "envelopes": envelopes,
                            "envelopes_left": len(ours) - envelopes, "off": True})
 
 
+def _forget_phrase(db, r, ctx):
+    """The recovery phrase turned off (the key file kept instead): this install's own key envelopes at the storage
+    deleted first, while the phrase that opens them is still kept; those still locked, or left because the storage
+    deletes old copies itself, are named as retired; then the phrase is forgotten. A failure keeps the phrase, so the
+    run can be asked again (run_due does, every TRY_AGAIN). Result {"envelopes", "retired", "target"}."""
+    now = ctx.now()
+    if ctx.cfg.escrow:   # (turned on again before this ran: the phrase is wanted)
+        return _done(db, ctx, result={"envelopes": 0})
+    with _env_edit(db) as note:
+        if note["asked"] is not None:
+            note["tried"] = now
+    listing = _listing(ctx)
+    at = {i["name"]: i["at"] for i in listing}
+    ours = _own_envelopes(db, ctx, listing)
+    _note_seen(db, ctx.tid, at, ours)
+    _note_retired(db, ctx, ours)
+    ctx.stage("deleting")
+    left = _tidy(db, ctx, listing, at, ours, now)
+    with dbm.transaction(db):
+        forget_phrase_now(db)
+    result = {"envelopes": len(ours) - len(left)}
+    if left:
+        result.update({"retired": left, "target": ctx.tid})
+    _done(db, ctx, result=result)
+
+
 def _own_envelopes(db, ctx, listing):
     """The names of this install's own envelopes listed: those that open with the phrase kept and that it wrote, and
     its retired ones."""
-    entropy = offsite.recovery_entropy(db)
+    try:
+        entropy = offsite.recovery_entropy(db)
+    except offsite.Refused:   # (one that can't be read opens nothing; the retired ones are still named)
+        entropy = None
     uid, out = offsite.install_uid(db), _retired(db, ctx.tid, {i["name"]: i["at"] for i in listing})
     for name in offsite.envelope_names([i["name"] for i in listing]):
         env = _read_envelope(ctx, name, entropy) if entropy is not None else None
@@ -1346,6 +1519,10 @@ class Warn:
     CHECK_FAILED = "The newest check of an off-site copy failed: {name}."
     NOT_GOOD = ("{n} off-site {copies} didn't pass a check, or {are} listed at another size than was sent. Check {them} "
                 "again to see why; the newest can be sent again.")
+    PHRASE_STILL = ("The recovery phrase is turned off but still kept: this server deletes its key envelopes from the "
+                    "storage first, and that hasn't finished. It tries again every hour.")
+    ENVELOPES_LEFT = ("{n} of this server's key envelopes {are} still at the storage{why}. The old recovery phrase still "
+                      "opens {them} until {they} {are} deleted.")
     NOT_LISTED = ("The last look at the off-site folder failed, so the key envelope there isn't kept up to date and nothing "
                   "old is deleted: {message}")
 
@@ -1408,6 +1585,17 @@ def _warnings(db, cfg, tid, now):
     check = db.execute("SELECT file, ok FROM offsite_runs WHERE kind='check' AND state='done' ORDER BY id DESC LIMIT 1").fetchone()
     if check is not None and not check["ok"]:
         failed.append(Warn.CHECK_FAILED.format(name=check["file"]))
+    if not cfg.escrow:
+        if phrase_off_asked(db):
+            lease.append(Warn.PHRASE_STILL)
+        kept = envelopes_left(db, tid)
+        if kept:
+            n, days = len(kept), lock_days(db, cfg, now)
+            held = max(kept.values()) + days * 86400 if days else 0
+            why = (", because the storage deletes old copies itself" if cfg.deletes != "sanguity"
+                   else f", locked until {day_of(held)}" if held > now else ", because deleting them failed (it's tried again)")
+            lease.append(Warn.ENVELOPES_LEFT.format(n=n, are=_plural(n, "is", "are"),
+                                                    why=why, them=_plural(n, "it", "them"), they=_plural(n, "it", "they")))
     env = None
     for r in db.execute("SELECT result FROM offsite_runs WHERE state='done' AND result IS NOT NULL ORDER BY id DESC"):
         got = json.loads(r["result"])
@@ -1420,7 +1608,7 @@ def _warnings(db, cfg, tid, now):
         if env["lease"]:
             lease.append(Refused.LEASE)
         if env["future"]:
-            lease.append(Warn.FUTURE.format(date=datetime.date.fromtimestamp(env["future"]).isoformat()))
+            lease.append(Warn.FUTURE.format(date=day_of(env["future"])))
         if env["missing_keys"]:
             n = env["missing_keys"]
             missing.append(Warn.MISSING_KEYS.format(n=n, copies=_plural(n, "copy", "copies"), need=_plural(n, "needs", "need")))
@@ -1489,6 +1677,20 @@ def _secret_kind(db):
     return None if kept is None else "webdav" if "password" in kept else "s3"
 
 
+def copies_left(db, here=None):
+    """How many copies the table still has present at a place other than the one in use (here: its target id; None while
+    off-site copies are off, then every one). Sanguity only deletes where it sends, so these stay until deleted at that
+    storage."""
+    return db.execute("SELECT COUNT(*) FROM offsite_copies WHERE state='present' AND target IS NOT ?", (here,)).fetchone()[0]
+
+
+def envelopes_earlier(db, here=None):
+    """How many of this install's key envelopes are known to be still at a place other than the one in use (here: its
+    target id; None while off-site copies are off, then every one)."""
+    note = _env_note(db)
+    return sum(len({*note["left"].get(t, {}), *note["known"].get(t, {})}) for t in {*note["left"], *note["known"]} if t != here)
+
+
 def view(db, now=None):
     """GET /api/offsite (slice 4's page): the settings by the page's names (never a sign-in: none is a setting),
     whether a sign-in (and of which kind, off or not) and a recovery phrase are kept (never either), status(), the copies at the target with when each
@@ -1497,10 +1699,11 @@ def view(db, now=None):
     (paused), late(), and where the key file is and what mounts it (keeping the key file instead of a phrase)."""
     saved = settings.install_values(db, "offsite.")
     st = status(db, now)
-    rows = []
+    rows, here = [], None
     with contextlib.suppress(Refused):
         cfg = config(db)
         if cfg is not None:
+            here = target_id(cfg)
             rows = [dict(r) for r in db.execute("""SELECT name, size, uploaded, checked, check_ok FROM offsite_copies
                                                    WHERE target=? AND state='present' ORDER BY name DESC""",
                                                 (target_id(cfg),))]
@@ -1512,7 +1715,7 @@ def view(db, now=None):
     return {"settings": {**{n: saved[k] for n, k in zip(_VIEW, _SETTINGS)}, "user": saved["offsite.user"]},
             "has_secret": dbm.meta_get(db, offsite.SECRET_META) is not None, "secret_kind": _secret_kind(db),
             "has_phrase": dbm.meta_get(db, offsite.RECOVERY_META) is not None,
-            "status": st, "copies": rows, "backup_size": size,
+            "status": st, "copies": rows, "earlier": copies_left(db, here), "envelopes_earlier": envelopes_earlier(db, here), "backup_size": size,
             "runs": st.get("runs") or [_run_row(r) for r in db.execute("SELECT * FROM offsite_runs ORDER BY id DESC LIMIT 10")],
             "paused": updater.frozen() is not None, "paused_said": PAUSED,
             "late": st["state"] in LATE_STATES,
