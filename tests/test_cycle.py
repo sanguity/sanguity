@@ -874,8 +874,13 @@ class App(unittest.TestCase):
             f.write(outs[0])
         with open(os.path.join(d, "whole.xml"), "wb") as f:
             f.write(src)
-        self.assertEqual(apple_health.parse({"export.xml": os.path.join(d, "export.xml")}, cycle=True)["data"]["watch"],
-                         apple_health.parse({"export.xml": os.path.join(d, "whole.xml")})["data"]["watch"])
+        def watch(name, **how):   # its watch data, but for when it was read (updated): that, checked to be now
+            t0 = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+            got = apple_health.parse({"export.xml": os.path.join(d, name)}, **how)["data"]["watch"]
+            at = datetime.datetime.fromisoformat(got.pop("updated"))
+            self.assertTrue(t0 <= at <= datetime.datetime.now(datetime.timezone.utc), (t0, at))
+            return got
+        self.assertEqual(watch("export.xml", cycle=True), watch("whole.xml"))
         # everything deleted while on, then turned on again with a new upload and turned off: each written again
         self.assertEqual(c.post(f"{url}/delete", headers=H).status_code, 200)
         self.assertEqual(stored(on_up)["apple_health_export/export.xml"], outs[0])
