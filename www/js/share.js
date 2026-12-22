@@ -373,13 +373,17 @@ function shFind(d) {
   const ups = ids.has("appointments") ? [...(d.appointments || [])].sort((a, b) => zParse(a.t) - zParse(b.t)) : [];
   const out = [], lead = [];
   if (labs.length) {
-    const lastT = Math.max(...labs.map(s => zParse(String(s.results[0].t).slice(0, 19)))), lastDay = isoDay(lastT);
-    const flagged = labs.filter(s => s.results[0].flag), k = flagged.length, flags = flagged.map(s => s.results[0].flag);
+    // each test's latest result up to today (#1671: one dated ahead, a year typed wrong, isn't the latest, as on the
+    // Overview, #1356); its first where all are ahead. The latest day is theirs
+    const today = zToday(), upTo = s => s.results.find(p => String(p.t).slice(0, 10) <= today), latest = s => upTo(s) || s.results[0];
+    const past = labs.map(upTo).filter(Boolean);
+    const lastT = Math.max(...(past.length ? past : labs.map(latest)).map(p => zParse(String(p.t).slice(0, 19)))), lastDay = isoDay(lastT);
+    const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => latest(s).flag);
     const tests = `${labs.length.toLocaleString("en-US")} test${labs.length === 1 ? "" : "s"}`;
     out.push(el("p", {class: "share-find"}, ...keepDates(`${tests}, the latest drawn ${fmtD(lastT)}; ` + (k
       ? `${k} ${k === 1 ? "is" : "are"} ${flaggedWords(flags, k === 1 ? "its" : "their")} at ${k === 1 ? "its" : "their"} latest result.`
       : `none is ${FLAGGED_FORMS.its.join("")} at its latest result.`))));
-    const said = flagged.slice(0, 3).map(s => { const p = s.results[0], day = String(p.t).slice(0, 10);
+    const said = flagged.slice(0, 3).map(s => { const p = latest(s), day = String(p.t).slice(0, 10);
       return [el("b", {text: s.label}), ` ${flagWord(p.flag)}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });
     if (said.length) lead.push(...said.flatMap((x, i) => [i ? (i === said.length - 1 && k <= 3 ? " and " : ", ") : "", ...x]),
       k > 3 ? `, and ${k - 3} more in Lab results.` : ".");
