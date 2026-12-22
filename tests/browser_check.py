@@ -24406,6 +24406,48 @@ def doc_panel_now_1402_check(check, browser, base, cookies):
               "it has now (#1402)", r.ok and before == ["other", "other"] and said[1] == "Harbor Lantern (fictional)"
               and said[2].get("Kind") == "Insurance" and said[2].get("From") == "Harbor Lantern (fictional)"
               and said[2].get("Tags") == "Claims (fictional)", [before, said])
+
+        # ---- the records asked again: another tab by the time they come, then not reached at all
+        js("closeDrawer()")
+        held_r, asked = [], []
+
+        def wait_data(route):
+            asked.append(1)
+            held_r.append(route)
+        page.route(f"**/api/profiles/{pid}/data", wait_data)
+
+        def changed(kind):
+            page.request.put(f"{base}/api/profiles/{pid}/documents/{doc}/details", headers=hdr, data=json.dumps({"kind": kind}))
+            js("() => { switchTab('documents'); window.was1402 = DATA; docList = null; docLoad(); }")
+            for _ in range(100):
+                if held_r:
+                    return
+                page.wait_for_timeout(100)
+
+        changed("bill")
+        js("switchTab('timeline')")
+        held_r.pop().continue_()
+        page.wait_for_timeout(1500)
+        kept = js("DATA === window.was1402")
+        check("…records that come once another tab is shown aren't drawn over it (#1402)", kept is True, kept)
+        changed("report")
+        held_r.pop().abort()
+        page.wait_for_timeout(1500)
+        once = len(asked)
+        js("() => { docList = null; docLoad(); }")
+        for _ in range(100):
+            if held_r:
+                break
+            page.wait_for_timeout(100)
+        again = len(asked)
+        if held_r:
+            held_r.pop().continue_()
+        page.wait_for_timeout(1500)
+        got = [once, again, js("docRows()[0].e.doc.kind")]
+        check("…records not reached are asked again the next time the list is read, once, and not in a loop (#1402)",
+              got == [2, 3, "report"], got)
+        page.unroute(f"**/api/profiles/{pid}/data")
+        errs[:] = [e for e in errs if "net::ERR_FAILED" not in e]   # (the request aborted on purpose)
     finally:
         if held.get("pid"):
             docs1401_gone(page, base, held["pid"], name)
@@ -24455,6 +24497,67 @@ def import_review_said_check(check, browser, base, cookies):
         page.wait_for_function(f"/^Imported/.test({first}.textContent)", timeout=30000)
         names = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.map(s => s.name).sort())")
         check("…a series picked there is where the results go", names == ["Ferritin", "Zeta marker"], names)
+
+        card = lambda jid: f"document.querySelector('.import-job[data-job=\"{jid}\"]')"
+
+        def sheet(rows):   # a spreadsheet uploaded, its review ready: -> its card's job
+            n = js("document.querySelectorAll('#importer .import-job').length") + 1
+            page.set_input_files("#pickFiles", files=[{"name": f"said-{n}.csv", "mimeType": "text/csv",
+                                                       "buffer": ("Date,Test,Result,Units,LOINC\n" + rows).encode()}])
+            page.wait_for_function(f"document.querySelectorAll('#importer .import-job').length === {n} && /^Ready to import/.test({last}.textContent)",
+                                   timeout=30000)
+            return js(f"{last}.dataset.job")
+
+        def add(jid, fill=None):   # the names typed (by row), then Add; -> what was sent
+            for i, v in (fill or {}).items():
+                js(f"(c => {{ c.querySelector('details.imp-labs').open = true; const x = c.querySelectorAll('.imp-labs input[list]')[{i}]; "
+                   f"x.value = {json.dumps(v)}; x.dispatchEvent(new Event('change')); }})({card(jid)})")
+            with page.expect_request(lambda r: r.url.endswith(f"/jobs/{jid}/confirm")) as sent:
+                js(f"{card(jid)}.querySelector('.imp-actions .primary').click()")
+            page.wait_for_function(f"/^Imported/.test({card(jid)}.textContent)", timeout=30000)
+            return sent.value.post_data_json
+
+        def drawn(jid, what):   # the review left open, drawn again once another Add changed the records
+            page.wait_for_function(f"!!{card(jid)}.querySelector({json.dumps(what)})", timeout=30000)
+
+        def charts():
+            return js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => [...new Set(j.labs.map(s => s.name))].sort())")
+
+        # a suggestion nobody typed: not in the box of a row the unit question is asked beside
+        add(sheet("2026-01-05,Other entirely,40,U/L,11111-5\n"))
+        left = sheet("2026-01-06,Beta marker,47,U/L,11111-5\n")
+        add(sheet("2026-01-07,Beta marker,92,kat/L,11111-5\n"), {0: ""})
+        drawn(left, ".imp-units")
+        box = js(f"{card(left)}.querySelector('.imp-labs input[list]').value")
+        js(f"{card(left)}.querySelector('.imp-units input[value=apart]').click()")
+        add(left)
+        got = [box, charts()]
+        check("…a row the unit question is asked beside has an empty box, so the suggestion nobody typed doesn't take the results (#497)",
+              got == ["", ["Beta marker", "Beta marker (U/L)", "Ferritin", "Other entirely", "Zeta marker"]], got)
+        # one question, two rows: the first filed elsewhere, the second still answered
+        left = sheet("2026-01-08,ZQX marker,120,g/L,\n2026-01-08,Zqx MARKER,130,g/L,\n")
+        add(sheet("2026-01-09,zQx marker,13,g/dL,\n"))
+        drawn(left, ".imp-units")
+        js(f"{card(left)}.querySelector('.imp-units input[value=together]').click()")
+        sent = add(left, {0: "Creatinine"})
+        got = [list((sent.get("units") or {}).values()), [n for n in charts() if n.lower() == "zqx marker" or n == "Creatinine"]]
+        check("…a unit question of two rows, one filed elsewhere, still sends its answer for the other (#497)",
+              got == [[{"choice": "together"}], ["Creatinine", "zQx marker"]], got)
+        # two charts whose names differ in letter case only: each is picked as typed
+        left = sheet("2026-02-01,Delta one,1,U/L,\n2026-02-01,Delta two,2,U/L,\n")
+        add(sheet("2026-02-02,qRs marker,3,U/L,\n"))
+        add(sheet("2026-02-03,QRS marker,4,U/L,\n"))
+        page.wait_for_function(f"[...{card(left)}.querySelectorAll('.imp-labs datalist option')].some(o => o.value === 'QRS marker')", timeout=30000)
+        sent = add(left, {0: "qRs marker", 1: "QRS marker"})
+        check("…two series whose names differ in letter case only are each sent as typed (#497)",
+              sent.get("labs") == {"s:0": "qRs marker", "s:1": "QRS marker"}, sent)
+        # the same name with another code, in a unit nothing converts: said to stay its own chart
+        left = sheet("2026-03-01,Gamma marker,47,U/L,22222-2\n")
+        add(sheet("2026-03-02,Gamma marker,92,kat/L,33333-3\n"))
+        page.wait_for_function(f"/series of this name now/.test({card(left)}.querySelector('.imp-labs .why')?.textContent)", timeout=30000)
+        why = js(f"{card(left)}.querySelector('.imp-labs .why').textContent")
+        check("…a name that won't join its namesake is said to stay its own chart (#497)",
+              why == "This profile has a series of this name now (Gamma marker): left empty, these results stay their own chart.", why)
     finally:
         if pid:
             docs1401_gone(page, base, pid, name)
