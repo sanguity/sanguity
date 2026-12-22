@@ -330,7 +330,9 @@ are made comparable by exact conversions only (each value read by `common.value_
 by itself; the person's "same result" shows it once, with both sources. For it to work, give each point the time as
 the source wrote it (a bare date as noon, `common.iso`), the value as reported in `pts[5]`, and the series' unit.
 `check()` refuses a key that isn't a non-empty string, or that is used twice within one import: among the events,
-among the lab series, among `problems` and among `upcoming` (each list separately). It doesn't check the prefix: the
+among the lab series, among `problems` and among `upcoming` (each list separately). An Export everything zip holds the
+records of several imports: the `sanguity` importer (`IMPORTS = True`) says which each event and lab series came from,
+and two imports' may share a key (#2041); their lab days of one date become one (`server/one_import.py`). It doesn't check the prefix: the
 `sanguity` importer passes keys through unchanged, so a re-imported export keeps the keys the original importer gave,
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).
@@ -561,7 +563,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 | `scores(files)` | `[(score, module)]`, best first. |
 | `match(files)` | `{"importer": module or None, "score", "tied": [modules with the same score]}`. |
 | `run(files, name=None)` | Parse with the named importer or the best match and check the result: `{"importer", "label", "data", "warnings"}`, or `ValueError`. |
-| `check(out, files=None)` | Problems with a `parse()` result, as sentences; `[]` when it keeps to the contract. |
+| `check(out, files=None, imports=False)` | Problems with a `parse()` result, as sentences; `[]` when it keeps to the contract. `imports`: an `IMPORTS` importer's, whose keys are unique within each `imp`. |
 
 ## Importing from the browser: `server/jobs.py`
 

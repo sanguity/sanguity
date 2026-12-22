@@ -6,6 +6,10 @@ document link at the file in the upload. Source keys ("key" on events and lab se
 records that first came from a FHIR or C-CDA import keep the key that importer gave them. An export's corrections,
 journal, medication log and reminders (#589) are checked here (export.check_parts) and put back when the import is
 saved (jobs._save, export.restore), each journal photo pointing at its file in the upload.
+
+An export holds the records of every import of its profile, which load as one (#2041): two imports' lab days of a date
+become one (one_import.join), and where the records came from more than one, each keeps which ("imp", numbered here), as
+their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
@@ -13,6 +17,8 @@ from .common import NOT_FINITE, finite_json, load_json
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
+
+IMPORTS = True   # (#2041) its events and lab series say which of the export's imports each came from
 
 SIGNATURE = ('"events":', '"details":')
 DATA_FILE = "sanguity-data"   # an import of a data file loaded from the command line (records.FORMAT)
@@ -37,12 +43,6 @@ def _mentions(path, words):
     return found
 
 
-def detect(files):
-    rel = _data_file(files)
-    if not rel:
-        return 0.0
-    with open(files[rel], "rb") as f:
-        head = f.read(64 * 1024).decode("utf-8", "replace")
 def _exported(files, rel):
     """Whether the data.json at rel is an Export everything's: Sanguity's own README.txt beside it."""
     readme = posixpath.join(posixpath.dirname(rel), "README.txt")
@@ -63,6 +63,12 @@ def own(files):
     return {p for p in files if p.startswith(base) and export.ALLOWED.match(p[len(base):])}
 
 
+def detect(files):
+    rel = _data_file(files)
+    if not rel:
+        return 0.0
+    with open(files[rel], "rb") as f:
+        head = f.read(64 * 1024).decode("utf-8", "replace")
     if not head.lstrip().startswith("{"):
         return 0.0
     found = _mentions(files[rel], SIGNATURE)
@@ -71,6 +77,20 @@ def own(files):
     if _exported(files, rel):
         return 1.0
     return 0.9 if SIGNATURE[1] in found else 0.6
+
+
+def _numbered(data):
+    """(#2041) Each event's and lab series' "imp", the exporting install's import, which the record isn't (#1190: never
+    compared or kept): gone, but where they come from more than one, a number of this upload's own, 1, 2 ... in the order
+    met (none: 0), for what tells two imports' records of one key apart until it's saved (records.store drops it)."""
+    recs = [x for x in data["events"] + (data["labs"] if isinstance(data["labs"], list) else []) if isinstance(x, dict)]
+    from .. import one_import
+    said, nums = [one_import.imp_of(x.pop("imp", None)) for x in recs], {None: 0}
+    for v in said:
+        nums.setdefault(v, len(nums))
+    if len(set(said)) > 1:
+        for x, v in zip(recs, said):
+            x["imp"] = nums[v]
 
 
 def parse(files):
@@ -95,9 +115,6 @@ def parse(files):
         fmt = of.get("format") if isinstance(of, dict) else None
         if isinstance(fmt, str) and fmt != DATA_FILE and SRC_FMT not in s:   # (one it came with first is kept)
             s[SRC_FMT] = fmt   # (checked as it's saved: records.store)
-    for x in data["events"] + (data["labs"] if isinstance(data["labs"], list) else []):
-        if isinstance(x, dict):
-            x.pop("imp", None)   # (#1190) the exporting install's import, which the record isn't: never compared or kept
 
     base, warnings, missing, outside = posixpath.dirname(rel), [], 0, 0
     for d in data["details"].values():
@@ -116,8 +133,10 @@ def parse(files):
         d["url"] = inside + ("#" + frag if frag else "")
     # an export's corrections, journal, medication log and reminders (#589): checked now, put back when it's saved
     # (export.restore); each journal photo names its file in the upload
-    from .. import export
+    from .. import export, one_import
     export.check_parts(data)
+    one_import.join(data)   # (#2041) before the records' imports go
+    _numbered(data)
     gone = 0
     for e in data.get("journal") or []:
         for ph in e.get("photos") or []:
@@ -138,6 +157,9 @@ def parse(files):
     if gone:
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
+    if posixpath.join(base, "watch", "daily.json") in files and _exported(files, rel):   # (#2042) said, never left out quietly
+        warnings.append("This export's watch and phone data and home readings (steps, sleep, blood pressure and the like) aren't "
+                        "added by an upload. The command in the export's README.txt brings them back; keep the zip until then.")
     if missing:
         warnings.append(f"{missing} document{'s are' if missing != 1 else ' is'} linked in {rel} but not in the upload; "
                         "the records are kept without them.")
@@ -145,6 +167,3 @@ def parse(files):
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
     return {"data": data, "warnings": warnings}
-    if posixpath.join(base, "watch", "daily.json") in files and _exported(files, rel):   # (#2042) said, never left out quietly
-        warnings.append("This export's watch and phone data and home readings (steps, sleep, blood pressure and the like) aren't "
-                        "added by an upload. The command in the export's README.txt brings them back; keep the zip until then.")

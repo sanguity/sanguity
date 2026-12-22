@@ -149,7 +149,7 @@ def run(files, name=None, modules=None):
             labels = ", ".join(m.LABEL for m in (importers() if modules is None else modules))
             raise ValueError("None of the importers recognised these files." + (f" Sanguity can read: {labels}." if labels else ""))
     out = mod.parse(files)
-    problems = check(out, files)
+    problems = check(out, files, getattr(mod, "IMPORTS", False))
     if problems:
         raise ValueError(f"The {mod.LABEL} importer returned records Sanguity can't load: " + "; ".join(problems[:5]))
     warnings = [str(w) for w in out.get("warnings") or []]
@@ -175,9 +175,11 @@ def ahead_of_today(data, today=None):
             f"cancel and correct the file: saved, {'they' if n != 1 else 'it'} would be shown as dated ahead of today."]
 
 
-def check(out, files=None):
+def check(out, files=None, imports=False):
     """Problems with what a parse() returned, as plain sentences; [] when it keeps to the contract. Checks the shape
-    the app relies on, not the medical content. With `files`, document links must name a file in the upload."""
+    the app relies on, not the medical content. With `files`, document links must name a file in the upload. imports
+    (#2041, an IMPORTS importer's): each event and lab series says which import it came from ("imp"), and a key is used
+    twice only by two of one import; any other importer's upload is one import, whatever its records say."""
     if not isinstance(out, dict) or not isinstance(out.get("data"), dict):
         return ['parse() must return {"data": {...}, "warnings": [...]}']
     p = []
@@ -200,9 +202,10 @@ def check(out, files=None):
         k = x["key"]
         if not isinstance(k, str) or not k.strip():
             p.append(f"{what}: key must be a non-empty string")
-        elif k in seen:
+        elif (of := (repr(x.get("imp")) if imports else None, k)) in seen:
             p.append(f"{what}: key {k!r} is used twice")
-        seen.add(k)
+        else:
+            seen.add(of)
 
     for i, e in enumerate(data["events"]):
         if not isinstance(e, dict) or any(k not in e for k in ("id", "t", "k", "title")):
@@ -377,7 +380,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     scanned = getattr(mod, "READS_SCAN", False)
     if scanned and not _scan_ok(out.get("scan") if isinstance(out, dict) else None):
         return {"importer": mod.NAME, "problems": [SCAN_SHAPE]}
-    problems = check(out, files)
+    problems = check(out, files, getattr(mod, "IMPORTS", False))
     if chooses and kw["choose"] is None and ((out.get("data") or {}).get("outOfPocket") or {}).get("payments"):
         return {"importer": mod.NAME, "problems": [CHOSE_NOTHING]}
     if problems:

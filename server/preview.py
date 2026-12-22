@@ -188,6 +188,7 @@ def find(db, pid, fmt, data, whole=None, source=None):
     hashes = records.key_hashes(db, keyed.values())
     known = records.known_event_keys(db, pid, hashes.values())
     dup = {i for i, k in keyed.items() if hashes[k] in known}
+    dup -= _others(db, pid, data, {i: k for i, k in keyed.items() if i in dup}, hashes)
 
     labs = [s for s in data.get("labs") or []]
     keyless = [e for e in events if str(e["id"]) not in keyed]
@@ -255,6 +256,51 @@ def find(db, pid, fmt, data, whole=None, source=None):
     _settle(data, dups, set())
     dups["changed"] = _changed(db, pid, data, dups)
     return dups
+
+
+def _repeated(data):
+    """(#2041) {source key: [event id]} of the upload's events whose key more than one has, not all saying the same: an
+    export's, two imports' records of one key (lab days and lab events apart, which have their own rule: #885, #887)."""
+    by = collections.defaultdict(list)
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and isinstance(e.get("key"), str) and e["key"].strip() and e.get("k") not in ("lab", "labitem"):
+            by[e["key"]].append(e)
+    many = {k: es for k, es in by.items() if len(es) > 1}
+    if not many:
+        return {}
+    said = _sayings(data)
+    return {k: [str(e["id"]) for e in es] for k, es in many.items() if len({said(e) for e in es}) > 1}
+
+
+def _sayings(data):
+    """What an event of the upload says, whole, to compare with one here: said(event)."""
+    details = {str(k): d for k, d in (data.get("details") or {}).items()}
+    costs = {}
+    for c in data.get("costs") or []:
+        if isinstance(c, dict) and c.get("id") is not None:
+            costs.setdefault(str(c["id"]), c)
+    return lambda e: _saying(e, details.get(str(e["id"])), costs.get(str(e["id"])))
+
+
+def _saying(body, detail, cost):
+    return _canon([_bare(body), _comparable(detail), {k: v for k, v in cost.items() if k != "id"} if isinstance(cost, dict) else cost])
+
+
+def _others(db, pid, data, dup, hashes):
+    """(#2041) Of the upload's events whose key a record here has (dup: {event id: key}), those that are another record
+    of that key (_repeated) and say what none here does: added beside it. Which of them is the one here can't be told,
+    so none is taken for its newer version either (_changed): nothing here is overwritten, nothing sent is left out."""
+    many = {k: ids for k, ids in _repeated(data).items() if any(i in dup for i in ids)}
+    if not many:
+        return set()
+    here = collections.defaultdict(set)
+    for h in records._chunks(sorted({hashes[k] for k in many})):
+        q = f"SELECT key_hash, body, detail, cost FROM events WHERE profile_id=? AND key_hash IN ({','.join('?' * len(h))})"
+        for r in db.execute(q, (pid, *h)):
+            here[r["key_hash"]].add(_saying(records._dec(r["body"]) or {}, records._dec(r["detail"]),
+                                            records._dec(r["cost"]) if r["cost"] is not None else None))
+    events, said = {str(e["id"]): e for e in data["events"] if isinstance(e, dict)}, _sayings(data)
+    return {i for k, ids in many.items() for i in ids if said(events[i]) not in here[hashes[k]]}
 
 
 def _coded_since(db, pid, fmt, fresh):
@@ -508,6 +554,10 @@ def _changed(db, pid, data, dups):
     own = _own_date(data)
     keyed = {i: events[i]["key"] for i in dups["events"] if i in events and _record_key(events[i].get("key"))
              and events[i].get("k") not in ("lab", "labitem")}
+    apart, first = {i for ids in _repeated(data).values() for i in ids}, {}
+    for i, k in keyed.items():   # (#2041) of one key: said apart, each here already as it is (_others); the same, once
+        first.setdefault(k, i)
+    keyed = {i: k for i, k in keyed.items() if i not in apart and first[k] == i}
     bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i JOIN connections c ON c.id = i.connection_id
                                                WHERE i.profile_id=?""", (pid,))}   # (a connection's records: its server)
     hashes = records.key_hashes(db, keyed.values())
@@ -656,15 +706,28 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
     keyed = {e["id"]: e for e in here}
     bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i JOIN connections c ON c.id = i.connection_id
                                                WHERE i.profile_id=?""", (pid,))}   # (#970: a connection's records, its server)
+    says = lambda p: _canon([_point(p), crossmatch.said(p)])   # noqa: E731
+    sent = collections.defaultdict(lambda: collections.defaultdict(set))   # (#2041) a series' key -> what a result says -> the series with it
+    for i, s in enumerate(labs):
+        if i in olds:
+            for q in s.get("pts") or []:
+                if isinstance(q, list) and q:
+                    sent[s.get("key")][says(q)].add(i)
+    taken = {}   # a result here -> (the series that updates it, the point it takes)
     for (i, n), (row, rec) in want.items():
         p, found = labs[i]["pts"][n], []
         for rid, s, q in results[(i, n)]:
+            # (#2041) two of an export's imports have the record, each its own version: no other's place is taken by one
+            # whose upload has the one here too, or that has another for it already
+            if says(q) != says(p) and sent[labs[i].get("key")][says(q)] - {i} or taken.get(rid, (i, None))[0] != i and taken[rid][1] != says(p):
+                continue
             at = crossmatch._row_of(rows, s, q)
             if at and _same_record(rec, _row_record(keyed[at[0]], keyed[at[0]].get("detail"), at[1])) \
                     and _same_lab_source(events.get(row[0]), keyed[at[0]], bases.get(keyed[at[0]]["imp"]), source):
                 found.append(({"result": rid, "event": at[0], "row": at[1], "at": None if whole else row}, q))
         if not found:
             continue
+        taken.update({u["result"]: (i, says(p)) for u, _ in found})
         dups["copies"].get(i, set()).discard(n)
         dups["brings"].get(i, {}).pop(n, None)
         if not whole:   # its row a record here: no labitem kept for it
