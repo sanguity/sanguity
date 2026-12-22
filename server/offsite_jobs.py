@@ -93,6 +93,7 @@ class Refused(Exception):
     BUSY = "Something off-site is running already. Wait for it to finish, then try again."
     WENT_WRONG = "Something went wrong; the app's log says what."
     NEW_SECRET = "Type the secret key again: a kept one is only used with the address it was kept for."
+    NEW_PASSWORD = "Type the password again: a kept one is only used with the address and user name it was kept for."
     CHECK_FAILED = "That copy failed its check: "   # then the refusal, or backup.check's problems
     STORAGE_DELETES = "Sanguity doesn't delete copies while “My storage does” is chosen."
     LOCKED = "That copy is locked at the storage until {date}."
@@ -217,7 +218,7 @@ def target(db, cfg, p, stop=None):
         raise Refused(offsite_webdav.WebDAVError.NO_SIGN_IN if cfg.kind == "webdav" else Refused.NO_SIGN_IN)
     if cfg.kind == "webdav":
         if "password" not in sign_in:
-            raise Refused(Refused.NEW_SECRET)
+            raise Refused(Refused.NEW_PASSWORD)
         user = settings.install_values(db, "offsite.")["offsite.user"]
         return offsite_webdav.Target(p, cfg.endpoint, cfg.prefix, user, sign_in["password"], cfg.limit_kbps, stop=stop,
                                      owner=offsite.install_uid(db))
@@ -272,8 +273,8 @@ def _tested_key(v, sign_in):
 
 def sign_in_for(db, values, secret):
     """The sign-in a test or a save of values uses: secret ({"access_key_id", "secret"} for S3, {"password"} for
-    WebDAV) when given, checked; else the one kept, only while the place is as saved (R5: a kept secret never goes
-    to another place): Refused NEW_SECRET otherwise, NO_SIGN_IN when none is kept, SECRET_UNREADABLE when unreadable."""
+    WebDAV) when given, checked; else the one kept, only while the place is as saved and it's one of that kind's (R5: a
+    kept secret never goes to another place): Refused NEW_SECRET or NEW_PASSWORD otherwise, NO_SIGN_IN when none is kept, SECRET_UNREADABLE when unreadable."""
     kind = values.get("kind", "s3")
     if secret is not None:
         if kind == "webdav":
@@ -286,13 +287,13 @@ def sign_in_for(db, values, secret):
         return dict(secret)
     saved = settings.install_values(db, "offsite.")
     if kind == "webdav":
-        if any(values[k] != saved["offsite." + k] for k in ("kind", "endpoint", "user")):
-            raise Refused(Refused.NEW_SECRET)
+        if any(values[k] != saved["offsite." + k] for k in ("endpoint", "user")):   # (kind is "off" once turned off)
+            raise Refused(Refused.NEW_PASSWORD)
         kept = offsite.storage_secret(db)
         if kept is None:
             raise Refused(offsite_webdav.WebDAVError.NO_SIGN_IN)
         if "password" not in kept:
-            raise Refused(Refused.NEW_SECRET)
+            raise Refused(Refused.NEW_PASSWORD)
         return kept
     if any(values[k] != saved["offsite." + k] for k in ("endpoint", "bucket", "addressing", "region")):
         raise Refused(Refused.NEW_SECRET)
@@ -1457,9 +1458,18 @@ _VIEW = ("kind", "endpoint", "region", "bucket", "prefix", "addressing", "send",
          "keep_monthly", "deletes", "lock_days", "check", "limit_kbps", "escrow")   # the page's names, _SETTINGS' order
 
 
+def _secret_kind(db):
+    """The kind of storage the kept sign-in is for ("s3", "webdav"), by its shape, as offsite.kind says "off" once
+    copies are turned off; None when none is kept or it can't be read."""
+    kept = None
+    with contextlib.suppress(offsite.Refused):
+        kept = offsite.storage_secret(db)
+    return None if kept is None else "webdav" if "password" in kept else "s3"
+
+
 def view(db, now=None):
     """GET /api/offsite (slice 4's page): the settings by the page's names (never a sign-in: none is a setting),
-    whether a sign-in and a recovery phrase are kept (never either), status(), the copies at the target with when each
+    whether a sign-in (and of which kind, off or not) and a recovery phrase are kept (never either), status(), the copies at the target with when each
     was sent and checked, the newest local backup's size (the estimate), the latest runs (status()'s, and while off
     too: the run that turned it off says how it went), whether an update's freeze holds runs
     (paused), late(), and where the key file is and what mounts it (keeping the key file instead of a phrase)."""
@@ -1478,7 +1488,7 @@ def view(db, now=None):
         size = os.path.getsize(local[-1]) if local else None
     from . import general
     return {"settings": {**{n: saved[k] for n, k in zip(_VIEW, _SETTINGS)}, "user": saved["offsite.user"]},
-            "has_secret": dbm.meta_get(db, offsite.SECRET_META) is not None,
+            "has_secret": dbm.meta_get(db, offsite.SECRET_META) is not None, "secret_kind": _secret_kind(db),
             "has_phrase": dbm.meta_get(db, offsite.RECOVERY_META) is not None,
             "status": st, "copies": rows, "backup_size": size,
             "runs": st.get("runs") or [_run_row(r) for r in db.execute("SELECT * FROM offsite_runs ORDER BY id DESC LIMIT 10")],

@@ -254,7 +254,7 @@ const OFS_FIELD = [[/^The off-site address|^An S3 address|^The WebDAV address|is
   [/^The off-site bucket|^An S3 bucket|bucket with a dot|no bucket of that name/, "bucket"],
   [/^The off-site folder within it|^That isn't a valid file name or folder for WebDAV/, "prefix"],
   [/^The off-site user name/, "user"],
-  [/^The WebDAV server refused the user name or password|^The password must be/, "password"],
+  [/^The WebDAV server refused the user name or password|^The password must be|^Type the password again/, "password"],
   [/^The WebDAV user name and password/, "user"],
   [/doesn't know that access key|^An access key id and a secret key|access key and secret key aren't set/, "access_key_id"],
   [/refused the secret key|^Type the secret key again/, "secret"],
@@ -394,9 +394,10 @@ async function ofsCloseAsk(st) {
 
 /* step 1, where: storage kind (S3 or WebDAV), its fields and sign-in; Test connection */
 function ofsWhere(st, s, v) {
-  const initialKind = s.kind === "webdav" ? "webdav" : "s3";
-  const keptS3 = v.has_secret && s.kind === "s3" && !!s.endpoint;
-  const keptDav = v.has_secret && s.kind === "webdav" && !!s.endpoint;
+  /* turned off, the kind is what the sign-in kept is for, or (none kept) what the address left was: a user name, no bucket */
+  const initialKind = s.kind !== "off" ? s.kind : v.secret_kind || (s.user && !s.bucket ? "webdav" : "s3");
+  const keptS3 = v.secret_kind === "s3" && !!s.endpoint;
+  const keptDav = v.secret_kind === "webdav" && !!s.endpoint;
   st.testOut = el("div", {class: "ofs-test", id: "ofsTestOut"});
   st.testBtn = el("button", {class: "btn", type: "button", id: "ofsTest", text: "Test connection", onclick: () => ofsTest(st)});
   const s3Fields = [
