@@ -181,7 +181,9 @@ function wordsFilter(sections, q) {
   for (const sec of sections) {
     const items = sec.items.filter(it => {
       const hay = [it.title, ...(it.aliases || []), it.text, it.measures, it.why].filter(Boolean).join(" ").toLowerCase();
-      return words.every(w => hay.includes(w));
+      // a unit by the way it's written too: "10³/µL" is the index's "k/ul" (explain.js explainUnitKey)
+      const unit = w => { const k = sec.id === "units" && w.includes("/") ? explainUnitKey(w) : ""; return k && it.aliases.some(a => a.includes(k)); };
+      return words.every(w => hay.includes(w) || unit(w));
     });
     if (items.length) out.push({...sec, items});
   }

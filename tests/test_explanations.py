@@ -1371,6 +1371,18 @@ class WordsPage(unittest.TestCase):
             self.assertTrue(got, q)
             self.assertEqual([t for t, own in got if q not in own], [], q)
 
+    def test_words_search_finds_a_unit_as_the_app_shows_it(self):   # (slice 11 review)
+        qs = {"10³/µL": "Thousands per microlitre", "10*3/uL": "Thousands per microlitre", "10⁶/µL": "Millions per microlitre",
+              "µmol/L": "Micromoles per litre", "mIU/L": "Milli-international units per litre",
+              "µIU/mL": "Micro-international units per millilitre", "\u03bcIU/mL": "Micro-international units per millilitre",
+              "mL/min/1.73 m²": "Millilitres per minute for an average adult body size", "mm Hg": "Millimetres of mercury", "°F": "Degrees Fahrenheit"}
+        got = self.words(f"Object.fromEntries({json.dumps(list(qs))}.map(q => [q, (wordsFilter(wordsSections(), q).find(s => s.id === 'units')?.items || []).map(i => i.title)]))")
+        for q, title in qs.items():
+            self.assertIn(title, got[q], q)
+        self.assertEqual(got["10³/µL"], ["Thousands per microlitre"])
+        # only a unit is found by a unit's spelling
+        self.assertEqual(self.words("wordsFilter(wordsSections({allLabs: true}), '10³/µL').map(s => s.id)"), ["units"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
