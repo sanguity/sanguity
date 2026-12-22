@@ -24471,7 +24471,7 @@ def doc_panel_now_1402_check(check, browser, base, cookies):
 def doc_list_again_1398_check(check, browser, base, cookies):
     """(#1398) A list of documents that couldn't be read is asked for again the next time it's needed, not only after a
     reload: on a new profile of the owner's (deleted after) with one fictional PDF, the list's request refused (503),
-    then asked by the tab opened again and by the document's drawer, once each and never by itself; then the server
+    then asked by the tab opened again and by the document's drawer on the Timeline, once each and never by itself; then the server
     back: the drawer and the tab show what's there. Returns script errors."""
     errs, name, held = [], "Oda 1398 (fictional)", {}
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
@@ -24487,7 +24487,7 @@ def doc_list_again_1398_check(check, browser, base, cookies):
         route.fulfill(status=503, content_type="application/json", body='{"detail": "fictional outage"}')
     try:
         pid = docs1401_profile(page, base, name, ["letter again 1398"], held)
-        event = js("docRows()[0].e.id")
+        event, rows = js("docRows()[0].e.id"), js(DOCS1401_ROWS)
         address = f"**/api/profiles/{pid}/documents"
         page.route(address, refused)
         js("() => { docList = null; docLoad(); }")
@@ -24499,6 +24499,7 @@ def doc_list_again_1398_check(check, browser, base, cookies):
         page.wait_for_function(f"docList?.failed && {said}", timeout=15000)
         page.wait_for_timeout(1500)
         tab = len(asked)
+        js("switchTab('timeline')")   # (beside Documents, the drawer opening draws the tab again too: two needs, two requests)
         js(f"openEvent(byId.get({event}))")
         page.wait_for_function(f"({links}).includes(\"couldn't be read just now\")", timeout=15000)
         page.wait_for_timeout(1500)
@@ -24509,7 +24510,7 @@ def doc_list_again_1398_check(check, browser, base, cookies):
         js(f"openEvent(byId.get({event}))")
         page.wait_for_function(f"!!docList?.docs && !/couldn't|Loading/.test({links}) && !!document.querySelector('#docLinks')", timeout=15000)
         js("closeDrawer()")
-        rows = js(DOCS1401_ROWS)
+        js("switchTab('documents')")
         page.route(address, refused)
         js("() => { docList = null; docLoad(); }")
         page.wait_for_function(said, timeout=15000)
