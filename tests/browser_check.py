@@ -24424,28 +24424,41 @@ def doc_panel_now_1402_check(check, browser, base, cookies):
                     return
                 page.wait_for_timeout(100)
 
+        def asked_for(n):   # waits for the records to be asked for the nth time
+            for _ in range(100):
+                if len(asked) >= n and held_r:
+                    break
+                page.wait_for_timeout(100)
+            return len(asked)
+
+        def kind():
+            return js("docRows()[0].e.doc.kind")
+
         changed("bill")
         js("switchTab('timeline')")
         held_r.pop().continue_()
         page.wait_for_timeout(1500)
         kept = js("DATA === window.was1402")
         check("…records that come once another tab is shown aren't drawn over it (#1402)", kept is True, kept)
-        changed("report")
-        held_r.pop().abort()
-        page.wait_for_timeout(1500)
-        once = len(asked)
-        js("() => { docList = null; docLoad(); }")
-        for _ in range(100):
-            if held_r:
-                break
-            page.wait_for_timeout(100)
-        again = len(asked)
+        js("switchTab('documents')")
+        n = asked_for(2)
         if held_r:
             held_r.pop().continue_()
         page.wait_for_timeout(1500)
-        got = [once, again, js("docRows()[0].e.doc.kind")]
-        check("…records not reached are asked again the next time the list is read, once, and not in a loop (#1402)",
-              got == [2, 3, "report"], got)
+        check("…and are asked again on coming back to Documents (#1402)", [n, kind()] == [2, "bill"], [n, kind()])
+        changed("report")
+        asked_for(3)
+        held_r.pop().abort()
+        page.wait_for_timeout(2000)
+        once = [len(asked), js("document.querySelectorAll('#docList .doc-row').length")]
+        js("() => { switchTab('timeline'); switchTab('documents'); }")
+        n = asked_for(4)
+        if held_r:
+            held_r.pop().continue_()
+        page.wait_for_timeout(1500)
+        got = [once, n, len(asked), kind()]
+        check("…records not reached are asked again on coming back, once, not in a loop, the list staying shown meanwhile (#1402)",
+              got == [[3, 1], 4, 4, "report"], got)
         page.unroute(f"**/api/profiles/{pid}/data")
         errs[:] = [e for e in errs if "net::ERR_FAILED" not in e]   # (the request aborted on purpose)
     finally:
@@ -24551,6 +24564,16 @@ def import_review_said_check(check, browser, base, cookies):
         sent = add(left, {0: "qRs marker", 1: "QRS marker"})
         check("…two series whose names differ in letter case only are each sent as typed (#497)",
               sent.get("labs") == {"s:0": "qRs marker", "s:1": "QRS marker"}, sent)
+        # the very name saved meanwhile, beside a sure suggestion of the same code: the words say what the box does
+        left = sheet("2026-02-04,Eta marker,47,U/L,11111-5\n")
+        add(sheet("2026-02-05,Eta marker,48,U/L,\n"))
+        page.wait_for_function(f"/series of this name now/.test({card(left)}.querySelector('.imp-labs .why')?.textContent)", timeout=30000)
+        row = js(f"(c => [c.querySelector('.imp-labs input[list]').value, c.querySelector('.imp-labs .why').textContent])({card(left)})")
+        add(left)
+        others = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.filter(s => s.name === 'Other entirely').reduce((n, s) => n + s.n, 0))")
+        check("…a row said to go to its namesake has an empty box, so no suggestion takes the results (#497)",
+              row == ["", "This profile has a series of this name now (Eta marker): left empty, its results go there."] and others == 1,
+              [row, others])
         # the same name with another code, in a unit nothing converts: said to stay its own chart
         left = sheet("2026-03-01,Gamma marker,47,U/L,22222-2\n")
         add(sheet("2026-03-02,Gamma marker,92,kat/L,33333-3\n"))
