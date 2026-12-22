@@ -810,9 +810,9 @@ def _save(db, j):
                     if isinstance(mid, int) and not isinstance(mid, bool):
                         row = db.execute("SELECT mapping FROM csv_maps WHERE id=? AND profile_id=?", (mid, pid)).fetchone()
                         if row:
-                            existing = {int(i): f for i, f in json.loads(crypto.dec(row[0]))["columns"].items()}
+                            kept = json.loads(crypto.dec(row[0]))
                             chosen_cols = csvmap.check_columns(info["headers"], info["columns"])
-                            if existing == chosen_cols:
+                            if kept["headers"] == info["headers"] and {int(i): f for i, f in kept["columns"].items()} == chosen_cols:
                                 csvmap.used(db, [mid])
                                 continue
                     csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
@@ -1942,6 +1942,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
                 if rel in sniffed and isinstance(prev, dict) and isinstance(prev.get("headers"), list) and isinstance(prev.get("columns"), dict):
                     hdrs = sniffed[rel]["lookup_headers"]
                     if prev["headers"] == hdrs:
+                        mid = prev.get("id", prev.get("matched_map_id"))   # the layout it was read with stays its own import's
+                        if isinstance(mid, int) and db.execute("SELECT 1 FROM csv_maps WHERE id=? AND profile_id=?", (mid, pid)).fetchone():
+                            sniffed[rel]["matched_map_id"] = mid
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in prev["columns"].items()
                                                  if str(i).isascii() and str(i).isdigit() and 0 <= int(i) < len(hdrs) and f in csv_labs.FIELDS}
         return mod, None, [], None, {"columns": sniffed}

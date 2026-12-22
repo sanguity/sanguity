@@ -608,6 +608,46 @@ class CsvMapperAPI(unittest.TestCase):
         self.assertIsNone(j["csv_map_used"])
         self.assertEqual(j["columns"]["c.csv"]["headers"][2], "Ergebnis %")
 
+    def test_matched_again_with_the_same_columns_the_layout_stays_its_imports(self):   # #1671
+        head = ["Drawn on", "Lab test", "Number", "Unit"]
+        cols = {**self.COLS, "3": "unit"}
+
+        def again(pid, name, body, columns):
+            """Upload read with the layout remembered, then matched again with these columns and saved: the import's id."""
+            jid = self.start(self.upload({name: body}, pid=pid), pid=pid)
+            self.assertIn(name, self.wait(jid, pid=pid)["csv_map_used"] or {})
+            for sent in ({"match_again": True}, {"columns": {name: columns}}, {"match_again": True}, {"columns": {name: columns}}):   # twice over
+                self.assertEqual(self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread", json=sent, headers=H).status_code, 202)
+                j = self.wait(jid, pid=pid)
+            return self.save(pid, j)["import_id"]
+
+        def kept(pid):
+            db = dbm.connect()
+            try:
+                return (csvmap.find(db, pid, head) or {}).get("columns")
+            finally:
+                db.close()
+
+        pid = self.fresh_profile("Again (fictional)")
+        self.save(pid, self.read_with(pid, {"a.csv": SAMPLE_CSV}, {"a.csv": cols}))
+        iid = again(pid, "b.csv", SAMPLE_CSV_2, cols)
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H).status_code, 200)
+        self.assertEqual(kept(pid), {0: "date", 1: "test", 2: "value", 3: "unit"}, "import 1's, though import 2 is undone")
+        iid = again(pid, "c.csv", SAMPLE_CSV_2, self.COLS)   # other columns: the layout is this import's now
+        self.assertEqual(kept(pid), {0: "date", 1: "test", 2: "value"})
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H).status_code, 200)
+        self.assertIsNone(kept(pid))
+        restored = self.fresh_profile("Restored (fictional)")   # one an export brought (no import's) goes the same way
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                csvmap.remember(db, restored, None, head, cols, None)
+        finally:
+            db.close()
+        iid = again(restored, "d.csv", SAMPLE_CSV_2, cols)
+        self.assertEqual(self.robin.post(f"/api/profiles/{restored}/imports/{iid}/undo", headers=H).status_code, 200)
+        self.assertIsNotNone(kept(restored))
+
     def test_what_isnt_read_is_on_the_review(self):
         pid = self.fresh_profile("Said (fictional)")
         j = self.read_with(pid, {"l.csv": "Lab export\nDatum,Analyse,Ergebnis\n2025-03-14,Kalium,4.1\nDatum,Analyse,Ergebnis\n,Kalium,4.2\nEnde\n"},
