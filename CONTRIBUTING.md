@@ -270,9 +270,9 @@ for other spellings. Nothing is fetched at run time; the `checked` addresses sta
 never shown as links.
 
 - **Allowed sources** (set `source` and keep the credit accurate):
-  - **MedlinePlus** (`medlineplus`): medical test information pages (`medlineplus.gov/lab-tests/...`) only — **not**
-    the A.D.A.M. Medical Encyclopedia (`medlineplus.gov/ency/...`), **not** drug monographs, and **not** the
-    "What do the results mean?" section.
+  - **MedlinePlus** (`medlineplus`): MedlinePlus's own pages (medical tests and health topics); **not**
+    `medlineplus.gov/ency/` (the A.D.A.M. Medical Encyclopedia), drug monographs or, except for how a unit is read,
+    "What do the results mean?".
   - **National Cancer Institute** (`nci`, `cancer.gov`): free of copyright unless noted; credit NCI.
   - **CDC** (`cdc`, `cdc.gov`): public-domain U.S. government work; credit the CDC.
   - **Sanguity** (`sanguity`): original plain-language text written for Sanguity (`"Written for Sanguity"`), such as
