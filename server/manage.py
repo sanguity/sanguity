@@ -64,15 +64,17 @@
                                          A setting that needs a restart (like UPLOAD_MAX_FILE_MB, FORWARDED_ALLOW_IPS
                                          or TZ; --all includes them) goes back to its default at the app's next start
                                          (#1121): the way back when one it can't start or work with was saved
-  restore ARCHIVE [--yes]                replace the records (the database, profiles and setup build) with a backup's,
+  restore ARCHIVE [--yes] [--unsealed]   replace the records (the database, profiles and setup build) with a backup's,
                                          keeping today's accounts, access, cycle tracking and server settings, everyone
                                          signed out (#917, #964, #1005); the app must be stopped:
                                          docker compose run --rm --no-deps app python -m server.manage restore ...
                                          The phone and watch data in it goes to the receiver, which puts it back when
-                                         it next starts (#227)
+                                         it next starts (#227). A backup without a seal (an earlier version
+                                         made it, or the key couldn't be read) is restored only after a typed yes,
+                                         or with --unsealed
   restore --rollback ARCHIVE [--yes]     put back the backup a one-click update made just before it, as it was
-                                         (today's data moved aside, everyone signed out): only that backup, while its
-                                         update is under way (#1598)
+                                         (today's data moved aside, everyone signed out): only that backup, sealed
+                                         as every one the update makes is, while its update is under way (#1598)
   update --end [--yes]                   end a one-click update that never finished (one the updater's runner took
                                          and left, holding every change): marked failed, the freeze lifted (in the
                                          running app within seconds), its files cleared from the updater's folder,
@@ -438,7 +440,10 @@ def _size_words(n):
 
 
 def _at(t):
-    return datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
+    try:
+        return datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError, OverflowError, OSError):   # (a time kept that isn't on the calendar)
+        return "a date far ahead"
 
 
 def _offsite_status(st):
@@ -525,9 +530,10 @@ def _backup_command(cmd, args):
             path = backup.create(dest, keep)
             print(f"Backup written: {path}")
             if backup.verify(path).get("counts", 0) is None:   # (#959)
-                print(f"It was written without its row counts: the encryption key at {config.KEY_FILE} couldn't be read, "
-                      "and they're sealed with it. Its files are all in it as they are, but Check a backup will say the "
-                      "counts can't be compared. Put the key file in place (or set SANGUITY_KEY_FILE) for the next backup.")
+                print(f"It was written without its row counts and its seal: the encryption key at {config.KEY_FILE} couldn't "
+                      "be read, and they're sealed with it. Its files are all in it as they are, but Check a backup will say "
+                      "it isn't good, and a restore asks first. Put the key file in place (or set SANGUITY_KEY_FILE) and "
+                      "make another backup.")
         elif cmd == "verify" and args:
             m = backup.verify(args[0])
             print(f"OK: backup from {m['created']}, {len(m['files'])} files, database schema {m['schema']}.")
@@ -541,12 +547,24 @@ def _backup_command(cmd, args):
                   + (f", and the phone and watch data of {w['profiles']} profile{'s' if w['profiles'] != 1 else ''} "
                      f"({w['counts']['readings']['backup']} readings, {w['counts']['uploads']['backup']} archived uploads)"
                      if w else ", without phone and watch data") + ". The copy was deleted.")
+            for note in got.get("notes") or ():
+                print(note)
         elif cmd == "restore" and args:
             archive = next((a for a in args if not a.startswith("--")), None)
-            if archive is None or {a for a in args if a.startswith("--")} - {"--yes", "--rollback"}:
+            if archive is None or {a for a in args if a.startswith("--")} - {"--yes", "--rollback", "--unsealed"}:
                 sys.exit(__doc__)
             rollback = "--rollback" in args   # (#1598) the updater's runner, when the new version didn't start
             m = backup.verify(archive)
+            unsealed = not backup.seal_state(m)   # (a backup changed since it was made: refused, in words)
+            if unsealed and rollback:   # the update's own backup was made by a version that seals: one without is not it
+                sys.exit(backup.unsealed_words(m) + " Going back from an update takes only a sealed backup. Nothing changed. "
+                         "If you made this one yourself and kept it safe, restore it by hand instead (restore NAME, "
+                         "without --rollback).")
+            elif unsealed:
+                print(backup.unsealed_words(m))
+                if "--unsealed" not in args and (not sys.stdin.isatty() or input(
+                        "Restore it only if you made it yourself and kept it safe. Type yes to go on: ").strip().lower() != "yes"):
+                    sys.exit("Nothing changed. (Add --unsealed to restore a backup without a seal without being asked.)")
             if rollback:
                 print(f"Backup from {m['created']}: {len(m['files'])} files. Going back from an update (--rollback) puts "
                       "all of this backup's data in place as it was when it was made, as disaster recovery does: today's "
@@ -563,7 +581,7 @@ def _backup_command(cmd, args):
                       "cycle tracking and server settings, as they were when it was made.")
             if "--yes" not in args and (not sys.stdin.isatty() or input("Type yes to restore: ").strip().lower() != "yes"):
                 sys.exit("Nothing changed. (Add --yes to restore without being asked.)")
-            m, aside = backup.restore(archive, rollback=rollback)
+            m, aside = backup.restore(archive, rollback=rollback, unsealed=unsealed)
             if rollback:
                 where = (f"Today's data is in {aside}: the app deletes it {backup.KEEP_DAYS} days from now "
                          "(RESTORE_KEEP_DAYS), or sooner with Delete now under Settings → Install → Backups." if aside else
