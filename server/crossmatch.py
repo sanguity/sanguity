@@ -466,17 +466,21 @@ def unlisted(data, hidden):
 def word_flags(data, hidden=None):
     """(#1236) The results given in words ("Detected": a series' txt, which has only their time and words) that their own
     report flags, marked in their series: "txtFlags": {index: {"flag": "H", "L" or "A" (ranges.read_flag), "range": its
-    report's as printed}}, or {"unknown": 1} for one whose own report's row can't be told, so that no page says it isn't
-    flagged; one its report prints without a flag has no mark. The rows are those of a lab event (one hidden by hand
-    among them: hidden, as unlisted()'s: its flags still stand in summaries, as a number's do), or of a procedure's or a
-    study's own, in its import, with its words and its test's name, as charted or as saved (units.SAVED_AS).
-    Of those, the ones at its time, else on its day, where each result of the test with those words can have one on its day.
-    Where one can't, a report is dated another day than its result, and a row on a result's day may be another's: they're
-    told only where all the test's rows with those words say the same and there's one for each (those with none on their
-    day, by the ones no other result is on the day of). One with no row of its test's name (charted by its
-    code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only row with its words that day, where no series has
-    that row's name and no other result it could be is there, and only where every such result of its import with those
-    words can have a row on its own day: one that can't has a report dated another day, whose row may be the one here."""
+    report's as printed, and "rangeUnknown": 1 where whose range it is can't be told, "" then}}, or {"unknown": 1} for one
+    whose own report's row can't be told, so that no page says it isn't flagged; one its report prints without a flag has no
+    mark. The rows are those of a lab event (one hidden by hand among them: hidden, as unlisted()'s: its flags still stand
+    in summaries, as a number's do), or of a procedure's or a study's own. A result's are those in its import, with its
+    words and its test's name, as charted or as saved (units.SAVED_AS).
+
+    Whose row is whose, for a test's results with the same words in one import, day by day:
+      one result that day     the rows at its time, else that day's: flagged where one of them is
+      several                 each the row at its time, where the rows' times are the results', each once; else by what
+                              that day's rows all say (agreed): all flagged, none, or it can't be told
+      a day with fewer rows   a report is dated another day than its result, so a row on any day may be another's: every
+      than results            one by what all the test's rows say, where there's one for each; else it can't be told
+    One with no row of its test's name (charted by its code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only
+    row with its words that day, where no series has that row's name and no other result it could be is there, and only
+    where every such result of its import with those words can have a row on its own day."""
     labs = data.get("labs") or []
     if not any(isinstance(s, dict) and s.get("txt") and not s.get("watch") for s in labs):
         return
@@ -495,72 +499,79 @@ def word_flags(data, hidden=None):
     called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS))} - {""}
               for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch")}
     known = set().union(*called.values())
-    texts = collections.defaultdict(lambda: collections.defaultdict(list))   # (import, words) -> {series index: [(point index, point)]}
+    texts = collections.defaultdict(list)   # (import, words) -> [(series index, point index, time)]
     for i in called:
         for n, p in enumerate(labs[i]["txt"] if isinstance(labs[i].get("txt"), list) else ()):
             if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str) and p[1].strip():
-                texts[(labs[i].get("imp"), fold(p[1]))][i].append((n, p))
-    marks, unknown = collections.defaultdict(dict), {"unknown": 1}
+                texts[(labs[i].get("imp"), fold(p[1]))].append((i, n, str(p[0])))
+    marks, unknown, count = collections.defaultdict(dict), {"unknown": 1}, collections.Counter
 
-    def mark(rs):
-        """What the first of a report's rows with a flag says of it, or None."""
-        hit = next((r for r in rs if said(r)), None)
-        rng = hit[3] if hit and len(hit) > 3 else ""
-        return hit and {"flag": said(hit), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
+    def range_(row):
+        return " ".join(row[3].split())[:200] if len(row) > 3 and isinstance(row[3], str) else ""
+
+    def first(rs):
+        """What the first of one result's rows with a flag says of it, or None."""
+        return next(({"flag": said(r[3]), "range": range_(r[3])} for r in rs if said(r[3])), None)
+
+    def agreed(rs):
+        """What several results' rows say of each, where whose is whose can't be told."""
+        flags, rngs = {said(r[3]) for r in rs}, {range_(r[3]) for r in rs}
+        if not all(flags):
+            return unknown if any(flags) else None
+        if len(flags) == len(rngs) == 1:
+            return {"flag": min(flags), "range": min(rngs)}
+        return {"flag": min(flags) if len(flags) == 1 else "A", "range": "", **({"rangeUnknown": 1} if any(rngs) else {})}
     for at, results in texts.items():
-        named, day_rows, days = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(set)
-        for k, r in enumerate(rows.get(at) or ()):
-            day_rows[r[1]].append(r)
-            for x in r[0]:
-                named[x].append((k, r))
-        of = collections.defaultdict(set)   # a name -> the series called it
-        for i, ps in results.items():
+        kin, tests, named, day_rows = _Groups(), collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+        for i, _, _ in results:
             for x in called[i]:
-                days[x].update(_day(p[0]) for _, p in ps)   # the days with a result of that name
-                of[x].add(i)
+                kin.join(x, i)   # series with a name in common are one test's
+        for x in results:
+            tests[kin.find(x[0])].append(x)
+        for r in rows.get(at) or ():
+            day_rows[r[1]].append(r)
+            for g in {kin.find(x) for x in r[0] if x in kin.up}:
+                named[g].append(r)
         # by day: how many have no row of their name that day; how many aren't told by later ones of their name, and the rows left for them
-        late, need, there, left = collections.Counter(), collections.Counter(), collections.Counter({d: len(rs) for d, rs in day_rows.items()}), []
-        for i, ps in results.items():
-            mine = [r for _, r in sorted({k: (k, r) for x in called[i] for k, r in named[x]}.values(), key=lambda q: q[0])]
-            on, later = collections.defaultdict(list), []
-            for _, day, t, row in mine:
-                on[("t", t)].append(row)
-                on[("d", day)].append(row)
-            on = {k: mark(rs) for k, rs in on.items()}
-            for n, p in ps:
-                k = next((k for k in (("t", str(p[0])), ("d", _day(p[0]))) if k in on), None)
-                if k is None:
-                    later.append((n, p))
-                elif on[k]:
-                    marks[i][str(n)] = on[k]
-            late.update(_day(p[0]) for _, p in later)
-            need.update(_day(p[0]) for _, p in ps)
-            taken = set().union(*(days[x] for x in called[i]))
-            rest = [r for r in mine if r[1] not in taken] if later else []
-            if later and len(rest) == len(later) and len({said(r[3]) for r in rest}) == 1:
-                m = mark([r[3] for r in rest])
-                marks[i].update({str(n): m for n, _ in later if m})
-                need.subtract(_day(p[0]) for _, p in later)
+        late, need, there, left = count(), count(), count({d: len(rs) for d, rs in day_rows.items()}), []
+        for g, drawn in tests.items():
+            on, of = collections.defaultdict(list), collections.defaultdict(list)   # day -> the test's rows, its results
+            for r in named[g]:
+                on[r[1]].append(r)
+            for x in drawn:
+                of[_day(x[2])].append(x)
+            need.update({d: len(xs) for d, xs in of.items()})
+            away = [x for d, xs in of.items() if d not in on for x in xs]   # those with none on their day
+            late.update(_day(x[2]) for x in away)
+            if all(len(on.get(d, ())) >= len(xs) for d, xs in of.items()):
+                for d, xs in of.items():
+                    by = collections.defaultdict(list)
+                    for r in on[d]:
+                        by[r[2]].append(r)
+                    if len(xs) == 1:
+                        told = {xs[0]: first(by.get(xs[0][2]) or on[d])}
+                    elif len(by) == len(on[d]) == len(xs) and set(by) == {x[2] for x in xs}:
+                        told = {x: first(by[x[2]]) for x in xs}
+                    else:
+                        told = dict.fromkeys(xs, agreed(on[d]))
+                    for (i, n, _), m in told.items():
+                        marks[i][str(n)] = m
+                continue
+            m = agreed(named[g]) if len(named[g]) >= len(drawn) else unknown
+            rest = [r for r in named[g] if r[1] not in of]
+            if m != unknown and len(rest) == len(away):
+                need.subtract(_day(x[2]) for x in away)
                 there.subtract(r[1] for r in rest)
             else:
-                left += [(i, n, _day(p[0]), bool(mine)) for n, p in later]
-            # one of the test's results without a row of its name on its day: its report is dated another, so a row on another's
-            # day may be its own. Told then only by what all the test's rows say, where there's one for each result
-            test = {j for x in called[i] for j in of[x]}
-            theirs = list({k: r for j in test for x in called[j] for k, r in named[x]}.values())
-            drawn, dated = collections.Counter(_day(p[0]) for j in test for _, p in results[j]), collections.Counter(r[1] for r in theirs)
-            if mine and any(dated[d] < k for d, k in drawn.items()):
-                if len({said(r[3]) for r in theirs}) > 1 or len(theirs) < drawn.total():
-                    marks[i].update({str(n): unknown for n, _ in ps})
-                elif len({m["range"] for m in (mark([r[3]]) for r in theirs) if m}) > 1:   # (whose range is whose can't be told)
-                    marks[i].update({str(n): {**m, "range": ""} for n, _ in ps if (m := marks[i].get(str(n)))})
-        # a report dated another day than its result shows as a day with fewer rows than results, or than those left and rows of no known name: then none is told
-        told = all(there[d] >= k for d, k in need.items()) and all(
-            sum(not r[0] & known for r in day_rows[d]) >= k for d, k in collections.Counter(d for _, _, d, _ in left).items())
-        for i, n, d, has in left:
-            m = mark([day_rows[d][0][3]]) if told and not has and late[d] == len(day_rows[d]) == 1 else unknown
-            if m:
+                left += [(i, n, _day(t), g) for i, n, t in away]
+            for i, n, _ in drawn:
                 marks[i][str(n)] = m
+        # a report dated another day than its result shows as a day with fewer rows than results, or than those left and rows of no known name: then none is told
+        sure = all(there[d] >= k for d, k in need.items()) and all(
+            sum(not r[0] & known for r in day_rows[d]) >= k for d, k in count(d for _, _, d, _ in left).items())
+        for i, n, d, g in left:
+            marks[i][str(n)] = first(day_rows[d]) if sure and not named[g] and late[d] == len(day_rows[d]) == 1 else unknown
+    marks = {i: {n: m for n, m in ms.items() if m} for i, ms in marks.items()}
     for i, m in marks.items():
         if m:
             labs[i] = {**labs[i], "txtFlags": m}
