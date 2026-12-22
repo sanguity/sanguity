@@ -692,6 +692,9 @@ def _save(db, j):
     held["units"] = unitreview.recheck(held.get("units"), data, held["labs"])   # (a plan made before its rule, #1671)
     held["units"] = unitreview.without(held["units"], unitreview.elsewhere((held.get("labs") or {}).get("listed"), sent))
     picks = unitreview.choices(held.get("units"), json.loads(crypto.dec(j["units"])) if j["units"] else {})
+    # (#497) a row kept apart under its own name stays so, whatever its box in the names table said of its namesake
+    stays = {e["ref"] for e in (held.get("labs") or {}).get("listed") or [] if e.get("asked")} & (set(picks["keep"]) - set(picks["rename"]))
+    sent = {ref: t for ref, t in sent.items() if ref not in stays}
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
