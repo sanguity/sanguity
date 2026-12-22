@@ -1321,6 +1321,19 @@ class PickedByTest(unittest.TestCase):
         both = self.link(pid, [self.NAME, self.APART])
         self.assertIsNone({x["id"]: x.get("otherUnits") for x in share_links.listing(self.db, pid, self.who["id"])}[both], "everything's on it")
 
+    @NEEDS_NODE
+    def test_the_owners_line_is_true_of_every_test_on_a_link(self):
+        """A series without a unit, and a test the link shows nothing of (its ticked series has none in the link's dates)."""
+        from pagejs import page_js
+        line = lambda pid: page_js(f"slOther({json.dumps(share_links.listing(self.db, pid, self.who['id'])[0]['otherUnits'])})", ["share-links.js"], LOCAL_PAGE)   # noqa: E731
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME], start=D(-30))
+        self.assertEqual(self.shown(pid, lid), {}, "nothing of it in these dates")
+        self.assertEqual(line(pid), f"{self.NAME} has results in nmol/L that this link doesn't show. To show them, make a new link.")
+        marks = [{"lab": "Marker", "unit": "ng/mL"}, {"lab": "Marker", "unit": ""}, {"lab": "Sodium", "unit": ""}]
+        self.assertEqual(page_js(f"slOther({json.dumps(marks)})", ["share-links.js"], LOCAL_PAGE),
+                         "Marker has results in ng/mL and without a unit; Sodium has results without a unit that this link doesn't show. To show them, make a new link.")
+
     def test_left_out_stays_off_when_its_import_is_undone_and_brought_again(self):
         pid = self.profile([self.NG], [self.NMOL])
         lid = self.link(pid, [self.NAME])

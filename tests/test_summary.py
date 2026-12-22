@@ -1629,16 +1629,19 @@ class SayTrue(unittest.TestCase):
         self.assertNotIn("not judged here", text)
 
     def fhir(self, *results):
-        """The importer's reading of results in words [((test, LOINC code), day drawn, day reported, flag)], each in a report of its own."""
+        """The importer's reading of results in words [((test, LOINC code), day drawn, day reported, flag, range)], each in a report
+        of its own, or in none (None: not in a DiagnosticReport); a day alone is at 08:00, "14T09" at 09:00."""
         from server.importers import fhir
         out, path = [], os.path.join(TMP, "late.json")
-        for i, ((name, code), day, reported, flag) in enumerate(results):
-            o = {"resourceType": "Observation", "id": f"o{i}", "status": "final", "effectiveDateTime": f"2026-12-{day}T08:00:00Z",
+        at = lambda d: f"2026-12-{d if 'T' in str(d) else f'{d}T08'}:00:00Z"   # noqa: E731
+        for i, ((name, code), day, reported, flag, *rng) in enumerate(results):
+            o = {"resourceType": "Observation", "id": f"o{i}", "status": "final", "effectiveDateTime": at(day),
                  "valueString": "Reactive", "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]},
-                 "category": [{"coding": [{"code": "laboratory"}]}]}
-            out += [{**o, "interpretation": [{"coding": [{"code": flag}]}]} if flag else o,
-                    {"resourceType": "DiagnosticReport", "id": f"r{i}", "status": "final", "code": {"text": name},
-                     "effectiveDateTime": f"2026-12-{reported}T08:00:00Z", "result": [{"reference": f"Observation/o{i}"}]}]
+                 "category": [{"coding": [{"code": "laboratory"}]}], **({"referenceRange": [{"text": rng[0]}]} if rng and rng[0] else {})}
+            out += [{**o, "interpretation": [{"coding": [{"code": flag}]}]} if flag else o]
+            if reported is not None:
+                out += [{"resourceType": "DiagnosticReport", "id": f"r{i}", "status": "final", "code": {"text": name},
+                         "effectiveDateTime": at(reported), "result": [{"reference": f"Observation/o{i}"}]}]
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in out]}, f)
         return fhir.parse({"late.json": path})["data"]
@@ -1697,6 +1700,54 @@ class SayTrue(unittest.TestCase):
             got, text = self.said_by([(name, d(13), "Reactive"), (name, d(14), "Reactive")], self.report(1, d(14), [name, "Reactive", "", "", flag]))
             self.assertEqual(got, [])
             self.assertIn("not judged here", text)
+
+    def test_results_of_one_day_keep_only_their_own_reports_flag(self):
+        """Two results of a test with the same words on one day: whose row is whose is told by their times, where those are
+        the same, each once. Else they're told only by what all the day's rows say."""
+        bc, a, unknown = ("Blood culture", "600-7"), {"flag": "A", "range": ""}, {"unknown": 1}
+        lost = {"flag": "A", "range": "", "rangeUnknown": 1}
+        for why, results, want in (
+                ("in no report: both rows at the first's time", [(bc, "14T08", None, "A"), (bc, "14T09", None, "")], {8: unknown, 9: unknown}),
+                ("the second flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "A")], {8: unknown, 9: unknown}),
+                ("reported at the next one's time", [(bc, "14T08", "14T10", ""), (bc, "14T10", "14T12", "A")], {8: unknown, 10: unknown}),
+                ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
+                ("each at its report's time", [(bc, "14T08", "14T08", "", "None seen"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
+                ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
+                 {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
+                ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),
+                ("both flagged, one range", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "A", "No growth")],
+                 {h: {"flag": "A", "range": "No growth"} for h in (8, 9)}),
+                ("both flagged, two ranges", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "A", "None seen")], {8: lost, 9: lost}),
+                ("two flags", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "H", "No growth")], {8: lost, 9: lost}),
+                ("two flags, no range printed", [(bc, "14T08", None, "A"), (bc, "14T09", None, "H")], {8: a, 9: a}),
+                ("two flags, reported a day late", [(bc, 13, 14, "A", "No growth"), (bc, "14T09", "15T09", "H", "None seen")], {8: lost, 9: lost}),
+                ("neither flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "")], {})):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, self.fhir(*results[::turn]))
+                    x, = records.assemble(self.db, pid)["labs"]
+                    self.assertEqual({int(x["txt"][int(n)][0][11:13]): m for n, m in (x.get("txtFlags") or {}).items()}, want)
+                    s, text = self.build(pid)
+                    flagged = [m for m in want.values() if m != unknown]
+                    self.assertEqual([r["flag"] for r in s["out_of_range"]], ["Flagged"] if flagged else [])
+                    self.assertEqual("not judged here" in text, unknown in want.values())
+                    self.assertEqual("No results since then are outside" in text, not want)
+                    if flagged:   # a range that can't be told is said so, never as one its report didn't give
+                        rng = max(want.items())[1]
+                        self.assertEqual(("not known" in text, "not given" in text), (rng == lost, rng == a), text)
+                        self.assertEqual(bool(s["out_of_range"][0].get("range_unknown")), rng == lost)
+        # one result with two rows on its day: as either flags it
+        got, _ = self.said_by([("Culture", "2026-12-14T08:00:00", "Growth")], *(self.report(n, f"2026-12-14T{h}:00:00", ["Culture", "Growth", "", "", f])
+                                                                              for n, h, f in ((1, "09", ""), (2, "10", "A"))))
+        self.assertEqual(got, [("Culture", "Flagged")])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # (as test_share_links': skipped only off CI)
+    def test_the_page_says_a_range_not_known_apart_from_one_not_given(self):
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "$ = () => stub; document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}};")
+        self.assertEqual(page_js("[{range: 'No growth'}, {range: ''}, {range: '', range_unknown: true}].map(sumRange)", ["ranges.js", "summary.js"], page),
+                         ["No growth", "not given", "not known"])
 
     def test_a_word_result_never_takes_another_tests_row(self):
         d, hcv, shown = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody", "Hepatitis C antibody"   # (its name in the records, and as Sanguity says it)
