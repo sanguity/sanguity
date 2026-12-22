@@ -729,6 +729,31 @@ class Sending(Base):
         self.assertEqual((obj["mode"], obj["lock_until"]), ("COMPLIANCE", t + 30 * DAY))
         self.assertEqual(copies(self.db)[0]["uploaded"], t)
 
+    def test_nothing_is_sent_as_locked_unless_the_storage_says_it_can_be(self):
+        """(#156, off-site 8) The lock can be set after the test (Change how often and how long): where the bucket
+        doesn't say it has object lock, the copy isn't sent, as the lock promised may be ignored there. The fake takes
+        the lock's headers all along, as such a storage might."""
+        self.fake.lock = True
+        self.backups(D1)
+        configure(self.db, self.fake, lockDays=30)
+        off = lambda h, *_a: self.fake._error(h, 404, "ObjectLockConfigurationNotFoundError")   # noqa: E731
+        unsaid = lambda h, *_a: self.fake._error(h, 501, "NotImplemented")   # noqa: E731
+        t = int(time.time())
+        for answer, said in ((unsaid, offsite_s3.LOCK_UNKNOWN_ASKED), (off, offsite_s3.LOCK_OFF_ASKED)):
+            with self.subTest(said=said):
+                self.fake._on_lock = answer
+                r = self.ask("upload", now=t)
+                self.assertEqual((r["state"], r["message"]), ("failed", said))
+                self.assertEqual(self.fake.seen("PUT"), [])
+                self.assertEqual(offsite.lock_days_at(offsite.lock_most(self.db), t), 0, "no lock noted either")
+        del self.fake._on_lock
+        self.assertEqual(self.ask("upload", now=t)["state"], "done")
+        n = len(self.envelope_puts())
+        self.fake._on_lock = unsaid   # (a key envelope written on its own too)
+        r = self.ask("rekey", now=t + 5)
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.LOCK_UNKNOWN_ASKED))
+        self.assertEqual(len(self.envelope_puts()), n)
+
     def test_a_backup_wakes_the_thread(self):
         from server import backup_jobs
         with mock.patch.object(offsite_jobs, "wake") as woken:   # weakened: only that it's called

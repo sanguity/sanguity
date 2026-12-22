@@ -657,6 +657,18 @@ def _verified(path, ctx):
     return manifest
 
 
+def _locks(ctx):
+    """Whether what this run sends is locked: "Lock each copy for", once the storage says the bucket has object lock.
+    Any other answer stops the run before anything is sent or a lock is noted (off-site 8): storage without object lock
+    may take a lock's headers and ignore them, and the days can be set after Test connection passed without one."""
+    if ctx.cfg.kind != "s3" or not ctx.cfg.lock_days:
+        return False
+    on = ctx.target.lock_known()
+    if not on:
+        raise offsite_s3.S3Error(offsite_s3.LOCK_UNKNOWN_ASKED if on is None else offsite_s3.LOCK_OFF_ASKED)
+    return True
+
+
 def _upload(db, r, ctx):
     """Send a backup (the row's, else the newest): verified, sealed again under K_out in the run's folder, sent with
     its hash (offsite_s3.Target.put), and recorded; then the listing and the key envelope (_after_send)."""
@@ -668,6 +680,7 @@ def _upload(db, r, ctx):
     if name is None:
         raise Refused(Refused.NOTHING_YET)
     db.execute("UPDATE offsite_runs SET file=? WHERE id=?", (name, ctx.rid))
+    use_lock = _locks(ctx)
     work = _work()
     try:
         held = _hold(name, work)
@@ -682,7 +695,6 @@ def _upload(db, r, ctx):
         with contextlib.suppress(*TARGET_ERRORS, net.Refused):   # (uploads a stop left: tidied when it can be)
             ctx.target.abort_stale()
         now = ctx.now()
-        use_lock = cfg.kind == "s3" and bool(cfg.lock_days)
         if use_lock:   # (noted before it's sent: a copy the storage locked is never taken as unlocked)
             offsite.note_lock(db, cfg.lock_days, now + cfg.lock_days * 86400, now)
         ctx.target.put(obj, sealed_path, sealed.sha256, lambda d, t: ctx.say("sending", d, t),
@@ -851,7 +863,7 @@ def _envelope(db, ctx, listing, force=False, new=None):
             or mine[1]["updated"] > now):
         out["envelope"] = mine[0]
         return out
-    use_lock = ctx.cfg.kind == "s3" and bool(ctx.cfg.lock_days)
+    use_lock = _locks(ctx)
     dav = ctx.cfg.kind == "webdav"
     if use_lock or new is not None or (dav and names):   # (dav: a rename over one can lose it, offsite_webdav)
         name = offsite.next_envelope_name(list(at))
