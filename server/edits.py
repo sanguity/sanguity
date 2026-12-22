@@ -279,9 +279,8 @@ def _apply_result_days(rd_rows, events, details, labs, days):
     if not rd_map:
         return [_rd_entry(r, value, [], False) for r, value in bad], False
 
-    # Note on same_results interaction: moving a point changes its timestamp and therefore its crossmatch.point_key.
-    # A same_results link created before the move is intentionally left orphaned (found: false) until the move is
-    # undone; crossmatch.apply remaps EDITED_DAY indices when another point in the same series is folded away.
+    # A same_results link or "not the same" holds through a move: crossmatch.py keys a moved result by the time it was
+    # imported with (EDITED_DAY's "t", result_key), and moves EDITED_DAY's indexes when it leaves a linked point out.
     # Match points in labs against original point_keys and move them (preserving time-of-day suffix)
     point_moves = []   # (series_dict, orig_p, new_day, edit_id)
     matched_edits = {}   # edit_id -> (r, value)
