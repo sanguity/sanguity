@@ -2148,6 +2148,32 @@ class GoBack(Applies):
         self.assertIn("Sanguity may still be running.", st["message"])
         self.assertNotIn("Sanguity was stopped.", st["message"])
 
+    def test_an_unreadable_old_copy_doesnt_stop_the_rollback(self):
+        self.site.up_fails()
+        self.site.fake.on(f"compose * -f {self.site.d}/compose.yaml.before-update-9.0.0 * config --services", code=1)
+        code, _ = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "rolled_back"), st["message"])
+        self.assertEqual(self.text("compose.yaml"), self.before_files["compose.yaml"], "put back all the same")
+        self.assertEqual(len(self.restores()), 1)
+
+    def test_a_missing_old_copy_is_named(self):
+        copy = f"{self.site.d}/compose.yaml.before-update-9.0.0"
+        real = self.u.docker
+        # weakened: a spy, calling the real one; the compose file's copy removed once the new version's up has run
+        patch = mock.patch.object(self.u, "docker", side_effect=lambda a, t, e=None, **k: (
+            os.remove(copy) if "--wait" in a else None, real(a, t, e, **k))[1])
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.site.up_fails()
+        self.site.fake.on(f"compose * -f {copy} * config --services", code=1)   # (as Compose does for a file that isn't there)
+        code, _ = self.run_main()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertIn("The copy compose.yaml.before-update-9.0.0 isn't there. Sanguity may still be running.", st["message"])
+        self.assertNotIn("Sanguity was stopped.", st["message"])
+        self.assertEqual(self.restores(), [], "nothing after the file that couldn't be put back")
+
     def test_stop_services_lists_restarting_containers(self):
         restarting = "7" * 64
         self.site.inst = self.u.labels(CID)

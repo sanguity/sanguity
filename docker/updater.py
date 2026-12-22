@@ -1294,7 +1294,7 @@ class Runner:
         self.inst = self.old = self.to = self.digest = self.updater_digest = None
         self.new_app = self.new_updater = self.new_compose = self.old_compose = self.decision = self.services = None
         self.backup = self.schema = self.old_app = None
-        self.stopped = False
+        self.stopped = self.old_unread = False
         self.rec = {}   # (R1) the record, as last written: its flags say how far the run got
         self.ending = self.first = self.old_services = self.found = None
 
@@ -1724,9 +1724,9 @@ class Runner:
         """Stop the project's running services (except updater and setup) using the active compose file's services,
         and stop any running non-updater/non-setup project containers absent from it whose service belongs to the old
         or new compose file (since `docker compose stop` fails on service names not in the active file, and unrelated
-        containers sharing the project label must never be stopped). Returns 0 only when listing containers, reading
-        the old copy when replaced, stopping orphans, and `docker compose stop` all succeeded; otherwise the first
-        non-zero exit code."""
+        containers sharing the project label must never be stopped). Returns 0 when listing containers, stopping
+        orphans and `docker compose stop` all succeeded, else the first non-zero exit code. The old copy unread
+        isn't a failure: old_unread is set, and stuck() then says Sanguity may still be running."""
         base = compose_args(self.inst)
         code, out = docker([*base, "config", "--services"], TIMEOUT["config"])
         present = ([n for n in dict.fromkeys(lines(out)) if SERVICE.fullmatch(n) and n not in ("updater", "setup")]
@@ -1760,7 +1760,8 @@ class Runner:
                 orphans.append(cid)
         ecode = docker(["stop", *orphans], TIMEOUT["stop"])[0] if orphans else 0
         scode, _ = docker([*base, "stop", *present], TIMEOUT["stop"])
-        return pcode or kcode or ecode or scode
+        self.old_unread = kcode != 0   # an old-only service may still run: stuck() says so, the rollback goes on
+        return pcode or ecode or scode
 
     def go_back(self, why):
         """(R2, design §5.5) Back to the version before, why (A_* or R_INTERRUPTED) the reason: Sanguity stopped; .env
@@ -1871,7 +1872,7 @@ class Runner:
         as well (written first, so the status names it only once it's there), and in the log. Returns False."""
         stopped = False
         if stop:
-            stopped = self.stop_services() == 0
+            stopped = self.stop_services() == 0 and not self.old_unread
         stage = (self.status.doc or {}).get("stage") or ""
         fill = way_back(os.path.basename(self.inst.env), os.path.basename(self.inst.files[0]), self.old,
                         self.flag("edited"), self.flag("replaced"), self.backup, self.flag("up_started"))
