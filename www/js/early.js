@@ -8,8 +8,10 @@
    when the address names a profile that isn't theirs. Each answer (unless it failed or returned 5xx, which is dropped
    so the boot asks again) goes, once, to the first util.js api() that asks the
    same (a GET with no options of its own), through fetch: offline.js, deferred, wraps fetch after this, so it keeps
-   and answers what's handed over as it does any answer. At the ready mark app.js calls sgEarlyEnd(): what nobody took
-   is let go (sgEarlyEnd.left names it, for the browser check). In <head> before the stylesheets and not deferred, so
+   and answers what's handed over as it does any answer. "me" is handed over once the asks it leads to are made (#2014:
+   the boot, already waiting for a late one, read it first and asked for the records a second time). At the ready mark
+   app.js calls sgEarlyEnd(): what nobody took is let go, its download cancelled (sgEarlyEnd.left names it, for the
+   browser check). In <head> before the stylesheets and not deferred, so
    it runs as soon as it arrives (a script after a stylesheet waits for it). A condition added in app.js or nav.js
    belongs here too. */
 "use strict";
@@ -18,13 +20,12 @@ const sgEarlyEnd = (() => {
   let done = false;
   const plain = o => !!o && o.cache === "no-store" && o.credentials === "same-origin"
     && Object.keys(o).every(k => k === "cache" || k === "credentials" || k === "headers") && !Object.keys(o.headers || {}).length;
-  const ask = path => {
-    if (done) return Promise.resolve();
-    const p = real("api/" + path, {cache: "no-store", credentials: "same-origin", headers: {}});
+  const cancel = r => r.body?.cancel();   // a body nobody will read, else its download stays open (#2014)
+  const ask = (path, first = r => r) => {   // first: what to do with the answer before anyone gets it
+    const p = real("api/" + path, {cache: "no-store", credentials: "same-origin", headers: {}}).then(first);
     got.set(path, p);
-    const drop = () => { if (got.get(path) === p) got.delete(path); };
-    p.then(r => { if (r.status >= 500) drop(); }, drop);   // (offline, or a 5xx: let go so boot asks again)
-    return p;
+    const drop = () => got.get(path) === p && got.delete(path);
+    p.then(r => { if (r.status >= 500 && drop()) return cancel(r); }, drop).catch(() => {});   // (offline, or a 5xx: let go so boot asks again)
   };
   window.fetch = function (input, opts) {
     const path = typeof input === "string" && input.startsWith("api/") ? input.slice(4) : null;
@@ -32,7 +33,7 @@ const sgEarlyEnd = (() => {
     return real(input, opts);
   };
   ask("settings/user");
-  ask("me").then(r => r && r.ok ? r.clone().json() : null).then(me => {
+  const forMe = me => {
     if (done || !me || me.user.must_change_pw || me.user.needs_two_factor) return;
     if (me.household_start && !location.search && !location.hash) return;   // Household opens (app.js)
     const list = me.profiles || [];
@@ -46,7 +47,16 @@ const sgEarlyEnd = (() => {
     if (p.role === "owner" || p.role === "editor") ask(`profiles/${p.id}/cycle`);
     ask("explanations");
     ask("lab-test-pages");
-  }).catch(() => {});
-  const end = () => { done = true; end.left = [...got.keys()]; got.clear(); };
+  };
+  ask("me", async r => {
+    try { if (r.ok) forMe(await r.clone().json()); } catch (e) {}   // (not JSON: the boot says so)
+    return r;
+  });
+  const end = () => {
+    done = true;
+    end.left = [...got.keys()];
+    for (const p of got.values()) p.then(cancel).catch(() => {});
+    got.clear();
+  };
   return end;
 })();

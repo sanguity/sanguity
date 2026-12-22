@@ -8648,7 +8648,7 @@ def early_requests_check(browser, base, cookies, check):
     """(#1321, cold-load 3b) early.js asks the records page's first questions as it's read, hands each answer once to
     util.js api()'s plain GET, and leaves nothing unused at the ready mark (sgEarlyEnd.left): nothing asked that the
     boot wouldn't ask, for the profile it opens, under its conditions (must_change_pw, needs_two_factor,
-    household_start, missing profile, viewer, signed out). Returns script errors."""
+    household_start, missing profile, viewer, signed out), nor twice when "me" answers late (#2014). Returns script errors."""
     from collections import Counter
     errs = []
     EARLY = {"settings/user", "me", "profiles/{pid}/data", "profiles/{pid}/settings", "profiles/{pid}/watch",
@@ -8802,6 +8802,51 @@ def early_requests_check(browser, base, cookies, check):
     out_paths = {p for _, p in out["seen"]}
     check("…signed out, leaves for login.html asking only settings/user, me (and setup)",
           {"settings/user", "me"} <= out_paths <= {"settings/user", "me", "setup"}, {"paths": sorted(out_paths), "url": out["url"]})
+
+    # 7. (#2014) "me" answered after the scripts wait for it, and a boot that stops with early answers nobody took
+    def run_idle(late_me=False, no_data=False):
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, service_workers="block", bypass_csp=True)
+        ctx.add_cookies(cookies)
+        pg, seen, said, held, letting = ctx.new_page(), [], [], [], []
+        pg.on("pageerror", lambda e: errs.append(f"idle: {e}"))
+        pg.on("console", lambda m: said.append(m.text) if m.type == "error" else None)
+        pg.on("request", lambda r: seen.append(norm(r.url)) if "/api/" in r.url and is_records(r.frame.url) else None)
+        if late_me:   # only "me" is held back: until every deferred script has run, and half a second more
+            pg.route("**/api/me", lambda r: r.continue_() if letting else held.append(r))
+        if no_data:
+            pg.route("**/api/profiles/*/data", lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))
+        try:
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded", timeout=20000)
+            if late_me:
+                pg.wait_for_timeout(500)
+                before = list(seen)
+                letting.append(True)
+                for r in held:
+                    r.continue_()
+            else:
+                before = []
+            pg.wait_for_function("() => !!performance.getEntriesByName('sanguity:ready')[0] || document.body.textContent.includes(\"Couldn't load the records\")", timeout=20000)
+            left = pg.evaluate("() => sgEarlyEnd.left")
+            try:
+                pg.wait_for_load_state("networkidle", timeout=10000)
+                idle = True
+            except Exception:   # weakened: a wait that ran out is the answer (idle False), which the checks below fail on
+                idle = False
+            return {"before": before, "counts": Counter(p for p in seen if p in EARLY), "left": left, "idle": idle, "console": said}
+        finally:
+            ctx.close()
+
+    late = run_idle(late_me=True)
+    check("…with /api/me answered half a second after the scripts wait for it (#2014), each is still asked once: the records' "
+          "requests as many as the boot's, after it answered, nothing left unused, no console error, the network idle",
+          late["counts"] == boot_early_counts and late["counts"]["profiles/{pid}/data"] == 1 and "me" in late["before"]
+          and not [p for p in late["before"] if p.startswith("profiles/")] and late["left"] == [] and late["idle"] and not late["console"],
+          {"boot": dict(boot_early_counts), "late": late})
+    stop = run_idle(no_data=True)
+    check("…and when the records fail, what was asked early and nobody took is cancelled (#2014): not asked again, no console "
+          "error but the failed records' own, the network idle",
+          stop["left"] and all(stop["counts"][p.replace("profiles/1/", "profiles/{pid}/")] == 1 for p in stop["left"]) and stop["idle"]
+          and stop["console"] and all("500" in t for t in stop["console"]), stop)
     return errs
 
 
