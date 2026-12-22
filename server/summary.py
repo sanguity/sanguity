@@ -362,7 +362,7 @@ def _series(data, rcfg=None):
                 srcs = [label(s.get("imp")), *(label(x.get("imp")) for x in same.get(str(n)) or () if isinstance(x, dict))]
                 by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)), "test": units.test_of(s),   # (#1648, popped below)
                                                              "unlisted": bool(unlisted.get(str(n))), "judged": judged})
-    out = {}
+    out, tests = {}, {k: {p["test"] for p in pts} for k, pts in by.items()}   # (#1648: what a pick matches, picked())
     for (name, unit), pts in by.items():
         pts.sort(key=lambda p: str(p["t"]))
         kept, at = [], {}
@@ -378,7 +378,7 @@ def _series(data, rcfg=None):
         pts = [{**(p if p.pop("judged") else _judged(p, test, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
                for p in kept for test in [p.pop("test")]]   # (#1648) a range set in Settings is its test's
         pts.sort(key=lambda p: (str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
-        out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts})
+        out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts, "tests": tests[(name, unit)]})
     for name, ss in out.items():
         ss.sort(key=lambda s: str(s["pts"][-1]["t"]), reverse=True)   # the latest result's unit first
         out[name] = {**ss[0], "also": ss[1:]}
@@ -390,6 +390,15 @@ def each(series):
     for s in series.values():
         yield s
         yield from s["also"]
+
+
+def picked(series, names):
+    """(#1648) The names of _series()' series that picks (names: key labs, the labs picked for a summary) stand for, in
+    their order: each pick's own, then its test's in units that can't be converted to its chart's, named for their unit
+    (units.name_apart: "Vitamin D, 25-OH" brings "Vitamin D, 25-OH (nmol/L)" too, or its newer results went unsaid). A
+    pick of the unit's own series brings that one alone."""
+    return list(dict.fromkeys(x for n in names if isinstance(n, str)
+                              for x in [*([n] if n in series else []), *(k for k, s in series.items() if any(n in u["tests"] for u in [s, *s["also"]]))]))
 
 
 def _visits(data, now):
@@ -443,7 +452,7 @@ def options(db, pid, uid):
     cfg = settings.merged(db, pid, uid)
     series = _series(data)
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
-    key_labs = [n for n in (cfg.get("overview") or {}).get("keyLabs") or [] if n in series]
+    key_labs = picked(series, (cfg.get("overview") or {}).get("keyLabs") or [])
     have = set(measures.offered(measures.context(db, pid, data, cfg)))   # (#225) those with something, unticked ("off")
     ticked = set((cfg.get("summary") or {}).get("ticked") or [])   # unless Settings ticks them at first (#186)
     secs = [{"id": s, "label": l, **({"off": True} if s in measures.IDS and s not in ticked else {})} for s, l in sections()
@@ -502,11 +511,11 @@ def build(db, pid, uid, profile_name, opts):
     else:
         since, label = (now_d - datetime.timedelta(days=DEFAULT_DAYS)).isoformat(), f"the last {DEFAULT_DAYS} days"
 
-    picked = opts.get("labs") or []
-    if not isinstance(picked, list) or len(picked) > MAX_PICKED:
+    more = opts.get("labs") or []
+    if not isinstance(more, list) or len(more) > MAX_PICKED:
         raise SummaryError(f"Pick at most {MAX_PICKED} more labs.")
-    key_labs = [n for n in (cfg.get("overview") or {}).get("keyLabs") or [] if n in series]
-    trend_names = key_labs + [n for n in picked if isinstance(n, str) and n in series and n not in key_labs]
+    key_labs = picked(series, (cfg.get("overview") or {}).get("keyLabs") or [])
+    trend_names = key_labs + [n for n in picked(series, more) if n not in key_labs]
 
     out = {"profile": profile_name, "prepared": now, "date_format": date_format(db, uid), "for": upcoming[appt] if appt is not None else None,
            "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,

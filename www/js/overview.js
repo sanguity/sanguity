@@ -144,18 +144,25 @@ function openUpcoming(u) {
    person said aren't the same), so no change is worked out between them. Of those, the latest is the flagged one
    (same.js joinSeries) */
 const ovPrev = s => s.pts.findLast(p => p.ts < s.pts.at(-1).ts);
-/* each lab's series with its latest result: a lab kept in two units is two series of one name (#438), and its tile, its
-   flag and the featured trend are the one with the latest result (#451), the earlier first on a tie. A result dated after
-   today is left out, so it's never a tile's latest or the featured trend's end (#1356): Labs says it's dated ahead of
-   today. -> Map name to series (a copy without those results where it has any) */
-function ovNewest() {
+/* each lab's series with its latest result: a lab kept in two units is two series of one test (#438; #1648: the second
+   named for its unit, units.js testOf), and its tile, its flag and the featured trend are the one with the latest result
+   (#451), the earlier first on a tie, but a flagged one before one that isn't. A result dated after today is left out, so
+   it's never a tile's latest or the featured trend's end (#1356): Labs says it's dated ahead of today. of: the series
+   looked at. -> Map test to series (a copy without those results where it has any) */
+function ovNewest(of = SERIES) {
   const m = new Map(), end = ovTodayEnd();
-  for (const s0 of SERIES) {
+  for (const s0 of of) {
     if (s0.watch) continue;
-    const pts = s0.pts.filter(p => p.ts < end), s = pts.length === s0.pts.length ? s0 : {...s0, pts};
-    if (pts.length && !(m.get(s.name)?.pts.at(-1).ts >= pts.at(-1).ts)) m.set(s.name, s);
+    const pts = s0.pts.filter(p => p.ts < end), s = pts.length === s0.pts.length ? s0 : {...s0, pts}, last = pts.at(-1), was = m.get(testOf(s))?.pts.at(-1);
+    if (last && (!was || last.ts > was.ts || last.ts === was.ts && last[4] && !was[4])) m.set(testOf(s), s);
   }
   return m;
+}
+/* the key labs' series: a pick is its test, so the newest of its units' (#1648), less a unit's own series picked beside
+   it, which is a pick of its own; a pick of that alone, that one */
+function ovKeySeries(keys) {
+  const at = n => [...ovNewest(SERIES.filter(s => s.name === n || testOf(s) === n && !keys.includes(s.name))).values()][0];
+  return [...new Set(keys.map(at).filter(Boolean))];
 }
 /* a key lab's tile: its latest value, the status only when it's outside its range, the change since the result before
    (its date only when it isn't the one the header says), and its trend over the page's period */
@@ -203,17 +210,19 @@ function labTile(s, since, lastDraw) {
    last 6 months without one */
 function ovKeyLabs(lastDraw) {
   const keyLabs = keyLabTiles(CFG.overview.keyLabs, SERIES, JSON.stringify(CFG.overview.keyLabs) === JSON.stringify(DEFAULT_SETTINGS.overview.keyLabs));
-  // a lab kept in two units is two series of one name (#438): its tile is the one with the latest result (#451)
-  const newest = ovNewest(), shown = keyLabs.map(n => newest.get(n)).filter(Boolean);
+  // a lab kept in two units is two series of one test (#438): its tile is the one with the latest result (#451)
+  const newest = ovNewest(), shown = ovKeySeries(keyLabs);
   const tally = new Map();
   for (const s of shown) { const p = ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
   const since = [...tally].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] || null;   // the date most tiles compare with
   const out = [];
   for (const s of newest.values()) {   // a unit superseded by a later result in another isn't "its latest" (#438)
-    const last = s.pts.at(-1), key = keyLabs.includes(s.name);
+    const last = s.pts.at(-1), key = keyLabs.includes(s.name) || keyLabs.includes(testOf(s));
     if (!last[4] || !(key || lastDraw && last.ts >= lastDraw - 14 * DAY)) continue;
-    let i = s.pts.length - 1; while (i > 0 && s.pts[i - 1][4] === last[4]) i--;
-    out.push({s, last, key, since: s.pts[i].ts, streak: s.pts.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
+    // its run of one flag, over the test's results in every unit (#1648: another unit's between two ends it)
+    const run = SERIES.filter(x => !x.watch && testOf(x) === testOf(s)).flatMap(x => x.pts).filter(p => p.ts <= last.ts).sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
+    let i = run.length - 1; while (i > 0 && run[i - 1][4] === last[4]) i--;
+    out.push({s, last, key, since: run[i].ts, streak: run.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
   }
   out.sort((a, b) => (b.key - a.key) || b.s.n - a.s.n);
   const ovInfo = explainTermsButton("overview-keylabs");
@@ -248,10 +257,12 @@ function ovKeyLabs(lastDraw) {
 
 /* (#1268) under Key labs' list: how many labs it leaves out are outside their range at their latest result, counted as
    Labs' Latest counts them (each series; its results at its latest time, up to today, #1356), in its words, as a link to
-   it on everything on file, where they all are; null for none */
+   it on everything on file, where they all are; null for none. Not a unit's series whose test has a later result in
+   another (#1648): its own latest isn't the test's */
 function ovLeftOut(listed) {
   const end = ovTodayEnd(), key = s => s.name + "\n" + s.unit, had = new Set(listed.map(o => key(o.s)));
-  const rest = SERIES.filter(s => !s.watch && !had.has(key(s))).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
+  const newest = ovNewest(), past = s => s.pts.findLast(p => p.ts < end)?.ts < newest.get(testOf(s))?.pts.at(-1).ts;
+  const rest = SERIES.filter(s => !s.watch && !had.has(key(s)) && !past(s)).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
   const k = rest.length, outside = rest.filter(last => last.some(p => flagOut(p[4]))).length;
   const words = k && shownTabs().includes("labs") && labsOutWords(k, outside, k - outside, n => `at ${n > 1 ? "their" : "its"} latest result${n > 1 ? "s" : ""}`, true);
   if (!words) return null;
@@ -351,7 +362,7 @@ function ovFeatKey(s, pts, steps, spans, a, b) {
 }
 function ovFeatured() {
   const keys = keyLabTiles(CFG.overview.keyLabs, SERIES, JSON.stringify(CFG.overview.keyLabs) === JSON.stringify(DEFAULT_SETTINGS.overview.keyLabs));
-  const newest = ovNewest(), cands = keys.map(n => newest.get(n)).filter(s => s && s.pts.length > 2).slice(0, 4);   // its latest unit, never an older one's stale trend
+  const cands = ovKeySeries(keys).filter(s => s.pts.length > 2).slice(0, 4);   // its latest unit, never an older one's stale trend
   if (!cands.length) return [];
   if (!cands.some(s => s.name === ovFeat)) ovFeat = cands[0].name;
   const s = cands.find(c => c.name === ovFeat), end = s.pts.at(-1).ts;
