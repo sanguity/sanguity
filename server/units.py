@@ -34,7 +34,7 @@ a factor of 1, the values as reported. An exact factor always wins: a choice is 
 lengths are never named so: conversions() puts them in the person's unit already. pair and holds are the one rule,
 shared with an import's review (unitreview.py, needs-a-look 5).
 """
-import math, re
+import functools, math, re
 from decimal import Decimal
 
 from .importers import common
@@ -170,6 +170,23 @@ def exact_factor(canon, ua, ub):
     if sa and sb and sa[0] == sb[0]:
         return Decimal(10) ** (sa[1] - sb[1])
     return None
+
+
+UNIT_RULES = (None, "MCHC", "CO2")   # the tests a unit is read by a rule of its own for (common.unit_for): CO2 for every monovalent ion
+
+
+def unit_rule(canon):
+    """Which of UNIT_RULES a test's units are read by."""
+    return "CO2" if canon in common.MONOVALENT else canon if canon == "MCHC" else None
+
+
+@functools.lru_cache(maxsize=4096)
+def exact_form(rule, u):
+    """(base, the Decimal that turns a value in unit u into it): exact_factor() of two units, by a test's unit_rule(), is
+    None where their bases differ, else the one's Decimal over the other's. To look values up by."""
+    u = _unit(rule, u)
+    scale = _scale(u)
+    return (scale[0], Decimal(10) ** scale[1]) if scale else (("", u), Decimal(1))
 
 
 def lab_factor(canon, ua, ub):
