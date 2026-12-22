@@ -184,7 +184,7 @@ function shResults(list) {
   if (!words.length) return box;
   const n = words.reduce((a, s) => a + s.texts.length, 0);
   box.append(el("p", {class: "share-count", text: `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"} given in words, in ${words.length.toLocaleString("en-US")} test${words.length === 1 ? "" : "s"}.`}),
-    shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shDay(w.t), w.value])), "", "", "Results given in words"));
+    shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shDay(w.t), w.flag ? el("span", {}, w.value, " ", shFlag(w.flag)) : w.value])), "", "", "Results given in words"));
   return box;
 }
 function shLatest(list) {
@@ -369,17 +369,21 @@ function shBlock(b, id) {
    (three, then how many more), and the next appointment where the link shows them. Words from the records only, never
    a judgement of them. -> its paragraphs, none where the link shows neither */
 function shFind(d) {
-  const ids = new Set(d.sections.map(s => s.id)), labs = ids.has("results") ? (d.results || []).filter(s => s.results.length) : [];
+  const ids = new Set(d.sections.map(s => s.id)), sent = ids.has("results") ? d.results || [] : [];
+  // (#1236) a test's latest result given in words is its latest where it has no number since, and is flagged where its own
+  // report flags it: a test of such results alone counts only where one is
+  const soon = isoDay(Date.now() + 864e5), upTo = xs => (xs || []).find(p => String(p.t).slice(0, 10) <= soon);
+  const inWords = s => { const w = upTo(s.texts), n = upTo(s.results); return w?.flag && !(n && zParse(String(n.t).slice(0, 19)) > zParse(String(w.t).slice(0, 19))) ? w : null; };
+  const labs = sent.filter(s => s.results.length || inWords(s));
   const ups = ids.has("appointments") ? [...(d.appointments || [])].sort((a, b) => zParse(a.t) - zParse(b.t)) : [];
   const out = [], lead = [];
   if (labs.length) {
     // each test's latest result up to today (#1671: one dated ahead, a year typed wrong, isn't the latest, as on the
     // Overview, #1356); its first where all are ahead. The latest day is theirs. Up to tomorrow by this visitor's clock,
     // as the sharer's today may be a day on
-    const soon = isoDay(Date.now() + 864e5), upTo = s => s.results.find(p => String(p.t).slice(0, 10) <= soon), latest = s => upTo(s) || s.results[0];
-    const past = labs.map(upTo).filter(Boolean);
+    const latest = s => inWords(s) || upTo(s.results) || s.results[0], past = labs.map(s => inWords(s) || upTo(s.results)).filter(Boolean);
     const lastT = Math.max(...(past.length ? past : labs.map(latest)).map(p => zParse(String(p.t).slice(0, 19)))), lastDay = isoDay(lastT);
-    const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => latest(s).flag);
+    const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => inWords(s) ? "Flagged" : latest(s).flag);
     const tests = `${labs.length.toLocaleString("en-US")} test${labs.length === 1 ? "" : "s"}`;
     out.push(el("p", {class: "share-find"}, ...keepDates(`${tests}, the latest drawn ${fmtD(lastT)}; ` + (k
       ? `${k} ${k === 1 ? "is" : "are"} ${flaggedWords(flags, k === 1 ? "its" : "their")} at ${k === 1 ? "its" : "their"} latest result.`

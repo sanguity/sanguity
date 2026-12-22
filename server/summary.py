@@ -17,7 +17,8 @@ Sections, each optional (SECTIONS):
                  range is then printed with "(settings)" after it, and the note under the table says what that is.
                  Every flag worked out from a range is by ranges.judge, the one rule (#752: "<15" against a low of 15 is
                  low). A result that came twice is one, with any range and flag either copy has; a lab in two units is a
-                 row in each, every result in one (_series, #781)
+                 row in each, every result in one (_series, #781). A result given in words is listed where its own report
+                 flags it, in its words with its flag, and never judged (words(), #1236)
   trends         the key labs (overview.keyLabs) and any the person picked: the last result on or before the
                  "since" date, the latest, the change (none from a value given as "<5", #718), and a sparkline of
                  the results between (each [day, value, flag, low, high, "settings" for a range from settings, the
@@ -410,6 +411,42 @@ def each(series):
         yield from s["also"]
 
 
+def text_flag(s, n):
+    """(#1236) (the flag, "H", "L", "A" or "", and the range as printed) that text result n of a records' series has on
+    its own report (crossmatch.word_flags): never judged here."""
+    marks = s.get("txtFlags")
+    m = marks.get(str(n)) if isinstance(marks, dict) else None
+    return (str(m.get("flag") or ""), str(m.get("range") or "")) if isinstance(m, dict) else ("", "")
+
+
+def flag_word(s, n):
+    """{"flag": "High", "Low" or "Flagged"} of text result n of series s where its own report flags it, else {}."""
+    f = out_of_range({"flag": text_flag(s, n)[0]})
+    return {"flag": f} if f else {}
+
+
+def words(data, day=_day):
+    """(#1236) The results given in words ("Detected", "No growth"), which _series leaves out (it reads numbers):
+    {name: [{"t", "d", "w", "text", "flag", "range", "src"}]}, each name's oldest first; one from two imports (the same
+    time and words) once, with the flag either report gives it. day: as _series'."""
+    imports, by = data.get("imports") or {}, {}
+    for s in data.get("labs") or []:
+        if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"] or s.get("watch") or not isinstance(s.get("txt"), list):
+            continue
+        src = (imports.get(str(s.get("imp"))) or {}).get("label") or ""
+        for n, x in enumerate(s["txt"]):
+            text = " ".join(str(x[1] or "").split()) if isinstance(x, list) and len(x) >= 2 else ""
+            if not text or not _day(x[0]):
+                continue
+            f, rng = text_flag(s, n)
+            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "srcs": {}})
+            p["srcs"][src] = 1
+            if f and not p["flag"]:
+                p["flag"], p["range"] = f, rng
+    return {name: [{**p, "src": "; ".join(x for x in p.pop("srcs") if x)} for p in sorted(ps.values(), key=lambda p: (p["d"], str(p["t"]), bool(p["flag"])))]
+            for name, ps in by.items()}
+
+
 def picked(series, names):
     """(#1648) The names of _series()' series that picks (names: key labs, the labs picked for a summary) stand for, in
     their order: each pick's own, then its test's in units that can't be converted to its chart's, named for their unit
@@ -535,10 +572,13 @@ def build(db, pid, uid, profile_name, opts):
     key_labs = picked(series, (cfg.get("overview") or {}).get("keyLabs") or [])
     trend_names = key_labs + [n for n in picked(series, more) if n not in key_labs]
 
+    said = words(data, day)   # (#1236) results given in words: counted, and listed where their own report flags them
+
     out = {"profile": profile_name, "prepared": now, "date_format": date_format(db, uid), "for": upcoming[appt] if appt is not None else None,
            "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,
            # (#1567) how many lab results since then, and in all: with none since, both files say so first
-           "results": {"since": sum(p["d"] > since for s in each(series) for p in s["pts"]), "all": sum(len(s["pts"]) for s in each(series))}}
+           "results": {"since": sum(p["d"] > since for ps in [*(s["pts"] for s in each(series)), *said.values()] for p in ps),
+                       "all": sum(len(s["pts"]) for s in each(series)) + sum(map(len, said.values()))}}
     out["left_out_conditions"] = len(every) - len(kept)   # (#1373) how many, never which: the log's
     if "allergies" in wanted:
         rows, nka, nka_src = problems.allergies(data)
@@ -561,6 +601,14 @@ def build(db, pid, uid, profile_name, opts):
                          "flag": out_of_range(p), "range": range_text(p), "date": p["d"], "source": p["src"],
                          "out": len(flagged), "of": len(recent), "key": name in key_labs,
                          **({"reported": p["reported"]} if p.get("reported") else {})})   # (#1540, as at_cell)
+        for name, ps in said.items():   # (#1236) in their own words, with the flag their report gives
+            recent = [p for p in ps if p["d"] > since]
+            flagged = [p for p in recent if p["flag"]]
+            if flagged:
+                p = flagged[-1]
+                rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": p["text"], "unit": "", "flag": out_of_range(p),
+                             "range": p["range"], "date": p["d"], "source": p["src"], "out": len(flagged), "of": len(recent), "key": name in key_labs,
+                             "words": True})
         rows.sort(key=lambda r: r["label"].lower())
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
@@ -584,10 +632,14 @@ def build(db, pid, uid, profile_name, opts):
             # its value as given, its range's edge]: its range from settings where its report gave none (#44), the chart's
             # band marked so; its value as the table says it, "<5" (#718); "<" or ">" where its range leaves its limit's
             # edge out, "<5" (#780)
+            now_ = last and {**at_cell(last), "range": range_text(last)}
+            told = [p for p in said.get(name) or [] if p["d"] > since] if not last and s is series[name] else []
+            if told:   # (#1236) none in numbers since, but in words ("Hemolyzed"): never "no new result"
+                now_ = {"value": told[-1]["text"], "date": told[-1]["d"], "flag": out_of_range(told[-1]), "range": told[-1]["range"], "words": True}
             rows.append({"name": name, "label": common.display_name(name, nick, shown), "unit": s["unit"],
-                         "then": then and at_cell(then, last), "now": last and {**at_cell(last), "range": range_text(last)},
+                         "then": then and at_cell(then, last), "now": now_,
                          "change": change if change in (None, NOT_WORKED_OUT) else ("+" if change > 0 else "") + fmt_num(0 if abs(change) < 1e-9 else change),
-                         "since": len(after),
+                         "since": len(after) or len(told),
                          "spark": [[p["d"], p["v"], out_of_range(p), p["lo"], p["hi"], ranges.SOURCE if p["rs"] == ranges.SOURCE else None,
                                     value_text(p), p["edge"]] for p in line if p["v"] is not None]})
         out["trends"] = rows
@@ -609,7 +661,7 @@ def build(db, pid, uid, profile_name, opts):
         if sid in wanted:
             extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
     out["extra"] = extra
-    if any(r["range"].endswith("(settings)") for r in out.get("out_of_range") or []) or any(map(uses_settings, out.get("trends") or [])):
+    if any(map(from_settings, out.get("out_of_range") or [])) or any(map(uses_settings, out.get("trends") or [])):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
     out["notes"] = notes(out)
     return out
@@ -642,14 +694,29 @@ def no_results(s):
     return f"No results since {fmt_date(s['since']['date'])}." if n.get("all") else "No results in the records yet."
 
 
+def from_settings(r):
+    """Whether an out-of-range row's, or a trend's Now's, range is one from settings: never a result in words', whose range
+    is its report's own as printed, whatever that says (#1236)."""
+    return (r.get("range") or "").endswith("(settings)") and not r.get("words")
+
+
+def flags_said(rows):
+    """The flags of out-of-range rows for the words over them (ranges.flagged_words; summary.js sumFlags): a result in
+    words is flagged on its report, a High one too, as it has no range to be outside of (#1236)."""
+    return ["Flagged" if r.get("words") else r["flag"] for r in rows]
+
+
 def uses_settings(r):
     """A trend whose Now's range, or its chart's and sparkline's band, is a range from settings somewhere (#44, #649)."""
-    return ((r["now"] or {}).get("range") or "").endswith("(settings)") or any(p[5] == ranges.SOURCE for p in r["spark"])
+    return from_settings(r["now"] or {}) or any(p[5] == ranges.SOURCE for p in r["spark"])
 
 
 BOUND_NOTE = " A value given as a bound (“<15”) is out of range only where every value it stands for is."
 # what a ◆ is, said where there's one (#819: the notes named only High and Low, "outside the range")
 FLAGGED_NOTE = " Flagged: flagged on its own report without saying high or low, its value inside its range or with none given."
+
+
+WORDS_NOTE = " A result given in words is listed where its own report flags it."   # (#1236)
 
 
 def notes(s):
@@ -665,13 +732,14 @@ def notes(s):
     if a is not None and not a["rows"] and not a["nka"]:
         out["allergies"] = ALLERGIES_NOTE
     if oor:
-        flags = [r["flag"] for r in oor]
-        out["out_of_range"] = (f"(2 of 3): how many of the results since then were {ranges.flagged_words(flags, 'short')}. Each is "
+        flags = [r["flag"] for r in oor if not r.get("words")]
+        out["out_of_range"] = (f"(2 of 3): how many of the results since then were {ranges.flagged_words(flags_said(oor), 'short')}. Each is "
                                "judged against the range printed on its own report" + (", or, where its report gives none, the range "
                                                                                       "from settings, its Range marked “(settings)”"
-                                                                                      if any(r["range"].endswith("(settings)") for r in oor) else "")
+                                                                                      if any(map(from_settings, oor)) else "")
                                + "." + (FLAGGED_NOTE if any(map(ranges.says_neither, flags)) else "")
-                               + (BOUND_NOTE if any(ranges.comparator(r["value"]) for r in oor) else ""))
+                               + (BOUND_NOTE if any(ranges.comparator(r["value"]) for r in oor if not r.get("words")) else "")
+                               + (WORDS_NOTE if any(r.get("words") for r in oor) else ""))
     if tr:
         sets = any(map(uses_settings, tr))   # its Now's range, or its sparkline's and chart's band (#649)
         flagged = any(ranges.says_neither((r[k] or {}).get("flag")) for r in tr for k in ("then", "now"))
@@ -1100,7 +1168,7 @@ def _render(s, charts):
                     raise
             elif sid == "out_of_range":
                 rows = s["out_of_range"]
-                flagged = ranges.flagged_words([r["flag"] for r in rows], "short")   # "Out of range or flagged" with a ◆ (#819)
+                flagged = ranges.flagged_words(flags_said(rows), "short")   # "Out of range or flagged" with a ◆ (#819)
                 lay.heading(f"{flagged[0].upper()}{flagged[1:]} since {fmt_date(since['date'])}", len(rows))
                 if not rows:
                     lay.note("No results since then are outside the reference range on their own report.")
@@ -1110,7 +1178,7 @@ def _render(s, charts):
                                            f"{r['value']} {units.said(r['unit'])}".strip() + reported_line(r), (r["flag"],), r["range"] or "not given",
                                            _when(r["date"]), r["source"]])
                 lay.note(said["out_of_range"], 7.5)   # what each is judged against (#717, #752), as the preview says it
-                if any(r["range"].endswith("(settings)") for r in rows):
+                if any(map(from_settings, rows)):
                     lay.note(SETTINGS_NOTE, 7.5)
             elif sid == "trends":
                 rows = s["trends"]

@@ -53,6 +53,7 @@ function newsCountsLine(reply, dayOf) {
 }
 /* the flagged list's heading, as every heading of flagged results says them (ranges.js flaggedCount, #819): flags, the
    listed results' (the server's H, L, A); more, those past the list */
+const newsFlag = e => e.words ? "Flagged" : e.flag;   // (#1236: one given in words is flagged on its report, a High one too: it has no range)
 const newsFlagHead = (flags, more = 0) => flaggedCount(flags, more);
 const newsMoreLine = n => `${n.toLocaleString("en-US")} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
 const newsAllWords = (n, all) => all ? `Show the first ${NEWS_PHONE}` : `Show all ${n}`;
@@ -74,6 +75,7 @@ async function newsLoad() {
 /* a flagged result as the page has it: the lab series (not a watch's) of its name with the result at its time from its
    import (or a copy of it, same.js p.also), flagged on the page too (ranges.js applyRangeOverrides); null for none */
 function newsPoint(e) {
+  if (e.words) return null;   // (#1236: given in words, said in the server's)
   for (const s of SERIES) if (!s.watch && s.name === e.series)
     for (const p of s.pts) if (p[0] === e.t && (p.imp === e.imp || p.also?.includes(e.imp)) && FLAG_OF(p[4])) return {s, p};
   return null;
@@ -125,7 +127,7 @@ function ovNews() {
     aboutWords(...NEWS_ABOUT),
     el("p", {class: "news-line", id: "newsImports", text: newsImportsLine(reply, t => ovShortD(t * 1000))}),
     counts ? el("p", {class: "news-line", id: "newsCounts", text: counts}) : null,
-    ...(rows.length ? [el("h3", {id: "newsFlagsH", text: newsFlagHead(flagged.map(e => e.flag), more)}),
+    ...(rows.length ? [el("h3", {id: "newsFlagsH", text: newsFlagHead(flagged.map(newsFlag), more)}),
       el("ul", {class: "news-flags", id: "newsFlags", "aria-labelledby": "newsFlagsH"}, ...rows),
       rows.length > NEWS_PHONE ? el("button", {class: "btn quiet small", type: "button", id: "newsAll", "aria-controls": "newsFlags",
         "aria-expanded": n.all, text: newsAllWords(rows.length, n.all), onclick: newsAll,

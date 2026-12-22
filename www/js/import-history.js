@@ -187,7 +187,7 @@
     if (mine !== panelSeq || !panel.open) return;   // another opened since, or closed
     const flagged = j.flagged || [], more = j.flagged_more || 0, counts = newsCountsLine(j, d => recordDate(d));
     body.replaceChildren(...[head, counts ? el("p", {class: "news-line", text: counts}) : null,   // (replaceChildren would write a null as "null")
-      ...(flagged.length ? [el("h3", {id: "histNewsFlagsH", text: newsFlagHead(flagged.map(x => x.flag), more)}),
+      ...(flagged.length ? [el("h3", {id: "histNewsFlagsH", text: newsFlagHead(flagged.map(newsFlag), more)}),
         el("ul", {class: "news-flags", "aria-labelledby": "histNewsFlagsH"}, ...flagged.map(x => newsSaidRow(x, n => n, t => fmtD(t)))),
         more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null,
         el("p", {class: "news-go"}, el("a", {class: "news-labs", href: `index.html?profile=${pid}#labs-latest`, text: "See them on Labs"})),

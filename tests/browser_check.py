@@ -25013,6 +25013,69 @@ def unit_review_check(check, browser, base, cookies):
     return errs
 
 
+def words_flagged_1236_check(check, browser, base, cookies):
+    """(#1236) A result given in words that its own report flags ("Detected", High), from a stored report, is said where
+    the page says what's flagged: the Overview's Key labs and headline, Labs' Latest with Flagged only, and the visit
+    summary's preview; at 375 px its Overview row and Latest fit, axe-core clean. Returns script errors."""
+    from server import db as dbm_w, profiles as prof_w, records as rec_w
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    page, errs, pid, name = ctx.new_page(), [], None, "Words flagged 1236 (fictional)"
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js, day = page.evaluate, "2026-12-08T08:00:00"   # (three days before the run's clock, CHECK_NOW)
+    try:
+        db = dbm_w.connect()
+        try:
+            pid = prof_w.create_profile(db, name, owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+            with dbm_w.transaction(db):
+                rec_w.store(db, pid, {"costs": [], "events": [
+                    *({"id": n, "t": day, "k": "labitem", "title": t, "sub": "", "hidden": 1} for n, t in ((1, "C. difficile toxin"), (2, "Sodium"))),
+                    {"id": 3, "t": day, "k": "lab", "title": "2 lab results", "sub": ""}],
+                    "details": {"1": {"type": "result", "name": "C. difficile toxin", "rows": [["C. difficile toxin", "Detected", "", "Not detected", "H"]]},
+                                "2": {"type": "result", "name": "Sodium", "rows": [["Sodium", "140", "mmol/L", "135-145", ""]]},
+                                "3": {"type": "labday", "ids": [1, 2]}},
+                    "labs": [{"name": "C. difficile toxin", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [[day, "Detected"]]},
+                             {"name": "Sodium", "unit": "mmol/L", "panel": "", "n": 1, "pts": [[day, 140, 135, 145, "", "140"]], "txt": []}]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        text = "s => (document.querySelector(s)?.textContent || '').replace(/\\s+/g, ' ').trim()"
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovOut .ov-row')", timeout=20000)
+        got = [js(text, s) for s in ("#ovOut .ov-out-say", "#ovOut .ov-row", "#tabHead")]
+        check("The Overview lists a result given in words that its report flags, in its words with its flag, and its headline counts it (#1236)",
+              got[0].startswith("Outside its reference range or flagged on its report") and "Detected ▲ High" in got[1] and "1 is flagged on its report" in got[2], got)
+        bad, serious = [], []
+        for tab in ("overview", "labs-latest"):
+            if tab != "overview":
+                page.set_viewport_size({"width": 1400, "height": 900})
+                js("pickTab('labs')")
+                page.click("#labsView button[data-view=latest]")
+                js("ltF.flagged = true, renderLatest()")
+                rows = [js(text, s) for s in ("#ltWords li", "#ltFind", "#ltQn")]
+                check("…Labs' Latest keeps it with Flagged only, and doesn't say that no lab is outside or flagged (#1236)",
+                      "Detected ▲ High" in rows[0] and "or flagged by its report" in rows[1] and rows[2].startswith("1 of 2"), rows)
+            page.set_viewport_size({"width": 375, "height": 800})
+            page.wait_for_timeout(300)
+            bad += phone_fits(page, tab)
+            serious += axe_check(page, tab)[0]
+        check("…both fit 375 px, axe-core clean", not bad and not serious, (bad + serious)[:6])
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.goto(base + f"/summary.html?profile={pid}")
+        page.wait_for_selector("#prevBody h3", timeout=20000)
+        said = js(text, "#prevBody")
+        check("…and the visit summary's preview lists it, never “No results since” (#1236)",
+              "Detected" in said and "Out of range or flagged since" in said and "No results since" not in said, said[:900])
+    finally:
+        ctx.close()
+        if pid:
+            db = dbm_w.connect()
+            try:
+                prof_w.delete_profile(db, pid)
+            finally:
+                db.close()
+    return errs
+
+
 def manual_unit_check(check, browser, base, cookies):
     """(needs-a-look 6, #1648, #1671) Typing in a Vitamin D, 25-Hydroxy result in nmol/L into a profile charting ng/mL
     shows the inline unit question in .man-unit-slot (outside aria-live .man-check), disables Save until chosen, saves as Vitamin D, 25-Hydroxy (nmol/L),
@@ -45437,6 +45500,8 @@ def main():
             check("…and no script fails in the import review's unit question (needs-a-look 5, #1648)", not errs1648r, errs1648r)
             errs1648m = manual_unit_check(check, browser, base, page.context.cookies())
             check("…and no script fails in typing in's unit question (needs-a-look 6, #1648)", not errs1648m, errs1648m)
+            errs1236 = words_flagged_1236_check(check, browser, base, page.context.cookies())
+            check("…and no script fails where a flagged result in words is said (#1236)", not errs1236, errs1236)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one

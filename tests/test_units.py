@@ -388,6 +388,12 @@ class NamedApart(unittest.TestCase):
         self.assertNotIn(units.ALIAS, labmap.series_body({**renamed, units.ALIAS: "ng/mL"}))
         self.assertEqual(units.test_of({"name": "X", units.ASKED: "not a dict"}), "X", "a marker from a file isn't read")
 
+    def test_a_files_own_word_flags_arent_kept(self):
+        """(#1236) Which results in words their report flags is worked out from the report's rows, never read from a file."""
+        from server import labmap
+        body = labmap.series_body({"name": "Culture", "unit": "", "pts": [], "txt": [["2026-01-01T08:00:00", "No growth"]], "txtFlags": {"0": {"flag": "H", "range": ""}}})
+        self.assertNotIn("txtFlags", body)
+
     @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
     def test_the_page_says_a_same_unit_was_the_persons(self):
         """Labs charts results said to be the chart's unit written another way in that chart, the values as reported,

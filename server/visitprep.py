@@ -166,6 +166,13 @@ def _id(ref):
     return v if isinstance(v, int) and not isinstance(v, bool) else None
 
 
+def _words_on(said, w):
+    """(#1236) Of a test's results given in words (summary.words), the one a reference to the day w (as written) is: the
+    newest its report flags, else the newest; None with none that day."""
+    on = [p for p in said or [] if p["w"] == w]
+    return next((p for p in reversed(on) if p["flag"]), on[-1] if on else None)
+
+
 def _on(p):
     """{"on": the day it was for the person reading} where that isn't the day as written (its "d", which a reference
     keeps, so it's found for a reader in any time zone), else {}."""
@@ -184,7 +191,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
     entries = {e["id"]: e for e in journal.listing(db, pid, ids=jids)} if jids else {}
     fids = {x for i in refs if i["kind"] == "followup" and (x := _id(i["ref"])) is not None}
     fus = {f["id"]: f for f in followups.listing(db, pid, ids=fids)} if fids else {}
-    series, day = None, summary.days(db, uid)
+    series, said, day = None, None, summary.days(db, uid)
     for i in refs:
         ref, target = i["ref"] if isinstance(i["ref"], dict) else {}, None
         if i["kind"] == "journal":
@@ -198,6 +205,15 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
                 data = data() if callable(data) else data
                 series = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)), day)))
             name, unit, d = ref.get("name"), ref.get("unit"), ref.get("d")
+            if ref.get("words") is True:   # (#1236) a result given in words
+                said = summary.words(data, day) if said is None else said
+                x = _words_on(said.get(name) if isinstance(name, str) else None, d)
+                if x is not None:
+                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on(x)}
+                i["target"] = target
+                if target is None:
+                    i["gone"] = GONE
+                continue
             pt = next((p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"]) if p["w"] == d), None)
             if pt is not None and isinstance(d, str):
                 target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
@@ -301,7 +317,7 @@ def since(data, day, day_of=summary._day):
 
 def _ref_key(kind, ref):
     ref = ref if isinstance(ref, dict) else {}
-    return (kind, ref.get("name"), ref.get("unit"), ref.get("d")) if kind == "result" else (kind, _id(ref))
+    return (kind, ref.get("name"), ref.get("unit"), ref.get("d"), ref.get("words") is True) if kind == "result" else (kind, _id(ref))
 
 
 def candidates(db, pid, uid, prep_id, today):
@@ -341,7 +357,13 @@ def candidates(db, pid, uid, prep_id, today):
             p = next(p for p in reversed(pts) if p["w"] == d)
             rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
-                         "in": ("result", x["name"], x["unit"], d) in have})
+                         "in": ("result", x["name"], x["unit"], d, False) in have})
+    for name, ps in summary.words(data, day_of).items():   # (#1236) those given in words, as the numbers: its newest flagged, else its newest
+        ps = [p for p in ps if p["d"] > s["date"]]
+        if ps:
+            p = _words_on(ps, next((p["w"] for p in reversed(ps) if p["flag"]), ps[-1]["w"]))
+            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
+                         "words": True, "in": ("result", name, "", p["w"], True) in have})
     rows.sort(key=lambda r: r["name"].casefold())
     rows.sort(key=lambda r: r.get("on") or r["d"], reverse=True)
     rows.sort(key=lambda r: r["name"] not in key_labs)
@@ -661,7 +683,7 @@ def _ref_shape(kind, ref):
     if not (isinstance(name, str) and 1 <= len(name) <= 200 and isinstance(unit, str) and len(unit) <= 50
             and isinstance(d, str) and _DAY.fullmatch(d)):
         raise PrepError(REF_SAID)
-    return {"name": name, "unit": unit, "d": d}
+    return {"name": name, "unit": unit, "d": d, **({"words": True} if r.get("words") is True else {})}   # (#1236: given in words)
 
 
 def kept_records(db, pid):
