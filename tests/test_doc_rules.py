@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, clock, config, crypto, db as dbm, diagnostic, doc_add, doccat, docrules, docsuggest, export, main, ocr, pdfdoc  # noqa: E402
+from server import accounts, clock, config, crypto, db as dbm, diagnostic, doc_add, doccat, docrules, docsuggest, documents, export, main, ocr, pdfdoc  # noqa: E402
 from server import profiles as prof, records, uploads  # noqa: E402
 
 db = None
@@ -434,6 +434,12 @@ class Running(unittest.TestCase):
         out, _ = docrules.run([ins_rule()], {"kind": "other", "filed": False, "from": "Someone (fictional)", "tags": [2]}, self.pp, {1, 2})
         self.assertEqual((out["kind"], out["from"], out["tags"]), ("insurance", INSURER, [2, 1]), "nothing in the Inbox is a person's")
 
+    def test_a_letter_of_an_appeal_keeps_its_kind_in_the_inbox(self):
+        out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": False}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"], "kind" in out["ruled"], out["from"], out["tags"]), ("appeal", False, False, INSURER, [1]))
+        out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": True}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"]), ("appeal", False))
+
     def test_the_first_rule_wins(self):
         bill = ins_rule(11, 0, kind="bill", tags=[], **{"from": ""})
         out, _ = docrules.run([ins_rule(10, 1), bill], {"filed": True}, self.pp, {1})
@@ -576,7 +582,6 @@ class Served(RouteCase):
             self.assertEqual(str(got.exception), "There's nothing to change.")
         self.assertEqual(doccat.clean({"note": "n"}, set(), was), {**was, "note": "n"}, "ruled and suggest kept by any other change")
         self.assertEqual(doccat.clean({"ruled": {}, "kind": "bill"}, set(), was)["ruled"], was["ruled"], "ruled is never a change's")
-
 
 
 T = datetime.date(2026, 12, 18)
