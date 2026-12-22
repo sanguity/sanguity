@@ -220,11 +220,12 @@ html:has(#view-labs:not([hidden]) #labsChart:not([hidden]) .ck-foot){scroll-padd
 .res-wrap td.rng>svg.ck-pos{grid-area:1/2}
 .res-wrap td.rng>svg.spark{grid-area:1/3;width:64px;height:24px;overflow:visible}   /* a ▲ at its end whole */
 /* "Reported 12.5 g/dL, ref 13.5–17.5" wraps under its value: its length never widens the value's column, which took the
-   test names' whole width in the docked drawer (#1994) */
-@container (width >= 28em){
+   test names' whole width in the docked drawer (#1994). Narrower than 34em a row is stacked: beside the other columns the
+   names had 55 px at 430 px, a large phone's width */
+@container (width >= 34em){
   .res-wrap td:nth-child(2)>.orig{width:0;min-width:100%}
 }
-@container (width < 28em){
+@container (width < 34em){
   .res-wrap .rng-t::before{content:"Ref range " / "";color:var(--muted)}
 }
 /* …and where even that's too narrow (text at 200% on a phone), the range, strip and sparkline wrap as they fit */

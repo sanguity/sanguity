@@ -18316,8 +18316,8 @@ def household_start_check(check, browser, base, cookies):
 
 def res_reported_1994_check(check, browser, base, cookies):
     """(#1994) the docked drawer's results with lab units chosen (SI): "Reported 12.5 g/dL, ref 13.5–17.5" wraps under its
-    value, so at 1280 and 1400 px each test's name keeps 100 px or more and its ? is inside the table and takes a click;
-    at 390 px (stacked) the line isn't squeezed to the value's width. The units go back in finally. Returns script errors."""
+    value, so at 1280 and 1400 px, and on a large phone (430 px), each test's name keeps 100 px or more and its ? is inside
+    the table and takes a click; at 390 px (stacked) the line isn't squeezed to the value's width. The units go back in finally. Returns script errors."""
     errs = []
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -18341,13 +18341,13 @@ def res_reported_1994_check(check, browser, base, cookies):
         pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
         pg.evaluate("openEvent(EV.filter(e => e.k === 'lab' && !e.hidden && (e.res || []).some(([s, p]) => p.orig)).at(-1))")
         pg.wait_for_selector("#dbody .res-wrap td:nth-child(2) > .orig", timeout=10000)
-        for w in (1280, 1400, 390):
+        for w in (1280, 1400, 430, 390):
             pg.set_viewport_size({"width": w, "height": 900})
             pg.wait_for_timeout(300)
             got[w] = pg.evaluate(READ)
-        check("The docked drawer's results with lab units chosen (#1994): each name keeps its room and its ? takes a click at 1280 and 1400 px, "
+        check("The docked drawer's results with lab units chosen (#1994): each name keeps its room and its ? takes a click at 1280, 1400 and 430 px, "
               "the reported line wrapped under the value; at 390 px that line has the row's room",
-              got["put"] == 200 and all(got[w]["name"] >= 100 and got[w]["q"] for w in (1280, 1400)) and got[390]["q"] and got[390]["orig"] >= 150, got)
+              got["put"] == 200 and all(got[w]["name"] >= 100 and got[w]["q"] for w in (1280, 1400, 430)) and got[390]["q"] and got[390]["orig"] >= 150, got)
     finally:
         if was is not None:
             pg.evaluate(put, was)
