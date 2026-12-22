@@ -601,7 +601,8 @@ function ofsHow(st, s, v) {
 }
 const OFS_STORAGE_DELETES = {
   s3: "Sanguity then never deletes anything there: set a lifecycle rule at the storage, and give Sanguity a key without permission to " +
-    "delete. That keeps copies safe even from someone who takes over this server.",
+    "delete. Keep older versions on in the bucket too: such a key can still write over a copy. Together they keep copies safe even from " +
+    "someone who takes over this server, for as long as the rule keeps older versions.",
   webdav: "Sanguity then never deletes a copy or a key envelope there, only a temporary file of its own left by a broken upload. Your server " +
     "needs a rule that deletes old copies. An account that can rename files can usually delete them too, so this doesn't keep copies safe " +
     "from someone who takes over this server."};

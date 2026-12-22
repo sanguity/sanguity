@@ -1375,8 +1375,8 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 - **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
   7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
   storage does", where Sanguity never deletes a copy there: set a lifecycle rule at the storage and give Sanguity a
-  key without permission to delete, which keeps copies safe even from someone who takes over this server (S3; for
-  WebDAV, below). **Lock each
+  key without permission to delete in a bucket that keeps older versions (such a key can still write over a copy),
+  which keeps copies safe even from someone who takes over this server (S3; for WebDAV, below). **Lock each
   copy for (days):** object lock, on a bucket made with it on (S3 only); a locked copy can't be deleted by anyone
   until its lock ends.
 - **Checks.** Monthly by default (or weekly, or never), the newest copy is downloaded and test-restored into a
@@ -1412,7 +1412,7 @@ They're listed because people use them. Sanguity has no tie to any of them.
   Nextcloud, PHP's and the web server's time limits). A refused or broken upload is said on the card.
 - **No object lock:** WebDAV has none, so copies can't be locked. With "My storage does" the server needs a rule of its own
   that deletes old copies, and old key envelopes with them. An account that can rename files can usually delete them too, so
-  unlike an S3 key without permission to delete, this doesn't protect copies from someone who takes over this server.
+  unlike an S3 key without permission to delete in a bucket that keeps older versions, this doesn't protect copies from someone who takes over this server.
 - **The trash bin:** what Sanguity deletes on Nextcloud or ownCloud goes to the account's trash bin and counts toward its
   space until it's emptied. That includes key envelopes under an old recovery phrase, which the old phrase still opens:
   after changing the phrase because someone else may have it, empty the trash bin too.
