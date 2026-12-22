@@ -53,12 +53,10 @@ The owner does this, in their own words: nothing in this repository posts to tru
 3. Keep `version` at `1.0.0`. The catalog moves daily, so on the day, before copying: if their `library/hashes.yaml`
    has a newer library than `app.yaml`'s `lib_version`, or `python3 .github/scripts/port_validation.py` finds one of
    our default ports taken, change it here first (`lib_version` and `lib_version_hash`, or the port in
-   `questions.yaml`; and `TRUENAS_APPS` in [`../catalogs.env`](../catalogs.env) to their newest commit), then build the
-   files again as in step 5.
-4. In the fork (it needs Docker): `python3 .github/scripts/check_metadata.py --train community --app sanguity` finds
-   nothing to change; `python3 .github/scripts/port_validation.py` finds no default taken (if one is, take the next
-   free ones it prints, here first); `python3 .github/scripts/ci.py --app sanguity --train community --test-file
-   basic-values.yaml` starts the app.
+   `questions.yaml`; and in [`../catalogs.env`](../catalogs.env) `TRUENAS_APPS` to their newest commit, with
+   `TRUENAS_VALIDATION`'s digest), then build the files again as in step 5.
+4. The release's deploy test ran their `ci.py` on this folder with each test values file, and the `templates` job their
+   `check_metadata.py` and `port_validation.py`: link that run in the pull request.
 5. Open a draft pull request linking the issue, and attach `docs/stores/icon-1024.png` and the five
    `docs/stores/gallery-N-2160x1350.png`, in order. Their reviewer uploads them to `media.sys.truenas.net`, where
    `app.yaml` already links them (`icons/icon.png`, `screenshots/screenshot1.png` to `screenshot5.png`, in that

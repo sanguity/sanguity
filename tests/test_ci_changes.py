@@ -714,9 +714,9 @@ class TemplatesJob(unittest.TestCase):
         nightly runs main's check.yml on dev's tree, so a commit in it was the last release's (2026-12-21: library 2.3.19
         there, 2.3.23 in dev's app)."""
         pins = dict(re.findall(r"^([A-Z_]+)=(\S+)$", self.read("deploy", "catalogs.env"), re.M))
-        self.assertEqual(sorted(pins), ["CASAOS_APPSTORE", "CASAOS_BUILD", "TRUENAS_APPS"])
-        for name, commit in pins.items():
-            self.assertRegex(commit, r"^[0-9a-f]{40}$", name)
+        self.assertEqual(sorted(pins), ["CASAOS_APPSTORE", "CASAOS_BUILD", "TRUENAS_APPS", "TRUENAS_VALIDATION"])
+        for name, pin in pins.items():
+            self.assertRegex(pin, r"^ghcr\.io/truenas/apps_validation:slim@sha256:[0-9a-f]{64}$" if name == "TRUENAS_VALIDATION" else r"^[0-9a-f]{40}$", name)
         # owner OK 2026-12-22 (#1757 slices 5-8 Q2): was ef9dc240 in check.yml, library 2.3.23's; 2.3.24 is the newest there
         self.assertEqual(pins["TRUENAS_APPS"], "2a91d653479b62e196fe6c9eab50fbac9750ff62")
         run = next(str(st["run"]) for st in workflow()["jobs"]["templates"]["steps"] if "truenas/apps.git" in str(st.get("run", "")))
@@ -993,6 +993,81 @@ class StoresJob(unittest.TestCase):
         run = next(str(s["run"]) for s in steps if "deploy/stores.py bundle" in str(s.get("run", "")))
         self.assertIn(dry, run.splitlines(), "the dry run is release.yml's stores command, only its inputs made up")
         self.assertFalse(re.search(r"\b(push|gh release|docker login)\b", run), "a dry run: nothing pushed or attached")
+
+
+def deploy_test_workflow():
+    """.github/workflows/deploy-test.yml as YAML, read as workflow() reads check.yml."""
+    if yaml is None:
+        raise AssertionError("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+    with open(os.path.join(changelog.ROOT, ".github", "workflows", "deploy-test.yml"), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    wf["on"] = wf.pop(True, wf.get("on"))
+    return wf
+
+
+class StoreDeployTests(unittest.TestCase):
+    """(#1757, #1758, #1759) deploy-test.yml runs each store's files from the release as that store would, then a first run
+    on each; release.yml waits for the files to be attached."""
+
+    def setUp(self):
+        self.wf = deploy_test_workflow()
+        self.job = self.wf["jobs"]["stores"]
+        self.runs = {st["name"]: str(st["run"]) for st in self.job["steps"] if "run" in st}
+
+    def one(self, words):
+        got = [r for r in self.runs.values() if words in r]
+        self.assertEqual(len(got), 1, words)
+        return got[0]
+
+    def test_each_store_has_its_step(self):
+        self.assertEqual(self.job["strategy"], {"fail-fast": False, "matrix": {"store": ["truenas", "unraid", "casaos"]}})
+        self.assertEqual(sorted(st["if"] for st in self.job["steps"] if "matrix.store" in str(st.get("if"))),
+                         ["matrix.store == 'casaos'", "matrix.store == 'truenas'", "matrix.store == 'unraid'"])
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})
+        self.assertNotIn("permissions", self.job)
+        self.assertNotIn("secrets.", yaml.safe_dump(self.job))
+        self.assertNotIn("GH_TOKEN", self.job["env"])
+        self.assertEqual([st["name"][:17] for st in self.job["steps"] if "github.token" in yaml.safe_dump(st)], ["The stores' files"],
+                         "the stores' own scripts never see the token")
+        self.assertFalse([r for r in self.runs.values() if "${{" in r], "outside text reaches a script as a variable only")
+        self.assertFalse(re.search(r"\b(git push|docker push|docker login|gh release upload)\b", "\n".join(self.runs.values())), "nothing is sent")
+
+    def test_the_releases_own_files(self):
+        """A release's run takes what the stores job attached, never a copy built in its place."""
+        run = self.one("gh release download")
+        self.assertIn('if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || {', run)
+        self.assertLess(run.index("gh release download"), run.index("deploy/stores.py bundle"))
+        self.assertEqual(release_workflow()["jobs"]["deploy-test"]["needs"], ["version", "release", "stores"])
+        self.assertEqual(self.wf["jobs"]["deploy"]["if"], "${{ !inputs.image }}")
+
+    def test_truenas(self):
+        run = self.one(".github/scripts/ci.py")
+        self.assertIn('--train community --app sanguity --test-file "$values" --skip-metadata', run)
+        self.assertLess(run.index('CONTAINER_IMAGE = \\"$TRUENAS_VALIDATION\\"'), run.index("ci.py"), "the image it renders with, by digest")
+        values = re.search(r"for values in (.+); do", run).group(1).split()
+        self.assertEqual(sorted(values), sorted(os.listdir(os.path.join(changelog.ROOT, "deploy", "truenas", "sanguity", "templates", "test_values"))),
+                         "their CI runs every test values file, so does this")
+        self.assertEqual(values[-1], "basic-values.yaml", "the render the first run starts: ports 8730 and 8731")
+
+    def test_unraid(self):
+        self.assertIn('deploy/stores.py unraid-run --template "$FILES/unraid/templates/sanguity.xml" --image "$IMAGE:$TAG")', self.one("unraid-run"))
+        steps = workflow()["jobs"]["release-image"]["steps"]
+        aio = next(str(s["run"]) for s in steps if "--name sanguity-aio" in str(s.get("run", "")))
+        self.assertIn("deploy/stores.py unraid-run --image sanguity-release:ci --name sanguity-aio", aio)
+        self.assertNotIn("docker run -d", aio, "the template's command, not one written by hand")
+
+    def test_casaos(self):
+        run = self.one("build_dist.sh")
+        for said in ("validate_compose.py --app-path Sanguity", 'ACTION_REF="$CASAOS_BUILD" ./scripts/build_dist.sh',
+                     "for arch in amd64 arm64 arm; do", '"$built/docker-compose.amd64.yml" up -d'):
+            self.assertIn(said, run)
+
+    def test_a_first_run_on_each(self):
+        run = self.one("smoke.py --code")
+        self.assertIn('"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$TAG/tests/docker_smoke.py"', run)
+        self.assertIn('[ "$v" = "$TAG" ]', run)
+        step = next(st for st in self.job["steps"] if st.get("run") == run)
+        self.assertNotIn("if", step)
 
 
 if __name__ == "__main__":
