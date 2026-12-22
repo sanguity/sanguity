@@ -1746,6 +1746,7 @@ class SeveralImports(unittest.TestCase):
                     for x in s:
                         x["pts"] = [[p[0], p[1], p[2], p[3] + shift, *p[4:]] for p in x["pts"]]
                     data, seen = {"events": e, "labs": s, "details": d, "costs": []}, records._dec
+                    # weakened: the real one runs, counted
                     with mock.patch.object(records, "_dec", side_effect=seen) as dec:
                         preview.find(db, pid, "sanguity", json.loads(json.dumps(data)))
                     read.append(dec.call_count)
