@@ -706,7 +706,8 @@ class PlainServer(WithFake):
                     self.addCleanup(setattr, self.fake, "_put", self.fake._put)
 
                     def slow(handler, path, was=self.fake._put, send=self.fake._send):   # (the proxy gave up waiting; the server hadn't)
-                        self.fake._send = lambda h, status, *a, **k: send(h, 504, b"", **k)
+                        # only this PUT's answer: the client's next request can come before _send is put back
+                        self.fake._send = lambda h, status, *a, **k: send(h, 504, b"", **k) if h is handler else send(h, status, *a, **k)
                         try:
                             was(handler, path)
                         finally:
