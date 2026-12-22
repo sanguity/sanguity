@@ -1375,6 +1375,12 @@ class WordsPage(unittest.TestCase):
         # only a unit is found by a unit's spelling
         self.assertEqual(self.words("wordsFilter(wordsSections({allLabs: true}), '10³/µL').map(s => s.id)"), ["units"])
 
+    def test_costs_say_whose_words_they_are(self):   # (slice 11 review) every reader sees them, wherever they live
+        said = self.words("wordsSections().map(s => [s.id, s.note ?? null])")
+        self.assertEqual({i: n for i, n in said if n}, {"costs": "These are words U.S. health insurance uses."})
+        self.assertEqual(explanations.lint(dict(said)["costs"]), [])
+        self.assertEqual(self.words("wordsFilter(wordsSections(), 'deductible').find(s => s.id === 'costs').note"), dict(said)["costs"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
