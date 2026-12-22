@@ -526,6 +526,13 @@ release's upgrade notes ask for something by hand, on an install built from a ch
 or an import runs: the page says why, and the steps by hand above still work. To take the updater out, remove the
 line from `.env`, then run `docker compose --profile updater rm -sf updater`.
 
+Where the install's folder may be: the updater runs `compose.yaml` and `.env` with the Docker socket, so they must be in
+a folder Sanguity itself can't write. **Don't keep them inside `DATA_DIR`, `BACKUP_DIR` or `WATCH_DIR`, and don't point
+one of those at the install's own folder** (`DATA_DIR=.`, for example, or a folder above the install's with the data
+in it). When they are, the updater says it isn't ready and why, and **Update now** isn't offered. An absolute
+`DATA_DIR` elsewhere, or the default `./data` beside `compose.yaml`, is fine. TrueNAS, Unraid and CasaOS don't use the
+updater, so this doesn't apply there; they update from their own pages.
+
 ### Upgrading to a release
 
 To move a checkout install onto the published image, keeping its data, key and settings:
@@ -1264,7 +1271,13 @@ file's checksum, the database's row counts, that this install's key opens it, th
 and document the database names is in it), says whether it's good, and deletes
 the copy; the live data isn't touched. The backups go to `BACKUP_DIR`, so copy that folder off this machine too. The
 row counts are sealed with the encryption key: a backup made where the key file can't be read (a cron job without it)
-is written without them, says so, and Check a backup reports it.
+is written without them and without its seal, says so, and Check a backup reports it as not good.
+A backup is sealed with the encryption key, so Check a backup and a restore notice when it isn't as it was made. A backup
+made by 0.3.7 or an earlier version has no seal: Check says it can't tell whether it was changed, and a restore asks you to
+type yes (`--unsealed` answers it in a script). A backup a later version made without one (the key couldn't be read, or a
+development copy made it before backups were sealed) is not good: Check says so, a restore says so before it asks, and the
+way to put it right is a new backup. The one-click update's own way back takes only a sealed backup, as every backup the
+update makes is.
 
 **The phone and watch data** (#227) is in every backup: for each profile, the watch receiver's database (`watch.db`,
 copied as the receiver last saved it, still encrypted) and every upload it archived (`raw/`), so readings that came
@@ -1371,8 +1384,12 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; once it's
   confirmed, the key envelope is written under it and this server keeps only the new one. Envelopes the storage still
   holds under the old phrase (still locked, older versions the storage keeps, or any with “My storage does”) open with
-  the old phrase until they're deleted. Choosing to keep the key file yourself leaves nothing at the
-  storage that holds the key: the key file is then the only way to open the copies.
+  the old phrase until they're deleted. Choosing to keep the key file yourself first deletes this server's key
+  envelopes from the storage, then forgets the phrase. Until the deleting has finished the phrase stays kept, the card
+  says so, and it's tried again every hour; any envelope that is still locked, or left because the storage deletes
+  old copies itself, is named on the card with the reason, tried again at each look, and still opens with the old phrase
+  until it is gone. Once none is left, the key file is the only way to open the copies. If the storage can't be reached
+  any more, **Change where** is allowed after that, and the card says the envelopes stay at the earlier place. If someone may hold both an envelope and the words, rotate the key (below, Rotate the key).
 - **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
   7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
   storage does", where Sanguity never deletes a copy there: set a lifecycle rule at the storage and give Sanguity a
@@ -1384,9 +1401,12 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   temporary folder; **Check** beside a copy does it now. **Bring back** puts a copy back as a backup on this server.
   The card says when a send failed, a check found a copy not good, or a copy has gone from the storage, and
   "late" shows beside Backups in the sidebar.
-- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on; or deletes
-  every copy and this server's key envelope there, except what's still locked, and forgets both (not offered with "My
-  storage does"). Locked copies and envelopes stay until their lock ends. Where the storage keeps older
+- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on (the copies stay at that
+  storage, named in the dialog, and Sanguity no longer deletes old ones there); or deletes
+  every copy and this server's key envelopes there, except what's still locked, and forgets both (not offered with "My
+  storage does"). Locked copies and envelopes stay until their lock ends, and the card says how many are left. **Change where** doesn't delete what is at the
+  earlier place either: the page says how many copies are still there, and the delete-a-profile dialog says records stay in them
+  until they're deleted at that storage. Where the storage keeps older
   versions of files (Backblaze B2 does unless told not to), a deleted copy or key envelope stays there as an older version
   until the storage's own rule removes it.
 
