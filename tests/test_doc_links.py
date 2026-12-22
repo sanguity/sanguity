@@ -1183,6 +1183,91 @@ class ExportRestore(unittest.TestCase):
             self.assertNotIn(word, view)
 
 
+class ScannedResultsFollow(unittest.TestCase):
+    """(#1398) Results read from a document keep its first record's key beside its id, so they keep their document when an
+    Export is loaded or an import undone and loaded again gives the documents new ids."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.pid = prof.create_profile(db, "Kit (fictional)", owner_id=ROBIN["id"])
+        cls.events = [{"id": 1, "t": DAY + "T11:00:00", "k": "document", "title": "Lab report scan", "key": REPORT},
+                      {"id": 2, "t": DAY + "T07:00:00", "k": "labitem", "title": "Lipid panel", "key": "scan-labs:quest:lipid"},
+                      {"id": 3, "t": DAY + "T07:00:00", "k": "lab", "title": "1 result", "key": "scan-labs:labday:" + DAY}]
+        cls.files = {"report.pdf": b"%PDF-1.4 a fictional lab report"}
+        cls.folder = os.path.join(TMP, "scanned-set")
+        prof.import_dataset(db, cls.pid, dataset(cls.folder, cls.events[:1], cls.files))
+        cls.doc = cls.doc_of(cls.pid)
+        cls.key = doccat.scan_key(db, cls.pid, cls.doc)
+        scan = {"doc": cls.doc, "key": cls.key}
+        prof.import_dataset(db, cls.pid, dataset(cls.folder, cls.events, cls.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": dict(scan)}, 3: {"type": "labday", "ids": [2], "scan": dict(scan)}}))
+        cls.c = TestClient(main.app)
+        assert cls.c.post("/api/login", json={"username": "robin", "password": PW}, headers=H).status_code == 200
+
+    @staticmethod
+    def doc_of(pid):
+        e = next(e for e in served(pid)["events"] if e.get("key") == REPORT)
+        return documents.DOC_URL.search(json.loads(records.details(db, pid, [e["id"]])[0])["details"][str(e["id"])]["url"]).group(1)
+
+    def seen(self, pid):
+        """(the report's document id, its links' record titles, the scan.doc each result's details now say)."""
+        doc = self.doc_of(pid)
+        evs = {e["id"]: e for e in served(pid)["events"]}
+        links = {d["doc"]: d["links"] for d in documents.listing(db, pid)["docs"]}[doc]
+        said = {evs[i]["title"]: json.loads(records.details(db, pid, [i])[0])["details"][str(i)]["scan"]["doc"] for i in evs if evs[i]["k"] != "document"}
+        return doc, sorted(evs[x["id"]]["title"] for x in links if x.get("id") in evs), said
+
+    def test_the_key_is_the_first_records(self):
+        self.assertEqual(self.key, REPORT)
+        self.assertIsNone(doccat.scan_key(db, self.pid, "no-such-document"))
+        self.assertEqual(self.seen(self.pid)[1], ["1 result", "Lab report scan", "Lipid panel"])
+
+    def test_an_export_loaded_into_a_new_profile_keeps_every_link(self):
+        r = self.c.get(f"/api/profiles/{self.pid}/export", headers=H)
+        self.assertEqual(r.status_code, 200)
+        new = prof.create_profile(db, "Kit again (fictional)", owner_id=ROBIN["id"])
+        export.import_archive(db, new, io.BytesIO(r.content))
+        doc, titles, said = self.seen(new)
+        self.assertNotEqual(doc, self.doc, "the document has a new id")
+        self.assertEqual(titles, ["1 result", "Lab report scan", "Lipid panel"])
+        self.assertEqual(set(said.values()), {doc}, "the drawer's Open the document is given the document here")
+
+    def test_an_import_undone_and_loaded_again_keeps_every_link(self):
+        pid = prof.create_profile(db, "Kit undone (fictional)", owner_id=ROBIN["id"])
+        scan = {"doc": "an-older-id", "key": REPORT}
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "scanned-again"), self.events, self.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": dict(scan)}, 3: {"type": "labday", "ids": [2], "scan": dict(scan)}}))
+        doc, titles, said = self.seen(pid)
+        self.assertEqual(titles, ["1 result", "Lab report scan", "Lipid panel"])
+        self.assertEqual(set(said.values()), {doc})
+
+    def test_results_saved_before_have_no_key_and_work_as_they_did(self):
+        pid = prof.create_profile(db, "Kit old (fictional)", owner_id=ROBIN["id"])
+        folder = os.path.join(TMP, "scanned-old")
+        prof.import_dataset(db, pid, dataset(folder, self.events[:1], self.files))
+        doc = self.doc_of(pid)
+        prof.import_dataset(db, pid, dataset(folder, self.events, self.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": doc}}, 3: {"type": "labday", "ids": [2], "scan": {"doc": doc}}}))
+        self.assertEqual(self.seen(pid)[1], ["1 result", "Lab report scan", "Lipid panel"])
+
+    def test_a_key_naming_nothing_here_resolves_to_nothing(self):
+        pid = prof.create_profile(db, "Kit other (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "scanned-other"), self.events, self.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": "gone-id", "key": "fhir:DocumentReference/not-here"}},
+            3: {"type": "labday", "ids": [2], "scan": {"doc": "gone-id", "key": "fhir:DocumentReference/not-here"}}}))
+        doc, titles, said = self.seen(pid)
+        self.assertEqual(titles, ["Lab report scan"])
+        self.assertEqual(set(said.values()), {"gone-id"})
+
+    def test_a_saved_read_gets_the_key(self):
+        from server import jobs
+        data = {"details": {"1": {"type": "result", "scan": {"doc": self.doc}}, "2": {"type": "labday", "scan": {"doc": "no-such"}}, "3": {"type": "x"}}}
+        jobs._keyed_scan(db, self.pid, data)
+        self.assertEqual(data["details"]["1"]["scan"], {"doc": self.doc, "key": REPORT})
+        self.assertEqual(data["details"]["2"]["scan"], {"doc": "no-such"})
+
+
 class KeyMoves(unittest.TestCase):
     """Task 13: a rebuild of the setup build (edits.follow_rebuild) or a re-key of a stamped record
     (records.rekey_stamped) moves a link's record side (rec_hash, body.rec.key) as #1879 moves its document side, in

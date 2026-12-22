@@ -155,6 +155,15 @@ def key_hash(db, key):
     return got
 
 
+def scan_key(db, pid, doc):
+    """(#1398) The key of the document's first record (edits.key_of), kept beside its id in the details of results read from
+    it, so they find it again when the documents get new ids; None when no record of the profile holds it."""
+    try:
+        return edits.key_of(first_event(db, pid, doc))
+    except NotFound:
+        return None
+
+
 def first_event(db, pid, doc):
     """The stored body (edits._event, as imported) of the document's first record, the lowest id of the profile's
     records linking to it (records.document_events), with its "id": what its Title and Date corrections and its
@@ -599,6 +608,7 @@ def _links(db, pid, data, events, details, files, first, by_id):
     if not docs:
         return
     made = {d: [] for d in docs}   # doc: [(reference, link)]
+    by_key = None   # the key of each record holding a file: its document (built when a scanned result needs it)
     for e in events:
         eid = e.get("id")
         doc = files.get(eid)
@@ -607,6 +617,13 @@ def _links(db, pid, data, events, details, files, first, by_id):
         d = details.get(str(eid))
         scan = d.get("scan") if isinstance(d, dict) else None
         sdoc = scan.get("doc") if isinstance(scan, dict) else None
+        if isinstance(scan, dict) and not (isinstance(sdoc, str) and sdoc in made) and isinstance(scan.get("key"), str):
+            # (#1398) the document's id changed (an export, an import undone and loaded again): found by its first record's key
+            if by_key is None:
+                by_key = {edits.key_of(x): files[x.get("id")] for x in events if x.get("id") in files}
+            sdoc = by_key.get(scan["key"])
+            if isinstance(sdoc, str) and sdoc in made:
+                details[str(eid)] = {**d, "scan": {**scan, "doc": sdoc}}   # the drawer opens what is resolved here
         if isinstance(sdoc, str) and sdoc in made and sdoc != doc:
             made[sdoc].append(({"type": "event", "key": edits.key_of(e)}, {"type": "event", "id": eid}))
     oop = data.get("oop") if isinstance(data.get("oop"), dict) else {}
