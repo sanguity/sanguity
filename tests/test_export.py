@@ -1562,8 +1562,9 @@ class SeveralImports(unittest.TestCase):
             self.assertTrue(all(x["found"] for x in d["edits"]), d["edits"])
             day = next(e for e in d["events"] if e["k"] == "lab" and e["t"][:10] == "2024-01-05")
             self.assertEqual(day["title"], "Clinic draw (fictional)")
-            listed = self.robin.get(f"/api/profiles/{pid}/documents").json()
-            self.assertIn(day["id"], [x.get("id") for f in listed["documents"] for x in f.get("links") or []], listed)
+            listed = self.robin.get(f"/api/profiles/{pid}/documents").text
+            self.assertIn(day["id"], [x.get("id") for f in json.loads(listed).values() for g in (f if isinstance(f, list) else [])
+                                      if isinstance(g, dict) for x in g.get("links") or []], listed)
 
     def test_2041_a_hidden_lab_day_hides_its_own_results_alone(self):
         for how in ("one", "both"):
@@ -1642,6 +1643,28 @@ class SeveralImports(unittest.TestCase):
         self.assertFalse(again["new"], again)
         self.assertEqual(seen(), want)
 
+    def test_2041_two_versions_of_one_result_never_take_each_others_place(self):
+        """One Observation as two imports have it, at one time with two values, on a profile that has the first: the
+        second is added with its row, the first stays."""
+        def draw(imp, base, v, lo=None, hi=None):
+            t, k = "2024-01-05T09:00:00", {"key": "fhir:Observation/1"}
+            return ([{"id": base, "t": t, "k": "labitem", "title": "Glucose", "sub": "", "hidden": 1, "imp": imp, **k},
+                     {"id": base + 1, "t": t, "k": "lab", "title": "1 lab result", "sub": "Glucose", "imp": imp, "key": "fhir:labday:2024-01-05"}],
+                    {str(base): {"type": "result", "order": "Glucose", "rows": [["Glucose", str(v), "mg/dL", "", ""]], "keys": ["fhir:Observation/1"]},
+                     str(base + 1): {"type": "labday", "ids": [base]}},
+                    [{"name": "Glucose", "unit": "mg/dL", "key": "loinc:2345-7", "panel": "", "imp": imp, "pts": [[t, v, lo, hi, "", str(v)]]}])
+        for n, b in enumerate((draw(2, 11, 95), draw(2, 11, 90, 70, 99))):   # another value, or another range
+            a = draw(1, 1, 90)
+            pid = self.made(f"Two versions {n} 2041 (fictional)", {"events": a[0], "details": a[1], "labs": a[2], "costs": []})
+            files = self.crafted(a[0] + b[0], a[2] + b[2], {**a[1], **b[1]})
+            kept = lambda: [p[1:4] for s in json.loads(zipfile.ZipFile(io.BytesIO(self.zipped(pid))).read("data.json"))["labs"] for p in s["pts"]]   # noqa: B023, E731
+            want = [p[1:4] for p in (a[2][0]["pts"][0], b[2][0]["pts"][0])]
+            self.job(pid, files)
+            self.assertEqual(sorted(kept(), key=str), sorted(want, key=str), n)
+            self.days(pid)
+            self.job(pid, files, end="discarded")
+            self.assertEqual(len(kept()), 2, n)
+
     # ---- #2042: an export holding another format's upload
 
     def test_2042_an_export_holding_an_apple_health_upload_is_read_as_sanguitys(self):
@@ -1692,6 +1715,8 @@ class SeveralImports(unittest.TestCase):
         d = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("data.json"))
         key = {str(e["id"]): e["key"] for e in d["events"]}
         own = lambda x: {k: v for k, v in x.items() if k not in ("id", "imp", "ver", "rev")}   # noqa: E731
+        # (one put back says who made it in its value too, as their account is on the other install)
+        said = lambda x: {**own(x), "value": {k: v for k, v in x["value"].items() if k != "by"}} if "value" in x else own(x)   # noqa: E731
         docs = lambda x: {**x, "url": x["url"] and x["url"].rsplit("/", 1)[-1]} if isinstance(x, dict) and "url" in x else x   # noqa: E731
         held = {}
         for e in d["events"]:
@@ -1700,7 +1725,7 @@ class SeveralImports(unittest.TestCase):
         return {"events": sorted((json.dumps([own(e), docs(d["details"].get(str(e["id"])))], sort_keys=True) for e in d["events"] if e["k"] != "lab")),
                 "lab days": {k: sorted(v) for k, v in held.items()},
                 "labs": sorted(json.dumps([s["key"], s["name"], s["unit"], p]) for s in d["labs"] for p in [*s["pts"], *(s.get("txt") or [])]),
-                "corrections": {k: sorted(json.dumps(own(x), sort_keys=True) for x in v) for k, v in d["corrections"].items()},
+                "corrections": {k: sorted(json.dumps(said(x), sort_keys=True) for x in v) for k, v in d["corrections"].items()},
                 "links": [(x["doc"], x["rec"], x["state"]) for x in d["docLinks"]],
                 "catalogue": sorted(json.dumps(own(x), sort_keys=True) for x in d["docCatalog"]), "tags": d["docTags"],
                 "journal": [own(x) for x in d["journal"]], "bills": [own(x) for x in d["costBills"]]}
