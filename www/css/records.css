@@ -1074,7 +1074,6 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 .link-gone{border-style:dashed}
 .link-un{margin:0}
 .rec-pick-dlg{width:min(36rem,calc(100vw - 2 * var(--sp-3)))}
-.rec-pick-dlg.sg-dlg-center{padding:var(--sp-4) var(--sp-5)}
 .rec-pick-find{display:flex;flex-direction:column;gap:var(--sp-1)}
 .rec-pick-find[hidden]{display:none}
 .rec-pick-how{border:0;margin:0 0 var(--sp-2);padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4)}

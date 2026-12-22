@@ -1214,6 +1214,9 @@ def _entry(db, pid):
         for d, x in doc_list.items():
             x["links"] = links.get(d, [])
             x["made"] = made.get(d, frozenset())   # (documents 3b) the import's links, hidden ones too: never listed
+        cats = {e.get("id"): e.get("doc") for e in data.get("events") or [] if isinstance(e, dict)}
+        for x in doc_list.values():   # (#1402) its catalogue as these records serve it: the page tells its copy is older
+            x["cat"] = cats.get(x["events"][0])
         entry["doc_list"] = doc_list
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
