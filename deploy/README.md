@@ -68,6 +68,9 @@ attaches them to the published release:
 Nothing is sent to any store: each submission is made by hand, from these files (each folder's README says how). The
 `templates` job runs the same command on every pull request and before every release, with a made-up digest.
 
+Release.yml's last job, `unraid-templates`, copies `unraid/` into our own repository of the Unraid template,
+[sanguity/unraid-templates](https://github.com/sanguity/unraid-templates) (#1759).
+
 ## Checks
 
 `python3 deploy/check.py` (run by the `templates` job in [`check.yml`](../.github/workflows/check.yml)):

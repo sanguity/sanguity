@@ -13,7 +13,7 @@
   <Changes>[b]See the changelog:[/b] https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md</Changes>
   <Category>Productivity: Tools:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/sanguity/sanguity/main/deploy/unraid/sanguity.xml</TemplateURL>
+  <TemplateURL>https://raw.githubusercontent.com/sanguity/unraid-templates/main/templates/sanguity.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/icon-512.png</Icon>
   <Screenshot>https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-1-1280x800.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/sanguity/sanguity/main/docs/stores/screenshot-2-1280x800.png</Screenshot>
