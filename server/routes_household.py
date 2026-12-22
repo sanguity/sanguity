@@ -4,10 +4,10 @@ role on each profile is the membership itself, read in this request (main._profi
 a dose is logged, and a follow-up marked done, with the profile's own routes, which check its role.
 
   GET /api/household   -> {"day", "zone", "profiles": [{"id", "name", "role", "demo", "doses", "doses_more", "asneeded",
-                            "seen", "appointments", "followups", "news", "look"} | {"id", "name", "role", "demo", "error": true}],
+                            "also", "appointments", "followups", "news", "look"} | {"id", "name", "role", "demo", "error": true}],
                            "more", "left": [{"id", "name"}]}
-  seen: {medication's key: [ids of the doses typed in for it that day]}, of those doses and asneeded list, none left out:
-  what a dose logged from the page says it knew of (routes_meds.Dose).
+  also: {medication's key: [the day's doses of it on none of the rows listed]}, so the page draws every dose of the day
+  that a log from it says it knew of (household._also, routes_meds.Dose).
 """
 from fastapi import APIRouter, Depends, Request
 

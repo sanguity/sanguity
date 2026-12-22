@@ -98,21 +98,35 @@ def add(db, pid, who, dose):
 
 def unseen(db, pid, dose, seen):
     """(#1669) The typed doses logged of a dose's medication on its day that aren't among seen, the ids of those its page
-    listed: logged since, by anyone. Call inside the transaction that adds it, so two at once can't both find none. A
-    dose the page listed that's gone since isn't one; nor is the phone's, which has no id."""
+    showed: logged since, or never shown there. Call inside the transaction that adds it, so two at once can't both find
+    none. A dose the page showed that's gone since isn't one; nor is the phone's, which has no id."""
     seen = set(seen)
     return [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] == dose["t"][:10] and d["id"] not in seen]
 
 
-def said_unseen(doses):
-    """What's said of them, nothing having been logged: each as the log shows it to everyone on the profile."""
-    def one(d):
-        h, by = int(d["t"][11:13]), f", by {d['by']}" if d["by"] else ""
-        return f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}, {LABEL.get(d['status'], d['status']).lower()}{by}"
-    n = len(doses)
-    said = "; ".join(map(one, doses[:3])) + (f"; and {n - 3} more" if n > 3 else "")
-    return (f"{'Another dose' if n == 1 else f'{n} more doses'} of this {'was' if n == 1 else 'were'} logged since this page was "
-            f"shown: {said}. Nothing was added.")
+UNSEEN_NAMED = 3   # doses a refusal names, and so gives the ids of: the person knows of no more than those
+
+
+def said_unseen(doses, today, fmt=""):
+    """(what's said of them, nothing having been logged; the ids of those it names). Each as the log shows it to everyone
+    on the profile, with its day when that isn't today (the person's, a date); fmt: their date format (dates.format)."""
+    def when(d):
+        day, h = date.fromisoformat(d["t"][:10]), int(d["t"][11:13])
+        at = f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}, {LABEL.get(d['status'], d['status']).lower()}"
+        if day == today:
+            return at
+        said = day.isoformat() if fmt == "ymd" else f"{day.day} {day:%b}" if fmt == "dmy" else f"{day:%b} {day.day}"
+        return said + (f" {day.year}" if day.year != today.year and fmt != "ymd" else "") + ", " + at
+    named, n = doses[:UNSEEN_NAMED], len(doses)
+    if n == 1:
+        d = doses[0]
+        what = f"{d['by']} logged a dose of this ({when(d)})" if d["by"] else f"A dose of this is logged ({when(d)})"
+        said = f"Not logged. {what}, which this page didn't show."
+    else:
+        said = (f"Not logged. This page didn't show {n} logged doses of this: "
+                + "; ".join(when(d) + (f", by {d['by']}" if d["by"] else "") for d in named)
+                + (f"; and {n - len(named)} more" if n > len(named) else "") + ".")
+    return said, [d["id"] for d in named]
 
 
 def get(db, pid, did):

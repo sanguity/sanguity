@@ -2231,7 +2231,8 @@ plain on purpose (`AtRest`).
 - **Input:** none (`GET /api/household`, `server/routes_household.py`): no profile id; `household.left` ids not the
   caller's are ignored. A dose logged from the page goes to the profile's own route with `seen`, at most 1,000 whole
   numbers (`routes_meds.Dose`): they're only compared with the profile's own doses, inside the transaction that saves,
-  and a refusal (409) names the time, status and logger of doses the log shows every member.
+  and a refusal (409) names the day, time, status and logger, and gives the ids, of up to three doses the log shows
+  every member. `also` in the answer is the same: doses of the listed medications on no row, with who logged them.
 - **Who:** anyone signed in past the password-change and second-factor gates; memberships read in the request
   (`main._profiles_for`), an admin's too (`is_admin` is never read). A digest is kept per profile in memory, keyed by
   the records' revision, and read only after the membership is.

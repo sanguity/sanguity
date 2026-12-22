@@ -34,6 +34,23 @@ DOSE_DAYS = 3          # typed doses kept in a digest: the server's day and this
 log = logging.getLogger("sanguity.household")   # a profile that can't be read: its id, never its message (main.QuietTracebacks)
 
 
+def _also(doses, need, logged, iso):
+    """(#1669) {medication's key: [that day's doses of it on none of its rows]}, oldest first, for the medications listed:
+    one far from any scheduled time, or on a row past MOST_DOSES. As _logged, a typed one with who logged it ("by"), so
+    the page draws every dose of the day that a log from it says it knew of."""
+    drawn = [(x["med"], x["logged"]) for x in doses if x["logged"]] + [(x["med"], d) for x in need for d in x["logged"]]
+    out = {}
+    for x in sorted(logged, key=lambda d: str(d.get("t") or "")):
+        if str(x.get("t") or "")[:10] != iso or not any(r["med"] == x["med"] for r in (*doses, *need)):
+            continue
+        d = _logged(x)
+        if (x["med"], d) in drawn:
+            drawn.remove((x["med"], d))   # (the phone's have no id: two alike are two)
+            continue
+        out.setdefault(x["med"], []).append({**d, **({"by": x["by"]} if x.get("by") else {})})
+    return out
+
+
 def started(m, day):
     """meds.js:327 mrStarted: a current medication (its latest span open) one of whose spans has started by day
     ("YYYY-MM-DD") and hasn't ended before it."""
@@ -162,7 +179,7 @@ def _read(db, pid, key, held=None):
         phone = [r for r in rows if isinstance(r, list) and r and lo <= str(r[0])[:10] <= hi]
     lo, hi = near(DOSE_DAYS)
     doses = [{"id": d["id"], "med": d["med"], "t": d["t"], "status": d["status"], "slot": d["slot"], "asneeded": d["asneeded"],
-              "amount": d["amount"], "unit": d["unit"]}
+              "amount": d["amount"], "unit": d["unit"], "by": d["by"]}
              for d in med_log.listing(db, pid) if lo <= str(d["t"] or "")[:10] <= hi]
     fus = [{"id": f["id"], "text": f.get("text") or "", "due": f["due"],
             "about": {"id": f["about"].get("id"), "title": f["about"].get("title") or ""} if isinstance(f.get("about"), dict) else None}
@@ -222,14 +239,11 @@ def part(db, p, day, zone, held=None):
     doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day)
     last = (day + timedelta(days=FOLLOWUP_DAYS)).isoformat()
     iso = day.isoformat()
-    seen = {x["med"]: [] for x in doses + need}   # (what a log from the page says it knew of: med_log.unseen)
-    for d in dg["doses"]:
-        if d["med"] in seen and str(d["t"])[:10] == iso:
-            seen[d["med"]].append(d["id"])
+    also = _also(doses[:MOST_DOSES], need, dg["doses"] + phone, iso)
     fus = sorted((f for f in dg["followups"] if f["due"] <= last), key=lambda f: (f["due"], f["id"]))
     return {"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")),
             "doses": doses[:MOST_DOSES], "doses_more": max(0, len(doses) - MOST_DOSES), "asneeded": need,
-            "seen": {k: ids for k, ids in seen.items() if ids},
+            "also": also,
             "appointments": [{"day": a["day"].isoformat(), "at": _hm(a["at"], zone), "title": a["title"], "where": a["where"],
                               "who": a["who"], "source": a["source"]}
                              for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],
