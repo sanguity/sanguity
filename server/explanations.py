@@ -533,6 +533,12 @@ def _lab_name(e):
     return common.lab_defs().get(name, {}).get("display") or name or (e.get("aka") or e["labs"])[0]
 
 
+def _unit_spellings(e):
+    """A unit entry's spellings as the page writes them, each once (10³/µL, µIU/mL; never a key); not a report's code for
+    a degree, "degF", beside °F."""
+    return [u for u in dict.fromkeys(map(units.said, e["units"])) if not u.startswith("deg")]
+
+
 @functools.lru_cache(maxsize=None)
 def index():
     """What the page reads (GET /api/explanations): each entry's text and credit, and the codes, spellings, panel
@@ -557,14 +563,14 @@ def index():
         panels.append({"text": e["text"], "credit": credit[e["source"]], "reviewed": e["reviewed"], "page": e.get("page")})
         for x in e["names"] + e.get("aka", []):
             panel_names[common.panel_name(x).lower()] = n
-    units = {unit_key(u): {"says": e["says"], "text": e["text"]} for e in doc["units"] for u in e["units"]}
+    units_ = {unit_key(u): {"says": e["says"], "text": e["text"], "said": _unit_spellings(e)} for e in doc["units"] for u in e["units"]}
     terms, places = {}, {}
     for e in doc["terms"]:
         terms[e["id"]] = {"group": e["group"], "term": e["term"], "text": e["text"], "credit": credit[e["source"]],
                           "where": list(e["where"])}
         for p in e["where"]:
             places.setdefault(p, []).append(e["id"])
-    return {"labs": labs, "codes": codes, "names": names, "panels": panels, "panelNames": panel_names, "units": units,
+    return {"labs": labs, "codes": codes, "names": names, "panels": panels, "panelNames": panel_names, "units": units_,
             "terms": terms, "places": places}
 
 

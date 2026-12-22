@@ -506,7 +506,7 @@ class File(unittest.TestCase):
         self.assertEqual(ix["panels"], [{"text": GOOD["panels"][0]["text"], "credit": GOOD["sources"]["medlineplus"]["credit"],
                                          "reviewed": False, "page": GOOD["panels"][0]["page"]}])
         self.assertEqual(ix["panelNames"], {"blood count": 0, "cbc w/ auto diff": 0})
-        self.assertEqual(ix["units"], {"g/dl": {"says": "grams per decilitre", "text": GOOD["units"][0]["text"]}})
+        self.assertEqual(ix["units"], {"g/dl": {"says": "grams per decilitre", "text": GOOD["units"][0]["text"], "said": ["g/dL"]}})   # owner OK 2026-12-22
         self.assertEqual(ix["terms"]["plan-paid"], {"group": "costs", "term": "Plan paid", "text": GOOD["terms"][0]["text"],
                                                     "credit": "Written for Sanguity", "where": ["claim", "costs-claims"]})
         self.assertEqual(ix["places"], {"claim": ["plan-paid"], "costs-claims": ["plan-paid"], "lab-results": ["flag-high"],
@@ -1374,6 +1374,16 @@ class WordsPage(unittest.TestCase):
         self.assertEqual(got["10³/µL"], ["Thousands per microlitre"])
         # only a unit is found by a unit's spelling
         self.assertEqual(self.words("wordsFilter(wordsSections({allLabs: true}), '10³/µL').map(s => s.id)"), ["units"])
+
+    def test_words_units_are_spelled_as_people_write_them(self):   # (slice 11 review) never the index's lower-case key
+        said = self.words("Object.fromEntries(wordsSections().find(s => s.id === 'units').items.map(i => [i.title, i.said]))")
+        for title, want in (("Milli-international units per litre", ["mIU/L"]), ("Micro-international units per millilitre", ["µIU/mL"]),
+                            ("Millions per microlitre", ["M/µL", "10⁶/µL", "Million/µL"]), ("Micromoles per litre", ["µmol/L"]),
+                            ("Units per litre", ["U/L", "IU/L"]), ("Kilograms per square metre", ["kg/m²"]),
+                            ("Degrees Fahrenheit", ["°F"]), ("Degrees Celsius", ["°C"])):
+            self.assertEqual(said[title], want, title)
+        self.assertEqual(sorted(said.values()), sorted([u for u in dict.fromkeys(map(units_mod.said, e["units"])) if not u.startswith("deg")]
+                                                       for e in explanations.load()["units"]))
 
     def test_costs_say_whose_words_they_are(self):   # (slice 11 review) every reader sees them, wherever they live
         said = self.words("wordsSections().map(s => [s.id, s.note ?? null])")
