@@ -235,22 +235,26 @@
     const listed = j.labs || [];
     if (!listed.length) return {part: null, picked: () => ({}), wrong: () => null, kept: () => ({}), put: () => {}, moved: () => new Set()};
     const named = new Map((j.lab_targets || []).map(t => [t.name.toLowerCase(), t.name]));
+    const exact = new Set(named.values());   // (two series may differ in letter case only: the one typed as spelled is it)
     const rows = listed.map((l, i) => {
       const id = `imp${j.id}-lab${i}`, before = l.before;
       const sure = (l.suggestions || []).filter(s => s.sure), unsure = (l.suggestions || []).filter(s => !s.sure);
       const opts = [], seen = new Set();
-      const add = (value, label) => { if (seen.has(value)) return; seen.add(value); named.set(value.toLowerCase(), value); opts.push(node("option", {value, label})); };
+      const add = (value, label) => { if (seen.has(value)) return; seen.add(value); exact.add(value); named.set(value.toLowerCase(), value); opts.push(node("option", {value, label})); };
       if (before && before.target) add(before.target, "Matched as before");
       if (l.check) add(l.check.target, "Maybe: matched before, to check");   // (#569: remembered before #546, not applied)
       for (const s of [...sure, ...unsure]) add(s.name, `${s.sure ? "Suggested" : "Maybe"}: ${s.reason}`);
       for (const t of j.lab_targets || []) add(t.name, t.unit || null);
-      const initial = before ? before.target || KEEP : sure.length ? sure[0].name : KEEP;
+      // (#497) a row of a series saved meanwhile that is charted beside it: empty, so only a series the person picks moves it
+      const beside = l.asked || l.kept_apart || l.own_chart;
+      const initial = before ? before.target || KEEP : !beside && sure.length ? sure[0].name : KEEP;
       const top = before ? null : sure[0] || unsure[0];
       const said = before ? (before.target == null ? "Kept separate as before." : "Matched as before.")
                  : l.check && !top?.sure ? `Maybe: ${l.check.target}, matched before by a rule Sanguity no longer uses, so it's not used until an admin checks it. Pick it from the list to match it; your choice is used for later imports too.`
                  // (saved meanwhile, #497; a name in another letter case is a series of its own, so it isn't said there)
                  : l.asked ? `This profile has a series of this name now (${l.same}), in another unit: say what these results are below, or pick another series here.`
                  : l.kept_apart ? `This profile has a series of this name now (${l.same}), in another unit: left empty, these results stay their own chart, as chosen before.`
+                 : l.own_chart ? `This profile has a series of this name now (${l.same}): left empty, these results stay their own chart.`
                  : l.same === l.name ? `This profile has a series of this name now (${l.same}): left empty, its results go there.`
                  : top ? (top.sure ? `Suggested: ${top.name}, ${top.reason}.` : `Maybe: ${top.name}, ${top.reason}. Pick it from the list to match it.`)
                  : "Nothing in this profile looks like it.";
@@ -258,7 +262,7 @@
       const box = node("input", {type: "text", list: id + "-list", value: initial, placeholder: "A series of its own", autocomplete: "off",
                                  spellcheck: "false", "aria-label": `Series for ${l.name}`, "aria-describedby": id + "-why", "data-ref": l.ref});
       // what's typed, as a series' own name (any case), "" to keep it separate, or null when there's no such series
-      const read = () => { const v = box.value.trim(); return v ? named.get(v.toLowerCase()) ?? null : KEEP; };
+      const read = () => { const v = box.value.trim(); return v ? (exact.has(v) ? v : named.get(v.toLowerCase()) ?? null) : KEEP; };
       box.addEventListener("input", () => {
         if (read() !== null && box.hasAttribute("aria-invalid")) { box.removeAttribute("aria-invalid"); why.textContent = said; why.classList.remove("err"); }
       });
@@ -300,9 +304,9 @@
       r.box.value = v;
       if (bad) r.box.dispatchEvent(new Event("change"));
     } };
-    // the unit questions (by ref) not to be answered: their row's name, of a series saved meanwhile, was filed elsewhere
+    // the rows of a unit question whose series, saved meanwhile, was filed elsewhere: it isn't about them any more
     const moved = () => new Set(rows.filter(r => r.l.asked && r.read() && r.read().toLowerCase() !== r.l.same.toLowerCase())
-      .map(r => "u:" + r.l.ref.slice(2)));
+      .map(r => r.l.ref));
     return {part, picked, wrong, kept, put, moved};
   }
 
@@ -366,10 +370,12 @@
         "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources, Waiting for you.")),
       node("ul", {}, rows.map(r => r.li)));
     const picks = rs => Object.fromEntries(rs.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
-    const picked = () => picks(rows), kept = () => picks(rows.filter(r => r.touched));   // (one picked for the person isn't put back in a review drawn again)
+    // (moved, labTable's: a question all of whose rows were filed elsewhere is neither asked nor answered)
+    const open = moved => rows.filter(r => !(r.x.of ? r.x.of.map(i => "s:" + i) : ["s:" + r.x.ref.slice(2)]).every(s => moved.has(s)));
+    const picked = moved => picks(open(moved)), kept = () => picks(rows.filter(r => r.touched));   // (one picked for the person isn't put back in a review drawn again)
     // what stops Add, [what's said, where to choose], the part opened: another test picked with no test chosen, or one to be answered that isn't
     const wrong = moved => {
-      const r = rows.filter(r => !moved.has(r.x.ref)).find(r => r.read() ? r.read().choice === "other" && !r.pick.value : unitNeeds(r.x));
+      const r = open(moved).find(r => r.read() ? r.read().choice === "other" && !r.pick.value : unitNeeds(r.x));
       if (!r) return null;
       part.open = true;
       return r.read() ? ["Pick the test they are first.", r.pick] : [`Choose what the results of ${r.x.test} in ${r.x.unit} are first.`, r.li.querySelector("input")];
@@ -945,7 +951,7 @@
           if (odd) { say(odd[0]); odd[1].focus(); return; }
           f.held = card.contains(document.activeElement);
           busy(true); say("Adding…");
-          const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), units: Object.fromEntries(Object.entries(units.picked()).filter(([ref]) => !moved.has(ref))), same: same.picked()});
+          const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), units: units.picked(moved), same: same.picked()});
           if (ok === null) return;
           if (!ok) { busy(false); back(add); return; }
           saving();

@@ -374,8 +374,9 @@ function shFind(d) {
   const out = [], lead = [];
   if (labs.length) {
     // each test's latest result up to today (#1671: one dated ahead, a year typed wrong, isn't the latest, as on the
-    // Overview, #1356); its first where all are ahead. The latest day is theirs
-    const today = zToday(), upTo = s => s.results.find(p => String(p.t).slice(0, 10) <= today), latest = s => upTo(s) || s.results[0];
+    // Overview, #1356); its first where all are ahead. The latest day is theirs. Up to tomorrow by this visitor's clock,
+    // as the sharer's today may be a day on
+    const soon = isoDay(Date.now() + 864e5), upTo = s => s.results.find(p => String(p.t).slice(0, 10) <= soon), latest = s => upTo(s) || s.results[0];
     const past = labs.map(upTo).filter(Boolean);
     const lastT = Math.max(...(past.length ? past : labs.map(latest)).map(p => zParse(String(p.t).slice(0, 19)))), lastDay = isoDay(lastT);
     const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => latest(s).flag);

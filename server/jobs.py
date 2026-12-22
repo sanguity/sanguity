@@ -492,7 +492,7 @@ def _report(db, pid, name, data, watch, labs, units=None):
     # a lab name is asked about only while its series brings something new (#497: not one whose results are all here)
     listed = [e for e in labs["listed"] if not _all_here(named, dups, int(e["ref"][2:]))]
     report["labs"], report["lab_targets"] = listed, labs["targets"] if listed else []
-    report["units"] = [unitreview.public(e) for e in (units or {}).get("asked") or []
+    report["units"] = [{**unitreview.public(e), **({"of": e["of"]} if len(e["of"]) > 1 else {})} for e in (units or {}).get("asked") or []
                        if not all(_all_here(named, dups, i) for i in e["of"])]
     # (#1103) a first import into a profile with no lab series yet: nothing of its own to match to, so the page shows
     # the names closed, kept as they are unless someone opens them
@@ -1117,8 +1117,8 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
         asked = (shown or {}).get("units")
         if unitreview.outdated(asked):   # (planned before an upgrade, on a page open since)
             raise Refused("What this import asks has changed since the page was opened. Reload the page and look again.", 409)
-        moved = unitreview.elsewhere((shown or {}).get("labs"), labs)   # ("s:<i>", its question "u:<i>")
-        if (e := unitreview.unpicked([q for q in asked or [] if "s:" + q["ref"][2:] not in moved], units)):
+        moved = unitreview.elsewhere((shown or {}).get("labs"), labs)
+        if (e := unitreview.unpicked(unitreview.without({"asked": asked or []}, moved)["asked"], units)):
             raise Refused(f"Choose what the results of {e['test']} in {e['unit']} are first.", 400)
         with _asked(db):   # the person's access asked again as it's saved
             n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
