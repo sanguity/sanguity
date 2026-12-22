@@ -401,5 +401,5 @@ while any fragment is left, as it would be missing from the release's notes.
    check it there with `phone_fits` in `tests/browser_check.py`. Expect questions and requests for changes; they're normal.
 5. Once approved, a maintainer squash-merges it.
 
-By contributing you agree that your contribution is licensed under the [GNU AGPL v3.0](LICENSE), like the rest of
-Sanguity.
+By contributing you agree that your contribution is licensed under the [GNU AGPL v3.0](LICENSE) with its
+[app store exception](LICENSE-EXCEPTION.md), like the rest of Sanguity.
