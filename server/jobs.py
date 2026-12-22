@@ -54,7 +54,7 @@ job: it ends as it would have, and a copy not recorded is discarded (_drop_made)
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading, unicodedata
+import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading, time, unicodedata
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -2123,14 +2123,17 @@ WAITING = 100   # previews listed at most: each is an import someone left to sav
 FRESH = 5   # previews read again when listed (freshen): the latest, the ones "Waiting for you" shows first (#490)
 
 
-def recent(db, pid, limit=RECENT, state=None):
+def recent(db, pid, limit=RECENT, state=None, until=None):
     """The profile's jobs, newest first: the RECENT latest, or with state, every one in that state (up to WAITING): the
     Sources overview's "Waiting for you" asks for the previews, however long ago they were left open; the FRESH latest
-    are read again if the profile has changed since (freshen), the rest marked "stale" until they're opened."""
+    are read again if the profile has changed since (freshen), the rest marked "stale" until they're opened.
+    until: a time.monotonic() after which no more previews are read again (Household's, look.total)."""
     if state == "preview":
         ids = [r[0] for r in db.execute("SELECT id FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",
                                         (pid, FRESH))]
         for jid in ids:
+            if until is not None and time.monotonic() >= until:
+                break   # out of time: the rest stay "stale", read again when the list is opened (or by the next to ask)
             freshen(db, pid, jid)
         stamp = _stamp(db, pid)
         return [describe(r, stamp, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",

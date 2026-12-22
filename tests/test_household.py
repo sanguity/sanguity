@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, look, main, med_reminders, profiles, records,   # noqa: E402
+from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, jobs, look, main, med_reminders, profiles, records,   # noqa: E402
                     route_policy, watch_store, whats_new)
 import logging   # noqa: E402
 
@@ -486,6 +486,56 @@ class Answer(unittest.TestCase):
             self.part("robin", pid)
             self.assertEqual(times(), 1, "nothing changed: kept")
         self.assertNotIn(pid, records._cache)                           # never the 4 profiles' cache
+
+    def stale_previews(self, pid):
+        """Two imports left at their preview, each read before the records changed since: one with nothing left
+        in it by now (look.nothing), then a newer one with a result of its own. Their job ids."""
+        db, ids = dbm.connect(), []
+        try:
+            for data in ({"events": [], "details": {}, "costs": [], "labs": []}, AHEAD_LABS):
+                with dbm.transaction(db):
+                    up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+                    jid = db.execute("INSERT INTO jobs(profile_id, upload_id, state, importer, summary, created) VALUES(?, ?, 'preview', 'sanguity', ?, 0)",
+                                     (pid, up, crypto.enc(json.dumps({"new": True, "stamp": "before"})))).lastrowid
+                path = jobs.preview_path(pid, jid)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                labs, unit = jobs._plans(db, pid, "sanguity", data)
+                crypto.write_file(path, jobs._sealed("sanguity", data, None, [], labs, unit, {}).encode())
+                ids.append(jid)
+        finally:
+            db.close()
+        return ids
+
+    def unread(self, ids):
+        """Those of the previews still as they were read before the records changed."""
+        return [i for i in ids if json.loads(crypto.dec(self.db.execute("SELECT summary FROM jobs WHERE id=?", (i,)).fetchone()[0]))["stamp"] == "before"]
+
+    def test_waiting_imports_are_read_again_for_a_while_only(self):   # (#1671) household.LOOK_SECONDS
+        pid = self.own("Left waiting (fictional)", times=None, data=None)
+        store(pid, NEWS_LABS)
+        ids = self.stale_previews(pid)
+        # weakened: the time set to 0, so that nothing may be read again is exact
+        with mock.patch.object(household, "LOOK_SECONDS", 0):
+            self.assertEqual(self.part("robin", pid)["look"], 2, "neither read again: both count")
+        self.assertEqual(self.unread(ids), ids)
+        self.assertEqual(self.part("robin", pid)["look"], 1, "a usual load reads both: one has nothing in it by now")
+        self.assertEqual(self.unread(ids), [])
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/look/count").json()["total"], 1)
+
+    def test_the_next_load_reads_the_waiting_imports_left(self):   # (#1671) what's been read stays read
+        pid = self.own("Left waiting too (fictional)", times=None, data=None)
+        store(pid, NEWS_LABS)
+        ids, at, real = self.stale_previews(pid), [0.0], jobs.freshen
+
+        def slow(db, p, jid):
+            if p == pid and jid in self.unread(ids):
+                at[0] += household.LOOK_SECONDS
+            return real(db, p, jid)
+        # weakened: the clock is a stand-in each read again moves on by the whole of the time (it still runs)
+        with mock.patch.object(jobs, "freshen", slow), mock.patch.object(household, "time", mock.Mock(monotonic=lambda: at[0])), \
+                mock.patch.object(jobs, "time", mock.Mock(monotonic=lambda: at[0])):
+            self.assertEqual((self.part("robin", pid)["look"], self.unread(ids)), (2, ids[:1]), "the newest first")
+            self.assertEqual((self.part("robin", pid)["look"], self.unread(ids)), (1, []))
 
     def test_a_waiting_count_that_fails_leaves_the_rest(self):   # (#1671)
         pid = self.own("Uncounted too (fictional)")

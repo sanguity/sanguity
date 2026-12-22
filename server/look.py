@@ -533,13 +533,13 @@ def _connections(db, pid):
     return connections.for_profile(db, pid) if settings.connected_sources() else []
 
 
-def imports(db, pid, conns=None):
+def imports(db, pid, conns=None, until=None):
     """The imports left at their preview, newest first, not those with nothing in it: each job as GET .../jobs gives it,
     with "question": "review" and "conn": {id, source} of the live connection whose first pull it is, or None.
-    conns: the profile's connections as _connections gives them (read here when not given)."""
+    conns: the profile's connections as _connections gives them (read here when not given). until: jobs.recent's."""
     live = [c for c in (_connections(db, pid) if conns is None else conns) if c["state"] != "disconnected"]
     out = []
-    for job in jobs.recent(db, pid, state="preview"):
+    for job in jobs.recent(db, pid, state="preview", until=until):
         if nothing(job):
             continue
         c = next((c for c in live if c["first_job"] == job["id"]), None)
@@ -590,11 +590,12 @@ def count(db, pid, uid):
 _totals = {}   # pid -> (_key's, {"units", "same", "dates"}), under _cache_lock
 
 
-def total(db, pid, uid, held=None):
+def total(db, pid, uid, held=None, until=None):
     """count()'s total, for Household. held: the records Household put together just now, if it did ({"key": (records_rev,
     created), "data"}): used while they're as they were then, rather than put together a second time. The waiting imports
-    are read as the list reads them (jobs.recent: one read before the records changed is read again, once), so the number is
-    the list's."""
+    are read as the list reads them (jobs.recent: one read before the records changed is read again, once), but none is
+    read again after until (a time.monotonic()): one not read again yet counts as waiting, though it may have nothing
+    in it by now (nothing()), so the number can be too high until the list is opened or Household loads again."""
     with records._snapshot(db):
         r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
         at = (r["records_rev"], r["created"])
@@ -613,7 +614,7 @@ def total(db, pid, uid, held=None):
             with _cache_lock:
                 _totals[pid] = (key, counts)
     conns = _connections(db, pid)
-    return sum(counts.values()) + len(imports(db, pid, conns)) + len(portals(db, pid, conns))
+    return sum(counts.values()) + len(imports(db, pid, conns, until)) + len(portals(db, pid, conns))
 
 
 def forget_total(pid=None):
