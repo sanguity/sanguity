@@ -53,7 +53,7 @@ folder can't be written, it goes to DATA_DIR/watch-restored-<time>/ for the oper
 deleted as a before-restore folder is, RESTORE_KEEP_DAYS after the restore (#603: it may hold a profile deleted since,
 and the backup still has it).
 """
-import contextlib, datetime, glob, hashlib, io, json, logging, os, re, shutil, sqlite3, tarfile, tempfile, time
+import contextlib, datetime, glob, hashlib, hmac, io, json, logging, os, re, secrets, shutil, sqlite3, tarfile, tempfile, time
 
 from . import config, crypto, db as dbm, offsite
 
@@ -90,6 +90,10 @@ WATCH_LEFT = "watch-restored-"   # a restore's phone and watch data, left in DAT
 
 class BackupError(Exception):
     pass
+
+
+class Unsealed(BackupError):
+    """A backup made before manifests were sealed: restoring it needs a yes (restore(unsealed=True))."""
 
 
 # ---------------------------------------------------------------- the running app's lock
@@ -142,6 +146,59 @@ def _seal_counts(counts):
     except crypto.KeyError_ as e:
         log.warning("backup: its row counts are left out: the encryption key can't be read (%s)", type(e).__name__)
         return None
+
+
+def _manifest_digest(manifest):
+    """SHA-256 (hex) of a manifest as it is without its seal, written the same way whatever order it was read in."""
+    plain = {k: v for k, v in manifest.items() if k != "seal"}
+    return hashlib.sha256(json.dumps(plain, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+
+
+def _seal_manifest(manifest):
+    """The manifest's seal: its digest, sealed with the data key, so only a holder of the key can make one that
+    matches. None when the key can't be read (the backup is made all the same; Check a backup says it can't tell)."""
+    try:
+        return crypto.enc(_manifest_digest(manifest))
+    except crypto.KeyError_ as e:
+        log.warning("backup: its seal is left out: the encryption key can't be read (%s)", type(e).__name__)
+        return None
+
+
+UNSEALED = ("This backup carries no seal (it was made by an earlier version of Sanguity, or without the encryption key), "
+            "so there is no telling whether it was changed after it was made.")
+
+
+SEALED_AFTER = 63   # the schema of 0.3.7, the last version that made backups without a seal: every later one seals them
+UNSEALED_NOW = ("This backup carries no seal, and this version of Sanguity seals every backup it makes. It was made while "
+                "the encryption key couldn't be read, or by a development copy before backups were sealed, or it was changed "
+                "after it was made.")
+
+
+def unsealed_words(manifest):
+    """What to say of a backup with no seal: UNSEALED for one an earlier version made, UNSEALED_NOW for one made by a
+    version that seals."""
+    return UNSEALED if (manifest.get("schema") or 0) <= SEALED_AFTER else UNSEALED_NOW
+
+
+def seal_state(manifest):
+    """Whether the manifest is sealed and unchanged: True; False for a backup without a seal (UNSEALED); raises
+    BackupError for a seal this install's key doesn't open, or one the manifest no longer matches."""
+    seal = manifest.get("seal")
+    if not seal:
+        return False
+    if not (isinstance(seal, str) and seal.startswith(crypto.FIELD)):
+        raise BackupError("This backup's seal can't be read: the backup was changed after it was made. Don't restore it; "
+                          "restore another backup.")
+    try:
+        want = crypto.dec(seal)
+    except (crypto.KeyError_, ValueError) as e:
+        raise BackupError(f"This backup can't be read with this install's encryption key ({e}) It was made with a "
+                          f"different key: put that key file at {config.KEY_FILE} (or add its line to the key file), "
+                          "then try again.") from None
+    if not hmac.compare_digest(str(want), _manifest_digest(manifest)):
+        raise BackupError("This backup doesn't match its seal: it was changed after it was made. Don't restore it; "
+                          "restore another backup.")
+    return True
 
 
 def counts_of(v):
@@ -394,14 +451,23 @@ def _server_files():
     return out
 
 
-def _put_server_files(archive):
+def _put_server_files(archive, manifest=None):
     """(#1177) Disaster recovery: the backup's server files put back where the data folder has none (one it has is
     kept), the key unsealed. {"restored", "kept", "failed"}: names in DATA_DIR."""
+    from . import server_settings as ss
     out = {"restored": [], "kept": [], "failed": []}
     with tarfile.open(archive, "r:gz") as tar:
+        wanted = {ss.FILE_NAME}   # only what a backup itself writes (_server_files): the settings file, and the
+        try:                      # certificate and key its values name
+            doc = json.load(tar.extractfile(f"{SERVER}/{ss.FILE_NAME}"))
+        except (KeyError, ValueError, OSError):
+            doc = {}
+        for part in ("good", "pending"):
+            values = ss.clean(doc.get(part) if isinstance(doc, dict) else None)
+            wanted |= {r for r in (_server_rel(values.get(n)) for n in ("HTTPS_CERT", "HTTPS_KEY")) if r}
         for m in tar:
             rel = _server_rel(m.name[len(SERVER) + 1:]) if m.name.startswith(SERVER + "/") else None
-            if not rel:
+            if not rel or rel not in wanted:
                 continue
             target = os.path.join(config.DATA_DIR, *rel.split("/"))
             if os.path.lexists(target):
@@ -409,12 +475,15 @@ def _put_server_files(archive):
                 continue
             try:
                 with tar.extractfile(m) as src:
-                    data = crypto.unseal(src.read())
+                    raw = src.read()
+                if manifest is not None and hashlib.sha256(raw).hexdigest() != (manifest.get("files") or {}).get(m.name):
+                    raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
+                data = crypto.unseal(raw)
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
                     f.write(data)
                 out["restored"].append(rel)
-            except (OSError, crypto.KeyError_, ValueError) as e:
+            except (OSError, crypto.KeyError_, ValueError, BackupError) as e:   # (one that isn't as it was checked: not put back)
                 log.warning("restore: %s couldn't be put back (%s)", rel, type(e).__name__)
                 out["failed"].append(rel)
     return out
@@ -599,10 +668,12 @@ def create(dest=None, keep=None, name=None, progress=None):
                 slot["saved"] = _iso(slot["saved"])
                 if slot["counts"] is not None:
                     slot["counts"] = _seal_counts(slot["counts"])   # (#935)
-            add("manifest.json", json.dumps({"format": FORMAT, "created": now.isoformat(timespec="seconds"),
-                                             "schema": schema, "files": hashes, "counts": _seal_counts(counts),
-                                             **({"watch": slots} if slots else {}),
-                                             **({"times": times} if times else {})}, indent=1).encode())
+            manifest = {"format": FORMAT, "created": now.isoformat(timespec="seconds"),
+                        "schema": schema, "files": hashes, "counts": _seal_counts(counts),
+                        **({"watch": slots} if slots else {}),
+                        **({"times": times} if times else {})}
+            manifest["seal"] = _seal_manifest(json.loads(json.dumps(manifest)))   # (as a reader gets it back)
+            add("manifest.json", json.dumps(manifest, indent=1).encode())
             tar.close()   # (its end written first, so all of it is on disk before it's named a backup, #1523)
             crypto.replace_synced(raw, part, final)
     except BaseException:
@@ -779,11 +850,63 @@ def _check_key(archive):
             raise BackupError(_unwritable(e)) from None
 
 
+def foreign_objects(con, version):
+    """Names of what the database has that a fresh one at that schema version lacks or has with other words: tables,
+    indexes, triggers and views Sanguity doesn't make, and triggers and views of its names whose text differs. Such an
+    object would run or answer inside the restored data. SQLite's statistics tables (sqlite_stat1 and 4, left by ANALYZE)
+    don't count."""
+    fresh = sqlite3.connect(":memory:")
+    try:
+        for sql in dbm.SCHEMA[:version]:
+            fresh.executescript(sql)
+        known = {(t, n, _body(t, q)) for t, n, q in fresh.execute("SELECT type, name, sql FROM sqlite_master")}
+    finally:
+        fresh.close()
+    return sorted(f"{t} {n}" for t, n, q in con.execute("SELECT type, name, sql FROM sqlite_master")
+                  if (t, n, _body(t, q)) not in known and (t, n) not in (("table", "sqlite_stat1"), ("table", "sqlite_stat4")))
+
+
+def _body(kind, sql):
+    """What a trigger or view does, spacing and quotes aside, so one of Sanguity's names with other words isn't Sanguity's;
+    None for a table or index (an upgrade may write its words another way)."""
+    return re.sub(r"""[\s"'`\[\]]+""", "", sql or "").lower() if kind in ("trigger", "view") else None
+
+
+def _refuse_foreign(con, version):
+    extra = foreign_objects(con, version)
+    if extra:
+        raise BackupError("The backup's database has something Sanguity never makes in it (" + ", ".join(extra[:5])
+                          + ("" if len(extra) <= 5 else f", and {len(extra) - 5} more")
+                          + "): it was changed after it was made. Don't restore it; restore another backup.")
+
+
+CHANGED_WHILE_RESTORING = "{name} changed while the backup was being restored. Don't restore it; restore another backup."
+
+
 def _extract(tar, m, target):
     os.makedirs(os.path.dirname(target), exist_ok=True)
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with tar.extractfile(m) as src, os.fdopen(fd, "wb") as out:
         shutil.copyfileobj(src, out)
+
+
+def _extract_checked(tar, m, target, manifest):
+    """The archive's file m written to target only when the manifest the checks were made on lists its name and its bytes
+    match that checksum: the archive is read more than once, and what the checks read isn't taken on trust again. The
+    bytes go to a fresh name beside target first and take the real one only when they match, so a refused file
+    leaves nothing at target, and what was at target stays. Else BackupError."""
+    want = (manifest.get("files") or {}).get(m.name)
+    if want is None:
+        raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
+    tmp = os.path.join(os.path.dirname(target), f".checking-{secrets.token_hex(8)}.tmp")   # (short, as the file's own name may be as long as one can be; a backup leaves .tmp out)
+    try:
+        _extract(tar, m, tmp)
+        if offsite.sha256_of(tmp) != want:
+            raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
+        os.replace(tmp, target)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
 
 
 def _other_slots(live, other):
@@ -886,8 +1009,8 @@ def _stage_watch(archive, manifest, stamp, aside=()):
     try:
         with tarfile.open(archive, "r:gz") as tar:
             for m in tar:
-                if m.name.startswith(WATCH + "/"):   # names verify() checked: inside where
-                    _extract(tar, m, os.path.join(where, *m.name.split("/")[1:]))
+                if m.name.startswith(WATCH + "/"):   # names the checked manifest lists: inside where
+                    _extract_checked(tar, m, os.path.join(where, *m.name.split("/")[1:]), manifest)
         with open(os.path.join(where, "restore.json"), "w", encoding="utf-8") as f:   # names and times only
             json.dump({"backup": os.path.basename(archive), "created": manifest.get("created"),
                        "profiles": sorted(manifest.get("watch") or {}),
@@ -944,6 +1067,7 @@ INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
                 "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
                 "outside.proxy_password_env",   # (#1553) the proxy the environment's password was first sent to
+                offsite.ENV_META,   # the key envelopes still at the storage: today's, as what is there now
                 offsite.LOCK_META,   # (#156, off-site 4) the longest lock a copy there was sent under: today's, as the copies
                 *offsite.SEALED_META, offsite.UID_META)   # (#156) its sign-in, phrase, older keys, host key; its id
 OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
@@ -1393,7 +1517,7 @@ def _carry_activity(path, live):
         con.close()
 
 
-def restore(archive, rollback=False):
+def restore(archive, rollback=False, unsealed=False):
     """Replace DATA_DIR's records (its database, profiles and build) with the archive's, keeping today's access (#917:
     _ready), and hand the receiver its data (#227). The backup's database is made ready first, in the folder what it
     replaces is moved to, so a failure there replaces nothing. Returns (manifest, where the old data went: None when
@@ -1405,7 +1529,11 @@ def restore(archive, rollback=False):
     one whose own database names it as the backup of a run that today's database still has under way (_rollback_run,
     read before anything is moved), else BackupError. All of it is the backup's, as in disaster recovery (today's database, from the newer version, isn't
     merged from: the freeze kept anything from changing since the backup), but today's activity entries since
-    (_carry_activity: manifest["access"]["carried"]); today's data moved aside as always; manifest["rollback"]: the run."""
+    (_carry_activity: manifest["access"]["carried"]); today's data moved aside as always; manifest["rollback"]: the run.
+
+    The manifest's seal (seal_state) is checked first: a changed backup is refused. One with no seal is refused with
+    Unsealed unless unsealed is True (the typed yes, or --unsealed), and a rollback takes none at all: the update's own
+    backup is made by a version that seals. manifest["unsealed"] says it had none."""
     try:
         running = _app_is_running()   # (opens app.lock in DATA_DIR to write)
     except OSError as e:
@@ -1416,6 +1544,12 @@ def restore(archive, rollback=False):
     manifest = verify(archive)
     if manifest.get("schema", 0) > len(dbm.SCHEMA):
         raise BackupError("This backup was made by a newer version of Sanguity. Update first, then restore.")
+    manifest["unsealed"] = not seal_state(manifest)
+    if manifest["unsealed"] and rollback:
+        raise Unsealed(unsealed_words(manifest) + " Going back from an update takes only a sealed backup. If you made this one "
+                       "yourself and kept it safe, restore it by hand instead (restore NAME, without --rollback).")
+    if manifest["unsealed"] and not unsealed:
+        raise Unsealed(unsealed_words(manifest) + " Restore it only if you made it yourself and kept it safe.")
     _check_key(archive)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     aside = os.path.join(config.DATA_DIR, f"before-restore-{stamp}")
@@ -1431,12 +1565,14 @@ def restore(archive, rollback=False):
     moved, step, moving = [], "moving today's data aside", None
     try:   # the backup's database, brought up to date and given today's access, before anything is replaced
         with tarfile.open(archive, "r:gz") as tar:
-            _extract(tar, tar.getmember("sanguity.db"), ready)
+            _extract_checked(tar, tar.getmember("sanguity.db"), ready, manifest)
         con = sqlite3.connect(ready, isolation_level=None)
         try:
             dbm.upgrade(con)   # an older backup's schema
         except SystemExit as e:   # one a newer Sanguity migrated: refused in words, without stopping the app running this
             raise BackupError(str(e.code)) from None
+        else:
+            _refuse_foreign(con, len(dbm.SCHEMA))
         finally:
             con.close()
         run = _rollback_run(ready, os.path.basename(archive), live) if rollback else None   # (#1598) before anything is moved
@@ -1472,7 +1608,7 @@ def restore(archive, rollback=False):
                     continue
                 step = f"writing the backup's {m.name.split('/')[0]}/"
                 target = os.path.join(config.DATA_DIR, *m.name.split("/"))
-                _extract(tar, m, target)
+                _extract_checked(tar, m, target, manifest)
                 if isinstance(times.get(m.name), int):
                     os.utime(target, ns=(times[m.name], times[m.name]))
         step = "putting the backup's database in place"
@@ -1490,7 +1626,7 @@ def restore(archive, rollback=False):
             os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
     # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
     # backup's, where there are none
-    manifest["server"] = _put_server_files(archive) if manifest["access"].get("why") == "none" else None
+    manifest["server"] = _put_server_files(archive, manifest) if manifest["access"].get("why") == "none" else None
     dbm.init()
     if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
         from . import cycle_tracking
@@ -1703,7 +1839,7 @@ def check(archive, progress=None):
     "checksums", "restoring" or "database"."""
     say = progress or (lambda *a: None)
     out = {"ok": False, "problems": [], "created": None, "schema": None, "files": 0, "counts": {}, "now": {}, "changed": False,
-           "watch": None}
+           "watch": None, "notes": [], "unsealed": False}
 
     def bad(why):
         out["problems"].append(why)
@@ -1714,6 +1850,16 @@ def check(archive, progress=None):
     except BackupError as e:
         return bad(str(e))
     out.update(created=manifest.get("created"), schema=manifest.get("schema"), files=len(manifest["files"]))
+    try:
+        out["unsealed"] = not seal_state(manifest)
+    except BackupError as e:
+        return bad(str(e))
+    no_seal = None
+    if out["unsealed"]:
+        if (manifest.get("schema") or 0) > SEALED_AFTER:   # (a version that seals made it: none of its backups lacks one)
+            no_seal = UNSEALED_NOW + " Make a new backup."
+        else:
+            out["notes"].append(UNSEALED + " Everything else in it checks out only as far as its own checksums go.")
     if (manifest.get("schema") or 0) > len(dbm.SCHEMA):
         return bad("This backup was made by a newer version of Sanguity: this version can't restore it.")
     work = tempfile.mkdtemp(prefix=CHECKING, dir=os.path.dirname(os.path.abspath(archive)))
@@ -1733,6 +1879,8 @@ def check(archive, progress=None):
                 if h.hexdigest() != manifest["files"].get(m.name):
                     bad(f"{m.name} came out of the backup different from its checksum.")
         if out["problems"]:
+            if no_seal:
+                bad(no_seal)
             return out
         # 3. this install's key opens it: every encrypted file's key is in the key file, one file opens, and so
         # does the database's pepper (passwords are checked with it)
@@ -1766,6 +1914,10 @@ def check(archive, progress=None):
                     return bad(f"The backup's database is damaged ({ok}).")
                 if con.execute("PRAGMA user_version").fetchone()[0] != manifest.get("schema"):
                     return bad("The backup's database isn't the version its manifest says.")
+                extra = foreign_objects(con, manifest.get("schema") or 0)
+                if extra:
+                    return bad("The backup's database has something Sanguity never makes in it (" + ", ".join(extra[:5])
+                               + "): it was changed after it was made.")
                 got = _tables(con)
                 named = named_files(con)   # (#592)
                 pepper = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone() if "meta" in got else None
@@ -1805,6 +1957,8 @@ def check(archive, progress=None):
         _check_watch(work, manifest, out, bad)   # 6. the receiver's data (#227)
         out["now"] = _live_counts()
         out["changed"] = any(t in out["now"] and out["now"][t] != c["backup"] for t, c in out["counts"].items())   # (#1104)
+        if no_seal:
+            bad(no_seal)
         out["ok"] = not out["problems"]
         say("database", 1, 1)
         return out

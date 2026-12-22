@@ -284,6 +284,7 @@ function drawResult(run) {
       `this install's key opens it, and its database is intact with the rows it had when it was made (${words}). The copy was deleted.`)
     : el("p", {class: "bk-state bad"}, el("b", {}, icon("x"), " Not good. "), `The backup from ${bkWhen(run.file)}: ${run.message} ` +
       "Make a new backup, and don't rely on this one. The temporary copy was deleted."),
+    run.ok && res.unsealed ? el("p", {class: "msg", text: (res.notes || []).join(" ")}) : null,
     rows.length ? el("div", {class: "tbl-wrap"}, el("table", {class: "tbl bk-counts"},
       el("caption", {text: "Rows in the backup, and in the live data now" + (res.changed ? " (it has changed since)" : "")}),
       el("thead", {}, el("tr", {}, ...["", "Backup", "Expected", "Now"].map(h => el("th", {text: h})))),

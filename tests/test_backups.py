@@ -62,6 +62,13 @@ def live_state():
     return files, rows
 
 
+def resealed(manifest):
+    """The manifest with its seal made again over what it says now: a backup made by the app with these contents (the
+    tests below that build a backup by hand for something else than the seal)."""
+    manifest["seal"] = backup._seal_manifest(json.loads(json.dumps(manifest)))
+    return manifest
+
+
 def rewrite(src, dest, change):
     """A copy of a backup with change(name, data) -> data applied to each file, and the manifest's checksums made to
     match (its counts left as they were): damage a checksum can't see."""
@@ -74,7 +81,7 @@ def rewrite(src, dest, change):
             data = change(name, data)
             manifest["files"][name] = hashlib.sha256(data).hexdigest()
             out.append((name, data))
-    out.append(("manifest.json", json.dumps(manifest).encode()))
+    out.append(("manifest.json", json.dumps(resealed(manifest)).encode()))
     with tarfile.open(dest, "w:gz") as tar:
         for name, data in out:
             info = tarfile.TarInfo(name)
@@ -626,7 +633,7 @@ class Backups(unittest.TestCase):
         before935 = os.path.join(TMP, "before-935.tar.gz")
         with tarfile.open(before935, "w:gz") as tar:
             for n, body in items:
-                body = json.dumps(old).encode() if n == "manifest.json" else body
+                body = json.dumps(resealed(old)).encode() if n == "manifest.json" else body
                 info = tarfile.TarInfo(n)
                 info.size = len(body)
                 tar.addfile(info, io.BytesIO(body))
@@ -780,7 +787,7 @@ class Backups(unittest.TestCase):
                 if n in (photo, upload):
                     manifest["files"].pop(n)
                     continue
-                data = json.dumps(manifest).encode() if n == "manifest.json" else data
+                data = json.dumps(resealed(manifest)).encode() if n == "manifest.json" else data
                 info = tarfile.TarInfo(n)
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
@@ -1284,7 +1291,7 @@ class Backups(unittest.TestCase):
         manifest["counts"] = None
         bare = os.path.join(TMP, "bare-1215.tar.gz")
         with tarfile.open(bare, "w:gz") as tar:
-            for name, data in (("sanguity.db", items["sanguity.db"]), ("manifest.json", json.dumps(manifest).encode())):
+            for name, data in (("sanguity.db", items["sanguity.db"]), ("manifest.json", json.dumps(resealed(manifest)).encode())):
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
@@ -1314,6 +1321,298 @@ class Backups(unittest.TestCase):
                 backup.restore(bare)
         self.assertIn("can't be read with this install's encryption key", str(e.exception))
         self.assertEqual(tree(), before, "a refused restore changed the data folder")
+
+    def altered(self, name, change, seal="keep"):
+        """A copy of a fresh backup with change(items) made to its files and the manifest's checksums written again, as a
+        change made without the key would leave it: the seal is kept as it was ("keep"), left out
+        (None: a backup from before backups were sealed), or made again with the key ("again")."""
+        src = backup.create(os.path.join(TMP, "made-seal"))
+        self.addCleanup(os.remove, src)
+        with tarfile.open(src, "r:gz") as tar:
+            items = {m.name: tar.extractfile(m).read() for m in tar.getmembers()}
+        manifest = json.loads(items.pop("manifest.json"))
+        change(items)
+        manifest["files"] = {n: hashlib.sha256(b).hexdigest() for n, b in items.items()}
+        if seal is None:
+            manifest.pop("seal", None)
+        elif seal == "again":
+            resealed(manifest)
+        path = os.path.join(TMP, name)
+        self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+        with tarfile.open(path, "w:gz") as tar:
+            for n, data in {**items, "manifest.json": json.dumps(manifest).encode()}.items():
+                info = tarfile.TarInfo(n)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        return path
+
+    @contextlib.contextmanager
+    def new_machine(self, folder):
+        """The data folder of an install that isn't running, as a restore on a new machine finds it."""
+        with mock.patch.object(backup, "_app_is_running", return_value=False):   # weakened: this process is the app, and holds its lock
+            with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+                yield
+
+    def test_13d2_a_backup_changed_without_the_key_is_refused(self):
+        """A new backup's manifest carries a seal made with the data key. One whose files were changed and checksums
+        written again has no matching seal: Check and a restore refuse it, in words, and the data folder is as it was."""
+        def rename_profile(items):
+            p = os.path.join(TMP, "seal-edit.db")
+            with open(p, "wb") as f:
+                f.write(items["sanguity.db"])
+            con = sqlite3.connect(p)
+            con.execute("UPDATE profiles SET name='Renamed after the backup (fictional)'")
+            con.commit()
+            con.close()
+            with open(p, "rb") as f:
+                items["sanguity.db"] = f.read()
+            os.remove(p)
+        path = self.altered("changed-seal.tar.gz", rename_profile)
+        self.assertEqual(backup.verify(path)["schema"], len(dbm.SCHEMA), "the checksums alone pass")
+        got = backup.check(path)
+        self.assertFalse(got["ok"])
+        self.assertIn("doesn't match its seal", " ".join(got["problems"]))
+        folder = os.path.join(TMP, "changed-seal-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder):
+            with self.assertRaises(backup.BackupError) as e:
+                backup.restore(path, unsealed=True)
+        self.assertIn("doesn't match its seal", str(e.exception))
+        self.assertEqual(os.listdir(folder), [], "nothing was put in the data folder")
+
+    def test_13d3_a_backup_without_a_seal_needs_a_yes(self):
+        """A backup made before backups were sealed still checks and restores: Check says it can't tell whether it was
+        changed, a restore refuses without the yes, takes it with it (backup.restore(unsealed=True), --unsealed), and
+        the command line asks for it, apart from --yes."""
+        sealed_from = mock.patch.object(backup, "SEALED_AFTER", len(dbm.SCHEMA))   # weakened: the schema of this backup is one of a version that didn't seal
+        sealed_from.start()
+        self.addCleanup(sealed_from.stop)
+        path = self.altered("unsealed.tar.gz", lambda items: None, seal=None)
+        got = backup.check(path)
+        self.assertTrue(got["ok"], got["problems"])
+        self.assertTrue(got["unsealed"])
+        self.assertIn("no telling whether it was changed", " ".join(got["notes"]))
+        folder = os.path.join(TMP, "unsealed-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder):
+            with self.assertRaises(backup.Unsealed):
+                backup.restore(path)
+            with self.assertRaises(SystemExit) as e:   # --yes answers the restore's question, not this one
+                manage.run(["restore", path, "--yes"])
+            self.assertIn("Nothing changed", str(e.exception))
+            self.assertEqual(os.listdir(folder), [], "nothing was put in the data folder")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["restore", path, "--yes", "--unsealed"])
+        self.assertIn("no telling whether it was changed", out.getvalue())
+        self.assertTrue(os.path.isfile(os.path.join(folder, "sanguity.db")))
+
+    def test_13d4_a_rollback_takes_only_a_sealed_backup(self):
+        """The backup a one-click update makes is made by a version that seals, so going back from an update takes none
+        without a seal: refused in words, in the library and on the command line, and nothing is touched; the same
+        backup, restored by hand, still asks for the yes."""
+        path = self.altered("unsealed-rollback.tar.gz", lambda items: None, seal=None)
+        run = mock.patch.object(backup, "_rollback_run", return_value=7)   # weakened: the update's own record of its run, tested by itself
+        folder = os.path.join(TMP, "rb-data")
+        with self.new_machine(folder), run:
+            os.makedirs(folder)
+            self.addCleanup(shutil.rmtree, folder, True)
+            with self.assertRaises(backup.Unsealed) as e:
+                backup.restore(path, rollback=True, unsealed=True)
+            self.assertIn("takes only a sealed backup", str(e.exception))
+            self.assertIn("restore it by hand", str(e.exception))
+            with self.assertRaises(SystemExit) as e:
+                manage.run(["restore", "--rollback", path, "--yes"])
+            self.assertIn("takes only a sealed backup", str(e.exception))
+            self.assertIn("Nothing changed", str(e.exception))
+            self.assertEqual(os.listdir(folder), [], "nothing was put in the data folder")
+
+    def test_13d4b_a_backup_without_a_seal_from_a_version_that_seals_is_not_good(self):
+        """0.3.7 (schema 63) is the last version that made backups without a seal. A backup of a later schema without one
+        was made while the key couldn't be read, by a development copy, or changed: Check says it isn't good (the
+        scheduled check and the check before an update with it), and a restore says so before it asks for the yes."""
+        path = self.altered("sanguity-backup-20260101-000000.tar.gz", lambda items: None, seal=None)
+        self.assertGreater(backup.verify(path)["schema"], backup.SEALED_AFTER)
+        got = backup.check(path)
+        self.assertFalse(got["ok"], got)
+        self.assertIn("seals every backup it makes", " ".join(got["problems"]))
+        self.assertIn("Make a new backup", " ".join(got["problems"]))
+        folder = os.path.join(TMP, "unsealed-now-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder):
+            with self.assertRaises(backup.Unsealed) as e:
+                backup.restore(path)
+            self.assertIn("seals every backup it makes", str(e.exception))
+            out = io.StringIO()
+            with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
+                manage.run(["restore", path, "--yes"])
+            self.assertIn("seals every backup it makes", out.getvalue(), "said before the yes is asked for")
+            self.assertEqual(os.listdir(folder), [])
+        db = dbm.connect()   # the check made of it for an update, or on a schedule: not ok, with the words
+        try:
+            rid = backup_jobs.submit(db, "check", name=os.path.basename(path), origin="update")
+            with mock.patch.object(config, "BACKUP_DIR", os.path.dirname(path)):   # weakened: the folder this backup was made in
+                backup_jobs.run(rid)
+            for _ in range(100):   # (the app's own worker may have taken it first)
+                row = db.execute("SELECT state, ok, message FROM backup_runs WHERE id=?", (rid,)).fetchone()
+                if row["state"] not in ("queued", "running"):
+                    break
+                time.sleep(0.1)
+        finally:
+            db.close()
+        self.assertEqual((row["state"], row["ok"]), ("done", 0))
+        self.assertIn("seals every backup it makes", row["message"])
+        # one a version before sealing made is still only a note
+        with mock.patch.object(backup, "SEALED_AFTER", len(dbm.SCHEMA)):   # weakened: the schema of this backup is one of a version that didn't seal
+            old = backup.check(path)
+        self.assertTrue(old["ok"], old["problems"])
+        self.assertTrue(old["unsealed"])
+
+    def test_13d5_a_restore_refuses_what_a_fresh_database_hasnt(self):
+        """An object in the backup's database that the schema never makes (a table here), even in a backup sealed with
+        the key, is refused by name before anything is replaced."""
+        def add_table(items):
+            p = os.path.join(TMP, "seal-edit2.db")
+            with open(p, "wb") as f:
+                f.write(items["sanguity.db"])
+            con = sqlite3.connect(p)
+            con.execute("CREATE TABLE planted(note TEXT)")
+            con.commit()
+            con.close()
+            with open(p, "rb") as f:
+                items["sanguity.db"] = f.read()
+            os.remove(p)
+        path = self.altered("planted.tar.gz", add_table, seal="again")
+        folder = os.path.join(TMP, "planted-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder):
+            with self.assertRaises(backup.BackupError) as e:
+                backup.restore(path)
+        self.assertIn("table planted", str(e.exception))
+        self.assertEqual(os.listdir(folder), [])
+        self.assertIn("table planted", " ".join(backup.check(path)["problems"]))
+
+    def test_13d5a_one_of_the_apps_own_names_with_other_words_is_refused_too(self):
+        """A trigger or a view with the name the schema gives one, but another body, is no more the app's than one with a
+        name it never made; the same words with other spacing or quotes are."""
+        fresh = sqlite3.connect(":memory:")
+        self.addCleanup(fresh.close)
+        for sql in dbm.SCHEMA:
+            fresh.executescript(sql)
+        name, text = fresh.execute("SELECT name, sql FROM sqlite_master WHERE type='trigger' ORDER BY name").fetchone()
+        def changed(items, sql):
+            p = os.path.join(TMP, "seal-edit3.db")
+            with open(p, "wb") as f:
+                f.write(items["sanguity.db"])
+            con = sqlite3.connect(p)
+            con.execute(f"DROP TRIGGER {name}")
+            con.execute(sql)
+            con.commit()
+            con.close()
+            with open(p, "rb") as f:
+                items["sanguity.db"] = f.read()
+            os.remove(p)
+        other = text.replace("BEGIN", "BEGIN SELECT 1;", 1)
+        self.assertNotEqual(other, text)
+        path = self.altered("another-body.tar.gz", lambda items: changed(items, other), seal="again")
+        self.assertIn(f"trigger {name}", " ".join(backup.check(path)["problems"]))
+        spaced = self.altered("same-words.tar.gz", lambda items: changed(items, text.replace(" ", "  ")), seal="again")
+        self.assertTrue(backup.check(spaced)["ok"], backup.check(spaced)["problems"])
+
+    def test_13d5c_a_backup_exchanged_after_the_checks_is_not_restored(self):
+        """The archive is read again after the checks: a different file put in its place then is refused, because what is
+        taken out of it is compared with the checksums of the manifest that was checked."""
+        path = self.altered("checked.tar.gz", lambda items: None, seal="again")
+        other = self.altered("exchanged.tar.gz", lambda items: items.update({"sanguity.db": items["sanguity.db"] + b"x"}), seal="again")
+        folder = os.path.join(TMP, "exchanged-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        real = backup._check_key
+
+        def then(archive):   # weakened: the file is replaced once the checks have read it
+            real(archive)
+            shutil.copyfile(other, archive)
+        swap = mock.patch.object(backup, "_check_key", then)   # weakened: the real check runs, then the file is replaced (then)
+        with self.new_machine(folder), swap, self.assertRaises(backup.BackupError) as e:
+            backup.restore(path)
+        self.assertIn("changed while the backup was being restored", str(e.exception))
+        self.assertEqual(os.listdir(folder), [], "nothing was put in the data folder")
+
+    def test_13d5d_a_refused_restore_leaves_every_file_of_the_data_folder_as_it_was(self):
+        """What is taken out of the archive after the checks goes to a fresh name first: a file the checked manifest
+        doesn't list, or whose bytes don't match, takes no name in the data folder, so today's file of that name stays."""
+        path = self.altered("checked-2.tar.gz", lambda items: None, seal="again")
+        extra = lambda items: items.update({"server-settings.json": b"fictional settings of the backup", "profiles/9/note.bin": b"x"})
+        swaps = {"a file the manifest doesn't list": self.altered("exchanged-2.tar.gz", extra, seal="again"),
+                 "a database that doesn't match": self.altered("exchanged-3.tar.gz", lambda items: items.update(
+                     {"sanguity.db": items["sanguity.db"] + b"x"}), seal="again")}
+        real = backup._check_key
+
+        def whole(folder):   # every file under it, with its bytes
+            return {os.path.relpath(os.path.join(d, n), folder): open(os.path.join(d, n), "rb").read()
+                    for d, _, names in os.walk(folder) for n in names}
+        for what, other in swaps.items():
+            folder = os.path.join(TMP, "refused-data")
+            shutil.rmtree(folder, True)
+            os.makedirs(os.path.join(folder, "profiles", "1"))
+            self.addCleanup(shutil.rmtree, folder, True)
+            for rel, data in (("server-settings.json", b"today's settings"), ("profiles/1/note.bin", b"today's note")):
+                with open(os.path.join(folder, rel), "wb") as f:
+                    f.write(data)
+            before = whole(folder)
+            checked = os.path.join(TMP, "checked-copy.tar.gz")
+            shutil.copyfile(path, checked)   # (it is the one replaced)
+            self.addCleanup(lambda: os.path.exists(checked) and os.remove(checked))
+
+            def then(archive, other=other):   # weakened: the file is replaced once the checks have read it
+                real(archive)
+                shutil.copyfile(other, archive)
+            swap = mock.patch.object(backup, "_check_key", then)   # weakened: the real check runs, then the file is replaced (then)
+            with self.new_machine(folder), swap, self.assertRaises(backup.BackupError) as e:
+                backup.restore(checked)
+            self.assertRegex(str(e.exception), "changed while the backup was being restored|Nothing was changed", what)
+            self.assertEqual(whole(folder), before, what)
+
+    def test_13d4c_the_question_before_a_restore_doesnt_say_to_make_a_new_backup_but_check_does(self):
+        path = self.altered("sanguity-backup-20260102-000000.tar.gz", lambda items: None, seal=None)
+        self.assertIn("Make a new backup", " ".join(backup.check(path)["problems"]))
+        self.assertNotIn("Make a new backup", backup.unsealed_words(backup.verify(path)))
+        folder = os.path.join(TMP, "unsealed-now-data-2")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder), self.assertRaises(backup.Unsealed) as e:
+            backup.restore(path)
+        self.assertNotIn("Make a new backup", str(e.exception))
+
+    def test_13d5b_sqlites_own_statistics_are_no_foreign_object(self):
+        """A database someone ran ANALYZE on has SQLite's own statistics table, which nothing of the schema makes."""
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        for sql in dbm.SCHEMA:
+            con.executescript(sql)
+        con.execute("INSERT INTO meta(k, v) VALUES('x', 'y')")
+        con.execute("ANALYZE")
+        self.assertIn(("sqlite_stat1",), con.execute("SELECT name FROM sqlite_master").fetchall())
+        self.assertEqual(backup.foreign_objects(con, len(dbm.SCHEMA)), [])
+        con.execute("CREATE VIEW planted AS SELECT 1")
+        self.assertEqual(backup.foreign_objects(con, len(dbm.SCHEMA)), ["view planted"])
+
+    def test_13d6_only_the_server_files_a_backup_writes_are_put_back(self):
+        """Disaster recovery puts back server-settings.json and the certificate and key it names: not another file under
+        server/ in the archive."""
+        path = self.altered("server-extra.tar.gz", lambda items: items.update({"server/web/planted.conf": b"# fictional"}),
+                            seal="again")
+        folder = os.path.join(TMP, "server-extra-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+            got = backup._put_server_files(path)
+        self.assertNotIn("web/planted.conf", got["restored"])
+        self.assertFalse(os.path.exists(os.path.join(folder, "web")))
 
     def test_13e_an_older_app_stops_on_a_newer_database(self):   # #1215.6
         folder = os.path.join(TMP, "newer-1215")
@@ -1377,7 +1676,7 @@ class Backups(unittest.TestCase):
         bare = os.path.join(TMP, "newer-bare-1215.tar.gz")
         self.addCleanup(lambda: os.path.exists(bare) and os.remove(bare))
         with tarfile.open(bare, "w:gz") as tar:
-            for name, data in (("sanguity.db", newer), ("manifest.json", json.dumps(manifest).encode())):
+            for name, data in (("sanguity.db", newer), ("manifest.json", json.dumps(resealed(manifest)).encode())):
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
@@ -1386,8 +1685,7 @@ class Backups(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, True)
         shutil.copy(os.path.join(DATA, "sanguity.db"), os.path.join(folder, "sanguity.db"))
         before = {n: read(os.path.join(folder, n)) for n in os.listdir(folder)}
-        with mock.patch.object(backup, "_app_is_running", return_value=False), \
-                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+        with self.new_machine(folder):
             with self.assertRaises(backup.BackupError) as e:
                 backup.restore(bare)
         self.assertEqual(str(e.exception), "This database was written by a newer Sanguity: update, or restore the backup made before updating.")
@@ -1761,7 +2059,7 @@ class Backups(unittest.TestCase):
         made = os.path.join(TMP, "prep5-67.tar.gz")
         self.addCleanup(lambda: os.path.exists(made) and os.remove(made))
         with tarfile.open(made, "w:gz") as tar:
-            for name, data in {**items, "sanguity.db": old, "manifest.json": json.dumps(manifest).encode()}.items():
+            for name, data in {**items, "sanguity.db": old, "manifest.json": json.dumps(resealed(manifest)).encode()}.items():
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
@@ -2691,8 +2989,9 @@ class Backups(unittest.TestCase):
             events.append(("fsync", "folder" if stat.S_ISDIR(st.st_mode) else "file", (st.st_dev, st.st_ino)))
             real_fsync(fd)
 
-        def replace(src, dst, *a, **kw):
-            events.append(("replace", dst))
+        def replace(src, dst, *a, **kw):   # (a name in a folder opened by handle, as setup's: its path)
+            at = kw.get("dst_dir_fd")
+            events.append(("replace", dst if at is None else os.path.join(os.readlink(f"/proc/self/fd/{at}"), dst)))
             real_replace(src, dst, *a, **kw)
         for what, write in (("add_key", add_key), ("write_file", write_file), ("StreamWriter", stream),
                             ("backup", lambda: backup.create(os.path.join(TMP, "backups-1523"))), ("setup", setup_write)):
