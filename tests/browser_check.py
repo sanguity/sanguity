@@ -25100,7 +25100,7 @@ def words_flagged_1236_check(check, browser, base, cookies):
         page.wait_for_selector("#links .share-links tbody tr[data-link]", timeout=15000)
         row = js(text, "#links .share-links tbody tr[data-link]")
         check("…and once a test on it has results in a unit it doesn't show, the owner's list says so and the link says what it did (#1648)",
-              "Sodium also has results in mg/L, which this link doesn't show" in row and now == was, [row, now[:600]])
+              "Sodium also has other results in mg/L that this link doesn't show. To show them, make a new link." in row and now == was, [row, now[:600]])
         bad += phone_fits(page, "share links list")
         serious += axe_check(page, "share links list")[0]
         check("…both fit 375 px, axe-core clean (the link's page and the list)", not bad and not serious, (bad + serious)[:6])
