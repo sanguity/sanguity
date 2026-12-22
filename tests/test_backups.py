@@ -7,7 +7,7 @@ data in backups (#227): taken as it is, counted by a check, and put back by a re
 
   python3 tests/test_backups.py
 """
-import asyncio, base64, contextlib, hashlib, importlib.util, io, json, os, re, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
+import asyncio, base64, contextlib, hashlib, importlib.util, io, json, os, re, secrets, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2723,6 +2723,53 @@ class Backups(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(st.st_mode), 0o600)
         self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, "one whole key")
         self.assertFalse(crypto.make_key_file(key), "one there already is kept")
+
+    def test_24c_an_empty_key_file_gets_its_key(self):
+        """A first start stopped between making the key file and writing the key leaves it empty: the next start writes the
+        key into it, where every start after refused. A file with anything in it is never written to."""
+        key = os.path.join(TMP, "key-left-empty", "data_key")
+        os.makedirs(os.path.dirname(key))
+        with open(key, "w"):
+            pass
+        os.chmod(key, 0o644)
+        self.assertTrue(crypto.make_key_file(key))
+        self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, "one whole key")
+        self.assertEqual(stat.S_IMODE(os.stat(key).st_mode), 0o600)
+        for held in ("# a comment, no key\n", "\n"):
+            with open(key, "w") as f:
+                f.write(held)
+            self.assertFalse(crypto.make_key_file(key))
+            with open(key) as f:
+                self.assertEqual(f.read(), held)
+
+    @unittest.skipUnless(backup.fcntl, "no file locks here")
+    def test_24d_two_starts_at_once_make_one_key(self):
+        """Two processes that both find the key file empty (or missing) end up with one key, the same for both: a second
+        one written over the first would leave what the first had sealed unreadable."""
+        real = secrets.token_bytes
+
+        def slowly(n):   # long enough for the others to have looked
+            time.sleep(0.05)
+            return real(n)
+        for there in (True, False):
+            key = os.path.join(TMP, f"key-two-starts-{there}", "data_key")
+            os.makedirs(os.path.dirname(key))
+            if there:
+                with open(key, "w"):
+                    pass
+            ready, made, seen = threading.Barrier(8), [], []
+
+            def start():
+                ready.wait()
+                made.append(crypto.make_key_file(key))
+                seen.append(crypto.Keyring(key).load()[0])
+            starts = [threading.Thread(target=start) for _ in range(8)]
+            with mock.patch.object(crypto.secrets, "token_bytes", slowly):
+                for t in starts:
+                    t.start()
+                for t in starts:
+                    t.join()
+            self.assertEqual((made.count(True), len(made), len(set(seen))), (1, 8, 1))
 
     def test_21b_a_move_aside_cut_short_keeps_both_halves(self):   # #1055, its closing recheck
         """A move of profiles/ to another disk copies, then deletes: cut short between the two, part of today's profiles/

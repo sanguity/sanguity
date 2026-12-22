@@ -39,6 +39,11 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from . import config
 
+try:
+    import fcntl
+except ImportError:   # Windows (development only): two first starts at once aren't kept apart
+    fcntl = None
+
 MAGIC, FIELD, STREAM = b"SGE1", "enc:1:", b"SGS1"
 CHUNK = 1 << 20   # plaintext bytes per chunk of a stream
 
@@ -92,12 +97,18 @@ keyring = Keyring(config.KEY_FILE)
 
 
 def make_key_file(path):
-    """Create a key file with one new key (mode 600). Returns True if it made one."""
-    if os.path.exists(path):
+    """Create a key file with one new key (mode 600). Returns True if it made one. A file with anything in it is kept; an
+    empty one holds no key (a first start stopped before it wrote the key), so it gets one."""
+    if os.path.exists(path) and (os.path.getsize(path) or not os.path.isfile(path)):
         return False
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
+        if fcntl:
+            fcntl.flock(f, fcntl.LOCK_EX)   # two starts at once: the second waits, and keeps the first's key
+        if os.path.getsize(path):
+            return False
+        os.chmod(path, 0o600)
         f.write("# Sanguity's encryption key. Back this file up somewhere other than the data: without it, the\n"
                 "# records, documents and backups can't be read. One key per line; the first one encrypts.\n")
         f.write(base64.b64encode(secrets.token_bytes(32)).decode() + "\n")
