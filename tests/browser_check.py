@@ -19443,6 +19443,56 @@ def overview_left_out_1268_check(check, browser, base, cookies):
     return errs
 
 
+def search_medications_273_check(check, browser, base, cookies):
+    """(#273) Search records finds the profile's medications by name, current ones before stopped ones, each opening it on
+    the Medications tab, from the records page and from another page. Returns script errors."""
+    errs, pid = [], None
+    ctx = page_clock(browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    found = """() => [...document.querySelectorAll('#palList [role=group]')].filter(g => g.firstChild.textContent === 'Medications')
+        .flatMap(g => [...g.querySelectorAll('.pal-t')].map(x => x.textContent))"""
+    opened = "n => state.tab === 'medications' && !!drawer.dataset.med && document.getElementById('drawer').textContent.includes(n)"
+
+    def search(words):
+        page.keyboard.press("Control+k")
+        page.wait_for_selector("#palQ", state="visible", timeout=10000)
+        page.fill("#palQ", words)
+        page.wait_for_function("() => !document.querySelector('.pal-note')?.textContent.includes('Looking through')", timeout=20000)
+        return js(found)
+    try:
+        pid = fictional_labs("Medicine cabinet (fictional)", {"Hemoglobin": ("g/dL", [("2026-05-04", 14.0, 13.5, 17.5, "")])})
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
+        added = js("""async pid => (await Promise.all([{name: 'Metoprolol', start: '2025-01-06', stop: '2025-06-02'}, {name: 'Metformin', start: '2026-02-02'}]
+            .map(m => api(`profiles/${pid}/medications/own`, {method: 'POST', body: JSON.stringify(m)})))).map(r => r.status)""", pid)
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
+        here = search("met")
+        check("Search records finds the profile's medications by name (#273), the current one before the stopped one",
+              here == ["Metformin", "Metoprolol"], [added, here])
+        page.locator("#palList .pal-opt:has(.pal-t:text-is('Metoprolol'))").click()
+        page.wait_for_function(opened, arg="Metoprolol", timeout=10000)
+        check("…and one chosen opens it on the Medications tab", True)
+        page.goto(base + f"/sharing.html?profile={pid}")
+        page.wait_for_load_state("networkidle")
+        there = search("metformin")
+        check("…and on another page it's found too", there == ["Metformin"], there)
+        page.locator("#palList .pal-opt:has(.pal-t:text-is('Metformin'))").click()
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function(opened, arg="Metformin", timeout=10000)
+        check("…and opens it on the records page's Medications tab", True)
+    except Exception as e:
+        check("Search records finds a medication by name (#273)", False, stopped(e))
+    finally:
+        ctx.close()
+        if pid:
+            fictional_gone(pid)
+    return errs
+
+
 def med_lane_stale_1682_check(check, browser, base, cookies):
     """(#1682, review) As the owner whose cookies are given, on profile 1's Medications at 1400 px, with a dose logged
     today from Today (deleted after) and the records ending 400 days before today (the records' span, state.max, set
@@ -55013,6 +55063,8 @@ def main():
             check("…and no script fails with a lab result dated ahead (#1671)", not errs1671, errs1671)
             errs1268 = overview_left_out_1268_check(check, browser, base, page.context.cookies())
             check("…and no script fails counting the labs Key labs leaves out (#1268)", not errs1268, errs1268)
+            errs273 = search_medications_273_check(check, browser, base, page.context.cookies())
+            check("…and no script fails finding a medication in Search records (#273)", not errs273, errs273)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
