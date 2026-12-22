@@ -1311,6 +1311,16 @@ class PickedByTest(unittest.TestCase):
                          (self.NG_ROWS, [("140", None), ("31", "Low")]))
         self.assertEqual(set(got), self.by_name(pid, lid))
 
+    def test_the_owner_is_told_of_results_left_out_though_the_link_shows_that_unit(self):
+        """Two codes' results in nmol/L: only those with the first one's code are named for their unit, so the link of the
+        test's own name shows the others, and the newest is still not on it."""
+        pid = self.profile([self.NG], [{**self.NMOL, "loinc": "68438-1", "pts": [[D(-30) + "T08:00:00", 80, 75, 250, ""]]}], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS, (self.NAME, "nmol/L"): [("80", None)]})
+        self.assertEqual(share_links.listing(self.db, pid, self.who["id"])[0].get("otherUnits"), [{"lab": self.NAME, "unit": "nmol/L"}])
+        both = self.link(pid, [self.NAME, self.APART])
+        self.assertIsNone({x["id"]: x.get("otherUnits") for x in share_links.listing(self.db, pid, self.who["id"])}[both], "everything's on it")
+
     def test_left_out_stays_off_when_its_import_is_undone_and_brought_again(self):
         pid = self.profile([self.NG], [self.NMOL])
         lid = self.link(pid, [self.NAME])
