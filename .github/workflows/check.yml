@@ -765,8 +765,14 @@ jobs:
           done
           ! grep -rlq '"source"' data/build data/profiles || { echo "plaintext records found in data/"; exit 1; }
           # the records themselves are database rows (#17): none of the demo's text is readable in the database
-          ls data/sanguity.db*
-          ! grep -alq -e 'Lakeside Family Medicine' -e '"title"' data/sanguity.db* || { echo "plaintext records found in the database"; exit 1; }
+          test -s data/sanguity.db
+          for try in 1 2 3 4 5; do
+            rc=0; grep -aq -e 'Lakeside Family Medicine' -e '"title"' data/sanguity.db* || rc=$?
+            [ "$rc" -gt 1 ] || break   # over 1: a file not read, as SQLite removes its -wal and -shm at any time (what they held is in sanguity.db then): all read again
+            sleep 1
+          done
+          [ "$rc" -ne 0 ] || { echo "plaintext records found in the database"; exit 1; }
+          [ "$rc" -eq 1 ] || { echo "the database couldn't be read"; exit 1; }
 
       - name: Watch data on disk is encrypted (a signed upload, then everything in watch-data/ is sealed)
         run: |
