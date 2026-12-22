@@ -223,18 +223,19 @@ function labDayWords() {
 }
 /* the records' span, every lab result (#841) and the watch's last day included, and the journal's and cycle
    tracking's entries (EV, #472): one written after the latest import is in the period that ends at the latest
-   record, as the palette finds it.
+   record, as the palette finds it. A lab result dated after today (a year typed wrong) counts up to today, as the
+   person's own entries do, or every period would end there with the real records before its start (#1671).
    state.last: the latest entry, where All ends (core.js setPeriod, #475); the person's own no more than a year ahead, so
    a year typed wrong (2207) doesn't squeeze every chart (#479) */
 function storeSpan() {
   let min = Infinity, max = -Infinity, last = -Infinity;
   // the person's own entries (journal, mood, cycle) count up to today, not past it: one dated ahead mustn't move the
   // end of every period there (#472)
-  const own = new Set(["journal", "mood", "cycle"]), today = dayTs(zToday()) + DAY - 1;
-  for (const e of EV) if (isFinite(e.ts)) { const t = own.has(e.k) ? Math.min(e.ts, today) : e.ts; if (t < min) min = t; if (t > max) max = t; const l = own.has(e.k) ? Math.min(e.ts, today + 366 * DAY) : e.ts; if (l > last) last = l; }
+  const own = new Set(["journal", "mood", "cycle"]), labs = new Set(["lab", "labitem"]), today = dayTs(zToday()) + DAY - 1;
+  for (const e of EV) if (isFinite(e.ts)) { const t = own.has(e.k) || labs.has(e.k) ? Math.min(e.ts, today) : e.ts; if (t < min) min = t; if (t > max) max = t; const l = own.has(e.k) ? Math.min(e.ts, today + 366 * DAY) : e.ts; if (l > last) last = l; }
   // every result too (#841): one with no lab event (a profile of results alone, which didn't open; a draw hidden by
   // hand, #950) is in All, never past its end
-  for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (isFinite(p.ts)) { if (p.ts < min) min = p.ts; if (p.ts > max) max = p.ts; if (p.ts > last) last = p.ts; }
+  for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (isFinite(p.ts)) { const t = Math.min(p.ts, today); if (t < min) min = t; if (t > max) max = t; if (p.ts > last) last = p.ts; }
   // a medication of your own (#1091) as the journal's: its start and stop, up to today (one alone is a profile's records).
   // With a lab or a record on file it never moves the start back (#1742: one started in 1850 squeezed the overview strip
   // and All into a sliver); inside the span it counts as it did
