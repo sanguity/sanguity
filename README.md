@@ -982,7 +982,8 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   questions and notes and your own Only me ones, documents, settings, watch data and uploaded files; the activity log
   only in an owner's, #589) under **Profile → Sharing → Export everything**, and load
   it into another install with `server.manage create-profile` and `import`, or upload it on a profile's import page:
-  the corrections come back undoable. Uploaded, it's kept without its activity log, and without its cycle records
+  the corrections come back undoable. Uploaded, its settings, watch data and home readings aren't added (the command
+  brings them), and it's kept without its activity log, and without its cycle records
   unless cycle tracking is on there (#918). Visit prep comes back shared as it was, and your own Only me items only for
   the account that uploads it, on the import page (the command line leaves them out). Or, there, as **FHIR R4** (#205): a standard bundle other health apps can
   read, of the kinds of records ticked, as the app shows them (every correction made, #916), with the documents' files

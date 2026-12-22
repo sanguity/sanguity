@@ -404,7 +404,8 @@ To load it into a Sanguity install (into an empty profile, or replacing one's re
 That brings back the records, the corrections made to them (which can still be undone there), the journal and its
 photos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's
 import page instead, the records with their documents, corrections, journal, medication log and reminders are added
-to that profile's, visit prep's too (your Only me ones only for you). Neither brings back the activity log, who the profile is shared with, share links, calendar
+to that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home
+readings. Neither brings back the activity log, who the profile is shared with, share links, calendar
 feeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they
 arrive as one import).
 """

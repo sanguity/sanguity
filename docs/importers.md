@@ -84,7 +84,8 @@ Rough scale, so that scores from different importers compare fairly:
 The registry picks the highest score at or above `THRESHOLD` (0.2). If every importer returns 0 (or less than
 the threshold), nothing matched: an importer's `refusal` may still say why (spreadsheets alone get the lab
 spreadsheet's words, #1383); otherwise the person is told which formats Sanguity can read. On a tie the importer
-whose `NAME` sorts first wins, and a warning says which other formats the files also looked like. So if your
+whose `NAME` sorts first wins, and a warning says which other formats the files also looked like. (One
+exception, `own`: an Export everything zip that holds another format's upload is read by the `sanguity` importer, #2042.) So if your
 format is a more specific case of another's (a portal's CSV variant, say), score a little higher than the general
 one when you see what makes it specific.
 
