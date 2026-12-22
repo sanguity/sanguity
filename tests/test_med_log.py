@@ -304,6 +304,7 @@ class Log(unittest.TestCase):
         def send(who):
             go.wait()
             got.append(self.c[who].post(self.path(), json={"med": "fictionamide", "t": D(-1) + "T08:00", "status": "taken", "slot": "08:00", "seen": []}, headers=H))
+        # weakened: the real add runs, only later, so that the two overlap
         with unittest.mock.patch.object(med_log, "add", add):
             ts = [threading.Thread(target=send, args=(w,)) for w in ("robin", "lee")]
             for t in ts:
