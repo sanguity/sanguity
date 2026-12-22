@@ -19377,6 +19377,7 @@ def lab_ahead_1671_check(check, browser, base, cookies):
         page.goto(base + f"/?profile={pid}")
         page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         got = js("""() => { const out = {span: [state.preset, isoDay(state.max), isoDay(state.last)]};
+            out.today = isoDay(dayTs(zToday()) + DAY - 1);
             out.overview = document.getElementById('tabHead').textContent;
             switchTab('labs', 'latest'); out.labs = document.getElementById('tabHead').textContent;
             out.latest = [...document.querySelectorAll('#ltRows .lt-day')].map(x => x.textContent);
@@ -19385,9 +19386,9 @@ def lab_ahead_1671_check(check, browser, base, cookies):
             applyPreset('all'); out.allRows = document.querySelectorAll('#list .tl-row').length;
             switchTab('labs', 'latest'); out.all = [...document.querySelectorAll('#ltRows .lt-day')].map(x => x.textContent);
             return out; }""" % json.dumps(d30))
-        check("one lab result dated 2031 (#1671): the period ends at the latest result up to today, so Labs' headline and Latest and the "
+        check("one lab result dated 2031 (#1671): the period ends today, not at it, so Labs' headline and Latest and the "
               "Timeline keep the real results; All still runs to the one dated ahead, said as dated ahead of today",
-              got["span"] == ["2y", d30, "2031-01-01"] and got["want"] in got["labs"] and got["want"] in got["overview"]
+              got["span"] == ["2y", got["today"], "2031-01-01"] and got["want"] in got["labs"] and got["want"] in got["overview"]
               and len(got["latest"]) == 1 and "2031" not in got["latest"][0] and got["rows"] == 2 and got["allRows"] == 3
               and len(got["all"]) == 1 and "dated ahead of today" in got["all"][0], got)
     except Exception as e:
@@ -19418,7 +19419,8 @@ def overview_left_out_1268_check(check, browser, base, cookies):
             [...document.querySelectorAll('#ovOut a')].map(a => [a.textContent, a.getAttribute('href')])]""")
     try:
         d900, d200, d30 = [(clock.today() - dt1751.timedelta(days=n)).isoformat() for n in (900, 200, 30)]
-        fine = {"Hemoglobin": ("g/dL", [(d30, 14.0, 13.5, 17.5, "")])}
+        # six of the default key labs, so the tiles aren't filled up with the others (util-app.js keyLabTiles)
+        fine = {n: ("g/dL", [(d30, 14.0, 13.5, 17.5, "")]) for n in ("Hemoglobin", "Platelet Count", "WBC", "ALT", "AST", "Magnesium")}
         pids.append(fictional_labs("Left out of Key labs (fictional)", {
             **fine, "Creatinine": ("mg/dL", [(d200, 1.9, 0.6, 1.3, "H")]),
             "Alkaline Phosphatase": ("U/L", [(d200, 180, 40, 130, "H")]), "Ferritin": ("ng/mL", [(d900, 12, 30, 400, "L")])}))
@@ -19431,7 +19433,7 @@ def overview_left_out_1268_check(check, browser, base, cookies):
         page.wait_for_function("state.tab === 'labs' && state.labsView === 'latest' && !!document.querySelector('#ltFind').textContent", timeout=20000)
         there = js("[state.preset, document.getElementById('ltFind').textContent]")
         check("…which opens Labs' Latest on everything on file, its headline counting them beside the one listed",
-              there == ["all", "3 of 4 labs are outside their reference range at their latest results."], there)
+              there == ["all", "3 of 9 labs are outside their reference range at their latest results."], there)
         got = overview(pids[1])
         check("…and with none left out there's no such line", got == ["Nothing outside its reference range at its latest result.", [], []], got)
     except Exception as e:
