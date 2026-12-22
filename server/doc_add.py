@@ -549,6 +549,10 @@ def _deletable(db, pid, doc):
     listed = (records.document_list(db, pid) or (None, {}))[1]
     if row is None or row["import_id"] is None or doc not in listed:
         return Refused("No such document.", 404)
+    from . import jobs
+    if jobs.reading_job(db, pid, doc):
+        return Refused("Its lab results are being read: finish or discard that under Sources, Waiting for you, then "
+                       "delete it.", 409)
     why = why_not(db, pid, {doc: listed[doc]}).get(doc)
     if why == "bill":
         return Refused(BILL_WORDS, 409)
@@ -580,6 +584,17 @@ def _drop_catalogue(db, pid, iid):
         doccat.drop_links(db, pid, doc_key=k)
 
 
+def _drop_read_copies(db, pid, doc):
+    """(#1398) The copies of document doc that reading its lab results made (jobs.read_results: an upload of that one
+    file, named <doc>.<ext>, read by scan-labs jobs alone), taken out with their sealed files once the delete commits.
+    Those of reads from before the copy went with the read's end are found too. Under delete's undo's write lock."""
+    from . import jobs
+    for r in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state='ready'", (pid,)).fetchall():
+        if jobs.read_copy(db, pid, r["id"], doc) and not db.execute(
+                "SELECT 1 FROM jobs WHERE upload_id=? AND IFNULL(importer, '')<>'scan-labs' LIMIT 1", (r["id"],)).fetchone():
+            uploads.take_out(db, pid, r["id"])
+
+
 def delete(db, pid, doc, who, ip=None):
     """Delete document doc of profile pid with every copy of it (who: the account's row): its import undone
     (history.undo), logged as "documents" {"change": "delete", "count": 1} in place of the undo's entry, no title in it.
@@ -596,6 +611,7 @@ def delete(db, pid, doc, who, ip=None):
         if now != iid:
             raise Refused("No such document.", 404)
         _drop_catalogue(db, pid, iid)   # in the undo's transaction: an undo refused or failing after this keeps the row
+        _drop_read_copies(db, pid, doc)
     try:
         history.undo(db, pid, iid, who, ip, logged=("documents", {"change": "delete", "count": 1}), check=still)
     except history.Refused as e:

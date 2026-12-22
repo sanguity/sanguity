@@ -831,6 +831,8 @@ def _save(db, j):
                 _drop_read(db, pid, upload_id, jid, names)
             elif iid is None:   # a first pull that kept nothing (#547): its upload too (#1826)
                 _take_upload(db, pid, upload_id, jid)
+            elif getattr(mod, "READS_SCAN", False) and read_copy(db, pid, upload_id) and not _used_elsewhere(db, upload_id, jid):
+                uploads.take_out(db, pid, upload_id)   # (#1398) the copy read_results made of a stored document goes with the "done"
             from . import sync   # the first pull of a connected source (#91): its import and cursor go to the connection
             sync.first_saved(db, jid, iid)
             if iid is not None:   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it but whoever brought it
@@ -1450,6 +1452,22 @@ def discard(db, pid, jid, who, ip=None):
 
 
 READING_ALREADY = "Its results are being read already: the import waits for you under Sources \u2192 Waiting for you."
+
+
+def read_copy(db, pid, upload_id, doc=None):
+    """The id of the stored document an upload is the copy of, else None: a ready upload of one file named <doc>.<ext>
+    (read_results' name for it) of a document of the profile, of that ext and as many bytes as the document's file.
+    doc: only that document's. A scan sent on Sources, whatever its name, is never one."""
+    entries = uploads.ready_entries(db, pid, upload_id)
+    m = re.fullmatch(r"([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9]{1,5})", entries[0]["p"]) if len(entries) == 1 else None
+    if not m or doc not in (None, m.group(1)):
+        return None
+    row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
+    path = crypto.dec(row["path"]) if row else None
+    if not path or (row["ext"] or "").lower() != m.group(2).lower() or not os.path.isfile(path) \
+            or crypto.plain_size(path) != entries[0]["n"]:
+        return None
+    return m.group(1)
 
 
 def reading_job(db, pid, doc):
