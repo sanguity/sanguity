@@ -995,6 +995,20 @@ class Deletion(unittest.TestCase):
         self.assertEqual(self.rows(rec_hash=doccat.rec_hash(db, {"type": "followup", "id": fu})), 1, "the follow-up's other link stays")
         self.assertEqual(self.rows(), 1)
 
+    def test_a_link_to_a_deleted_document_goes_from_the_other_document(self):   # (#1398)
+        up = uploads.create(db, self.pid, ROBIN["id"])
+        uploads.add_file(db, self.pid, up, "target.pdf", io.BytesIO(letter_pdf("A fictional letter others link to")))
+        uploads.finish(db, self.pid, up)
+        got = doc_add.add(db, self.pid, ROBIN, up, ["target.pdf"])["added"][0]
+        ref = {"type": "event", "key": edits.event_key(db, self.pid, got["event"])}
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, LONE, ref, ROBIN["id"], made=False)
+        h = doccat.rec_hash(db, ref)
+        self.assertEqual(self.rows(rec_hash=h), 1)
+        doc_add.delete(db, self.pid, got["doc"], ROBIN)
+        self.assertEqual(self.rows(rec_hash=h), 0)
+        self.assertEqual([x for x in self.links(self.lone_doc) if x.get("gone")], [], "no \"no longer here\" left")
+
     def test_an_import_undone_keeps_them(self):
         visit = {"type": "event", "key": "fhir:Encounter/jo-1"}
         data = {"events": [{"id": 1, "t": DAY + "T15:00:00", "k": "visit", "title": "Dental visit", "key": visit["key"]}], "details": {}}
