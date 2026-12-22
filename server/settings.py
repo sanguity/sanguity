@@ -1420,7 +1420,7 @@ OFFSITE_ADDRESSING = {"path": "Path (address/bucket)", "virtual": "Virtual host 
 OFFSITE_SEND = {"every": "Every backup", "daily": "The newest, once a day", "weekly": "The newest, once a week"}
 OFFSITE_DELETES = {"sanguity": "Sanguity", "storage": "My storage does"}
 OFFSITE_CHECKS = {"monthly": "Monthly", "weekly": "Weekly", "off": "Never"}
-OFFSITE_ADDRESS = "The off-site address must be like https://s3.example.com, or sftp://backup.example.com:22 for an SFTP server."
+OFFSITE_ADDRESS = "The off-site address must be like https://s3.example.com."
 OFFSITE_ADDRESS_WEBDAV = "The off-site address must be a folder's, like https://cloud.example.com/remote.php/dav/files/alice."
 OFFSITE_SIGN_IN = ("The off-site address can't hold a user name or password: they're asked for on their own, and kept "
                    "sealed.")
