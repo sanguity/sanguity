@@ -1308,8 +1308,7 @@ class Settings(unittest.TestCase):
             with self.subTest(v=v):
                 self.assertEqual(self.clean(k, v), want)
         address = settings.OFFSITE_ADDRESS
-        self.assertEqual(address, "The off-site address must be like https://s3.example.com, or sftp://backup.example.com:22 "
-                                  "for an SFTP server.")
+        self.assertEqual(address, "The off-site address must be like https://s3.example.com.")   # (was "..., or sftp://... for an SFTP server.", which can't be chosen: owner OK 2026-12-22)
         for v, why in (("http://s3.example.com", settings.OFFSITE_HTTP), ("ftp://x.example.com", address),
                        ("https://s3.example.com/?a=1", address), ("https://s3.example.com/#a", address),
                        ("https://s3.example.com/?", address), ("sftp://nas.lan/srv", settings.OFFSITE_SFTP),
