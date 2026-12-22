@@ -908,7 +908,7 @@ function openEvent(e) {
     if (/denied/.test(st)) {
       const pd = explainTerm("provider-denied");
       main.push(note(pd ? `${pd.term}: ${pd.text[0].toLowerCase()}${pd.text.slice(1)}`
-        : "Provider denied: the claim was returned for the provider to correct or resubmit, and the patient is usually not billed for it. Denied on its own can still result in a bill. The EOB on the insurer's site lists the exact reason."));
+        : "Provider denied: on a claim, this usually says that the provider has to correct or resubmit it, and that the patient isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason."));
     }
   } else if (d.type === "immunization") {   // #179: what the record says of a vaccine given, as recorded
     facts([["Dose", d.dose], ["Given by", d.performer], ["Where", d.where], ["Status", d.status]]);

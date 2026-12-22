@@ -802,7 +802,7 @@
    "text": "A claim or line the insurer declined to pay as submitted. The explanation of benefits lists the exact reason and any appeal steps.",
    "source": "sanguity", "checked": ["https://www.healthcare.gov/glossary/"]},
   {"id": "provider-denied", "group": "costs", "term": "Provider denied", "where": ["claim", "costs-claims"],
-   "text": "The claim was returned for the provider to correct or resubmit, and the patient is usually not billed for it. Denied on its own can still result in a bill. The EOB on the insurer's site lists the exact reason.",
+   "text": "On a claim, this usually says that the provider has to correct or resubmit it, and that the patient isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason.",
    "source": "sanguity"},
   {"id": "deductible", "group": "costs", "term": "Deductible", "where": ["costs-plan"],
    "text": "The amount a covered person pays for eligible care in a plan year before the insurance plan begins sharing costs for most services.",

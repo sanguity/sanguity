@@ -634,6 +634,10 @@ class File(unittest.TestCase):
         self.assertEqual(costs["oop-max"]["text"],
                          "The limit a health plan puts on covered, in-network cost sharing in a plan year, after which it pays"
                          " covered, in-network services in full. Sanguity adds the patient share of every claim, including out-of-network and denied claims, so the plan's own total can differ.")
+        # (slice 10 review) usually: no page says it of every such claim
+        self.assertEqual(costs["provider-denied"]["text"],
+                         "On a claim, this usually says that the provider has to correct or resubmit it, and that the patient "
+                         "isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason.")
         # UI wiring and provider-denied note source + offline fallback parity
         self.assertIn('explainTermsButton("claim", "About these words")', drawer_src)
         self.assertIn('explainTerm("provider-denied")', drawer_src)
