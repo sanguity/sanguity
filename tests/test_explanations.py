@@ -1356,6 +1356,21 @@ class WordsPage(unittest.TestCase):
         self.assertNotIn("by naat", got["byId"]["lab-49"].lower())
         self.assertNotIn("hemoglobin.total", got["byId"]["lab-53"].lower())
 
+    def words(self, expr, series=()):
+        """expr on the shipped file's index, with words.js loaded as the page has it"""
+        from pagejs import page_js
+        return page_js(f"(EXPLAIN = {json.dumps(explanations.index(), ensure_ascii=False)}, TEST_PAGES = null, {expr})", ["explain.js", "words.js"],
+                       f"var SERIES = {json.dumps(list(series))}, nice = n => n;")
+
+    def test_words_search_reads_no_credit_or_review_line(self):   # (slice 11 review) else "medicine" is every MedlinePlus lab
+        found = lambda q: self.words(  # noqa: E731
+            f"wordsFilter(wordsSections({{allLabs: true}}), {json.dumps(q)}).flatMap(s => s.items.map(i => [i.title, JSON.stringify([i.title, i.aliases, i.text, i.measures, i.why]).toLowerCase()]))")
+        self.assertEqual(found("National Library of Medicine"), [])
+        for q in ("medicine", "clinician"):
+            got = found(q)
+            self.assertTrue(got, q)
+            self.assertEqual([t for t, own in got if q not in own], [], q)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
