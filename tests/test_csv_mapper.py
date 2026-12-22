@@ -190,6 +190,29 @@ class RowsAddUp(unittest.TestCase):
                                            "Skipped 1 row with no date: l.csv line 5.", "Skipped 1 row with no value: l.csv line 6.",
                                            "Skipped 1 row with no test name: l.csv line 7."])
 
+    def values(self, body, columns=None):
+        """[(test, value as reported, unit)] read of a file, in its order by day, and the warnings."""
+        out = self.matched(body, columns)[1] if columns else csv_labs.parse(self.write(body))
+        rows = [out["data"]["details"][e["id"]]["rows"][0] for e in out["data"]["events"] if e["k"] == "labitem"]
+        return [tuple(r[:3]) for r in rows], out["warnings"]
+
+    def test_a_second_table_in_another_order_isnt_read(self):
+        """Its results were read from the wrong columns ("mmol/L" as the value)."""
+        words = "l.csv: line {} names the columns again in another order, so it and the {} after it weren't read. Upload them as a file of their own."
+        for head, moved, row in (("Date,Test,Value,Unit", "Date,Test,Unit,Value", "2025-03-16,Natrium,mmol/L,140"),
+                                 ("Date,Test,Value,Unit", "Test,Date,Value,Unit", "Natrium,2025-03-16,140,mmol/L"),
+                                 ("Datum,Analyse,Ergebnis,Einheit", "Analyse,Datum,Ergebnis,Einheit", "Natrium,2025-03-16,140,mmol/L"),
+                                 ("Datum,Analyse,Ergebnis,Einheit", "Datum,Analyse,Einheit,Ergebnis", "2025-03-16,Natrium,mmol/L,140"),
+                                 ("Datum,Analyse,Ergebnis,Einheit", "Test,Date,Unit,Value", "Natrium,2025-03-16,mmol/L,140")):   # names it knows
+            first = "".join(f"2025-03-{i:02d},Kalium,4.{i},mmol/L\n" for i in range(1, 11))   # (past the rows looked through for names)
+            body = f"{head}\n{first}\n{moved}\n{row}\n\n{head}\n"
+            got, said = self.values(body, {**self.DATE_TEST_VALUE, "unit": 3} if head.startswith("Datum") else None)
+            self.assertEqual([r[1] for r in got], [f"4.{i}" for i in range(1, 11)], (head, moved))
+            self.assertEqual(said, [words.format(13, "2 rows")])
+        for again in ("Date,Test,Value,Unit", "DATE,Test,Result,Units", "Date,Test,Value"):   # the same order: read on
+            got, said = self.values(f"Date,Test,Value,Unit\n2025-03-14,Kalium,4.1,mmol/L\n2025-03-15,Kalium,4.2,mmol/L\n{again}\n2025-03-16,Natrium,140,mmol/L\n")
+            self.assertEqual((len(got), said), (3, ["Skipped 1 row repeating the column names: l.csv line 4."]), again)
+
     def test_known_column_names_too(self):   # read without matching: rows above and the header again are said, a title isn't
         out = csv_labs.parse(self.write("My labs\nDatum,Analyse,Ergebnis\n2025-03-13,Kalium,4.0\nDate,Test,Value\n2025-03-14,Kalium,4.1\nDATE,Test,Value\n"))
         self.assertEqual(self.results(out), 1)

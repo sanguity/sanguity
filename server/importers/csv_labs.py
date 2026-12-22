@@ -768,10 +768,23 @@ def _looks_like_a_result(line, delim, cols):
     return bool(all(get) and _date_parts(get[0]))
 
 
-def _repeats(cells, header, cols):
-    """(#1383) Whether a row is the header row again (a file put together from several, or one printed in pages)."""
-    pairs = [(cells[cols[f]] if cols[f] < len(cells) else "", header[cols[f]]) for f in REQUIRED]
-    return all(even_header(a) == even_header(b) for a, b in pairs) and any(even_header(a) for a, _ in pairs)
+def _names_again(cells, header, cols):
+    """(#1383) Whether a row names the columns again: True where each column read has its own name there, or none (a file put
+    together from several, or one printed in pages), "moved" where one has another (a second table, its columns in another
+    order), else False. A row with a date where the date is read is a result."""
+    at = [cells[k] if k < len(cells) else "" for k in (cols[f] for f in REQUIRED)]
+    if _date_parts(at[0]):
+        return False
+    row = {even_header(c) for c in cells if len(c) <= MAX_HEADER} - {""}
+    names = [n for n in (even_header(header[cols[f]]) for f in REQUIRED) if n]
+    known = _columns(cells)
+    if not (len(names) >= 2 and row.issuperset(names)) and not all(f in known for f in REQUIRED):
+        return False
+    for f, k in cols.items():
+        name = even_header(cells[k]) if k < len(cells) else ""
+        if name and name != even_header(header[k]) and _field(cells[k]) != f:
+            return "moved"
+    return True
 
 
 def _said(text):
@@ -787,8 +800,9 @@ def parse(files, mapping=None, header_rows=None):
     value, unit, range, low, high, flag, panel, lab and loinc). header_rows (#1383): {relative path: {"line", "headers"}},
     the header row sniff() found in each mapped file: it's read with that row or not at all (_rows). Every line of a file
     with anything in it becomes a result or is said in the warnings: above the header row (but for a title over names
-    known), the header again, one that can't be read (read_row), one inside a quote mark left open, one that appeared
-    twice. Raises ValueError with a plain-language message when no file can be read."""
+    known), the header again, one that can't be read (read_row), one inside a quote mark left open, one after a second
+    table's names (_names_again), one that appeared twice. Raises ValueError with a plain-language message when no file
+    can be read."""
     per_file = isinstance(mapping, dict) and bool(mapping) and all(isinstance(v, dict) for v in mapping.values())
     warn = _Warnings()
     found, errors = [], []
@@ -810,6 +824,13 @@ def parse(files, mapping=None, header_rows=None):
     results = []   # dicts per row, across files
     for rel, rows, cols, header, above, inside in found:
         delim = header.delim
+        again = [_names_again(cells, header.cells, cols) for _, cells in rows]
+        moved = again.index("moved") if "moved" in again else None
+        if moved is not None:   # a second table: its results would be read from the wrong columns
+            at, n = rows[moved][0], sum(any(c.strip() for c in cells) for _, cells in rows[moved + 1:])
+            warn.add(f"{rel}: line {at} names the columns again in another order, so it and the {n} row{'s' if n != 1 else ''} "
+                     f"after it weren't read. Upload them as a file of their own.")
+            rows, inside = rows[:moved], [i for i in inside if i < at]
         if above:
             n, more = len(above), len(above) - warn.SHOW
             warn.add(f"{rel}: {n} line{'s' if n != 1 else ''} above the column names {'weren' if n != 1 else 'wasn'}'t read "
@@ -831,11 +852,11 @@ def parse(files, mapping=None, header_rows=None):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")
         bounds = "low" in cols or "high" in cols
-        for line, cells in rows:
+        for (line, cells), named in zip(rows, again):
             if not any(c.strip() for c in cells):
                 continue
             where = f"{rel} line {line}"
-            if _repeats(cells, header.cells, cols):
+            if named:
                 warn.row("repeating the column names", where)
                 continue
             r, why = read_row(lambda f: get(cells, f), decimal_comma, order, bounds)
