@@ -42830,6 +42830,10 @@ def main():
             hgb = js("SERIES.filter(s => s.name === 'Hemoglobin').flatMap(s => s.pts.map(p => [p[0].slice(0, 10), p[1]]))")
             check("…and its result is on Trends in the existing Hemoglobin series",
                   ["2026-11-09", 12.9] in hgb and not js("SERIES.some(s => s.name === 'Hemoglobin Lvl')"), hgb)
+            try:   # Labs' charts are drawn once its own scripts are in (#1321): waited for, and never drawn still fails here
+                page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"Hemoglobin\"]')", timeout=10000)
+            except PlaywrightTimeout:   # weakened: the check below says what's there instead
+                pass
             check("…charted there", "Hemoglobin" in page.inner_text("#charts"), page.inner_text("#charts")[:200])
             upload_csv("other-lab-again.csv", lab_csv.format("2026-11-12", "13.2").encode())
             again = js(f"(() => {{ const tr = {last_card}.querySelector('.imp-labs tbody tr'); return tr && [tr.textContent, tr.querySelector('input[list]').value]; }})()")
