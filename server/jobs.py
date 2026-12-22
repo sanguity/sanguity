@@ -648,6 +648,19 @@ def _watch_counts(watch):
             **({"cycle": len(watch["cycle"])} if watch.get("cycle") else {})}   # read only while tracking is on (#223)
 
 
+def _keyed_scan(db, pid, data):
+    """(#1398) Each scanned result's "scan" gets the key of its document's first record beside the document's id."""
+    from . import doccat
+    keys = {}
+    for d in (data.get("details") or {}).values():
+        sc = d.get("scan") if isinstance(d, dict) else None
+        if isinstance(sc, dict) and isinstance(sc.get("doc"), str):
+            if sc["doc"] not in keys:
+                keys[sc["doc"]] = doccat.scan_key(db, pid, sc["doc"])
+            if keys[sc["doc"]]:
+                sc["key"] = keys[sc["doc"]]
+
+
 def _save(db, j):
     """Save a confirmed preview: what it found, less what the profile has by now (unless chosen to keep anyway),
     checked again, in one transaction with the job's "done". A scanned read's (READS_SCAN) records are built again
@@ -666,6 +679,7 @@ def _save(db, j):
         if _undecided(held.get("scan")):
             raise Failed(SCAN_UNDECIDED)
         held["data"], _ = _rebuilt(mod, held["scan"], held.get("reported"))
+        _keyed_scan(db, pid, held["data"])
     data, watch, names = held["data"], held.get("watch"), set(held.get("paths") or ())
     keep = json.loads(j["keep"]) if j["keep"] else []
     sent = json.loads(crypto.dec(j["labs"])) if j["labs"] else {}
