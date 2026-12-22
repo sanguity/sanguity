@@ -904,6 +904,22 @@ class ReleaseWorkflow(unittest.TestCase):
                 self.assertIs(s["with"]["create-storage-record"], False)
         self.assertEqual(release_workflow()["env"]["UPDATER_IMAGE"], "ghcr.io/sanguity/sanguity-updater")
 
+    def test_the_released_images_use_no_cache_shared_with_other_jobs(self):
+        """The cache of one job is readable and writable by every other job of the run, so a released image is built from
+        what its own steps fetch only; the images the build's set-up actions pull are pinned by digest."""
+        job = release_workflow()["jobs"]["image"]
+        for s in job["steps"]:
+            if "build-push-action" in s.get("uses", ""):
+                self.assertNotIn("cache-from", s["with"])
+                self.assertNotIn("cache-to", s["with"])
+        with open(os.path.join(changelog.ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            self.assertNotIn("type=gha", f.read())
+        by = {s["uses"].split("@")[0]: s["with"] for s in job["steps"] if s.get("uses", "").startswith("docker/setup-")}
+        self.assertRegex(by["docker/setup-qemu-action"]["image"], r"^tonistiigi/binfmt@sha256:[0-9a-f]{64}$")
+        self.assertIs(by["docker/setup-qemu-action"]["cache-image"], False)
+        self.assertRegex(by["docker/setup-buildx-action"]["driver-opts"], r"^image=moby/buildkit@sha256:[0-9a-f]{64}$")
+        self.assertIs(by["docker/setup-buildx-action"]["cache-binary"], False)
+
     def test_the_line_is_written_before_publishing(self):
         steps = release_workflow()["jobs"]["release"]["steps"]
         runs = [str(s.get("run", "")) for s in steps]

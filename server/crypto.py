@@ -32,7 +32,7 @@ Callers with a key of their own (off-site copies, the key envelope, server/offsi
 ({key id: key}) to open, explicitly: the formats are the same, the key file isn't read, plaintext without a marker is
 refused instead of passed through, and such keys are never cached.
 """
-import base64, contextlib, hashlib, os, secrets, threading
+import base64, contextlib, errno, hashlib, os, secrets, threading
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -108,22 +108,28 @@ def _locked(f):
 def make_key_file(path, own=None):
     """Create a key file with one new key (mode 600). Returns True if it made one. A file with anything in it is kept; an
     empty one holds no key (a first start stopped before it wrote the key), so it gets one. Two starts at once end with
-    one key: the second waits, and keeps the first's. own(path) gives the file to the user who reads it, before the key
-    is in it: a start stopped in between leaves it empty, never a key its reader can't open."""
+    one key: the second waits, and keeps the first's. A link isn't written through. own(path) gives the file to the
+    user who reads it, before the key is in it: a start stopped in between leaves it empty, never a key its reader
+    can't open."""
     if os.path.exists(path) and (os.path.getsize(path) or not os.path.isfile(path)):
         return False
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     try:
         fd, new = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), True
     except FileExistsError:
-        fd, new = os.open(path, os.O_WRONLY), False
+        try:   # in its own place only: a link there is left as it is, never written through (#1523)
+            fd, new = os.open(path, os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)), False
+        except OSError as e:
+            if e.errno == errno.ELOOP:
+                return False
+            raise
     with os.fdopen(fd, "w", encoding="ascii") as f:
         if not _locked(f) and not new:
             return False   # another start may be writing its key into it
-        if os.path.getsize(path):
+        if os.fstat(f.fileno()).st_size:
             return False
-        if not new:
-            os.chmod(path, 0o600)
+        if not new and hasattr(os, "fchmod"):   # (Windows before 3.13 has none, and no modes to set)
+            os.fchmod(f.fileno(), 0o600)
         if own:
             own(path)
         f.write("# Sanguity's encryption key. Back this file up somewhere other than the data: without it, the\n"
@@ -165,7 +171,9 @@ def add_key(path):
     comments = [l for l in lines if l.startswith("#")]
     keys = [l for l in lines if l.strip() and not l.startswith("#")]
     tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(tmp)   # one left by a stop part-way (or a link put there) goes: the new file is made under it, never through it
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
         f.write("\n".join(comments + [base64.b64encode(secrets.token_bytes(32)).decode()] + keys) + "\n")
         replace_synced(f, tmp, path)

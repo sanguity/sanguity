@@ -708,5 +708,136 @@ const out = {};
         self.assertEqual(stat.S_IMODE(os.lstat(p).st_mode), 0o700, "made again")
 
 
+    def hard_install(self, name, sources=False):
+        """A fresh install's folders of its own (data, watch, config), set up once; returns (env, data, watch, conf)."""
+        top = os.path.join(TMP, name)
+        conf = os.path.join(top, "config")
+        os.makedirs(conf)
+        env = {"SANGUITY_DATA": os.path.join(top, "data"), "SANGUITY_WATCH": os.path.join(top, "watch"), "SANGUITY_CONFIG": conf,
+               "SANGUITY_RECORDS": os.path.join(ROOT, "tests", "fixtures", "build")}
+        if sources:
+            shutil.copy(os.path.join(ROOT, "tests", "fixtures", "build", "sources.json"), conf)
+        setup_py(env)
+        return env, env["SANGUITY_DATA"], env["SANGUITY_WATCH"], conf
+
+    def setup_raw(self, env):
+        return subprocess.run([sys.executable, "-I", os.path.join(ROOT, "docker", "setup.py")], env={**SETUP_ENV, **env},
+                               capture_output=True, text=True)
+
+    def test_10_a_link_in_the_data_or_watch_folder_is_never_followed(self):
+        """A link where one of the install's folders belongs stops setup, in words, before it changes anything there; a link among the build's files is left as it is, and what it points at
+        is neither read into the build, handed over nor written."""
+        env, data, watch, conf = self.hard_install("links-1", sources=True)
+        other = os.path.join(TMP, "links-1-other")
+        os.mkdir(other)
+        secret = os.path.join(other, "secret.txt")
+        with open(secret, "w") as f:
+            f.write("plain words")
+        build = os.path.join(data, "build")
+        # a file link in the build: not sealed through, still a link
+        os.symlink(secret, os.path.join(build, "leak.json"))
+        # data.json.tmp as a link: the build's output is not written through it
+        os.symlink(secret, os.path.join(build, "data.json.tmp"))
+        r = self.setup_raw(env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.islink(os.path.join(build, "leak.json")), "a link in the build is left as it is")
+        with open(secret) as f:
+            self.assertEqual(f.read(), "plain words", "what a link points at is never written")
+        self.assertFalse(os.path.lexists(os.path.join(build, "data.json.tmp")))
+        # a folder of the install that is a link: refused in words, nothing changed behind it
+        for rel, base in (("build", data), ("web", data), ("public", watch), ("keys", watch)):
+            path = os.path.join(base, rel)
+            shutil.rmtree(path)
+            os.symlink(other, path)
+            before = sorted(os.listdir(other))
+            r = self.setup_raw(env)
+            self.assertNotEqual(r.returncode, 0, rel)
+            self.assertIn("is a link or a file where a folder belongs", r.stdout + r.stderr, rel)
+            self.assertIn(path, r.stdout + r.stderr)
+            self.assertIn(f"mount that disk's folder at {path} in the compose file", r.stdout + r.stderr, rel)
+            self.assertEqual(sorted(os.listdir(other)), before, f"{rel}: nothing written behind the link")
+            os.remove(path)
+            setup_py(env)
+
+    def test_11_the_demo_build_and_the_files_beside_it_are_put_in_by_name_never_through_a_link(self):
+        """The demo regenerated at each start (an install from before #1101) is made apart and put into the build file by
+        file; a link among its files is replaced by the new file, and what it pointed at is not written."""
+        env = {"SANGUITY_DATA": os.path.join(TMP, "links-2", "data"), "SANGUITY_WATCH": os.path.join(TMP, "links-2", "watch")}
+        build = os.path.join(env["SANGUITY_DATA"], "build")
+        subprocess.run([sys.executable, "-I", demo.GENERATOR, build, "--end", "2026-01-15",
+                        "--watch", os.path.join(TMP, "links-2", "watch", "public")], check=True, stdout=subprocess.DEVNULL)
+        other = os.path.join(TMP, "links-2-other")
+        os.mkdir(other)
+        victim = os.path.join(other, "victim.pdf")
+        with open(victim, "w") as f:
+            f.write("not to be written")
+        os.symlink(victim, os.path.join(build, "files", "demo-report.pdf.tmp"))
+        os.remove(os.path.join(build, "files", "demo-report.pdf"))
+        os.symlink(victim, os.path.join(build, "files", "demo-report.pdf"))
+        os.symlink(victim, os.path.join(TMP, "links-2", "watch", "public", "daily.json.1"))
+        setup_py(env)
+        with open(victim) as f:
+            self.assertEqual(f.read(), "not to be written")
+        self.assertFalse(os.path.islink(os.path.join(build, "files", "demo-report.pdf")), "replaced, not written through")
+
+    def test_12_the_all_in_one_containers_nginx_folder_is_made_again_when_a_link_is_there(self):   # (M5)
+        aio = allinone()
+        other = os.path.join(TMP, "nginx-other")
+        os.mkdir(other)
+        with open(os.path.join(other, "kept"), "w") as f:
+            f.write("x")
+        folder = os.path.join(TMP, "nginx-tmp")
+        os.symlink(other, folder)
+        aio.NGINX_TMP = folder
+        aio.UID, aio.GID = os.getuid(), os.getgid()
+        asked = []
+        real = os.chown
+
+        def chown(path, uid, gid, **kw):   # weakened: records what it was asked, then does it (the same user's own ids)
+            asked.append((path, kw))
+            return real(path, uid, gid, **kw)
+        aio.nginx_folder()
+        self.assertTrue(os.path.isdir(folder) and not os.path.islink(folder), "a folder of its own again")
+        self.assertEqual(os.listdir(other), ["kept"], "what the link pointed at is untouched")
+        os.symlink(other, os.path.join(folder, "inner"))
+        with mock.patch("os.chown", chown):
+            aio.nginx_folder()
+        self.assertTrue(asked and all(kw.get("follow_symlinks") is False for _p, kw in asked), asked)
+        self.assertTrue(os.path.islink(os.path.join(folder, "inner")))
+
+
+    def test_14_an_empty_key_file_that_is_a_link_is_left_as_it_is(self):   # (#1523) an empty one gets a key only in its own place
+        folder = tempfile.mkdtemp(dir=TMP)
+        key, target = os.path.join(folder, "data_key"), os.path.join(folder, "elsewhere")
+        os.symlink(target, key)
+        handed = []
+        self.assertFalse(crypto.make_key_file(key, handed.append), "a link to nothing")
+        self.assertFalse(os.path.exists(target), "nothing made at its end")
+        open(target, "w").close()
+        os.chmod(target, 0o644)
+        self.assertFalse(crypto.make_key_file(key, handed.append), "a link to an empty file")
+        self.assertEqual((os.path.getsize(target), os.stat(target).st_mode & 0o777, handed), (0, 0o644, []))
+        os.unlink(key)
+        os.rename(target, key)
+        self.assertTrue(crypto.make_key_file(key, handed.append), "an empty file of its own still gets its key")
+        self.assertEqual((os.stat(key).st_mode & 0o777, handed), (0o600, [key]))
+
+    def test_13_a_new_key_is_written_under_a_fresh_name_not_through_a_link_left_in_the_key_folder(self):
+        from server import crypto
+        folder = os.path.join(TMP, "keys-13")
+        os.mkdir(folder)
+        key = os.path.join(folder, "data_key")
+        crypto.make_key_file(key)
+        target = os.path.join(folder, "elsewhere")
+        with open(target, "w") as f:
+            f.write("not to be written")
+        os.symlink(target, key + ".tmp")
+        crypto.add_key(key)
+        with open(target) as f:
+            self.assertEqual(f.read(), "not to be written")
+        with open(key) as f:
+            self.assertEqual(len([l for l in f.read().splitlines() if l and not l.startswith("#")]), 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

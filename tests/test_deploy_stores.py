@@ -356,6 +356,14 @@ class TrueNAS(Base):
                     self.assertTrue(f'add_storage("{mount}", values.storage.{v})' in template
                                     or f'add_storage("{mount}", {v}_ro)' in template, (v, mount))
 
+    def test_setup_and_the_app_share_the_larger_tmp_and_the_others_keep_the_small_one(self):
+        with open(os.path.join(ROOT, TRUENAS, "templates", "docker-compose.yaml"), encoding="utf-8") as f:
+            template = f.read()
+        self.assertIn('setup.add_storage("/tmp", app_tmp)', template)
+        self.assertIn('app.add_storage("/tmp", app_tmp)', template)
+        for name in ("web", "receiver"):
+            self.assertIn(f'{name}.add_storage("/tmp", tmp)', template)
+
     def test_the_readme(self):
         got = self.s.truenas_readme(self.store)
         self.assertEqual(got, TRUENAS_README)
