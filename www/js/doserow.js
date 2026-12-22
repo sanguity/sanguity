@@ -169,12 +169,15 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     };
     const no = words => { sayIn(line(), words, true); free(was?.ids?.length ? {ids: was.ids, since: was.since} : null); end(); };
     const sent = knew && [...new Set([...knew, ...(DOSE_OWN.get(pid) || [])])];
-    sayIn(line(), "Saving…");
-    let r, j;
+    const on = line();
+    sayIn(on, "Saving…");
+    let r, j, lost;
     try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify({...body, seen: sent})}); j = await r.json().catch(() => ({})); }
-    catch (err) { return no("Couldn't reach the server: " + err.message); }
+    catch (err) { lost = "Couldn't reach the server: " + err.message; }
+    // answered: "Saving…" taken out of the line it was said in, and the status line, before the list is drawn again with a new one
+    if (on.textContent === "Saving…") sayIn(on, "");
+    if (lost) return no(lost);
     if (r.status === 409 && Array.isArray(j.unseen)) {   // (#1669) a dose the list didn't show
-      sayIn(line(), "");
       free({said: j.said, ids: [...(was?.ids || []), ...j.unseen], since: Date.now()});
       q.refused.push({row, said: j.said});
       return end();
@@ -193,9 +196,8 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
       const r = find(row);
       (r?.querySelector(".dose-again") || r?.querySelector(".dose-med"))?.focus({preventScroll: true});
     }
-    // the toast says what was logged: "Saving…" taken out of the line and the status line, not left there once saved
+    // the toast says what was logged
     if (j.id != null) {
-      sayIn(line(), "");
       return doseUndo(pid, j.id, {row, say, scope, saved: back => {   // (undone while another is on its way: not handed on with it)
         q.done = q.done.map(d => ({...d, doses: (d.doses || []).filter(x => x.id !== j.id)}));
         used.delete(row);
