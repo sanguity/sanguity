@@ -1354,9 +1354,12 @@ class Tags(unittest.TestCase):
         for method, path, body in (("PUT", f"/doc-tags/{sid}", {"name": "Taken"}), ("DELETE", f"/doc-tags/{sid}", None)):
             r = self.call("robin", method, path, body)
             self.assertEqual((r.status_code, r.json()["detail"]), (404, "That tag isn't one of this profile's."), method)
-        r = self.post("robin", f"/doc-tags/{sid}/restore", {"undo": {"id": sid, "name": "Guess", "colour": 9, "docs": []}})
+        for name in ("Guess", "DENTAL", ""):   # a fresh name, one this profile has, and none: all as an id never handed out
+            r = self.post("robin", f"/doc-tags/{sid}/restore", {"undo": {"id": sid, "name": name, "colour": 9, "docs": []}})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That tag isn't one of this profile's."), name)   # owner OK 2026-12-22
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": {**undo, "name": "Guess"}})
         self.assertEqual((r.status_code, r.json()["detail"]), (409, "A tag named Guess was made since, so this one can't come back."),
-                         "another profile's tag on that id: refused in the undo's own words, never its name")
+                         "an id this profile's own tag holds")
         self.assertEqual(doccat.tags(db, self.theirs), [{"id": sid, "name": "Stan's own", "colour": 9}], "left as it was")
         self.assertEqual(self.put("robin", "/doc-tags/no-such", {"name": "x"}).status_code, 422)
 
