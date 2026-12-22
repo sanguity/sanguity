@@ -124,12 +124,16 @@ const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flag
    reference range (▲ ▼), odd flagged by their report alone (◆, a flag that says neither way, counted with them and said
    so). when(k): where, for k labs ("at its latest result" for one, or none of them, "at their latest results" for more).
    "3 of 12 labs are outside their reference range at their latest results", "None of the 12 labs is outside its
-   reference range at its latest result". -> the sentence, without its full stop; null for no labs */
-function labsOutWords(n, out, odd, when) {
+   reference range at its latest result". other (#1268, Key labs' count of those its list leaves out): the flagged ones
+   alone, "2 other labs are outside their reference range at their latest results".
+   -> the sentence, without its full stop; null for no labs */
+function labsOutWords(n, out, odd, when, other = false) {
   if (!n) return null;
   const k = out + odd, its = k === 1 ? "its" : "their";
   if (!k) return `${n === 1 ? "The one lab isn't" : `None of the ${n.toLocaleString("en-US")} labs is`} outside its reference range ${when(0)}`;
-  return `${n === 1 ? "The one lab is" : `${k.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} labs ${k === 1 ? "is" : "are"}`} outside ${its} reference range${odd ? ` or flagged by ${its} report` : ""} ${when(k)}`;
+  const who = other ? `${k.toLocaleString("en-US")} other lab${k === 1 ? " is" : "s are"}`
+    : n === 1 ? "The one lab is" : `${k.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} labs ${k === 1 ? "is" : "are"}`;
+  return `${who} outside ${its} reference range${odd ? ` or flagged by ${its} report` : ""} ${when(k)}`;
 }
 
 /* ---- a lab's finding over its results pts (the Overview's featured trend, #ovFeatured): its latest outside its range;

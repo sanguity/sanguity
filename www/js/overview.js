@@ -198,7 +198,7 @@ function labTile(s, since, lastDraw) {
 }
 /* Key labs: the header says the latest draw, the date the changes are from (once), and what's outside its range at its
    latest result: every key lab, however long ago it was last tested ("not repeated since"), and any other lab in the
-   last two weeks of draws. Then the tiles, in the person's order, grouped by panel (labGroups, trends.js: #279). from:
+   last two weeks of draws; the labs outside theirs that the list leaves out are counted under it (#1268). Then the tiles, in the person's order, grouped by panel (labGroups, trends.js: #279). from:
    the start of the page's period (a time; -Infinity for All), each row's trend over it, headed "Trend in period"; the
    last 6 months without one */
 function ovKeyLabs(lastDraw) {
@@ -229,6 +229,7 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.old ? ", not repeated since" : "")})));
   }
   if (out.length > 14) flags.append(el("p", {class: "hint", text: `${out.length - 14} more in Labs.`}));
+  flags.append(...present(ovLeftOut(out)));
   const groups = labGroups(shown);   // the series themselves, each looked up by itself (#438)
   // one line of hint, the dates; the rest behind its ⓘ (#280, #460). The year said once, at the end, when both dates
   // share it, as the header says the draw: the hint's type (#1270) took two lines for both at 390 px
@@ -243,6 +244,20 @@ function ovKeyLabs(lastDraw) {
   }
   parts.push(el("p", {class: "range-note", text: RANGE_NOTE + (RANGES_USED ? RANGE_NOTE_SETTINGS : "")}));
   return [el("div", {class: "card ov-card", id: "ovKeyLabs"}, ...parts)];
+}
+
+/* (#1268) under Key labs' list: how many labs it leaves out are outside their range at their latest result, counted as
+   Labs' Latest counts them (each series; its results at its latest time, up to today, #1356), in its words, as a link to
+   it on everything on file, where they all are; null for none */
+function ovLeftOut(listed) {
+  const end = ovTodayEnd(), key = s => s.name + "\n" + s.unit, had = new Set(listed.map(o => key(o.s)));
+  const rest = SERIES.filter(s => !s.watch && !had.has(key(s))).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
+  const k = rest.length, outside = rest.filter(last => last.some(p => flagOut(p[4]))).length;
+  const words = k && shownTabs().includes("labs") && labsOutWords(k, outside, k - outside, n => `at ${n > 1 ? "their" : "its"} latest result${n > 1 ? "s" : ""}`, true);
+  if (!words) return null;
+  return el("p", {class: "ov-out-say"}, el("a", {href: "#labs-latest", text: words + ".", onclick: ev => {
+    if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button)) periodVisit("all");   // for this visit: the saved period stays
+  }}));
 }
 
 /* ---- the Overview's headline, in the page header (app.js tabHead, #1270): the latest draw in one sentence, what's
