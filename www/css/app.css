@@ -1867,6 +1867,8 @@ table.data.doseweeks td,table.data.doseweeks th{text-align:right}
 .dose-got,.dose-quick{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 .dose-got .btn,.dose-quick .btn{margin:0}   /* the row's gap spaces them (#256) */
 .dose-done{display:inline-flex;gap:var(--sp-1);align-items:center;font-weight:var(--fw-medium);cursor:default}   /* a dose logged: a state, plain text with its mark (and ✓ when taken), never drawn as a button (#1676) */
+.dose-today>:is(.dose-also,.dose-told){flex:1 1 100%;margin:0}   /* (#1669) under the row: the day's doses on no row, and why one wasn't logged */
+.dose-told{color:var(--crit)}
 .few .dose-slot{flex-basis:64px}
 @media (max-width:359px){ .few :not(.logged)>.dose-slot{flex-basis:auto} .few :not(.logged)>.dose-quick{flex-basis:min-content;flex-wrap:nowrap} }   /* (#1676) at 320 px, Mark taken (longer than Taken was) two lines in its button, the row still one line (#440) */
 .few :not(.logged)>.dose-med{flex-basis:min-content}   /* the Overview's, one line each (#440): Mark taken and its ⋯ beside the name, which wraps; at large text, where the name's longest word doesn't fit beside them, it goes on a line of its own (#1365); with doses logged, they wrap under it, as on the Medications tab (#468) */

@@ -140,7 +140,7 @@ class Dose(BaseModel):
     asneeded: bool = False         # logged As needed: never one of the schedule's doses
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
     seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
-                                   # t's day that the page listed; one logged since is said and nothing added; none sent: not asked
+                                   # t's day that the page showed; another there is said and nothing added; none sent: not asked
 
 
 NEW_DAY = "It's a new day since today's doses were shown: they're shown again, and nothing was logged."
@@ -168,9 +168,11 @@ def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depen
     need(db, s, pid, "editor")
     d = _dose(db, pid, s, body)
     with dbm.transaction(db):
-        # (#1669) another carer's dose the page doesn't show: "unseen" tells it from a new day's 409 (_dose)
+        # (#1669) a dose the page didn't show, another carer's say: "unseen", the ids of those named, tells it from a new
+        # day's 409 (_dose), and is what the page knows of when it's pressed again
         if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen)):
-            return JSONResponse({"detail": med_log.said_unseen(new), "unseen": True}, status_code=409)
+            said, ids = med_log.said_unseen(new, settings.local_now(db, s["id"]).date(), settings.effective(db, None, s["id"])["dates.format"][0] or "")
+            return JSONResponse({"detail": said + " If you gave another, log it again.", "said": said, "unseen": ids}, status_code=409)
         did = med_log.add(db, pid, s, d)
         activity.log(db, "medication", s, pid, med_log.log_detail("add", d), _client_ip(request))
     records.stamp(response, db, pid)
