@@ -139,13 +139,14 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     const bs = [...li.querySelectorAll(".dose-quick button, .dose-again")], way = DOSE_AT.get(`${pid}/${row}`)?.way;
     for (const b of bs) way ? b.setAttribute("aria-disabled", "true") : b.removeAttribute("aria-disabled");
     li.append(...at(row, bs.length > 0));
+    return bs.length > 0;   // (it logs a dose)
   };
   /* logged from the list ({row, say, med, knew}: its row's data-dose-row, what was logged, and what the person had been
      shown at the tap): sent once the medication's others on their way are answered (#1669), so that it says it knows of
      those saved here, and two at one time are two. The replies are handed to saved once all are in, focus to the row's
      medication once its buttons are gone (#275: in scope, the tab shown), and what was logged said in a toast with Undo
      (doseUndo, #1226). The status line says "Saving…" and any refusal; one for a dose the list didn't show is said at the
-     row, and announced, the list read again, and nothing sent again by itself. The rows' buttons are held while on
+     row, the list read again, then announced as the row says it now, and nothing sent again by itself. The rows' buttons are held while on
      their way (show, and util.js sendingFrom) */
   const send = (body, {row, say, med, knew}) => {
     const key = `${pid}/${med}`, q = DOSE_WAIT.get(key) || {n: 0, last: null, done: [], logged: [], refused: []};
@@ -174,9 +175,8 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     catch (err) { return no("Couldn't reach the server: " + err.message); }
     if (r.status === 409 && Array.isArray(j.unseen)) {   // (#1669) a dose the list didn't show
       sayIn(line(), "");
-      announce(j.detail, {error: true});
       free({said: j.said, ids: [...(was?.ids || []), ...j.unseen], since: Date.now()});
-      q.refused.push(row);
+      q.refused.push({row, said: j.said});
       return end();
     }
     if (r.status === 409) { free(null); end(); return newDay(); }   // (#1206) logged on a day's list after it ended
@@ -206,15 +206,15 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     announce(`Logged. ${say}.`);
   };
   // after a refusal: the doses read again, then what was said put at its row as that is now (no button left: where it can be
-  // logged), and focus on the row's medication, not taken from elsewhere; a row that's gone, said in a toast
+  // logged) and announced so (as it stands, if the reading failed), and focus on the row's medication, not taken from elsewhere; a row that's gone, said in a toast
   const reread = async rows => {
-    await again();
-    for (const row of rows) {
-      const x = DOSE_AT.get(`${pid}/${row}`), li = find(row);
-      if (li) show(row); else if (x?.said && scope()) toast(`${x.said} ${DOSE_ELSE}`);
+    try { await again(); } catch { /* the list stays as it was */ }
+    for (const {row, said} of rows) {
+      if (!find(row) && scope()) toast(`${said} ${DOSE_ELSE}`);
+      else announce(`${said} ${show(row) === false ? DOSE_ELSE : DOSE_AGAIN}`, {error: true});
     }
     const a = document.activeElement;
-    if (!a || a === document.body || scope()?.contains?.(a)) find(rows.at(-1))?.querySelector(".dose-med")?.focus({preventScroll: true});
+    if (!a || a === document.body || scope()?.contains?.(a)) find(rows.at(-1).row)?.querySelector(".dose-med")?.focus({preventScroll: true});
   };
   // s: the scheduled dose ({at, amount, unit}) or null; row: its row's data-dose-row, where focus goes once it's logged.
   // (#1206) the day is the tap's, its day and its time read from one instant; a tap on a day's list after that day
