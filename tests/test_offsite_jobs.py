@@ -303,6 +303,21 @@ class Testing(Base):
         got = offsite_jobs.test_values(self.db, place(self.fake, lock_days=30), SIGN_IN, self.admin)
         self.assertEqual((got["ok"], got["lock_on"], got["steps"][-1]["lock"]), (True, True, True))
 
+    def test_a_storage_without_object_lock_s_request_can_be_set_up(self):
+        """(off-site 8) As Cloudflare R2, or with a key that may not ask: a pass, but never "lock on"; with a lock asked
+        for it isn't one."""
+        for status, code in ((501, "NotImplemented"), (403, "AccessDenied")):
+            with self.subTest(status=status):
+                offsite_jobs._TESTED.clear()
+                self.fake.fail("GET", "lock", status, code)
+                got = offsite_jobs.test_values(self.db, place(self.fake, lock_days=30), SIGN_IN, self.admin)
+                self.assertEqual((got["ok"], got["lock_on"]), (False, False))
+                self.assertFalse(offsite_jobs.tested(place(self.fake), SIGN_IN))
+                self.fake.fail("GET", "lock", status, code)
+                got = offsite_jobs.test_values(self.db, place(self.fake), SIGN_IN, self.admin)
+                self.assertEqual((got["ok"], got["lock_on"], got["steps"][-1]["lock"]), (True, False, False))
+                self.assertTrue(offsite_jobs.tested(place(self.fake), SIGN_IN))
+
     def test_the_switches_govern_it(self):
         self.addCleanup(settings.forget_saved)
         self.addCleanup(settings.clear, self.db, ["outside.offsite"], "install")
