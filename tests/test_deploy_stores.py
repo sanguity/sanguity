@@ -465,6 +465,58 @@ class Unraid(Base):
                       self.s.check(tmp))
 
 
+class UnraidRun(Base):
+    """(#1757) stores.py unraid-run: the docker command Unraid makes of the template (its webgui's xmlToCommand), which
+    check.yml's release-image job and deploy-test.yml run."""
+    def run_of(self, change=lambda t: t, **kw):
+        path = os.path.join(tempfile.mkdtemp(prefix="sanguity-unraid-run-"), "sanguity.xml")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        text = change(read(ROOT, UNRAID))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return self.s.unraid_run(path, **kw)
+
+    @staticmethod
+    def after(args, flag):
+        return [b for a, b in zip(args, args[1:]) if a == flag]
+
+    def test_the_templates_own(self):
+        args = self.run_of()
+        self.assertEqual(args[:4], ["run", "-d", "--name=Sanguity", "--net=bridge"])
+        self.assertEqual(self.after(args, "-p"), ["8730:8080/tcp", "8731:8081/tcp", ":8443/tcp", ":8444/tcp"])
+        at = "/mnt/user/appdata/sanguity"
+        self.assertEqual(self.after(args, "-v"), [f"{at}/data:/data:rw", f"{at}-key:/run/secrets/sanguity:rw", f"{at}/backups:/backups:rw",
+                                                  f"{at}/watch:/watch:rw", f"{at}/records:/srv/records:ro", f"{at}/config:/config:ro"])
+        self.assertEqual(self.after(args, "-e"), ["HOST_OS=Unraid", "HOST_CONTAINERNAME=Sanguity", "RECEIVER_PORT=8731", "TZ=UTC", "PUID=99",
+                                                  "PGID=100", "PUBLIC_ORIGINS=", "COOKIE_SECURE=", "SANGUITY_DEPLOYMENT=unraid"])
+        self.assertEqual(self.after(args, "--cap-add"), ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL"])
+        self.assertEqual(args[-2:], ["--", "ghcr.io/sanguity/sanguity:latest"])
+
+    def test_a_field_filled_in_and_an_empty_folder(self):
+        args = self.run_of(image="x:ci", name="aio", values={"8080": "8740", "/data": "/d/data", "/config": "", "TZ": "Europe/London"})
+        self.assertIn("--name=aio", args)
+        self.assertEqual(self.after(args, "-p")[0], "8740:8080/tcp")
+        self.assertEqual(self.after(args, "-v")[0], "/d/data:/data:rw")
+        self.assertFalse([v for v in self.after(args, "-v") if "/config" in v], "a folder left empty isn't mounted")
+        self.assertIn("TZ=Europe/London", args)
+        self.assertEqual(args[-1], "x:ci")
+
+    def test_what_it_refuses(self):
+        for change, kw, said in ((lambda t: t, {"values": {"/nope": "x"}}, "no Config has the Target /nope"),
+                                 (lambda t: t.replace("<ExtraParams>", "<ExtraParams>--label 'a b' "), {}, "more than plain words"),
+                                 (lambda t: t.replace('Type="Path"', 'Type="Device"', 1), {}, "is a Device")):
+            with self.subTest(said):
+                with self.assertRaisesRegex(ValueError, said):
+                    self.run_of(change, **kw)
+
+    def test_the_command_line(self):
+        got = subprocess.run([sys.executable, "-I", STORES, "unraid-run", "--name", "aio", "--set", "8080=8740"], capture_output=True, text=True)
+        self.assertEqual((got.returncode, got.stderr), (0, ""))
+        self.assertEqual(got.stdout.split("\0"), [*self.run_of(name="aio", values={"8080": "8740"}), ""])
+        got = subprocess.run([sys.executable, "-I", STORES, "unraid-run", "--set", "/nope=1"], capture_output=True, text=True)
+        self.assertEqual((got.returncode, got.stdout, got.stderr), (1, "", "FAIL   no Config has the Target /nope\n"))
+
+
 CASAOS = "deploy/casaos/Sanguity/docker-compose.yml"
 TIPS = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs of the "
         "sanguity-app container, and in setup-code.txt in /DATA/AppData/sanguity/data.\n\nKeep a copy of the encryption key's "
