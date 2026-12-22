@@ -463,6 +463,19 @@ def flag_word(s, n):
     return {"flag": f} if f else {"unknown": True} if unknown(s, n) else {}
 
 
+def range_unknown(s, n):
+    """Whether text result n of series s is flagged on its report, but which range is its can't be told (crossmatch.word_flags)."""
+    marks = s.get("txtFlags")
+    m = marks.get(str(n)) if isinstance(marks, dict) else None
+    return isinstance(m, dict) and bool(m.get("rangeUnknown"))
+
+
+def range_said(r):
+    """An out-of-range row's range as said: "not given" where its report gives none, "not known" where whose can't be
+    told (www/js/summary.js sumRange)."""
+    return r["range"] or ("not known" if r.get("range_unknown") else "not given")
+
+
 def not_judged(names):
     """The words for the tests with results in words that may be flagged or not (www/js/ranges.js wordsNotJudged)."""
     more = f" and {len(names) - 3:,} more" if len(names) > 3 else ""
@@ -478,7 +491,7 @@ def none_out(s):
 
 def words(data, day=_day):
     """(#1236) The results given in words ("Detected", "No growth"), which _series leaves out (it reads numbers):
-    {name: [{"t", "d", "w", "text", "flag", "range", "unknown", "src"}]}, each name's oldest first; one from two imports (the same
+    {name: [{"t", "d", "w", "text", "flag", "range", "unknown", "range_unknown", "src"}]}, each name's oldest first; one from two imports (the same
     time and words) once, with the flag either report gives it. day: as _series'."""
     imports, by = data.get("imports") or {}, {}
     for s in data.get("labs") or []:
@@ -490,11 +503,11 @@ def words(data, day=_day):
             if not text or not _day(x[0]):
                 continue
             f, rng = text_flag(s, n)
-            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "unknown": True, "srcs": {}})
+            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "unknown": True, "range_unknown": False, "srcs": {}})
             p["srcs"][src] = 1
             p["unknown"] = p["unknown"] and unknown(s, n)
             if f and not p["flag"]:
-                p["flag"], p["range"] = f, rng
+                p["flag"], p["range"], p["range_unknown"] = f, rng, range_unknown(s, n)
     return {name: [{**p, "src": "; ".join(x for x in p.pop("srcs") if x)} for p in sorted(ps.values(), key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))]
             for name, ps in by.items()}
 
@@ -662,7 +675,7 @@ def build(db, pid, uid, profile_name, opts):
                 p = flagged[-1]
                 rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": p["text"], "unit": "", "flag": out_of_range(p),
                              "range": p["range"], "date": p["d"], "source": p["src"], "out": len(flagged), "of": len(recent), "key": name in key_labs,
-                             "words": True})
+                             "words": True, **({"range_unknown": True} if p["range_unknown"] else {})})
         rows.sort(key=lambda r: r["label"].lower())
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
@@ -1235,7 +1248,7 @@ def _render(s, charts):
                     continue
                 lay.table(sid, [("TEST", 140), ("RESULT", 72), ("FLAG", 42), ("RANGE", 96), ("DATE", 66), ("SOURCE", None)],
                           rows, lambda r: [r["label"] + (f"  ({r['out']} of {r['of']})" if r["of"] > 1 else ""),
-                                           f"{r['value']} {units.said(r['unit'])}".strip() + reported_line(r), (r["flag"],), r["range"] or "not given",
+                                           f"{r['value']} {units.said(r['unit'])}".strip() + reported_line(r), (r["flag"],), range_said(r),
                                            _when(r["date"]), r["source"]])
                 lay.note(said["out_of_range"], 7.5)   # what each is judged against (#717, #752), as the preview says it
                 if any(map(from_settings, rows)):

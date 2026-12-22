@@ -194,6 +194,8 @@ const flagCell = x => atCell([x.flag ? `${x.value} ${flagWord(x.flag)}` : x.valu
   x.date, x.flag ? "flag" : null);
 /* (#1540) what was reported, beside a result shown in its test's first series' unit: " (reported 131 g/L)" */
 const sumReported = x => x.reported ? el("span", {class: "sum-at muted"}, " (reported ", el("span", {class: "nw", text: x.reported}), ")") : null;
+/* an out-of-range row's range (server/summary.py range_said): "not known" where whose it is can't be told (#1236) */
+const sumRange = r => r.range || (r.range_unknown ? "not known" : "not given");
 /* a range kept whole, never broken at its dash (#514: "13.5– / 17.5" in the pane; summary.css makes room for it) */
 const rangeCell = t => el("td", {}, el("span", {class: "nw", text: t || ""}));
 function table(heads, rows, cls = "") {   // a region that can be scrolled from the keyboard on a narrow screen (#225's wider tables)
@@ -314,7 +316,7 @@ function renderPreview(s) {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(sumFlags(s.out_of_range), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
-        rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none(s.not_judged
+        rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.not_judged
           ? `No results given in numbers since then are outside the reference range on their own report. ${wordsNotJudged(s.not_judged)}.`   // (server/summary.py none_out)
           : "No results since then are outside the reference range on their own report."), said("out_of_range"));
     } else if (id === "trends") {
