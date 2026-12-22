@@ -1294,7 +1294,7 @@ class Pages(unittest.TestCase):
         self.assertIn('" Say which medication"', notify_src)
         for words in ("Medications", "Supply", "not a prescription or refills remaining", remind_label,
                       "Profile → Sharing → Calendar feed", lead_label, "Profile → Dashboard → Medications",
-                      f"{supply.LEAD} by default", "Settings → You → Notifications", "Running low", "Say which medication"):
+                      f"{supply.LEAD} by default", "Settings → You → Notifications", "Running low", "covers the same medications", "Say which medication"):
             self.assertIn(words, text)
         self.assertEqual(PageWords.BAD.findall(text), [])
 
