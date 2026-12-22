@@ -755,10 +755,8 @@ var $ = stub;
         self.assertIsNone(empty["before"], "save() before restore() must write nothing when no view is saved")
         self.assertEqual(empty["afterTab"], "health", "save() after restore() works even with no prior saved view")
 
-    def test_period_picked_before_restore_is_kept(self):
-        # (#1968) picking a period before restore() runs must not be overwritten when restore() reads the old saved view
-        from pagejs import page_js
-        pre = r"""
+    # core.js alone in node, with a localStorage: what restore() and the period need of the page (#1968)
+    PERIOD_PAGE = r"""
 var STORE = new Map();
 var localStorage = {
   getItem: k => STORE.has(k) ? STORE.get(k) : null,
@@ -773,6 +771,11 @@ var CATS = [{k: 'lab'}], savedCats = s => new Set(s && s.cats || ['lab']), zPars
 var document = {addEventListener() {}, fonts: {addEventListener() {}}, querySelector: () => null, querySelectorAll: () => []};
 var $ = stub;
 """
+
+    def test_period_picked_before_restore_is_kept(self):
+        # (#1968) picking a period before restore() runs must not be overwritten when restore() reads the old saved view
+        from pagejs import page_js
+        pre = self.PERIOD_PAGE
         out = page_js(r"""(() => {
           renderAll = () => save();
           PROFILE = {id: 1};
@@ -843,6 +846,31 @@ var $ = stub;
           return state.preset;
         })()""", ["core.js"], pre)
         self.assertEqual(visit, "1y")
+
+    def test_reset_after_custom_dates_picked_before_restore(self):
+        # (#1968) custom dates picked while the page loads: Reset goes back to the saved period, and its button says so
+        from pagejs import page_js
+        run = lambda pid, saved: page_js(r"""(() => {   // noqa: E731
+          renderAll = () => save();
+          $ = () => Object.assign(stub(), {checkVisibility: () => true, focus() {}});
+          PROFILE = {id: PID};
+          state.min = 1700000000000;
+          state.max = 1730000000000;
+          state.last = state.max;
+          localStorage.setItem('ht-state:PID', JSON.stringify(SAVED));
+          setRange(1710000000000, 1720000000000, true);
+          restore();
+          const picked = [state.preset, state.from, state.to], words = backWords();
+          periodBack();
+          return {picked, words, preset: state.preset, days: Math.round((state.to - state.from) / DAY),
+            saved: JSON.parse(localStorage.getItem('ht-state:PID')).preset};
+        })()""".replace("PID", str(pid)).replace("SAVED", json.dumps(saved)), ["core.js"], self.PERIOD_PAGE)
+        picked = ["custom", 1710000000000, 1720000000000]
+        self.assertEqual(run(6, {"tab": "labs", "preset": "1y", "v": 2}),
+                         {"picked": picked, "words": "Back to the last year", "preset": "1y", "days": 365, "saved": "1y"})
+        # saved custom dates name no period to go back to: the page's first, 2 years
+        self.assertEqual(run(7, {"tab": "labs", "preset": "custom", "from": 1705000000000, "to": 1706000000000, "v": 2}),
+                         {"picked": picked, "words": "Back to the last 2 years", "preset": "2y", "days": 730, "saved": "2y"})
 
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:

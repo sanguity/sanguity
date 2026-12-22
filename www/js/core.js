@@ -93,8 +93,10 @@ function restore() {
   if (pendingPeriod) {
     const p = pendingPeriod;
     pendingPeriod = null;
-    state.preset = lastPeriod = p.preset;
-    if (p.preset === "custom") { state.from = p.from; state.to = p.to; }
+    if (p.preset === "custom") {
+      if (state.preset !== "custom") setPeriod(state.preset);   // the saved one: where Reset goes back to (lastPeriod)
+      state.preset = "custom"; state.from = p.from; state.to = p.to;
+    }
     else setPeriod(p.preset);
     save();
   }
