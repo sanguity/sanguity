@@ -1142,8 +1142,9 @@ class Applying(RouteCase):
                  ("POST", f"{roots}/documents/{doc}/read-results", None), ("DELETE", f"{roots}/documents/{mine}", None),
                  ("POST", f"{roots}/documents/{doc}/links", {"rec": {"type": "event", "id": ev["Paper 6"]}}),
                  ("DELETE", f"{roots}/documents/{doc}/links/{linked}", None),
-                 ("PUT", roots + "/keydocs", {"event": ev["Paper 7"], "kind": "poa"}), ("DELETE", f"{roots}/keydocs/{ev['Paper 8']}", None)]
-        tables = ("doc_rules", "doc_catalog", "doc_tags", "doc_links", "documents", "jobs", "uploads", "activity")
+                 ("PUT", roots + "/keydocs", {"event": ev["Paper 7"], "kind": "poa"}), ("DELETE", f"{roots}/keydocs/{ev['Paper 8']}", None),
+                 ("PUT", roots + "/emergency", {"card": {}}), ("PUT", roots + "/person", {"sex": "female"})]
+        tables = ("doc_rules", "doc_catalog", "doc_tags", "doc_links", "documents", "jobs", "uploads", "activity", "settings")
         count = lambda: [db.execute(f"SELECT COUNT(*) FROM {t}" + (" WHERE state<>'discarded'" if t == "uploads" else "")).fetchone()[0]
                                         for t in tables] + \
             [sorted(crypto.dec(r[0]) for r in db.execute("SELECT body FROM doc_catalog"))]
