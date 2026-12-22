@@ -35,7 +35,7 @@ const sgConnected = me => !!(me && me.connected_sources);
 /* (household 4, #1669) the profiles left off Household, from its stored household.left: a list as it is; null (not chosen) the demo profile, which Household leaves off till it's ticked, and none in demo mode (household.build's rule) */
 const sgHouseholdLeft = (value, me) => Array.isArray(value) ? value : me && me.demo ? [] : ((me && me.profiles) || []).filter(p => p.demo).map(p => p.id);
 const SG_ICON = {
-  overview: "layout-grid", health: "activity", medications: "pill-bottle", timeline: "chart-gantt", documents: "files", words: "info", labs: "test-tube-diagonal", costs: "banknote",
+  overview: "layout-grid", health: "activity", medications: "pill-bottle", timeline: "chart-gantt", documents: "files", words: "book-open-text", labs: "test-tube-diagonal", costs: "banknote",
   more: "ellipsis",
   search: "search", add: "plus", you: "circle-user", guide: "compass", theme: "sun-moon", logout: "log-out",
   dose: "pill", medadd: "clipboard", journal: "notebook", reading: "gauge", fuadd: "list-todo", rqadd: "mail", docadd: "file-plus",   // Add's Today (#1092: Add a medication its own; #1138: a follow-up its own, check is a menu's tick); Records' Document (documents 2, #1400)
