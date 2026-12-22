@@ -97,11 +97,11 @@ function wordsSections({allLabs = false} = {}) {
   for (const [k, u] of Object.entries(EXPLAIN.units || {})) {
     if (!u) continue;
     const sig = `${u.says}\u001f${u.text}`;
-    if (!unitMap.has(sig)) unitMap.set(sig, {says: u.says, text: u.text, keys: []});
+    if (!unitMap.has(sig)) unitMap.set(sig, {says: u.says, text: u.text, said: u.said || [], keys: []});
     unitMap.get(sig).keys.push(k);
   }
   const units = [...unitMap.values()].map((u, i) => ({
-    id: `unit-${i}`, title: wordsCap(u.says), aliases: u.keys.sort(), text: u.text, credit: "",
+    id: `unit-${i}`, title: wordsCap(u.says), said: u.said, aliases: [...u.said, ...u.keys.sort()], text: u.text, credit: "",
   })).sort(wordsAlpha);
 
   const map = {results: byGroup.results, panels, labs, units, costs: byGroup.costs, records: byGroup.records};
@@ -140,7 +140,7 @@ function wordsItemNode(it, secId) {
     : [el("p", {text: it.text})];
   return el("article", {class: "words-item"},
     el("h3", {text: it.title}),
-    secId === "units" && it.aliases.length ? el("p", {class: "words-aka", text: it.aliases.join(", ")}) : null,
+    secId === "units" && it.said.length ? el("p", {class: "words-aka", text: it.said.join(", ")}) : null,
     ...body,
     metaParts.length ? el("p", {class: "words-meta", text: metaParts.join(" ")}) : null,
     link);
