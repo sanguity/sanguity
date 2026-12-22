@@ -428,7 +428,7 @@ function ofsWhere(st, s, v) {
     helpHead.textContent = isDav ? "What the account needs" : "What permissions the key needs";
     helpText.textContent = isDav
       ? "Sanguity creates, lists, reads, renames and deletes files in this folder: each file is sent under a temporary name and renamed once it's whole. Each copy is sent as one upload, so check your server's upload size limit for large backups."
-      : "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission to delete, which is safer: this server then can't delete copies. README → Off-site copies names each provider's settings.";
+      : "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission to delete, which is safer: this server then can't delete copies. README → Off-site copies → Settings by provider has each provider's settings.";
     if (changed && st.lastKind !== isDav) {
       if (isDav) {
         if (st.inputs.bucket) st.inputs.bucket.value = "";
@@ -585,7 +585,7 @@ function ofsHow(st, s, v) {
     st.inputs[k].addEventListener("input", said);
     return f;
   });
-  st.lockNote = el("p", {class: "hint", id: "ofsLockNote", hidden: true, text: "This bucket has no object lock, so copies can't be locked."});
+  st.lockNote = el("p", {class: "hint", id: "ofsLockNote", hidden: true, text: "The test didn't find object lock on for this bucket, so copies can't be locked."});
   const out = [
     ofsRadios(st, "send", "Send", [["every", "Every backup"], ["daily", "The newest, once a day"], ["weekly", "The newest, once a week"]], s.send),
     el("fieldset", {class: "ofs-radios ofs-keep"}, el("legend", {text: "Keep"}), el("div", {class: "ofs-counts"}, ...counts), est),
@@ -617,7 +617,7 @@ function ofsLockOffered(st) {
   if (st.lockNote) {
     st.lockNote.textContent = isDav
       ? "WebDAV doesn't support object lock, so copies aren't locked."
-      : "This bucket has no object lock, so copies can't be locked.";
+      : "The test didn't find object lock on for this bucket, so copies can't be locked.";
     st.lockNote.hidden = !off;
   }
   if (off) { lock.value = 0; lock.readOnly = true; lock.setAttribute("aria-disabled", "true");
