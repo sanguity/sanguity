@@ -59,6 +59,7 @@ def _write(db, s, pid, request, do):
     profile's)."""
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock
             do()
             activity.log(db, "documents", s, pid, {"change": "rule", "count": 1}, _client_ip(request))
     except doccat.CatalogError as x:
@@ -115,6 +116,7 @@ def apply_doc_rule(pid: int, rid: int, body: Apply, request: Request, s=Depends(
             return docrules.apply(db, pid, rid, s["id"], True)
         found = docrules.matching(db, pid, rid)   # the reading (each text alone) before the write lock: only the writes hold it
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed while it was read
             got = docrules.apply(db, pid, rid, s["id"], False, found)
             if got["changed"]:
                 activity.log(db, "documents", s, pid, {"change": "rule", "count": got["changed"], "apply": True}, _client_ip(request))
@@ -128,6 +130,7 @@ def undo_doc_rule(pid: int, rid: int, body: Undo, request: Request, s=Depends(us
     need(db, s, pid, "editor")
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock
             got = docrules.undo(db, pid, rid, body.undo)
             if got["restored"]:
                 activity.log(db, "documents", s, pid, {"change": "rule", "count": got["restored"], "undo": True}, _client_ip(request))
