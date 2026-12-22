@@ -966,6 +966,34 @@ class PlainRuns(unittest.TestCase):
                                      user=USER, secret=PASSWORD)
         self.assertEqual([c["name"] for c in offsite_recover.copies(tgt.list())], [first])
 
+    def test_a_list_that_keeps_being_refused_is_said(self):
+        warn = offsite_jobs.Warn.NOT_LISTED.format
+        self.backup()
+        self.go("upload")
+        self.fake.list_as = "child-403"
+        for day in range(1, 5):
+            self.go("list", day * 86400)
+            self.assertEqual(self.go("upload", day * 86400 + 60)[:2], ("done", offsite_jobs.Refused.LISTED_NOT))
+        now = self.now + 4 * 86400 + 60
+        st = offsite_jobs.status(self.db, now)
+        self.assertEqual((st["state"], st["warnings"]), ("failed", [warn(message=E.LIST_INCOMPLETE)]))
+        self.assertTrue(offsite_jobs.late(self.db, now))
+        # a list cut off by a restart, or asked for as copies were turned off, says nothing of the folder
+        self.fake.list_as = None
+        self.assertEqual(self.go("list", 5 * 86400)[0], "done")
+        self.assertEqual(offsite_jobs.status(self.db, now)["warnings"], [])
+        for said in (offsite_jobs.Refused.INTERRUPTED, offsite_jobs.Refused.OFF, E.STOPPED):
+            self.db.execute("""INSERT INTO offsite_runs(kind, origin, state, message, created_name, created, finished)
+                               VALUES('list', 'schedule', 'failed', ?, 'test', ?, ?)""", (said, now, now))
+            self.assertEqual(offsite_jobs.status(self.db, now)["warnings"], [], said)
+        # an upload that listed the folder since counts too
+        self.fake.list_as = "empty"
+        self.go("list", 6 * 86400)
+        self.fake.list_as = None
+        self.assertEqual(offsite_jobs.status(self.db, now)["warnings"], [warn(message=E.LIST_INCOMPLETE)])
+        self.go("upload", 6 * 86400 + 60)
+        self.assertEqual(offsite_jobs.status(self.db, now)["warnings"], [])
+
     def test_a_server_without_dates_never_holds_or_frees_the_lease_by_a_guess(self):
         self.backup()
         self.go("upload")
