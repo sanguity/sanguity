@@ -1196,7 +1196,10 @@ def _own_envelopes(db, ctx, listing):
 def lock_days(db, cfg, now):
     """The days a copy sent at the storage may still be locked for: the longer of today's "Lock each copy for" and the
     lock high-water mark's (offsite.lock_most), so a lowered setting never lets a copy still locked be chosen. A mark
-    that can't be read protects as the longest lock there is (offsite.LOCK_MOST), logged by what it is alone."""
+    that can't be read protects as the longest lock there is (offsite.LOCK_MOST), logged by what it is alone. Only S3
+    has locks: 0 for any other kind, the mark kept for a return to it."""
+    if cfg.kind != "s3":
+        return 0
     mark = offsite.lock_most(db)
     if mark is None:
         log.warning("off-site: the longest lock noted can't be read, so every copy sent in the last %d days is kept",
