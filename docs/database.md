@@ -1201,11 +1201,14 @@ erDiagram
 
 Off-site copies (#156, `server/offsite.py`; schema version 69, OFF) are each backup sealed again and sent to storage
 the admin chooses. **offsite_copies** has one row per copy at a target. `target` is the SHA-256 hex of the kind, the
-address, the bucket or folder and the folder within it, so a change of target starts a fresh list. `name` is the local
+address, the bucket (none for WebDAV) and the folder within it, so a change of target starts a fresh list. `name` is the local
 backup's. `size` and `sha256` are the sealed copy's. `key_id` is the outer key's id, hex: which data key the copy needs
 (an id, not a secret). `state` is `present`, `deleted`, `missing` (gone from the storage's listing) or `expired` (aged
-out by the storage's own rule), and `gone` is when it was deleted or found missing. **offsite_runs** is as
-`backup_runs`, with the kinds `upload`, `check`, `fetch`, `prune`, `rekey` and `list`. Neither holds health
+out by the storage's own rule), and `gone` is when it was deleted or found missing. `check_ok` is 0 for a copy that
+failed its check, and for one a WebDAV folder lists with another size than was sent. **offsite_runs** is as
+`backup_runs`, with the kinds `upload`, `check`, `fetch`, `prune`, `rekey` and `list`. While a run hasn't ended well its
+`result` can name this install's key envelopes that never hold off deletes: `retired` (names) and, on WebDAV, `sent` (each
+name with the first 20 bytes sent there, hex: the envelope's magic, key id and nonce). Neither holds health
 information, so nothing in them is encrypted.
 
 The settings are the install's, section `offsite`, changed only under Settings → Install → Backups → Off-site copies
@@ -1218,12 +1221,14 @@ envelope) was sent under while its locks last, and when the last of them ends (`
 each copy for" never lets a copy the storage still locks be chosen for deleting; one that can't be read keeps every copy
 from the last 365 days.
 
-`offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 (`server/offsite.py:563-573`).
-`offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:592-600`). `offsite.uid` is
-32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:603-612`). A run works in a
-folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:585-587`), removed when it
+`offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 or `{"password"}` for a WebDAV folder, whose
+user name is the setting `offsite.user` (`server/offsite.py:572-587`). Its shape says which kind it's for, also while
+off-site copies are off (`offsite_jobs._secret_kind`).
+`offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:606-614`). `offsite.uid` is
+32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:617-626`). A run works in a
+folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:625-627`), removed when it
 ends and at start-up (`backup.clean_leftovers`, `server/backup.py:643-668`). `offsite_runs.message` is one of the
-thread's own sentences, never what the storage said (`server/offsite_jobs.py:545-549`).
+thread's own sentences, never what the storage said (`server/offsite_jobs.py:585-589`).
 
 A restore keeps all of it as today's (`backup.INSTALL_META`, `backup.OFFSITE_TABLES`), so an older backup never takes
 the server back to an older recovery phrase than the one the key envelope is under, or forgets an older key a copy
@@ -1283,7 +1288,7 @@ row `update.freeze` names it and when it started, so a restart keeps the freeze;
 at start. The `meta` row `update.dismissed` holds the run whose went-back or stuck notice an admin dismissed (Settings, every page's notice), kept by a restore as the freeze is. A restore that keeps today's access keeps today's update history whole too, and today's freeze or none
 (`backup._keep_access`): the backup's rows would say a run is under way that ended since. Disaster recovery and
 `restore --rollback` keep the backup's. A run the updater's runner took and never finished keeps the freeze until
-`python -m server.manage update --end` ends it as failed (`server/manage.py:760`), which takes the `meta` row away too.
+`python -m server.manage update --end` ends it as failed (`server/manage.py:763`), which takes the `meta` row away too.
 
 ```mermaid
 erDiagram

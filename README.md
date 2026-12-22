@@ -1336,17 +1336,19 @@ A restore checks the key opens the backup, by a sealed file in it or, when it ha
 
 ### Off-site copies
 
-**Settings → Install → Backups → Off-site copies** (admins) sends a copy of every backup to S3-compatible storage you
-choose: Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO. Each copy is encrypted again before it leaves, with a
+**Settings → Install → Backups → Off-site copies** (admins) sends a copy of every backup to storage you choose:
+S3-compatible storage (Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO), or a WebDAV folder (Nextcloud,
+ownCloud, a NAS; [below](#a-webdav-folder)). Each copy is encrypted again before it leaves, with a
 key made from this install's own, so the storage sees only file names (the backup's date and time), sizes and when
 they arrived. Off-site copies hold every profile on the server. The storage's address is the one host this contacts,
 listed under Outside connections, Off-site backups, whose switch turns it off.
 
-- **Setting up** takes three steps. *Where:* the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
+- **Setting up** takes three steps. *Where:* for S3, the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
   `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
   writes, lists and reads a small test file, deletes it too (unless “My storage does” is chosen), and says whether
   the bucket has object lock; nothing is saved until a test of those values has passed (a test with "My storage
-  does" counts only for saving that). The key needs permission to write, list, read and delete in that folder, or no
+  does" counts only for saving that). For WebDAV, the folder's URL, a folder within it, a user name and a password. An S3
+  key needs permission to write, list, read and delete in that folder, or no
   permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
   if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
   sending** asks you to confirm it's you, then sends the newest backup at once.
@@ -1360,8 +1362,9 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   storage that holds the key: the key file is then the only way to open the copies.
 - **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
   7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
-  storage does", where Sanguity never deletes anything there: set a lifecycle rule at the storage and give Sanguity a
-  key without permission to delete, which keeps copies safe even from someone who takes over this server. **Lock each
+  storage does", where Sanguity never deletes a copy there: set a lifecycle rule at the storage and give Sanguity a
+  key without permission to delete, which keeps copies safe even from someone who takes over this server (S3; for
+  WebDAV, below). **Lock each
   copy for (days):** object lock, on a bucket made with it on (S3 only); a locked copy can't be deleted by anyone
   until its lock ends.
 - **Checks.** Monthly by default (or weekly, or never), the newest copy is downloaded and test-restored into a
@@ -1372,11 +1375,35 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   every copy and this server's key envelope there, except what's still locked, and forgets both (not offered with "My
   storage does"). Locked copies and envelopes stay until their lock ends.
 
+#### A WebDAV folder
+
+- **Address:** the folder's own URL, like `https://cloud.example.com/remote.php/dav/files/alice` (Nextcloud: Files →
+  Files settings shows it as WebDAV), and a folder within it (`sanguity`), made if it isn't there. `http://` works only for a
+  server on your local network. Give Sanguity a folder of its own: the account must be able to read everything in it.
+- **Sign-in:** a user name and a password. On Nextcloud and ownCloud make an app password for it (in its own security settings),
+  so it can be revoked on its own and works with two-factor sign-in.
+- **What the server must allow:** creating, listing, reading, renaming and deleting files, and saying when each was last
+  changed. Each file goes up under a temporary name (`sanguity-sending-….sge`), its size is checked, and it's renamed
+  once it's whole, so an upload cut short never replaces a good copy. **Test connection** tries each of these, but with a
+  small file.
+- **Upload size limit:** each copy is sent as one upload. The server, and any reverse proxy before it, must take a file as
+  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; PHP's limits for
+  Nextcloud). A refused or broken upload is said on the card.
+- **No object lock:** WebDAV has none, so copies can't be locked. With "My storage does" the server needs a rule of its own
+  that deletes old copies, and old key envelopes with them. An account that can rename files can usually delete them too, so
+  unlike an S3 key without permission to delete, this doesn't protect copies from someone who takes over this server.
+- **The trash bin:** what Sanguity deletes on Nextcloud or ownCloud goes to the account's trash bin and counts toward its
+  space until it's emptied. That includes key envelopes under an old recovery phrase, which the old phrase still opens:
+  after changing the phrase because someone else may have it, empty the trash bin too.
+- **A stopped upload:** if this server stops in the middle of one, the temporary file stays there until the next copy
+  is sent.
+
 #### Recovering on a new machine
 
 If this server is lost, the off-site copies get your records back on a new machine. You need the storage's sign-in (its
-access key ID and secret key), where the copies are (the recovery sheet: address, region, bucket, folder and
-addressing), and either the recovery phrase or a copy of the key file.
+access key ID and secret key, or for WebDAV the password), where the copies are (the recovery sheet: for S3 the address,
+region, bucket, folder and addressing; for WebDAV the folder URL, the folder within it and the user name), and either the
+recovery phrase or a copy of the key file.
 
 1. Install Sanguity on the new machine as above, but don't create an account. It's fine if it has started once: stop it
    (`docker compose stop app web receiver`).
@@ -1387,7 +1414,8 @@ addressing), and either the recovery phrase or a copy of the key file.
    docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite
    ```
 
-4. It asks its questions one at a time. The secret key and the phrase aren't shown as you type. With the phrase, it gets
+4. It asks its questions one at a time: first the kind of storage, `s3` or `webdav`, then what the recovery sheet says for
+   it. The secret key or password and the phrase aren't shown as you type. With the phrase, it gets
    the encryption key back from the storage and writes `auth/data_key`: when the data folder holds no records yet, any
    key file there is kept as `auth/data_key.before-recover`; otherwise the keys are added after its own. Then it lists
    the copies, newest first, and brings the one you choose (Enter for the newest) to the backups folder, checked: every
