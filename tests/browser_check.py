@@ -17949,6 +17949,147 @@ def household_check(check, browser, base, cookies):
     return errs
 
 
+def household_double_check(check, browser, base, cookies):
+    """(#1669) A dose isn't logged twice because a page was old: the owner and a second account, an editor (removed
+    after), both have Household open. The owner logs the 0:00 dose; the editor's page, not showing it, is refused: its
+    section says which dose and by whom, the row shows it, focus on its medication, one dose in the log. Two scheduled
+    at one time are still logged one by one. The page shown again reads Household again, focus and scroll kept, not
+    with a dialog open. As needed's dialog and the medication drawer's Log a dose stay when refused, what was typed
+    kept, and a second press logs. Returns script errors."""
+    from server import db as dbm, security
+    errs, made, keys, other, sdb, c2 = [], {"own": [], "rem": []}, [], None, None, None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    send = """([path, method, body]) => fetch('api/profiles/1/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    mine = lambda path, method="GET", body=None: page.evaluate(send, [path, method, body])   # noqa: E731
+    try:
+        page.goto(base + "/household.html")
+        page.wait_for_selector("#hh-1", timeout=20000)
+        tz = page.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone")
+        for name in ("Double 1669", "Twin 1669", "Double as needed 1669"):
+            own = mine("medications/own", "POST", {"name": name, "start": "2026-01-01", "dose": "1 tablet"})
+            made["own"].append(own["id"])
+            keys.append(own["key"])
+        a, twin, o = keys
+        line = {"days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False, "tz": tz}
+        for body in ({"med": a, "times": ["00:00"]}, {"med": twin, "times": ["00:00", "00:00"]}, {"med": o, "times": [], "asneeded": True}):
+            made["rem"].append(mine("medications/reminders", "POST", {**line, **body})["id"])
+        sdb = dbm.connect()
+        name, pw = "hh1669double", "household double passphrase 1669"
+        other = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (name, security.hash_password(pw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'editor')", (other,))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 500}, bypass_csp=True)
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        p2.goto(base + "/login.html")
+        p2.fill("#u", name)
+        p2.fill("#p", pw)
+        p2.click("#b")
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
+        logged = lambda k: [d for d in mine("medications/doses")["doses"] if d["med"] == k]   # noqa: E731
+        row = lambda k, n="": f"#hh-1 [data-dose-row='{k} 00:00{n}']"   # noqa: E731
+        shown = "document.dispatchEvent(new Event('visibilitychange'))"
+
+        # ---- both pages open; one logs, then the other
+        page.reload()
+        p2.goto(base + "/household.html")
+        for p in (page, p2):
+            p.wait_for_selector(row(a) + " .dose-quick", timeout=20000)
+        page.click(row(a) + " .dose-quick button:text-is('Mark taken')")
+        page.wait_for_selector(row(a) + ".logged", timeout=10000)
+        p2.click(row(a) + " .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_selector(row(a) + ".logged", timeout=10000)
+        p2.wait_for_function("document.querySelector('#hh-1 .edit-msg').textContent.includes('Nothing was added.')", timeout=10000)
+        got = p2.evaluate("k => [document.querySelector('#hh-1 .edit-msg').textContent, document.activeElement.matches(`#hh-1 [data-dose-row=\"${k} 00:00\"] .dose-med`), document.querySelector('.sg-toast')?.textContent || '']", a)
+        by = logged(a)[0]["by"]
+        check("Household: a dose someone else logged since the page was shown isn't logged again: which dose and by whom said in its section, the row shows it, focus on its medication (#1669)",
+              len(logged(a)) == 1 and got == [f"Another dose of this was logged since this page was shown: 12:00 AM, taken, by {by}. Nothing was added.", True, ""], [got, len(logged(a))])
+        for n in ("", " 2"):
+            p2.click(row(twin, n) + " .dose-quick button:text-is('Mark taken')")
+            p2.wait_for_selector(row(twin, n) + ".logged", timeout=10000)
+        check("…two scheduled at one time are logged one by one (#1669)", len(logged(twin)) == 2, logged(twin))
+
+        # ---- shown again
+        mine(f"medications/doses/{logged(a)[0]['id']}", "DELETE")
+        p2.focus(row(a) + " .dose-med")
+        p2.evaluate("k => scrollTo(0, document.querySelector(`#hh-1 [data-dose-row='${k} 00:00']`).getBoundingClientRect().top + scrollY - 200)", a)
+        y = p2.evaluate("scrollY")
+        p2.evaluate(shown)
+        p2.wait_for_selector(row(a) + ":not(.logged) .dose-quick", timeout=10000)
+        got = p2.evaluate("k => [scrollY, document.activeElement.matches(`#hh-1 [data-dose-row=\"${k} 00:00\"] .dose-med`), document.querySelector('#hh-1 .edit-msg').textContent]", a)
+        check("…the page shown again reads Household again, focus and scroll kept (#1669)", y > 0 and got == [y, True, ""], [y, got])
+
+        # ---- As needed's dialog
+        p2.click(f"#hh-1 [data-dose-row='{o} '] button:text-is('Log a dose')")
+        p2.wait_for_selector("dialog[open] form.jform", timeout=5000)
+        p2.fill("dialog[open] textarea", "Kept note (fictional)")
+        reads = []
+        p2.on("request", lambda r: reads.append(r.url) if r.url.endswith("/api/household") else None)
+        p2.evaluate(shown)
+        p2.wait_for_timeout(500)
+        still = len(reads)
+        day = p2.evaluate("HH.answer.day")
+        mine("medications/doses", "POST", {"med": o, "t": day + "T00:01", "status": "taken", "asneeded": True})
+        p2.click("dialog[open] button[type=submit]")
+        p2.wait_for_function("document.querySelector('dialog[open] .edit-msg')?.textContent.includes('Nothing was added.')", timeout=10000)
+        p2.wait_for_function("k => (HH.answer.profiles.find(p => p.id === 1).seen[k] || []).length === 1", arg=o, timeout=10000)
+        p2.wait_for_selector("dialog[open] button[type=submit]:not([data-sending])", timeout=5000)
+        got = [still, p2.input_value("dialog[open] textarea"), len(logged(o))]
+        p2.click("dialog[open] button[type=submit]")
+        p2.wait_for_selector("dialog[open]", state="detached", timeout=10000)
+        check("…As needed's dialog: not read again under it, refused with what was typed kept, a second press logs (#1669)",
+              got == [0, "Kept note (fictional)", 1] and len(logged(o)) == 2, [got, len(logged(o))])
+
+        # ---- the medication drawer's Log a dose
+        p2.goto(base + "/?profile=1#medications")
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
+        p2.evaluate("k => doseForm(MEDS.find(m => m.key === k), null)", a)
+        p2.fill("#dbody textarea", "Kept note (fictional)")
+        mine("medications/doses", "POST", {"med": a, "t": day + "T00:00", "status": "taken", "slot": "00:00"})
+        p2.click("#dbody form.jform button[type=submit]")
+        p2.wait_for_function("document.querySelector('#dbody .edit-msg')?.textContent.includes('Nothing was added.')", timeout=10000)
+        p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 1", arg=a, timeout=10000)
+        p2.wait_for_selector("#dbody form.jform:not([data-saving]) button[type=submit]:not([data-sending])", timeout=5000)
+        got = [p2.input_value("#dbody textarea"), len(logged(a))]
+        p2.click("#dbody form.jform button[type=submit]")
+        p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 2", arg=a, timeout=10000)
+        check("…the medication drawer's Log a dose: refused with what was typed kept, a second press logs (#1669)",
+              got == ["Kept note (fictional)", 1] and len(logged(a)) == 2, [got, len(logged(a))])
+
+        # ---- Today on the records page, shown again
+        p2.evaluate("closeDrawer({force: true})")
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00'].logged", timeout=10000)
+        for d in logged(a):
+            mine(f"medications/doses/{d['id']}", "DELETE")
+        p2.evaluate(shown)
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00']:not(.logged) .dose-quick", timeout=10000)
+        check("…and Today's doses on the records page are read again when it's shown again (#1669)", p2.evaluate("k => !DATA.doses.some(d => d.med === k)", a))
+    finally:
+        def tidy(what, f, *a):
+            try:
+                return f(*a)
+            except Exception as e:
+                print(f"  household_double_check: couldn't {what}: {e}")
+        for d in (tidy("list the doses", mine, "medications/doses") or {}).get("doses", []):
+            if d["med"] in keys:
+                tidy("remove a dose", mine, f"medications/doses/{d['id']}", "DELETE")
+        for r in made["rem"]:
+            tidy("remove a schedule line", mine, f"medications/reminders/{r}", "DELETE")
+        for i in made["own"]:
+            tidy("remove a medication", mine, f"medications/own/{i}", "DELETE")
+        if c2:
+            c2.close()
+        if other is not None:
+            tidy("remove the second account", lambda: (sdb.execute("DELETE FROM memberships WHERE user_id=?", (other,)),
+                                                       sdb.execute("DELETE FROM users WHERE id=?", (other,)), sdb.commit()))
+        ctx.close()
+    return errs
+
+
 def household_menu_check(check, browser, base, cookies):
     """(household 3, #1669) Household's way in: the profile menu's first item, then a separator, for an account on two or
     more profiles that aren't the demo, its icon the sprite's `house`; on a phone at the top of the profile sheet; the
@@ -56451,6 +56592,8 @@ def main():
             check("…and no script fails there (#1676)", not errs1676, errs1676)
             errs1669h = household_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
+            errs1669d = household_double_check(check, browser, base, page.context.cookies())
+            check("…and no script fails when a dose was logged since the page was shown (#1669)", not errs1669d, errs1669d)
             errs1669m = household_menu_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3's way in, #1669)", not errs1669m, errs1669m)
             errs1677 = switch_alone_check(check, browser, base, page.context.cookies())   # (#1677) no other profile shared

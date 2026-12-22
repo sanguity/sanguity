@@ -644,6 +644,28 @@ class Answer(unittest.TestCase):
         log_dose(self.c["pat"], pid, "2026-12-11T11:50", status="skipped", slot="20:00")
         self.assertEqual(self.part("robin", pid)["doses"][1]["logged"]["status"], "skipped")
 
+    def test_the_days_typed_doses_are_named_by_their_ids(self):   # what a log from the page says it knew of (seen)
+        pid = self.own()
+        watch_summary(pid, [["2026-12-11T13:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
+        self.assertEqual(self.part("robin", pid)["seen"], {})                    # the phone's have no id
+        log_dose(self.c["pat"], pid, "2026-12-10T08:00")                        # yesterday's: not today's
+        a = log_dose(self.c["pat"], pid, "2026-12-11T08:12", slot="08:00")
+        b = log_dose(self.c["pat"], pid, "2026-12-11T03:00")                    # no scheduled time's: on no row, named all the same
+        log_dose(self.c["pat"], pid, "2026-12-11T09:00", med="examplol")        # on no row at all: not sent
+        self.assertEqual(self.part("robin", pid)["seen"], {"fictionamide": [b, a]})
+
+    def test_two_carers_with_the_same_page_log_a_dose_once(self):
+        """Robin and Pat both have Household open; Robin logs the 8:00 dose, then Pat, whose page doesn't show it"""
+        pid = self.own()
+        robins, pats = self.part("robin", pid), self.part("pat", pid)
+        post = lambda who, page: self.c[who].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={   # noqa: E731
+            "med": "fictionamide", "t": "2026-12-11T08:00", "day": "2026-12-11", "status": "taken", "slot": "08:00", "seen": page["seen"].get("fictionamide", [])})
+        self.assertEqual(post("robin", robins).status_code, 201)
+        r = post("pat", pats)
+        self.assertEqual((r.status_code, r.json()["unseen"]), (409, True))
+        self.assertIn("8:00 AM, taken, by robin. Nothing was added.", r.json()["detail"])
+        self.assertEqual(len(self.part("pat", pid)["seen"]["fictionamide"]), 1)
+
     def test_hidden_or_gone_medication_gives_none(self):
         pid = self.own()
         r = self.c["robin"].put(f"/api/profiles/{pid}/medications/hidden", headers=H, json={"key": "fictionamide", "hidden": True})
