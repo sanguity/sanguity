@@ -1564,7 +1564,7 @@ def _marks(page):
             for l in page["lines"]]
 
 
-def read_results(db, pid, doc, uid, ip=None):
+def read_results(db, pid, doc, uid, ip=None, recheck=None):
     """Start reading a stored document for lab results: its copy made into an upload, a job for scan-labs submitted;
     the job's id. Refused (Refused) when there's no such document, it isn't a PDF or picture, text recognition is off
     for a picture, it's too big, or one read of it is under way already."""
@@ -1588,6 +1588,8 @@ def read_results(db, pid, doc, uid, ip=None):
         uploads.add_file(db, pid, up, f"{doc}.{ext}", crypto.iter_file(path))   # a piece at a time, never the whole file in memory
         uploads.finish(db, pid, up, unzip=False)
         with dbm.transaction(db):   # checked again where the job is made: two presses at once make one job
+            if recheck:   # (#1398) the person's access, asked again here: what it raises leaves no job and no copy
+                recheck()
             if reading_job(db, pid, doc):
                 raise Refused(READING_ALREADY, 409)
             return submit(db, pid, up, uid, "scan-labs", ip)

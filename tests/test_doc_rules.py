@@ -1058,6 +1058,52 @@ class Applying(RouteCase):
         data = json.loads(records.served(db, self.pid))
         return {e["title"]: e["doc"] for e in data["events"]}
 
+    def test_access_ended_or_lowered_as_a_write_starts_writes_nothing(self):   # (#1398) checked again under the write lock
+        up = uploads.create(db, self.pid, UID["robin"])
+        uploads.add_file(db, self.pid, up, "late.pdf", io.BytesIO(letter("A fictional late letter")))
+        uploads.finish(db, self.pid, up)
+        up2 = uploads.create(db, self.pid, UID["robin"])
+        uploads.add_file(db, self.pid, up2, "mine.pdf", io.BytesIO(letter("A fictional letter to delete")))
+        uploads.finish(db, self.pid, up2)
+        mine = doc_add.add(db, self.pid, {"id": UID["robin"], "username": "robin"}, up2, ["mine.pdf"])["added"][0]["doc"]
+        self.addCleanup(lambda: doc_add.delete(db, self.pid, mine, {"id": UID["robin"], "username": "robin"}))
+        applied = self.apply(False, who="robin").json()
+        roots = f"/api/profiles/{self.pid}"
+        doc = self.doc["Paper 5"]
+        calls = [("POST", f"{self.base}/{self.a}/apply", {"dry": False}), ("POST", f"{self.base}/{self.a}/undo", {"undo": applied["undo"]}),
+                 ("POST", self.base, {**RULE, "tags": [self.ins]}), ("PUT", f"{self.base}/{self.a}", {"on": False}),
+                 ("DELETE", f"{self.base}/{self.a}", None), ("POST", roots + "/doc-tags", {"name": "Late (fictional)", "colour": 1}),
+                 ("PUT", f"{roots}/doc-tags/{self.den}", {"name": "Renamed (fictional)"}), ("DELETE", f"{roots}/doc-tags/{self.den}", None),
+                 ("PUT", f"{roots}/documents/{doc}/details", {"note": "late"}), ("POST", roots + "/documents/bulk", {"docs": [doc], "from": "late"}),
+                 ("POST", roots + "/documents/add", {"upload": up, "files": ["late.pdf"]}),
+                 ("POST", f"{roots}/documents/{doc}/read-results", None), ("DELETE", f"{roots}/documents/{mine}", None)]
+        tables = ("doc_rules", "doc_catalog", "doc_tags", "doc_links", "documents", "jobs", "uploads", "activity")
+        count = lambda: [db.execute(f"SELECT COUNT(*) FROM {t}" + (" WHERE state<>'discarded'" if t == "uploads" else "")).fetchone()[0]
+                                        for t in tables] + \
+            [sorted(crypto.dec(r[0]) for r in db.execute("SELECT body FROM doc_catalog"))]
+        real = dbm.transaction
+        for role, want in (("viewer", 403), (None, 404)):
+            for method, url, body in calls:
+                hit = []
+
+                @contextlib.contextmanager
+                def late(conn):   # weakened: the person's role changes in the moment before the write lock is taken
+                    if not hit:
+                        hit.append(1)
+                        db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["eddie"], self.pid))
+                        if role:
+                            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (UID["eddie"], self.pid, role))
+                    with real(conn) as c:
+                        yield c
+                before = count()
+                try:
+                    with mock.patch.object(dbm, "transaction", late):
+                        r = self.call("eddie", method, url, body)
+                finally:
+                    db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["eddie"], self.pid))
+                    db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (UID["eddie"], self.pid))
+                self.assertEqual((r.status_code, count()), (want, before), (role, method, url, r.text[:120]))
+
     def test_dry_counts_and_writes_nothing(self):
         before, logged = self.bodies(), len(self.logged())
         r = self.apply(True)

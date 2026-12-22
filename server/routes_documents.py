@@ -46,7 +46,7 @@ def read_results(pid: int, doc: str, request: Request, s=Depends(user), db=Depen
     background, to the ordinary import review (#1672). Editors and up; the document's open is logged as any."""
     need(db, s, pid, "editor")
     try:   # (jobs.read_results answers 404 for no such document of this profile, as main._document does)
-        jid = jobs.read_results(db, pid, doc[:64], s["id"], _client_ip(request))
+        jid = jobs.read_results(db, pid, doc[:64], s["id"], _client_ip(request), recheck=lambda: need(db, s, pid, "editor"))
     except jobs.Refused as e:
         raise HTTPException(e.status, str(e)) from None
     row = db.execute("SELECT path FROM documents WHERE id=? AND profile_id=?", (doc[:64], pid)).fetchone()
@@ -83,7 +83,8 @@ def documents_add(pid: int, body: AddBody, request: Request, s=Depends(user), db
     try:
         return doc_add.add(db, pid, s, body.upload, body.files, one=body.one, title=body.title,
                            skip_known=body.skip_known, at=body.at, ip=_client_ip(request),
-                           link=body.link.model_dump() if body.link else None)
+                           link=body.link.model_dump() if body.link else None,
+                           recheck=lambda: need(db, s, pid, "editor"))
     except doc_add.Refused as e:
         return JSONResponse({"detail": str(e), "known": e.known if e.status == 409 else None}, status_code=e.status)
     except uploads.UploadError as e:
@@ -96,6 +97,6 @@ def documents_delete(pid: int, doc: str, request: Request, s=Depends(user), db=D
     words with its status: no such document 404, one that isn't its import's alone 409."""
     need(db, s, pid, "editor")
     try:
-        return doc_add.delete(db, pid, doc[:64], s, ip=_client_ip(request))
+        return doc_add.delete(db, pid, doc[:64], s, ip=_client_ip(request), recheck=lambda: need(db, s, pid, "editor"))
     except doc_add.Refused as e:
         raise HTTPException(e.status, str(e)) from None
