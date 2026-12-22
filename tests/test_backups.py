@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, backup, backup_jobs, crypto, db as dbm, main, manage, profiles as prof, twofactor, uploads   # noqa: E402
+from server import accounts, atrest, backup, backup_jobs, crypto, db as dbm, main, manage, ocr, profiles as prof, twofactor, uploads   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -109,7 +109,10 @@ def other_key():
 class Backups(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ctx = client().__enter__()   # lifespan: database, key, and the backups thread
+        # weakened: the text-recognition thread isn't started. A restore here points the running app at a folder of its own,
+        # where a turn of that thread made an empty database, taken for today's (a real restore refuses while the app runs)
+        with mock.patch.object(ocr, "start"):
+            cls.ctx = client().__enter__()   # lifespan: database, key, and the backups thread
         db = dbm.connect()
         cls.uids = {n: accounts.create(db, n, password=pw, is_admin=n == "ada")[0] for n, pw in PW.items()}
         cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=cls.uids["robin"])
