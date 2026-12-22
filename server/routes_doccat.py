@@ -24,7 +24,8 @@
   DELETE /api/profiles/{pid}/doc-tags/{tid}             editors and up: a tag deleted, taken off every document; the
                                                         reply's "undo" is what its restore takes
   POST   /api/profiles/{pid}/doc-tags/{tid}/restore     editors and up: a deleted tag back, {undo}, with its id, on the
-                                                        documents it was on (201; 409 when its name or id is taken since;
+                                                        documents it was on (201; 409 when its name is taken since, or its id
+                                                        by a tag of this profile; 404 for an id another profile holds;
                                                         400 for an undo whose "sig" isn't delete's own, #1880)
                                                         Each tag write is refused in words (400; 404 for a tag not the
                                                         profile's), logged as a count ({"change": "tag", "count": 1})

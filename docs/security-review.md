@@ -1507,9 +1507,9 @@ plain on purpose (`AtRest`).
   its reply is the undo (`{"id", "name", "colour", "docs", "sig"}`). Restore takes the undo back from the page as untrusted
   input: its id must be the address's and one AUTOINCREMENT has already handed out (`sqlite_sequence`; a made-up larger
   one would move the sequence to its end, so no profile could make a tag again: 404), the tag is made with that id only
-  when no tag of any profile holds it and no tag of this profile has its name, else 409 "A tag named … was made since,
-  so this one can't come back." naming this profile's tag that took the name, or else the undo's own name, never
-  another profile's; it goes back only on the undo's rows still this profile's, at most 50 a row. Each write is one
+  when no tag holds it and no tag of this profile has its name: an id another profile's tag holds answers as one never
+  handed out (404, whatever the name sent), else 409 "A tag named … was made since, so this one can't come back."
+  naming this profile's tag that took the name, or else the undo's own name; it goes back only on the undo's rows still this profile's, at most 50 a row. Each write is one
   transaction, logged as a count (`documents` {"change": "tag", "count": 1}), never a name.
 - **The undo squat, fixed (#1880).** An editor of profile A who learned the id of a tag profile B deleted could once
   restore it into A before B's Undo did. The undo is now signed: `sig` is a pepper MAC (its own label) over the profile,
