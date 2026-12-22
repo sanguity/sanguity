@@ -733,6 +733,13 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   (`main.QuietTracebacks`), and drawn as words only, never a link (`import-jobs.js` `showFailed`). Tests:
   `tests/test_importer_csv.py` `Refusal`, `tests/test_jobs.py` `test_a_spreadsheet_nothing_reads_says_what_it_lacks`,
   `tests/browser_check.py` `lab_sheet_refusal_1383_check`.
+- One whose columns can be matched by hand waits for that instead (`csv_labs.sniff`, #1383): the child sends each
+  different header row, up to 5 sample rows and which files have it, checked again in the server (`jobs._check_sniffed`:
+  this upload's files alone, each once, lengths, no control or direction characters) and kept sealed in the job's
+  summary, shown to owners and editors. What's chosen is checked against that row (`csvmap.check_columns`), and a file
+  is read only when its header row is the one matched. Layouts remembered are read by profile, sealed, and an id the
+  child names is taken only for one of that profile's. Tests: `tests/test_csv_mapper.py`, `tests/browser_check.py`
+  `csv_mapper_1383_check`.
 - Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
   those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
   an import job reads, another import was saved from, or a document is stored in, and never those an earlier load put
