@@ -1285,15 +1285,16 @@ class Edits(unittest.TestCase):
                 self.assertEqual(page(zone, f"isoDay(shiftedTs({j(t)}, {days}, {mins}))"), day, "what All edits says")
                 self.assertEqual(page(zone, f"dayShift({j(t)}, {j(shown)})"), [0, 0])
 
-    def _one_glucose(self, t):
+    def _one_glucose(self, t, item=None, day_t=None):
+        """A profile with Glucose 95 at t, its lab event at item and its lab day at day_t (t's, unless given)."""
         day = t[:10]
         db = dbm.connect()
         with dbm.transaction(db):
             uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
             pid = prof.create_profile(db, "Evening draw (fictional)", owner_id=uid)
             imp = records.store(db, pid, {
-                "events": [{"id": 1, "t": t, "k": "lab", "title": "1 lab result", "sub": "CMP", "key": "l:" + day},
-                           {"id": 2, "t": t, "k": "labitem", "title": "CMP", "sub": "1 result", "key": "li:" + day}],
+                "events": [{"id": 1, "t": day_t or t, "k": "lab", "title": "1 lab result", "sub": "CMP", "key": "l:" + day},
+                           {"id": 2, "t": item or t, "k": "labitem", "title": "CMP", "sub": "1 result", "key": "li:" + day}],
                 "details": {"1": {"type": "labday", "ids": [2]},
                             "2": {"type": "result", "order": "CMP", "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]}},
                 "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1, "pts": [[t, 95, 70, 99, "", "95", "lab"]]}],
@@ -1319,6 +1320,38 @@ class Edits(unittest.TestCase):
         r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": e["id"], "day": "2025-03-10", "days": -5, "mins": 0}, headers=H)
         self.assertEqual(r.status_code, 201, r.text)
         self.assertEqual(self._assembled(pid)["labs"][0]["pts"][0][0], "2025-03-10T04:30:00Z")
+
+    def test_a_move_over_a_clock_change_never_stops_the_records_loading(self):
+        """The lab day or lab event kept with a bare day, or a time that reads as none, moves with its result by the day."""
+        t, day = "2025-01-15T04:30:00Z", "2025-01-15"
+        for item, day_t in ((t, day), (day, day), (day, t), ("2025-01-15T04", day), ("2025-01-15T0430Z", "2025-01-15T04:3"),
+                            ("2025-01-15T24:61:00Z", "2025-01-15 04:30"), ("2025-01-15Tnoon, or so", "2025-01-15T04:30:00.5+00:00")):
+            with self.subTest(item=item, day_t=day_t):
+                pid, imp = self._one_glucose(t, item, day_t)
+                r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+                    "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": t, "value": "95", "day": "2025-07-01", "days": 168, "mins": -60}, headers=H)
+                self.assertEqual(r.status_code, 201, r.text[:200])
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/data").status_code, 200)
+                data = self._assembled(pid)
+                self.assertEqual(crossmatch.lab_faults(data), [])
+                self.assertEqual(data["labs"][0]["pts"][0][0], "2025-07-02T03:30:00Z")
+                self.assertEqual({e["t"][:10] for e in data["events"]}, {"2025-07-02"})
+
+    def test_a_date_fix_that_reads_as_none_is_listed_not_found(self):
+        for value in ([], "x", 7, {}, {"day": "2025-03-01"}, {"day": "2025-03-01", "days": "3"}, {"day": "2025-03-01", "days": 10 ** 9},
+                      {"day": "2025-03-01", "days": 3_900_000}, {"day": "2025-03-01", "days": -900_000, "mins": 60, "was": "?"}):
+            with self.subTest(value=value):
+                pid, _ = self._one_glucose("2025-01-15T04:30:00Z")
+                db = dbm.connect()
+                with dbm.transaction(db):
+                    key = crossmatch.result_key(records.assemble(db, pid)["labs"][0], 0)
+                    edits._insert(db, pid, None, "result_day", key, value)
+                    records._bump(db, pid)
+                db.close()
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/data").status_code, 200)
+                data = self._assembled(pid)
+                self.assertEqual([x["found"] for x in data["edits"]], [False])
+                self.assertEqual(data["labs"][0]["pts"][0][0], "2025-01-15T04:30:00Z")
 
     def test_a_loaded_exports_date_fix_says_how_far(self):
         pid, imp = self._one_glucose("2025-03-15T04:30:00Z")
