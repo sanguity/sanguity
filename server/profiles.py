@@ -398,6 +398,8 @@ def delete_profile(db, pid):
             from . import labmap   # the lab-name matches its reviews made (#591), while its imports are there
             matches = labmap.forget_profile(db, pid)
             db.execute("DELETE FROM profiles WHERE id=?", (pid,))   # cascades: records, memberships, documents, activity
+            from . import docviews   # the members' saved Documents views of it
+            docviews.drop_without_access(db)
             if p["linked_build"]:   # don't bring it back from the build on the next start
                 dbm.meta_set(db, "build_unlinked", "1")
     except BaseException:

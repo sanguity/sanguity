@@ -4,10 +4,10 @@
 const $ = s => document.querySelector(s);
 /* text without direction controls (#1747, server/bidi.py's): a right-to-left override (U+202E) turns the letters after
    it round, so a name stored with one would show other than as typed. el() leaves them out of every text it puts in
-   and of the words of a title, label, alt or placeholder; right-to-left letters themselves are kept */
+   and of the words of a title, label, alt, placeholder or tooltip (data-tip); right-to-left letters themselves are kept */
 const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const plainText = s => String(s).replace(BIDI_CONTROLS, "");
-const SAID_ATTRS = new Set(["title", "aria-label", "alt", "placeholder"]);
+const SAID_ATTRS = new Set(["title", "aria-label", "alt", "placeholder", "data-tip"]);
 const el = (tag, attrs = {}, ...kids) => {
   const e = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {

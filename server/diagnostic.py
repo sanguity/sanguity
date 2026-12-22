@@ -453,7 +453,6 @@ def _profile(db, pid, role, uid):
     states = db.execute("SELECT state, COUNT(*) FROM connections WHERE profile_id=? GROUP BY state", (pid,)).fetchall()
     out = {"role": role, "readable": True,
            "shared_with": db.execute("SELECT COUNT(*) FROM memberships WHERE profile_id=?", (pid,)).fetchone()[0] - 1,
-           "share_links": share_links.working(db, pid),
            **{f"events.{k}": n for k, n in _keyed(events, EVENT_KINDS).items()},
            **{f: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for f, t in _ROWS.items()},
            "payments": len(payments),
@@ -465,6 +464,8 @@ def _profile(db, pid, role, uid):
            # (#1670, F6) whether the reporting account has a marker of What's new there: never its value
            "news_seen": db.execute("SELECT 1 FROM news_seen WHERE user_id=? AND profile_id=?", (uid, pid)).fetchone() is not None,
            **{f"connections.{k}": n for k, n in _counts(states, connections.STATES).items()}}
+    if role == "owner":   # (share links are the owner's to see: a viewer's report leaves them out)
+        out["share_links"] = share_links.working(db, pid)
     if role in ("owner", "editor"):   # (#1164, finance 6, F6) whether a payments file's choice is remembered, per kind: never its names or words; a viewer is never given the setting
         from . import settings
         had = settings.stored(db, "profile", pid).get("costs.paymentChoices") or {}
