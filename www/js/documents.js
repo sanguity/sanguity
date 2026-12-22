@@ -61,18 +61,19 @@ function docLoad() {
 }
 /* (#1402) what the list says of a document's Kind, From and the rest (cat) is newer than what the records the page holds
    say (a Document rule run once its text was read): the records read again and drawn in place, and the drawer showing one
-   of them too (drawerKeep: not over words typed in it). Once per revision of the records, so a difference that stays
-   isn't asked for again and again */
+   of them too (drawerKeep: not over words typed in it). Not drawn once another tab is shown, or over records that came
+   meanwhile; once per revision of the records, so a difference that stays isn't asked for again and again, while one not
+   read is asked again the next time the list is */
 let docReadRev = null;
 async function docReadAgain(pid) {
-  const list = docList;
-  if (PROFILE?.id !== pid || !list?.docs || list.pid !== pid || docReadRev === `${pid}:${list.rev}`) return;
+  const list = docList, was = DATA, rev = `${pid}:${list?.rev}`;
+  if (PROFILE?.id !== pid || !list?.docs || list.pid !== pid || docReadRev === rev) return;
   const old = list.docs.some(d => d.cat && d.events.some(id => byId.get(id)?.doc && JSON.stringify(byId.get(id).doc) !== JSON.stringify(d.cat)));
   if (!old) return;
-  docReadRev = `${pid}:${list.rev}`;
-  const r = await api(`profiles/${pid}/data`).catch(() => null);
-  if (r?.status !== 200 || PROFILE?.id !== pid) return;
-  await recordsAgain(await r.json());
+  const data = await api(`profiles/${pid}/data`).then(r => r.status === 200 ? r.json() : null).catch(() => null);
+  if (!data || PROFILE?.id !== pid || state.tab !== "documents" || DATA !== was) return;
+  docReadRev = rev;
+  storeRecords(data);
   const e = drawer.classList.contains("open") && state.selEv != null ? byId.get(state.selEv) : null;
   if (e?.doc) drawerKeep(() => openEvent(e));
 }

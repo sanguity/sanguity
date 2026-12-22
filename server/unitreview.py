@@ -124,6 +124,17 @@ class _Stored:
                 or units.lab_factor(canon, str(b.get("unit") or ""), f["unit"]) is not None] or [f]
 
 
+def _stays_apart(s, have):
+    """Whether results of s, left under the very name of a series the profile has, are charted beside it: in a unit of
+    another form that the chart doesn't convert (units.annotate's join: one code, an exact factor)."""
+    mine = [h for h in have if h.get("name") == s["name"] and not h.get("watch")]
+    first = next((h for h in mine if h.get("pts")), None)
+    if not mine or any(common.unit_key(h.get("unit")) == common.unit_key(s.get("unit")) for h in mine):
+        return False
+    return not (first and units._code(first) == units._code(s)
+                and units.lab_factor(units._canon(s), str(s.get("unit") or ""), str(first.get("unit") or "")) is not None)
+
+
 def _by_name(series):
     """name -> the series of that name in series ({name: series}): in its own letter case, else the first in any."""
     folded = {}
@@ -162,7 +173,8 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
     "test", "name", "unit", "to_unit", "loinc", "n", "exact", "sure", "may_alias", "targets", "apart"[, "same",
     "panels", "codes", "cased"]}], "ids": [unit choice ids that applied]}): Rulings 2-4. A row listed as a series of this
     name ("same": one saved since the review was first read, #497) is asked about too, as a fresh upload would, and stays in
-    lab_plan marked "asked", so what's typed there isn't lost; or "kept_apart" where an answer given before keeps it apart. sure: an exact pair nothing
+    lab_plan marked "asked", so what's typed there isn't lost; or "kept_apart" where an answer given before keeps it apart,
+    or "own_chart" where, with no question, it's charted beside the series of its very name (_stays_apart). sure: an exact pair nothing
     tells apart, so Chart them together is picked; one that isn't (its panels, _differs; its source's codes; its
     name's letter case, "cased") has nothing picked and has to be answered (unpicked). same: a split in its chart's
     own unit, that of the "profile" or of this "import". one_choice: ask too where keeping them apart is all there is
@@ -185,7 +197,7 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
     for n, s in mine.items():
         first_of.setdefault(n.casefold(), s)
     stored, chosen = _Stored(db, pid), None
-    groups, ids, taken, apart_before = {}, set(), set(), set()
+    groups, ids, taken, apart_before, alias_before = {}, set(), set(), set(), set()
     for i, s in enumerate(named):
         if (not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str)
                 or not isinstance(s.get("unit"), str) or not (s.get("pts") or s.get("txt"))):
@@ -234,8 +246,7 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
             said = units.holds(c, units._canon(t), s["unit"], f["unit"])
             if said == "apart" or said and not renames:   # (the same unit, in another letter case: asked, to be renamed)
                 ids.add(c["id"])
-                if said == "apart":
-                    apart_before.add(ref)
+                (apart_before if said == "apart" else alias_before).add(ref)
                 continue
         differs = {}
         # (one in its chart's own unit is that chart's or not, whatever the import has beside it in another)
@@ -276,7 +287,13 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
         listed = [copy.deepcopy(e) for e in lab_plan["listed"] if e["ref"] not in taken]
         lab_plan = {**lab_plan, "listed": listed, "targets": lab_plan["targets"] if listed else []}
     in_question = {f"s:{i}" for e in groups.values() for i in e["of"]}
-    mark = lambda e: "asked" if e["ref"] in in_question else "kept_apart" if e["ref"] in apart_before else None   # noqa: E731
+    def mark(e):
+        if e["ref"] in in_question:
+            return "asked"
+        if e["ref"] in apart_before:
+            return "kept_apart"
+        own = e["same"] == e["name"] and e["ref"] not in alias_before and _stays_apart(named[int(e["ref"][2:])], have)
+        return "own_chart" if own else None
     lab_plan = {**lab_plan, "listed": [{**e, mark(e): True} if e.get("same") and mark(e) else e for e in lab_plan["listed"]]}
     asked = sorted(groups.values(), key=lambda e: (e["test"].casefold(), e["unit"].casefold()))
     return lab_plan, {"asked": asked, "ids": sorted(ids)}
@@ -290,10 +307,11 @@ def elsewhere(listed, sent):
 
 
 def without(unit_plan, refs):
-    """unit_plan's questions less the series refs (elsewhere)."""
+    """unit_plan's questions less the series refs (elsewhere): one goes only when none of its rows is left. A question as
+    the review has it says its rows ("of") only where it has more than the one its ref names."""
     if not refs:
         return unit_plan
-    kept = [{**e, "of": [i for i in e["of"] if f"s:{i}" not in refs]} for e in (unit_plan or {}).get("asked") or []]
+    kept = [{**e, "of": [i for i in e.get("of") or [int(e["ref"][2:])] if f"s:{i}" not in refs]} for e in (unit_plan or {}).get("asked") or []]
     return {**unit_plan, "asked": [e for e in kept if e["of"]]}
 
 

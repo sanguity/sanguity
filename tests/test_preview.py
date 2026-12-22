@@ -324,7 +324,7 @@ class Preview(unittest.TestCase):
 
     def reopened(self, name, later, meanwhile):
         """A review of rows (name, unit, code) left open while meanwhile's were saved: (pid, the review read again)."""
-        csv = lambda day, rows: {"labs.csv": "Date,Test,Result,Units,LOINC\n" + "".join(f"{day},{n},4,{u},{c}\n" for n, u, c in rows)}
+        csv = lambda day, rows: {"labs.csv": "Date,Test,Result,Units,LOINC\n" + "".join(f"{day},{n},{4 + i},{u},{c}\n" for i, (n, u, c) in enumerate(rows))}
         pid = self.profile(name)
         left, _ = self.previewed(pid, csv("03/15/2025", later))
         self.save(pid, self.previewed(pid, csv("03/14/2025", meanwhile))[0])

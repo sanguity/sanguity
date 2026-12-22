@@ -426,17 +426,13 @@ class NotOffered(ValueError):
 
 
 def offered(entry, targets):
-    """{lower-case name: name} of the series a review offered for a listed series (#927): its own name, the match
+    """The names of the series a review offered for a listed series (#927): its own name, the match
     made before or to check, its suggestions, every series in the list (the profile's, then Sanguity's list of tests
     it doesn't chart yet), and any test that list knows."""
     names = [entry.get("name")] + [x.get("target") for x in (entry.get("before"), entry.get("check")) if x]
     names += [x.get("name") for x in entry.get("suggestions") or []] + [entry.get("same")] + [t.get("name") for t in targets or []]
     names += sorted(set(common.lab_alias().values()))
-    out = {}
-    for n in names:
-        if isinstance(n, str) and n.strip():
-            out.setdefault(n.lower(), n)
-    return out
+    return [n for n in names if isinstance(n, str) and n.strip()]
 
 
 def _chosen(entry, targets, target):
@@ -444,7 +440,8 @@ def _chosen(entry, targets, target):
     target = clean_target(target)
     if target is None:
         return True, None
-    named = offered(entry, targets).get(target.lower())
+    names = offered(entry, targets)   # one spelled as sent first: two series may differ in letter case only
+    named = target if target in names else next((n for n in names if n.lower() == target.lower()), None)
     return named is not None, named
 
 
