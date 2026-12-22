@@ -3020,7 +3020,7 @@ class ReadCopyGoesWithTheDocument(unittest.TestCase):
                 done.append(1)
                 doc_add.delete(dbm.connect(), self.pid, doc, self.who)
             return got
-        with mock.patch.object(jobs, "reading_job", deleting):
+        with mock.patch.object(jobs, "reading_job", deleting):   # weakened: the real one runs; the document is deleted as it answers
             with self.assertRaises(jobs.Refused) as e:
                 jobs.read_results(db, self.pid, doc, self.robin)
         db.close()
@@ -3055,7 +3055,7 @@ class ReadCopyGoesWithTheDocument(unittest.TestCase):
         calls = []
         for name in ("read_copies", "reading_jobs"):
             fn = getattr(jobs, name)
-            p = mock.patch.object(jobs, name, lambda *a, fn=fn, name=name: calls.append(name) or fn(*a))
+            p = mock.patch.object(jobs, name, lambda *a, fn=fn, name=name: calls.append(name) or fn(*a))   # weakened: counts the calls, the real one runs
             p.start()
             self.addCleanup(p.stop)
         iid = one("SELECT import_id FROM documents WHERE id=?", mine[0])
