@@ -12,6 +12,10 @@ The contract (docs/importers.md has the full version, with an example):
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
+                                     from ("imp"), and two imports' may share a key (check(imports=True))
+        def own(files) -> set        optional (#2042): the files that are an export of its own, uploads of other formats among
+                                     them; with a tie, it's the importer where no other matches the rest as well (match)
         def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
                                      files are its kind
 
@@ -114,12 +118,18 @@ def scores(files, modules=None):
 
 def match(files, modules=None, threshold=THRESHOLD):
     """The importer for these files: {"importer": module or None, "score": float, "tied": [other modules with the
-    same best score]}. With a tie the first by NAME wins, so the outcome never depends on file-system order."""
+    same best score]}. With a tie the first by NAME wins, so the outcome never depends on file-system order; but an
+    importer whose own export holds what another matched (own(), #2042: an Apple Health upload in an Export everything
+    zip) wins over it, and the other isn't one of the tied."""
     ranked = scores(files, modules)
     if not ranked or ranked[0][0] < threshold or ranked[0][0] == 0.0:
         return {"importer": None, "score": ranked[0][0] if ranked else 0.0, "tied": []}
     best = ranked[0][0]
-    return {"importer": ranked[0][1], "score": best, "tied": [m for s, m in ranked[1:] if s == best]}
+    ties = [m for s, m in ranked if s == best]
+    if (mod := next((m for m in ties if callable(getattr(m, "own", None))), None)) and len(ties) > 1 and (held := mod.own(files)):
+        rest = {p: a for p, a in files.items() if p not in held}
+        ties = [m for m in ties if m is mod or rest and scores(rest, [m])[0][0] == best]
+    return {"importer": ties[0], "score": best, "tied": ties[1:]}
 
 
 def run(files, name=None, modules=None):

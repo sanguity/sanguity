@@ -43,16 +43,33 @@ def detect(files):
         return 0.0
     with open(files[rel], "rb") as f:
         head = f.read(64 * 1024).decode("utf-8", "replace")
+def _exported(files, rel):
+    """Whether the data.json at rel is an Export everything's: Sanguity's own README.txt beside it."""
+    readme = posixpath.join(posixpath.dirname(rel), "README.txt")
+    if readme not in files:
+        return False
+    with open(files[readme], "rb") as f:
+        return f.read(64).startswith(b"Sanguity export")
+
+
+def own(files):
+    """(#2042) The files of the upload's Export everything, by the names one gives them, the uploads it holds with
+    them; none where data.json isn't an export's."""
+    rel = _data_file(files)
+    if not rel or not _exported(files, rel):
+        return set()
+    from .. import export
+    base = posixpath.dirname(rel) + "/" if posixpath.dirname(rel) else ""
+    return {p for p in files if p.startswith(base) and export.ALLOWED.match(p[len(base):])}
+
+
     if not head.lstrip().startswith("{"):
         return 0.0
     found = _mentions(files[rel], SIGNATURE)
     if SIGNATURE[0] not in found:
         return 0.0
-    readme = posixpath.join(posixpath.dirname(rel), "README.txt")
-    if readme in files:
-        with open(files[readme], "rb") as f:
-            if f.read(64).startswith(b"Sanguity export"):
-                return 1.0
+    if _exported(files, rel):
+        return 1.0
     return 0.9 if SIGNATURE[1] in found else 0.6
 
 
@@ -128,3 +145,6 @@ def parse(files):
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
     return {"data": data, "warnings": warnings}
+    if posixpath.join(base, "watch", "daily.json") in files and _exported(files, rel):   # (#2042) said, never left out quietly
+        warnings.append("This export's watch and phone data and home readings (steps, sleep, blood pressure and the like) aren't "
+                        "added by an upload. The command in the export's README.txt brings them back; keep the zip until then.")
