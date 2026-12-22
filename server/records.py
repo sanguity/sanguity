@@ -963,10 +963,10 @@ def _assemble(db, pid, raw=False):
     refiled = {} if raw else labmap.refiled_as(db, pid)
     joined = {} if raw else labmap.listed(db, pid, refiled, saved)
     shown = {**refiled, **joined}   # (labmap.charted's)
-    labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
+    labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "sid": sid, "pts": pts.get(sid, []),
              **({"name": shown[sid]} if sid in shown else {}),
              **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
-            for sid, iid, _, b in saved]
+            for sid, iid, _, b in saved]   # sid: which row it is, whatever it's named (#1648: share_links._picked)
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
         out = {**out, "events": events, "details": details, "labs": labs, "costs": costs}

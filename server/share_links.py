@@ -32,7 +32,7 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
   sections   chosen from SECTIONS; each says plainly what it shows on the owner's form, and the link's page says
              SHORT's one line instead (#1375)
   labs       for "results": the lab series to show, by name; empty = every lab. A test's name brings its results in each
-             unit (#1648), but for a unit left unticked as the link was made (LEFT)
+             unit that came since (#1648), but never a unit's left unticked as the link was made (_picked)
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
              are also only those from the day of the view on. Days and times are those of the owner who made the link
              (their time zone, #1671), as their pages say them.
@@ -51,7 +51,7 @@ label and scope are encrypted at rest (atrest.FIELDS): lab names and a clinician
 A link marked for the internet as it's made (internet, #1339; only while a sharing port is on) may be opened through
 the sharing port too; any other answers there as a wrong token does, and opens only on the app's own port.
 """
-import json, re, unicodedata
+import collections, json, re, unicodedata
 from datetime import date
 
 from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
@@ -212,7 +212,7 @@ def _out(db, r, now):
     # revoked with no one's name: stopped with its maker (stop_unowned)
     state = ("maker_not_owner" if r["revoked"] and r["revoked_name"] is None else "revoked" if r["revoked"]
              else "expired" if r["expires"] <= now else "active" if working else "maker_not_owner")
-    return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **{k: v for k, v in scope.items() if k not in (LABS_AS, LEFT)},
+    return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **{k: v for k, v in scope.items() if k not in (LABS_AS, AS_MADE)},
             "created": r["created"],
             "created_by": r["created_name"], "expires": r["expires"], "revoked": r["revoked"], "revoked_by": r["revoked_name"],
             "views": r["views"], "last_viewed": r["last_viewed"], "state": state, "internet": bool(r["internet"])}
@@ -230,27 +230,44 @@ def listing(db, pid):
 # the names its results were charted under before ("ALT (SGPT)", "ALT"), so it keeps showing only what it showed
 LABS_AS, CHARTED = "labsAs", "charted"
 # (#1648) a link made since a test's results in a unit that can't be converted to its chart's are a series named for it
-# ("Vitamin D, 25-OH (nmol/L)", units.name_apart), offered in the form beside the test's own: a pick is its test, so it
-# brings each unit's, but not one that was there to tick and was left out as the link was made (LEFT: [[test, the
-# unit's form]], never listed). One made before had no such choice: its picks bring each unit's, as they did then
-BY_TEST, LEFT = "test", "labsLeft"
+# ("Vitamin D, 25-OH (nmol/L)", units.name_apart), offered in the form beside the test's own: it shows the series ticked,
+# and never one named for its unit that was there and wasn't (AS_MADE, as the records were when it was made; never
+# listed). One made before had no such choice: its picks bring each unit's, as they did then
+BY_TEST, AS_MADE = "test", "labsAt"
 
 
-def _left_out(db, pid, labs):
-    """(#1648) [[test, unit form]] of the series named for their unit that labs, the picks of a link being made, leave
-    out while picking their test: by the unit, not the name, as a series can take its test's plain name later (the
-    first import undone)."""
-    if not labs:
-        return []
+def _held(db, pid, upto):
+    """[how many lab series rows of the profile up to id upto there are, how many results in them]: fewer (or other)
+    than as a link was made, some of what it was made over has gone or moved since."""
+    return [db.execute("SELECT COUNT(*) FROM series WHERE profile_id=? AND id<=?", (pid, upto)).fetchone()[0],
+            db.execute("SELECT COUNT(*) FROM results r JOIN series s ON s.id=r.series_id WHERE s.profile_id=? AND s.id<=?", (pid, upto)).fetchone()[0]]
+
+
+def _as_made(db, pid, labs):
+    """(#1648) What a link being made with these picks keeps to tell later what it left out, by the rows the results are
+    in and never by a test's name, which a merge or a later import changes: {"left": the rows (series.id) of the series
+    named for their unit that aren't ticked, "off": their [test, unit's form], "units": {pick: its units' forms}, "series", "import": the newest ids there
+    are, "held": _held}."""
     body = records.served(db, pid)   # (the kept ones, as the form's list of labs just read them)
-    data = json.loads(body) if body else {}
-    return [list(x) for x in sorted({(units.test_of(s), common.unit_key(s.get("unit"))) for s in data.get("labs") or []
-                                     if isinstance(s, dict) and s.get(units.ASKED) and units.test_of(s) in labs and s.get("name") not in labs})]
+    left, off, forms = [], set(), {}
+    for s in (json.loads(body) if body else {}).get("labs") or []:
+        if not isinstance(s, dict) or s.get("watch"):
+            continue
+        if s.get("name") in labs:
+            forms.setdefault(s["name"], set()).add(common.unit_key(s.get("unit")))
+        elif s.get(units.ASKED):
+            left.append(s.get("sid"))
+            off.add((units.test_of(s), common.unit_key(s.get("unit"))))
+    last = db.execute("SELECT IFNULL(MAX(id), 0) FROM series").fetchone()[0]
+    return {"left": left, "off": sorted(off), "units": {n: sorted(u) for n, u in forms.items()}, "series": last,
+            "import": db.execute("SELECT IFNULL(MAX(id), 0) FROM imports").fetchone()[0], "held": _held(db, pid, last)}
 
 
 def _picked(db, pid, scope, labs):
-    """The lab series a link shows: every one, or those of the tests it picks (scope's "labs"), each unit's, less what
-    was left out as it was made (LEFT). A pick of a unit's own series brings that one alone."""
+    """The lab series a link shows: every one, or those it picks (scope's "labs"). A link made since AS_MADE is kept
+    fails closed: a series ticked shows by its name; one named for its unit that isn't ticked shows for a picked test
+    only when every result of that test in that unit came after the link was made; and one left out as it was made
+    never shows, whatever its test is called now."""
     pick, as_ = set(scope["labs"]), scope.get(LABS_AS)
     if not pick:
         return labs
@@ -259,14 +276,41 @@ def _picked(db, pid, scope, labs):
         # (#1695) a link made before: each series by the name it was charted under then (a series of "ALT (SGPT)"
         # charted as ALT since is "ALT (SGPT)"'s), so it shows only what it showed, by the name it's charted under now
         return [s for s in labs if (s.get(labmap.JOINED_FROM) or units.test_of(s)) in pick]
+    joined = {}
     if any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
         # (#1695) a link made since that picked a name charted as its lab since ("ALT (SGPT)", picked while it was the
         # only ALT): that lab, as a link made since picks it, so it isn't left blank
-        joined = labmap.joined_names(db, pid)
-        pick |= {joined[n] for n in pick if n in joined}
-    left = {(t, u) for t, u in scope.get(LEFT) or []}
-    return [s for s in labs if (s.get("name") in pick or units.test_of(s) in pick)
-            and (units.test_of(s), common.unit_key(s.get("unit"))) not in left]
+        joined = {n: to for n, to in labmap.joined_names(db, pid).items() if n in pick}
+        pick |= set(joined.values())
+    if as_ == CHARTED:   # (before a unit's own series was offered)
+        return [s for s in labs if s.get("name") in pick or units.test_of(s) in pick]
+    made = scope.get(AS_MADE)
+    if not isinstance(made, dict):
+        return [s for s in labs if s.get("name") in pick]
+    kept = _held(db, pid, made["series"]) == made["held"]   # else what was there then may have come again since
+    forms, off = collections.defaultdict(set), {(joined.get(t, t), u) for t, u in made["off"]} | {(t, u) for t, u in made["off"]}
+    for n, u in made["units"].items():
+        forms[joined.get(n, n)] |= set(u)
+        forms[n] |= set(u)
+
+    def came_since(s):
+        """Whether every result of s surely came after the link: its row, its import and each copy's import."""
+        imps = [s.get("imp"), *(x.get("imp") for xs in (s.get("same") or {}).values() for x in xs)]
+        return kept and s["sid"] > made["series"] and all(isinstance(i, int) and i > made["import"] for i in imps)
+
+    form = lambda s: (units.test_of(s), common.unit_key(s.get("unit")))   # noqa: E731
+    earlier = {form(s) for s in labs if not s.get("watch") and not came_since(s)}
+
+    def shows(s):
+        if s["sid"] in made["left"] or s["sid"] > made["series"] and form(s) in off:   # (nor a later one in a unit left out)
+            return False
+        if s.get("name") in pick:   # ticked: one there then, one that came since, or (its age unknown) one in a unit it was ticked in
+            if s["sid"] <= made["series"] or came_since(s):
+                return True
+            was, canon = forms[s["name"]], common.canonical_lab(s["name"]) or s["name"]
+            return form(s)[1] in was or any(units.lab_factor(canon, s.get("unit") or "", u) is not None for u in was)
+        return bool(s.get(units.ASKED)) and units.test_of(s) in pick and form(s) not in earlier
+    return [s for s in labs if shows(s)]
 
 
 def working(db, pid, now=None):
@@ -278,8 +322,7 @@ def working(db, pid, now=None):
 def create(db, pid, who, label, scope, hours, internet=False):
     """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row. internet
     (#1339): it may be opened through the sharing port."""
-    left = _left_out(db, pid, scope.get("labs"))
-    scope = {**scope, LABS_AS: BY_TEST, **({LEFT: left} if left else {})}   # (#1695, #1648)
+    scope = {**scope, LABS_AS: BY_TEST, **({AS_MADE: _as_made(db, pid, scope["labs"])} if scope.get("labs") else {})}   # (#1695, #1648)
     _prune(db, pid)
     now = dbm.now()
     if working(db, pid, now) >= MAX_ACTIVE:
