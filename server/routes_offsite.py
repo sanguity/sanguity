@@ -78,13 +78,14 @@ def _saved(db):
     return {n: have[jobs.setting_key(n)] for n in (*_PLACE, *_POLICY, "escrow")}
 
 
-def _clean(name, value):
-    """A value cleaned by its setting's check; 400 with the check's sentence (never the value) otherwise."""
+def _clean(name, value, kind=None):
+    """A value cleaned by its setting's check; 400 with the check's sentence (never the value) otherwise, a WebDAV
+    folder's address in words of its own (kind)."""
     try:
         return settings.get_def(jobs.setting_key(name)).clean(value)
     except settings.SettingError as e:
         said = str(e)
-    _no(400, said)
+    _no(400, settings.OFFSITE_ADDRESS_WEBDAV if kind == "webdav" and said == settings.OFFSITE_ADDRESS else said)
 
 
 def _sign_in(access_key_id, secret):
@@ -194,7 +195,7 @@ def _place(body):
     """The place's values cleaned (400 for one refused), and the sign-in typed; NOT_YET (400) for SFTP."""
     if body.kind not in ("s3", "webdav"):
         _no(400, jobs.Refused.NOT_YET)
-    values = {n: _clean(n, getattr(body, n)) for n in _PLACE}
+    values = {n: _clean(n, getattr(body, n), body.kind) for n in _PLACE}
     if body.kind == "webdav":
         values["bucket"] = ""
         values["region"] = ""

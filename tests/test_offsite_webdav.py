@@ -963,6 +963,38 @@ class PlainRuns(unittest.TestCase):
         self.assertEqual(self.go("upload", 120)[0], "done")
         self.assertEqual(self.fake.keys("sanguity"), sorted([offsite.object_name(name), "sanguity-keys.sge"]))
 
+    def test_the_kept_password_after_off_and_for_another_place(self):
+        place = {"kind": "webdav", "endpoint": self.fake.url, "region": "", "bucket": "", "prefix": "sanguity",
+                 "addressing": "path", "user": USER}
+        kept = {"password": PASSWORD}
+        self.assertEqual(offsite_jobs.view(self.db)["secret_kind"], "webdav")
+        self.set(kind="off")
+        self.assertEqual(offsite_jobs.sign_in_for(self.db, place, None), kept)
+        self.assertEqual(offsite_jobs.view(self.db)["secret_kind"], "webdav")
+        for change in ({"endpoint": self.fake.url + "/x"}, {"user": "robin"}):
+            with self.subTest(change=change), self.assertRaises(offsite_jobs.Refused) as cm:
+                offsite_jobs.sign_in_for(self.db, {**place, **change}, None)
+            self.assertEqual(str(cm.exception), offsite_jobs.Refused.NEW_PASSWORD)
+        offsite.set_storage_secret(self.db, {"access_key_id": "zq7", "secret": "zq7"})
+        self.assertEqual(offsite_jobs.view(self.db)["secret_kind"], "s3")
+        with self.assertRaises(offsite_jobs.Refused) as cm:
+            offsite_jobs.sign_in_for(self.db, place, None)
+        self.assertEqual(str(cm.exception), offsite_jobs.Refused.NEW_PASSWORD)
+        offsite.set_storage_secret(self.db, None)
+        self.assertIsNone(offsite_jobs.view(self.db)["secret_kind"])
+
+
+class PageWords(unittest.TestCase):
+    """admin-offsite.js in node: the field each of WebDAV's sentences is about."""
+
+    def test_a_refusal_s_field(self):
+        from tests.pagejs import page_js
+        said = {offsite_jobs.Refused.NEW_PASSWORD: "password", E.UNAUTHORIZED: "password", offsite.BAD_PASSWORD: "password",
+                settings.OFFSITE_ADDRESS_WEBDAV: "endpoint", E.BAD_ADDRESS: "endpoint", E.BAD_NAME: "prefix",
+                E.NO_MOVE.format(status=405): None, E.NO_DATE: None, E.LIST_INCOMPLETE: None}
+        got = page_js(f"{json.dumps(list(said))}.map(s => ofsFieldOf(s))", ["dates.js", "admin-offsite.js"])
+        self.assertEqual(dict(zip(said, got)), said)
+
 
 if __name__ == "__main__":
     unittest.main()
