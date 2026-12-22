@@ -42,7 +42,8 @@ storage: see their own pages. Providers change their screens: when a step here d
   }
   ```
 
-  To lock copies, add `s3:PutObjectRetention` to the last list. For "My storage does", take out `s3:DeleteObject`.
+  To lock copies, add `s3:PutObjectRetention` to the last list. Test connection can't check this one: without it, sending
+  fails with “its key doesn't have permission”. For "My storage does", take out `s3:DeleteObject`.
 - **For "My storage does":** turn versions on in the bucket's **Properties** tab, under **Bucket Versioning**. Then on its
   **Management** tab, **Create lifecycle rule**, limited to the prefix `sanguity/`: expire current versions 90 days after creation,
   permanently delete noncurrent versions after 30 days, and delete incomplete multipart uploads after 7 days.
@@ -72,7 +73,8 @@ Checked against Amazon's pages on 2026-12-22: [permissions](https://docs.aws.ama
   In **Lifecycle Settings**, use a custom rule: prefix `sanguity/`, days from uploading to hiding 90, days from hiding to deleting
   30. Such a key can still hide a copy or write over it, but not remove it: the 30 days are the time to notice.
 - **To lock copies:** turn Object Lock on for the bucket. It can't be turned off again. A key made with the command also needs
-  `readBucketRetentions,writeFileRetentions`.
+  `readBucketRetentions,writeFileRetentions`. Test connection can't check the second one: without it, sending fails with “its key
+  doesn't have permission”.
 
 Checked against Backblaze's pages on 2026-12-22: [address](https://www.backblaze.com/docs/cloud-storage-call-the-s3-compatible-api),
 [buckets](https://www.backblaze.com/docs/cloud-storage-create-and-manage-buckets),
@@ -105,8 +107,9 @@ Checked against Cloudflare's pages on 2026-12-22: [tokens and addresses](https:/
 
 ## Hetzner Storage Box
 
-- **Storage:** WebDAV folder. In Hetzner's console, the box's **Change settings**: turn on WebDAV, and **External Reachability** when
-  Sanguity runs outside Hetzner's network. It can take a few minutes.
+- **Storage:** WebDAV folder. In Hetzner's console, turn on WebDAV for the box (**Change settings**) and for the sub-account made
+  for Sanguity, and **External Reachability** for both when Sanguity runs outside Hetzner's network. A sub-account has access
+  settings of its own. It can take a few minutes.
 - **Address:** `https://uXXXXX-subX.your-storagebox.de`, with a sub-account made for Sanguity: it sees only its own folder. A CNAME of
   your own doesn't work.
 - **User name and password:** the sub-account's.
@@ -115,7 +118,8 @@ Checked against Cloudflare's pages on 2026-12-22: [tokens and addresses](https:/
   and use its space.
 
 Checked against Hetzner's pages on 2026-12-22: [WebDAV](https://docs.hetzner.com/storage/storage-box/access/access-webdav),
-[sub-accounts and snapshots](https://docs.hetzner.com/storage/storage-box/general). Not tried there yet.
+[sub-accounts and snapshots](https://docs.hetzner.com/storage/storage-box/general),
+[a sub-account's access settings](https://docs.hetzner.cloud/reference/hetzner). Not tried there yet.
 
 ## Nextcloud
 
