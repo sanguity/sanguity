@@ -1332,8 +1332,8 @@ class Warn:
     LATE = "No backup has been sent off-site for {age}."
     FAILING = "The last try to send a copy failed: {message}"
     CHECK_FAILED = "The newest check of an off-site copy failed: {name}."
-    NOT_GOOD = ("{n} off-site {copies} {are} damaged at the storage, so {they} can't be restored. Delete {them}, or send the "
-                "newest again if it's that one.")
+    NOT_GOOD = ("{n} off-site {copies} didn't pass a check, or {are} listed at another size than was sent. Check {them} "
+                "again to see why; the newest can be sent again.")
 
 
 def _run_row(r):
@@ -1410,7 +1410,7 @@ def _warnings(db, cfg, tid, now):
     bad = sum(r["state"] == "present" and r["check_ok"] == 0 for r in rows) if cfg.kind == "webdav" else 0
     if bad:
         failed.append(Warn.NOT_GOOD.format(n=bad, copies=_plural(bad, "copy", "copies"), are=_plural(bad, "is", "are"),
-                                           they=_plural(bad, "it", "they"), them=_plural(bad, "it", "them")))
+                                           them=_plural(bad, "it", "them")))
     sent = max((r["uploaded"] for r in rows), default=None)
     if sent is not None and now - sent > LATE[cfg.send]:
         late.append(Warn.LATE.format(age=backup_jobs._age(now - sent)))
