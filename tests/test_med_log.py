@@ -255,23 +255,31 @@ class Log(unittest.TestCase):
         self.assertRegex(src, r"setInterval\(doseDayCheck, \d+\)")
         self.assertIn('document.addEventListener("visibilitychange", () => { if (!document.hidden) doseDayCheck(); });', src)
 
-    def test_a_dose_the_page_didnt_know_of_is_said_and_nothing_added(self):   # #1669
-        """A log says which of the day's doses of the medication its page listed (seen): with another there since, whoever
-        logged it, 409 with unseen, saying which, and nothing is logged; the list read again, the same is logged"""
+    def test_a_dose_the_page_didnt_show_is_said_and_nothing_added(self):   # #1669
+        """A log says which of the day's doses of the medication its page showed (seen): with another there, whoever logged
+        it, 409, the outcome first, saying which and its day where that isn't today, with the ids of those it names (what
+        the next press may say it knows of), and nothing is logged"""
         ids = lambda: [d["id"] for d in self.c["kim"].get(self.path()).json()["doses"]]
         at = {"t": D(-1) + "T08:00", "slot": "08:00", "day": D(-1)}
+        day = lambda n: (lambda x: f"{x:%b} {x.day}")(TODAY + timedelta(days=n))
         a = self.log("robin", seen=[], **at)["id"]
         no = self.log(code=409, seen=[], **at)
-        self.assertEqual(no, {"detail": "Another dose of this was logged since this page was shown: 8:00 AM, taken, by robin. Nothing was added.", "unseen": True})
+        said = f"Not logged. robin logged a dose of this ({day(-1)}, 8:00 AM, taken), which this page didn't show."
+        self.assertEqual(no, {"detail": said + " If you gave another, log it again.", "said": said, "unseen": [a]})
         self.assertEqual(ids(), [a])
-        b = self.log(seen=[a], **at)["id"]                                      # two at 8:00, or logged knowing of the first
+        b = self.log(seen=no["unseen"], **at)["id"]                             # two at 8:00, or logged having read that
         c = self.log(seen=[a, b], t=D(-1) + "T21:30", status="late")["id"]      # Any time's Log another dose
-        said = self.log(code=409, seen=[], **at)["detail"]
-        self.assertEqual(said, "3 more doses of this were logged since this page was shown: 8:00 AM, taken, by robin; 8:00 AM, taken, by lee; "
-                               "9:30 PM, taken late, by lee. Nothing was added.")
-        self.log(seen=[a, b, c], asneeded=True, t=D(-1) + "T12:00")
-        self.assertIn("; and 1 more. ", self.log(code=409, seen=[], **at)["detail"])
+        no = self.log(code=409, seen=[], **at)
+        self.assertEqual(no["said"], f"Not logged. This page didn't show 3 logged doses of this: {day(-1)}, 8:00 AM, taken, by robin; "
+                                     f"{day(-1)}, 8:00 AM, taken, by lee; {day(-1)}, 9:30 PM, taken late, by lee.")
+        self.log(seen=[a, b, c], asneeded=True, t=D(-1) + "T23:00")
+        no = self.log(code=409, seen=[], **at)
+        self.assertTrue(no["said"].endswith("; and 1 more."), no)
+        self.assertEqual(no["unseen"], [a, b, c], "only those it names")
         self.assertEqual(len(ids()), 4)
+        t = self.log("robin", t=D(0) + "T00:00", seen=[])["id"]
+        self.assertIn("(12:00 AM, taken)", self.log(code=409, t=D(0) + "T00:00", seen=[])["said"], "today's: no day")
+        self.assertEqual(self.c["robin"].delete(self.path(f"/{t}"), headers=H).status_code, 200)
 
     def test_only_that_days_doses_of_that_medication_are_asked_about(self):   # #1669
         a = self.log("robin", t=D(-2) + "T08:00")["id"]                         # another day's: no reason to refuse
@@ -756,27 +764,45 @@ class TodayRows(unittest.TestCase):
         self.assertEqual(got["said"], "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00 PM.")
         self.assertEqual(got["sheet"], ["o", None, {"amount": 4, "unit": "mg", "asneeded": True}])
 
-    def test_the_drawers_form_stays_when_refused_and_a_second_press_knows(self):   # #1669
+    def test_the_drawers_form_knows_what_was_there_when_it_opened(self):   # #1669
+        """Log a dose in the drawer says what the page held as the form opened, on the day picked, not what a reading behind
+        it brought since; refused, it stays, and pressed again it knows what the refusal named, though reading again failed"""
         expr = "(async () => {" + SCENE + """
-          DATA.doses = [{id: 7, med: "a", name: "A", t: "2026-12-11T08:12", status: "taken"}, {id: 3, med: "a", name: "A", t: "2026-12-10T08:00", status: "taken"},
-                        {id: 9, med: "o", name: "O", t: "2026-12-11T06:40", status: "taken"}]; medLogLoad();
-          const PUT = []; storePut = (l, j) => { PUT.push([l, j.doses.map(d => d.id), j.removed]); DATA.doses = j.doses; medLogLoad(); };
-          background = () => ({}); drawerForget = () => {}; medAgain = () => PUT.push("drawn");
-          const now = [{...DATA.doses[0]}, {...DATA.doses[2]}, {id: 12, med: "a", name: "A", t: "2026-12-11T08:00", status: "taken"}];
-          let refuse = true;
-          api = async (p, o = {}) => { CALLS.push([p, o.method || "GET", o.body ? JSON.parse(o.body).seen : null]);
-            return !o.method ? {ok: true, status: 200, json: async () => ({doses: now})}
-              : refuse ? {ok: false, status: 409, json: async () => ({detail: "Another dose (fictional).", unseen: true})} : {ok: true, status: 201, json: async () => ({id: 13, doses: now})}; };
+          const d = (id, med, t) => ({id, med, name: med, t, status: "taken"});
+          DATA.doses = [d(7, "a", "2026-12-11T08:12"), d(3, "a", "2026-12-10T08:00"), d(9, "o", "2026-12-11T06:40")]; medLogLoad();
+          background = () => ({}); drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+          let refuse = [12];
+          api = async (p, o = {}) => { CALLS.push([o.method || "GET", o.body ? JSON.parse(o.body).seen : null]);
+            if (!o.method) throw new Error("down");
+            return refuse ? {ok: false, status: 409, json: async () => ({detail: "Not logged. (fictional)", said: "Not logged.", unseen: refuse})} : {ok: true, status: 201, json: async () => ({id: 13, doses: []})}; };
           let send; doseSheet = o => { send = o.send; return {form: {}, first: {focus() {}}}; };
-          drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
           doseForm(MEDS[0], null);
+          DATA.doses = [...DATA.doses, d(12, "a", "2026-12-11T08:00"), d(14, "a", "2026-12-10T21:00")]; medLogLoad();   // (read again behind the form)
           const out = {med: "a", t: "2026-12-11T09:00", status: "taken"};
-          await send(out, {}); const said = SAID.at(-1), first = PUT.slice(); refuse = false; await send(out, {});
-          return {calls: CALLS, said, first, drawn: PUT.includes("drawn")}; })()"""
+          await send(out, {}); const said = SAID.at(-1); refuse = [14]; await send({...out, t: "2026-12-10T09:00"}, {}); refuse = null; await send(out, {});
+          return {calls: CALLS, said}; })()"""
         got = page_js(expr, PAGE_FILES, PAGE)
-        self.assertEqual(got["calls"], [["profiles/1/medications/doses", "POST", [7]], ["profiles/1/medications/doses", "GET", None],
-                                        ["profiles/1/medications/doses", "POST", [12, 7]]])
-        self.assertEqual((got["said"], got["first"]), (["Another dose (fictional).", True], [["doses", [7, 9, 12], [3]]]))
+        self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]]])
+        self.assertEqual(got["said"], ["Not logged. (fictional)", True])
+
+    def test_todays_rows_ask_nothing_yet_and_would_say_only_what_they_draw(self):   # #1669
+        """TODAY_SEEN off: no seen from Today's rows. On: the doses drawn when the list was, those of rows the Overview
+        leaves out named on the medication's own row"""
+        expr = "(async () => {" + SCENE + """
+          const make = el; el = (...a) => { const x = make(...a); x.append = (...k) => x.kids.push(...k); return x; };
+          const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).filter(Boolean).join(" ");
+          const row = (c, k) => find(c, x => x.attrs && x.attrs["data-dose-row"] === k);
+          DOSES = [dose(7, "a", "Fictionamide 10 mg tablet", "2026-12-11T08:12", {by: "robin"}), dose(10, "a", "Fictionamide 10 mg tablet", "2026-12-11T05:00", {status: "skipped", by: "lee"})];
+          DATA.reminders = [line(1, "a", ["08:00", "20:00"])]; MEDS = MEDS.slice(0, 1);
+          Date.now = () => zParse("2026-12-11T20:30");
+          const tap = c => find(c, x => x.attrs && x.attrs["aria-label"] === "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\u00a0PM").attrs.onclick();
+          const off = todayDoses({few: 1}); tap(off); for (let i = 0; i < 20; i++) await null;
+          TODAY_SEEN = true; const on = todayDoses({few: 1}); DOSES = [...DOSES, dose(99, "a", "Fictionamide 10 mg tablet", "2026-12-11T20:00")]; tap(on);
+          return {seen: CALLS.filter(c => c[1] === "POST").map(c => c[2].seen ?? null), off: text(row(off, "a 20:00")).includes("Also"), on: text(row(on, "a 20:00"))}; })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        self.assertEqual([x and sorted(x) for x in got["seen"]], [None, [7, 10, 55]], "(55: the one this page saved)")
+        self.assertFalse(got["off"])
+        self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin".encode().decode("unicode_escape"), got["on"])
 
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
@@ -864,14 +890,93 @@ class DoseRows(unittest.TestCase):
           return {before, after: NEWDAY.length, toast: TOAST, saved: SAVED.length}; })()"""
         self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), {"before": [0, 1], "after": 2, "toast": None, "saved": 0})
 
-    def test_a_row_says_what_its_page_knew_and_hands_an_unseen_dose_on(self):   # #1669
-        expr = "(async () => {" + ROWS + """
-          const TOLD = [], kw = {seen: k => k === "a" ? [7, 9] : [], unseen: (words, row) => TOLD.push([words, row])};
-          named(list(kw).scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(409, {detail: "Another dose (fictional).", unseen: true}); await tick();
-          named(list(kw).scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(409, {detail: "It's a new day."}); await tick();
-          return {seen: CALLS.map(c => c[2].seen), told: TOLD, newDay: NEWDAY.length, saved: SAVED.length, toast: TOAST}; })()"""
-        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), {"seen": [[7, 9], [7, 9]], "told": [["Another dose (fictional).", "a 08:00"]],
-                                                              "newDay": 1, "saved": 0, "toast": None})
+    # the rows as the page holds them: LI, a row's element by its key, that keeps what's put in it and its buttons' state
+    LIVE = """
+          const PEND = [], ALERTS = [], BTN = {};
+          api = (p, o) => { CALLS.push([p, o.method, o.body ? JSON.parse(o.body) : null]); return new Promise((r, no) => PEND.push((status, body) => status ? r({ok: status < 400, status, json: async () => body}) : no(new Error("down")))); };
+          announce = (t, o) => ALERTS.push([t, !!o?.error]);
+          const LI = new Map(), li = row => { if (!LI.has(row)) { const x = {kids: [], focused: 0, held: null, buttons: 1};
+              x.querySelectorAll = q => q.includes("dose-quick") ? (x.buttons ? [{setAttribute: (n, v) => { x.held = v; }, removeAttribute: () => { x.held = null; }}] : [])
+                : x.kids.filter(k => /dose-(way|told)/.test(k.attrs.class)).map(k => ({remove: () => { x.kids = x.kids.filter(y => y !== k); }}));
+              x.querySelector = q => q === ".dose-med" ? {focus() { x.focused++; }} : null;
+              x.append = (...k) => x.kids.push(...k); LI.set(row, x); } return LI.get(row); };
+          const place = {querySelector: q => { const m = /data-dose-row="([^"]+)"/.exec(q); return m && li(m[1]); }, querySelectorAll: () => [], contains: () => false};
+          const says = row => li(row).kids.map(text).join(" "), live = kw => list({scope: () => place, seen: () => [7], ...kw});
+          const no = {detail: "Not logged. robin (fictional). If you gave another, log it again.", said: "Not logged. robin (fictional).", unseen: [12]};
+    """
+
+    def test_a_refusal_stays_at_the_row_until_its_used(self):   # #1669
+        """Refused for a dose the page didn't show: said at the tapped row and announced, the list read again, focus on the
+        row; still there when the list is drawn again; with no button left there, where it can be logged; and pressed again,
+        the ids the refusal named go with it, whatever the reading brought"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          let reads = 0; const kw = {again: async () => { reads++; }}, L = live(kw);
+          named(L.scheduled(med, s, null), TAKEN).attrs.onclick(); PEND[0](409, no); await tick();
+          const first = [says("a 08:00"), ALERTS, reads, li("a 08:00").focused, li("a 08:00").held, NEWDAY.length, SAVED.length];
+          const again = live(kw), open = text(again.scheduled(med, s, null)), done = text(again.scheduled(med, s, {status: "taken", ts: zParse("2026-12-11T08:00")}));
+          named(again.scheduled(med, s, null), TAKEN).attrs.onclick(); const pressed = says("a 08:00");
+          PEND[1](0); await tick(); const failed = [li("a 08:00").held, says("a 08:00")];
+          named(again.scheduled(med, s, null), TAKEN).attrs.onclick(); PEND[2](201, {id: 13, doses: [{id: 13, med: "a"}]}); await tick();
+          return {first, open, done, pressed, failed, seen: CALLS.map(c => c[2].seen), saved: SAVED.length, after: text(live(kw).scheduled(med, s, null))}; })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual(got["first"], ["Not logged. robin (fictional). If you gave another, log it again.",
+                                        [["Not logged. robin (fictional). If you gave another, log it again.", True]], 1, 1, None, 0, 0])
+        self.assertIn("If you gave another, log it again.", got["open"])
+        self.assertIn("If you gave another, log it on its medication's page.", got["done"])
+        self.assertEqual((got["pressed"], got["failed"]), ("Saving…", [None, ""]))
+        self.assertEqual(got["seen"], [[7], [7, 12], [7, 12]])
+        self.assertEqual(got["saved"], 1)
+        self.assertNotIn("Not logged", got["after"])
+
+    def test_quick_taps_on_two_rows_of_one_medication_both_save(self):   # #1669
+        """The second waits for the first's answer and says it knows of that dose; each row says it's on its way; two at the
+        same time are two doses, each said by its own name; the list is read again once both are in"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          const L = live(), one = L.scheduled(med, s, null, {n: 1, of: 2}), two = L.scheduled(med, s, null, {n: 2, of: 2}), other = L.scheduled({key: "b", name: "Examplol"}, s, null);
+          named(one, TAKEN + ", first of 2").attrs.onclick(); named(two, TAKEN + ", second of 2").attrs.onclick(); named(one, TAKEN + ", first of 2").attrs.onclick();
+          named(other, "Mark taken: Examplol, 1 tablet at 8:00\u00a0AM").attrs.onclick();
+          const sent = CALLS.length, way = [says("a 08:00"), says("a 08:00 2")];
+          PEND[0](201, {id: 21, doses: [{id: 21, med: "a"}]}); await tick(); const mid = [CALLS.length, SAVED.length, TOAST.t, says("a 08:00"), says("a 08:00 2")];
+          named(one, TAKEN + ", first of 2").attrs.onclick();
+          PEND[2](201, {id: 22, doses: [{id: 22, med: "a"}]}); await tick();
+          named(one, TAKEN + ", first of 2").attrs.onclick(); await tick();
+          return {sent, way, mid, calls: CALLS.map(c => [c[2].med, c[2].seen]), saved: SAVED.map(j => j.doses.map(d => d.id)), toast: TOAST.t}; })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual((got["sent"], got["way"]), (2, ["Saving…", "Saving…"]))
+        self.assertEqual(got["mid"], [3, 0, "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\u00a0AM, first of 2.".encode().decode("unicode_escape"), "Logged", "Saving…"])
+        self.assertEqual(got["calls"], [["a", [7]], ["b", [7]], ["a", [7, 21]]])
+        self.assertEqual(got["saved"], [[21, 22]])
+        self.assertIn("second of 2", got["toast"])
+
+    def test_a_tap_made_before_a_refusal_was_said_doesnt_know_of_it(self):   # #1669
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          let reads = 0; const L = live({again: async () => { reads++; }}), s2 = {...s, at: "20:00"};
+          named(L.scheduled(med, s, null), TAKEN).attrs.onclick(); named(L.scheduled(med, s2, null), TAKEN.replace("8:00\u00a0AM", "8:00\u00a0PM")).attrs.onclick();
+          PEND[0](409, no); await tick(); PEND[1](409, no); await tick();
+          return {seen: CALLS.map(c => c[2].seen), says: [says("a 08:00"), says("a 20:00")], reads, saved: SAVED.length}; })()"""
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual((got["seen"], got["reads"], got["saved"]), ([[7], [7]], 1, 0))
+        self.assertTrue(all(x.startswith("Not logged.") for x in got["says"]), got)
+
+    def test_a_dose_undone_while_another_is_on_its_way_isnt_put_back(self):   # #1669
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          const L = live(), one = L.scheduled(med, s, null, {n: 1, of: 2}), two = L.scheduled(med, s, null, {n: 2, of: 2});
+          named(one, TAKEN + ", first of 2").attrs.onclick(); named(two, TAKEN + ", second of 2").attrs.onclick();
+          PEND[0](201, {id: 21, doses: [{id: 21, med: "a"}]}); await tick();
+          const undo = TOAST.o.onAction(); PEND[2](200, {ok: true, removed: [21]}); await undo;
+          PEND[1](201, {id: 22, doses: [{id: 22, med: "a"}]}); await tick();
+          return SAVED.map(j => [(j.doses || []).map(d => d.id), j.removed || []]); })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), [[[], [21]], [[22], []]])
+
+    def test_shown_again_reads_once_and_not_too_often(self):   # #1669
+        expr = "(() => {" + ROWS + """
+          const on = {}; document.addEventListener = (k, f) => { on[k] = f; }; globalThis.addEventListener = (k, f) => { on[k] = f; };
+          let now = 1e12, reads = 0, ready = true; Date.now = () => now;
+          onShownAgain(() => ready, () => { reads++; }); const got = [], go = () => got.push(reads);
+          on.visibilitychange(); on.pageshow({persisted: true}); go(); now += 29000; on.visibilitychange(); go(); now += 2000; on.pageshow({persisted: false}); go();
+          document.hidden = true; on.visibilitychange(); go(); document.hidden = false; ready = false; on.visibilitychange(); ready = true; on.visibilitychange(); go();
+          return got; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), [1, 1, 1, 1, 2])
 
     def test_a_refusal_is_said_in_the_lists_line(self):
         expr = "(async () => {" + ROWS + """
