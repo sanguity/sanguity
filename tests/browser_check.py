@@ -24334,6 +24334,49 @@ def phone_words_1686_check(check, browser, base, cookies):
     return errs
 
 
+def null_words_1766_check(check, browser, base, cookies):
+    """(#1766) No dialog or list says the word "null" for a part it hasn't, and Link a record's words stand off the
+    dialog's edge: on a new profile of the owner's (deleted after) with one fictional PDF, Link a record from its drawer;
+    then, with what they read stubbed in the page, a records request's letter for someone with a date of birth, Link an
+    import's choice between two open requests, and an off-site copies test that passed. Returns script errors."""
+    errs, name, pid, held = [], "Noa 1766 (fictional)", None, {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    stray = "e => [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent === 'null').length"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter null 1766"], held)
+        page.click("#docList .doc-row")
+        page.wait_for_selector("#drawer.open #docLinkAdd", timeout=15000)
+        page.click("#docLinkAdd")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        dlg = js(f"""(d => [({stray})(d), ...['h2', 'input[type=search]'].map(s => Math.round(d.querySelector(s).getBoundingClientRect().left
+            - d.getBoundingClientRect().left)), d.scrollWidth <= d.clientWidth])(document.querySelector('dialog.rec-pick-dlg'))""")
+        check("Link a record says no “null”, and its title and search box stand off the dialog's edge (#1766)",
+              dlg[0] == 0 and dlg[1] >= 16 and dlg[2] >= 16 and dlg[3], dlg)
+        page.keyboard.press("Escape")
+        letter = js(f"""() => {{ window.personOf = () => ({{birthDate: '1970-01-01'}});
+            const rq = n => ({{id: n, to: 'Riverside Clinic (fictional)', sent: '2026-01-31', status: 'waiting', rule: 'hipaa', kinds: '', format: ''}});
+            rqLetterView(rq(1)); const one = ({stray})(document.getElementById('dbody'));
+            DATA.requests = [rq(1), rq(2)]; rqLinkPick(1); return [one, ({stray})(document.getElementById('dbody'))]; }}""")
+        check("…nor a records request's letter, nor Link an import's choice of requests", letter == [0, 0], letter)
+        page.route("**/api/offsite/test", lambda r: r.fulfill(json={"ok": True, "steps": [{"ok": True, "step": "put", "said": "A file was written."}]}))
+        page.goto(base + "/settings.html")
+        page.wait_for_function("typeof ofsTest === 'function' && typeof el === 'function'", timeout=20000)
+        passed = js(f"""async () => {{ const lock = el('input', {{name: 'lock_days', value: '0'}});
+            const st = {{testOut: el('div'), testBtn: el('button'), form: el('form', {{}}, el('input', {{name: 'deletes', value: 'sanguity'}}), lock),
+                inputs: {{lock_days: lock}}, d: el('div', {{}}, el('p', {{id: 'ofsDlgMsg'}})), mode: 'setup'}};
+            document.body.append(st.testOut); await ofsTest(st); return [({stray})(st.testOut), st.testOut.querySelectorAll('li').length]; }}""")
+        check("…nor an off-site copies test that passed", passed == [0, 1], passed)
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def unit_review_check(check, browser, base, cookies):
     """(needs-a-look 5, #1648, #1671) an import's review asks about a test in another unit than its chart's and about a
     test in two units within one file: Another test with no test picked refused with focus moved, Chart together and
@@ -46729,6 +46772,8 @@ def main():
             # ---- (documents 3b, #1766) a record's drawer: Documents, Attach a document (one already here or a new one), a viewer's view
             errs1766 = doc_links_record_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)
+            errs1766 = null_words_1766_check(check, browser, base, page.context.cookies())
+            check("…and no script fails where a part not there was said as “null” (#1766)", not errs1766, errs1766)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
             errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
