@@ -1157,5 +1157,82 @@ class Docs(unittest.TestCase):
             self.assertIn(f"`{key}`", text)
 
 
+class PlainPort(unittest.TestCase):
+    """Demo mode's plain port is reached by visitors with no nginx in front: it has built-in HTTPS's limits (the size of
+    a body, the time to send it), so a large or unfinished body reaches no route and holds no render slot."""
+    OPTS = {"host": "127.0.0.1", "forwarded_allow_ips": "127.0.0.1", "port": 0}
+
+    def serve(self, demo_on):
+        import socket, threading
+        from starlette.responses import PlainTextResponse
+        from server import __main__ as M
+        reached = []
+
+        async def behind(scope, receive, send):
+            reached.append((scope["method"], scope["path"]))
+            await PlainTextResponse("behind")(scope, receive, send)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = M.plain_server(behind, {**self.OPTS, "port": port}, demo_on)
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        deadline = time.time() + 20
+        while not server.started and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(server.started)
+        self.addCleanup(lambda: (setattr(server, "should_exit", True), thread.join(10)))
+        return server, port, reached
+
+    @staticmethod
+    def send(port, raw, wait=5):
+        import socket
+        with socket.create_connection(("127.0.0.1", port), timeout=wait) as c:
+            c.sendall(raw)
+            c.settimeout(wait)
+            try:
+                return c.recv(65536)
+            except OSError:   # weakened: a connection closed without an answer is the answer
+                return b""
+
+    def test_a_large_body_is_refused_before_any_route(self):
+        server, port, reached = self.serve(True)
+        body = b'{"q":"x","junk":[' + b"[]," * (22 * 1024) + b"[]]}"   # more than 64 KB
+        raw = (b"POST /api/profiles/1/documents/search HTTP/1.1\r\nHost: d\r\nX-Sanguity: 1\r\nContent-Type: application/json\r\n"
+               b"Content-Length: %d\r\n\r\n" % len(body)) + body
+        self.assertIn(b" 413 ", self.send(port, raw).split(b"\r\n", 1)[0] + b" ")
+        self.assertEqual(reached, [])
+
+    def test_a_body_that_never_finishes_reaches_no_route(self):
+        server, port, reached = self.serve(True)
+        import socket
+        held = []
+        for _ in range(2):   # two that are sent a little of and then left
+            c = socket.create_connection(("127.0.0.1", port), timeout=5)
+            c.sendall(b"POST /api/profiles/1/documents/search HTTP/1.1\r\nHost: d\r\nX-Sanguity: 1\r\nContent-Type: application/json\r\n"
+                      b"Content-Length: 60\r\n\r\n{")
+            held.append(c)
+        time.sleep(0.5)
+        for c in held:
+            self.addCleanup(c.close)
+        self.assertEqual(reached, [], "a body not all here is no request yet")
+        self.assertIn(b"200", self.send(port, b"GET /api/healthz HTTP/1.1\r\nHost: d\r\n\r\n").split(b"\r\n", 1)[0])
+        self.assertEqual(reached, [("GET", "/api/healthz")], "another visitor is answered meanwhile")
+
+    def test_the_listener_has_the_time_limits_of_built_in_https(self):
+        from server import __main__ as M
+        server, _, _ = self.serve(True)
+        self.assertIs(server.config.http, M.HeadInTime)
+        self.assertEqual(server.config.limit_concurrency, M.MOST_CONNECTIONS + 1)
+
+    def test_outside_demo_nginx_is_the_limit(self):   # behind nginx, the plain port is as it was
+        from server import __main__ as M
+        server, port, reached = self.serve(False)
+        self.assertIsNot(server.config.http, M.HeadInTime)
+        body = b"x" * (70 * 1024)
+        raw = (b"POST /api/profiles/1/documents/search HTTP/1.1\r\nHost: d\r\nContent-Length: %d\r\n\r\n" % len(body)) + body
+        self.assertIn(b" 200 ", self.send(port, raw).split(b"\r\n", 1)[0] + b" ")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
