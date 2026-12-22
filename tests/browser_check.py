@@ -1847,7 +1847,7 @@ def demo_bill_dispute_check(browser, base, cookies, check):
 EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
 # each shown tab of an empty profile, and the next steps its empty state offers
 EMPTY_TABS = """shownTabs().map(t => { switchTab(t); const v = document.getElementById('view-' + t);
-    return [t, [...v.querySelectorAll('.empty-next, .empty-state a, .empty-state button')].filter(x => x.checkVisibility()).length > 0]; })"""
+    return [t, [...v.querySelectorAll(t === 'words' ? '.words-item' : '.empty-next, .empty-state a, .empty-state button')].filter(x => x.checkVisibility()).length > 0]; })"""   # (Words is never empty: every explanation, no records needed, #1520)  # owner OK 2026-12-22 (the Words tab)
 USER_MENU = {"#logout", "#theme", "#settingsLink", "#guideLink"}   # (#991: Settings, Account, Display and Admin before)
 PROFILE_MENU = {"#sharingLink", "#emergencyLink", "#sourcesLink", "#newProfileLink"}   # #264 (#1166: the profile's page, "<name>'s profile", first)
 
