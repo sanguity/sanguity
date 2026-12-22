@@ -1736,10 +1736,59 @@ class SayTrue(unittest.TestCase):
                         rng = max(want.items())[1]
                         self.assertEqual(("not known" in text, "not given" in text), (rng == lost, rng == a), text)
                         self.assertEqual(bool(s["out_of_range"][0].get("range_unknown")), rng == lost)
-        # one result with two rows on its day: as either flags it
-        got, _ = self.said_by([("Culture", "2026-12-14T08:00:00", "Growth")], *(self.report(n, f"2026-12-14T{h}:00:00", ["Culture", "Growth", "", "", f])
-                                                                              for n, h, f in ((1, "09", ""), (2, "10", "A"))))
-        self.assertEqual(got, [("Culture", "Flagged")])
+        # one result with two rows on its day: as both flag it, else not known (a row may be another's, brought again without its result)
+        for flags, want in (("AA", [("Culture", "Flagged")]), (("", "A"), [])):
+            got, text = self.said_by([("Culture", "2026-12-14T08:00:00", "Growth")], *(self.report(n, f"2026-12-14T{n + 7:02}:00:00", ["Culture", "Growth", "", "", f])
+                                                                                     for n, f in enumerate(flags, 1)))
+            self.assertEqual((got, "not judged here" in text), (want, not want))
+
+    def test_a_row_brought_again_in_a_second_upload_gives_no_new_result_its_flag(self):
+        """The second file's report holds a result already here and a new one: the first isn't saved twice, its row comes with the report."""
+        from server import preview
+        from server.importers import ccda, fhir
+
+        def fhir_file(obs, reports):   # obs: [(id, day and hour, flag)]; reports: [(id, day and hour, ids)]
+            at = "2026-12-{}:00:00Z".format
+            rs = [{"resourceType": "Observation", "id": i, "status": "final", "effectiveDateTime": at(t), "valueString": "Growth",
+                   "code": {"text": "Blood culture", "coding": [{"system": "http://loinc.org", "code": "600-7"}]}, "category": [{"coding": [{"code": "laboratory"}]}],
+                   **({"interpretation": [{"coding": [{"code": f}]}]} if f else {})} for i, t, f in obs]
+            rs += [{"resourceType": "DiagnosticReport", "id": i, "status": "final", "code": {"text": "Blood culture"}, "effectiveDateTime": at(t),
+                    "result": [{"reference": f"Observation/{x}"} for x in ids]} for i, t, ids in reports]
+            return fhir, "again.json", json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": x} for x in rs]})
+
+        def ccda_file(*organizers):   # each (id, [(hour, flag)])
+            one = lambda h, f: (f'<component><observation classCode="OBS" moodCode="EVN"><code code="600-7" codeSystem="2.16.840.1.113883.6.1" displayName="Blood culture"/>'   # noqa: E731
+                                f'<statusCode code="completed"/><effectiveTime value="20261214{h}0000"/><value xsi:type="ST">Growth</value>'
+                                + (f'<interpretationCode code="{f}" codeSystem="2.16.840.1.113883.5.83"/>' if f else "") + "</observation></component>")
+            orgs = "".join(f'<entry><organizer classCode="BATTERY" moodCode="EVN"><id root="2.16.840.1.113883.19.5.7" extension="{i}"/>'
+                           f'<code code="600-7" codeSystem="2.16.840.1.113883.6.1" displayName="Blood culture"/><statusCode code="completed"/>'
+                           f'<effectiveTime value="20261214{obs[0][0]}0000"/>{"".join(one(*o) for o in obs)}</organizer></entry>' for i, obs in organizers)
+            return ccda, "again.xml", ('<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                                       '<typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/><id root="2.16.840.1.113883.19.5" extension="doc-1"/>'
+                                       '<code code="34133-9" codeSystem="2.16.840.1.113883.6.1"/><effectiveTime value="20261214"/><component><structuredBody><component>'
+                                       '<section><code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/><title>Results</title>'
+                                       f'{orgs}</section></component></structuredBody></component></ClinicalDocument>')
+        a, unknown = {"flag": "A", "range": ""}, {"unknown": 1}
+        p = ("p", "14T08", ["a"])
+        for name, build, later in (
+                ("FHIR, one day", lambda x, y, t: (fhir_file([("a", "14T08", x)], [p]), fhir_file([("a", "14T08", x), ("b", t, y)], [p, ("r", t, ["a", "b"])])), "14T10"),
+                ("FHIR, a day later", lambda x, y, t: (fhir_file([("a", "14T08", x)], [p]), fhir_file([("a", "14T08", x), ("b", t, y)], [p, ("r", t, ["a", "b"])])), "15T10"),
+                ("FHIR, first in no report", lambda x, y, t: (fhir_file([("a", "14T08", x)], []), fhir_file([("a", "14T08", x), ("b", t, y)], [("r", t, ["a", "b"])])), "14T10"),
+                ("C-CDA", lambda x, y, t: (ccda_file(("p", [("08", x)])), ccda_file(("r", [("08", x), ("10", y)]))), "14T10")):
+            for x, y, want in (("A", "", unknown), ("", "A", unknown), ("A", "A", a), ("", "", None)):
+                with self.subTest(name, first=x, new=y):
+                    pid = self.profile({"events": [self.VISIT]})
+                    for mod, path, body in build(x, y, later):
+                        full = os.path.join(TMP, path)
+                        with open(full, "w", encoding="utf-8") as f:
+                            f.write(body)
+                        data = mod.parse({path: full})["data"]
+                        with dbm.transaction(self.db):
+                            records.store(self.db, pid, preview.trim(data, preview.find(self.db, pid, mod.NAME, data)), "upload", fmt=mod.NAME)
+                    got = {(s["imp"], t[8:13]): (s.get("txtFlags") or {}).get(str(n)) for s in records.assemble(self.db, pid)["labs"] for n, (t, _) in enumerate(s["txt"])}
+                    self.assertEqual([m for _, m in sorted(got.items(), key=lambda q: q[0])], [a if x else None, want], got)
+                    s, text = self.build(pid)
+                    self.assertEqual((len(s["out_of_range"]), "not judged here" in text), (1 if x or want == a else 0, want == unknown))
 
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # (as test_share_links': skipped only off CI)
     def test_the_page_says_a_range_not_known_apart_from_one_not_given(self):
