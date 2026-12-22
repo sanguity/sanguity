@@ -874,14 +874,14 @@ jobs:
       - name: PyYAML and Jinja2 for the system Python (Ubuntu's packages)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml python3-jinja2
 
-      # (#1758) the commit where library 2.3.23, the app's lib_version, is the newest (owner OK 2026-12-18; was 4dda8857,
-      # 2.3.19's)
-      - name: TrueNAS's apps catalog (github.com/truenas/apps, pinned; bump it with the app's lib_version)
+      # (#1757) the commit is in deploy/catalogs.env, not here: the nightly runs main's copy of this file on dev's tree
+      - name: TrueNAS's apps catalog (github.com/truenas/apps, at deploy/catalogs.env's commit; bump it with the app's lib_version)
         run: |
+          . deploy/catalogs.env
           git init -q /tmp/truenas-apps && cd /tmp/truenas-apps
           git remote add origin https://github.com/truenas/apps.git
           git sparse-checkout set --no-cone '/library/' '/.github/scripts/' '/ix-dev/*/*/questions.yaml' '/ix-dev/community/sanguity/'
-          git fetch -q --depth 1 --filter=blob:none origin ef9dc240c675c15aa0640cbf724453271f51a9e3
+          git fetch -q --depth 1 --filter=blob:none origin "$TRUENAS_APPS"
           git checkout -q FETCH_HEAD
 
       - name: Templates match compose.release.yaml, and the TrueNAS app renders

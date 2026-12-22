@@ -709,11 +709,25 @@ class TemplatesJob(unittest.TestCase):
         self.assertIn("/usr/bin/python3 -I deploy/stores.py --check", runs)
         self.assertIn("/usr/bin/python3 -I tests/test_deploy_stores.py", runs)
 
-    def test_the_truenas_catalog_is_pinned(self):
-        """(#1758) TrueNAS's catalog at the commit where library 2.3.23, deploy/truenas/sanguity's lib_version, is the newest."""
-        runs = "\n".join(str(st.get("run", "")) for st in workflow()["jobs"]["templates"]["steps"])
-        # owner OK 2026-12-18 (#1758 Q1): was 4dda8857, library 2.3.19's
-        self.assertIn("git fetch -q --depth 1 --filter=blob:none origin ef9dc240c675c15aa0640cbf724453271f51a9e3", runs)
+    def test_the_catalogs_are_pinned_in_the_tree(self):
+        """(#1758, #1757) The stores' repositories at commits deploy/catalogs.env gives, none written in a workflow: the
+        nightly runs main's check.yml on dev's tree, so a commit in it was the last release's (2026-12-21: library 2.3.19
+        there, 2.3.23 in dev's app)."""
+        pins = dict(re.findall(r"^([A-Z_]+)=(\S+)$", self.read("deploy", "catalogs.env"), re.M))
+        self.assertEqual(sorted(pins), ["CASAOS_APPSTORE", "CASAOS_BUILD", "TRUENAS_APPS"])
+        for name, commit in pins.items():
+            self.assertRegex(commit, r"^[0-9a-f]{40}$", name)
+        # owner OK 2026-12-22 (#1757 slices 5-8 Q2): was ef9dc240 in check.yml, library 2.3.23's; 2.3.24 is the newest there
+        self.assertEqual(pins["TRUENAS_APPS"], "2a91d653479b62e196fe6c9eab50fbac9750ff62")
+        run = next(str(st["run"]) for st in workflow()["jobs"]["templates"]["steps"] if "truenas/apps.git" in str(st.get("run", "")))
+        self.assertLess(run.index(". deploy/catalogs.env"), run.index("cd /tmp/truenas-apps"))
+        self.assertIn('git fetch -q --depth 1 --filter=blob:none origin "$TRUENAS_APPS"', run)
+        for f in ("check.yml", "deploy-test.yml", "release.yml"):
+            self.assertEqual(re.findall(r"origin [0-9a-f]{40}", self.read(".github", "workflows", f)), [], f)
+
+    def read(self, *path):
+        with open(os.path.join(changelog.ROOT, *path), encoding="utf-8") as f:
+            return f.read()
 
     def test_it_runs_truenas_own_checks(self):
         """(#1758) TrueNAS's own metadata check finds nothing to change in a copy of the app at the pinned commit, and its

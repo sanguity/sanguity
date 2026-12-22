@@ -25,7 +25,7 @@ its root supervisor needs.
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
                         a prerelease's (X.Y.Z-rc.N) templates name the release it previews, X.Y.Z
 --truenas-lib DIR       also render the TrueNAS app with TrueNAS's app library: DIR is library/ of a
-                        github.com/truenas/apps checkout (check.yml pins the commit), whose newest library app.yaml's
+                        github.com/truenas/apps checkout (deploy/catalogs.env gives the commit), whose newest library app.yaml's
                         lib_version must be, with its hash; as their CI does, compare the rendered compose file
 
 The CasaOS AppStore's own validator (.github/actions/validate-compose in github.com/IceWhaleTech/CasaOS-AppStore)
@@ -42,7 +42,7 @@ is checked whole (UPDATER): the only service given the Docker socket, with no ne
 and the app's, out of web's and receiver's reach; compose.yaml and CasaOS's have none.
 
 (#1758) The TrueNAS app follows its catalog's conventions (CONTRIBUTIONS.md and .github/scripts/ in
-github.com/truenas/apps, at the commit check.yml pins): one category, health; default ports in 30000-40000, each its
+github.com/truenas/apps, at the commit deploy/catalogs.env gives): one category, health; default ports in 30000-40000, each its
 own, which no test values file uses; setup as the library's one-shot helper (setup_as_helper), on no network, and app,
 web and receiver on an internal network of the app's and no other; the labels' container list naming exactly app,
 web and receiver; no legacy question; the first steps in the app's notes; item.yaml a copy of app.yaml's fields; the
@@ -101,11 +101,12 @@ ROOT_CAPS = {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
 # ROOT_CAPS, then starts the rest as PUID:PGID (SETUID, SETGID) and stops them: a root sender with no CAP_KILL can't
 # signal another user's process, so without KILL a stop ends in a PermissionError and an exit code of 1
 ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
-# (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit check.yml pins: CONTRIBUTIONS.md,
+# (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit deploy/catalogs.env gives: CONTRIBUTIONS.md,
 # .github/scripts/generate_metadata.py and port_validation.py)
 TRUENAS_CATEGORY = "health"
-# where port_validation.py hands out default ports, each one app's; questions.yaml's are 30681-30684, free at the pin
-# (owner OK 2026-12-18, #1758 Q4 and Q5: were 8730, 8731 and 8443; 30684 is the sharing port, #1339)
+# where port_validation.py hands out default ports, each one app's. questions.yaml's are 38730, 38731, 38443 and 38732
+# (sharing, #1339): this app's own numbers, well past the ones it hands out next, which go within days (owner OK
+# 2026-12-22, #1757 slices 5-8 Q1: were 30681-30684, free on 2026-12-18 and all taken by 2026-12-21)
 TRUENAS_PORTS = range(30000, 40001)
 TRUENAS_SERVICES = {"app", "web", "receiver"}   # the long-running ones: setup and permissions restart on failure only
 TRUENAS_PICTURES = ("https://media.sys.truenas.net/apps/sanguity/", "https://raw.githubusercontent.com/sanguity/sanguity/")
@@ -676,7 +677,7 @@ def render_truenas(app_dir, lib_dir, values_file):
 
 
 def truenas_library(app, lib_dir):
-    """(#1758) app.yaml's lib_version is the newest library at the catalog commit check.yml pins (lib_dir/hashes.yaml),
+    """(#1758) app.yaml's lib_version is the newest library at the catalog commit deploy/catalogs.env gives (lib_dir/hashes.yaml),
     and lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in. The library's folder, or None."""
     path = os.path.join(lib_dir, "hashes.yaml")
     hashes = (load_yaml(path) or {}) if os.path.isfile(path) else {}
