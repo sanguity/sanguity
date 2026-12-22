@@ -928,7 +928,8 @@ class PlainRuns(unittest.TestCase):
         self.assertEqual(rows, {first: ("present", None), second: ("present", 0)})
         st = offsite_jobs.status(self.db, self.now + 120)
         self.assertEqual((st["state"], st["warnings"]), ("failed", [
-            "1 off-site copy is damaged at the storage, so it can't be restored. Delete it, or send the newest again if it's that one."]))
+            "1 off-site copy didn't pass a check, or is listed at another size than was sent. Check it again to see why; the newest "
+            "can be sent again."]))
         # it never takes the good one's place in what's kept, and can be deleted by hand
         self.set(keepDaily=1, keepWeekly=0, keepMonthly=0)
         self.assertEqual(self.go("prune", 180)[2]["deleted"], 0)
