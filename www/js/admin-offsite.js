@@ -499,14 +499,14 @@ async function ofsTest(st) {
   st.passed = r.ok ? key : null;
   st.lockOn = r.lock_on;
   const failed = r.steps.find(x => !x.ok);
-  st.testOut.replaceChildren(
+  st.testOut.replaceChildren(...present(
     el("ul", {class: "ofs-steps", id: "ofsSteps"}, ...r.steps.map(x => el("li", {class: x.ok ? "good" : "bad"},
       icon(x.ok ? "check" : "x"), " ", el("b", {text: x.ok ? "Passed:" : "Failed:"}), " ", x.said))),
     el("p", {id: "ofsTestSaid", class: r.ok ? "good" : "bad", text: r.ok ? "Passed. Nothing is saved until you start sending." : "The test stopped at this step. Nothing was saved."}),
     failed && failed.step === "delete" && st.mode === "setup" && st.form.elements.deletes?.value !== "storage"
       ? el("p", {class: "hint"}, `${v.kind === "webdav" ? "An account" : "A key"} without permission to delete works with “My storage does”. `,
         el("button", {class: "btn small", type: "button", text: "Test with “My storage does”", onclick: () => {
-          st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null);
+          st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null));
   if (failed && ofsFieldOf(failed.said, st)) ofsErr(st, ofsFieldOf(failed.said, st), failed.said);
   else announce(st.testOut.querySelector("#ofsTestSaid").textContent, {error: !r.ok});
 }

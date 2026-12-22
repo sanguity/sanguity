@@ -245,9 +245,9 @@ function linkDialog({id, title, label, action, extra = null, draw, first = null}
       if (byPointer) go.focus();
       byPointer = false;
     });
-    d.append(el("h2", {id: id + "T", text: title}), extra ? extra.node : null,
+    d.append(...present(el("h2", {id: id + "T", text: title}), extra?.node,
       el("div", {class: "rec-pick-find", id: id + "F"}, el("label", {for: q.id, text: label}), q, results), msg,
-      el("div", {class: "row rec-pick-acts"}, go, cancel));
+      el("div", {class: "row rec-pick-acts"}, go, cancel)));
     d.addEventListener("close", () => {
       d.remove();
       if (!done) resolve(null);
