@@ -1254,6 +1254,24 @@ class Deleting(unittest.TestCase):
                          (409, "This is the file of a bill or payment on Costs, so it can't be deleted here."))
         self.assertEqual(self.state(), before)
 
+    def test_its_corrected_title_and_date_go_with_it_and_do_not_come_back(self):   # (#1398)
+        data = LETTER8 + b"\n% corrected\n"
+        added, _ = self.add("fix.pdf", data)
+        with dbm.transaction(db):
+            edits.add(db, self.pid, self.uid["robin"], "rename", added["event"], title="Dr Okafor's letter (fictional)")
+            edits.add(db, self.pid, self.uid["robin"], "date", added["event"], t="2026-03-04T09:00:00")
+        mine = lambda: db.execute("SELECT COUNT(*) FROM edits WHERE profile_id=? AND action IN ('rename', 'date')",
+                                  (self.pid,)).fetchone()[0]
+        self.assertEqual(mine(), 2)
+        self.c["eddie"].delete(self.url(added["doc"]), headers=H)
+        self.assertEqual(mine(), 0)
+        again, _ = self.add("fix.pdf", data)
+        served = json.loads(records.served(db, self.pid))
+        (now,) = [e for e in served["events"] if e.get("id") == again["event"]]
+        self.assertEqual(now["title"], "fix")
+        self.assertNotIn("Okafor", json.dumps(served))
+        self.assertFalse(now["t"].startswith("2026-03-04"))
+
     def test_listing_says_which_can_be_deleted(self):
         added, _ = self.add("listed.pdf", LETTER8 + b"\n% listed\n")
         got = {d["doc"]: d["delete"] for d in documents.listing(db, self.pid)["docs"]}

@@ -571,7 +571,8 @@ def _drop_catalogue(db, pid, iid):
     That check is blind for a keyless record (one found by its content key, edits.key_of; events.key_hash is '' for
     it): two typed-in letters of different imports with the same kind, time and title share one row, and a Delete of
     one takes the other's catalogue too. (documents 3b, owner question 3) The document's links (doc_links by its
-    doc_hash, the same key's hash) go with its catalogue row, kept by the same check."""
+    doc_hash, the same key's hash) go with its catalogue row, kept by the same check. (#1398) So do its corrected
+    title and date (its rename and date edits), and the links other documents have to it as a record (by its rec_hash)."""
     keys = set()
     for r in db.execute("SELECT body FROM events WHERE profile_id=? AND import_id=?", (pid, iid)):
         body = records._dec(r["body"])
@@ -581,6 +582,8 @@ def _drop_catalogue(db, pid, iid):
         if db.execute("SELECT 1 FROM events WHERE profile_id=? AND key_hash=? AND import_id<>?", (pid, h, iid)).fetchone():
             continue
         db.execute("DELETE FROM doc_catalog WHERE profile_id=? AND key_hash=?", (pid, h))
+        db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action IN ('rename', 'date')",
+                   (pid, edits.target_hash(k)))   # (#1398) its corrected title and date, as the catalogue row
         doccat.drop_links(db, pid, doc_key=k)
 
 
