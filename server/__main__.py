@@ -262,7 +262,18 @@ def serve_once_started(server, listener, poll=0.1, sharing=False):
     return t
 
 
+def refuse_phone_mode():
+    """Phone mode has no sign-in and is for the phone app's own process: never a server. Before anything is read or
+    written."""
+    import sys
+    from . import config
+    if config.PHONE:
+        from . import phone
+        sys.exit(phone.SERVER_SAID)
+
+
 if __name__ == "__main__":
+    refuse_phone_mode()
     refuse_newer_database()
     server_settings.start()
     opts = server_settings.uvicorn_options()

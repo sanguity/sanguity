@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -105,6 +105,8 @@ def background_workers() -> list:
     """The worker modules the app runs (each with start() and stop()), in start order; stopped in reverse."""
     if config.DEMO:   # (#1176) in demo mode only jobs, OCR and the nightly reset: nothing there contacts anyone
         return [jobs, ocr, demo_reset]
+    if config.PHONE:   # inside the phone app only imports: nothing there contacts anyone
+        return [jobs]
     from .directory import update as directory_update
     return [jobs,
             sync,   # connected sources' scheduled pulls (#91)
@@ -116,8 +118,11 @@ def background_workers() -> list:
             ocr]   # scanned documents' text, for finding them (#1129)
 
 
+@phone.quiet_start
 @asynccontextmanager
 async def lifespan(app):
+    if config.PHONE:
+        phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
     if config.DEMO:
@@ -225,6 +230,7 @@ async def lifespan(app):
             with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
                 accounts.end_lost_access(db)
             demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
+            phone.on_start(db)   # in phone mode, the built-in person (so no setup code there either)
             _setup_code(db)
             if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
                 from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
@@ -342,7 +348,9 @@ def sharing_origins():
 def _audit(event, request=None, user=None, warn=True, **fields):
     """Log a security event. user: an account row (or {"id", "username"}), or None."""
     line = {"at": dbm.now(), "event": event}
-    if request is not None and not config.DEMO:   # (#1176) nothing kept about a demo's visitors
+    if config.PHONE:   # the phone app's log holds nothing a request carried
+        fields = {k: v for k, v in fields.items() if k not in ("path", "host", "origin")}
+    if request is not None and not (config.DEMO or config.PHONE):   # (#1176) nothing kept about a demo's visitors
         line["ip"] = _client_ip(request)
     if user is not None:
         line["user"], line["uid"] = user["username"], user["id"]
@@ -467,7 +475,8 @@ async def guard(request: Request, call_next):
                 async with demo_limits.LIMITS.rendering() if preview else contextlib.nullcontext():
                     if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
                         # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
-                        token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
+                        # (nor in phone mode)
+                        token = None if mode in (route_policy.SHARING_MODE, route_policy.PHONE_MODE) else request.cookies.get(config.session_cookie(_secure(request))[0])
                         resp = await once.handle(request, call_next, token)
                     else:
                         resp = await call_next(request)
@@ -506,6 +515,24 @@ def api_headers(resp):
 # (#1159's review) added after guard, so it's outside it: guard, and everything else, sees the path without the base
 # (the CSRF check and the /api/ headers apply under a base as without one)
 app.add_middleware(UrlBase)
+
+
+class PhoneRequests:
+    """In phone mode, and for the phone mark in any mode, only plain requests: guard sees no other kind (a WebSocket), so
+    one is refused here, before any route or folder, whether or not it's marked. None is served today."""
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "lifespan") and (
+                config.PHONE or scope.get(route_policy.LISTENER) == route_policy.PHONE_MODE):
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+            return
+        await self.inner(scope, receive, send)
+
+
+app.add_middleware(PhoneRequests)   # outermost
 
 
 # ---------------------------------------------------------------- dependencies
@@ -574,8 +601,11 @@ BACKGROUND = "x-sanguity-background"   # (#1063) a request the page makes on its
 
 
 def _session(request, db):
-    if route_policy.mode_of(request.scope) == route_policy.SHARING_MODE:   # (#1339) no sign-in on the sharing listener
-        return None
+    mode = route_policy.mode_of(request.scope)
+    if mode in (route_policy.SHARING_MODE, route_policy.PHONE_REFUSED):   # (#1339) no sign-in on the sharing listener
+        return None   # (guard refuses PHONE_REFUSED before this: the second wall, so no cookie is read there either)
+    if mode == route_policy.PHONE_MODE:
+        return phone.session(db)   # every request let through is the built-in person's; no cookie is read
     if config.DEMO:
         return demo.visitor_session(db)   # (#1176) every request is the built-in viewer; no cookie is read and nothing written
     token = request.cookies.get(config.session_cookie(_secure(request))[0])

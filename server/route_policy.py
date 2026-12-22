@@ -2,7 +2,8 @@
 
 A mode is how this server is being run for the request: "demo" (SANGUITY_DEMO=1, the public demo: the app read-only on
 fictional records only), "sharing" (a request that came in on the sharing-only port, #1339: share links and calendar
-feeds only), and "updating" (#1598: while an update's freeze is on, updater.py). Each mode has a table giving API
+feeds only), "phone" (SANGUITY_PHONE=1, the engine inside the phone app, phone.py: a request from code in the same
+process), and "updating" (#1598: while an update's freeze is on, updater.py). Each mode has a table giving API
 routes, as (method, path template), one verdict:
 
 - ALLOW: the request goes through as usual (a read a viewer can make);
@@ -12,14 +13,15 @@ routes, as (method, path template), one verdict:
   sign-in and setup, outside contact).
 
 It fails closed: a route missing from a mode's table gets the mode's `absent` verdict (in demo mode HIDDEN for GET and
-HEAD, READ_ONLY otherwise; in sharing mode HIDDEN for every method), a request no API route matches is HIDDEN, and an
+HEAD, READ_ONLY otherwise; in sharing and phone mode HIDDEN for every method), a request no API route matches is HIDDEN, and an
 unknown mode HIDDEN for everything. tests/test_demo_mode.py fails until every route has an entry in DEMO, so there
 `absent` is only the last line of defence; SHARING lists only its ALLOW routes, so there `absent` is the rule
 (tests/test_sharing_port.py). In sharing mode every refusal is the share route's bare 404 (routes_share_links._bare()),
 so a refused route can't be told from a wrong token.
 
 The mode comes from mode_of: the listener mark (scope[LISTENER], set only by the port the request came in on, never
-read from a header) always wins, then demo mode, then an update's freeze. Extension rule: a later mode adds itself to
+read from a header) always wins, then demo mode, then an update's freeze. In phone mode a request without a mark is
+in PHONE_REFUSED, a mode with no table, and so is one with the phone mark outside phone mode. Extension rule: a later mode adds itself to
 MODES with its own Mode, and one check appended to mode_of after the others; "updating" (#1598) has an absent of
 ALLOW for GET/HEAD and READ_ONLY otherwise, an answer giving 503 with Retry-After: 60, and every page served.
 """
@@ -363,6 +365,23 @@ SHARING_PAGES = frozenset({
 })
 
 
+# ---------------------------------------------------------------- phone mode (phone.py)
+PHONE_MODE = "phone"   # the mark a caller in the app's own process puts in its scope, under LISTENER
+PHONE_REFUSED = "phone-unmarked"   # never in MODES: everything refused
+
+# Deny by default: only these answer, every other route is HIDDEN whatever the method, and no page is served. There is no
+# sign-in in this mode, so adding a key here needs the security review's sign-off.
+PHONE: dict[Route, Verdict] = {
+    ("GET", "/api/me"): ALLOW,
+    ("POST", "/api/profiles"): ALLOW,
+}
+
+
+def phone_answer(v: Verdict) -> Optional[Response]:
+    """None lets ALLOW through; anything else is a 404."""
+    return None if v is ALLOW else demo_answer(HIDDEN)
+
+
 # ---------------------------------------------------------------- (#1598) while an update's freeze is on
 # Every page and every read go on; every write waits (503, Retry-After: 60), but the freeze's own way out: signing
 # out, proving it's you (Cancel needs a fresh check) and Cancel. updater.py says when it's on.
@@ -410,6 +429,7 @@ def not_found(mode: str) -> Response:
 MODES: dict[str, Mode] = {
     "demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS),
     SHARING_MODE: Mode(SHARING, lambda m: HIDDEN, sharing_answer, SHARING_PAGES, ()),
+    PHONE_MODE: Mode(PHONE, lambda m: HIDDEN, phone_answer),
     UPDATING_MODE: Mode(UPDATING, _writes_wait, updating_answer, frozenset(), ("",)),   # every page
 }
 
@@ -457,8 +477,11 @@ def route_of(scope) -> Optional[Route]:
 def mode_of(scope) -> Optional[str]:
     """The mode the request is served in: the listener's mark always wins, then demo mode, then an update's freeze
     (#1598); None for the normal app. Only the mark the listener sets in the scope counts, never a header. A mark with no
-    table (a mistyped listener) is returned as it is, an unknown mode, so verdict refuses everything: fail closed."""
+    table (a mistyped listener) is returned as it is, an unknown mode, so verdict refuses everything: fail closed. So is
+    PHONE_REFUSED: a request without a mark in phone mode, and the phone mark outside it."""
     mark = scope.get(LISTENER)
+    if (mark is None and config.PHONE) or (mark == PHONE_MODE and not config.PHONE):
+        return PHONE_REFUSED
     return mark if mark is not None else ("demo" if config.DEMO else (UPDATING_MODE if updater.frozen() is not None else None))
 
 
