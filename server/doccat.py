@@ -183,9 +183,10 @@ def _tag_moves(said, was, known):
     """(#1398) The tags a change names as add_tags and remove_tags (taken out of said), applied to the tags of the row as it
     is now: said["tags"] is then the whole list. A tag not of the profile's is refused, in words. -> (added, taken off)."""
     add, drop = said.pop("add_tags", None) or [], said.pop("remove_tags", None) or []
-    for t in (*add, *drop):
+    for t in add:
         if not isinstance(t, int) or isinstance(t, bool) or t not in known:
             raise CatalogError(NO_TAG)
+    drop = [t for t in drop if isinstance(t, int) and not isinstance(t, bool) and t in known]   # one deleted since, or not this profile's: nothing to take off
     if add or drop:
         held = [t for t in was.get("tags") or [] if t in known]
         said["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
@@ -223,8 +224,12 @@ def change(db, pid, key, change, by):
     was = have["body"] if have else {}
     known = {t["id"] for t in tags(db, pid)}
     said = dict(change(was))
-    _tag_moves(said, was, known)   # (#1398) ticked and unticked tags, applied to the row as it is now
+    add, _ = _tag_moves(said, was, known)   # (#1398) ticked and unticked tags, applied to the row as it is now
     body = clean(said, known, was)
+    from . import docrules
+    ruled, have = was.get("ruled") if isinstance(was.get("ruled"), dict) else {}, set(was.get("tags") or [])
+    same = {f for f in ("kind", "from") if f in said and docrules._held(ruled.get(f)) and body.get(f) == ruled[f][1]}
+    body = _personal(body, same, [t for t in body.get("tags") or [] if t in add or t not in have])   # (#1398) a choice equal to a rule's is the person's
     if body.get("kind") == "key" and was.get("kind") != "key":
         if sum(b.get("kind") == "key" for b in rows(db, pid).values()) >= keydocs.MOST:
             raise CatalogError(f"At most {keydocs.MOST} key documents.")
@@ -658,7 +663,11 @@ def _links(db, pid, data, events, details, files, first, by_id):
         if isinstance(scan, dict) and not (isinstance(sdoc, str) and sdoc in made) and isinstance(scan.get("key"), str):
             # (#1398) the document's id changed (an export, an import undone and loaded again): found by its first record's key
             if by_key is None:
-                by_key = {edits.key_of(x): files[x.get("id")] for x in events if x.get("id") in files}
+                by_key = {}
+                for x in events:
+                    if x.get("id") in files:
+                        k = edits.key_of(x)
+                        by_key[k] = files[x["id"]] if by_key.get(k, files[x["id"]]) == files[x["id"]] else None   # a key naming two documents names none
             sdoc = by_key.get(scan["key"])
             if isinstance(sdoc, str) and sdoc in made:
                 details[str(eid)] = {**d, "scan": {**scan, "doc": sdoc}}   # the drawer opens what is resolved here
@@ -1448,12 +1457,12 @@ def move_profile(db, pid, marks=None, merge_later=False):
             new[key] = clean(body, {t["id"] for t in tags(db, pid)}, have["body"])
             new[key], put_in, left = _also_marked(new[key], also.get(key) or [])
             noted, unplaced = noted + put_in, unplaced + left
-    if noted or unplaced:
-        print(f"Profile {pid}: {noted} key document mark(s) put in a note, {unplaced} left out for want of room in it.", flush=True)
     if new and sum(b.get("kind") == "key" for b in rows(db, pid).values()) + len(new) > keydocs.MOST:
         raise CatalogError(f"At most {keydocs.MOST} key documents.")   # (the setting's own cap, now that it's emptied each time)
     for key, body in new.items():
         put(db, pid, key, body, None)
+    if noted or unplaced:
+        print(f"Profile {pid}: {noted} key document mark(s) put in a note, {unplaced} left out for want of room in it.", flush=True)
     settings.put(db, "keyDocs", {}, "profile", pid)   # empty: settings.put moves nothing more
     return len(new)
 

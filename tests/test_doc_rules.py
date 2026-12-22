@@ -440,6 +440,10 @@ class Running(unittest.TestCase):
         out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": True}, self.pp, {1})
         self.assertEqual((out["kind"], did["kind"]), ("appeal", False))
 
+    def test_an_appeal_a_rule_set_can_be_corrected_by_that_rule(self):
+        out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": False, "ruled": {"kind": [10, "appeal"]}}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"]), ("insurance", True))
+
     def test_the_first_rule_wins(self):
         bill = ins_rule(11, 0, kind="bill", tags=[], **{"from": ""})
         out, _ = docrules.run([ins_rule(10, 1), bill], {"filed": True}, self.pp, {1})
@@ -606,11 +610,25 @@ class Served(RouteCase):
         self.assertEqual(self.doc_row()["tags"], [self.ins])
         self.assertEqual(self.details(remove_tags=[self.den], add_tags=[self.den, self.den]).status_code, 200)   # as the row is now
         self.assertEqual(self.doc_row()["tags"], [self.ins], "unticked wins")
-        for bad in ({"add_tags": [999999]}, {"remove_tags": [999999]}, {"add_tags": [True]}):
+        for bad in ({"add_tags": [999999]}, {"add_tags": [True]}):
             self.assertEqual(self.details(**bad).status_code, 400 if bad != {"add_tags": [True]} else 422, bad)
+        self.assertEqual(self.details(remove_tags=[999999], note="typed").status_code, 200, "a tag deleted since, or another profile's, is nothing to untick")
+        self.assertEqual(self.doc_row()["note"], "typed")
         self.assertEqual(self.doc_row()["tags"], [self.ins])
         self.assertEqual(self.details(tags=[self.den]).status_code, 200, "the whole list, from an older page")
         self.assertEqual(self.doc_row()["tags"], [self.den])
+
+    def test_details_changed_away_and_back_is_the_persons(self):
+        a = self.make_rule()
+        self.put({"kind": "insurance", "from": INSURER, "tags": [self.ins], "filed": True,
+                  "ruled": {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a}}})
+        self.assertEqual(self.details(kind="bill", **{"from": "Me"}, remove_tags=[self.ins]).status_code, 200)
+        self.assertEqual(self.details(kind="insurance", **{"from": INSURER}, add_tags=[self.ins]).status_code, 200)
+        self.assertNotIn("ruled", self.doc_row(), "chosen again by the person: no longer the rule's")
+        self.put({"kind": "insurance", "from": INSURER, "tags": [self.ins], "filed": True,
+                  "ruled": {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a}}})
+        self.assertEqual(self.details(kind="letter", **{"from": "Me"}).status_code, 200)
+        self.assertEqual(self.doc_row()["ruled"]["kind"], [a, "insurance"], "a different value keeps the entry")
 
     def test_a_choice_that_equals_a_rules_is_the_persons(self):
         a = self.make_rule()

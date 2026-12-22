@@ -162,7 +162,8 @@ def run(rules, body, prep, known, only=None):
     inbox, did, set_now = out.get("filed") is False, {"kind": False, "from": False, "tags": []}, set()
 
     def free(f, r):
-        if f == "kind" and out.get("kind") in ("key", "appeal"):   # (#1398) an appeal's letter stays an Appeal, in the Inbox too
+        if f == "kind" and (out.get("kind") == "key" or out.get("kind") == "appeal"   # (#1398) an appeal's letter stays an Appeal, in the Inbox too,
+                            and not (_held(ruled.get("kind")) and ruled["kind"][1] == "appeal")):   # unless a rule set it
             return False
         h = ruled.get(f) if _held(ruled.get(f)) else None
         if h and h[0] in place and (place[h[0]], h[0]) < (r["position"], r["id"]):

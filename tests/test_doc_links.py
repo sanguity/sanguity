@@ -1183,6 +1183,14 @@ class ExportRestore(unittest.TestCase):
             self.assertNotIn(word, view)
 
 
+def _upload(pid, name, data):
+    from server import uploads
+    up = uploads.create(db, pid, ROBIN["id"])
+    uploads.add_file(db, pid, up, name, io.BytesIO(data))
+    uploads.finish(db, pid, up, unzip=True)
+    return up
+
+
 class ScannedResultsFollow(unittest.TestCase):
     """(#1398) Results read from a document keep its first record's key beside its id, so they keep their document when an
     Export is loaded or an import undone and loaded again gives the documents new ids."""
@@ -1259,6 +1267,36 @@ class ScannedResultsFollow(unittest.TestCase):
         doc, titles, said = self.seen(pid)
         self.assertEqual(titles, ["Lab report scan"])
         self.assertEqual(set(said.values()), {"gone-id"})
+
+    def test_two_documents_sharing_a_key_resolve_to_none(self):
+        pid = prof.create_profile(db, "Kit twin (fictional)", owner_id=ROBIN["id"])
+        events = [{"id": 1, "t": DAY + "T11:00:00", "k": "document", "title": "One", "key": REPORT},
+                  {"id": 2, "t": DAY + "T12:00:00", "k": "document", "title": "Two", "key": REPORT},
+                  {"id": 3, "t": DAY + "T07:00:00", "k": "labitem", "title": "Lipid panel", "key": "scan-labs:quest:lipid"}]
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "scanned-twin"), events, {"a.pdf": b"%PDF-1.4 a", "b.pdf": b"%PDF-1.4 b"},
+                                             {3: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": "gone", "key": REPORT}}}))
+        evs = {e["title"]: e["id"] for e in served(pid)["events"]}
+        links = [x for d in documents.listing(db, pid)["docs"] for x in d["links"] if x.get("id") == evs.get("Lipid panel")]
+        self.assertEqual(links, [])
+
+    def test_a_read_saved_through_the_job_carries_the_key(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
+        from server import jobs
+        pid = prof.create_profile(db, "Kit read (fictional)", owner_id=ROBIN["id"])
+        pdf = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf")
+        with open(pdf, "rb") as f:
+            added = doc_add.add(db, pid, ROBIN, _upload(pid, "report.pdf", f.read()), ["report.pdf"])["added"][0]
+        doc = added["doc"]
+        jid = jobs.read_results(db, pid, doc, ROBIN["id"])
+        jobs.run(jid)
+        jobs.confirm(db, pid, jid, ROBIN["id"])
+        jobs.run(jid)
+        key = doccat.scan_key(db, pid, doc)
+        self.assertTrue(key)
+        found = [d["scan"] for d in json.loads(records.details(db, pid, [e["id"] for e in served(pid)["events"]])[0])["details"].values()
+                 if isinstance(d, dict) and d.get("scan")]
+        self.assertTrue(found)
+        self.assertTrue(all(x == {"doc": doc, "key": key} for x in found), found)
 
     def test_a_saved_read_gets_the_key(self):
         from server import jobs
