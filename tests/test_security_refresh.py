@@ -168,6 +168,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): (USER, "editor"),   # (#1672) a page's sealed picture
     ("GET", "/api/profiles/{pid}/look"): (USER, "editor"), ("GET", "/api/profiles/{pid}/look/count"): (USER, "editor"),   # Waiting for you (#1648)
     ("POST", "/api/profiles/{pid}/look/marks"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/look/marks/{mid}"): (USER, "editor"),   # Waiting for you's answers (needs-a-look 2, #1671)  # owner OK 2026-12-18
+    ("POST", "/api/profiles/{pid}/look/dates"): (USER, "editor"), ("POST", "/api/profiles/{pid}/edits/result-day"): (USER, "editor"),   # a result's date fixed (needs-a-look 8, #1671)  # owner OK 2026-12-22
     ("POST", "/api/profiles/{pid}/look/units"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/look/units/{cid}"): (USER, "editor"),   # unit choices (needs-a-look 4, #1648)  # owner OK 2026-12-18
     ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): (USER, "editor"),
     ("GET", "/api/profiles/{pid}/edits"): (USER, "editor"), ("POST", "/api/profiles/{pid}/edits"): (USER, "editor"),
