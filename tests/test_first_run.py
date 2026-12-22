@@ -35,7 +35,7 @@ SETUP_SAID = setup_py()   # before the app starts: a fresh install's folders, ke
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, config, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, config, crypto, db as dbm, demo, main, manage, profiles as prof, records, security as sec   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 CODE, PW = "ABCD-EFGH-JKLM", "a long first run passphrase"
@@ -111,6 +111,26 @@ class FirstRun(unittest.TestCase):
             db.execute("DELETE FROM meta WHERE k=?", (updates.SEEN,))   # (test_2: first-run setup marks it too)
         finally:
             db.close()
+
+    def test_1b_a_first_start_stopped_as_it_made_the_key_can_start_again(self):
+        """The key file made and the key not yet written: that start leaves an empty file, which the next one gives its
+        key, Docker's setup and the app on its own alike."""
+        start = ("from server import atrest, crypto, db as dbm; dbm.init(); db = dbm.connect(); atrest.check_key(db); "
+                 "print(len(crypto.keyring.load()[1]), 'key')")
+        for name, run in (("setup", lambda env: setup_py(env)),
+                          ("app", lambda env: subprocess.run([sys.executable, "-c", start], env={**SETUP_ENV, **env}, cwd=ROOT,
+                                                             capture_output=True, text=True))):
+            top = os.path.join(TMP, "key-half-made", name)
+            env = {k: os.path.join(top, d) for k, d in (("SANGUITY_DATA", "data"), ("SANGUITY_AUTH", "auth"), ("SANGUITY_CONFIG", "config"),
+                                                        ("SANGUITY_BACKUPS", "backups"), ("SANGUITY_WATCH", "watch"))}
+            for folder in env.values():
+                os.makedirs(folder)
+            env["SANGUITY_KEY_FILE"] = key = os.path.join(top, "auth", "data_key")
+            open(key, "w").close()
+            r = run(env)
+            if name == "app":
+                self.assertEqual((r.returncode, r.stdout.splitlines()[-1:]), (0, ["1 key"]), r.stdout + r.stderr)
+            self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, name)
 
     def test_2_setup_with_the_demo(self):
         # the receiver writes an empty summary for its own slot as it starts (watch/receiver.py): it isn't the first

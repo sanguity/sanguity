@@ -3688,6 +3688,14 @@ class Api(unittest.TestCase):
         with other_key(), self.assertRaises(SystemExit) as e:
             atrest.check_key(db)
         self.assertIn("isn't the one", str(e.exception))
+        # nor an empty key file, which gets a key only where nothing is encrypted yet (a first start stopped halfway)
+        with other_key(make=False):
+            with open(config.KEY_FILE, "w"):
+                pass
+            with self.assertRaises(SystemExit) as e:
+                atrest.check_key(db)
+            self.assertIn("encrypted", str(e.exception))
+            self.assertEqual(os.path.getsize(config.KEY_FILE), 0)
         # rotation: a new first key, re-encrypt, then the old line can go
         old = crypto.current_key_id()
         crypto.add_key(config.KEY_FILE)
