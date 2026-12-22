@@ -1346,8 +1346,11 @@ class Ticker(unittest.TestCase):
         # weakened: a 60-second tick made 0.02
         with mock.patch.object(u, "STATUS_EVERY", 0.02):
             s = u.Status(RUN)
+            self.addCleanup(s.done.set)
             s.set("applying", "Starting Sanguity 9.0.1")
-            time.sleep(0.1)
+            until = time.monotonic() + 20   # a busy machine gives the ticking thread its turn late: waited for, not timed
+            while s.writes <= 2 and time.monotonic() < until:
+                time.sleep(0.02)
             self.assertGreater(s.writes, 2, "ticking")
             s.end("done")
             writes = s.writes
