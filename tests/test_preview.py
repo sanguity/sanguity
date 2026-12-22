@@ -322,6 +322,22 @@ class Preview(unittest.TestCase):
         self.assertEqual(again["units"], [], again)
         self.assertEqual([(e.get("kept_apart"), e.get("asked")) for e in again["labs"]], [(True, None)], again["labs"])
 
+    def test_dates_read_either_way_are_marked_to_be_shown(self):   # a spreadsheet's review shows this note open
+        for name, files in (
+                ("Labs either way", {"labs.csv": "Date,Test,Result,Units\n03/11/2026,Ferritin,85,ng/mL\nnot a day,Ferritin,86,ng/mL\n"}),
+                ("Claims either way", {"claims.csv": "Date of service,Provider,Description,Billed,Plan paid,You owe\n"
+                                                     "03/11/2026,Harbor Lab (fictional),Blood test,142.00,61.00,12.00\n"}),
+                ("Payments either way", {"paid.csv": "Date,Paid to,Amount\n03/11/2026,Lakeside Clinic (fictional),40.00\n"})):
+            with self.subTest(name):
+                j, _ = self.previewed(self.profile(name), files)
+                self.assertEqual(j["state"], "preview", j)
+                self.assertEqual(len(j.get("check") or []), 1, j["warnings"])
+                self.assertIn("could be read either way", j["check"][0])
+                self.assertIn(j["check"][0], j["warnings"])
+        j, _ = self.previewed(self.profile("No such dates"), {"labs.csv": "Date,Test,Result,Units\n2026-03-11,Ferritin,85,ng/mL\nnot a day,Ferritin,86,ng/mL\n"})
+        self.assertTrue(j["warnings"])
+        self.assertEqual(j["check"], [])
+
     def test_two_refreshes_of_one_preview_together(self):   # #521: neither fails on the file, both see the new summary
         pid = self.profile("Refreshed together")
         files = {"labs.csv": CSV_HEAD + "03/14/2025,Zeta marker XS,4.2,U/L,1 - 9,,\n"}
