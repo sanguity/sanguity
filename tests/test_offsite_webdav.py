@@ -5,7 +5,7 @@ only reached through server/net.py. Fictional passwords and fictional data only.
 
   python3 tests/test_offsite_webdav.py
 """
-import atexit, contextlib, hashlib, io, json, logging, os, shutil, stat, subprocess, sys, tempfile, time, unittest
+import atexit, contextlib, hashlib, io, json, logging, os, re, shutil, stat, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -767,6 +767,90 @@ class PlainServer(WithFake):
         tgt = offsite_recover.target({"kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER},
                                      user=USER, secret=PASSWORD)
         self.assertEqual([c["name"] for c in offsite_recover.copies(tgt.list())], [offsite.backup_name(CP)])
+
+
+class OverTls(unittest.TestCase):
+    """The waits of an upload over HTTPS, whose sockets can be readable without an answer (TLS 1.3's session tickets)."""
+
+    def each(self):
+        """(the TLS version's name, a server of at most that version) for 1.2 and 1.3, its certificate trusted."""
+        import ssl
+        from tests import shl_server
+        folder = tempfile.mkdtemp(dir=TMP)
+        cert, key = shl_server._cert(folder)
+        real = net.tls_context
+
+        def trusting():
+            ctx = real()
+            ctx.load_verify_locations(cert)
+            return ctx
+        with mock.patch.object(net, "tls_context", trusting):   # weakened: the test's own certificate trusted besides the system's; every check runs
+            for version in (ssl.TLSVersion.TLSv1_2, ssl.TLSVersion.TLSv1_3):
+                fake = fakewebdav.FakeWebDAV()
+                fake.start((cert, key), version)
+                self.addCleanup(fake.stop)
+                with self.subTest(tls=version.name):
+                    yield fake
+
+    def file(self, data):
+        path = os.path.join(tempfile.mkdtemp(dir=TMP), "send.sge")
+        with open(path, "wb") as f:
+            f.write(data)
+        return path, hashlib.sha256(data).hexdigest()
+
+    def test_an_upload_and_a_slow_answer(self):
+        data = fictional(300_000)
+        for fake in self.each():
+            fake.put_wait = 2.5   # (longer than a look for a stop)
+            t = make(fake)
+            t.put(CP, *self.file(data))
+            t.write("sanguity-keys.sge", b"an envelope")
+            self.assertEqual((fake.stored("sanguity/" + CP), fake.stored("sanguity/sanguity-keys.sge")), (data, b"an envelope"))
+            self.assertEqual([m for m, *_ in fake.requests].count("PUT"), 2)
+
+    def test_a_stop_is_seen_while_the_answer_is_waited_for(self):
+        path, sha = self.file(fictional(300_000))
+        for fake in self.each():
+            for send in (lambda t: t.put(CP, path, sha), lambda t: t.write("sanguity-keys.sge", b"an envelope")):
+                fake.put_wait, start = 9, time.monotonic()
+                t = make(fake, stop=lambda: time.monotonic() - start > 1.5)
+                with self.assertRaises(E) as cm:
+                    send(t)
+                took = time.monotonic() - start
+                self.assertEqual(cm.exception.said, E.STOPPED)
+                self.assertLess(took, 6)
+
+    def test_a_refusal_before_the_body_is_read_says_why(self):
+        path, sha = self.file(fictional(8 << 20))
+        for fake in self.each():
+            fake.refuse_put_early, start = 413, time.monotonic()
+            with self.assertRaises(E) as cm:
+                make(fake).put(CP, path, sha)
+            self.assertIn("upload size limit", cm.exception.said)   # (a closed TLS connection can take the answer with it)
+            self.assertLess(time.monotonic() - start, 3 * offsite_webdav.EARLY + 5)
+
+    def test_an_answer_that_never_comes_ends_the_wait(self):
+        for name, value in (("TIMEOUT", 2), ("TRIES", 1)):
+            self.addCleanup(setattr, offsite_webdav, name, getattr(offsite_webdav, name))
+            setattr(offsite_webdav, name, value)
+        for fake in self.each():
+            fake.put_wait, start = 9, time.monotonic()
+            t = make(fake)
+            with mock.patch.object(t, "_arrived", return_value=None), self.assertRaises(E):   # weakened: only the wait is tested here
+                t.write("sanguity-keys.sge", b"an envelope")
+            self.assertTrue(1.5 < time.monotonic() - start < 6)
+
+    def test_only_webdav_looks_for_a_stop_inside_a_read(self):
+        """net._Until's tick is off unless set, and nothing else sets it: S3's reads and a Health Link's stay as they were."""
+        self.assertIsNone(net._Until.tick)
+        setting = []
+        for folder, _, files in os.walk(os.path.join(ROOT, "server")):
+            for name in files:
+                if name.endswith(".py"):
+                    with open(os.path.join(folder, name), encoding="utf-8") as f:
+                        if re.search(r"\b(?:sock|_Until)\.tick\b|\btick = None", f.read()):
+                            setting.append(name)
+        self.assertEqual(sorted(setting), ["net.py", "offsite_webdav.py"])
 
 
 class PlainRuns(unittest.TestCase):

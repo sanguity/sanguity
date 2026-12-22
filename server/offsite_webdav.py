@@ -456,7 +456,9 @@ class Target:
         if stoppable:
             self._check_stop()
         ip = self._ip()
-        deadline = time.monotonic() + SMALL_DEADLINE if small and self.scheme == "https" else None
+        deadline = None
+        if self.scheme == "https" and (small or wait is not None):   # (with wait, _await sets the answer's own)
+            deadline = time.monotonic() + (SMALL_DEADLINE if small else ANSWER)
         conn = net.connection(self.permit, self.url, ip=ip, timeout=TIMEOUT, deadline=deadline)
         if isinstance(body, _File):
             size = body.size
@@ -509,8 +511,11 @@ class Target:
     def _await(self, conn, wait):
         """Wait for the answer to begin, up to wait seconds, a second at a time: a stop isn't held up by it."""
         sock = conn.sock
-        sock.settimeout(wait)
         until, look = time.monotonic() + wait, select.poll()
+        if hasattr(sock, "tick"):   # (TLS 1.3's session tickets are readable too: the read itself looks for a stop)
+            sock.tick, sock.deadline, sock.wait = self._check_stop, until, wait
+            return
+        sock.settimeout(wait)
         look.register(sock, select.POLLIN)
         while not (getattr(sock, "pending", int)() or look.poll(1000)):
             self._check_stop()
@@ -523,6 +528,8 @@ class Target:
         resp = None
         try:
             conn.sock.settimeout(EARLY)
+            if hasattr(conn.sock, "tick"):   # (net._Until goes by its own)
+                conn.sock.deadline, conn.sock.wait = time.monotonic() + EARLY, EARLY
             resp = conn.getresponse()
         except (*net.Errors, AttributeError):   # (nothing said, or the socket is gone)
             resp = None

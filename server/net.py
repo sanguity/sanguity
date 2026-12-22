@@ -379,8 +379,9 @@ def proxy_answers(timeout=5):
 class _Until(ssl.SSLSocket):
     """(#1550) An HTTPS socket whose each read waits its timeout at most, and never past a deadline (time.monotonic()):
     a server sending a byte now and then, in its headers or its body, can't hold the request past it. Without a
-    deadline (a context shared with another connection meanwhile), a read as any socket's."""
-    deadline = wait = None
+    deadline (a context shared with another connection meanwhile), a read as any socket's. tick, when set, is called
+    about once a second while a read waits, up to the deadline alone, and what it raises ends the read."""
+    deadline = wait = tick = None
 
     def recv_into(self, buffer, nbytes=None, flags=0):
         if self.deadline is None:
@@ -388,6 +389,16 @@ class _Until(ssl.SSLSocket):
         left = self.deadline - time.monotonic()
         if left <= 0:
             raise TimeoutError("past the request's deadline")
+        while self.tick is not None:
+            self.tick()
+            left = self.deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("past the request's deadline")
+            self.settimeout(min(1, left))
+            try:
+                return super().recv_into(buffer, nbytes, flags)
+            except TimeoutError:
+                continue
         self.settimeout(min(self.wait, left))
         return super().recv_into(buffer, nbytes, flags)
 
