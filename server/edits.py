@@ -83,6 +83,7 @@ MIGRATED = "corrections_migrated"     # meta: when corrections.json was loaded i
 TITLE_MAX = 300
 _TIME = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_CLOCK = re.compile(r"^.{10}[T ]([01]\d|2[0-3]):[0-5]\d", re.I)   # a time with an hour and a minute
 _OFFSET = re.compile(r"T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$", re.I)   # a time with its offset (as dates.js zParse reads one)
 
 
@@ -106,10 +107,11 @@ def _move_day(t, day):
 
 def shifted(t, days, mins=0):
     """The ISO time (or bare day) t moved by whole days, its time of day and offset kept as written; mins, those of a
-    clock change (dates.js dayShift), move its clock too. ValueError or OverflowError where there's no such day."""
+    clock change (dates.js dayShift), move its clock too, where it has one to read: a bare day moves by the days alone.
+    ValueError or OverflowError where there's no such day."""
     s, by = str(t or ""), timedelta(days=days)
     day = date.fromisoformat(s[:10])
-    if not mins:
+    if not mins or not _CLOCK.match(s):
         return (day + by).isoformat() + s[10:]
     at = datetime.fromisoformat(s[:16]) + by + timedelta(minutes=mins)
     return at.date().isoformat() + s[10] + at.strftime("%H:%M") + s[16:]
@@ -334,7 +336,10 @@ def _apply_result_days(rd_rows, events, details, labs, days):
     point_moves = []   # (series_dict, orig_p, to, edit_id); to: (its new day as written, its edit's (days, minutes))
 
     def moved_to(t, to):   # the time of the event a result is in, moved as far as it, onto its day as written
-        return _move_day(shifted(t, *to[1]), to[0])
+        try:
+            return _move_day(shifted(t, *to[1]), to[0])
+        except (ValueError, OverflowError):   # (an event whose own time isn't one: on the day alone)
+            return _move_day(t, to[0])
 
     matched_edits = {}   # edit_id -> (r, value)
     edit_events = {}   # edit_id -> list of event ids (lab day first)
@@ -677,7 +682,7 @@ def apply(db, pid, data):
     hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
     days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
 
-    rd_rows = [(r, _dec(r["value"]) or {}) for r in rows if r["action"] == "result_day"]
+    rd_rows = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in rows if r["action"] == "result_day"]
     event_rows = [r for r in rows if r["action"] != "result_day"]
     if rd_rows:
         rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days)
