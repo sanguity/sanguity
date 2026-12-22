@@ -8,7 +8,7 @@ Fictional data only.
 
   python3 tests/test_documents.py
 """
-import contextlib, io, json, os, sys, tempfile, unittest
+import contextlib, io, json, os, shutil, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -121,6 +121,57 @@ class Pure(unittest.TestCase):
         self.assertEqual(h, "attachment; filename=\"2026-10-26 Caf_ visit.pdf\"; filename*=UTF-8''2026-10-26%20Caf%C3%A9%20visit.pdf")
         self.assertNotRegex(h, r"[\r\n]")
         self.assertNotRegex(documents.disposition('a"b\r\nc\\d'), r'[\r\n\\]|filename="a"')
+
+
+# the page's globals docLoad and a drawer's document sections reach, stubbed: el() gives a node that keeps what's put in its
+# place (now), api counts the list's requests (ASKED) and refuses them while DOWN
+AGAIN_PAGE = """
+  var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null), isConnected: true,
+      append(...a) { x.kids.push(...a.flat(Infinity).filter(k => k != null)); }, replaceWith(n) { x.now = n; }, remove() { x.now = null; }}; return x; },
+    docOf = url => url.split("/").pop(), icon = () => null, canEdit = () => true, keepFocus = f => f(), byId = new Map(), state = {tab: "documents"}, PROFILE = {id: 1},
+    drawer = {classList: {contains: () => false}}, ASKED = 0, DRAWN = 0, DOWN = true,
+    api = async () => { ASKED++; if (ASKED > 20) throw new Error("asked in a loop"); return {ok: !DOWN, json: async () => ({docs: [], rev: 1})}; };"""
+AGAIN = """
+  DATA = {events: [{id: 1}], details: {}}; docUI = {wrap: {isConnected: true}}; docDraw = () => { DRAWN++; };
+  const settle = async () => { for (let i = 0; i < 200; i++) await null; };
+  const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs.text, ...x.kids].map(k => typeof k === "object" ? text(k) : k || "").join(" ");
+  const shown = x => { while (x.now) x = x.now; return text(x); };
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class AskedAgain(unittest.TestCase):
+    """www/js/documents.js docLoad: a list that couldn't be read is asked for again the next time the tab is drawn or a
+    drawer needs it, once each time, never by itself while the server stays down"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js("(async () => {" + AGAIN + body + "})()", ["dates.js", "documents.js", "doc-links.js"], AGAIN_PAGE)
+
+    def test_a_failed_list_is_asked_again_by_the_next_draw(self):
+        got = self.page("""
+          docLoad(); await settle(); const first = [ASKED, DRAWN, !!docList.failed];
+          docLoad(); docLoad(); await settle(); const second = [ASKED, DRAWN, !!docList.failed];
+          DOWN = false; docLoad(); await settle(); const back = [ASKED, DRAWN, Array.isArray(docList.docs)];
+          docLoad(); await settle();
+          return {first, second, back, kept: ASKED};""")
+        self.assertEqual(got, {"first": [1, 1, True], "second": [2, 2, True], "back": [3, 3, True], "kept": 3})
+
+    def test_a_drawer_asks_again_once_and_says_what_came(self):
+        for part, failed, there in (
+                ("docLinksPart({id: 1}, {type: 'file', url: 'api/profiles/1/documents/AAA'})", "The linked records couldn't be read just now.", "Not linked to any record"),
+                ("recDocsPart({type: 'journal', id: 5})", "The documents couldn't be read just now.", "Attach a document")):
+            with self.subTest(part=part):
+                got = self.page(f"""
+                  docLoad(); await settle();
+                  const a = {part}.part[0]; await settle(); const down = [ASKED, shown(a)];
+                  DOWN = false; const b = {part}.part[0]; await settle();
+                  return {{down, back: [ASKED, shown(b)]}};""")
+                self.assertEqual((got["down"][0], got["back"][0]), (2, 3))
+                self.assertIn(failed, got["down"][1])
+                self.assertIn(there, got["back"][1])
+                self.assertNotIn(failed, got["back"][1])
 
 
 class Listing(unittest.TestCase):

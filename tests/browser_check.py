@@ -24468,6 +24468,64 @@ def doc_panel_now_1402_check(check, browser, base, cookies):
     return errs
 
 
+def doc_list_again_1398_check(check, browser, base, cookies):
+    """(#1398) A list of documents that couldn't be read is asked for again the next time it's needed, not only after a
+    reload: on a new profile of the owner's (deleted after) with one fictional PDF, the list's request refused (503),
+    then asked by the tab opened again and by the document's drawer, once each and never by itself; then the server
+    back: the drawer and the tab show what's there. Returns script errors."""
+    errs, name, held = [], "Oda 1398 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))   # (the console's errors: the requests refused on purpose)
+    js, asked = page.evaluate, []
+    said = "document.getElementById('view-documents').innerText.includes(\"The list of documents couldn't be loaded.\")"
+    links = "document.getElementById('docLinks')?.innerText || ''"
+
+    def refused(route):
+        asked.append(1)
+        route.fulfill(status=503, content_type="application/json", body='{"detail": "fictional outage"}')
+    try:
+        pid = docs1401_profile(page, base, name, ["letter again 1398"], held)
+        event = js("docRows()[0].e.id")
+        address = f"**/api/profiles/{pid}/documents"
+        page.route(address, refused)
+        js("() => { docList = null; docLoad(); }")
+        page.wait_for_function(said, timeout=15000)
+        page.wait_for_timeout(1500)
+        first = len(asked)
+        js("switchTab('timeline')")
+        js("switchTab('documents')")
+        page.wait_for_function(f"docList?.failed && {said}", timeout=15000)
+        page.wait_for_timeout(1500)
+        tab = len(asked)
+        js(f"openEvent(byId.get({event}))")
+        page.wait_for_function(f"({links}).includes(\"couldn't be read just now\")", timeout=15000)
+        page.wait_for_timeout(1500)
+        drawer = len(asked)
+        check("a list of documents that couldn't be read is asked for again by the tab opened again and by a document's "
+              "drawer, once each, not in a loop while the server is down (#1398)", [first, tab, drawer] == [1, 2, 3], [first, tab, drawer])
+        page.unroute(address)
+        js(f"openEvent(byId.get({event}))")
+        page.wait_for_function(f"!!docList?.docs && !/couldn't|Loading/.test({links}) && !!document.querySelector('#docLinks')", timeout=15000)
+        js("closeDrawer()")
+        rows = js(DOCS1401_ROWS)
+        page.route(address, refused)
+        js("() => { docList = null; docLoad(); }")
+        page.wait_for_function(said, timeout=15000)
+        page.unroute(address)
+        js("switchTab('timeline')")
+        js("switchTab('documents')")
+        page.wait_for_selector("#docList .doc-row", timeout=15000)
+        check("…and once the server answers, the drawer and the tab show what's there, with no reload (#1398)",
+              len(rows) == 1 and js(DOCS1401_ROWS) == rows and not js(said), [rows, js(DOCS1401_ROWS)])
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def import_review_said_check(check, browser, base, cookies):
     """(#497, #1383) An import's review says what Add will do and shows what to look at, on a new profile of the owner's
     (deleted after): a spreadsheet whose dates read either way has that note in the open, its others collapsed; a review
@@ -46987,6 +47045,8 @@ def main():
             check("…and no script fails where a part not there was said as “null” (#1766)", not errs1766, errs1766)
             errs1402p = doc_panel_now_1402_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a document's panel after a change (#1402)", not errs1402p, errs1402p)
+            errs1398 = doc_list_again_1398_check(check, browser, base, page.context.cookies())
+            check("…and no script fails when the list of documents couldn't be read (#1398)", not errs1398, errs1398)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
