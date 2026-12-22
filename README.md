@@ -1583,6 +1583,7 @@ tests/              API and upload tests, a headless browser check (with WCAG 2.
 
 Sanguity is free software under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified
 version for other people, for example as a hosted service, you must offer them its source code.
+An [exception](LICENSE-EXCEPTION.md) lets it be published in app stores, with its full source still free to everyone.
 
 The growth charts' tables bundled in `www/js/growth-lms.json` are not Sanguity's own: the CDC's are public domain,
 and the WHO's come from the WHO's `anthro` package under the GNU General Public License v3, © World Health
