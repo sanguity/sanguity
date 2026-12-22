@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, main, med_reminders, profiles, records,   # noqa: E402
+from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, look, main, med_reminders, profiles, records,   # noqa: E402
                     route_policy, watch_store, whats_new)
 import logging   # noqa: E402
 
@@ -212,6 +212,8 @@ NEWS_LABS = {"events": [{"id": 1, "t": "2026-12-09T08:00:00", "k": "lab", "title
              "labs": [{"name": n, "unit": u, "panel": "", "n": 1, "txt": [], "pts": [["2026-12-09T08:00:00", v, lo, hi, f, str(v)]]}
                       for n, u, v, lo, hi, f in (("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L"), ("Platelets", "K/uL", 455, 150, 450, ""),
                                                  ("Sodium", "mmol/L", 140, 135, 145, ""))]}
+AHEAD_LABS = {"events": [{"id": 1, "t": "2099-03-04T08:00:00", "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],   # (#1671) fictional
+              "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [], "pts": [["2099-03-04T08:00:00", 41, 15, 150, "", "41"]]}]}
 EVERY = list(med_reminders.DAYS)
 
 
@@ -458,6 +460,43 @@ class Answer(unittest.TestCase):
             self.assertEqual((self.part("robin", pid)["news"]["results_flagged"], times()), (2, 2))
             store(pid, {**NEWS_LABS, "events": [], "labs": NEWS_LABS["labs"][:1]})   # a newer state is never counted from the earlier one's
             self.assertEqual((self.part("robin", pid)["news"]["results_flagged"], times()), (self.news_of(pid), 3))
+
+    def test_what_waits_is_counted_for_owners_and_editors(self):   # (#1671) look.count's total; a viewer's null
+        pid = self.own("Waits (fictional)", times=None, data=None)      # robin's, pat its editor
+        sql("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", UID["kim"], pid)
+        self.assertEqual(self.part("robin", pid)["look"], 0)
+        store(pid, AHEAD_LABS)                                          # a day of results dated where none can be
+        for who in ("robin", "pat"):
+            listed = self.c[who].get(f"/api/profiles/{pid}/look").json()
+            self.assertEqual((self.part(who, pid)["look"], listed["counts"]["total"]), (1, 1), who)
+        self.assertIsNone(self.part("kim", pid)["look"], "a viewer's: null, as the list is refused them")
+        r = self.c["robin"].post(f"/api/profiles/{pid}/look/marks", json={"ref": listed["dates"][0]["ref"], "kind": "date_ok"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.part("pat", pid)["look"], 0, "answered: an answer doesn't move the records' revision")
+
+    def test_news_and_what_waits_put_the_records_together_once(self):   # (#1671) no schedule line: the digest puts nothing together
+        pid = self.own("Once more (fictional)", times=None, data=None)
+        store(pid, {**NEWS_LABS, "labs": NEWS_LABS["labs"] + AHEAD_LABS["labs"]})
+        records.forget()
+        # weakened: assemble wrapped (still run) only to count the times these records are put together
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as built:
+            times = lambda: sum(1 for c in built.call_args_list if c.args[1] == pid)   # noqa: E731
+            p = self.part("robin", pid)
+            self.assertEqual((p["news"]["results_flagged"], p["look"], times()), (2, 1, 1))
+            self.part("robin", pid)
+            self.assertEqual(times(), 1, "nothing changed: kept")
+        self.assertNotIn(pid, records._cache)                           # never the 4 profiles' cache
+
+    def test_a_waiting_count_that_fails_leaves_the_rest(self):   # (#1671)
+        pid = self.own("Uncounted too (fictional)")
+        # weakened: the count made to fail, to show the profile's doses still answer and the log keeps no health word
+        with mock.patch.object(look, "total", side_effect=ValueError("Hemoglobin unreadable")), \
+                self.assertLogs("sanguity.household", "ERROR") as said:
+            p = self.part("robin", pid)
+        self.assertNotIn("error", p)
+        self.assertEqual(([d["at"] for d in p["doses"]], p["look"], p["news"]), (["08:00", "20:00"], None, {"imports": 1, "results_flagged": 0}))
+        self.assertNotIn("Hemoglobin", " ".join(r.getMessage() for r in said.records))
+        self.assertEqual(self.part("robin", pid)["look"], 0, "counted the next time")
 
     def news_of(self, pid):
         """the flagged count worked out with nothing kept or handed on"""

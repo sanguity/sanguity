@@ -340,29 +340,37 @@ def records_part(db, pid, uid):
     got = records.page(db, pid)
     if got is None:
         return {"rev": "", "units": [], "same": [], "dates": [], "counts": {"units": 0, "same": 0, "dates": 0}, "said": _said(db, pid)}
-    birth = person.of(settings.merged(db, pid, uid))["birthDate"]
-    today = date.today()
-    key = (got[1], lookmarks.rev(db, pid), birth, today.isoformat())
+    key, birth, today = _key(db, pid, uid, got[1])
     with _cache_lock:
         hit = _cache.get(pid)
         if hit and hit["key"] == key:
             _cache[pid] = _cache.pop(pid)   # most recently used last
             return hit["part"]
-    data = json.loads(got[0])
-    said = lookmarks.said(db, pid)
-    results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
-    visits = same_visits(data, said.get("not_same_visit", frozenset()))
-    found = dates(data, birth, today, said.get("date_ok", frozenset()))
-    asked = unit_items(data)   # (needs-a-look 4, #1648)
-    part = {"rev": got[1], "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
-            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
-            "said": _said(db, pid)}
+    part = _found(db, pid, json.loads(got[0]), got[1], birth, today)
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = {"key": key, "part": part}
         while len(_cache) > records.CACHED_PROFILES:
             _cache.pop(next(iter(_cache)))
     return part
+
+
+def _key(db, pid, uid, rev):
+    """(what a list found in the records is kept by, the birth date, today) for the records at revision rev."""
+    birth, today = person.of(settings.merged(db, pid, uid))["birthDate"], date.today()
+    return (rev, lookmarks.rev(db, pid), birth, today.isoformat()), birth, today
+
+
+def _found(db, pid, data, rev, birth, today):
+    """records_part's answer, worked out from the records data at revision rev."""
+    said = lookmarks.said(db, pid)
+    results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
+    visits = same_visits(data, said.get("not_same_visit", frozenset()))
+    found = dates(data, birth, today, said.get("date_ok", frozenset()))
+    asked = unit_items(data)   # (needs-a-look 4, #1648)
+    return {"rev": rev, "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
+            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
+            "said": _said(db, pid)}
 
 
 # ---------------------------------------------------------------- answers
@@ -571,6 +579,47 @@ def listing(db, pid, uid):
 
 
 def count(db, pid, uid):
-    """How many are waiting: {"total", "by": {each section}}, listing()'s own counts (Add's badge; Household's, F3)."""
+    """How many are waiting: {"total", "by": {each section}}, listing()'s own counts (Add's badge)."""
     counts = listing(db, pid, uid)["counts"]
     return {"total": counts["total"], "by": {k: counts[k] for k in SECTIONS}}
+
+
+# Household's (#1671): a number a profile, kept until what it's worked out from changes. Never in records' 4-profile cache
+# nor in _cache (as household's digest and whats_new's counts): opening Household mustn't push out the profile someone
+# has open.
+_totals = {}   # pid -> (_key's, {"units", "same", "dates"}), under _cache_lock
+
+
+def total(db, pid, uid, held=None):
+    """count()'s total, for Household. held: the records Household put together just now, if it did ({"key": (records_rev,
+    created), "data"}): used while they're as they were then, rather than put together a second time. The waiting imports
+    are read as the list reads them (jobs.recent: one read before the records changed is read again, once), so the number is
+    the list's."""
+    with records._snapshot(db):
+        r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+        at = (r["records_rev"], r["created"])
+        key, birth, today = _key(db, pid, uid, records._rev(at))
+        with _cache_lock:
+            kept = _totals.get(pid)
+        if kept and kept[0] == key:
+            counts = kept[1]
+        else:
+            if held and held.get("key") == at:
+                data = held["data"]
+            else:
+                body = records.cached_body(pid, at)
+                data = json.loads(body) if body else (records.assemble(db, pid) or {})
+            counts = _found(db, pid, data, key[0], birth, today)["counts"]
+            with _cache_lock:
+                _totals[pid] = (key, counts)
+    conns = _connections(db, pid)
+    return sum(counts.values()) + len(imports(db, pid, conns)) + len(portals(db, pid, conns))
+
+
+def forget_total(pid=None):
+    """Drop what's kept for a profile (records.forget calls it), or for all."""
+    with _cache_lock:
+        if pid is None:
+            _totals.clear()
+        else:
+            _totals.pop(pid, None)

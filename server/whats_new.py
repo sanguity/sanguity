@@ -323,6 +323,8 @@ def _flagged_per_import(db, pid, uid, today, held=None):
     else:
         body = records.cached_body(pid, key[:2])
         data = json.loads(body) if body else (records.assemble(db, pid) or {})
+        if held is not None:
+            held.update(key=key[:2], data=data)   # (#1671) for the count of what's waiting to read too
     per = dict(collections.Counter(e["imp"] for e in flagged(data, rcfg, None, today)[0]))
     with _lock:
         kept = {k: v for k, v in (_kept.get(pid) or {}).items() if k[:2] == key[:2]}   # the records as they are now only

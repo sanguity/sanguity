@@ -60,8 +60,8 @@ every machine, the issue's where this slice reaches them and the median measured
 | `details_s` | A lab day's results as the drawer opens it, `GET /api/profiles/{id}/details?ids=…` (4.2 KB, #217) | 0.003 s | 0.25 s |
 | `documents_s` | The Documents tab's list of the big profile's 1,000 documents, `GET /api/profiles/{id}/documents` (113 KB, documents 1): the records kept, one query, each file's 19-byte header for its size, no file read | 0.04 s | 0.25 s |
 | `documents_cold_s` | That request right after the records changed, the records put together again first | 0.55 s | 2.5 s |
-| `household_cold_s` | `GET /api/household` (#1669) with the big profile and three small ones, after the records changed: the big profile's medications put together once | 0.45 s | 2.5 s |
-| `household_news_cold_s` | `household_cold_s` with an import new to the person on the big profile too (#1670): its records put together once for its doses and for what the import flagged | 0.55 s | 2.5 s |
+| `household_cold_s` | `GET /api/household` (#1669) with the big profile and three small ones, after the records changed: the big profile's records put together once, for its medications and what's waiting there (#1671) | 0.49 s | 2.5 s |
+| `household_news_cold_s` | `household_cold_s` with an import new to the person on the big profile too (#1670): its records put together once for its doses, what the import flagged and what's waiting (#1671) | 0.55 s | 2.5 s |
 | `household_s` | `GET /api/household` with the big profile and three small ones again, nothing changed (each profile's digest kept) | 0.004 s | 0.25 s |
 | `supply_cold_s` | `GET /api/profiles/{pid}/medications/supply` (#1667, refill 5) right after the records changed: the big profile's records put together once, then each current medication counted | 0.65 s | 2.5 s |
 | `supply_s` | The same again, nothing changed: the kept records parsed (3.9 MB), the watch file read, each count worked out. The Overview asks once, after its records, while Today's doses shows, and never waits for it | 0.046 s | 0.5 s |

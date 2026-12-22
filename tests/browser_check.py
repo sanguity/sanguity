@@ -18355,6 +18355,76 @@ def res_reported_1994_check(check, browser, base, cookies):
     return errs
 
 
+def household_look_check(check, browser, base, cookies):
+    """(#1671) Household's Waiting for you line. As the owner whose cookies are given: a profile of their own, with none;
+    then a day of lab results dated 2099 on it: "1 thing is waiting for you.", as GET …/look/count says; the keyboard
+    reaches See what's waiting, axe light and dark, at 390 px nothing scrolls sideways and the link is 44 px tall; it opens
+    Sources' Waiting for you on that profile, the day listed; answered (The date is right), Household has no line. The
+    profile goes in finally. Returns script errors."""
+    import json as json2
+    from server import db as dbm2, records as rec2
+    NAME, errs, pid = "Household waiting 1671 (fictional)", [], None
+    sdb = dbm2.connect()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    send = """([path, body, method]) => fetch(path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    LINE = """id => { const n = document.getElementById('hh-look-' + id), a = n?.querySelector('a');
+      return n ? [n.querySelector('p').textContent, a.textContent, a.getAttribute('href'), a.getAttribute('aria-label')] : null; }"""
+
+    def household():
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector(f"#hh-{pid}", timeout=20000)
+        return js(LINE, pid)
+    try:
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector("#hhList > section", timeout=20000)
+        pid = js(send, ["api/profiles", {"name": NAME}, "POST"])[1]["id"]
+        check("Household's Waiting for you (#1671): no line while nothing waits", household() is None, js(LINE, pid))
+        t = "2099-03-04T08:00:00"
+        with dbm2.transaction(sdb):
+            rec2.store(sdb, pid, {"events": [{"id": 1, "t": t, "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                                  "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [], "pts": [[t, 41, 15, 150, "", "41"]]}]}, "manual")
+        line, n = household(), js(f"fetch('api/profiles/{pid}/look/count').then(r => r.json()).then(j => j.total)")
+        check("…a day of results dated 2099: 1 thing is waiting, as Add's count says, See what's waiting beside it",
+              line == ["1 thing is waiting for you.", "See what's waiting", f"sources.html?profile={pid}#waiting", f"See what's waiting for you on {NAME}'s profile"] and n == 1, [line, n])
+        pg.focus(f"#hh-{pid} .hh-toggle")
+        reached = False
+        for _ in range(40):
+            pg.keyboard.press("Tab")
+            if js(f"document.activeElement === document.querySelector('#hh-look-{pid} a')"):
+                reached = True
+                break
+        check("…the keyboard reaches See what's waiting", reached)
+        serious = axe_check(pg, "Household's Waiting for you line, light")[0]
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(pg, "Household's Waiting for you line, dark")[0]
+        js("delete document.documentElement.dataset.theme")
+        check("…axe, light and dark: no serious finding", not serious, serious)
+        pg.set_viewport_size({"width": 390, "height": 844})
+        fit = js(f"[document.documentElement.scrollWidth - innerWidth, document.querySelector('#hh-look-{pid} a').getBoundingClientRect().height]")
+        check("…at 390 px nothing scrolls sideways and See what's waiting is 44 px tall", fit[0] <= 0 and fit[1] >= 44, fit)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.click(f"#hh-look-{pid} a")
+        pg.wait_for_selector("button:text-is('The date is right')", timeout=20000)
+        check("…it opens Waiting for you on that profile, the day listed", pg.url.endswith(f"sources.html?profile={pid}#waiting"), pg.url)
+        pg.click("button:text-is('The date is right')")
+        pg.wait_for_selector("button:text-is('The date is right')", state="detached", timeout=10000)
+        check("…answered there, Household has no line for it", household() is None, js(LINE, pid))
+    finally:
+        try:
+            if pid:
+                js(f"fetch('api/profiles/{pid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json2.dumps(NAME)}}})}}).then(r => r.status)")
+        except Exception:   # weakened: clean-up only; the checks above have said what failed
+            pass
+        ctx.close()
+        sdb.close()
+    return errs
+
+
 def household_news_check(check, browser, base, cookies):
     """(#1670, whats-new 4) Household's What's new line. As the owner whose cookies are given (A): a profile of A's own, a
     viewer (B) given access by Sharing, then three results typed in by A (a Low and a High against their report's
@@ -55906,6 +55976,8 @@ def main():
             check("…and no script fails there (whats-new 4's Household line, #1670)", not errs1670h, errs1670h)
             errs1994 = res_reported_1994_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1994)", not errs1994, errs1994)
+            errs1671h = household_look_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (Household's Waiting for you line, #1671)", not errs1671h, errs1671h)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked

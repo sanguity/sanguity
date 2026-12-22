@@ -3,7 +3,7 @@
    dose should be taken; reads no profile's records; plain script, one global scope. This part: a profile's part of the
    answer made into the inputs doseList draws. Household 4: the Choose profiles dialog (which profiles it lists, written
    to the person's own household.left) and the line saying which are left off. What's new's line (whats-new 4, #1670): the
-   answer's news, with a link to the profile's Overview. */
+   answer's news, with a link to the profile's Overview. Waiting for you's line (#1671): its look, with a link to Sources. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
 const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0};
@@ -69,6 +69,15 @@ function hhNews(p) {
     el("a", {class: "btn small", href: hhLink(p, "#overview"), text: "See What's new", "aria-label": `See What's new for ${p.name}`}));
 }
 
+/* (#1671) Waiting for you's line: how many things wait for this person on the profile (GET api/household's look, owners'
+   and editors' alone: look.total), with a link to the list on Sources. null when nothing waits */
+function hhWaits(p) {
+  if (!p.look) return null;
+  return el("div", {class: "hh-news", id: "hh-look-" + p.id},
+    el("p", {text: `${p.look.toLocaleString("en-US")} ${p.look === 1 ? "thing is" : "things are"} waiting for you.`}),
+    el("a", {class: "btn small", href: `sources.html?profile=${p.id}#waiting`, text: "See what's waiting", "aria-label": `See what's waiting for you on ${possessive(p.name)} profile`}));
+}
+
 /* one profile's section: its heading (a button opening and closing it), then, in order, a link to its own page, why
    it's read-only for a viewer, today's scheduled doses and As needed ones as Today's rows, the next appointments and the
    follow-ups with a date. write: false draws the doses read-only (the browser's day isn't the answer's); open: false
@@ -91,9 +100,9 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
     open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
     sheet: (m, preset) => hhSheet(p, m, preset), saved: () => hhLoad(), newDay: () => { toast(HH_NEW_DAY); hhLoad(); }});
-  const news = hhNews(p);
+  const news = [hhNews(p), hhWaits(p)].filter(Boolean);
   const empty = !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
-  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...(news ? [news] : []), L.msg); return sec; }
+  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...news, L.msg); return sec; }
   body.append(el("h3", {text: "Today's medication doses"}));
   const rows = [...hhDoses(p).map(x => L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})),
                 ...hhAsNeeded(p).map(x => L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d))))];
@@ -110,7 +119,7 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
       edits ? el("button", {class: "btn small needs-server", type: "button", text: "Mark done", "aria-label": `Mark done: ${f.text}, for ${p.name}`,
         onclick: () => hhMark(p, f, L.msg)}) : null)))
     : el("p", {class: "hint", text: "None with a date in the next 14 days."}));
-  body.append(...(news ? [news] : []), L.msg);
+  body.append(...news, L.msg);
   return sec;
 }
 
