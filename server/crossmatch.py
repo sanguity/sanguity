@@ -62,7 +62,7 @@ Claims, later: a claim could match a visit by date of service and provider, but 
 provider are not the visit's own; it needs a shared identifier first (an encounter id carried by both sources, or a
 claim's link to its encounter, which some insurer APIs give, #92).
 """
-import collections, json, re
+import bisect, collections, functools, itertools, json, re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -72,6 +72,7 @@ from .importers import common
 LISTED = 500   # possible matches listed for the page, at most
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WINDOW = timedelta(minutes=15)   # two times of day this far apart, on one day, may be one result (#1746)
+_MINUTES = WINDOW // timedelta(minutes=1)
 
 # ---------------------------------------------------------------- the rule
 
@@ -243,21 +244,116 @@ def _buckets(labs):
     return out
 
 
+class _Near:
+    """The points of one bucket (one test, one day), found by what match() compares, so each is looked up and never
+    compared with every other: a dict of value (its comparator, and its number in its unit's base, units.exact_form) and
+    time (its day alone, or its minute) to the points there, by import. A test's rule for its units (units.unit_rule) is
+    the first series' of a pair, as in same_value(), so each point is kept under every rule the bucket's series have (and
+    rules: those of others looked up here)."""
+    def __init__(self, labs, pts, leave=(), rules=()):
+        self.labs = labs
+        self.rules = {units.unit_rule(_canon_name(labs[i])) for i, _ in pts} | set(rules)
+        self.at = collections.defaultdict(lambda: collections.defaultdict(list))
+        for i, n in pts:
+            s, p = labs[i], labs[i]["pts"][n]
+            own = None if (i, n) in leave else self._own(s, p)
+            if own is None:
+                continue
+            value, exact, rule, (day, wall, utc) = own
+            times = [("any", day), ("date", day) if wall is None else ("wall" if utc is None else "both", wall)] + ([("utc", utc)] if utc is not None else [])
+            group = (_side(s, i), exact, rule, result_key(s, n))
+            for ru in self.rules:
+                v = _based(ru, s, value)
+                for code in (_code(s), 0):   # (0: whatever its code)
+                    for t in times:
+                        self.at[(v, code, t)][group].append((i, n))
+
+    @staticmethod
+    def _own(s, p):
+        """(its value, whether that has no more digits than a Decimal product keeps, its test's rule for units, its time:
+        (day, minute as written, minute in UTC)) of a point, or None for one that matches nothing."""
+        value, w = _value(p), _when(p[0])
+        if not value or not w:
+            return None
+        minute = lambda t: t.toordinal() * 1440 + t.hour * 60 + t.minute   # noqa: E731
+        wall = None if w[2] else minute(w[1])
+        utc = minute(w[1].astimezone(timezone.utc)) if wall is not None and w[1].tzinfo else None
+        return value, +value[1] == value[1], units.unit_rule(_canon_name(s)), (w[0], wall, utc)
+
+    def of(self, s, p, at=(-1, -1), side=None, order=-1, skip=None):
+        """The points that match point p of series s (match(), p's series the first of the two by index: at, (-1, -1) for one
+        not among them) and come after it in import order (order, then index): [(the list they're in, from, to)]. side:
+        its own import's (_side), whose points are left out. skip(key, imp): whether those with that result_key() and import are."""
+        own = self._own(s, p)
+        if own is None:
+            return []
+        value, exact, rule, (day, wall, utc) = own
+        near = lambda m: range(max(m - m % 1440, m - _MINUTES), min(m - m % 1440 + 1439, m + _MINUTES) + 1)   # noqa: E731 (the same day)
+        # a time with an offset is compared with another such in UTC, with any other as written
+        times = [("any", day)] if wall is None else [("date", day)] + [("wall", m) for m in near(wall)] + (
+            [("both", m) for m in near(wall)] if utc is None else [("utc", m) for m in near(utc)])
+        code, out = _code(s), []
+        codes = [code] + ([None] if _canon(s) else []) if code else [0] if _canon(s) else []
+        for ru in self.rules:
+            v = _based(ru, s, value)
+            for c in codes:
+                for t in times:
+                    for (other, ex, theirs, key), pts in (self.at.get((v, c, t)) or {}).items():
+                        b = self.labs[pts[0][0]]
+                        o = _imp_order(b)
+                        if other == side or o < order or (skip and skip(key, b.get("imp"))):
+                            continue
+                        k = bisect.bisect(pts, at)
+                        if o > order and k and ru == theirs and exact:   # (those before it: theirs is the first series)
+                            out.append((pts, 0, k))
+                        if k < len(pts) and ru == rule and ex:
+                            out.append((pts, k, len(pts)))
+        return out
+
+
+def _side(s, i):
+    """What a point of series i is never matched with: its import's points, or its own series' where that isn't known."""
+    return ("series", i) if s.get("imp") is None else ("import", s["imp"])
+
+
+def _based(rule, s, value):
+    """A value (_value) in its unit's base by a test's rule for units: two are one value (same_value) where these are equal."""
+    form, scale = units.exact_form(rule, str(s.get("unit") or ""))
+    return rule, value[0], form, value[1] * scale
+
+
+def pairs(labs, leave=(), decided=None):
+    """Every possible match in one set of records, one at a time, in order: ((i, n), (j, m)), i's import older than j's (or
+    i < j). leave: points left out; decided(key, imp, key, imp): whether a pair with those result_key()s and imports is."""
+    by = {k: pts for k, pts in _buckets(labs).items() if len({_side(labs[i], i) for i, _ in pts}) > 1}
+    near = {}
+    if not by:
+        return
+    for i, s in enumerate(labs):
+        if not isinstance(s, dict) or s.get("watch"):
+            continue
+        tests = _tests(s)
+        for n, p in enumerate(s.get("pts") or []):
+            if not (isinstance(p, list) and p) or (i, n) in leave:
+                continue
+            found = set()
+            for k in ((_day(p[0]), t) for t in tests):
+                if k not in by:
+                    continue
+                if k not in near:
+                    near[k] = _Near(labs, by[k], leave)
+                skip = decided and functools.partial(decided, result_key(s, n), s.get("imp"))
+                for pts, a, b in near[k].of(s, p, (i, n), _side(s, i), _imp_order(s), skip):
+                    found.update(pts[a:b])
+            for j, m in sorted(found):
+                a, b = ((i, n), (j, m)) if i < j else ((j, m), (i, n))
+                if match(labs[a[0]], labs[a[0]]["pts"][a[1]], labs[b[0]], labs[b[0]]["pts"][b[1]]):   # (the rule has the last word)
+                    yield (i, n), (j, m)
+
+
 def candidates(labs):
     """Every possible match in one set of records: [((i, n), (j, m))], i's import older than j's (or i < j)."""
-    found = set()
-    for pts in _buckets(labs).values():
-        if len(pts) < 2:
-            continue
-        for x in range(len(pts)):
-            for y in range(x + 1, len(pts)):
-                (i, n), (j, m) = pts[x], pts[y]
-                if i == j:
-                    continue
-                a, b = labs[i], labs[j]
-                if match(a, a["pts"][n], b, b["pts"][m]):
-                    found.add(tuple(sorted(((i, n), (j, m)), key=lambda q: (_imp_order(labs[q[0]]), q))))
-    return sorted(found)
+    return list(pairs(labs))
 
 
 def _imp_order(s):
@@ -267,10 +363,42 @@ def _imp_order(s):
 
 # ---------------------------------------------------------------- the drawer's rows
 
+_unit_for = functools.lru_cache(maxsize=4096)(common.unit_for)
+
+
+class _Rows(collections.defaultdict):
+    """_rows()' dict, with each (import, day)'s rows by value (_ByValue), put so when first looked in (they're not changed after)."""
+    def by_value(self, at):
+        self.__dict__.setdefault("found", {})
+        if at not in self.found:
+            self.found[at] = _ByValue(self.get(at) or [])
+        return self.found[at]
+
+
+class _ByValue:
+    """The drawer rows of one import and day, by value, as printed and as a number, and then by name or unit."""
+    def __init__(self, rows):
+        self.at, self.found = collections.defaultdict(list), {}
+        for k, (eid, r, row) in enumerate(rows):
+            name = str(row[0] or "").strip()
+            by = [("name", (common.canonical_lab(name) or name).lower())]
+            if len(row) > 2:
+                by += [("unit", rule, _unit_for(rule, str(row[2] or ""))) for rule in units.UNIT_RULES]
+            for v in {str(row[1]).strip(), _value([None, None, None, None, None, row[1]])} - {None}:
+                for x in by:
+                    self.at[(v, x)].append((k, (eid, r)))
+
+    def of(self, values, *by):
+        """[(event id, row index)] of the rows with any of these values and any of these names or units, in order."""
+        if (values, by) not in self.found:
+            self.found[(values, by)] = [q for _, q in sorted({x for v in values for b in by for x in self.at.get((v, b)) or ()})]
+        return self.found[(values, by)]
+
+
 def _rows(data):
     """{(import, day): [(labitem event id, row index, row)]} for the result rows in the drawer: each in its lab event's
     import and day, or the one's merged into it that it came in (#972: edits.rows_from)."""
-    out = collections.defaultdict(list)
+    out = _Rows(list)
     details = data.get("details") or {}
     for e in data.get("events") or []:
         if e.get("k") != "labitem":
@@ -294,22 +422,18 @@ def _row_of(rows, s, p):
 
 
 def _rows_of(rows, s, p):
-    """The drawer rows that may show point p of series s: ([(event id, row index)] by its name, [...] by its unit alone),
-    each in its import, on its day, with its value."""
-    v = _value(p)
+    """The drawer rows that may show point p of series s: ([(event id, row index)] by its name, [...] by its unit alone,
+    only where there's none by its name), each in its import, on its day, with its value."""
+    at = (s.get("imp"), _day(p[0]))
+    rows = rows.by_value(at) if isinstance(rows, _Rows) else _ByValue(rows.get(at) or [])
+    values = (_shown(p).strip(), _value(p) or None)
     canon = _canon_name(s)
     name = str(units.test_of(s) or "").strip().lower()   # (its test's, #1648: as the report named the row)
-    alike, named = [], []
-    for eid, r, row in rows.get((s.get("imp"), _day(p[0]))) or []:
-        rv = _value([None, None, None, None, None, row[1]])
-        if str(row[1]).strip() != _shown(p).strip() and not (v and rv and rv == v):
-            continue
-        rname = str(row[0] or "").strip()
-        if (common.canonical_lab(rname) or rname).lower() in (name, canon.lower()):
-            named.append((eid, r))
-        elif len(row) > 2 and common.unit_for(canon, row[2]) == common.unit_for(canon, s.get("unit")):
-            alike.append((eid, r))
-    return named, alike
+    named = rows.of(values, ("name", name), ("name", canon.lower()))
+    if named:
+        return named, []
+    rule = units.unit_rule(canon)
+    return [], rows.of(values, ("unit", rule, _unit_for(rule, str(s.get("unit") or ""))))
 
 
 def _at(rows, s, p):
@@ -672,12 +796,11 @@ def apply(db, pid, data):
     drawer = _rows(data)   # again: folded rows are gone, so the rest may sit at other indexes
     # the possible matches still undecided, between points still shown
     possible = []
-    for (a, b) in candidates(labs):
-        if a in hidden or b in hidden:
-            continue
+    said_of = functools.lru_cache(None)(lambda *q: pair_hash(*keys_for(*q)) in decided)   # (one answer for every copy of the two)
+    for (a, b) in pairs(labs, hidden, said_of if decided else None):
         sa, pa, sb, pb = labs[a[0]], labs[a[0]]["pts"][a[1]], labs[b[0]], labs[b[0]]["pts"][b[1]]
         h = pair_hash(*pair_keys(sa, a[1], sb, b[1]))
-        if h in decided or groups.find(a) == groups.find(b):
+        if groups.find(a) == groups.find(b):
             continue
         ra, rb = _row_of(drawer, sa, pa), _row_of(drawer, sb, pb)
         possible.append({"ref": h, "a": {**describe(sa, pa), "row": list(ra) if ra else None},
@@ -880,27 +1003,46 @@ def copies(data, apart=()):
             touched.add(i)
         return labs[i]
 
+    def say(i, field, n, v):   # in series i's dict of this name, its own too: what v point n has
+        s = mine(i)
+        if (i, field) not in touched:
+            s[field] = dict(s.get(field) or {})
+            touched.add((i, field))
+        s[field][str(n)] = v
+
     for group in at.values():
         if len(group) < 2:
             continue
         # the results these copies are: by their own ranges (#847), and by what the person said (#833)
         own = {m: said(labs[m[0]]["pts"][m[1]]) for m in group}
-        def told_apart(m, x):
-            ka, kb = pair_keys(labs[m[0]], m[1], labs[x[0]], x[1])
-            return ka != kb and pair_hash(ka, kb) in apart
-        results = []
+        who = {(i, n): (result_key(labs[i], n), labs[i].get("imp")) for i, n in group} if apart else {}
+        foes = collections.defaultdict(set)   # a copy's key and import -> those it was said not to be the same result as
+        for a, b in itertools.combinations(dict.fromkeys(who.values()), 2):
+            if pair_hash(*keys_for(*a, *b)) in apart:
+                foes[a].add(b)
+                foes[b].add(a)
+        # each result's copies, who they are, and the results by the range their copies give (ranges.agree: None, none yet)
+        results, has, ranged = [], [], collections.defaultdict(list)
         for m in group:
-            r = next((r for r in results if all(ranges.agree(own[m], own[x]) and not (apart and told_apart(m, x))
-                                                for x in r)), None)
-            if r is None:
-                results.append([m])
-            else:
-                r.append(m)
+            lo, hi, _, edge = own[m]
+            rng = None if lo is None and hi is None else (lo, hi, edge)
+            foe = foes.get(who.get(m), ())
+            k = next((k for k in (range(len(results)) if rng is None else sorted(ranged[rng] + ranged[None]))
+                      if not foe or foe.isdisjoint(has[k])), None)
+            if k is None:
+                k = len(results)
+                results.append([])
+                has.append(set())
+                ranged[rng].append(k)
+            elif rng is not None and k in ranged[None]:
+                ranged[None].remove(k)
+                ranged[rng].append(k)
+            results[k].append(m)
+            has[k].add(who.get(m))
         if len(results) > 1:
             for k, r in enumerate(results):
                 for i, n in r:
-                    s = mine(i)
-                    s["apart"] = {**(s.get("apart") or {}), str(n): k}
+                    say(i, "apart", n, k)
         for result in results:
             if len(result) < 2:
                 continue
@@ -912,8 +1054,7 @@ def copies(data, apart=()):
             src = next((labs[i].get("imp") for (i, _), p in zip(result, pts) if said(p)[:2] != (None, None)), None)
             for (i, n), p in zip(result, pts):
                 if said(p)[:2] == (None, None) and got[:2] != (None, None):
-                    s = mine(i)
-                    s["rangeFrom"] = {**(s.get("rangeFrom") or {}), str(n): src}
+                    say(i, "rangeFrom", n, src)
                 if said(p) == got:
                     continue
                 kp = list(labs[i]["pts"][n])
@@ -943,11 +1084,17 @@ def for_preview(db, pid, data, dups):
     if not old:
         return []
     sources = have.get("imports") or {}
-    by = _buckets(old)
+    by, near = _buckets(old), {}
 
     def first_match(s, p):
+        rule = units.unit_rule(_canon_name(s))
         for t in _tests(s):
-            for j, m in by.get((_day(p[0]), t), ()):
+            k = (_day(p[0]), t)
+            if k not in by:
+                continue
+            if (k, rule) not in near:
+                near[(k, rule)] = _Near(old, by[k], rules=[rule])
+            for j, m in sorted(pts[a] for pts, a, _ in near[(k, rule)].of(s, p)):
                 if match({**s, "imp": None}, p, old[j], old[j]["pts"][m]):
                     return old[j], m
         return None
