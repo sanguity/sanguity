@@ -437,8 +437,8 @@ while any fragment is left, as it would be missing from the release's notes.
     `gh workflow run deploy-test.yml --ref dev -f version=X.Y.Z -f image=X.Y.Z-rc.1`.
 - **The Unraid templates' token** (#1759): `UNRAID_TEMPLATES_TOKEN` is a secret of the `unraid-templates` environment,
   which only `v*` tags may use, never a repository secret ([deploy/unraid/README.md](deploy/unraid/README.md)). It expires:
-  check its date before the tag. Anyone who can push a `v*` tag can start a release and use it, so only admins should be
-  able to, which takes a tag ruleset.
+  check its date before the tag. A tag ruleset lets only repository admins make `v*` tags, which start the release
+  that uses it: it must be in place before the secret.
 - **After the release:** its last jobs run each store's files (`deploy-test`) and update
   [sanguity/unraid-templates](https://github.com/sanguity/unraid-templates). Then, by hand, once the app is in the store:
   - **CasaOS:** a pull request to IceWhaleTech/CasaOS-AppStore replacing `Apps/Sanguity/` with `casaos/Sanguity/` from

@@ -319,6 +319,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write   # the release's files: this job adds its two
+    outputs:
+      files_sha256: ${{ steps.files.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -336,6 +338,13 @@ jobs:
           DIGEST: ${{ needs.image.outputs.app_digest }}
         run: /usr/bin/python3 -I deploy/stores.py bundle --version "$VERSION" --digest "$DIGEST" --out dist
 
+      - name: (#1759) The archive's hash, for the unraid-templates job, which takes it back from the release
+        id: files
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          echo "sha256=$(sha256sum "dist/store-files-$VERSION.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - name: (#1757) Attached to the release, replacing any earlier copy (so a re-run is safe)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -351,10 +360,11 @@ jobs:
 
   # (#1403 step 6) the Docker deploy test with the published image: a clean install, and an upgrade in place from the
   # release before it; and (#1757) the stores' files the stores job attached (deploy-test.yml; also run by hand for any
-  # release)
+  # release). It waits for the stores job but runs without it too: the compose part needs none of its files, and the
+  # stores' part then fails by itself
   deploy-test:
     needs: [version, release, stores]
-    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && !contains(needs.version.outputs.version, '-') }}
     uses: ./.github/workflows/deploy-test.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -364,7 +374,7 @@ jobs:
   # The token is the environment's, not the repository's, so a workflow on a branch can't read it (deploy/unraid/README.md).
   # Where there is no such environment yet, GitHub makes an empty one: no token, so the warning below and a green job
   unraid-templates:
-    needs: [version, deploy-test]
+    needs: [version, stores, deploy-test]
     if: ${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -394,13 +404,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
+          FILES_SHA256: ${{ needs.stores.outputs.files_sha256 }}
         run: |
           latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)   # an old release's job, re-run, would put its template back
           [ "$latest" = "v$VERSION" ] || { echo "::warning::v$VERSION isn't the latest release ($latest): sanguity/unraid-templates stays as it is"; exit 0; }
           gh release download "v$VERSION" --pattern "store-files-$VERSION.tar.gz"
+          echo "$FILES_SHA256  store-files-$VERSION.tar.gz" | sha256sum -c - || {
+            echo "::error::store-files-$VERSION.tar.gz isn't the file the stores job built: nothing was pushed. Re-run the stores job, then this one"; exit 1; }
           tar -xzf "store-files-$VERSION.tar.gz"
-          cp -r "store-files-$VERSION/unraid/." templates/
+          mkdir -p templates/templates
+          for f in LICENSE ca_profile.xml templates/sanguity.xml; do cp "store-files-$VERSION/unraid/$f" "templates/$f"; done
           cd templates
+          git config core.hooksPath /dev/null
           git add -A
           if git diff --cached --quiet; then echo "the same as before: nothing to push"; exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
