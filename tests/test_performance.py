@@ -61,6 +61,7 @@ BUDGETS = {
     "household_cold_s": 2.5,            # GET /api/household right after the records changed (#1669): the big profile's medications put together once
     "household_s": 0.25,                # GET /api/household again, nothing changed (each profile's digest kept)
     "household_news_cold_s": 2.5,       # household_cold_s with news on the big profile too (#1670): its records still put together once
+    "household_waiting_s": 3.0,         # GET /api/household with 30 waiting imports on six more profiles to read again (#1671): household.LOOK_SECONDS and one more
     "supply_cold_s": 2.5,               # GET …/medications/supply right after the records changed (#1667, refill 5): put together once, then counted
     "supply_s": 0.5,                    # the same again, nothing changed: the kept records parsed, the watch file read, each count worked out
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
@@ -96,7 +97,7 @@ BUDGETS = {
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
 
-from server import atrest, config, db as dbm, demo, main, profiles as prof, records, security, sync   # noqa: E402
+from server import atrest, config, crypto, db as dbm, demo, household, jobs, main, profiles as prof, records, security, sync   # noqa: E402
 from tests.fakefhir import FakeFHIR   # noqa: E402
 import logging   # noqa: E402
 
@@ -533,6 +534,43 @@ class ServerBudgets(unittest.TestCase):
                 records.drop(db, 1, [i for i in records.imports(db, 1) if i not in before])
                 db.execute("DELETE FROM news_seen WHERE user_id=? AND profile_id=1", (uid,))
             records.forget(1)
+            db.close()
+
+    def test_household_api_with_waiting_imports(self):
+        """(#1671) Six more profiles with five waiting imports each, every one read before the records changed (as after a
+        lab name matched on any profile: jobs._stamp): Household reads them again for household.LOOK_SECONDS at most,
+        the rest left for the next load. The profiles go after it."""
+        db, pids = dbm.connect(), []
+        uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        whole = json.loads(CLIENT.get("/api/profiles/1/data").content)
+        data = {"events": whole["events"], "details": {}, "costs": [], "labs": whole["labs"]}
+        try:
+            for n in range(6):
+                pids.append(pid := prof.create_profile(db, f"Waiting {n} (fictional)", owner_id=uid))
+                with dbm.transaction(db):
+                    records.store(db, pid, data, "dataset")
+                labs, unit = jobs._plans(db, pid, "sanguity", data)
+                sealed = jobs._sealed("sanguity", data, None, [], labs, unit, {}).encode()
+                for _ in range(5):
+                    with dbm.transaction(db):
+                        up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+                        jid = db.execute("INSERT INTO jobs(profile_id, upload_id, state, importer, summary, created) VALUES(?, ?, 'preview', 'sanguity', ?, 0)",
+                                         (pid, up, crypto.enc(json.dumps({"new": True, "stamp": "before"})))).lastrowid
+                    os.makedirs(os.path.dirname(jobs.preview_path(pid, jid)), exist_ok=True)
+                    crypto.write_file(jobs.preview_path(pid, jid), sealed)
+            # not counted: each profile's records put together and kept, no waiting import read again
+            with mock.patch.object(household, "LOOK_SECONDS", 0):   # weakened: only so that the load timed is the one that reads them
+                CLIENT.get("/api/household")
+            t = time.perf_counter()
+            got = CLIENT.get("/api/household").json()
+            self.assertBudget("household_waiting_s", time.perf_counter() - t)
+            self.assertEqual([p["look"] for p in got["profiles"] if p["id"] in pids], [5] * 6)
+            measure("household_waiting_left", sum(json.loads(crypto.dec(r[0]))["stamp"] == "before" for r in db.execute(
+                "SELECT summary FROM jobs WHERE state='preview' AND profile_id IN (SELECT value FROM json_each(?))", (json.dumps(pids),))))
+        finally:
+            for pid in pids:
+                prof.delete_profile(db, pid)
+                records.forget(pid)
             db.close()
 
     def test_supply_api(self):

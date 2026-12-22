@@ -18,13 +18,15 @@ A schedule line's times are wall-clock times of its own (med_reminders): "08:00"
 It says what a schedule gives and what was logged; it never says a dose should be taken, or that one was missed.
 Each profile's inputs are kept in memory (digest), never written, and nothing of them goes to a log line.
 """
-import json, logging, threading
+import json, logging, threading, time
 from datetime import date, timedelta
 
 from . import clock, med_log
 
 MOST_DOSES = 20        # a profile's scheduled doses listed; the rest counted (doses_more)
 HOUSEHOLD_MOST = 30    # profiles in one answer; the rest counted (more)
+LOOK_SECONDS = 1.5     # how long one answer reads waiting imports again, over all its profiles (look.total, #1671): one lab
+                       # name matched on any profile makes every waiting import stale (jobs._stamp)
 FOLLOWUP_DAYS = 14     # follow-ups dated up to this many days ahead (and every one whose date has passed)
 APPOINTMENTS = 3       # the next appointments of each profile
 DOSE_DAYS = 3          # typed doses kept in a digest: the server's day and this many either side (the phone's: one more)
@@ -256,7 +258,7 @@ def build(db, s, profiles, ip):
         did = None if config.DEMO else demo.profile_id(db)   # (in demo mode the demo profile is all there is)
         left = {did} if did is not None else set()
     shown = [p for p in profiles if p["id"] not in left]
-    out = []
+    out, until = [], time.monotonic() + LOOK_SECONDS
     for p in shown[:HOUSEHOLD_MOST]:
         held = {}   # the profile's records, if its digest puts them together: once for the doses and the news (#1670)
         try:
@@ -272,7 +274,7 @@ def build(db, s, profiles, ip):
             log.exception("household: what's new on profile %s couldn't be counted", p["id"])
         if p["role"] in ("owner", "editor"):   # (#1671) how many are waiting for you there: theirs alone, as the list is
             try:
-                got["look"] = look.total(db, p["id"], s["id"], held)
+                got["look"] = look.total(db, p["id"], s["id"], held, until)
             except Exception:   # weakened: a count that fails leaves look null; the profile's doses still answer (#1671)
                 log.exception("household: what's waiting on profile %s couldn't be counted", p["id"])
         activity.once(db, s, p["id"], "view", ip, {"on": "household"}, key="household")
