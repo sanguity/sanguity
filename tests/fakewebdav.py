@@ -7,7 +7,7 @@ routes_offsite.py and offsite_recover.py.
 It is a plain server, not a kind one: a PUT is written in place as it arrives (what came of one cut short is there, over
 what was), and the faults below are what servers do: list part of a folder, give no dates, refuse a MOVE or die in it.
 """
-import base64, email.utils, posixpath, socket, sys, threading, time, urllib.parse
+import base64, email.utils, posixpath, socket, ssl, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape
 
@@ -68,6 +68,7 @@ class FakeWebDAV:
                                          # (the folder alone, 507: how RFC 4918 says it was cut short), "tail-507" (the
                                          # first file, and the folder 507), "no-folder" (its own entry left out),
                                          # "child-403" (each file's entry refused), "no-size" (files without a length)
+      fake.refused_entries = ()          # names whose own entry in a Depth: 1 PROPFIND is a 403
       fake.quota = (avail, used) | None  # RFC 4331 quota properties returned on PROPFIND Depth: 0
       fake.full_href = False             # return absolute URLs in <d:href> instead of paths
       fake.require_mkcol = False         # reject PUT with 409 if parent dir wasn't created via MKCOL
@@ -102,6 +103,7 @@ class FakeWebDAV:
         self.no_dates = False
         self.date_text = None
         self.list_as = None
+        self.refused_entries = ()
         self.full_href = False
         self.saw_secret_in_body = False
         self.clock = time.time
@@ -111,7 +113,8 @@ class FakeWebDAV:
         self.port = 0
         self.url = ""
 
-    def start(self):
+    def start(self, cert=None, tls=None):
+        """cert: (certificate file, key file) to answer over HTTPS, at most the ssl.TLSVersion tls."""
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -146,9 +149,14 @@ class FakeWebDAV:
                     super().handle_error(request, client_address)
 
         self.server = Server(("127.0.0.1", 0), Handler)
+        if cert:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(*cert)
+            ctx.maximum_version = tls or ssl.TLSVersion.MAXIMUM_SUPPORTED
+            self.server.socket = ctx.wrap_socket(self.server.socket, server_side=True)
         self.port = self.server.server_address[1]
         self.host = f"127.0.0.1:{self.port}"
-        self.url = f"http://{self.host}{self.root_path}"
+        self.url = f"{'https' if cert else 'http'}://{self.host}{self.root_path}"
         self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self._thread.start()
         return self.url
@@ -463,7 +471,7 @@ class FakeWebDAV:
                             parts.append(self._resp_dir(sub))
                     for p in sorted(self.items):
                         if p.startswith(d) and "/" not in p[len(d):]:
-                            parts.append(self._refused(p, 403) if self.list_as == "child-403" else
+                            parts.append(self._refused(p, 403) if self.list_as == "child-403" or p[len(d):] in self.refused_entries else
                                          self._resp_file(p, self.items[p]))
                     parts = {"empty": [], "folder-507": [self._refused(d, 507)], "no-folder": parts[1:],
                              "tail-507": [*parts[:2], self._refused(d, 507)]}.get(self.list_as, parts)
