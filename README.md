@@ -887,14 +887,14 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
   `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
   or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS (default
-  host port `30684`, off until published) or Unraid (empty by default) template. With **Sharing port's HTTPS** off, that
+  host port `38732`, off until published) or Unraid (empty by default) template. With **Sharing port's HTTPS** off, that
   port serves plain HTTP: when your tunnel or reverse proxy runs on the same host, bind
   `127.0.0.1:${SHARING_PUBLISHED_PORT:-8732}:8444` (or restrict the port with a firewall) rather than exposing plain HTTP
   to the network.
 - **Cloudflare Tunnel example:** set **Sharing address** to `https://share.example.org`, then point that public hostname
   at the sharing port only — `http://app:8444` on the compose network or `http://127.0.0.1:8732` on the host (on
-  TrueNAS, `30684` by default) — never at one of the other ports above.
-- **Caddy example** (with **Sharing address** set to `https://share.example.org`; replace `8732` with `30684` on TrueNAS
+  TrueNAS, `38732` by default) — never at one of the other ports above.
+- **Caddy example** (with **Sharing address** set to `https://share.example.org`; replace `8732` with `38732` on TrueNAS
   if you keep its default):
   ```caddyfile
   share.example.org {

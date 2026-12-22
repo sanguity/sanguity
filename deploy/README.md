@@ -3,8 +3,8 @@
 One-click installs from the self-hosting app catalogs. Every template runs the published image,
 `ghcr.io/sanguity/sanguity` (built by [`release.yml`](../.github/workflows/release.yml) from a version tag), and sets the
 same things [`compose.release.yaml`](../compose.release.yaml) does: the data folder, the web port and the
-phone-upload port (8730 and 8731; the TrueNAS app's defaults are 30681 and 30682, free in its catalog), the optional
-built-in HTTPS port (8443 inside; TrueNAS 30683) and sharing port (8444 inside, 8732 published; TrueNAS 30684; both off
+phone-upload port (8730 and 8731; the TrueNAS app's defaults are 38730 and 38731, in its catalog's range), the optional
+built-in HTTPS port (8443 inside; TrueNAS 38443) and sharing port (8444 inside, 8732 published; TrueNAS 38732; both off
 until published), the time zone,
 the user and group the app runs as, and a folder for the encryption key kept apart from the data and its backups.
 
@@ -109,8 +109,8 @@ Nothing is sent to any store: each submission is made by hand, from these files 
   `receiver`; no legacy question; the first steps in the app's notes; `item.yaml` a copy of `app.yaml`'s fields;
   the icon and screenshots on TrueNAS's media host or this repository's.
 
-With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library at the commit `check.yml` pins
-(`lib_version` must be the newest library there, with its hash) and compares the rendered compose file. It then runs
+With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library at the commit in
+[`catalogs.env`](catalogs.env) (`lib_version` must be the newest library there, with its hash) and compares the rendered compose file. It then runs
 TrueNAS's own `check_metadata.py` on a copy of the app at that commit (the metadata their script generates must be
 what's committed) and `port_validation.py` (no other app's default port taken). The `release-image` job runs the
 image both ways, as `compose.release.yaml`'s services and as the all-in-one container, through the same smoke test

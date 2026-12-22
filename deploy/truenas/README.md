@@ -8,7 +8,7 @@
 | `app.yaml` | The catalog entry: name, version, the image's `app_version`, the app library version, run-as user, and what TrueNAS's metadata script fills in (`lib_version_hash`, `run_as_context`, `risks`), committed as it writes them |
 | `item.yaml` | Categories, icon and screenshots for the catalog page |
 | `ix_values.yaml` | The image (`ghcr.io/sanguity/sanguity:<version>`) and the container names |
-| `questions.yaml` | The install form: time zone, user and group, the four ports (web 30681, phone uploads 30682, built-in HTTPS 30683 and sharing port 30684, both off until published), the six storage locations, labels, resources |
+| `questions.yaml` | The install form: time zone, user and group, the four ports (web 38730, phone uploads 38731, built-in HTTPS 38443 and sharing port 38732, both off until published), the six storage locations, labels, resources |
 | `templates/docker-compose.yaml` | Renders the four services with TrueNAS's app library, plus its `permissions` container |
 | `templates/test_values/basic-values.yaml` | Values TrueNAS's CI renders and starts the app with |
 
@@ -50,8 +50,11 @@ The owner does this, in their own words: nothing in this repository posts to tru
    fork it and copy `truenas/sanguity/` from the release's `store-files-X.Y.Z.tar.gz` (see
    [`../README.md`](../README.md)) to `ix-dev/community/sanguity/`. Its image is already pinned by digest, the way the
    other apps' are (`"1.2.0@sha256:..."`), and `app_version` is the release.
-3. Keep `version` at `1.0.0`. `lib_version` and `lib_version_hash` are the newest library at the commit `check.yml`
-   pins; if their `library/hashes.yaml` has a newer one by then, bump both and the pin here first.
+3. Keep `version` at `1.0.0`. The catalog moves daily, so on the day, before copying: if their `library/hashes.yaml`
+   has a newer library than `app.yaml`'s `lib_version`, or `python3 .github/scripts/port_validation.py` finds one of
+   our default ports taken, change it here first (`lib_version` and `lib_version_hash`, or the port in
+   `questions.yaml`; and `TRUENAS_APPS` in [`../catalogs.env`](../catalogs.env) to their newest commit), then build the
+   files again as in step 5.
 4. In the fork (it needs Docker): `python3 .github/scripts/check_metadata.py --train community --app sanguity` finds
    nothing to change; `python3 .github/scripts/port_validation.py` finds no default taken (if one is, take the next
    free ones it prints, here first); `python3 .github/scripts/ci.py --app sanguity --train community --test-file

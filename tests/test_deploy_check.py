@@ -274,7 +274,7 @@ class UpdaterService(unittest.TestCase):
 
 
 class TrueNASLibrary(unittest.TestCase):
-    """(#1758) lib_version is the newest library at the catalog commit check.yml pins (library/hashes.yaml there), and
+    """(#1758) lib_version is the newest library at the catalog commit deploy/catalogs.env gives (library/hashes.yaml there), and
     lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in; versions compare as numbers."""
 
     def setUp(self):
@@ -299,9 +299,9 @@ class TrueNASLibrary(unittest.TestCase):
         self.assertEqual(self.run_lib("2.3.23", "d"), (os.path.join(self.lib, "2.3.23"), []))
         with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "app.yaml"), encoding="utf-8") as f:
             app = yaml.safe_load(f)
-        # owner OK 2026-12-18 (#1758 Q1): was 2.3.19 with no hash; library 2.3.23 at truenas/apps ef9dc240
+        # owner OK 2026-12-22 (#1757 slices 5-8 Q2): was 2.3.23 at truenas/apps ef9dc240; the newest at 2a91d653
         self.assertEqual((app["lib_version"], app["lib_version_hash"]),
-                         ("2.3.23", "3d26067e8302623d1d0fe93d20f5e38f38268cc39977f1bdc3a9a2b1d2a0e84a"))
+                         ("2.3.24", "e7d267a3d06a268abd65e89f72f8b1d71bf4e958056a96bf69de145786bbdf06"))
 
     def test_a_name_that_isnt_a_version(self):
         """(#1758 review M4) A key of hashes.yaml that isn't a dotted number never stops the check: it isn't the newest."""
@@ -333,7 +333,7 @@ def attr(node, *names):
 
 class TrueNASCatalog(unittest.TestCase):
     """(#1758) The TrueNAS app as its catalog's CONTRIBUTIONS.md and scripts (generate_metadata.py, port_validation.py,
-    at the commit check.yml pins) want it, as far as its files show: the repo's own passes, each mistake fails alone."""
+    at the commit deploy/catalogs.env gives) want it, as far as its files show: the repo's own passes, each mistake fails alone."""
     DIR = os.path.join(ROOT, "deploy", "truenas", "sanguity")
 
     def setUp(self):
@@ -417,9 +417,9 @@ class TrueNASCatalog(unittest.TestCase):
                 {"variable": "cookie_secure", "label": "x", "schema": {"type": "string", "default": "auto"}})),
             ("30000-40000", default("web_port", 29999)),
             ("30000-40000", default("https_port", 40001)),
-            ("30000-40000", default("receiver_port", 30681)),   # the web port's
+            ("30000-40000", default("receiver_port", 38730)),   # the web port's
             ("ports other than the defaults",
-             lambda p: p["tvs"]["changed-values.yaml"]["network"]["receiver_port"].update(port_number=30682)),
+             lambda p: p["tvs"]["changed-values.yaml"]["network"]["receiver_port"].update(port_number=38731)),
             ("setup_as_helper", template('{% do setup.setup_as_helper(profile="") %}',
                                          '{% do setup.restart.set_policy("on-failure", 1) %}')),
             ("setup_as_helper", template('{% do setup.setup_as_helper(profile="") %}\n',
