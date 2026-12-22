@@ -53,7 +53,7 @@ function prepRefLine(i) {
   const k = PREP_REF[i.kind] || "Record", t = i.target, day = d => d ? fmtD(dayTs(d)) : "";
   if (!t) return `${k} · ${i.gone || "No longer in the records"}`;
   if (i.kind === "journal") return [k, day(t.t), (t.title || "") + (t.severity != null ? ` (severity ${t.severity})` : "")].filter(Boolean).join(" · ");
-  if (i.kind === "result") return [k, day(t.d), [t.name, t.value, t.unit].filter(Boolean).join(" "), t.flag, t.range && `range ${t.range}`].filter(Boolean).join(" · ");
+  if (i.kind === "result") return [k, day(t.on || t.d), [t.name, t.value, t.unit].filter(Boolean).join(" "), t.flag, t.range && `range ${t.range}`].filter(Boolean).join(" · ");
   return [k, t.text, t.due && `by ${day(t.due)}`, t.done && "done"].filter(Boolean).join(" · ");
 }
 /* an item's ⋯ button's name, "Question 2: more": each kind counted on its own, as the list numbers its questions */
@@ -88,9 +88,10 @@ const PREP_AFTER_VIEWER = "You can tick and answer your own questions; the share
 const PREP_NO_NEXT = "There's no appointment coming up in the records to carry them to.";
 const PREP_FU_PRIVATE = "This question is only yours, but a follow-up is seen by everyone who can see this profile.";
 const PREP_GONE = "That visit prep isn't here any more.";   // (visitprep.NO_PREP's words)
-/* an appointment's day as the server reads it (summary._day): its first ten characters, a day the calendar has */
+/* an appointment's day as the server reads it (summary.local_day): this person's own for a time with an offset, else its
+   first ten characters; a day the calendar has */
 const prepApptDay = a => { const d = typeof a?.t === "string" ? a.t.slice(0, 10) : "", t = Date.parse(d + "T12:00:00Z");
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d ? d : null; };
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d ? (/T.*(Z|[+-]\d{2}:?\d{2})$/i.test(a.t) ? isoDay(zParse(a.t)) : d) : null; };
 const prepName = a => a?.who || a?.where || a?.title || "";
 /* the questions this person may still tick: open ones, their own, or any for an owner or editor */
 const prepToTick = (p, role) => (p?.items || []).filter(i => i.kind === "question" && i.state === "open" && (i.private || role !== "viewer")).length;

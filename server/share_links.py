@@ -34,7 +34,8 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
   labs       for "results": the lab series to show, by name; empty = every lab. A test's name brings its results in each
              unit (#1648), but for a unit left unticked as the link was made (LEFT)
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
-             are also only those from the day of the view on.
+             are also only those from the day of the view on. Days and times are those of the owner who made the link
+             (their time zone, #1671), as their pages say them.
   seenAs     (#1678) the name the link's page is headed by, where its maker gave one other than the profile's;
              without it (as in every link made before it was asked), the profile's name as it reads at the view
 
@@ -366,8 +367,8 @@ def photo(db, link, photo_id):
     scope = json.loads(crypto.dec(link["scope"]))
     if "journal_photos" not in scope["sections"] or "journal" not in scope["sections"]:
         return None
-    pid = link["profile_id"]
-    if not any(p.get("id") == photo_id for j in journal.listing(db, pid) if _in(summary._day(j.get("t")), scope)
+    pid, day = link["profile_id"], summary.days(db, link["created_by"])   # (as _build's)
+    if not any(p.get("id") == photo_id for j in journal.listing(db, pid) if _in(day(j.get("t")), scope)
                for p in j.get("photos") or []):
         return None
     return journal_photos.get(db, pid, photo_id)
@@ -428,6 +429,8 @@ def _build(db, link, today, section):
     scope, pid = json.loads(crypto.dec(link["scope"])), link["profile_id"]
     if section:   # only that section's records are read and built
         scope = {**scope, "sections": [section]}
+    day, tz = summary.days(db, link["created_by"]), summary.time_zone(db, link["created_by"])   # (#1671) its maker's days
+    at = lambda t: _text(summary.local_time(t, tz), 25)   # noqa: E731
     today = today or settings.local_now(db, link["created_by"]).date().isoformat()
     body = records.served(db, pid)
     data = json.loads(body) if body else {}
@@ -438,9 +441,9 @@ def _build(db, link, today, section):
     want = set(scope["sections"])
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)
-        got = [{"t": _text(e.get("t"), 25), "kind": e.get("k"), "title": _text(e.get("title"), 300),
-                **({"end": _text(e.get("end"), 25) or None, "sub": _text(e.get("sub"), 300)} if more else {})}
-               for e in events if e.get("k") in kinds and _in(summary._day(e.get("t")), scope)]
+        got = [{"t": at(e.get("t")), "kind": e.get("k"), "title": _text(e.get("title"), 300),
+                **({"end": at(e.get("end")) or None, "sub": _text(e.get("sub"), 300)} if more else {})}
+               for e in events if e.get("k") in kinds and _in(day(e.get("t")), scope)]
         return sorted(got, key=lambda r: r["t"], reverse=True)
 
     if "visits" in want:
@@ -476,9 +479,9 @@ def _build(db, link, today, section):
             if isinstance(s, dict) and s.get("name") and s.get("panel") and not s.get("watch"):
                 panel.setdefault(s["name"], _text(s["panel"], 120))
         labs = []
-        for s in summary.each(summary._series(rdata)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
+        for s in summary.each(summary._series(rdata, day=day)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
-            pts = [{"t": _text(p["t"], 25), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
+            pts = [{"t": at(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
                     "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
                     **({"reported": _text(p["reported"], 120)} if p.get("reported") else {})}   # (#1540: shown in another unit)
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
@@ -494,8 +497,8 @@ def _build(db, link, today, section):
             if not isinstance(s, dict) or not s.get("name") or s.get("watch"):
                 continue
             for x in s.get("txt") or []:
-                if isinstance(x, list) and len(x) >= 2 and _in(summary._day(x[0]), scope) and _text(x[1]):
-                    words.setdefault(s["name"], []).append({"t": _text(x[0], 25), "value": _text(x[1])})
+                if isinstance(x, list) and len(x) >= 2 and _in(day(x[0]), scope) and _text(x[1]):
+                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1])})
         for name, said in words.items():
             said = sorted({(w["t"], w["value"]): w for w in said}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)
@@ -507,14 +510,14 @@ def _build(db, link, today, section):
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]
-        out["appointments"] = sorted(({"t": _text(u.get("t"), 25), "title": _text(u.get("title"), 300) or "Appointment",
+        out["appointments"] = sorted(({"t": at(u.get("t")), "title": _text(u.get("title"), 300) or "Appointment",
                                        "who": _text(u.get("who"), 200), "where": _text(u.get("where"), 200)}
-                                      for u in ups if _in(summary._day(u.get("t")), scope) and summary._day(u.get("t")) >= today),
+                                      for u in ups if _in(day(u.get("t")), scope) and day(u.get("t")) >= today),
                                      key=lambda u: u["t"])
     if "journal" in want:   # with where on the body, the group and the day's mood (#161), an entry's medication
         pics = "journal_photos" in want   # (#518) unless it's one hidden by hand (#1093); photos only when ticked
         hid = medications.hidden_test(data)
-        out["journal"] = sorted(({"t": _text(j.get("t"), 25), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
+        out["journal"] = sorted(({"t": at(j.get("t")), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
                                   "severity": j.get("severity"), "note": str(j.get("note") or "")[:4000],
                                   **({"med": _text(j["med"], journal.MED_MAX)} if j.get("med") and not hid(j["med"]) else {}),
                                   **({"mood": j.get("mood"), "energy": j.get("energy")} if j.get("kind") == "mood" else {}),
@@ -522,7 +525,7 @@ def _build(db, link, today, section):
                                   **({"group": _text(j["group"], 80)} if j.get("group") else {}),
                                   **({"photos": [{"id": p["id"], "alt": _text(p.get("alt"), 300)} for p in j["photos"]]}
                                      if pics and j.get("photos") else {})}
-                                 for j in data.get("journal") or [] if isinstance(j, dict) and _in(summary._day(j.get("t")), scope)),
+                                 for j in data.get("journal") or [] if isinstance(j, dict) and _in(day(j.get("t")), scope)),
                                 key=lambda j: j["t"], reverse=True)
     if "costs" in want:
         num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) and not common.too_much_money(v) else None

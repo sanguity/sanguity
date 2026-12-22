@@ -174,6 +174,23 @@ def time_zone(db, uid):
     return None
 
 
+def days(db, uid):
+    """local_day in this person's own time zone, for readers that take a day() (_series, _visits, _upcoming_rows,
+    visitprep): an appointment at 23:00 UTC is the next morning's in Sydney (#1671)."""
+    tz = time_zone(db, uid)
+    return lambda t: local_day(t, tz)
+
+
+def local_time(t, tz=None):
+    """A time with "Z" or an offset as the wall clock said it in tz (None: the server's), without one: for a page that
+    shows it as written (a share link's, in its maker's zone); any other, as it is."""
+    try:
+        x = datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+        return x.astimezone(tz).replace(tzinfo=None).isoformat() if x.tzinfo else t
+    except (ValueError, OverflowError):
+        return t
+
+
 def fmt_date(d):
     if not d:
         return ""
@@ -321,7 +338,7 @@ def at_cell(p, row=False):
             **({"reported": p["reported"]} if p.get("reported") else {})}   # (#1540: shown in another unit, what was reported)
 
 
-def _series(data, rcfg=None):
+def _series(data, rcfg=None, day=_day):
     """{name: {"name", "unit", "pts": [point dict with its source], "also": [the name's series in other units]}}: every
     import's series of a name and unit put together (the same test from two sources is one trend), each result keeping
     its own range. Two copies of one result (the same time, value as given and unit: from two sources, or twice from
@@ -338,7 +355,8 @@ def _series(data, rcfg=None):
     different ranges, #847), as do two copies saying different things, never one's range beside the other's flag, a
     flagged one after an unflagged one at their time, so a trend's Now and its chart's latest dot are the flagged one.
     A point's "unlisted": its lab events (every copy's) were hidden by hand, so it's on no lab day (crossmatch.unlisted,
-    #950), though it's in trends and charts still."""
+    #950), though it's in trends and charts still. day: a time's day (days(): the person's own), each result's "d"; its
+    "w" the day as written, the same for everyone (a visit prep's reference, whoever reads it)."""
     imports = data.get("imports") or {}
     label = lambda imp: (imports.get(str(imp)) or {}).get("label") or ""
     by = {}
@@ -348,7 +366,7 @@ def _series(data, rcfg=None):
         unit, same = s.get("unit") or "", s.get("same") if isinstance(s.get("same"), dict) else {}
         apart = s.get("apart") if isinstance(s.get("apart"), dict) else {}
         unlisted = s.get("unlisted") if isinstance(s.get("unlisted"), dict) else {}
-        pts, judged = [_pt(raw) for raw in s.get("pts") or []], False
+        pts, judged = [{**p, "w": p["d"], "d": p["d"] and day(p["t"])} for p in map(_pt, s.get("pts") or [])], False
         join = s.get("join")   # (#1540) in its test's first series' unit, as the page charts it (units.annotate)
         if isinstance(join, list) and len(join) == 2 and isinstance(join[0], str) and join[0] and _num(join[1]) \
                 and common.finite(join[1]) and join[1] > 0:
@@ -364,7 +382,7 @@ def _series(data, rcfg=None):
                                                              "unlisted": bool(unlisted.get(str(n))), "judged": judged})
     out, tests = {}, {k: {p["test"] for p in pts} for k, pts in by.items()}   # (#1648: what a pick matches, picked())
     for (name, unit), pts in by.items():
-        pts.sort(key=lambda p: str(p["t"]))
+        pts.sort(key=lambda p: (p["d"], str(p["t"])))   # (its day first: a date alone sorts among times with an offset)
         kept, at = [], {}
         for p in pts:   # (as the page's same.js isCopy compares them)
             key = (p["t"], p["v"], p["text"], p["lo"], p["hi"], p["flag"], p["edge"], p.pop("apart"))
@@ -377,10 +395,10 @@ def _series(data, rcfg=None):
                 k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util-app.js labDraws)
         pts = [{**(p if p.pop("judged") else _judged(p, test, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
                for p in kept for test in [p.pop("test")]]   # (#1648) a range set in Settings is its test's
-        pts.sort(key=lambda p: (str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
+        pts.sort(key=lambda p: (p["d"], str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
         out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts, "tests": tests[(name, unit)]})
     for name, ss in out.items():
-        ss.sort(key=lambda s: str(s["pts"][-1]["t"]), reverse=True)   # the latest result's unit first
+        ss.sort(key=lambda s: (s["pts"][-1]["d"], str(s["pts"][-1]["t"])), reverse=True)   # the latest result's unit first
         out[name] = {**ss[0], "also": ss[1:]}
     return out
 
@@ -401,23 +419,23 @@ def picked(series, names):
                               for x in [*([n] if n in series else []), *(k for k, s in series.items() if any(n in u["tests"] for u in [s, *s["also"]]))]))
 
 
-def _visits(data, now):
-    past = [e for e in data.get("events") or [] if e.get("k") == "visit" and not e.get("hidden") and _day(e.get("t"))
-            and _day(e.get("t")) < now]
-    past.sort(key=lambda e: str(e.get("t")), reverse=True)
-    return [{"date": _day(e["t"]), "title": e.get("title") or "Visit", "sub": e.get("sub") or ""} for e in past]
+def _visits(data, now, day=_day):
+    past = [(d, e) for e in data.get("events") or [] if e.get("k") == "visit" and not e.get("hidden") and (d := day(e.get("t")))
+            and d < now]
+    past.sort(key=lambda x: (x[0], str(x[1].get("t"))), reverse=True)
+    return [{"date": d, "title": e.get("title") or "Visit", "sub": e.get("sub") or ""} for d, e in past]
 
 
-def _upcoming_rows(data, now):
-    """The records' appointments from today on, soonest first, as they are (visitprep.ident reads them)."""
-    rows = [u for u in data.get("upcoming") or [] if isinstance(u, dict) and _day(u.get("t")) and _day(u.get("t")) >= now]
-    rows.sort(key=lambda u: str(u.get("t")))
+def _upcoming_rows(data, now, day=_day):
+    """The records' appointments from today on, soonest first, as they are (visitprep.ident reads them). day: as _series'."""
+    rows = [u for u in data.get("upcoming") or [] if isinstance(u, dict) and (day(u.get("t")) or "") >= now]
+    rows.sort(key=lambda u: (day(u.get("t")), str(u.get("t"))))
     return rows
 
 
-def _upcoming(data, now):
-    return [{"date": _day(u["t"]), "title": u.get("title") or "Appointment", "who": u.get("who") or "",
-             "where": u.get("where") or ""} for u in _upcoming_rows(data, now)]
+def _upcoming(data, now, day=_day):
+    return [{"date": day(u["t"]), "title": u.get("title") or "Appointment", "who": u.get("who") or "",
+             "where": u.get("where") or ""} for u in _upcoming_rows(data, now, day)]
 
 
 def _medications(data, now):
@@ -447,7 +465,7 @@ def options(db, pid, uid):
     """What the page offers before building: appointments (each with its identity, visitprep.ident: the visit prep's,
     #1668), past visits, labs and the key labs."""
     from . import visitprep   # (here: visitprep imports this module)
-    now = today(db, uid).isoformat()
+    now, day = today(db, uid).isoformat(), days(db, uid)
     data = records.assemble(db, pid) or {"events": [], "labs": []}
     cfg = settings.merged(db, pid, uid)
     series = _series(data)
@@ -457,8 +475,8 @@ def options(db, pid, uid):
     ticked = set((cfg.get("summary") or {}).get("ticked") or [])   # unless Settings ticks them at first (#186)
     secs = [{"id": s, "label": l, **({"off": True} if s in measures.IDS and s not in ticked else {})} for s, l in sections()
             if s not in measures.IDS or s in have]
-    return {"today": now, "upcoming": [{**u, "ident": visitprep.ident(r)} for u, r in zip(_upcoming(data, now), _upcoming_rows(data, now))],
-            "visits": _visits(data, now)[:40],
+    return {"today": now, "upcoming": [{**u, "ident": visitprep.ident(r)} for u, r in zip(_upcoming(data, now, day), _upcoming_rows(data, now, day))],
+            "visits": _visits(data, now, day)[:40],
             "labs": sorted(({"name": n, "label": common.display_name(n, nick, shown)} for n in series), key=lambda x: x["label"].lower()),
             "keyLabs": key_labs, "sections": secs,
             # (#1373) each condition the records list, for the page's list to leave some out of one summary
@@ -475,12 +493,12 @@ def build(db, pid, uid, profile_name, opts):
     (visitprep.print_rows): what's sent of them is ignored."""
     from . import visitprep   # (here: visitprep imports this module)
     now_d = today(db, uid)
-    now = now_d.isoformat()
+    now, day = now_d.isoformat(), days(db, uid)
     data = records.assemble(db, pid) or {"events": [], "labs": []}
     cfg = settings.merged(db, pid, uid)
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
-    series = _series(data, ranges.config(cfg))   # the ranges set, with About this person's birth date and sex (#194)
-    visits, upcoming = _visits(data, now), _upcoming(data, now)
+    series = _series(data, ranges.config(cfg), day)   # the ranges set, with About this person's birth date and sex (#194)
+    visits, upcoming = _visits(data, now, day), _upcoming(data, now, day)
     # (#1668) "questions", the old id, is "prep" for one release: a page from before sends it
     asked = {"prep" if x == "questions" else x for x in opts.get("sections") or []}   # (#1373) in the order sections() gives them, Allergies and Conditions first
     wanted = [s for s, _ in sections() if s in asked]
@@ -580,7 +598,7 @@ def build(db, pid, uid, profile_name, opts):
     if "appointments" in wanted:
         out["appointments"] = [{**u, "this": i == appt} for i, u in enumerate(upcoming[:10])]
     if "prep" in wanted:   # (#1668) the chosen appointment's visit prep (by its identity), else the general one
-        out["prep"] = visitprep.print_rows(db, pid, uid, visitprep.ident(_upcoming_rows(data, now)[appt]) if appt is not None else None,
+        out["prep"] = visitprep.print_rows(db, pid, uid, visitprep.ident(_upcoming_rows(data, now, day)[appt]) if appt is not None else None,
                                            now_d, data=data)
     mw = [x for x in wanted if x in measures.IDS]   # the phone's and watch's measures (#225): since the "since" day
     if mw:

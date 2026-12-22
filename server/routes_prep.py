@@ -94,7 +94,7 @@ def match(pid: int, prep_id: str, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
     with _said():
         p = visitprep.prep_id_of(db, pid, prep_id, general=False)
-        return {"offers": visitprep.offers(db, pid, p, summary.today(db, s["id"]))}
+        return {"offers": visitprep.offers(db, pid, p, summary.today(db, s["id"]), s["id"])}
 
 
 @router.post("/api/profiles/{pid}/prep")
@@ -284,7 +284,7 @@ def make_followup(pid: int, prep_id: str, iid: int, body: FollowUp, request: Req
             raise visitprep.PrepError(visitprep.FU_ASKED)
         if b.get("followup") and followups.get(db, pid, b["followup"]):
             raise visitprep.Taken(visitprep.HAS_FOLLOWUP)
-        f = {**body.model_dump(by_alias=True), "about": visitprep.followup_about(db, pid, p), "done": False}
+        f = {**body.model_dump(by_alias=True), "about": visitprep.followup_about(db, pid, p, s["id"]), "done": False}
         f.pop("was", None)
         try:
             f = followups.check(f, settings.local_now(db, s["id"]).date())
