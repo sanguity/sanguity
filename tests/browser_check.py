@@ -9765,6 +9765,7 @@ def payments_settings_check(browser, base, cookies, check):
         check("Profile → Dashboard → Costs (#1164, finance 6): each kind in its review's words with named Change and Forget buttons",
               s1[0] == ["Payments spreadsheet (CSV): words clinic, dental",
                         "Firefly III: categories Medical, Pharmacy; tag HSA",
+                        # moved 2026-12-21 (#1164): the choice saved above has codes on, which the line left out before
                         "OFX or QFX: every payment from Card …0921; word pharmacy; merchants whose code says health care"]
               and len(s1[1]) == 3 and len(s1[2]) == 3, s1)
 
