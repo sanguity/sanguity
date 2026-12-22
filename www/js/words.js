@@ -1,7 +1,7 @@
 /* Sanguity · Words in your records (#1520 slice 11): one searchable, plain-language page (#words) built from the same
    explanations index the popovers use (GET explanations, server/explanations.py, loaded by explain.js). Sections sit in
-   spec order: Results, Panels, Labs (A–Z by the name the person sees; only labs this profile has by default, with a
-   Show all labs toggle), Units, Costs, Record kinds.
+   spec order: Results, Panels, Labs (A–Z by the name the person sees, else the app's own name for it, the index's; only
+   labs this profile has by default, with a Show all labs toggle), Units, Costs, Record kinds.
 
    Never shows a value, date, flag, range or count from any record: the only thing read from SERIES is which labs this
    profile has (non-watch series, matched by explainFind) and each lab's shown name (nice(s.name)). Every text node is
@@ -10,74 +10,9 @@
 "use strict";
 const WORDS_ORDER = ["results", "panels", "labs", "units", "costs", "records"];
 const WORDS_HEADINGS = {results: "Results", panels: "Panels", labs: "Labs", units: "Units", costs: "Costs", records: "Record kinds"};
-const WORDS_ACRONYMS = new Set([
-  "abl", "acth", "alt", "ana", "anc", "anca", "ast", "bcr", "bk", "bkv", "bmi", "bnp", "bun", "cbc", "ck", "ckd", "cmp", "cmv",
-  "cpk", "crp", "dhea", "dna", "ebv", "epi", "esr", "fpg", "fsh", "gfr", "ggt", "ggtp", "gt", "hbv", "hct", "hcv", "hdl", "hgb",
-  "hiv", "inr", "is", "iu", "ldh", "ldl", "lh", "mch", "mchc", "mcv", "mma", "mpo", "mpv", "naat", "nih", "nt",
-  "ogtt", "oh", "pcr", "pra", "prl", "psa", "pt", "pth", "ptt", "rbc", "rdw", "rna", "rpr", "sgot", "sgpt", "shbg",
-  "t3", "t4", "tbii", "tg", "tibc", "tpo", "trab", "tsat", "tsh", "tsi", "ua", "ufc", "vldl", "wbc",
-]);
-const WORDS_SPECIAL = {
-  "a1c": "A1c", "abl1": "ABL1", "aptt": "aPTT", "b12": "B12", "b2m": "B2M", "bcr": "BCR", "c3": "C3", "c4": "C4",
-  "ca125": "CA-125", "cd4": "CD4", "cd8": "CD8", "cea": "CEA", "co2": "CO2", "dsdna": "dsDNA", "e2": "E2",
-  "egfr": "eGFR", "ft3": "FT3", "ft4": "FT4", "hba1c": "HbA1c", "hbeag": "HBeAg", "hbf": "HbF", "hbs": "HbS",
-  "hbsag": "HBsAg", "hcg": "hCG", "hgba1c": "HgbA1c", "hs": "hs", "iga": "IgA", "ige": "IgE", "igg": "IgG",
-  "igm": "IgM", "lpa": "Lp(a)", "p24": "p24", "pr3": "PR3", "probnp": "proBNP", "spo2": "SpO2", "tgab": "TgAb",
-  "ttg": "tTG", "uacr": "uACR", "upcr": "uPCR",
-};
-const WORDS_LETTER_AFTER = new Set(["vitamin", "hepatitis", "hep", "hemoglobin", "hgb", "immunoglobulin", "cyclosporine", "group"]);
 const wordsState = {q: "", allLabs: false};
 
 const wordsCap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
-function wordsTitle(raw) {
-  const s = String(raw || "").trim();
-  if (!s) return "";
-  const parts = s.split(/([\s()/,+-]+)/);
-  let prev = "", first = true;
-  const out = parts.map(tok => {
-    if (!tok || /^[\s()/,+-]+$/.test(tok)) return tok;
-    const low = tok.toLowerCase();
-    let res = tok;
-    if (Object.hasOwn(WORDS_SPECIAL, low)) {
-      res = WORDS_SPECIAL[low];
-    } else if (WORDS_ACRONYMS.has(low)) {
-      res = low.toUpperCase();
-    } else if (/^[a-g,s]$/i.test(low) && WORDS_LETTER_AFTER.has(prev)) {
-      res = low.toUpperCase();
-    } else if (first) {
-      res = wordsCap(low);
-    } else {
-      res = low;
-    }
-    prev = low;
-    first = false;
-    return res;
-  }).join("");
-  return out;
-}
-function wordsNameScore(s) {
-  let score = 0;
-  if (/\(external\)|lymphcyte/i.test(s)) score += 100;
-  if (/by naat|iu\/ml|\.total|calc \(nih\)|westergren/i.test(s)) score += 80;
-  if (/,\s*auto$|#/i.test(s)) score += 40;
-  if (/,\s*(serum|plasma|blood|bld|urine|stool|saliva)\b/i.test(s)) score += 30;
-  if (/\b(sgot|sgpt|fk506)\b/i.test(s)) score += 30;
-  if (/\b(qnt|cnt|ag|ab|bili|chol|creat|plat|trig|microalb|retic|squam|hep|alk|phos|baso|lymph|lymphs|mono|neut|abs|hgb|tg)\b/i.test(s)) score += 25;
-  if (/^%|-c$/i.test(s)) score += 25;
-  if (/,/.test(s)) score += 20;
-  if (/\//.test(s) && !/\b(ag\/ab|kappa\/lambda|albumin\/creatinine|protein\/creatinine)\b/i.test(s)) score += 15;
-  if (/\([^)]*\)/.test(s) && !/\((ckd-epi|a|24 hr|clinic|log|absolute)\)/i.test(s)) score += 10;
-  if (/^[a-z]{1,3}$/i.test(s) && !/^(alt|ast|bnp|bun|ck|crp|esr|ggt|hdl|inr|ldh|ldl|mch|mcv|mpv|psa|pt|pth|ptt|rbc|rdw|rpr|tsh|tsi|wbc|bmi|c3|c4|cd4|t3|t4|b12|e2)$/i.test(s)) score += 12;
-  if (s.length <= 4) score += 6;
-  if (s.length > 30) score += s.length - 30;
-  return score;
-}
-function wordsPickName(list) {
-  if (!list || !list.length) return "";
-  return list.slice().sort((a, b) =>
-    wordsNameScore(a) - wordsNameScore(b) || a.length - b.length || a.localeCompare(b, "en", {sensitivity: "base"})
-  )[0];
-}
 function wordsLabPage(n, names, codesByLab) {
   if (!TEST_PAGES) return null;
   const own = (o, k) => o && Object.hasOwn(o, k) ? o[k] : null;
@@ -118,7 +53,7 @@ function wordsSections({allLabs = false} = {}) {
   }
   const panels = (EXPLAIN.panels || []).map((p, n) => {
     const names = panelNamesByIdx.get(n) || [];
-    const title = wordsTitle(names[0] || "");
+    const title = wordsCap(names[0]);   // (the panel's own name, first in the index)
     return {id: `panel-${n}`, title, aliases: names, text: p.text, credit: p.credit || "", reviewed: p.reviewed === true,
       page: wordsPanelPage(p.page, title)};
   }).sort(wordsAlpha);
@@ -148,7 +83,7 @@ function wordsSections({allLabs = false} = {}) {
   const labIndices = allLabs ? labEntries.map((_, n) => n) : [...profileLabs.keys()];
   const labs = labIndices.map(n => {
     const e = labEntries[n], names = labNamesByIdx.get(n) || [], mine = profileLabs.get(n);
-    const title = mine ? mine.shown[0] : wordsTitle(wordsPickName(names));
+    const title = mine ? mine.shown[0] : names[0] || "";   // (the app's name for it, first in the index)
     const aliases = [...new Set([...(mine ? mine.shown.slice(1) : []), ...names])];
     const page = mine && typeof testPage === "function"
       ? (mine.raw.map(r => testPage(r)).find(p => p && /^https:\/\//.test(p.url || "")) || wordsLabPage(n, names, labCodesByIdx))

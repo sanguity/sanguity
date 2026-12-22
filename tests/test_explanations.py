@@ -1329,32 +1329,24 @@ class WordsPage(unittest.TestCase):
         self.assertEqual(res["none"], [])
         self.assertEqual([s["id"] for s in res["empty"]], ["results", "panels", "labs", "units", "costs", "records"])
 
-    def test_words_readable_titles_and_embedded_acronyms(self):
-        from pagejs import page_js
-        ix = explanations.index()
-        got = page_js(
-            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = null, (() => {{ "
-            "const all = wordsSections({allLabs: true}).find(s => s.id === 'labs').items; "
-            "const byId = Object.fromEntries(all.map(x => [x.id, x.title])); "
-            "const cases = ['cmv pcr', 'hbv dna', 'hcv rna', 'bkv dna', 'hiv-1 rna', 'egfr (ckd-epi)', 'beta-hcg', "
-            "'immunoglobulin a', 'immunoglobulin g', 'hemoglobin f', 'hemoglobin s', 'bcr-abl is', 'anti-tg antibodies', "
-            "'vitamin d', 'vitamin b12', 'spo2 (clinic)', 'ttg-iga', 'hba1c']; "
-            "return {byId, formatted: cases.map(c => wordsTitle(c))}; })())",
-            ["explain.js", "words.js"],
-            "var SERIES = [], nice = n => n;",
-        )
-        self.assertEqual(got["formatted"], [
-            "CMV PCR", "HBV DNA", "HCV RNA", "BKV DNA", "HIV-1 RNA", "eGFR (CKD-EPI)", "Beta-hCG",
-            "Immunoglobulin A", "Immunoglobulin G", "Hemoglobin F", "Hemoglobin S", "BCR-ABL IS", "Anti-TG antibodies",
-            "Vitamin D", "Vitamin B12", "SpO2 (clinic)", "tTG-IgA", "HbA1c",
-        ])
-        self.assertEqual(got["byId"]["lab-49"], "CMV PCR")
-        self.assertEqual(got["byId"]["lab-53"], "HbA1c")
-        self.assertEqual(got["byId"]["lab-27"], "CKD-EPI eGFR")
-        self.assertEqual(got["byId"]["lab-125"], "Tacrolimus")
-        self.assertEqual(got["byId"]["lab-8"], "Neutrophils (absolute)")
-        self.assertNotIn("by naat", got["byId"]["lab-49"].lower())
-        self.assertNotIn("hemoglobin.total", got["byId"]["lab-53"].lower())
+    def test_words_labs_are_named_as_the_app_names_them(self):   # (slice 11 review) by the server, never guessed on the page
+        titles = self.words("Object.fromEntries(wordsSections({allLabs: true}).find(s => s.id === 'labs').items.map(x => [x.id, x.title]))")
+        want = {}
+        for n, e in enumerate(explanations.load()["labs"]):   # lab-aliases.json's display or name, else the condition preset's, else aka's
+            sp = lab_keys.spellings(e["labs"][0])
+            name = sp and sp[0]
+            want[f"lab-{n}"] = common.lab_defs().get(name, {}).get("display") or name or e["aka"][0]
+        self.assertEqual(titles, want)
+        by_code = lambda c: titles[f"lab-{explanations.index()['codes'][c]}"]   # noqa: E731
+        for code, name in (("3016-3", "TSH"), ("2132-9", "Vitamin B12"), ("3084-1", "Uric Acid"), ("29247-4", "Sirolimus"),
+                           ("2324-2", "GGT"), ("13457-7", "LDL cholesterol"), ("3520-4", "Cyclosporine"), ("777-3", "Platelets"),
+                           ("4548-4", "Hemoglobin A1c"), ("98979-8", "eGFR (CKD-EPI)"), ("751-8", "Neutrophils (absolute)"),
+                           ("11253-2", "Tacrolimus"), ("8480-6", "Blood pressure, systolic"), ("59408-5", "SpO2 (clinic)")):
+            self.assertEqual(by_code(code), name, code)
+        self.assertEqual(titles[f"lab-{explained('CMV PCR')}"], "CMV viral load")
+        self.assertEqual(len(set(titles.values())), len(titles), "each name once")
+        self.assertEqual(self.words("wordsSections().find(s => s.id === 'panels').items.map(x => x.title)"),
+                         sorted((e["names"][0] for e in explanations.load()["panels"]), key=str.lower))
 
     def words(self, expr, series=()):
         """expr on the shipped file's index, with words.js loaded as the page has it"""
