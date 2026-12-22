@@ -626,6 +626,10 @@ class File(unittest.TestCase):
             for u in e.get("checked", []):
                 self.assertRegex(u, r"\Ahttps://www\.(healthcare\.gov/glossary/[a-z-]+/|cms\.gov/.+/read-explanation-benefits)\Z", tid)
 
+        # (source review) agreed rates, in and out of network, and a denied claim's appeal: each on its own page
+        G = "https://www.healthcare.gov/glossary/"
+        self.assertEqual(costs["network"]["checked"], [G + "network/", G + "allowed-amount/", G + "in-network-coinsurance/"])
+        self.assertIn(G + "appeal/", costs["denied"]["checked"])
         self.assertIn("covered, in-network services", costs["oop-max"]["text"])
         self.assertIn("It is not a bill.", costs["eob"]["text"])
         self.assertIn("provider or pharmacy", costs["plan-paid"]["text"])
