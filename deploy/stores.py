@@ -11,6 +11,10 @@
                                       the CasaOS app with its pictures; that folder as DIR/store-files-X.Y.Z.tar.gz,
                                       and DIR/image-digest.txt (release.yml's stores job attaches both to the
                                       release; check.yml's templates job runs it with a made-up digest)
+  python3 deploy/stores.py unraid-run [--template FILE] [--image IMAGE] [--name NAME] [--set TARGET=VALUE]...
+                                      (#1757) print the arguments of the docker command Unraid makes of the template,
+                                      each ended by a NUL, for the tests that run it (check.yml's release-image job,
+                                      deploy-test.yml); --set fills a field in, named by its Target
 
 The stores' files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml, README.md, questions.yaml's
 descriptions and the template's note), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app
@@ -962,9 +966,57 @@ def bundle_main(argv):
     sys.exit(1 if bad else 0)
 
 
+def unraid_run(path, image=None, name=None, values=None):
+    """(#1757) The arguments of the docker command Unraid makes of the template at path (its webgui's
+    dynamix.docker.manager Helpers.php, xmlToCommand, which creates and then starts it: one docker run here): every
+    Config a -v, -p or -e, in order, then ExtraParams word for word. image, name and values ({a Config's Target: its
+    value}) are what a person changes on its form. As there, a folder left empty isn't mounted, while a port left empty
+    is still passed (":8443/tcp"), which Docker publishes on a free port of its own choosing."""
+    root = ET.parse(path).getroot()
+    def said(tag):
+        return (root.findtext(tag) or "").strip()
+    extra, values, name = said("ExtraParams"), dict(values or {}), name or said("Name")
+    if re.search(r"[^A-Za-z0-9 =:/._-]", extra):   # Unraid hands it to a shell; nothing here needs one
+        raise ValueError(f"ExtraParams has more than plain words: {extra}")
+    args = ["run", "-d", f"--name={name}", f"--net={said('Network')}", "--pids-limit", "2048", "-e", "HOST_OS=Unraid",
+            "-e", f"HOST_CONTAINERNAME={name}", "-l", "net.unraid.docker.managed=dockerman"]
+    for c in root.findall("Config"):
+        kind, target = c.get("Type"), c.get("Target")
+        value = values.pop(target) if target in values else (c.text or c.get("Default") or "")
+        if kind == "Path":
+            args += ["-v", f"{value}:{target}:{c.get('Mode')}"] if value.strip() else []
+        elif kind == "Port":
+            args += ["-p", f"{value}:{target}/{c.get('Mode')}"]
+        elif kind == "Variable":
+            args += ["-e", f"{target}={value}"]
+        else:
+            raise ValueError(f"Config {c.get('Name')} is a {kind}, which this doesn't write")
+    if values:
+        raise ValueError("no Config has the Target " + ", ".join(sorted(values)))
+    return [*args, *extra.split(), "--", image or said("Repository"), *said("PostArgs").split()]
+
+
+def unraid_run_main(argv):
+    ap = argparse.ArgumentParser(prog="stores.py unraid-run", description="(#1757) the docker command Unraid makes of the template, NUL-separated")
+    ap.add_argument("--template", default=_path(ROOT, UNRAID))
+    ap.add_argument("--image", help="another image than the template's")
+    ap.add_argument("--name", help="another container name than the template's")
+    ap.add_argument("--set", action="append", default=[], metavar="TARGET=VALUE", help="a field's value, by its Target")
+    a = ap.parse_args(argv)
+    if any("=" not in s for s in a.set):
+        ap.error("--set takes TARGET=VALUE")
+    try:
+        args = unraid_run(a.template, a.image, a.name, dict(s.split("=", 1) for s in a.set))
+    except ValueError as e:
+        sys.exit(f"FAIL   {e}")
+    sys.stdout.write("".join(x + "\0" for x in args))
+
+
 def main():
     if sys.argv[1:2] == ["bundle"]:
         return bundle_main(sys.argv[2:])
+    if sys.argv[1:2] == ["unraid-run"]:
+        return unraid_run_main(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true",
                     help="change nothing; fail, naming the file and the field, where one isn't what store.yaml says")

@@ -1049,15 +1049,14 @@ jobs:
       - name: All in one container (read-only, with only its capabilities, as the Unraid template runs it), on fresh folders
         run: |
           d="$RUNNER_TEMP/aio"
-          # (#1643) the template's own flags (--read-only, --cap-drop ALL, the --cap-add the supervisor needs,
-          # no-new-privileges): its start, server.manage run as root and docker stop's exit code 0 prove them enough
-          extra=$(/usr/bin/python3 -I -c "import xml.etree.ElementTree as E; print(E.parse('deploy/unraid/sanguity.xml').getroot().findtext('ExtraParams'))")
-          echo "$extra" | grep -qF -- '--cap-drop ALL' || { echo "the template's flags weren't read: $extra"; exit 1; }
-          # $extra unquoted: each flag a word of its own, as Unraid passes them
-          docker run -d --name sanguity-aio $extra -p 8740:8080 -p 8741:8081 \
-            -e PUID="$PUID" -e PGID="$PGID" -e TZ=Europe/London \
-            -v "$d/data:/data" -v "$d/key:/run/secrets/sanguity" -v "$d/backups:/backups" -v "$d/watch:/watch" \
-            -v "$d/records:/srv/records:ro" -v "$d/config:/config:ro" sanguity-release:ci
+          # (#1757) the command Unraid makes of the template (stores.py unraid-run), its flags among them (#1643: its start,
+          # server.manage run as root and docker stop's exit code 0 prove them enough), with this runner's user, folders and ports
+          mapfile -d '' args < <(/usr/bin/python3 -I deploy/stores.py unraid-run --image sanguity-release:ci --name sanguity-aio \
+            --set 8080=8740 --set 8081=8741 --set RECEIVER_PORT=8741 --set PUID="$PUID" --set PGID="$PGID" --set TZ=Europe/London \
+            --set /data="$d/data" --set /run/secrets/sanguity="$d/key" --set /backups="$d/backups" --set /watch="$d/watch" \
+            --set /srv/records="$d/records" --set /config="$d/config")
+          printf '%s\n' "${args[@]}" | grep -qx -- --cap-drop || { echo "the template wasn't read: ${args[*]}"; exit 1; }
+          docker "${args[@]}"
           for i in $(seq 1 90); do
             curl -fsS -o /dev/null http://127.0.0.1:8740/api/healthz && [ -s "$d/data/setup-code.txt" ] && break
             sleep 2
