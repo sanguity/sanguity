@@ -202,8 +202,20 @@ class FakeFHIR:
 
     # -- lifecycle
 
+    _ports = set()   # every port a server of this process has had, stopped ones too
+
     def start(self):
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), _handler(self))
+        """Listen on a free port no other of this process has had: a test's source stays in the app's database after its
+        server stops, and the app refuses a second source at the same address."""
+        taken = []   # held while another is asked for, so the system doesn't give the same one again
+        while True:
+            self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), _handler(self))
+            if self.port not in FakeFHIR._ports:
+                break
+            taken.append(self._httpd)
+        FakeFHIR._ports.add(self.port)
+        for s in taken:
+            s.server_close()
         self._httpd.daemon_threads = True
         self._thread = threading.Thread(target=self._httpd.serve_forever, args=(0.05,), name="fakefhir", daemon=True)
         self._thread.start()
