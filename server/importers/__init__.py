@@ -349,7 +349,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
-    from .common import as_reported
+    from .common import Check, as_reported
     with as_reported((reported or {}).get(mod.NAME)):
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
@@ -376,6 +376,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
+            "check": [str(w) for w in out.get("warnings") or [] if isinstance(w, Check)],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
             "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
             **({"scan": out["scan"]} if scanned else {}),

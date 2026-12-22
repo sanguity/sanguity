@@ -34,7 +34,7 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, NUMBER, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
+from .common import (BOUNDS, Check, NUMBER, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
                      range_part, range_text, report_flag, series_name)
 
 NAME = "csv"
@@ -920,8 +920,8 @@ def parse(files, mapping=None, header_rows=None):
         order, guessed = _date_order(get(c, "date") for _, c in rows)
         for sep in sorted(guessed):
             how = "day/month" if order[sep] else "month/day"
-            warn.add(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                     f"settles it, so they were read as {how}. Check the dates if that's wrong.")
+            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
+                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
         if any(v is None for v in order.values()):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")

@@ -23,7 +23,7 @@ import re
 
 from . import csv_labs as _csv
 from ._claims import Claims, hkey, nice_drug
-from .common import MAX_MONEY, number_text, too_much_money
+from .common import MAX_MONEY, Check, number_text, too_much_money
 
 NAME = "claims-csv"
 LABEL = "Insurance claims spreadsheet (EOB CSV)"
@@ -237,8 +237,8 @@ def parse(files, mapping=None, insurer=None):
         order, guessed = _csv._date_order([get(c, "date") for _, c in rows] + [get(c, "end") for _, c in rows])
         for sep in sorted(guessed):
             how = "day/month" if order[sep] else "month/day"
-            warn.add(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                     f"settles it, so they were read as {how}. Check the dates if that's wrong.")
+            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
+                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
         for line, cells in rows:
             if not any(c.strip() for c in cells):
                 continue
