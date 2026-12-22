@@ -470,8 +470,10 @@ def word_flags(data, hidden=None):
     flagged; one its report prints without a flag has no mark. The rows are those of a lab event (one hidden by hand
     among them: hidden, as unlisted()'s: its flags still stand in summaries, as a number's do), or of a procedure's or a
     study's own, in its import, with its words and its test's name, as charted or as saved (units.SAVED_AS).
-    Of those, the ones at its time, else on its day, else (a report dated another day than its result) the ones no other
-    result of the test is on the day of, where they all say the same and there's one for each result left. One with no row of its test's name (charted by its
+    Of those, the ones at its time, else on its day, where each result of the test with those words can have one on its day.
+    Where one can't, a report is dated another day than its result, and a row on a result's day may be another's: they're
+    told only where all the test's rows with those words say the same and there's one for each (those with none on their
+    day, by the ones no other result is on the day of). One with no row of its test's name (charted by its
     code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only row with its words that day, where no series has
     that row's name and no other result it could be is there, and only where every such result of its import with those
     words can have a row on its own day: one that can't has a report dated another day, whose row may be the one here."""
@@ -511,9 +513,11 @@ def word_flags(data, hidden=None):
             day_rows[r[1]].append(r)
             for x in r[0]:
                 named[x].append((k, r))
+        of = collections.defaultdict(set)   # a name -> the series called it
         for i, ps in results.items():
             for x in called[i]:
                 days[x].update(_day(p[0]) for _, p in ps)   # the days with a result of that name
+                of[x].add(i)
         # by day: how many have no row of their name that day; how many aren't told by later ones of their name, and the rows left for them
         late, need, there, left = collections.Counter(), collections.Counter(), collections.Counter({d: len(rs) for d, rs in day_rows.items()}), []
         for i, ps in results.items():
@@ -540,6 +544,16 @@ def word_flags(data, hidden=None):
                 there.subtract(r[1] for r in rest)
             else:
                 left += [(i, n, _day(p[0]), bool(mine)) for n, p in later]
+            # one of the test's results without a row of its name on its day: its report is dated another, so a row on another's
+            # day may be its own. Told then only by what all the test's rows say, where there's one for each result
+            test = {j for x in called[i] for j in of[x]}
+            theirs = list({k: r for j in test for x in called[j] for k, r in named[x]}.values())
+            drawn, dated = collections.Counter(_day(p[0]) for j in test for _, p in results[j]), collections.Counter(r[1] for r in theirs)
+            if mine and any(dated[d] < k for d, k in drawn.items()):
+                if len({said(r[3]) for r in theirs}) > 1 or len(theirs) < drawn.total():
+                    marks[i].update({str(n): unknown for n, _ in ps})
+                elif len({m["range"] for m in (mark([r[3]]) for r in theirs) if m}) > 1:   # (whose range is whose can't be told)
+                    marks[i].update({str(n): {**m, "range": ""} for n, _ in ps if (m := marks[i].get(str(n)))})
         # a report dated another day than its result shows as a day with fewer rows than results, or than those left and rows of no known name: then none is told
         told = all(there[d] >= k for d, k in need.items()) and all(
             sum(not r[0] & known for r in day_rows[d]) >= k for d, k in collections.Counter(d for _, _, d, _ in left).items())
