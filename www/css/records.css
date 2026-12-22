@@ -219,6 +219,11 @@ html:has(#view-labs:not([hidden]) #labsChart:not([hidden]) .ck-foot){scroll-padd
 .res-wrap td.rng>.orig{grid-area:2/1/3/-1}
 .res-wrap td.rng>svg.ck-pos{grid-area:1/2}
 .res-wrap td.rng>svg.spark{grid-area:1/3;width:64px;height:24px;overflow:visible}   /* a ▲ at its end whole */
+/* "Reported 12.5 g/dL, ref 13.5–17.5" wraps under its value: its length never widens the value's column, which took the
+   test names' whole width in the docked drawer (#1994) */
+@container (width >= 28em){
+  .res-wrap td:nth-child(2)>.orig{width:0;min-width:100%}
+}
 @container (width < 28em){
   .res-wrap .rng-t::before{content:"Ref range " / "";color:var(--muted)}
 }
