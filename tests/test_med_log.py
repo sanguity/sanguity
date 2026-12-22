@@ -255,6 +255,64 @@ class Log(unittest.TestCase):
         self.assertRegex(src, r"setInterval\(doseDayCheck, \d+\)")
         self.assertIn('document.addEventListener("visibilitychange", () => { if (!document.hidden) doseDayCheck(); });', src)
 
+    def test_a_dose_the_page_didnt_know_of_is_said_and_nothing_added(self):   # #1669
+        """A log says which of the day's doses of the medication its page listed (seen): with another there since, whoever
+        logged it, 409 with unseen, saying which, and nothing is logged; the list read again, the same is logged"""
+        ids = lambda: [d["id"] for d in self.c["kim"].get(self.path()).json()["doses"]]
+        at = {"t": D(-1) + "T08:00", "slot": "08:00", "day": D(-1)}
+        a = self.log("robin", seen=[], **at)["id"]
+        no = self.log(code=409, seen=[], **at)
+        self.assertEqual(no, {"detail": "Another dose of this was logged since this page was shown: 8:00 AM, taken, by robin. Nothing was added.", "unseen": True})
+        self.assertEqual(ids(), [a])
+        b = self.log(seen=[a], **at)["id"]                                      # two at 8:00, or logged knowing of the first
+        c = self.log(seen=[a, b], t=D(-1) + "T21:30", status="late")["id"]      # Any time's Log another dose
+        said = self.log(code=409, seen=[], **at)["detail"]
+        self.assertEqual(said, "3 more doses of this were logged since this page was shown: 8:00 AM, taken, by robin; 8:00 AM, taken, by lee; "
+                               "9:30 PM, taken late, by lee. Nothing was added.")
+        self.log(seen=[a, b, c], asneeded=True, t=D(-1) + "T12:00")
+        self.assertIn("; and 1 more. ", self.log(code=409, seen=[], **at)["detail"])
+        self.assertEqual(len(ids()), 4)
+
+    def test_only_that_days_doses_of_that_medication_are_asked_about(self):   # #1669
+        a = self.log("robin", t=D(-2) + "T08:00")["id"]                         # another day's: no reason to refuse
+        b = self.log(seen=[])["id"]
+        self.assertEqual(self.c["robin"].delete(self.path(f"/{b}"), headers=H).status_code, 200)
+        c = self.log(seen=[b, 999999])["id"]                                    # one the page knew, gone since: nor that
+        self.log()                                                              # a page that doesn't say: as before
+        self.assertEqual(self.log(code=409, seen=[a, c], day=D(-2))["detail"][:16], "It's a new day s", "the day's own refusal first, without unseen")
+        self.assertNotIn("unseen", self.log(code=409, seen=[], day=D(-2)))
+        for bad in ("7", ["7"], [1.5], [True], list(range(1001))):
+            self.log(code=422, seen=bad)
+        self.assertEqual(self.log(who="kim", code=403, seen=[]).get("unseen"), None)
+        r = self.c["lee"].put(self.path(f"/{c}"), json={"med": "fictionamide", "t": D(-1) + "T08:15", "status": "late"}, headers=H)
+        self.assertEqual(r.status_code, 200, "a correction asks nothing")
+
+    def test_two_at_once_that_know_the_same_log_one(self):   # #1669
+        import threading, time, unittest.mock
+        slow, got, go = med_log.add, [], threading.Barrier(2)
+        def add(*x, **kw):
+            time.sleep(0.3)
+            return slow(*x, **kw)
+        def send(who):
+            go.wait()
+            got.append(self.c[who].post(self.path(), json={"med": "fictionamide", "t": D(-1) + "T08:00", "status": "taken", "slot": "08:00", "seen": []}, headers=H))
+        with unittest.mock.patch.object(med_log, "add", add):
+            ts = [threading.Thread(target=send, args=(w,)) for w in ("robin", "lee")]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+        self.assertEqual(sorted(r.status_code for r in got), [201, 409])
+        self.assertEqual(len(self.c["kim"].get(self.path()).json()["doses"]), 1)
+
+    def test_a_repeat_of_a_saved_dose_isnt_refused_for_itself(self):   # #1669, #1206
+        body = {"med": "fictionamide", "t": D(-1) + "T08:00", "status": "taken", "slot": "08:00", "seen": []}
+        post = lambda key, **kw: self.c["lee"].post(self.path(), json={**body, **kw}, headers={**H, "X-Sanguity-Once": key})
+        a, b = post("seen-1"), post("seen-1")
+        self.assertEqual((a.status_code, b.status_code, b.json()), (201, 201, a.json()))
+        self.assertEqual(post("seen-2").status_code, 409)
+        self.assertEqual(post("seen-2", seen=[a.json()["id"]]).status_code, 201, "a refusal isn't remembered")
+
     def test_encrypted_and_logged_without_what_it_says(self):
         self.log(note=NOTE)
         db = dbm.connect()
@@ -698,6 +756,28 @@ class TodayRows(unittest.TestCase):
         self.assertEqual(got["said"], "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00 PM.")
         self.assertEqual(got["sheet"], ["o", None, {"amount": 4, "unit": "mg", "asneeded": True}])
 
+    def test_the_drawers_form_stays_when_refused_and_a_second_press_knows(self):   # #1669
+        expr = "(async () => {" + SCENE + """
+          DATA.doses = [{id: 7, med: "a", name: "A", t: "2026-12-11T08:12", status: "taken"}, {id: 3, med: "a", name: "A", t: "2026-12-10T08:00", status: "taken"},
+                        {id: 9, med: "o", name: "O", t: "2026-12-11T06:40", status: "taken"}]; medLogLoad();
+          const PUT = []; storePut = (l, j) => { PUT.push([l, j.doses.map(d => d.id), j.removed]); DATA.doses = j.doses; medLogLoad(); };
+          background = () => ({}); drawerForget = () => {}; medAgain = () => PUT.push("drawn");
+          const now = [{...DATA.doses[0]}, {...DATA.doses[2]}, {id: 12, med: "a", name: "A", t: "2026-12-11T08:00", status: "taken"}];
+          let refuse = true;
+          api = async (p, o = {}) => { CALLS.push([p, o.method || "GET", o.body ? JSON.parse(o.body).seen : null]);
+            return !o.method ? {ok: true, status: 200, json: async () => ({doses: now})}
+              : refuse ? {ok: false, status: 409, json: async () => ({detail: "Another dose (fictional).", unseen: true})} : {ok: true, status: 201, json: async () => ({id: 13, doses: now})}; };
+          let send; doseSheet = o => { send = o.send; return {form: {}, first: {focus() {}}}; };
+          drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+          doseForm(MEDS[0], null);
+          const out = {med: "a", t: "2026-12-11T09:00", status: "taken"};
+          await send(out, {}); const said = SAID.at(-1), first = PUT.slice(); refuse = false; await send(out, {});
+          return {calls: CALLS, said, first, drawn: PUT.includes("drawn")}; })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        self.assertEqual(got["calls"], [["profiles/1/medications/doses", "POST", [7]], ["profiles/1/medications/doses", "GET", None],
+                                        ["profiles/1/medications/doses", "POST", [12, 7]]])
+        self.assertEqual((got["said"], got["first"]), (["Another dose (fictional).", True], [["doses", [7, 9, 12], [3]]]))
+
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
         expr = "(async () => {" + SCENE + """
@@ -783,6 +863,15 @@ class DoseRows(unittest.TestCase):
           named(list().scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(409, {detail: "It's a new day."}); await tick();
           return {before, after: NEWDAY.length, toast: TOAST, saved: SAVED.length}; })()"""
         self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), {"before": [0, 1], "after": 2, "toast": None, "saved": 0})
+
+    def test_a_row_says_what_its_page_knew_and_hands_an_unseen_dose_on(self):   # #1669
+        expr = "(async () => {" + ROWS + """
+          const TOLD = [], kw = {seen: k => k === "a" ? [7, 9] : [], unseen: (words, row) => TOLD.push([words, row])};
+          named(list(kw).scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(409, {detail: "Another dose (fictional).", unseen: true}); await tick();
+          named(list(kw).scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(409, {detail: "It's a new day."}); await tick();
+          return {seen: CALLS.map(c => c[2].seen), told: TOLD, newDay: NEWDAY.length, saved: SAVED.length, toast: TOAST}; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), {"seen": [[7, 9], [7, 9]], "told": [["Another dose (fictional).", "a 08:00"]],
+                                                              "newDay": 1, "saved": 0, "toast": None})
 
     def test_a_refusal_is_said_in_the_lists_line(self):
         expr = "(async () => {" + ROWS + """
