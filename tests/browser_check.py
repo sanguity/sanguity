@@ -8649,7 +8649,7 @@ STYLES1321_JS = r"""async (add) => {
 # link of every section, opened without the owner's cookies
 SHEET_STATES = {
     "index.html": [("Overview", "/?profile=1#overview", None, None)]
-    + [(f"{t}", f"/?profile=1#{t}", None, None) for t in ("timeline", "health", "medications", "documents", "words")]
+    + [(f"{t}", f"/?profile=1#{t}", None, None) for t in ("timeline", "health", "medications", "documents", "words")]   # owner OK 2026-12-22 (the Words tab)
     + [(f"Labs, {v}", f"/?profile=1#labs-{v}", None, None) for v in ("chart", "heatmap", "compare", "latest")]
     + [(f"Costs, {v}", f"/?profile=1#costs{'' if v == 'summary' else '-' + v}", None, None) for v in ("summary", "claims", "paid")]
     + [("the drawer on a visit", "/?profile=1#timeline", "() => openEvent(EV.find(e => e.k === 'visit' && !e.hidden))",

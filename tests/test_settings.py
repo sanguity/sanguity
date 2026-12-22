@@ -1952,7 +1952,7 @@ class Settings(unittest.TestCase):
         pid = self.fresh_profile()
         self.assertEqual(self.merged(pid)["tabs"], {"order": list(settings.TABS), "hidden": []})
         # reordered and hidden; the hidden listed in the tabs' order, and a tab left out goes at the end, shown
-        self.assertEqual(settings.TABS, ("overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"))   # Trends + Lab heatmap = Labs (#172)
+        self.assertEqual(settings.TABS, ("overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"))   # Trends + Lab heatmap = Labs (#172); owner OK 2026-12-22 (the Words tab)
         m = self.put("tabs", {"order": ["timeline", "overview", "costs", "labs", "medications"], "hidden": ["health", "costs"]}, pid=pid)
         self.assertEqual(m["tabs"], {"order": ["timeline", "documents", "words", "overview", "costs", "labs", "medications", "health"], "hidden": ["costs", "health"]})
         self.assertEqual(self.put("tabs", {"hidden": ["costs"]}, pid=pid)["tabs"], {"order": list(settings.TABS), "hidden": ["costs"]})
