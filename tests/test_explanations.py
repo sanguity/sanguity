@@ -825,7 +825,7 @@ class PageWords(unittest.TestCase):
         self.assertEqual(says["general"], "This is about the test in general, not about any result in these records.")
         self.assertEqual(says["notReviewed"], "Not reviewed by a clinician yet.")
         self.assertEqual(says["resultsTitle"], "About these results")
-        self.assertEqual(says["resultsFoot"], "Ranges are each lab's own. Sanguity shows the report's marks; it doesn't judge results.")
+        self.assertEqual(says["resultsFoot"], "Each range is the report's own, or the range set in Profile, Labs and ranges. A mark is the report's, or comes from comparing the value with that range. Sanguity doesn't judge results.")
         for k, v in says.items():
             self.assertEqual(explanations.lint(v), [], k)
 
