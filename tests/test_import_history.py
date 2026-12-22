@@ -335,6 +335,31 @@ class History(unittest.TestCase):
         raw = self.db.execute("SELECT entry FROM import_undos WHERE profile_id=?", (pid,)).fetchone()[0]
         self.assertNotIn("my-export", raw)
 
+    def test_a_payments_files_name_stored_whole_is_masked(self):   # #1956
+        """A payments file's name saved before long numbers in it were masked shows its last four, to a viewer too: from
+        its upload, kept as 0.3.7 kept it, from its job's summary once the upload is gone, and once it's undone."""
+        pid, whole_name, last_four = self.profile(), "card 4111_1111_1111_1111.csv", "card …1111.csv"
+        a = self.imported(pid, {**folder_files(SANGUITY, "my-export/"), whole_name: b"kept beside it"})
+        iid = a["import_id"]
+        files = lambda: self.history(pid, self.tomas)["imports"][0]["files"]   # noqa: E731
+        self.assertIn(whole_name, files(), "another kind of import names its files as they were")
+        self.db.execute("UPDATE imports SET format='payments-csv' WHERE id=?", (iid,))
+        self.assertIn(last_four, files())
+        self.assertNotIn(whole_name, files())
+        job = self.db.execute("SELECT id, upload_id, summary FROM jobs WHERE import_id=?", (iid,)).fetchone()
+        self.db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (job["upload_id"],))
+        self.db.execute("UPDATE jobs SET summary=? WHERE id=?",
+                        (crypto.enc(json.dumps({**json.loads(crypto.dec(job["summary"])), "files": [whole_name]})), job["id"]))
+        self.assertEqual(files(), [last_four])
+        self.assertEqual(self.undo(pid, iid)["files"], [last_four])
+        gone = self.db.execute("SELECT rowid, entry FROM import_undos WHERE profile_id=?", (pid,)).fetchone()
+        self.assertEqual(json.loads(crypto.dec(gone["entry"]))["files"], [last_four])
+        # one undone before then keeps the name it was sealed with
+        self.db.execute("UPDATE import_undos SET entry=? WHERE profile_id=?",
+                        (crypto.enc(json.dumps({**json.loads(crypto.dec(gone["entry"])), "files": [whole_name]})), pid))
+        h = self.history(pid, self.tomas)["imports"][0]
+        self.assertEqual((h["state"], h["files"]), ("undone", [last_four]))
+
     def test_an_undone_imports_id_never_comes_again(self):   # #512
         pid = self.profile()
         a = self.imported(pid, apple_files())
