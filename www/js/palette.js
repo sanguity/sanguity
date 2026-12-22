@@ -10,6 +10,8 @@
      Sharing's by the profile's role, as their sidebars list them; Getting started, Household, and Help with its
      sections (#1689);
    - Labs: the lab names (by the name in the records, the name shown, the panel), opened as a chart on the Labs tab;
+   - Medications: the profile's, by the names the Medications tab shows, current ones before past ones, each opened in
+     the drawer on the Medications tab (where the profile shows that tab);
    - Events: the Timeline's index (the words its search box finds: an event's title, what it's about, its kind, a lab
      day's results' and tests' names), those the Timeline doesn't hide, each opened in the drawer on the Timeline, most
      recent first, and a search of the Timeline for what's typed when there are more, with how many it shows (#463).
@@ -18,7 +20,7 @@
    always at the start of a word; the group with the best match comes first. Offline (offline.js) what needs the server
    (another page, New profile's too) or that Add shows disabled isn't listed, and it says so; the records page offline
    with no copy kept counts too (#423).
-   On the records page Labs and Events come from the records shown (store.js), once app.js has drawn them, the list
+   On the records page Labs, Medications and Events come from the records shown (store.js), once app.js has drawn them, the list
    drawn again then (resume(); or none coming: its empty card). On another page they come from the API:
    the profile's records (GET profiles/{pid}/data, with its watch data and cycle tracking's, the kinds the Timeline
    lists, #470) are read once, the first time the palette opens there (again after another profile is chosen), and its
@@ -161,7 +163,7 @@ const SgPalette = (() => {
       for (const x of c.spans || []) cy(x.from + "T00:00:00", x.to + "T23:59:59", x, x.text);
       for (const x of c.marks || []) cy(x.day + "T12:00:00", x.day + "T12:00:00", x, x.app);
     }
-    return {labs: [...by.values()], events, own: ownOf(d), meds: current(d.medications), steps: !!w?.metrics?.some(m => m && m.key === "steps" && m.pts?.length)};
+    return {labs: [...by.values()], events, own: ownOf(d), meds: medsOf(d.medications), steps: !!w?.metrics?.some(m => m && m.key === "steps" && m.pts?.length)};
   }
   /* (#1201) the person's follow-ups and records requests (followups.js, requests.js), done, received and closed ones
      too: each found by its words and opened in its own drawer, where it's read, changed, reopened or removed */
@@ -172,9 +174,11 @@ const SgPalette = (() => {
     ...(Array.isArray(d?.requests) ? d.requests : []).filter(r => r && r.to).map(r => ({kind: "request", id: r.id, icon: "mail", title: `Records request to ${r.to}`,
       ctx: `Records request · ${RQ_SAID[r.status] || r.status}`, words: "records request letter"}))];
   const owned = () => onRecords ? (recs() && drawn() ? ownOf(DATA) : []) : REC && REC.own;
-  /* the names of the medications the records list as current (meds.js mrCurrent), Log a dose's words */
-  const current = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.spans?.at?.(-1)?.open).map(m => m.name);
-  const medNames = () => (onRecords ? (recs() ? current(DATA.medications) : []) : REC?.meds || []).join(" ");
+  /* the medications, each current or not as the Medications tab has it (meds.js mrCurrent); the current ones' names are
+     Log a dose's words */
+  const medsOf = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.name && m.key).map(m => ({key: m.key, name: m.name, current: !!m.spans?.at?.(-1)?.open}));
+  const meds = () => onRecords ? (recs() ? medsOf(DATA.medications) : []) : REC?.meds || [];
+  const medNames = () => meds().filter(m => m.current).map(m => m.name).join(" ");
 
   /* ---- what it finds: {icon (a name or an element), title, ctx (where or what it is), words, go()} */
   /* Add's items wherever its list is (#412: on a phone, in its sheet: nav.js menuSheet), while Add is shown */
@@ -404,6 +408,9 @@ const SgPalette = (() => {
     if (L) groups.push(["Labs", ranked(L.map(s => ({icon: "test-tube-diagonal", title: s.shown, n: s.n, s: score(s.shown, [s.name, s.panel].join(" "), words),
       ctx: [recordSaid(s, words) && "In the records: " + s.name, `${s.n} result${s.n === 1 ? "" : "s"}`].filter(Boolean).join(" · "), go: () => openLab(s.name)})),
       words, 8, (a, b) => b.n - a.n)]);
+    const M = document.getElementById("tab-medications")?.hidden || (onRecords && !drawn()) ? [] : meds();
+    if (M.length) groups.push(["Medications", ranked(M.map(m => ({icon: sgIcon("medications"), title: m.name, current: m.current, s: score(m.name, "", words),
+      ctx: m.current ? "Medication · current" : "Medication · past", go: () => openMed(m.key)})), words, 8, (a, b) => b.current - a.current)]);
     const O = owned();   // (#1201) follow-ups and records requests, done ones too
     if (O?.length) groups.push(["Follow-ups and requests", ranked(O.map(x => ({...x, go: () => openOwn(x.kind, x.id)})), words, 6)]);
     if (E) {
@@ -574,6 +581,14 @@ const SgPalette = (() => {
     if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
     t.focus();
   }
+  /* a medication: the Medications tab, with it open in the drawer */
+  function openMed(key) {
+    if (!onRecords) return arrive("med", key, "#medications");
+    const m = MEDS.find(x => x.key === key);
+    if (!m) return;
+    keepFocus(() => pickTab("medications"));   // (as openEv)
+    openMedication(m);
+  }
   /* an event: the Timeline, with it open in the drawer */
   function openEv(id) {
     if (!onRecords) return arrive("event", id, "#timeline");
@@ -642,7 +657,7 @@ const SgPalette = (() => {
     if (!w || (onRecords ? w.do === "new-link" : w.do !== "new-link")) return;
     try { sessionStorage.removeItem(KEY); } catch (e) {}
     if (String(w.pid || "") !== pid()) return;   // another profile since
-    ({lab: openLab, event: openEv, merge: openMg, followup: id => openOwn("followup", id), request: id => openOwn("request", id), timeline: q => timeline(q, true), "new-link": newLink})[w.do]?.(w.v);
+    ({lab: openLab, med: openMed, event: openEv, merge: openMg, followup: id => openOwn("followup", id), request: id => openOwn("request", id), timeline: q => timeline(q, true), "new-link": newLink})[w.do]?.(w.v);
   }
   if (page === "sharing.html") document.addEventListener("DOMContentLoaded", () => waitFor(() => pid(), resume));
   // the records page with none coming (app.js's empty card in place of the page, offline with no copy too): drawn again
