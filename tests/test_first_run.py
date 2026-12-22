@@ -131,6 +131,11 @@ class FirstRun(unittest.TestCase):
             if name == "app":
                 self.assertEqual((r.returncode, r.stdout.splitlines()[-1:]), (0, ["1 key"]), r.stdout + r.stderr)
             self.assertEqual(len(crypto.Keyring(key).load()[1]), 1, name)
+        # beside a database, an empty key file has lost its key: setup makes no new one to back up in its place
+        open(key, "w").close()
+        self.assertTrue(os.path.isfile(os.path.join(env["SANGUITY_DATA"], "sanguity.db")))
+        self.assertNotIn("encryption key", setup_py(env))
+        self.assertEqual(os.path.getsize(key), 0)
 
     def test_2_setup_with_the_demo(self):
         # the receiver writes an empty summary for its own slot as it starts (watch/receiver.py): it isn't the first

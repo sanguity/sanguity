@@ -82,8 +82,11 @@ def secrets_and_dirs():
     if not os.path.isfile(ws):
         write(ws, secrets.token_hex(32) + "\n")
         print("Created the watch receiver secret (auth/watch_secret); the phone app signs its uploads with it.")
-    if crypto.make_key_file(os.environ["SANGUITY_KEY_FILE"]):
-        own(os.environ["SANGUITY_KEY_FILE"])
+    key = os.environ["SANGUITY_KEY_FILE"]
+    # empty beside a database, it lost the key the records were written with: the app asks for that one back
+    # (server/atrest.py check_key), and a new one here would be backed up in its place
+    lost = os.path.isfile(key) and not os.path.getsize(key) and os.path.exists(os.path.join(DATA, "sanguity.db"))
+    if not lost and crypto.make_key_file(key, own):
         print("Created the encryption key (auth/data_key). Back it up somewhere other than the data folder and its "
               "backups: without it, the records can't be read.")
     old = [n for n in ("htpasswd", "token.conf") if os.path.isfile(os.path.join(AUTH, n))]
