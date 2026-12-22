@@ -307,6 +307,111 @@ VALUE_KEYS = {"value", "numericvalue", "resultvalue", "result", "valuenumeric", 
 NOT_VALUE_CTX = re.compile(r"(?i)range|amount|balance|billed|paid|pays|charge|cost|price|responsibility|allowed|"
                            r"deductible|copay|coinsurance|adjudication|total|benefit|owe|liability|limit|low|high")
 
+# ------------------------------------------------------------------ Sanguity's own export: a rule for every field
+# What Sanguity writes into data.json and settings.json besides the records (server/export.py), field by field. A
+# field named here is cleaned by its rule; one that isn't has no rule, its words are removed and the report names it,
+# so a part a later version adds never passes into a shared copy unread. tests/test_anonymise.py fails when the export
+# gains a section, a field or a setting that has no rule here.
+#
+#   keep      as it is: a number, a switch, a choice from a fixed list, a code of a few letters
+#   date      a day, a time of day or a Unix time, moved with every other date
+#   account   the name of an account on the install: a made-up one, the same everywhere
+#   person / org / either   a name, with every word of it replaced (either: a person or an organisation)
+#   label     words someone chose for a tag, a group or a rule: each word replaced by one made-up word, the same word
+#             the same way everywhere, so what names a tag still names it
+#   note      what someone wrote about the person (a question, an answer, a note, where a paper is kept): replaced
+#             with "Text removed." (with --keep-notes, kept cleaned of the names, numbers and dates found)
+#   term      a name of a medicine, a symptom, a condition or a record: kept, cleaned like any free text
+#   ref       a key naming a record or a document: cleaned as the same key is where it comes from
+#   id, phone, path   an identifier, a phone number, a file's name in the copy
+#   general   the rules for imported records, which these parts are too (corrections)
+# A tuple is one rule for each place of a list ([place, value]); ("each", rule) a list of those; ("map", rule) an
+# object of any keys.
+_WHO = {"id": "keep", "rev": "keep", "by": "account", "at": "date", "changed": "date", "changed_by": "account"}
+_AMOUNT = {"amount": "keep", "unit": "term"}
+OWN = {
+    "journal": {**_WHO, "kind": "keep", "t": "date", "title": "term", "severity": "keep", "note": "note", "med": "term",
+                "where": "term", "group": "label", "mood": "keep", "energy": "keep",
+                "photos": {"id": "keep", "alt": "note", "type": "keep", "bytes": "keep", "spot": "keep", "file": "path"}},
+    "reminders": {**_WHO, "med": "term", "name": "term", "times": "keep", "amounts": _AMOUNT, "days": "keep",
+                  "from": "date", "until": "date", "tz": "keep", "on": "keep", "paused": "keep", "asneeded": "keep",
+                  "dose": _AMOUNT},
+    "doses": {**_WHO, "med": "term", "name": "term", "t": "date", "status": "keep", "note": "note", "slot": "keep",
+              "amount": "keep", "unit": "term", "asneeded": "keep"},
+    "medEntries": {**_WHO, "key": "ref", "own": "keep", "hidden": "keep", "name": "term", "strength": "term",
+                   "dose": "term", "route": "term", "start": "date", "stop": "date", "status": "term",
+                   "prescriber": "either", "note": "note", "reason": "note",
+                   "again": {"from": "date", "to": "date", "reason": "note"}},
+    "supply": {**_WHO, "med": "term", "name": "term", "usual_days": "keep", "usual_qty": _AMOUNT,
+               "counts": {"day": "date", **_AMOUNT}, "lead": "keep", "remind": "keep", "off": "keep"},
+    "costPlans": {**_WHO, "start": "date", "deductible": "keep", "oop": "keep", "familyDeductible": "keep",
+                  "familyOop": "keep"},
+    "costBills": {**_WHO, "service": "date", "provider": "org", "amount": "keep", "due": "date", "claim": "ref",
+                  "file": "ref"},
+    "familyEntries": {**_WHO, "key": "ref", "own": "keep", "hidden": "keep", "relation": "term", "name": "person",
+                      "conditions": {"name": "term", "onset": "term"}, "deceased": "keep", "deathAge": "term",
+                      "note": "note"},
+    "insurance": {**_WHO, "name": "org", "member": "id", "group": "id", "phones": {"label": "term", "number": "phone"},
+                  "kind": "keep", "order": "keep", "holder": "person", "relation": "keep", "start": "date",
+                  "end": "date", "rxbin": "id", "rxpcn": "id", "rxgroup": "id", "payer": "id", "website": "note",
+                  "years": "date", "payers": "org", "card": "keep", "appeals": "keep", "front": "path", "back": "path"},
+    "followups": {**_WHO, "text": "note", "about": {"title": "term", "t": "date", "id": "keep"}, "done": "keep",
+                  "done_at": "date", "due": "date", "said": "keep", "from": "date",
+                  "show_for": {"id": "keep", "name": "account"}},
+    "requests": {**_WHO, "to": "either", "rule": "keep", "how": "keep", "format": "keep", "sent": "date",
+                 "status": "keep", "extended": "keep", "name": "person", "kinds": "note", "note": "note",
+                 "received": "date", "days": "keep", "ext_days": "keep", "from": "date", "until": "date",
+                 "due": "date", "due_first": "date", "due_ext": "date", "rule_words": "keep",
+                 "show_for": {"id": "keep", "name": "account"}},
+    "appeals": {**_WHO, "of": "keep", "claim": "ref", "bill": "keep", "rule": "keep", "level": "keep",
+                "status": "keep", "care": "keep", "days": "keep", "outcome": "keep", "denied": "date", "filed": "date",
+                "decided": "date", "prev": "keep", "amount": "keep", "ref": "id", "note": "note"},
+    "prep": {**_WHO, "appt": {"ident": "ref", "t": "date", "title": "term", "who": "either", "where": "org"},
+             "visit": {"t": "date", "title": "term"}, "done": "keep", "done_at": "date",
+             "items": {**_WHO, "kind": "keep", "text": "note", "answer": "note", "state": "keep", "followup": "keep",
+                       "carried_from": "keep",
+                       "ref": {"id": "keep", "name": "term", "unit": "keep", "d": "date"}}},
+    "docCatalog": {"key": "ref", "kind": "keep", "keyKind": "keep", "from": "either", "tags": "label", "note": "note",
+                   "kept": "note", "filed": "keep",
+                   "suggest": {"date": "date", "title": "note", "from": "either"},
+                   "ruled": {"kind": ("keep", "keep"), "from": ("keep", "either"), "tags": ("each", ("label", "keep"))}},
+    "docTags": {"name": "label", "colour": "keep"},
+    "docLinks": {"doc": "ref", "rec": {"type": "keep", "key": "ref", "id": "keep"}, "state": "keep", "gone": "keep"},
+    "docRules": {"match": "keep", "field": "keep", "words": "label", "tags": "label", "kind": "keep",
+                 "from": "either", "on": "keep"},
+    "corrections": {k: "general" for k in ("edits", "same", "marks", "labmaps", "refiled", "look", "columns", "units")},
+}
+# settings.json (profile settings, nested by their dotted name): each setting's rule. A setting not named has none.
+SETTINGS_RULES = {
+    "overview.keyLabs": "term", "trends.defaultLabs": "term", "overview.homeTiles": "keep", "summary.ticked": "keep",
+    "tabs": "keep", "ranges.overrides": "general", "labNicknames": ("map", "label"), "sources": ("map", "label"),
+    "visitWorkouts": {"match": "pattern", "regex": "keep", "name": "label", "minutes": "keep"},
+    "milestones": {"date": "date", "label": "label", "primary": "keep"},
+    "trends.views": {"name": "label", "labs": "term", "default": "keep"},
+    "person.birthDate": "general", "person.sex": "keep", "person.heights": "general", "person.maxHr": "keep",
+    "person.dueDate": "general", "person.bloodType": "keep", "person.contacts": "general", "emergency.card": "general",
+    "person.targets": "general", "costs.taxStart": "keep", "costs.paymentChoices": ("map", ("map", "label")),
+    "journal.groups": {"name": "label", "symptoms": "term"}, "meds.refillLead": "keep",
+    "keyDocs": ("map", {"kind": "keep", "kept": "note"}),
+    "ranges.birthDate": "general", "ranges.sex": "keep",   # the names an older settings.json gives person.*
+}
+# What the export writes as files (server/export.py ALLOWED): each by the rule that applies to it
+FILE_RULES = {
+    "data.json": "records and the profile's own parts: OWN's rules for the parts, the general rules for the records",
+    "settings.json": "SETTINGS_RULES",
+    "README.txt": "text removed (it names the profile and who exported it)",
+    "activity.json": "left out",
+    "prep/only-me.json": "left out: one person's own questions and notes",
+    "watch/daily.json": "the general rules (a watch's summary)",
+    "watch/ecg/*.json": "the general rules (an ECG's samples)",
+    "cycle/cycle.json": "the general rules (cycle records)",
+    "documents/*": "replaced with placeholders (HTML records: the general rules for text)",
+    "uploads/*": "each file by its own kind, as any export",
+    "journal/photos/*": "replaced with placeholders",
+    "insurance/*": "replaced with placeholders",
+}
+ONLY_ME = re.compile(r"(?:^|/)prep/only-me\.json$")   # one person's own Only me visit prep, which no copy carries
+
 # ------------------------------------------------------------------ CSV headers
 
 CSV_BIRTH = re.compile(r"(?i)(?<![a-z])dob|dob(?![a-z])|birth|geburt")
@@ -516,7 +621,7 @@ def walk(root, budget, report):
 # ------------------------------------------------------------------ the report
 
 KIND_ORDER = ["people's names", "organisation names", "identifiers", "phone numbers", "email addresses", "addresses",
-              "dates", "birth dates", "notes replaced", "documents replaced", "values jittered", "file names"]
+              "dates", "birth dates", "notes replaced", "tag and rule words", "documents replaced", "values jittered", "file names"]
 
 
 # What no run can promise to have found, printed after every report (the guide's "What it doesn't catch")
@@ -544,6 +649,7 @@ class Report:
         self.unread_dates = collections.Counter()   # rel -> dates it couldn't read
         self.uncleaned = collections.Counter()      # rel -> values it couldn't clean, written as null
         self.unchecked = []        # (rel, what): kept, but the tool couldn't look at all of it
+        self.no_rule = collections.Counter()   # (rel, field): a field of Sanguity's own parts no rule covers, its words removed
         self.notes = []            # other things to say
         self.files = 0
         self.offset_days = 0
@@ -555,6 +661,7 @@ class Report:
         return {"changed": dict(self.changed), "left_out": list(self.left_out), "unknown_format": list(self.unknown),
                 "kept_text": list(self.kept_text), "kept_cells": list(self.kept_cells), "unreadable_dates": dict(self.unread_dates),
                 "uncleaned": dict(self.uncleaned),
+                "no_rule": [f"{r}: {w}" for (r, w) in sorted(self.no_rule)],
                 "unchecked": list(self.unchecked),
                 "notes": list(self.notes), "files": self.files, "offset_days": self.offset_days}
 
@@ -606,6 +713,11 @@ class Report:
                              "comments and inline pictures were dropped, but their tags and attributes were only "
                              "cleaned by the general rules, like free text: " + ", ".join(
                                  f"{r} ({c})" for r, c in n.most_common(8)))
+        if self.no_rule:
+            check.append(f"{len(self.no_rule)} field(s) of Sanguity's own parts have no rule in this tool (they are "
+                         "new, or from a newer version), so their words were removed, not kept. Tell the tool's "
+                         "maintainers, and look at the copy: " + ", ".join(f"{r}: {w}" for r, w in sorted(self.no_rule)[:12])
+                         + (" ..." if len(self.no_rule) > 12 else ""))
         if self.unread_dates:
             check.append("Dates it couldn't read were left as they are: " +
                          ", ".join(f"{r} ({n})" for r, n in self.unread_dates.most_common(8)))
@@ -1598,6 +1710,164 @@ class Anonymiser:
             ns = f' xmlns="{XHTML}"' if re.search(rf"\sxmlns\s*=\s*[\"']{re.escape(XHTML)}[\"']", one.group(2) or "") else ""
             return f"{lead}<{one.group(1)}{ns}>{REMOVED}</{one.group(1)}>{trail}"
         return lead + REMOVED + trail
+
+    # ============================================================== Sanguity's own parts (OWN, SETTINGS_RULES)
+    def label(self, s, pattern=False):
+        """Words someone chose (a tag, a group, a rule's words): each word replaced by a made-up one, the same word
+        the same way wherever it is, whatever its case; digits by other digits; punctuation and spacing as they were
+        (a trailing 's stays: "Ana's" is Ana plus 's). In a pattern, its escapes (\\b, \\d, \\u00e9), flags
+        ((?i) and (?i:...)), counts ({1,2}) and sets ([0-9]) are left as they are."""
+        if not isinstance(s, str) or not s.strip() or self.collecting:
+            return s
+
+        def word(m):
+            w, tail = m.group(1), m.group(2) or ""
+            fake = self._letter(w) if len(w) == 1 else _case_like(w, self._fake_word(_norm(w), "place"))
+            return fake + tail
+
+        def digits(m):
+            r = self.rng("label-digits", m.group())
+            d = [r.choice("0123456789") for _ in m.group()]
+            if m.group()[0] != "0" and d[0] == "0":
+                d[0] = r.choice("123456789")
+            return "".join(d)
+        self.count("tag and rule words")
+        syntax = r"\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)|\(\?(?:P?<\w+>|[a-zA-Z]+[:)]|[a-zA-Z]*-[a-zA-Z]+:)|\{\d{0,3}(?:,\d{0,3})?\}|" if pattern else ""
+        sets, words = r"\[\^?\]?(?:\\.|[^\]\\])*\]|" if pattern else "", r"([^\W\d_]+)((?:['\u2019](?:s|t|re|ll|ve|d|m)(?![^\W\d_]))?)|\d+"
+
+        def said(m):
+            g = m.group()
+            if g[0] == "[" and re.search(r"[^\W_]{2}", re.sub(r"\\.|[^\W_]-[^\W_]", " ", g)):   # (words in brackets: no set)
+                return re.sub(syntax + words, said, g)
+            return g if m.lastindex is None and not g.isdigit() else digits(m) if g.isdigit() else word(m)
+        return re.sub(syntax + sets + words, said, s)
+
+    def _no_rule(self, path):
+        self.report.no_rule[(self.rel, re.sub(r"\[\d+\]", "[]", self._where(path)))] += 1
+
+    def _unruled(self, x, path, top=True):
+        """A field that has no rule: its words removed, its numbers kept, and the report names it."""
+        if top and not self.collecting:
+            self._no_rule(path)
+        if isinstance(x, dict):
+            return {self.label(k): self._unruled(v, path + (k,), False) for k, v in x.items()}
+        if isinstance(x, list):
+            return [self._unruled(v, path + (i,), False) for i, v in enumerate(x)]
+        if isinstance(x, str) and x.strip():
+            return x if self.collecting else REMOVED
+        return x
+
+    def _odd(self, x, path):
+        """x where its rule expected another shape: numbers and switches stay, anything with words is unruled."""
+        return x if x is None or isinstance(x, (bool, int, float)) else self._unruled(x, path)
+
+    def _own_leaf(self, rule, x, path):
+        if x is None or isinstance(x, bool):
+            return x
+        if isinstance(x, list):
+            return [self._own_leaf(rule, v, path + (i,)) for i, v in enumerate(x)]
+        if isinstance(x, dict):
+            return self._unruled(x, path)
+        if not isinstance(x, str):
+            if rule == "date":
+                return self._value("at", x, {}, path, None)
+            return self.ident(x) if rule == "id" else x
+        if not x.strip() or rule == "keep":
+            return x
+        where = self._where(path)
+        if rule == "date":
+            dv = self.date_value(x, compact=True)
+            if dv is None:
+                dv = self.epoch(x, keyed=True)
+            return dv if dv is not None else (x if self.collecting else REMOVED)
+        if rule == "account":
+            return self.username(x)
+        if rule == "person":
+            return self.person(x, field=True)
+        if rule == "org":
+            return self.org(x, every=True)
+        if rule == "either":
+            return self.org(x, every=True) if self.looks_like_org(x) else self.person(x, field=True)
+        if rule == "note":
+            return self.note(x, where)
+        if rule == "term":
+            return self.text(x, where)
+        if rule == "label":
+            return self.label(x)
+        if rule == "pattern":
+            return self.label(x, pattern=True)
+        if rule == "ref":
+            return self.text(x, flag=False)
+        if rule == "id":
+            return self.ident(x)
+        if rule == "phone":
+            return self.phone(x)
+        if rule == "path":
+            return self.path(x)
+        raise ValueError(f"no rule called {rule!r}")
+
+    def _own(self, spec, x, path):
+        """x cleaned by spec: a rule, an object of rules by field (a list of such objects too), a tuple of rules by
+        place, ("each", spec) for a list or ("map", spec) for an object of any keys."""
+        if isinstance(spec, str):
+            if spec == "general":
+                return self._field(next((p for p in reversed(path) if isinstance(p, str)), ""), x, {}, path, None)
+            return self._own_leaf(spec, x, path)
+        if isinstance(spec, tuple) and spec[0] == "map":
+            if not isinstance(x, dict):
+                return self._odd(x, path)
+            return {self.text(k, flag=False): self._own(spec[1], v, path + (k,)) for k, v in x.items()}
+        if isinstance(spec, tuple) and spec[0] == "each":
+            if not isinstance(x, list):
+                return self._odd(x, path)
+            return [self._own(spec[1], v, path + (i,)) for i, v in enumerate(x)]
+        if isinstance(spec, tuple):
+            if not isinstance(x, list):
+                return self._odd(x, path)
+            return [self._own(spec[i], v, path + (i,)) if i < len(spec) else self._unruled(v, path + (i,))
+                    for i, v in enumerate(x)]
+        if isinstance(x, list):
+            return [self._own(spec, v, path + (i,)) for i, v in enumerate(x)]
+        if not isinstance(x, dict):
+            return self._odd(x, path)
+        out = {}
+        for k, v in x.items():
+            try:
+                rule = "label" if spec.get(k) == "pattern" and x.get("regex") is False else spec.get(k)   # (plain text: every word)
+                out[self._key(k)] = self._own(rule, v, path + (k,)) if k in spec else self._unruled(v, path + (k,))
+            except RecursionError:
+                raise
+            except Exception:   # one odd value never stops the run: it is left out (null) and the report names its file
+                if self.collecting:
+                    out[k] = v
+                else:
+                    self.report.uncleaned[self.rel] += 1
+                    out[k] = None
+        return out
+
+    def own_doc(self, data):
+        """data.json of a Sanguity export: each part Sanguity writes by OWN's rules, the records by the general ones."""
+        out = {}
+        for k, v in data.items():
+            out[self._key(k)] = (self._own(OWN[k], v, (k,)) if k in OWN else self._field(k, v, data, (k,), None))
+        return out
+
+    def settings_doc(self, data):
+        """settings.json of a Sanguity export: each setting by SETTINGS_RULES, the file's own _format kept."""
+        def go(d, prefix, path):
+            out = {}
+            for k, v in d.items():
+                name = prefix + k
+                if name in SETTINGS_RULES:
+                    out[k] = self._own(SETTINGS_RULES[name], v, path + (k,))
+                elif isinstance(v, dict) and any(r.startswith(name + ".") for r in SETTINGS_RULES):
+                    out[k] = go(v, name + ".", path + (k,))
+                elif not prefix and k == "_format":
+                    out[k] = v
+                else:
+                    out[k] = self._unruled(v, path + (k,))
+            return out
+        return go(data, "", ())
 
     def path(self, rel):
         """A path in the export with the names, numbers and dates in it changed the same way as in the records."""
@@ -3102,6 +3372,8 @@ class Run:
 
     def _json(self, tree, rel, path, kind, dst):
         an = self.an
+        if ONLY_ME.search(rel):
+            raise Skip("one person's own Only me questions and notes for visits, which no shared copy carries")
         text, enc, bom, _ = read_text(path)
         if kind == "ndjson":
             out_lines = []
@@ -3131,7 +3403,12 @@ class Run:
                        "write an importer")
         if an.collecting and not self._known_json(obj):
             tree.unknown.add(rel)
-        new = an.json_doc(obj)
+        if isinstance(obj, dict) and str(obj.get("_format", "")).startswith("sanguity-settings"):
+            new = an.settings_doc(obj)
+        elif isinstance(obj, dict) and any(isinstance(obj.get(k), list) for k in OWN):   # Sanguity's own parts: a rule each
+            new = an.own_doc(obj)
+        else:
+            new = an.json_doc(obj)
         if an.collecting:
             return
         indent = None

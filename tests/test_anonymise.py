@@ -1293,6 +1293,240 @@ class OwnExport(unittest.TestCase):
         self.assertFalse(A.Run._known_json([{"at": 1, "who": "x"}]), "any list isn't a format it knows")
 
 
+class OwnParts(unittest.TestCase):
+    """What version 0.4.0 adds to an export (visit prep, follow-ups, the documents' catalogue, tags and rules) and every
+    other part Sanguity writes has a rule in the anonymiser; a field it has no rule for loses its words and is named."""
+
+    ZQ = "Zq"   # every made-up word in these tests starts with it, so a search finds what is left
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="anonymise-test-")
+        cls.demo = os.path.join(cls.work, "demo")
+        subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"), cls.demo, "--unit-question"],
+                       check=True, capture_output=True, timeout=300)
+        with open(os.path.join(cls.demo, "data.json"), encoding="utf-8") as f:
+            cls.data = json.load(f)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, True)
+
+    def zip_of(self, data, name="x.zip", settings=None, extra=()):
+        path = os.path.join(self.work, name)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("README.txt", "Sanguity export: Robin Ellis\n")
+            z.writestr("data.json", json.dumps(data))
+            z.writestr("settings.json", json.dumps(settings or {"_format": "sanguity-settings/2"}))
+            for n, body in extra:
+                z.writestr(n, body)
+        return path
+
+    def anonymised(self, src, **kw):
+        dst = src[:-4] + "-out.zip"
+        if os.path.exists(dst):
+            os.remove(dst)
+        rep = run(src, dst, **kw)
+        with zipfile.ZipFile(dst) as z:
+            return rep, {n: z.read(n) for n in z.namelist()}
+
+    def test_the_words_visit_prep_follow_ups_and_the_catalogue_add_are_not_kept(self):
+        who = {"by": "robin.ellis", "at": 1766400000, "changed": None, "changed_by": None}
+        item = lambda i, text, answer="": {"id": i, "kind": "question", "text": text, "ref": None, "state": "asked",   # noqa: E731
+                                           "answer": answer, "followup": None, "carried_from": None, **who}
+        data = {"events": [], "details": {}, "labs": [], "costs": [],
+                "prep": [{"appt": None, "items": [item(1, "My sister Zqanna had a lump at 41", "Ask Zqmarta, ext 4417")]}],
+                "docCatalog": [{"key": "documents:a2e6f20e0599255e83f46e941d3d62b2", "kind": "key", "keyKind": "dnr",
+                                "filed": True, "from": "Zqrowan Zqellis", "note": "ask Zqanna",
+                                "kept": "blue folder at Zqanna's, 14 Zqmarsh Lane", "tags": ["Zqanna's lump", "Zqinsurance 2026"]}],
+                "docTags": [{"name": "Zqanna's lump", "colour": 3}, {"name": "Zqinsurance 2026", "colour": 1}],
+                "docRules": [{"match": "any", "field": "either", "words": "Zqkowalski Zqharwick", "tags": ["Zqanna's lump"],
+                              "kind": "letter", "from": "Zqmarta Zqkowalski", "on": True}],
+                "followups": [{"id": 1, "text": "Tell Zqmarta about the test", "done": False, "due": "2026-12-29",
+                               "show_for": [{"id": 1, "name": "robin.ellis"}], **who}]}
+        own = [{"appt_ident": None, "items": [item(2, "Don't mention the drinking in front of Zqtomasz")]}]
+        src = self.zip_of(data, extra=[("prep/only-me.json", json.dumps(own))])
+        rep, out = self.anonymised(src)
+        text = "\n".join(b.decode("utf-8", "replace") for b in out.values())
+        self.assertNotIn(self.ZQ.lower(), text.lower(), "a typed word is still in the copy")
+        self.assertNotIn("robin.ellis", text)
+        self.assertNotIn("prep/only-me.json", out, "one person's own questions and notes aren't in a shared copy")
+        self.assertTrue(any(rel == "prep/only-me.json" for rel, _ in rep["left_out"]))
+        got = json.loads(out["data.json"])
+        item = got["prep"][0]["items"][0]
+        self.assertEqual((item["kind"], item["state"]), ("question", "asked"), "what the item is stays")
+        self.assertEqual(got["followups"][0]["show_for"][0]["name"], got["followups"][0]["by"], "an account is one name")
+        cat, rule = got["docCatalog"][0], got["docRules"][0]
+        self.assertEqual([t["name"] for t in got["docTags"]][0], cat["tags"][0], "a tag is named the same on a document")
+        self.assertEqual(cat["tags"][0], rule["tags"][0], "and in a rule")
+        self.assertEqual(cat["tags"][1], got["docTags"][1]["name"])
+        self.assertNotEqual(cat["tags"][0], cat["tags"][1], "two tags stay two")
+        self.assertEqual(rule["from"].split()[-1], rule["words"].split()[0], "the same word, the same made-up word")
+        self.assertEqual(got["docTags"][0]["colour"], 3)
+
+    def test_a_tag_or_a_word_is_replaced_the_same_way_wherever_it_is(self):
+        an = A.Anonymiser(seed=SEED)
+        an.finish_collecting()
+        a, b = an.label("Ana's cancer 2026"), an.label("CANCER, ana")
+        self.assertNotIn("cancer", a.lower())
+        self.assertNotIn("Ana", a)
+        self.assertEqual(a.split()[1].lower(), b.split(",")[0].lower())
+        self.assertTrue(a.split()[0].endswith("'s"), "the possessive stays")
+        self.assertEqual(an.label("cancer"), an.label("cancer"))
+        self.assertNotEqual(an.label("cancer"), an.label("lupus"))
+
+    def covered(self, spec, x, where):
+        """The fields of x that spec has no rule for."""
+        if isinstance(spec, str):
+            return []
+        if isinstance(spec, tuple) and spec[0] in ("map", "each"):
+            sub = [x[k] for k in x] if isinstance(x, dict) else (x if isinstance(x, list) else [])
+            return [m for v in sub for m in self.covered(spec[1], v, where)]
+        if isinstance(spec, tuple):
+            return [m for s, v in zip(spec, x) for m in self.covered(s, v, where)] if isinstance(x, list) else []
+        if isinstance(x, list):
+            return [m for v in x for m in self.covered(spec, v, where)]
+        if not isinstance(x, dict):
+            return []
+        out = []
+        for k, v in x.items():
+            out += self.covered(spec[k], v, f"{where}.{k}") if k in spec else [f"{where}.{k}"]
+        return out
+
+    def test_every_field_of_the_demos_export_has_a_rule(self):
+        """The demo has every part of an export a person writes (demo/generate.py)."""
+        missing = [m for k, spec in A.OWN.items() for m in self.covered(spec, self.data.get(k), k)]
+        self.assertEqual(missing, [], "fields of the export with no rule in anonymise.OWN")
+        self.assertTrue(all(self.data.get(k) for k in ("journal", "prep", "followups", "docCatalog", "docTags", "docRules")),
+                        "the demo no longer fills a part: add it, or this test says nothing of it")
+
+    def test_every_part_and_field_the_export_names_has_a_rule(self):
+        """A section or a field server/export.py and its parts' checkers know of, and the anonymiser doesn't."""
+        from server import export, medications, appeals, family, insurance, doccat, costplan, visitprep
+        parts = set(export._checked_parts({}))
+        self.assertTrue({"journal", "prep", "followups", "docCatalog", "docRules"} <= parts)
+        corrections = {"edits", "same", "marks", "labmaps", "refiled", "look", "columns", "units"}
+        self.assertEqual(sorted(p for p in parts - corrections - {"prepLeft"} if p not in A.OWN), [],
+                         "a part the export carries that anonymise.OWN has no rule for")
+        self.assertEqual(sorted(corrections - set(A.OWN["corrections"])), [])
+        with open(os.path.join(ROOT, "server", "export.py"), encoding="utf-8") as f:
+            src = f.read()
+        plan = src[src.index("# (visit-prep 8) every prep with its shared items"):src.index("    from . import jobs")]
+        named = set(re.findall(r'\(\s*"(\w+)",', plan)) | set(re.findall(r'data\["(\w+)"\]\s*=', plan))
+        named |= set(re.findall(r'\("(\w+)", \w+\)', plan))
+        self.assertEqual(sorted(n for n in named if n not in A.OWN and n not in ("events", "details", "labs", "costs")), [],
+                         "something plan() puts in data.json that anonymise.OWN has no rule for")
+        for section, names in (("medEntries", medications.FIELDS), ("appeals", appeals.FIELDS),
+                               ("familyEntries", family.OWN_FIELDS), ("insurance", insurance.FIELDS),
+                               ("docCatalog", doccat.FIELDS), ("costPlans", costplan.PLAN_FIELDS),
+                               ("prep", ("by", "at", "changed", "changed_by")),
+                               ("costBills", ("service", "provider", "amount", "due", "claim", "file"))):
+            self.assertEqual([n for n in names if n not in A.OWN[section]], [], f"{section}: fields with no rule")
+        self.assertEqual([n for n in visitprep.EXPORT_ITEM if n not in A.OWN["prep"]["items"]], [])
+
+    def test_every_profile_setting_and_every_file_has_a_rule(self):
+        from server import settings, export
+        want = {k for k, s in settings.SETTINGS.items() if s.scope == "profile"}
+        self.assertEqual(sorted(want - set(A.SETTINGS_RULES)), [], "a profile setting with no rule in anonymise.SETTINGS_RULES")
+        alternatives = re.match(r"\^\((.*)\)\$", export.ALLOWED.pattern).group(1)
+        files = {a.split("[")[0].split("/")[0].replace("\\", "") for a in re.split(r"\|(?![^(]*\))", alternatives)}
+        self.assertEqual(sorted(f for f in files if not any(r.split("/")[0].rstrip("*") == f.rstrip("*")
+                                                           or r.split("/")[0] == f for r in A.FILE_RULES)), [],
+                         "a file the export writes with no entry in anonymise.FILE_RULES")
+
+    def canaries(self, spec, x, path, out, hold):
+        """x with a made-up word in every string whose rule replaces words, found again in out[word] = where."""
+        if isinstance(spec, str):
+            if isinstance(x, list):
+                return [self.canaries(spec, v, path, out, hold) for v in x]
+            if isinstance(x, str) and x.strip() and spec in ("note", "label", "person", "org", "either", "account", "phone", "id"):
+                word = self.ZQ + "".join(chr(97 + int(c)) for c in str(len(out) + 1000))
+                out[word] = path
+                return word if spec != "phone" else "503-555-" + f"{len(out):04d}"
+            return x
+        if isinstance(spec, tuple) and spec[0] in ("map", "each"):
+            if isinstance(x, dict):
+                return {k: self.canaries(spec[1], v, path + "." + k, out, hold) for k, v in x.items()}
+            return [self.canaries(spec[1], v, path + "[]", out, hold) for v in x] if isinstance(x, list) else x
+        if isinstance(spec, tuple):
+            return [self.canaries(s, v, path + "[]", out, hold) for s, v in zip(spec, x)] if isinstance(x, list) else x
+        if isinstance(x, list):
+            return [self.canaries(spec, v, path + "[]", out, hold) for v in x]
+        if isinstance(x, dict):
+            return {k: self.canaries(spec[k], v, path + "." + k, out, hold) if k in spec else v for k, v in x.items()}
+        return x
+
+    def test_a_canary_in_every_field_that_replaces_its_words_is_gone(self):
+        found = {}
+        data = json.loads(json.dumps(self.data))
+        for k, spec in A.OWN.items():
+            if k in data:
+                data[k] = self.canaries(spec, data[k], k, found, None)
+        self.assertGreater(len(found), 40, "the demo has too few typed fields for this to say much")
+        rep, out = self.anonymised(self.zip_of(data, "canary.zip"))
+        text = out["data.json"].decode("utf-8").lower()
+        self.assertEqual({w: p for w, p in found.items() if w.lower() in text}, {}, "typed words kept")
+        self.assertEqual(rep["no_rule"], [], "the demo's fields all have a rule")
+
+    def test_a_field_with_no_rule_loses_its_words_and_is_named(self):
+        data = json.loads(json.dumps(self.data))
+        data["followups"][0]["nextStep"] = "Call Zqmarta at the Zqharwick desk"
+        data["followups"][0]["extra"] = {"who": "Zqtomasz", "n": 4}
+        data["prep"][0]["items"][0]["mood"] = ["Zqsad"]
+        rep, out = self.anonymised(self.zip_of(data, "norule.zip", settings={"_format": "sanguity-settings/2",
+                                                                              "newSetting": "Zqsecret words"}))
+        text = (out["data.json"] + out["settings.json"]).decode("utf-8").lower()
+        self.assertNotIn("zq", text)
+        got = json.loads(out["data.json"])
+        self.assertEqual(list(got["followups"][0]["extra"].values()), [A.REMOVED, 4], "a number stays")
+        self.assertEqual(got["followups"][0]["nextStep"], A.REMOVED)
+        said = " ".join(rep["no_rule"])
+        for where in ("followups[].nextStep", "followups[].extra", "prep[].items[].mood", "newSetting"):
+            self.assertIn(where, said)
+        self.assertIn("have no rule", rep["_report"].text("out.zip"))
+
+    def test_the_settings_a_person_typed_are_replaced(self):
+        settings = {"_format": "sanguity-settings/2", "labNicknames": {"Hemoglobin": "Zqmy iron"},
+                    "visitWorkouts": [{"match": "^zqphysio\\b", "name": "Zqphysio", "minutes": 45},
+                                      {"match": "(?i)^zqrehab\\s+zqclass\\d+\\u00e9$", "name": "Zqrehab", "minutes": 30},
+                                      {"match": "zqphysio [0-9]{1,2}$", "name": "Zqphysio", "minutes": 45},
+                                      {"match": "Physio [Zqlindqvist, Zqmaren PT] {4471902}", "regex": False, "name": "Zqphysio", "minutes": 45},
+                                      {"match": "zqphysio [Zqlindqvist]", "regex": True, "name": "Zqphysio", "minutes": 45}],
+                    "milestones": [{"date": "2026-03-01", "label": "Zqsurgery", "primary": True}],
+                    "trends.views".split(".")[0]: {"views": [{"name": "Zqmy view", "labs": ["Hemoglobin"], "default": False}]},
+                    "journal": {"groups": [{"name": "Zqchemo days", "symptoms": ["Nausea"]}]},
+                    "keyDocs": {"documents:a2e6f20e0599255e83f46e941d3d62b2": {"kind": "dnr", "kept": "Zqhall desk"}},
+                    "costs": {"paymentChoices": {"ofx": {"care": ["Zqdr lin"], "words": ["zqlin"]}}, "taxStart": 4},
+                    "sources": {"Epic": "Zqmy hospital"}}
+        rep, out = self.anonymised(self.zip_of({"events": [], "details": {}}, "settings.zip", settings=settings))
+        text = out["settings.json"].decode("utf-8")
+        self.assertNotIn("zq", text.lower())
+        got = json.loads(text)
+        self.assertEqual(got["milestones"][0]["primary"], True)
+        self.assertEqual(got["costs"]["taxStart"], 4)
+        self.assertEqual(got["labNicknames"].keys(), {"Hemoglobin"}, "a lab's name is a vocabulary word")
+        self.assertEqual(got["trends"]["views"][0]["labs"], ["Hemoglobin"])
+        self.assertEqual(got["visitWorkouts"][0]["minutes"], 45)
+        match = got["visitWorkouts"][0]["match"]
+        self.assertRegex(match, r"^\^[a-z]+\\b$", "the pattern's anchor and its \\b stay")
+        re.compile(match)
+        other = got["visitWorkouts"][1]["match"]
+        self.assertRegex(other, r"^\(\?i\)\^[a-z]+\\s\+[a-z]+\d*\\d\+\\u00e9\$$", "flags, escapes and the rest of the pattern stay")
+        re.compile(other)
+        self.assertRegex(got["visitWorkouts"][2]["match"], r"^[a-z]+ \[0-9\]\{1,2\}\$$", "a set and a count stay")
+        self.assertNotIn("4471902", text, "digits in a plain rule's brackets are words like any")
+        self.assertEqual(rep["no_rule"], [])
+        self.assertEqual(got["_format"], "sanguity-settings/2")
+
+    def test_the_guide_names_every_rule(self):
+        with open(os.path.join(ROOT, "docs", "anonymising-exports.md"), encoding="utf-8") as f:
+            guide = f.read()
+        for rel in A.FILE_RULES:
+            self.assertIn(rel, guide, f"the guide doesn't say what becomes of {rel}")
+        for word in ("`keep`", "`label`", "`note`", "`term`", "`either`"):
+            self.assertIn(word, guide)
+
+
 class Refusals(unittest.TestCase):
     """Formats it can't clean and unsafe input are refused, and nothing is written."""
 
