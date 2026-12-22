@@ -52,6 +52,7 @@ def _log(db, s, pid, request, what):
     if config.DEMO:   # (#1176) nothing is logged in the demo
         return
     with dbm.transaction(db):
+        need(db, s, pid, "viewer")   # again, inside the write lock: still a member
         activity.log(db, "emergency", s, pid, what, _client_ip(request))
 
 
@@ -112,6 +113,7 @@ def save(pid: int, body: Save, request: Request, s=Depends(user), db=Depends(get
     card["seen"] = [x["key"] for x in emergency.suggestions(db, pid, s["id"])]
     card["saved"] = summary.today(db, s["id"]).isoformat()
     with dbm.transaction(db):
+        need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed while it was read
         _same(db, pid, body.was)   # (in the save's transaction: nothing saved between the check and the save)
         settings.put(db, KEY, card, "profile", pid, by=s["id"])
     _log(db, s, pid, request, {"saved": True})

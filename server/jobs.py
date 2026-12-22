@@ -1471,7 +1471,9 @@ READING_ALREADY = "Its results are being read already: the import waits for you 
 def read_copy(db, pid, upload_id, doc=None):
     """The id of the stored document an upload is the copy of, else None: a ready upload of one file named <doc>.<ext>
     (read_results' name for it) of a document of the profile, of that ext and as many bytes as the document's file.
-    doc: only that document's. A scan sent on Sources, whatever its name, is never one."""
+    doc: only that document's. A scan sent on Sources, whatever its name, is never one; nor is a file no scan-labs job of
+    the profile names, one another kind of job read, or one a stored document lies in (a bill's or a typed-in document's
+    file with the same name and bytes)."""
     entries = uploads.ready_entries(db, pid, upload_id)
     m = re.fullmatch(r"([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9]{1,5})", entries[0]["p"]) if len(entries) == 1 else None
     if not m or doc not in (None, m.group(1)):
@@ -1481,7 +1483,25 @@ def read_copy(db, pid, upload_id, doc=None):
     if not path or (row["ext"] or "").lower() != m.group(2).lower() or not os.path.isfile(path) \
             or crypto.plain_size(path) != entries[0]["n"]:
         return None
+    if not db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND importer='scan-labs' LIMIT 1",
+                      (upload_id, pid)).fetchone() \
+            or db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? AND IFNULL(importer, '')<>'scan-labs' LIMIT 1",
+                          (upload_id, pid)).fetchone() or uploads.in_use(db, pid, upload_id):
+        return None
     return m.group(1)
+
+
+def read_copies(db, pid, doc):
+    """The ids of the uploads that are read copies (read_copy) of document doc of the profile: those of reads now over,
+    and those an earlier version left. One whose manifest can't be read is skipped (logged, ids only)."""
+    out = []
+    for r in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state='ready'", (pid,)).fetchall():
+        try:
+            if read_copy(db, pid, r["id"], doc):
+                out.append(r["id"])
+        except Exception as e:   # weakened: (#1398) a manifest that won't read (damaged, another key) never fails a Delete
+            log.error("upload %s: couldn't be checked for a copy of a document (%s)", r["id"], type(e).__name__)
+    return out
 
 
 def reading_job(db, pid, doc):
@@ -1604,12 +1624,17 @@ def read_results(db, pid, doc, uid, ip=None, recheck=None):
         with dbm.transaction(db):   # checked again where the job is made: two presses at once make one job
             if recheck:   # (#1398) the person's access, asked again here: what it raises leaves no job and no copy
                 recheck()
+            if not db.execute("SELECT 1 FROM documents WHERE id=? AND profile_id=?", (str(doc)[:64], pid)).fetchone():
+                raise Refused("Document not found.", 404)   # deleted since it was read
             if reading_job(db, pid, doc):
                 raise Refused(READING_ALREADY, 409)
             return submit(db, pid, up, uid, "scan-labs", ip)
     except uploads.UploadError as e:
         uploads.discard(db, pid, up)
         raise Refused(str(e), e.status) from None
+    except FileNotFoundError:   # (#1398) the document was deleted while its file was copied
+        uploads.discard(db, pid, up)
+        raise Refused("Document not found.", 404) from None
     except BaseException:
         uploads.discard(db, pid, up)
         raise
