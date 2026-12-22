@@ -1110,6 +1110,22 @@ var $ = stub;
         got = json.loads(r.stdout)
         self.assertEqual(got, [c[1] for c in cases], list(zip(cases, got)))
 
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+    def test_el_leaves_direction_controls_out_of_a_tooltip_as_of_every_other_said_word(self):
+        with open(os.path.join(WWW, "js", "util.js"), encoding="utf-8") as f:
+            util = f.read()
+        src = util[util.index("const BIDI_CONTROLS"):util.index("/* the background to a part of a page")]
+        script = """
+        const mk = t => ({a: {}, setAttribute(k, v) { this.a[k] = String(v); }, addEventListener() {}, append() {}, style: {},
+                          set textContent(v) { this.t = v; }});
+        const document = {createElement: mk, createElementNS: (n, t) => mk(t), createTextNode: t => ({nodeType: 3, t})};
+        const el = new Function("document", process.argv[1] + ";return el")(document);
+        const s = "Glucose \u202elamron", e = el("th", {"data-tip": s, "aria-label": s, title: s, text: s});
+        console.log(JSON.stringify([e.t, e.a.title, e.a["aria-label"], e.a["data-tip"]]));"""
+        r = subprocess.run(["node", "-e", script, src], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["Glucose lamron"] * 4)
+
     def test_me_says_when_the_sign_in_ends(self):
         self.assertEqual(self.served["login"], 200)
         me = self.served["me"]

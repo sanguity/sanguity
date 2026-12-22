@@ -150,3 +150,24 @@ def save(db, pid, uid, views, was=None, has_was=False):
         else:
             settings.clear(db, [KEY], "user", uid=uid)
     return views, views != have.get(me, [])
+
+
+def drop_without_access(db):
+    """In the caller's transaction: every account's saved views of a profile it isn't a member of any more (deleted, or its
+    access ended) taken away, the account's row too when none are left (accounts.end_lost_access; profiles.delete_profile).
+    Returns how many entries went."""
+    from . import settings
+    gone = 0
+    for r in db.execute("SELECT user_id FROM settings WHERE key=? AND profile_id IS NULL AND user_id IS NOT NULL", (KEY,)).fetchall():
+        uid = r["user_id"]
+        have = settings.whole_of(db, KEY, uid)
+        on = {m["uid"] for m in db.execute("SELECT p.uid FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=?", (uid,))}
+        keep = {k: v for k, v in have.items() if k in on}
+        if keep == have:
+            continue
+        gone += len(have) - len(keep)
+        if keep:
+            settings.put(db, KEY, keep, uid=uid, by=uid)
+        else:
+            settings.clear(db, [KEY], "user", uid=uid)
+    return gone

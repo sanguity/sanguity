@@ -130,16 +130,18 @@ def end_lost_access(db):
     they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
     maker can no longer change the profile is taken away (watch_keys.end_lost, #929), and notification opt-ins of
     someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571), and their
-    markers of What's new since the last import (whats_new.drop_without_access, #1670). Call it,
+    markers of What's new since the last import (whats_new.drop_without_access, #1670), and their saved Documents
+    views of it (docviews.drop_without_access). Call it,
     inside the same transaction, after a change that can take access away and before one that gives it (which also
     catches what an older version left behind)."""
-    from . import latest_seen, notify, share_links, watch_keys, whats_new   # (they import much of the app)
+    from . import docviews, latest_seen, notify, share_links, watch_keys, whats_new   # (they import much of the app)
     share_links.stop_unowned(db)
     calendar.drop_without_access(db)
     latest_seen.drop_without_access(db)
     watch_keys.end_lost(db)
     notify.drop_without_access(db)
     whats_new.drop_without_access(db)
+    docviews.drop_without_access(db)
 
 
 def forget_setup_code(db):

@@ -348,6 +348,11 @@ class Profiles(People):
         self.assertEqual((p["imports.origin.dataset"], p["imports.format.sanguity-data"]), (1, 1))
         self.assertFalse(p["phone_watch"]); self.assertNotIn("phone_watch_days", p)
 
+    def test_only_an_owners_report_counts_share_links(self):
+        got = {p["role"]: p for p in diagnostic.build(self.db, self.session("vic"))["profiles"]}
+        self.assertEqual(got["owner"]["share_links"], 1)
+        self.assertNotIn("share_links", got["viewer"])
+
     def test_prep_counts_leave_out_others_private_items(self):   # visit-prep 2 (#1668), F6
         from server import visitprep
         db, uid = self.db, {r["username"]: r["id"] for r in self.db.execute("SELECT id, username FROM users")}
