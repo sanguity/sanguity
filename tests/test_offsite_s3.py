@@ -10,7 +10,7 @@ Fictional keys and fictional data only.
 
   python3 tests/test_offsite_s3.py
 """
-import ast, contextlib, hashlib, http.client, os, re, stat, sys, tempfile, time, unittest
+import ast, contextlib, hashlib, http.client, json, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1008,6 +1008,40 @@ class Stale(WithFake):
         self.assertEqual(make(self.fake).abort_stale(), 1)
         self.assertEqual(sorted(self.fake.uploads), ["deep", "new", "odd", "other"])
         self.assertEqual([r[2]["uploadId"] for r in self.fake.seen("DELETE", "abort")], ["old"])
+
+
+class Guides(unittest.TestCase):
+    """docs/off-site-storage.md (off-site 8): each provider's settings, checked against its own pages and dated; the
+    Amazon policy is what the requests above need; no prices, and nobody recommended."""
+    PROVIDERS = {"Amazon S3": "docs.aws.amazon.com", "Backblaze B2": "www.backblaze.com", "Cloudflare R2": "developers.cloudflare.com",
+                 "Hetzner Storage Box": "docs.hetzner.com", "Nextcloud": "docs.nextcloud.com", "Wasabi": "docs.wasabi.com"}
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "docs", "off-site-storage.md"), encoding="utf-8") as f:
+            self.doc = f.read()
+
+    def test_each_provider_in_order_checked_and_linked(self):
+        parts = re.split(r"^## (.+)$", self.doc, flags=re.M)
+        self.assertEqual(parts[1::2], ["What every storage needs", *self.PROVIDERS, "Other storage"])
+        self.assertEqual(list(self.PROVIDERS), sorted(self.PROVIDERS))
+        for name, text in zip(parts[1::2], parts[2::2]):
+            if name in self.PROVIDERS:
+                with self.subTest(provider=name):
+                    self.assertRegex(text, r"Checked against [^\n]+ on \d{4}-\d{2}-\d{2}: \[")
+                    self.assertIn(f"](https://{self.PROVIDERS[name]}/", text)
+
+    def test_the_amazon_policy_is_what_the_requests_need(self):
+        block, = re.findall(r"^  ```json\n(.+?)^  ```$", self.doc, flags=re.M | re.S)
+        policy = json.loads(block)
+        actions = [a for s in policy["Statement"] for a in ([s["Action"]] if isinstance(s["Action"], str) else s["Action"])]
+        self.assertEqual(sorted(actions), sorted([
+            "s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:GetBucketObjectLockConfiguration", "s3:GetObject",
+            "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]))
+        self.assertEqual({s["Effect"] for s in policy["Statement"]}, {"Allow"})
+
+    def test_no_prices_and_nobody_recommended(self):
+        for word in ("$", "€", "cheap", "recommend"):
+            self.assertNotIn(word, self.doc.lower())
 
 
 if __name__ == "__main__":
