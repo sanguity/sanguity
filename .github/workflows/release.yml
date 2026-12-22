@@ -27,7 +27,8 @@
 # 7. deploy-test: the release installed and upgraded with compose, and each store's files run as the store runs them
 #             (deploy-test.yml)
 # 8. unraid-templates: (#1759) its Unraid files pushed to our own repository of them, sanguity/unraid-templates, which
-#             Community Applications reads, with a token that can write only that repository (UNRAID_TEMPLATES_TOKEN)
+#             Community Applications reads, with a token that can write only that repository (UNRAID_TEMPLATES_TOKEN,
+#             kept in the unraid-templates environment, which only v* tags may use)
 #
 # So nothing about the release can fail once the images are pushed but writing the digests line and publishing, both
 # re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it checks the pulls
@@ -359,12 +360,15 @@ jobs:
       version: ${{ needs.version.outputs.version }}
 
   # (#1759) our own repository of the Unraid template, kept as the release's unraid/ folder has it, once the deploy test
-  # ran that template. Unraid and Community Applications read it from there; nothing is submitted to anyone
+  # ran that template. Unraid and Community Applications read it from there; nothing is submitted to anyone.
+  # The token is the environment's, not the repository's, so a workflow on a branch can't read it (deploy/unraid/README.md).
+  # Where there is no such environment yet, GitHub makes an empty one: no token, so the warning below and a green job
   unraid-templates:
     needs: [version, deploy-test]
     if: ${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: unraid-templates
     permissions:
       contents: read
     steps:
@@ -374,7 +378,7 @@ jobs:
           THERE: ${{ secrets.UNRAID_TEMPLATES_TOKEN != '' }}   # only whether it's set
         run: |
           if [ "$THERE" = true ]; then echo "there=true" >> "$GITHUB_OUTPUT"; else
-            echo "::warning::sanguity/unraid-templates wasn't updated: there is no UNRAID_TEMPLATES_TOKEN secret (deploy/unraid/README.md). Add it and re-run this job, or copy the release's unraid/ folder there by hand"
+            echo "::warning::sanguity/unraid-templates wasn't updated: there is no UNRAID_TEMPLATES_TOKEN secret in the unraid-templates environment (deploy/unraid/README.md). Add it and re-run this job, or copy the release's unraid/ folder there by hand"
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

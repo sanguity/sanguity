@@ -64,6 +64,13 @@ folder there (see [`../README.md`](../README.md)), with the `UNRAID_TEMPLATES_TO
 that repository. Without the secret, the job says so and changes nothing; with one that has expired, the
 job fails and the release stands: renew it and re-run the job. Change the template here, never there.
 
+The secret is in this repository's `unraid-templates` environment on GitHub, not among the repository's
+own secrets: the environment's **Deployment branches and tags** allow tags matching `v*` only, so a workflow on a branch or
+a pull request can't read it. The first release that finds no such environment makes an empty one with no rules: add the
+`v*` rule before the secret. What's left is a person with write access pushing a `v*` tag on a commit of their own, whose
+workflows then run with the token. A tag ruleset for `v*` that restricts creations to repository admins closes that
+(GitHub's "Rulesets" page, in the repository's settings).
+
 The owner does this once, in their own words: nothing in this repository posts to Unraid.
 
 1. Turn on two-factor authentication for the GitHub organisation (CA's policy).
