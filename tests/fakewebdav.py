@@ -1,10 +1,13 @@
 """A fake WebDAV server for the off-site tests (#156, slice 7: tests/test_offsite_webdav.py and tests/browser_check.py).
 
 Standard library only, and nothing from server/: implements enough of RFC 4918 / RFC 4331 (MKCOL, PROPFIND, PUT, GET,
-DELETE, Basic auth, quota properties) on 127.0.0.1 for testing server/offsite_webdav.py, offsite_jobs.py,
+DELETE, MOVE, Basic auth, quota properties) on 127.0.0.1 for testing server/offsite_webdav.py, offsite_jobs.py,
 routes_offsite.py and offsite_recover.py.
+
+It is a plain server, not a kind one: a PUT is written in place as it arrives (what came of one cut short is there, over
+what was), and the faults below are what servers do: list part of a folder, give no dates, refuse a MOVE or die in it.
 """
-import base64, email.utils, posixpath, sys, threading, time, urllib.parse
+import base64, email.utils, posixpath, socket, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape
 
@@ -49,6 +52,22 @@ class FakeWebDAV:
       fake.chunked_next_get = True       # next GET omits Content-Length and sends chunked encoding
       fake.wrong_length_next_propfind = True  # next PROPFIND Depth: 0 lies about getcontentlength
       fake.drop_put_next = True          # next PUT closes socket mid-body / before response
+      fake.cut_put = (part, status) | None   # a PUT to a path with part in it: half the body is stored in place, then
+                                         # status is answered (507: the disk is full), or with 0 the connection drops
+      fake.put_wait = 0                  # seconds between a PUT's whole body and its answer
+      fake.lose_put_answer = 0           # so many PUTs are stored whole, then the connection drops unanswered
+      fake.refuse_put_early = None       # a status answered to a PUT before its body is read, the connection then closed
+      fake.refuse_move = None            # a status every MOVE is refused with (405: the server has none)
+      fake.drop_move = []                # one entry per MOVE, the connection dropped each time: "before" (nothing done),
+                                         # "after" (done), "deleted" (the destination deleted first, as RFC 4918 has it,
+                                         # and no more), "half" (half copied to the destination, the source still there)
+      fake.move_host = None              # an absolute Destination with another host is refused (502), as behind a proxy
+      fake.no_dates = False              # PROPFIND leaves getlastmodified out
+      fake.date_text = None              # what every getlastmodified says instead
+      fake.list_as = None                # what a Depth: 1 PROPFIND answers: "empty" (no response at all), "folder-507"
+                                         # (the folder alone, 507: how RFC 4918 says it was cut short), "tail-507" (the
+                                         # first file, and the folder 507), "no-folder" (its own entry left out),
+                                         # "child-403" (each file's entry refused), "no-size" (files without a length)
       fake.quota = (avail, used) | None  # RFC 4331 quota properties returned on PROPFIND Depth: 0
       fake.full_href = False             # return absolute URLs in <d:href> instead of paths
       fake.require_mkcol = False         # reject PUT with 409 if parent dir wasn't created via MKCOL
@@ -73,6 +92,16 @@ class FakeWebDAV:
         self.wrong_length_next_propfind = False
         self.drop_put_next = False
         self.drop_put_left = 0
+        self.cut_put = None
+        self.put_wait = 0
+        self.lose_put_answer = 0
+        self.refuse_put_early = None
+        self.refuse_move = None
+        self.drop_move = []
+        self.move_host = None
+        self.no_dates = False
+        self.date_text = None
+        self.list_as = None
         self.full_href = False
         self.saw_secret_in_body = False
         self.clock = time.time
@@ -105,6 +134,9 @@ class FakeWebDAV:
 
             def do_DELETE(self):
                 fake._handle(self, "DELETE")
+
+            def do_MOVE(self):
+                fake._handle(self, "MOVE")
 
         class Server(ThreadingHTTPServer):
             daemon_threads = True
@@ -204,6 +236,11 @@ class FakeWebDAV:
                 status = 401
                 self._send(handler, 401, b"unauthorized", extra={"WWW-Authenticate": 'Basic realm="WebDAV"'})
                 return
+            if method == "PUT" and self.refuse_put_early:
+                status = self.refuse_put_early
+                self._send(handler, status, b"refused")
+                self._drop(handler)
+                return
             fault = self._take_fault(method, path)
             if fault is not None:
                 self._read_body(handler)
@@ -220,6 +257,8 @@ class FakeWebDAV:
                 status = self._get(handler, path)
             elif method == "DELETE":
                 status = self._delete(handler, path)
+            elif method == "MOVE":
+                status = self._move(handler, path)
             else:
                 status = 405
                 self._send(handler, 405, b"method not allowed")
@@ -250,16 +289,68 @@ class FakeWebDAV:
                 self.drop_put_next = False
             handler.connection.close()
             return 0
-        body = self._read_body(handler)
+        said = int(handler.headers.get("Content-Length") or 0)
+        cut = self.cut_put if self.cut_put and self.cut_put[0] in path else None
+        body = self._read_body(handler)   # (short, when the other end went away)
         parent = _norm_dir(posixpath.dirname(path))
         with self._lock:
             if self.require_mkcol and parent not in self.dirs:
                 self._send(handler, 409, b"missing collection")
                 return 409
             self.dirs.add(parent)
-            self.items[path] = {"data": body, "at": float(self.clock())}
+            self.items[path] = {"data": body[:said // 2] if cut else body, "at": float(self.clock())}
+        if cut and cut[1]:
+            self._send(handler, cut[1], b"no room")
+            return cut[1]
+        lost = self.lose_put_answer > 0
+        if cut or lost or len(body) < said:
+            self.lose_put_answer -= lost
+            self._drop(handler)
+            return 0
+        if self.put_wait:
+            time.sleep(self.put_wait)
         self._send(handler, 201, b"")
         return 201
+
+    def _drop(self, handler):
+        handler.close_connection = True
+        try:
+            handler.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:   # (gone already)
+            pass
+
+    def _move(self, handler, path):
+        self._read_body(handler)
+        if self.refuse_move:
+            self._send(handler, self.refuse_move, b"no MOVE here")
+            return self.refuse_move
+        to = urllib.parse.urlsplit(handler.headers.get("Destination") or "")
+        if to.netloc and to.netloc != (self.move_host or self.host):
+            self._send(handler, 502, b"another server's")
+            return 502
+        dest = _norm_path(urllib.parse.unquote(to.path))
+        how = self.drop_move.pop(0) if self.drop_move else None
+        with self._lock:
+            item = self.items.get(path)
+            if item is None:
+                status = 404
+            elif dest == path:
+                status = 403
+            elif dest in self.items and (handler.headers.get("Overwrite") or "T").upper() == "F":
+                status = 412
+            else:
+                status = 204 if dest in self.items else 201
+                if how != "before":
+                    self.items.pop(dest, None)
+                if how == "half":
+                    self.items[dest] = {"data": item["data"][:len(item["data"]) // 2], "at": float(self.clock())}
+                elif how in (None, "after"):
+                    self.items[dest] = self.items.pop(path)
+        if how:
+            self._drop(handler)
+            return 0
+        self._send(handler, status, b"")
+        return status
 
     def _get(self, handler, path):
         with self._lock:
@@ -317,11 +408,16 @@ class FakeWebDAV:
 
     def _resp_file(self, p, item, wrong_len=False):
         size = len(item["data"]) + (7 if wrong_len else 0)
+        length = "" if self.list_as == "no-size" else f"<d:getcontentlength>{size}</d:getcontentlength>"
+        date = "" if self.no_dates else (
+            f"<d:getlastmodified>{escape(self.date_text or _http_date(item['at']))}</d:getlastmodified>")
         return (f"<d:response><d:href>{escape(self._href(p))}</d:href>"
-                f"<d:propstat><d:prop><d:resourcetype/>"
-                f"<d:getcontentlength>{size}</d:getcontentlength>"
-                f"<d:getlastmodified>{escape(_http_date(item['at']))}</d:getlastmodified></d:prop>"
+                f"<d:propstat><d:prop><d:resourcetype/>{length}{date}</d:prop>"
                 f"<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+
+    def _refused(self, p, status):
+        return (f"<d:response><d:href>{escape(self._href(p))}</d:href>"
+                f"<d:status>HTTP/1.1 {status} Refused</d:status></d:response>")
 
     def _propfind(self, handler, path, depth):
         self._read_body(handler)
@@ -367,7 +463,10 @@ class FakeWebDAV:
                             parts.append(self._resp_dir(sub))
                     for p in sorted(self.items):
                         if p.startswith(d) and "/" not in p[len(d):]:
-                            parts.append(self._resp_file(p, self.items[p]))
+                            parts.append(self._refused(p, 403) if self.list_as == "child-403" else
+                                         self._resp_file(p, self.items[p]))
+                    parts = {"empty": [], "folder-507": [self._refused(d, 507)], "no-folder": parts[1:],
+                             "tail-507": [*parts[:2], self._refused(d, 507)]}.get(self.list_as, parts)
             else:
                 self._send(handler, 404, b"not found")
                 return 404
