@@ -1322,7 +1322,8 @@ It has no numbered steps: each table is made if missing (`CREATE TABLE IF NOT EX
 what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table); a table whose
 shape changed is brought up to date then, its rows kept (#1944: `totals`, a day's steps, distance and calories, one row
 a day before, is one row a day per sender, `health_connect` for the Android app's, and the rows from before are the
-Android app's). The app reads the
+Android app's, but for those an iPhone's upload still in `raw/` sent, by day, sequence and figures: they are made the
+iPhone's, once, at the next start, #2043). The app reads the
 daily summary it writes (`daily.json`), and, for backups (#227), the receiver's folder read-only (`config.WATCH_STORE`).
 An upload is folded in whole or not at all (#1577). A `watch.db` that can't be read (SQLite can't open it, or its seal
 fails its check with a key the key file has, an older one included) is moved aside in its folder as

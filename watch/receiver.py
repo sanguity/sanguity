@@ -426,6 +426,19 @@ def sequence(v):
     return int(v) if 0 <= v <= SEQ_MAX else None
 
 
+def totals_sent(p, kept):
+    """(#2043) The days of kept ({day: (sequence, its four figures)}) a phone app's upload sent just so: with that
+    sequence (0 where an older version kept none, as of 41.0) and those figures. A test upload, never folded in, sent none."""
+    if p.get("test"):
+        return set()
+    seq, days = p.get("sequence"), p.get("daily_totals")
+    seqs = {number(seq) or 0} | (set() if isinstance(seq, int) else {0})
+    return {t["date"] for t in (days if isinstance(days, list) else ())
+            if isinstance(t, dict) and isinstance(t.get("date"), str) and t["date"] in kept
+            and kept[t["date"]][0] in seqs
+            and kept[t["date"]][1] == [number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories")]}
+
+
 # (#1701) A signed upload as the Life Dashboard Protocol reads JSON (R29, R39, R42), before anything of it is kept; and
 # any upload's nesting, before anything parses it: python:alpine gives a thread 1 MiB of stack, and the parser recursing
 # into about 8,000 levels ran out of it, which ended the receiver (and the all-in-one image's app with it)
@@ -824,7 +837,7 @@ class Store:
         n += self._ecg_backfill()   # and its ECGs, once (#182)
         n += self._workout_hr_backfill()   # and its Health Auto Export workouts' heart rate, once (#197)
         n += self._meds_backfill()   # and its medication doses, once (#235)
-        n += self._iphone_backfill()   # and its iPhone's glucose and cycle records made the iPhone's, once (#1966)
+        n += self._iphone_backfill()   # and its iPhone's glucose, cycle records and daily totals made the iPhone's, once (#1966, #2043)
         saved = self.meta("saved")
         if self.loaded and not saved:
             return n   # a database from before snapshots: it was written as uploads came in, so it is current
@@ -1092,6 +1105,7 @@ class Store:
             self.meta("glucose", 1)   # a new database: every upload's glucose is folded in as it comes
             self.meta("glucose_hourly", 1)   # and its summaries have each CGM day's hours from the first (#303)
             self.meta("iphone_rows", 1)   # and an iPhone's readings and cycle records are its own (#1966)
+            self.meta("iphone_totals", 1)   # and its daily totals (#2043)
 
     def _glucose_hc(self, c, p, tz):
         n, skipped = glucose.from_health_connect(c, p, tz, ld_app(sender(p)))   # kept as its sender's (#1966)
@@ -1147,25 +1161,52 @@ class Store:
         """(#1966) A database from before an iPhone's glucose and cycle records were kept as its own: those its uploads in
         raw/ sent are made so, once, or its next ones would count as another phone's, and one sent again corrected would
         stand beside the old. Rows only change hands: none is added (nothing deleted since comes back, whatever is
-        missing from raw/), and one no upload here sent stays as it was. Killed before the snapshot, it's done again.
-        Returns 1 when it read raw/, so the snapshot keeps that it did, else 0."""
-        if not self.loaded or self.meta("iphone_rows") is not None:
+        missing from raw/), and one no upload here sent stays as it was. (#2043) Its daily totals from before #1944 too,
+        in the same read, under a mark of their own: a database may have had the first done already. Killed before the
+        snapshot, it's done again. Returns 1 when it read raw/, so the snapshot keeps that it did, else 0."""
+        if not self.loaded:
             return 0
-        self.meta("iphone_rows", 1)
         c = self.db.cursor()
-        old = c.execute("SELECT EXISTS(SELECT 1 FROM glucose WHERE app='hc') OR EXISTS(SELECT 1 FROM cycle WHERE app='hc')").fetchone()[0]
-        for _, path in raw_files(self.slot) if old else ():
+        rows = self.meta("iphone_rows") is None and c.execute(
+            "SELECT EXISTS(SELECT 1 FROM glucose WHERE app='hc') OR EXISTS(SELECT 1 FROM cycle WHERE app='hc')").fetchone()[0]
+        totals = {} if self.meta("iphone_totals") is not None else {
+            d: (number(seq) or 0, [number(v) for v in vals]) for d, seq, *vals in c.execute(
+                "SELECT day, seq, steps, distance, active_cal, total_cal FROM totals WHERE sender=?", (ANDROID,))}
+        due = bool(rows or totals)
+        placed, others = set(), []   # the days an iPhone's upload sent as they're kept; the uploads that may be Android's
+        for _, path in raw_files(self.slot) if due else ():
             try:
                 body = read_raw(path)
-                if IOS.encode() in body and isinstance(p := json.loads(body), dict) and sender(p) == IOS:
-                    glucose.from_before(c, p)
-                    cycle.from_before(c, p)
+                p = json.loads(body) if IOS.encode() in body else None
+                if isinstance(p, dict) and sender(p) == IOS:
+                    if totals:
+                        placed |= totals_sent(p, totals)
+                    if rows:
+                        glucose.from_before(c, p)
+                        cycle.from_before(c, p)
+                elif totals and b'"daily_totals"' in body:
+                    others.append(path)
             except Exception as e:   # (#1543) not its path: that names the slot; nor that there are cycle records
                 log("skip an archived upload it can't read", type(e).__name__)
+        for path in others if placed else ():   # only with both phones: a day Android's sent just the same is Android's
+            try:
+                p = json.loads(read_raw(path))
+                if isinstance(p, dict) and sender(p) is None:
+                    placed -= totals_sent(p, totals)
+            except Exception as e:
+                log("skip an archived upload it can't read", type(e).__name__)
+        for d in placed:
+            own = c.execute("SELECT seq FROM totals WHERE day=? AND sender=?", (d, IOS)).fetchone()
+            if own is None or (number(own[0]) or 0) < totals[d][0]:
+                c.execute("UPDATE OR REPLACE totals SET sender=? WHERE day=? AND sender=?", (IOS, d, ANDROID))
+            else:   # the iPhone sent the day again since: the newer figure is there
+                c.execute("DELETE FROM totals WHERE day=? AND sender=?", (d, ANDROID))
+        self.meta("iphone_rows", 1)
+        self.meta("iphone_totals", 1)
         self.db.commit()
-        if old:
+        if due:
             log("checked the archived uploads once for what an iPhone sent, kept as the iPhone's now")
-        return old
+        return int(due)
 
     # ------------------------------------------------------------ ECGs and irregular rhythm notifications (#182, server/ecg.py)
     def _ecg_init(self):
