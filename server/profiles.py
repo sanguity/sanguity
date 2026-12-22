@@ -562,7 +562,7 @@ def link_build(db, pid):
 def create_profile(db, name, owner_id=None, linked_build=False, watch_file=None):
     """A new profile, its id never one a profile had (AUTOINCREMENT, schema version 39) nor one a folder or receiver
     slot left on disk is named by (#588): that profile's phone data would be the new one's. Saved whole, with its owner,
-    or not at all: one cut off between the two would be nobody's, listed and deleted by no one."""
+    or not at all: one cut off between the two would be nobody's, seen and deleted by no one in the app."""
     from . import watch_keys, whats_new
     with contextlib.nullcontext() if db.in_transaction else dbm.transaction(db):
         if (top := watch_keys.leftover_ids(db)):
