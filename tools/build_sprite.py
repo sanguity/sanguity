@@ -94,6 +94,7 @@ ICONS = [
     "file-up",               # Sources' Documents (#1862)
     "tags",                  # Document tags (documents 3)
     "list-filter",           # Document rules (documents 4)
+    "book-open-text",        # the Words in your records tab (#1520)
 ]
 
 
