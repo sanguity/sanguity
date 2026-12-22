@@ -383,11 +383,13 @@ function shFind(d) {
     // as the sharer's today may be a day on
     const latest = s => inWords(s) || upTo(s.results) || s.results[0], past = labs.map(s => inWords(s) || upTo(s.results)).filter(Boolean);
     const lastT = Math.max(...(past.length ? past : labs.map(latest)).map(p => zParse(String(p.t).slice(0, 19)))), lastDay = isoDay(lastT);
+    const unsure = d.notJudged || 0;   // (#1236: tests whose latest is in words that may be flagged on their report or not)
+    const more = unsure ? `; ${wordsNotJudged(unsure)}.` : ".";
     const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => inWords(s) ? "Flagged" : latest(s).flag);
     const tests = `${labs.length.toLocaleString("en-US")} test${labs.length === 1 ? "" : "s"}`;
     out.push(el("p", {class: "share-find"}, ...keepDates(`${tests}, the latest drawn ${fmtD(lastT)}; ` + (k
-      ? `${k} ${k === 1 ? "is" : "are"} ${flaggedWords(flags, k === 1 ? "its" : "their")} at ${k === 1 ? "its" : "their"} latest result.`
-      : `none is ${FLAGGED_FORMS.its.join("")} at its latest result.`))));
+      ? `${k} ${k === 1 ? "is" : "are"} ${flaggedWords(flags, k === 1 ? "its" : "their")} at ${k === 1 ? "its" : "their"} latest result${more}`
+      : `${unsure ? "no result given in numbers" : "none"} is ${FLAGGED_FORMS.its.join("")} at its latest result${more}`))));
     const said = flagged.slice(0, 3).map(s => { const p = latest(s), day = String(p.t).slice(0, 10);
       return [el("b", {text: s.label}), ` ${flagWord(p.flag)}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });
     if (said.length) lead.push(...said.flatMap((x, i) => [i ? (i === said.length - 1 && k <= 3 ? " and " : ", ") : "", ...x]),
@@ -428,11 +430,13 @@ async function shLoad() {
   if (!r.ok) { broken(); return; }
   const d = unitsSaid(await r.json());   // every unit as people write it (util-app.js, #1103)
   SH_CUT = d.cut || {};   // the long sections, sent only their latest rows (#498)
+  const zone = d.sections.find(s => s.zone)?.zone;   // (#1671) its maker's, where a section has times
   const range = d.from && d.to ? `from ${shDay(d.from)} to ${shDay(d.to)}` : d.from ? `from ${shDay(d.from)} on` : d.to ? `up to ${shDay(d.to)}` : "of any date";
   document.title = `${plainText(d.profile)} · shared records · Sanguity`;
   $("#shareHead").replaceChildren(el("div", {class: "share-hd"}, el("h1", {text: `${d.profile}: shared records`}),
     el("button", {class: "btn", type: "button", text: "Print", onclick: () => print()})), ...shFind(d),
     el("p", {class: "hint"}, keepDates(`Records ${range}, shared read-only through a link by an owner of this profile. ` +
+      (zone ? `Days and times are in the time zone ${zone}. ` : "") +
       `The link stops working on ${fmtDT(d.expires * 1000)}, or earlier if it's revoked. Each time it's opened, the profile's owners see that in its activity log.`)));
   // #161: the journal's photos are shown with their entries, not as a section of their own
   const secs = d.sections.filter(s => s.id !== "journal_photos");

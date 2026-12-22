@@ -850,7 +850,14 @@ def assemble(db, pid, raw=False):
         data = _assemble(db, pid, raw)
     from . import doccat
     doccat.settle_links(data)   # (documents 3b) each document's links: the listing's (_entry), never served
+    _rows_out(data)
     return data
+
+
+def _rows_out(data):
+    """Take "sid", the row each lab series is kept in, out of assembled records: never served. -> them, in the order of
+    data's labs, for served_labs."""
+    return [s.pop("sid", None) if isinstance(s, dict) else None for s in (data or {}).get("labs") or []]
 
 
 def source_label(origin, fmt):
@@ -981,7 +988,7 @@ def _assemble(db, pid, raw=False):
         crossmatch.copies(out, crossmatch.not_same(db, pid))   # one result twice, not linked: each copy with the one
                                                                # result's range and flag (#825), never two said not the same (#833)
         crossmatch.unlisted(out, hidden)   # their results, on no lab day (#950)
-        crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
+        crossmatch.word_flags(out, hidden, {sid: b["name"] for sid, _, _, b in saved})   # (#1236) the results in words their own reports flag
         _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
@@ -1212,7 +1219,7 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
-             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}, "lab_rows": []}
     if data is not None:
         from . import doccat
         made = {}
@@ -1220,6 +1227,7 @@ def _entry(db, pid):
         entry["doc_links"] = links
         entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
         entry["appeal_provs"] = appeals.claim_providers(data)   # (claim appeals 2) who each appeal's claim was from: the feed's words
+        entry["lab_rows"] = _rows_out(data)
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
@@ -1308,6 +1316,17 @@ def served(db, pid):
     """assemble() as JSON bytes, every record's details with it (what the server's own readers parse), or None."""
     e = _entry(db, pid)
     return e and e["body"]
+
+
+def served_labs(db, pid):
+    """served()'s records, read, or {}, each lab series with its row ("sid": series.id), which stays the same whatever
+    the series is named (#1648: what a share link was made to leave out). For the server's own use, never sent."""
+    e = _entry(db, pid)
+    data = json.loads(e["body"]) if e and e["body"] else {}
+    for s, sid in zip(data.get("labs") or [], e["lab_rows"] if e else ()):
+        if isinstance(s, dict):
+            s["sid"] = sid
+    return data
 
 
 def cached_body(pid, key):

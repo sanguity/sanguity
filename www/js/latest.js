@@ -128,7 +128,7 @@ function ltKept() { try { const v = JSON.parse(localStorage.getItem(LT_KEY()) ||
 function ltKeep(part) { try { localStorage.setItem(LT_KEY(), JSON.stringify({...ltKept(), ...part})); } catch (e) {} }
 let ltF = null;   // {q: the name typed, flagged: Flagged only}, read once a profile's records are shown
 const ltMatch = (s, q) => !q || [s.name, nice(s.name), s.panel || ""].some(t => t.toLowerCase().includes(q));   // as Labs' filter (trends.js labMatch)
-const ltFlagged = r => !!r.words || r.last.some(p => FLAG_OF(p[4]));   // its latest flagged by the one rule (▲ ▼ ◆), either of two at that time, or a later one in words that its report flags (#1236)
+const ltFlagged = r => !!r.words?.f || r.last.some(p => FLAG_OF(p[4]));   // its latest flagged by the one rule (▲ ▼ ◆), either of two at that time, or a later one in words that its report flags (#1236)
 function ltFilters() {
   if (!ltF) {
     const k = ltKept();
@@ -163,14 +163,14 @@ function renderLatest() {
   let none = 0, out = 0, day = "";
   if (show === "day") for (const s of SERIES) if (!s.watch) for (const p of s.pts) if (p.ts >= state.from && p.ts <= state.to && isoDay(p.ts) > day) day = isoDay(p.ts);
   // (#1236) a result given in words ("Negative", "No growth": a series' txt), listed under the rows for a test with no
-  // result in numbers in the period: its latest, its words and day. None for New (which import brought it isn't kept);
+  // result in numbers in the period: its latest, its words and day. For New, those an import since brought;
   // for the latest draw day, that day's (the day of words where no result in numbers is in the period)
-  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim(), f: FLAG_OF(x.flag)})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
+  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim(), f: FLAG_OF(x.flag), unknown: !!x.unknown, imp: x.imp})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
   if (show === "day" && !day) for (const s of SERIES) if (!s.watch) for (const w of said(s)) if (isoDay(w.ts) > day) day = isoDay(w.ts);
   const words = [];
   for (const s of SERIES) {
-    if (s.watch || show === "new" || s.pts.some(p => p.ts >= state.from && p.ts <= state.to)) continue;
-    const ws = said(s).filter(w => show !== "day" || isoDay(w.ts) === day);
+    if (s.watch || s.pts.some(p => p.ts >= state.from && p.ts <= state.to && (show !== "new" || ltIsNew(p)))) continue;
+    const ws = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day);
     if (ws.length) words.push({s, last: ws.reduce((a, w) => w.ts > a.ts || w.ts === a.ts && w.f && !a.f ? w : a)});
   }
   for (const s of SERIES) {
@@ -182,15 +182,15 @@ function renderLatest() {
     const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
     const of = show === "new" ? pts.filter(ltIsNew) : show === "day" ? pts.filter(p => isoDay(p.ts) === day) : pts;
     if (of.length) {
-      const last = ckLast(of), w = show === "new" ? null : said(s).filter(w => show !== "day" || isoDay(w.ts) === day).reduce((a, w) => !a || w.ts > a.ts || w.ts === a.ts && w.f ? w : a, null);
-      rows.push({s, pts, last, words: w?.f && w.ts >= last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
+      const last = ckLast(of), w = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day).reduce((a, w) => !a || w.ts > a.ts || w.ts === a.ts && w.f ? w : a, null);
+      rows.push({s, pts, last, words: w && (w.f || w.unknown) && w.ts >= last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
     }
-    else if (show === "new") { if (s.pts.some(ltIsNew)) out++; }
+    else if (show === "new") { if (s.pts.some(ltIsNew) && !words.some(w => w.s === s)) out++; }
     else if ((show === "all" || !pts.length) && !words.some(w => w.s === s)) none++;
   }
   const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f));   // (#1236: Flagged only keeps those their report flags)
   const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length + words.length, k = shown.length + wordsShown.length;
-  const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length;   // as New alone counts them
+  const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length + wordsShown.filter(w => ltIsNew(w.last)).length;   // as New alone counts them
   $("#ltQn").textContent = (k < n ? `${k || "None"} of ${n} lab${n === 1 ? "" : "s"}` : `${n} lab${n === 1 ? "" : "s"}`) + (f.flagged ? ", flagged only" : "");
   $("#ltNew").textContent = fresh ? ` · ${fresh} new` : "";   // in the heading (#1027)
   filterLine([f.flagged && "Showing flagged labs only", f.q && `${f.flagged ? "" : "Showing labs "}matching “${ltF.q.trim()}”`], ltReset, () => $("#ltQ"), $("#ltSum"));
@@ -216,19 +216,20 @@ function renderLatest() {
   // the heading's hint (#1298): how many of the labs Show lists are outside their range at their latest, whatever the
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
-  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`);
+  const unsure = words.filter(w => w.last.unknown).length + rows.filter(r => r.words?.unknown).length;
+  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure);
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
   ltSaid = says.filter(x => typeof x === "string" && !/^\s*·?\s*$/.test(x)).join("").trim(); ltN = n;
   const by = new Map(shown.map(r => [r.s, r])), groups = labGroups(byFrequency(shown.map(r => r.s)));
   const panelH = panel => { const h = el("h3", {class: "ov-panel lab-panel", text: panel}), b = explainPanelButton(panel); return b ? el("div", {class: "panel-h"}, h, b) : h; };
   $("#ltRows").replaceChildren(...!n ? []
-    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"} in this period is flagged.` : "No lab matches these filters."})]
+    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"}${unsure ? " given in numbers" : ""} in this period is flagged${unsure ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
     : groups.flatMap(({panel, labs}) => [groups.length > 1 ? panelH(panel) : null,
       // each panel's columns named over its rows, as Key labs' (#1297)
       el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "6 months", "Change"].map(t => el("span", {text: t}))),
       el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show === "new" ? null : show === "day" ? by.get(s).last : by.get(s).pts))))].filter(Boolean)));
-  wordsShown.push(...shown.filter(r => r.words).map(r => ({s: r.s, last: r.words})));
+  wordsShown.push(...shown.filter(r => r.words?.f).map(r => ({s: r.s, last: r.words})));
   $("#ltWordsBox").replaceChildren(...wordsShown.length ? [el("h3", {class: "ov-panel lab-panel", text: "Results given in words"}),
     el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last}) =>
       el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), last.f ? [" ", el("span", {class: "st " + last.f.cls, text: `${last.f.mark} ${last.f.word}`})] : "", ", ", el("span", {class: "s", text: fmtD(last.ts)}))))] : []);

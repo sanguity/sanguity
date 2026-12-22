@@ -339,39 +339,58 @@ def unlisted(data, hidden):
             labs[i] = {**s, "unlisted": marks}
 
 
-def word_flags(data, hidden=None):
+def word_flags(data, hidden=None, names=None):
     """(#1236) The results given in words ("Detected": a series' txt, which has only their time and words) that their own
     report flags, marked in their series: "txtFlags": {index: {"flag": "H", "L" or "A" (ranges.read_flag), "range": its
-    report's as printed}}, from the report rows that show them (_rows_of: in a lab event, one hidden by hand among them
-    (hidden, as unlisted()'s: its flags still stand in summaries, as a number's do), or in a procedure's or a study's
-    own). Of several, the one at its time; one matched by its words and unit alone, only where all of those say the same."""
+    report's as printed}}, or {"unknown": 1} for one whose own report's row can't be told, so that no page says it isn't
+    flagged; one its report prints without a flag has no mark. The rows are those of a lab event (one hidden by hand
+    among them: hidden, as unlisted()'s: its flags still stand in summaries, as a number's do), or of a procedure's or a
+    study's own, in its import, with its words and its test's name, as charted or as saved (names: {the series' row:
+    that}); never one of another name, which may be another test's ("Positive"). Of those, the ones at its time, else
+    on its day, else (a report dated another day than its result) the ones no other result of the test is on the day of,
+    where they all say the same and there's one for each result left."""
     labs = data.get("labs") or []
     if not any(isinstance(s, dict) and s.get("txt") and not s.get("watch") for s in labs):
         return
-    rows, row_at, when = collections.defaultdict(list), {}, {}
+    fold = lambda v: " ".join(str(v or "").split()).lower()   # noqa: E731
+    rows = collections.defaultdict(list)   # (import, the row's words) -> [(its names, its day, its event's time, the row)]
     for d in (data, hidden or {}):
         details = d.get("details") or {}
         evs = [{**e, "k": "labitem"} for e in d.get("events") or [] if isinstance(e, dict) and isinstance(details.get(str(e.get("id"))), dict)
                and e.get("k") != "lab" and details[str(e["id"])].get("rows")]
-        when.update((e["id"], str(e.get("t"))) for e in evs)
-        for k, rs in _rows({"events": evs, "details": details}).items():
-            rows[k] += rs
-            row_at.update(((eid, r), row) for eid, r, row in rs)
-    said = lambda at, text: ranges.read_flag(row_at[at][4] if len(row_at[at]) > 4 else "", None, None, None, text)   # noqa: E731
-    for i, s in enumerate(labs):
-        if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("txt"), list):
-            continue
-        marks = {}
-        for n, p in enumerate(s["txt"]):
-            if not (isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str)):
-                continue
-            named, alike = _rows_of(rows, s, p)
-            at = named or (alike if len({said(x, p[1]) for x in alike}) == 1 else [])
-            at = [x for x in at if when[x[0]] == str(p[0])] or at
-            hit = next((x for x in at if said(x, p[1])), None)
+        when = {e["id"]: str(e.get("t")) for e in evs}
+        for (imp, day), rs in _rows({"events": evs, "details": details}).items():
+            for eid, _, row in rs:
+                name = str(row[0] or "").strip()
+                rows[(imp, fold(row[1]))].append(({fold(name), fold(common.canonical_lab(name))} - {""}, day, when[eid], row))
+    said = lambda row: ranges.read_flag(row[4] if len(row) > 4 else "", None, None, None, row[1])   # noqa: E731
+    texts = {i: [(n, p) for n, p in enumerate(s["txt"]) if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str) and p[1].strip()]
+             for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch") and isinstance(s.get("txt"), list)}
+    called = {i: {fold(x) for x in (units.test_of(labs[i]), _canon_name(labs[i]), labs[i].get("reported"), (names or {}).get(labs[i].get("sid")))} - {""}
+              for i in texts}
+    for i, ps in texts.items():
+        s, marks, later = labs[i], {}, collections.defaultdict(list)
+
+        def mark(n, found):
+            hit = next((r for r in found if said(r)), None)
             if hit:
-                rng = row_at[hit][3]
-                marks[str(n)] = {"flag": said(hit, p[1]), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
+                rng = hit[3] if len(hit) > 3 else ""
+                marks[str(n)] = {"flag": said(hit), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
+        for n, p in ps:
+            mine = [r for r in rows.get((s.get("imp"), fold(p[1]))) or () if r[0] & called[i]]
+            on = [r[3] for r in mine if r[2] == str(p[0])] or [r[3] for r in mine if r[1] == _day(p[0])]
+            if on:
+                mark(n, on)
+            else:
+                later[fold(p[1])].append((n, mine))
+        for w, left in later.items():
+            taken = {_day(p[0]) for j, qs in texts.items() if labs[j].get("imp") == s.get("imp") and called[j] & called[i] for _, p in qs if fold(p[1]) == w}
+            rest = [r[3] for r in left[0][1] if r[1] not in taken]
+            for n, _ in left:
+                if len(rest) == len(left) and len({said(r) for r in rest}) == 1:
+                    mark(n, rest)
+                else:
+                    marks[str(n)] = {"unknown": 1}
         if marks:
             labs[i] = {**s, "txtFlags": marks}
 

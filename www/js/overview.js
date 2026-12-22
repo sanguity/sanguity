@@ -236,9 +236,11 @@ function ovKeyLabs(lastDraw) {
   }
   // (#1236) a test whose latest result is given in words ("Detected") and flagged by its own report: listed in its words;
   // one with words since its numbers isn't "not repeated since"
+  let unsure = 0;   // tests whose latest is in words that may be flagged or not
   for (const [t, {s, p, ts}] of ovWords()) {
-    const n = newest.get(t)?.pts.at(-1).ts, key = keyLabs.includes(s.name) || keyLabs.includes(t), was = out.find(o => testOf(o.s) === t);
+    const n = newest.get(t)?.pts.at(-1).ts, picks = [...keyLabs, ...CFG.overview.keyLabs], key = picks.includes(s.name) || picks.includes(t), was = out.find(o => testOf(o.s) === t);
     if (was && ts > was.last.ts) was.old = false;
+    if (p.unknown && !(n > ts)) unsure++;
     if (!p.flag || n > ts || !(key || lastDraw && ts >= lastDraw - 14 * DAY)) continue;
     if (was && ts > was.last.ts) out.splice(out.indexOf(was), 1);   // (its latest is the words)
     out.push({s, words: p, last: {ts}, key});
@@ -247,7 +249,8 @@ function ovKeyLabs(lastDraw) {
   const ovInfo = explainTermsButton("overview-keylabs");
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
   const outSay = el("p", {class: "ov-out-say", text: out.length
-    ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):` : "Nothing outside its reference range at its latest result."});
+    ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
+    : unsure ? `${NONE_IN_NUMBERS} is outside its reference range at its latest result; ${wordsNotJudged(unsure)}.` : "Nothing outside its reference range at its latest result."});
   const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
     if (o.words) {   // (not a press: Labs charts numbers)
@@ -263,6 +266,7 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "r", text: refText(o.last)}),
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.old ? ", not repeated since" : "")})));
   }
+  if (out.length && unsure) flags.append(el("p", {class: "hint", text: capFirst(wordsNotJudged(unsure)) + "."}));
   if (out.length > 14) flags.append(el("p", {class: "hint", text: `${out.length - 14} more in Labs.`}));
   flags.append(...present(ovLeftOut(out)));
   const groups = labGroups(shown);   // the series themselves, each looked up by itself (#438)
@@ -287,9 +291,12 @@ function ovKeyLabs(lastDraw) {
    another (#1648): its own latest isn't the test's */
 function ovLeftOut(listed) {
   const end = ovTodayEnd(), key = s => s.name + "\n" + s.unit, had = new Set(listed.map(o => key(o.s)));
-  const newest = ovNewest(), past = s => s.pts.findLast(p => p.ts < end)?.ts < newest.get(testOf(s))?.pts.at(-1).ts;
-  const rest = SERIES.filter(s => !s.watch && !had.has(key(s)) && !past(s)).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
-  const k = rest.length, outside = rest.filter(last => last.some(p => flagOut(p[4]))).length;
+  const newest = ovNewest(), inWords = ovWords(), past = s => s.pts.findLast(p => p.ts < end)?.ts < newest.get(testOf(s))?.pts.at(-1).ts;
+  const later = s => { const w = inWords.get(testOf(s)); return w?.p.flag && w.ts >= newest.get(testOf(s))?.pts.at(-1).ts; };
+  const rest = SERIES.filter(s => !s.watch && !had.has(key(s)) && !past(s) && !later(s)).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
+  // (#1236) a test whose latest is in words its report flags, counted as one flagged by its report: once, by those
+  const flaggedIn = [...inWords].filter(([t, w]) => w.p.flag && !listed.some(o => testOf(o.s) === t) && !(newest.get(t)?.pts.at(-1).ts > w.ts)).map(([t]) => t);
+  const k = rest.length + flaggedIn.length, outside = rest.filter(last => last.some(p => flagOut(p[4]))).length;
   const words = k && shownTabs().includes("labs") && labsOutWords(k, outside, k - outside, n => `at ${n > 1 ? "their" : "its"} latest result${n > 1 ? "s" : ""}`, true);
   if (!words) return null;
   return el("p", {class: "ov-out-say"}, el("a", {href: "#labs-latest", text: words + ".", onclick: ev => {

@@ -54,7 +54,7 @@ the sharing port too; any other answers there as a wrong token does, and opens o
 import collections, json, re, unicodedata
 from datetime import date
 
-from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
+from . import activity, bidi, clock, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
 from .importers import common
 
 SECTIONS = [   # #576: each line names everything its page shows, and _build sends nothing more (test_share_links.py ties them)
@@ -248,9 +248,8 @@ def _as_made(db, pid, labs):
     in and never by a test's name, which a merge or a later import changes: {"left": the rows (series.id) of the series
     named for their unit that aren't ticked, "off": their [test, unit's form], "units": {pick: its units' forms}, "series", "import": the newest ids there
     are, "held": _held}."""
-    body = records.served(db, pid)   # (the kept ones, as the form's list of labs just read them)
     left, off, forms = [], set(), {}
-    for s in (json.loads(body) if body else {}).get("labs") or []:
+    for s in records.served_labs(db, pid).get("labs") or []:   # (the kept ones, as the form's list of labs just read them)
         if not isinstance(s, dict) or s.get("watch"):
             continue
         if s.get("name") in labs:
@@ -475,8 +474,7 @@ def _build(db, link, today, section):
     day, tz = summary.days(db, link["created_by"]), summary.time_zone(db, link["created_by"])   # (#1671) its maker's days
     at = lambda t: _text(summary.local_time(t, tz), 25)   # noqa: E731
     today = today or settings.local_now(db, link["created_by"]).date().isoformat()
-    body = records.served(db, pid)
-    data = json.loads(body) if body else {}
+    data = records.served_labs(db, pid)
     events = [e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")]
     out = {"profile": _text(scope.get(SEEN_AS) or link["profile_name"]),   # (#1678) the name its maker chose, else the profile's
            "expires": link["expires"], "from": scope["from"], "to": scope["to"],
@@ -535,7 +533,7 @@ def _build(db, link, today, section):
         # (#1236) each test's results given in words ("Negative", "No growth": a series' txt, [time, words]) in the
         # link's dates, newest first: with its results above, or a test of its own where it has none (a profile of
         # such results alone said "No lab results in this range")
-        words = {}
+        words, unsure = {}, 0
         for s in rdata.get("labs") or []:
             if not isinstance(s, dict) or not s.get("name") or s.get("watch"):
                 continue
@@ -543,13 +541,19 @@ def _build(db, link, today, section):
                 if isinstance(x, list) and len(x) >= 2 and _in(day(x[0]), scope) and _text(x[1]):
                     words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n)})   # (its own report's flag)
         for name, said in words.items():
-            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: "flag" in w)}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
+            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)
             if lab is None:
                 lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",
                        **({"renamed": True} if common.renamed(name, nick, shown) else {}), "results": []}
                 labs.append(lab)
-            lab["texts"] = said
+            # (#1236) a test whose latest is in words that may be flagged on their report or not: counted, for the page's headline
+            last = next((w for w in said if w["t"][:10] <= today), None)
+            if last and last.get("unknown") and not any(last["t"] < p["t"] and p["t"][:10] <= today for p in lab["results"]):
+                unsure += 1
+            lab["texts"] = [{k: v for k, v in w.items() if k != "unknown"} for w in said]
+        if unsure:
+            out["notJudged"] = unsure
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]
@@ -588,4 +592,8 @@ def _build(db, link, today, section):
                         "heights": [{"date": h["date"], "cm": h["cm"],
                                      "text": f"{person.text(h['cm'])} ({person.text(h['cm'], 'ftin')})"}
                                     for h in reversed(p["heights"]) if _in(h["date"], scope)]}
+    zone = getattr(tz, "key", None) or clock.now().astimezone().tzname() or ""
+    for x in out["sections"]:   # (#1671) a section with times in it says whose they are: its maker's, not its visitor's
+        if zone and re.search(r"\dT\d\d:\d\d", json.dumps(out.get(x["id"]))):
+            x["zone"] = zone
     return out
