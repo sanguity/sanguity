@@ -428,7 +428,7 @@ def fix_date(db, pid, who, ref, day, days=None, mins=None):
     result under one batch (needs-a-look 8, #1671): day, the day they're to show on; days, mins: how far that is from
     the item's time ("at"), as its viewer sees both (dates.js dayShift; edits.day_shift). They move together, as far
     each. Call inside the transaction that writes them. Returns
-    (first_edit_id, edit_ids, item); raises edits.EditError, Gone or TooMany."""
+    (first edit's id, edit ids (none for a result back on its own day), results moved, day); raises edits.EditError, Gone or TooMany."""
     check_day(db, pid, who["id"], day)
     part = records_part(db, pid, who["id"])
     x = next((x for x in part["dates"] if x["ref"] == ref), None)
@@ -458,7 +458,7 @@ def fix_date(db, pid, who, ref, day, days=None, mins=None):
     if len(items) > lookmarks.MOST:
         raise TooMany()
     ids = edits.add_result_day_batch(db, pid, who["id"], items, day)
-    return ids[0], ids, x, day
+    return ids[0] if ids else None, ids, len(items), day
 
 
 def forget(db, import_id):

@@ -165,7 +165,7 @@
     catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return false; }
     if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return false; }
     const j = await r.json().catch(() => ({}));
-    toast(typeof said === "function" ? said(j) : said, {action: "Undo", onAction: async () => {
+    toast(typeof said === "function" ? said(j) : said, j.id === null ? {} : {action: "Undo", onAction: async () => {
       let u;
       try { u = await undo(j); } catch (e) { toast("Not undone: the server can't be reached."); return; }
       if (!u.ok) { toast(await detail(u, "Not undone")); return; }

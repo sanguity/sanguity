@@ -1228,6 +1228,37 @@ class Edits(unittest.TestCase):
         r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": r.json()["id"], "day": "2999-01-01"}, headers=H)
         self.assertEqual(r.status_code, 400, "an edit changed too")
 
+    def test_a_result_moved_back_to_its_own_day_has_no_edit(self):
+        pid, imp = self._seed_result_day_profile()
+        before = self._assembled(pid)
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04"}, headers=H)
+        db = dbm.connect()   # (by hand: its own day is one the app refuses)
+        self.addCleanup(db.close)
+        data = records.assemble(db, pid)
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        key, was = crossmatch.result_key(glu, 0), data["edits"][0]["was"]
+        with dbm.transaction(db):
+            self.assertIsNone(edits.add_result_day(db, pid, None, key, "2028-03-04", was))
+        self.assertEqual(self._assembled(pid), before)
+        with dbm.transaction(db):   # of several at once, those moved elsewhere keep theirs
+            edits.add_result_day(db, pid, None, key, "2026-03-04", was)
+            hgb = next(s for s in data["labs"] if s["name"] == "Hemoglobin")
+            other = {"name": "Hemoglobin", "t": "2028-03-04T08:30:00", "value": "14.2", "unit": "g/dL", "imp": imp}
+            self.assertEqual(len(edits.add_result_day_batch(db, pid, None, [(key, was), (crossmatch.result_key(hgb, 0), other, (-10, 0))], "2028-03-04")), 1)
+        self.assertEqual([x["was"]["name"] for x in self._assembled(pid)["edits"]], ["Hemoglobin"])
+
+        pid, imp = self._one_glucose("2025-03-15T04:30:00Z")   # and from the drawer
+        self._move_glucose(pid, imp, "2025-03-15T04:30:00Z", "2025-03-01")
+        eid = self._assembled(pid)["edits"][0]["id"]
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": eid, "day": "2025-03-14", "days": 0, "mins": 0}, headers=H)
+        self.assertEqual((r.status_code, r.json()["id"]), (201, None), r.text[:200])
+        self.assertNotIn("edits", r.json()["records"])
+        self.assertNotIn("editedDay", r.json()["records"]["labs"][0])
+        log = self.robin.get(f"/api/profiles/{pid}/activity?action=edit").json()
+        entries = log["entries"] if isinstance(log, dict) else log
+        self.assertEqual(entries[0]["detail"], {"action": "result_day", "undone": True, "n": 1})
+
     # ---- (#1671) the day chosen is the day shown, in the viewer's zone
 
     SHOWN_DAY = [   # (the viewer's zone, the result's time as imported, the day it shows, the day chosen, its time moved)
