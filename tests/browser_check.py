@@ -59536,9 +59536,15 @@ def main():
             fp.goto(fbase + "/")
             fp.wait_for_url("**/setup.html", timeout=10000)
             fp.wait_for_selector("#c", timeout=10000)
+            # (#1428) the markup's words are there first; setup.js puts the server's in once api/setup answers
+            code1428 = fp.evaluate("fetch('api/setup').then(r => r.json()).then(j => j.where_code)")
+            try:
+                f_until(f"document.getElementById('cn').textContent === {json.dumps(code1428)}")
+            except TimeoutError:   # (the check below says what it read)
+                pass
             cn1103 = fp.inner_text("#cn")
             check("first run: the setup code's note says where it is besides the app's log: setup-code.txt in the data folder (#1103)",
-                  "docker compose logs app" in cn1103 and "setup-code.txt" in cn1103 and "data folder" in cn1103, cn1103)
+                  cn1103 == code1428 and "docker compose logs app" in cn1103 and "setup-code.txt" in cn1103 and "data folder" in cn1103, [cn1103, code1428])
             rn156 = fp.inner_text("#rn")
             check("first run: setup points anyone recovering from an off-site copy to the README (#156)",
                   "Recovering from an off-site copy?" in rn156 and "Recovering on a new machine" in rn156, rn156)
