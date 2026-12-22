@@ -449,8 +449,8 @@ class Manual(unittest.TestCase):
 
     def test_mixed_kinds_one_import_and_undo_removes_all(self):
         pid = self.mixed_pid
-        pdf = b"%PDF-1.4\n% A fictional letter\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
-        up = self.upload(pid, "letter.pdf", pdf)
+        letter = pdf("A fictional letter")
+        up = self.upload(pid, "letter.pdf", letter)
         before = count(pid)
         r = self.items([{"kind": "visit", "date": "2026-07-01", "title": "Annual exam", "where": "Lakeside Clinic (fictional)"},
                         {"kind": "home", "date": "2026-07-02", "steps": "5000"},
@@ -467,7 +467,7 @@ class Manual(unittest.TestCase):
         d = data["details"][str(doc["id"])]
         self.assertEqual((d["type"], d["ext"]), ("file", "pdf"))
         got = self.robin.get("/" + d["url"])
-        self.assertEqual((got.status_code, got.content, got.headers["content-type"]), (200, pdf, "application/pdf"))
+        self.assertEqual((got.status_code, got.content, got.headers["content-type"]), (200, letter, "application/pdf"))
         # the file is kept sealed on disk, as the upload stored it
         db = dbm.connect()
         try:
@@ -913,9 +913,10 @@ class AttachedFiles(unittest.TestCase):
     def setUpClass(cls):
         cls.ctx = client().__enter__()
         cls.db = dbm.connect()
-        r = cls.db.execute("SELECT id FROM users WHERE username='robin'").fetchone()
-        cls.uid = r["id"] if r else accounts.create(cls.db, "robin", password=PW["robin"])[0]
-        cls.robin = Manual.login("robin")
+        password = "maple ferry quiet lantern"   # an account of its own: Manual makes the others
+        cls.uid = accounts.create(cls.db, "attach", password=password)[0]
+        cls.robin = client()
+        assert cls.robin.post("/api/login", json={"username": "attach", "password": password}, headers=H).status_code == 200
 
     @classmethod
     def tearDownClass(cls):
@@ -992,8 +993,9 @@ class AttachedFiles(unittest.TestCase):
         r = self.robin.post(f"/api/profiles/{self.pid}/costs/bills", headers=H, json={
             "service": "2026-07-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": iid})
         self.assertEqual(r.status_code, 201, r.text)
-        (bill,) = r.json()["oop"]["bills"]
-        doc = next(e for e in whole(self.robin, self.pid)["events"] if e.get("imp") == iid)
+        data = whole(self.robin, self.pid)
+        (bill,) = data["oop"]["bills"]
+        doc = next(e for e in data["events"] if e.get("imp") == iid)
         self.assertEqual(bill["file"], doc["id"])
 
     def test_a_receipts_photo_loses_its_location(self):

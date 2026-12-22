@@ -21,10 +21,13 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, oop, records, taxreport   # noqa: E402
+from server import accounts, crypto, db as dbm, main, oop, pdfdoc, records, taxreport   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+_doc = pdfdoc.Document(title="A fictional receipt")   # a real one-page PDF: a file attached is checked as a document's is
+_doc.page().text(50, 740, "A fictional receipt", size=12)
+RECEIPT = _doc.output()
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites"}
 
@@ -63,7 +66,7 @@ class TaxReport(unittest.TestCase):
         cls.robin, cls.kim = cls.login("robin"), cls.login("kim")
         # a payment typed in with its receipt, and the same $60 typed again (counted once: the export's)
         up = cls.robin.post(f"/api/profiles/{cls.pid}/uploads", headers=H).json()["id"]
-        cls.robin.put(f"/api/profiles/{cls.pid}/uploads/{up}/files", params={"path": "Robin's receipt.pdf"}, content=b"%PDF-1.4 fictional receipt", headers=H)
+        cls.robin.put(f"/api/profiles/{cls.pid}/uploads/{up}/files", params={"path": "Robin's receipt.pdf"}, content=RECEIPT, headers=H)
         cls.robin.post(f"/api/profiles/{cls.pid}/uploads/{up}/finish", headers=H)
         r = cls.robin.post(f"/api/profiles/{cls.pid}/manual", json={"save": True, "items": [
             {"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic", "amount": "$45.00", "hsa": "FSA", "upload": str(up), "file": "Robin's receipt.pdf"},
@@ -124,7 +127,7 @@ class TaxReport(unittest.TestCase):
         self.assertEqual(names[:2], ["summary.pdf", "payments.csv"])
         self.assertEqual(names[2:], ["receipts/004-2026-05-03.pdf"], "named by its row and date, not the file's name")
         self.assertTrue(all(not n.startswith("/") and ".." not in n for n in names))
-        self.assertEqual(z.read("receipts/004-2026-05-03.pdf"), b"%PDF-1.4 fictional receipt")
+        self.assertEqual(z.read("receipts/004-2026-05-03.pdf"), RECEIPT)
         self.assertTrue(z.read("summary.pdf").startswith(b"%PDF-"))
         rows = list(csv.reader(io.StringIO(z.read("payments.csv").decode("utf-8-sig"))))
         self.assertEqual(rows[0], ["Row", "Date", "Paid to", "For", "Amount", "HSA/FSA", "From", "Receipt file"])
