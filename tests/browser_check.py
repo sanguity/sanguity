@@ -6877,7 +6877,7 @@ def news_card_check(browser, base, cookies, check):
         # ---- A: their own imports aren't news; /news asked for once, after /data has answered
         seen = []
         pg.on("request", lambda r: seen.append("ask") if re.search(rf"/api/profiles/{pid}/news$", r.url) else None)
-        pg.on("requestfinished", lambda r: seen.append("data") if re.search(rf"/api/profiles/{pid}/data(\?|$)", r.url) else None)
+        pg.on("response", lambda r: seen.append("data") if re.search(rf"/api/profiles/{pid}/data(\?|$)", r.url) else None)   # (as it answers, the records put together: early.js, #1321)
         pg.goto("about:blank")
         pg.goto(base + f"/?profile={pid}#overview")
         pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
