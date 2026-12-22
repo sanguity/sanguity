@@ -81,11 +81,11 @@ every machine, the issue's where this slice reaches them and the median measured
 | `phone_pan_frame_ms` | `pan_frame_ms` at 375 px with the CPU four times slower | 91 ms (Body and activity; the heatmap 55 ms) | 250 ms |
 | `share_page_px` | A share link's page with every section, of any date, at 1400 px (#491, below) | 11,347 px | 20,000 px |
 | `static_bytes` | The app's stylesheets, fonts and SVG icons in `www/`, as nginx sends them (#253, below) | 250.2 KB | 320 KB |
-| `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps as the published image sends them (#1321, `ColdLoad`, below) | 420 ms (setup; sign-in 412 ms; comment-free copies, #1321 slice 3a) | 600 ms |
-| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 776 ms (Overview; Sources 700 ms; #1321 slice 3b) | 1,200 ms (the issue's) |
-| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 4,204 ms (`early.js`, #1321 slice 3b) | 4,700 ms; the issue's goal 4,000 ms |
-| `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as the published image sends them, the larger (#1321) | 33.7 KB (sign-in; checkout 63.8 KB) | 38 KB |
-| `records_sent_bytes` | The same for the records page | 443.9 KB (comment-free copies with `early.js`; checkout 747.6 KB) | 489 KB |
+| `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps as the published image sends them (#1321, `ColdLoad`, below) | 408 ms (setup; sign-in 400 ms; #1321 slice 4) | 600 ms |
+| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 664 ms (Overview; Settings 588 ms; #1321 slice 4) | 1,200 ms (the issue's) |
+| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 3,773 ms (#1321 slice 4) | 4,000 ms (the issue's) |
+| `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as the published image sends them, the larger (#1321) | 29.8 KB (sign-in; checkout 63.9 KB at level 1) | 38 KB |
+| `records_sent_bytes` | The same for the records page | 390.8 KB (checkout 759.9 KB at level 1) | 489 KB |
 
 Measured on 2026-12-04, with Redesign 8's shell, Overview and chart kit, on a 20-thread desktop (Intel Core Ultra 7
 265K), Chromium headless, one run; the five #1321 rows on 2026-12-18, on the same processor with other work running
@@ -104,8 +104,8 @@ python3 tests/test_performance.py    # about 9 minutes, the cold load (#1321) 3 
 
 `static_bytes` doesn't depend on the records: it is what the redesign adds to the app's own files, so a new font,
 stylesheet or icon set has to fit. It counts `www/css/*.css`, `www/fonts/*.woff2` and `www/icons/*.svg` (the icon
-sprite and the app's icon) **as nginx sends them**: stylesheets and icons compressed (`gzip_types`, level 1, files of
-1 KB and more), fonts as they are, since woff2 is compressed already. The install icons (PNG) are fetched only when the
+sprite and the app's icon) **as nginx sends them**: stylesheets and icons compressed (`gzip_types`, files of
+1 KB and more; at level 1, so the stylesheets a little over what level 5 sends since #1321's slice 4), fonts as they are, since woff2 is compressed already. The install icons (PNG) are fetched only when the
 app is installed.
 
 Measured on 2026-12-04 (`static_parts_bytes` and `static_css_raw_bytes` in the test's output):
@@ -168,7 +168,7 @@ python3 tests/test_performance.py ColdLoad    # about 3 minutes
 ```
 
 It serves the app behind a proxy that compresses as `nginx.conf` does (`NginxGzip`: its `gzip_types`, files of 1 KB
-and more, level 1, and scripts by either name nginx may give them), for the cold load's own requests only, so the
+and more, each at its location's level (`gzip_comp_level`), and scripts by either name nginx may give them), for the cold load's own requests only, so the
 other budgets measure what they did. Chromium's network throttling takes those three values as they are (a DevTools
 preset's latency is another). Each page is loaded once first, not counted (the server then has its records kept, as a
 running install has), then five times (three for Sources, Sharing, the guide, Household and Help, which #328 didn't
@@ -254,12 +254,20 @@ median of two runs).
   only), `explanations` and `lab-test-pages`. Each answer is handed once to the first plain `util.js` `api()` GET of
   that path (`me` once the requests it leads to are made, so a late answer doesn't ask for them twice, #2014), and
   `app.js` lets go of anything unused at the ready mark (`sgEarlyEnd()`), its download cancelled. It leaves out
-  `visit-workouts` (depends on settings), `news` (added after the slice 3 plan), `connections/warnings`, documents, visit prep and the
+  `visit-workouts` and `news` (slice 4 asks them), `connections/warnings`, documents, visit prep and the
   sidebar's Waiting-for-you count. The Overview's ready drops 644 ms (4,848 → 4,204 ms; deep links: Labs' charts
   5,567 → 4,895 ms, Costs 5,155 → 4,510 ms), because all nine requests now arrive while the scripts do (at 363–1,717 ms
   instead of after `scripts_end` at 3,413 ms). The Overview's first paint rises 68 ms (708 → 776 ms, still 424 ms under
   1,200 ms) because the early responses share the slow link with the stylesheets; the remaining gap to 4,000 ms is
   mostly the one round trip after `scripts_end` (3,975 ms) for `news` and `visit-workouts` (about 170 ms).
+- **level 5, and the last two asked early** (slice 4, 2026-12-22, each measured on its own and together, seven loads of
+  the Overview; its base, dev that day, 4,250 ms, and 4,243 ms on CI). `nginx.conf` compresses `/css/` and `/js/` at
+  level 5 instead of 1 (`gzip_comp_level`; the API's answers stay at 1): before the Overview's ready its scripts are
+  340 KB instead of 386 KB and its stylesheets 51 KB instead of 66 KB, for 6 ms more of the server's time for all of
+  them: ready 3,918 ms, first paint 664 ms. `early.js` asks `news` as the records' answer arrives (it reads the records
+  that answer put together, so never beside it) and `visit-workouts` once the settings have said there are workout rules
+  too: ready 4,106 ms alone, 3,773 ms with both. `nav.js`'s own `GET /api/me`, after the scripts, is waited for by
+  nothing and stays.
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
@@ -293,9 +301,7 @@ split `app.css`'s pages layer by page, so every app page paints within the issue
 what the two measure. Slices 3a and 3b brought the Overview's ready from 6,345 ms (Train 6) to 4,204 ms: comment-free copies built into the
 published image (`tools/slim.py`) cut 1,497 ms (4,848 ms), and starting the boot's first nine API requests in
 `www/js/early.js` cut another 644 ms (4,204 ms). Every paint target is met (sign-in 412 ms, setup 420 ms, Overview
-776 ms, every other app page 652–700 ms). The remaining 204 ms to the issue's 4,000 ms ready is mostly one round trip
-after `scripts_end` (3,975 ms) for `profiles/{pid}/news` (added after slice 3's plan) and `profiles/{pid}/visit-workouts`
-(depends on settings), awaited before `sanguity:ready`. The service worker's install, which fetches every file as the
+776 ms, every other app page 652–700 ms). Slice 4 took the last 204 ms and more: every target of the issue is met. The service worker's install, which fetches every file as the
 page loads, is measured in an issue of its own.
 
 nginx listens without HTTP/2 (`nginx.conf`), so a browser fetches over six HTTP/1.1 connections at most; a proxy in

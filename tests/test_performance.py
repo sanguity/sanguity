@@ -88,7 +88,7 @@ BUDGETS = {
     "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
     "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
                                         # Household and Help (the issue's, since slice 2b; 776 ms on 3b)
-    "cold_ready_ms": 4700,              # the Overview's sanguity:ready (the issue's goal: 4,000; owner OK 2026-12-21: was 5,400 in 3a, 6,700 before)
+    "cold_ready_ms": 4000,              # the Overview's sanguity:ready (the issue's, owner OK 2026-12-21; was 4,700 in 3b, 5,400 in 3a, 6,700 before; 3,773 ms on slice 4)
     "signin_sent_bytes": 38_000,        # the stylesheets and scripts a page links, as the image sends them (#1321,
     "records_sent_bytes": 489_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
                                         # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000; 3b adds early.js)
@@ -146,11 +146,18 @@ def slim_copies():
     return SLIM_COPIES
 
 
+def nginx_level(path):
+    """the gzip level nginx.conf sends path at: its location's gzip_comp_level (/css/ and /js/, #1321), else nginx's default, 1"""
+    with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+        levels = dict(re.findall(r"^\s*location (/\w+/) \{ gzip_comp_level (\d); \}$", f.read(), re.M))
+    return next((int(n) for loc, n in levels.items() if path.startswith(loc)), 1)
+
+
 class NginxGzip:
     """main.app as the published image's nginx sends it (#1321), for a cold load's requests only (the sg-cold cookie),
     so every other budget measures the app as before: comment-free copies of the scripts and stylesheets (tools/slim.py,
     docker/app.Dockerfile's pages stage), the types gzip_types names and the page itself (text/html, which nginx always
-    compresses), 1 KB and more (gzip_min_length), at level 1 (nginx's default). The app names a script text/javascript,
+    compresses), 1 KB and more (gzip_min_length), each at its location's level (nginx_level). The app names a script text/javascript,
     nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for both, as #328's
     and #1319's measurements sent the scripts compressed."""
     JS = {"text/javascript", "application/javascript"}
@@ -184,7 +191,7 @@ class NginxGzip:
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
             kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
             if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
-                data = gzip.compress(data, 1)
+                data = gzip.compress(data, nginx_level(scope["path"]))
                 headers += [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")]
             await send({**start, "headers": headers + [(b"content-length", str(len(data)).encode())]})
             await send({"type": "http.response.body", "body": data})
@@ -650,7 +657,7 @@ class StaticBudgets(unittest.TestCase):
 
     def test_what_a_page_sends_first(self):
         """(#1321) what each page's markup links, its stylesheets and scripts, as the published image's nginx sends
-        them (comment-free copies from tools/slim.py, gzip level 1 at 1 KB or more): all of it arrives before the page
+        them (comment-free copies from tools/slim.py, gzip at nginx_level's level at 1 KB or more): all of it arrives before the page
         is ready, the stylesheets before it paints. Sign-in's (the larger of sign-in's and setup's) and the records
         page's have budgets: the smallest and the largest. sent_source_bytes_by_page keeps the checkout's sizes."""
         slim = slim_copies()
@@ -668,7 +675,7 @@ class StaticBudgets(unittest.TestCase):
                     b = f.read()
                 raw_total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
                 sb = slim.get("/" + rel, b)
-                total += len(gzip.compress(sb, 1)) if len(sb) >= 1024 else len(sb)
+                total += len(gzip.compress(sb, nginx_level("/" + rel))) if len(sb) >= 1024 else len(sb)
             sent[page[:-5]] = total
             source[page[:-5]] = raw_total
         measure("sent_bytes_by_page", sent)

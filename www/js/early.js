@@ -3,12 +3,13 @@
    This asks the same sooner: who's signed in (me) and their own settings (settings/user, dates.js) at once; once "me"
    answers, for the profile the page will open (chosen as app.js and nav.js SgNav.profiles choose it: the address's,
    else this browser's last, else the first), its records, settings, watch data, what's new on Latest, its cycle
-   records for an owner or editor (cycle.js), and the labs' explanations (explain.js). Nothing the boot wouldn't ask:
+   records for an owner or editor (cycle.js), and the labs' explanations (explain.js); and as the records answer, what
+   others' imports brought (news.js) and the visits its workout rules count (health-data.js). Nothing the boot wouldn't ask:
    no profile's while the account must change its password or set up two-factor, when Household opens instead, or
    when the address names a profile that isn't theirs. Each answer (unless it failed or returned 5xx, which is dropped
-   so the boot asks again; the explanations' failures are kept, as the page does without them) goes, once, to the first util.js api() that asks the
-   same (a GET with no options of its own), through fetch: offline.js, deferred, wraps fetch after this, so it keeps
-   and answers what's handed over as it does any answer. "me" is handed over once the asks it leads to are made (#2014:
+   so the boot asks again; a failure of the explanations, What's new or the visits is kept, as the page does without them)
+   goes, once, to the first util.js api() that asks the same (a GET with no options of its own), through fetch:
+   offline.js, deferred, wraps fetch after this, so it keeps and answers what's handed over as it does any answer. "me" is handed over once the asks it leads to are made (#2014:
    the boot, already waiting for a late one, read it first and asked for the records a second time). At the ready mark
    app.js calls sgEarlyEnd(): what nobody took is let go, its download cancelled (sgEarlyEnd.left names it, for the
    browser check). In <head> before the stylesheets and not deferred, so
@@ -21,11 +22,11 @@ const sgEarlyEnd = (() => {
   const plain = o => !!o && o.cache === "no-store" && o.credentials === "same-origin"
     && Object.keys(o).every(k => k === "cache" || k === "credentials" || k === "headers") && !Object.keys(o.headers || {}).length;
   const cancel = r => r.body?.cancel();   // a body nobody will read, else its download stays open (#2014)
-  const quiet = new Set(["explanations", "lab-test-pages"]);   // the page does without these when they fail: asked once, not again
+  const quiet = path => /^(explanations|lab-test-pages|profiles\/\d+\/(news|visit-workouts))$/.test(path);   // the page does without these when they fail: asked once, not again
   const ask = (path, first = r => r) => {   // first: what to do with the answer before anyone gets it
     const p = real("api/" + path, {cache: "no-store", credentials: "same-origin", headers: {}}).then(first);
     got.set(path, p);
-    const drop = () => got.get(path) === p && !quiet.has(path) && got.delete(path);
+    const drop = () => got.get(path) === p && !quiet(path) && got.delete(path);
     p.then(r => { if (r.status >= 500 && drop()) return cancel(r); }, drop).catch(() => {});   // (offline, or a 5xx: let go so boot asks again)
   };
   window.fetch = function (input, opts) {
@@ -44,8 +45,21 @@ const sgEarlyEnd = (() => {
     try { want = +(named || localStorage.getItem("ht-profile")); } catch (e) {}
     const p = list.find(x => x.id === want) || list[0];
     if (!p) return;
-    for (const part of ["data", "settings", "watch", "latest/seen"]) ask(`profiles/${p.id}/${part}`);
-    if (p.role === "owner" || p.role === "editor") ask(`profiles/${p.id}/cycle`);
+    const of = part => `profiles/${p.id}/${part}`;
+    let wait = 2, rules = false;   // visit-workouts: once both have answered, and only where there are rules (health-data.js hAsk)
+    const both = () => { if (!--wait && rules && !done) ask(of("visit-workouts")); };
+    ask(of("data"), r => {   // what's new reads the records this one puts together: asked with its answer, never beside it
+      // (not on a 204, no records: the boot may open the guide instead)
+      if (r.status === 200 && !done) { ask(of("news")); both(); }
+      return r;
+    });
+    ask(of("settings"), async r => {
+      try { rules = r.ok && (await r.clone().json()).visitWorkouts?.length > 0; } catch (e) {}   // (not JSON: the boot says so)
+      both();
+      return r;
+    });
+    for (const part of ["watch", "latest/seen"]) ask(of(part));
+    if (p.role === "owner" || p.role === "editor") ask(of("cycle"));
     ask("explanations");
     ask("lab-test-pages");
   };
