@@ -638,6 +638,10 @@ class File(unittest.TestCase):
         self.assertEqual(costs["provider-denied"]["text"],
                          "On a claim, this usually says that the provider has to correct or resubmit it, and that the patient "
                          "isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason.")
+        # (slice 10 review) every importer files a pharmacy claim as a fill
+        self.assertEqual(next(e for e in terms if e["id"] == "claim")["text"],
+                         "An insurance claim sent to a health plan for a visit, test or procedure, with its billed, paid and p"
+                         "atient share amounts. Pharmacy claims are kept as pharmacy fills, with Medications.")
         # UI wiring and provider-denied note source + offline fallback parity
         self.assertIn('explainTermsButton("claim", "About these words")', drawer_src)
         self.assertIn('explainTerm("provider-denied")', drawer_src)
