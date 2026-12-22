@@ -169,9 +169,10 @@ def create(db, pid, user_id, put_back=False):
     upload, put back as it was by server.manage import (export.import_archive): kept though no job reads it (#944).
     LOADED while the export that put it back is the profile's loaded one; 1 once another is loaded (which replaced its
     records) and for those put back before #1729, whose load can't be told: an undo never discards those."""
-    cur = db.execute("INSERT INTO uploads(profile_id, created, created_by, state, put_back) VALUES(?, ?, ?, 'receiving', ?)",
-                     (pid, dbm.now(), user_id, int(put_back)))
-    os.makedirs(folder(pid, cur.lastrowid), mode=0o700, exist_ok=True)
+    with contextlib.nullcontext() if db.in_transaction else dbm.transaction(db):   # (a caller's own transaction, kept)
+        cur = db.execute("INSERT INTO uploads(profile_id, created, created_by, state, put_back) VALUES(?, ?, ?, 'receiving', ?)",
+                         (pid, dbm.now(), user_id, int(put_back)))
+        os.makedirs(folder(pid, cur.lastrowid), mode=0o700, exist_ok=True)
     return cur.lastrowid
 
 
@@ -266,6 +267,19 @@ def _is_zip(path):
     return False
 
 
+OPENED_PACKINGS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2)   # the packings ordinary zips use
+MAX_ZIP_LISTING = 32 * 1024 ** 2   # bytes of a zip's own list of its files
+MAX_ZIP_ENTRIES = 200_000   # entries in that list, folders too: each is held while the list is read
+
+
+def zip_listing(path):
+    """(entries, bytes) of a zip's own list of its files, as its last bytes say (zip64's too); (0, 0) when it has none
+    to find. Read before the list is, which holds a ZipInfo for each."""
+    with open(path, "rb") as f:
+        end = zipfile._EndRecData(f)
+    return (end[zipfile._ECD_ENTRIES_TOTAL], end[zipfile._ECD_SIZE]) if end else (0, 0)
+
+
 def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
     """Unpack the zip `entry` (a pending file) into dest as new sealed files, appended to out as manifest entries.
     Symlinks, absolute or .. entries, encrypted entries, and more files or bytes than are left are refused; so is
@@ -289,6 +303,9 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
                 free = shutil.disk_usage(tempfile.gettempdir()).free   # (something else filled it meanwhile)
                 raise UploadError(no_room(need, free), 507) from None
             zsize = os.path.getsize(plain)
+            entries, listed = zip_listing(plain)
+            if listed > MAX_ZIP_LISTING or entries > MAX_ZIP_ENTRIES:
+                raise UploadError(f"{zname} lists far more files than an upload can hold, so it was refused.", 413)
             with zipfile.ZipFile(plain) as zf:
                 infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
                 if not infos:   # (#1437) adds nothing; said to be empty when it's all there is (finish's total, below)
@@ -299,6 +316,8 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
                 for i in infos:
                     if stat.S_ISLNK(i.external_attr >> 16):
                         raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
+                    if i.compress_type not in OPENED_PACKINGS:
+                        raise UploadError(f"{zname} is packed in a way Sanguity doesn't open: make it again as an ordinary zip.")
                     if i.flag_bits & 0x1:
                         raise UploadError(f"{zname} is password-protected. Upload it unprotected.")
                     try:
