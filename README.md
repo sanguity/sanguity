@@ -775,7 +775,9 @@ missing, and takes over the other's cost row. A lab draw merges only with anothe
 with another lab result (#1023). An edited event says **Edited**, with what changed and who changed
 it, to everyone who can see the profile; owners and editors can undo it there, and **All edits** lists every edit,
 including those whose event is no longer in the records ("not found in the current records": its import was
-undone, or the source changed it). Each edit and undo is in the profile's activity log.
+undone, or the source changed it). A fixed result date goes with the result's time and value as imported: when its
+source sends the result again with a corrected value, that one is on the source's date and **All edits** says the fix
+isn't found, so its date is to be fixed again. Each edit and undo is in the profile's activity log.
 
 Edits belong to the profile, not to an import: undoing an import, importing the same records again, or rebuilding
 the setup build keeps them, and they apply again to the same events. They find an event by its source key (see
