@@ -7,8 +7,19 @@
 #             this release's compose file and pulling: it starts healthy on this version, keeps its accounts and
 #             profiles, its database moves to this version's schema, and the account still signs in
 #
+# And (#1757) the app stores' files for the release (its store-files-X.Y.Z.tar.gz), each as its store would run it:
+#
+# - truenas: TrueNAS's own ci.py, at deploy/catalogs.env's commit, renders and starts the app with each of its test values
+# - unraid:  the docker command Unraid makes of the template (deploy/stores.py unraid-run)
+# - casaos:  the AppStore's own checks and build (every architecture's image pinned by digest), then what it built
+#
+# and on each, a first run: setup with the code from the log, sign-in, records, the receiver (tests/docker_smoke.py).
+# Nothing is sent to any store.
+#
 # Run by release.yml after a release is published (the GITHUB_TOKEN's publish doesn't start other workflows), and by
-# hand for any release: gh workflow run deploy-test.yml -f version=0.3.0 [-f previous=0.2.1]
+# hand for any release: gh workflow run deploy-test.yml -f version=0.3.0 [-f previous=0.2.1]. Before a release, the
+# stores' files alone, built from the branch with an image that's published already:
+# gh workflow run deploy-test.yml --ref dev -f version=0.4.0 -f image=0.4.0-rc.1
 name: deploy-test
 
 on:
@@ -16,16 +27,19 @@ on:
     inputs:
       version: {type: string, required: true}
       previous: {type: string, required: false, default: ""}
+      image: {type: string, required: false, default: ""}
   workflow_dispatch:
     inputs:
       version: {description: "The release to test, e.g. 0.3.0", type: string, required: true}
       previous: {description: "The release to upgrade from (empty: the one published before it)", type: string, required: false, default: ""}
+      image: {description: "Only the app stores' files, from this branch, running this published image tag, e.g. 0.4.0-rc.1", type: string, required: false, default: ""}
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: ${{ !inputs.image }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -92,3 +106,121 @@ jobs:
           ! docker compose logs app | grep -q "Traceback" || { docker compose logs app | tail -60; exit 1; }
           docker compose down
           echo "upgrade $PREVIOUS -> $VERSION: healthy, version $v, schema $old -> $new, accounts and profiles kept, sign-in works"
+
+  stores:
+    name: stores (${{ matrix.store }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [truenas, unraid, casaos]
+    env:   # no token here: the stores' own scripts run below
+      IMAGE: ghcr.io/sanguity/sanguity
+      VERSION: ${{ inputs.version }}
+      TAG: ${{ inputs.image || inputs.version }}   # the image's
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: No Microsoft package source (unused here; its 403s fail apt's update)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
+      - name: PyYAML for the system Python (Ubuntu's package)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
+
+      - name: The stores' files, as the release has them (run by hand for one without them, or with another image, built from this branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir dist
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || { [ "$TAG" = "$VERSION" ] \
+             && gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -qxF "store-files-$VERSION.tar.gz"; }; then
+            gh release download "v$VERSION" --pattern "store-files-$VERSION.tar.gz" --dir dist
+            tar -xzf "dist/store-files-$VERSION.tar.gz" -C dist
+          else
+            digest=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{.Manifest.Digest}}')
+            /usr/bin/python3 -I deploy/stores.py bundle --version "$VERSION" --digest "$digest" --out dist
+          fi
+          echo "FILES=$PWD/dist/store-files-$VERSION" >> "$GITHUB_ENV"
+          cat "dist/store-files-$VERSION/image-digest.txt"
+
+      # as their app-test-suite.yaml runs it, with each test values file; the last one's render is then started again, on
+      # empty folders, for the first run below. Their scripts name the image that renders by a moving tag, and give it
+      # Docker's socket: here it's the one at deploy/catalogs.env's digest
+      - name: TrueNAS's ci.py starts the app, healthy, with each of its test values
+        if: matrix.store == 'truenas'
+        run: |
+          . deploy/catalogs.env
+          git init -q "$RUNNER_TEMP/truenas-apps" && cd "$RUNNER_TEMP/truenas-apps"
+          git remote add origin https://github.com/truenas/apps.git
+          git sparse-checkout set --no-cone '/library/' '/.github/scripts/' '/ix-dev/community/sanguity/'
+          git fetch -q --depth 1 --filter=blob:none origin "$TRUENAS_APPS"
+          git checkout -q FETCH_HEAD
+          rm -rf ix-dev/community/sanguity && mkdir -p ix-dev/community
+          cp -r "$FILES/truenas/sanguity" ix-dev/community/sanguity
+          sed -i "s|^CONTAINER_IMAGE = .*|CONTAINER_IMAGE = \"$TRUENAS_VALIDATION\"|" .github/scripts/common.py
+          grep -qxF "CONTAINER_IMAGE = \"$TRUENAS_VALIDATION\"" .github/scripts/common.py || { echo "TrueNAS's scripts name their image another way now"; exit 1; }
+          for values in changed-values.yaml basic-values.yaml; do
+            /usr/bin/python3 .github/scripts/ci.py --train community --app sanguity --test-file "$values" --skip-metadata
+          done
+          sudo rm -rf /opt/tests/mnt
+          docker compose -p sanguity-truenas -f ix-dev/community/sanguity/templates/rendered/docker-compose.yaml up -d --quiet-pull
+          echo "APP=$(docker compose -p sanguity-truenas -f ix-dev/community/sanguity/templates/rendered/docker-compose.yaml ps -q app)" >> "$GITHUB_ENV"
+
+      - name: The container Unraid makes of the template
+        if: matrix.store == 'unraid'
+        run: |
+          mapfile -d '' args < <(/usr/bin/python3 -I deploy/stores.py unraid-run --template "$FILES/unraid/templates/sanguity.xml" --image "$IMAGE:$TAG")
+          docker "${args[@]}"
+          docker port Sanguity
+          echo "APP=Sanguity" >> "$GITHUB_ENV"
+
+      # build_dist.sh installs its Python packages with pip, which Ubuntu's own Python refuses unless told otherwise
+      - name: The CasaOS AppStore's checks and build take the app, and what it built starts
+        if: matrix.store == 'casaos'
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+        run: |
+          . deploy/catalogs.env
+          git init -q "$RUNNER_TEMP/casaos" && cd "$RUNNER_TEMP/casaos"
+          git remote add origin https://github.com/IceWhaleTech/CasaOS-AppStore.git
+          git sparse-checkout set --no-cone '/scripts/' '/.github/actions/' '/*.json'
+          git fetch -q --depth 1 --filter=blob:none origin "$CASAOS_APPSTORE"
+          git checkout -q FETCH_HEAD
+          mkdir -p Apps && cp -r "$FILES/casaos/Sanguity" Apps/Sanguity
+          sed -i "s|image: $IMAGE:$VERSION\$|image: $IMAGE:$TAG|" Apps/Sanguity/docker-compose.yml
+          export AppID=sanguity PUID=1000 PGID=1000 TZ=UTC
+          python3 .github/actions/validate-compose/scripts/validate_compose.py --app-path Sanguity --report-json "$RUNNER_TEMP/validate.json"
+          ACTION_REF="$CASAOS_BUILD" ./scripts/build_dist.sh
+          built=dist/apps/com.github.sanguity.sanguity
+          for arch in amd64 arm64 arm; do   # a digest it can't find is only a warning to it
+            [ "$(grep -cE "^    image: $IMAGE:$TAG@sha256:[0-9a-f]{64}\$" "$built/docker-compose.$arch.yml")" = 4 ] \
+              || { echo "$arch: not every image is pinned by digest"; grep image: "$built/docker-compose.$arch.yml"; exit 1; }
+          done
+          docker compose -f "$built/docker-compose.amd64.yml" up -d --quiet-pull
+          echo "APP=sanguity-app" >> "$GITHUB_ENV"
+
+      - name: A first run on it (setup with the code from the log, sign-in, records, uploads through nginx, the receiver)
+        run: |
+          for i in $(seq 1 90); do
+            code=$(docker logs "$APP" 2>&1 | grep -o 'Setup code: [A-Z0-9-]*' | tail -1 | cut -d' ' -f3) || code=""
+            [ -n "$code" ] && curl -fsS -o /dev/null http://127.0.0.1:8730/api/healthz && curl -fsS -o /dev/null http://127.0.0.1:8731/healthz && break
+            sleep 2
+          done
+          [ -n "$code" ] || { echo "no setup code on a first start"; exit 1; }
+          echo "::add-mask::$code"
+          v=$(docker exec "$APP" printenv SANGUITY_IMAGE_VERSION)
+          [ "$v" = "$TAG" ] || { echo "the app says $v, not $TAG"; exit 1; }
+          # the smoke test of the image's own version: this branch's may ask for what a published image hasn't got yet
+          curl -fsSL -o smoke.py "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$TAG/tests/docker_smoke.py"
+          python3 smoke.py --code "$code" --receiver http://127.0.0.1:8731
+          if docker logs "$APP" 2>&1 | grep -q Traceback; then docker logs "$APP" 2>&1 | tail -60; exit 1; fi
+
+      - name: Show the containers and their logs
+        if: failure()
+        run: |
+          docker ps -a
+          for c in $(docker ps -aq); do echo "== $(docker inspect -f '{{.Name}} {{.State.Status}} {{.State.ExitCode}}' "$c")"; docker logs --tail 80 "$c" 2>&1; done

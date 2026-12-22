@@ -116,5 +116,15 @@ what's committed) and `port_validation.py` (no other app's default port taken). 
 image both ways, as `compose.release.yaml`'s services and as the all-in-one container, through the same smoke test
 as the Docker install.
 
-What only a real install can show: that each catalog's UI accepts the template and the app comes up to its setup
-page. That needs the published image, so it can be checked after the first tag.
+After each release, [`deploy-test.yml`](../.github/workflows/deploy-test.yml) runs each store's files from
+`store-files-X.Y.Z.tar.gz` with the published image, then a first run on each (setup, sign-in, records, uploads):
+
+- TrueNAS: their own `ci.py`, at the commit in `catalogs.env`, starts the app with each of its test values;
+- Unraid: the command Unraid makes of the template (`python3 deploy/stores.py unraid-run` prints it), which the
+  `release-image` job also runs on every pull request that changes the image;
+- CasaOS: the AppStore's own checks and `build_dist.sh`, every architecture's image pinned by digest, and what it built.
+
+Before a release, run the stores' part by hand on `dev`, whose templates name X.Y.Z, with an image that's published
+already: `gh workflow run deploy-test.yml --ref dev -f version=X.Y.Z -f image=X.Y.Z-rc.1`.
+
+What only a real install can show: that each catalog's own pages accept the template.
