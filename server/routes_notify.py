@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from . import activity, config, db as dbm, notify
-from .main import _client_ip, admin, fresh, get_db, need, user
+from .main import _session_holds, _client_ip, admin, fresh, get_db, need, user
 
 router = APIRouter()
 
@@ -87,9 +87,10 @@ def mine(s=Depends(user), db=Depends(get_db)):
 def new_topic(request: Request, s=Depends(user), db=Depends(get_db)):
     if not notify.configured():
         raise HTTPException(409, "This server sends no notifications: an admin sets its notification server first.")
-    with dbm.transaction(db):
+    def make(checked):   # with the session confirmed: one ended meanwhile is given no new address
         notify.new_topic(db, s["id"])
         activity.log(db, "notify.topic", s, None, None, _client_ip(request))
+    _session_holds(db, s, None, make)
     return mine(s, db)
 
 

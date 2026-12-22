@@ -1287,6 +1287,9 @@ class ScannedResultsFollow(unittest.TestCase):
         with open(pdf, "rb") as f:
             added = doc_add.add(db, pid, ROBIN, _upload(pid, "report.pdf", f.read()), ["report.pdf"])["added"][0]
         doc = added["doc"]
+        p = mock.patch.object(jobs, "_q", None)   # weakened: each job run here, in turn (run), not on the worker queue too
+        p.start()
+        self.addCleanup(p.stop)
         jid = jobs.read_results(db, pid, doc, ROBIN["id"])
         def reach(want):   # run here or by the app's own worker, whichever takes it first
             jobs.run(jid)

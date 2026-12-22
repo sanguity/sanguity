@@ -147,15 +147,21 @@ def stop(timeout=5):
     _q = _thread = None
 
 
+def _asked(db):
+    """A write of its own transaction, so dbm.transaction asks the person's access again; the caller's when there is one."""
+    return contextlib.nullcontext() if db.in_transaction else dbm.transaction(db)
+
+
 def submit(db, pid, upload_id, uid, importer=None, ip=None):
     """Queue an import of an upload; returns the job's id. Inside a transaction() it's queued once that commits (a
     connection's first pull, #592: the job and the connection's first_job in one), so the worker never looks for it
     before it's there."""
-    jid = db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, importer, created) VALUES(?, ?, ?, 'queued', ?, ?)",
-                     (pid, upload_id, uid, importer, dbm.now())).lastrowid
-    _ips[jid] = ip
-    if _q is not None and not dbm.after_commit(db, lambda: _q.put(jid)):
-        _q.put(jid)   # in a transaction begun another way: as before (the worker waits for its write lock)
+    with _asked(db):   # the person's access asked again as the job is saved
+        jid = db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, importer, created) VALUES(?, ?, ?, 'queued', ?, ?)",
+                         (pid, upload_id, uid, importer, dbm.now())).lastrowid
+        _ips[jid] = ip
+        if _q is not None and not dbm.after_commit(db, lambda: _q.put(jid)):
+            _q.put(jid)   # in a transaction begun another way: as before (the worker waits for its write lock)
     return jid
 
 
@@ -1112,10 +1118,11 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
             raise Refused("What this import asks has changed since the page was opened. Reload the page and look again.", 409)
         if (e := unitreview.unpicked(asked, units)):
             raise Refused(f"Choose what the results of {e['test']} in {e['unit']} are first.", 400)
-        n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
-                          AND profile_id=? AND state='preview'""",
-                       (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
-                        json.dumps(same) if same else None, crypto.enc(json.dumps(units)) if units else None, jid, pid)).rowcount
+        with _asked(db):   # the person's access asked again as it's saved
+            n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
+                              AND profile_id=? AND state='preview'""",
+                           (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
+                            json.dumps(same) if same else None, crypto.enc(json.dumps(units)) if units else None, jid, pid)).rowcount
     if not n:
         _refuse_not_preview(db, pid, jid)
     _ips[jid] = ip
@@ -1346,7 +1353,8 @@ def decide(db, pid, jid, uid, body):
         if not rewrite_preview(db, jid, path, {**held, "data": data, "labs": labs, "units": units, "scan": scan}):
             _refuse_not_preview(db, pid, jid)
         try:
-            n = db.execute("UPDATE jobs SET summary=?, warnings=? WHERE id=? AND state='preview'", (summary, warnings, jid)).rowcount
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET summary=?, warnings=? WHERE id=? AND state='preview'", (summary, warnings, jid)).rowcount
         except BaseException:
             rewrite_preview(db, jid, path, held)   # as it was: the two never disagree
             raise
@@ -1377,8 +1385,10 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
         if not prev or money_out or choose is not None or columns is not None:
             raise Refused("Only a spreadsheet read with matched columns can be matched again.", 400)
         with preview_lock(jid):
-            if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
-                              (jid, pid)).rowcount:
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                               (jid, pid)).rowcount
+            if not n:
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
         _opts[jid] = {"match_again": True, "prev_columns": prev}
@@ -1408,8 +1418,10 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
                 entry["matched_map_id"] = mid
             checked[rel] = entry
         with preview_lock(jid):
-            if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
-                              (jid, pid)).rowcount:
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                               (jid, pid)).rowcount
+            if not n:
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
         _opts[jid] = {"columns": checked}
@@ -1431,8 +1443,10 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
         if signs and getattr(mod, "MONEY_OUT", False):
             opts["money_out"] = signs
         with preview_lock(jid):
-            if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
-                              (jid, pid)).rowcount:
+            with _asked(db):
+                n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                               (jid, pid)).rowcount
+            if not n:
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
         _opts[jid] = opts
@@ -1445,8 +1459,10 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             any(k not in shown or v not in ("negative", "positive") for k, v in money_out.items()):
         raise Refused("Only a payments spreadsheet's files its review listed can be read the other way.", 400)
     with preview_lock(jid):
-        if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
-                          (jid, pid)).rowcount:
+        with _asked(db):
+            n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
+                           (jid, pid)).rowcount
+        if not n:
             _refuse_not_preview(db, pid, jid)
         _remove_preview(pid, jid)
     _opts[jid] = {"money_out": {**{k: v["out"] for k, v in shown.items()}, **money_out}}
@@ -1611,7 +1627,7 @@ def _marks(page):
             for l in page["lines"]]
 
 
-def read_results(db, pid, doc, uid, ip=None, recheck=None):
+def read_results(db, pid, doc, uid, ip=None):
     """Start reading a stored document for lab results: its copy made into an upload, a job for scan-labs submitted;
     the job's id. Refused (Refused) when there's no such document, it isn't a PDF or picture, text recognition is off
     for a picture, it's too big, or one read of it is under way already."""
@@ -1635,8 +1651,6 @@ def read_results(db, pid, doc, uid, ip=None, recheck=None):
         uploads.add_file(db, pid, up, f"{doc}.{ext}", crypto.iter_file(path))   # a piece at a time, never the whole file in memory
         uploads.finish(db, pid, up, unzip=False)
         with dbm.transaction(db):   # checked again where the job is made: two presses at once make one job
-            if recheck:   # (#1398) the person's access, asked again here: what it raises leaves no job and no copy
-                recheck()
             if not db.execute("SELECT 1 FROM documents WHERE id=? AND profile_id=?", (str(doc)[:64], pid)).fetchone():
                 raise Refused("Document not found.", 404)   # deleted since it was read
             if reading_job(db, pid, doc):

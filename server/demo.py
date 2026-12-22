@@ -199,7 +199,8 @@ def add(db, owner_id, end=None):
     with _lock:
         if (pid := profile_id(db)) is not None:
             return pid
-        pid = prof.create_profile(db, NAME, owner_id=owner_id)
+        with dbm.transaction(db):   # the admin's access asked again under the lock, before anything is made
+            pid = prof.create_profile(db, NAME, owner_id=owner_id)
         base = prof.imported_dir(pid)
         os.makedirs(base, mode=0o700, exist_ok=True)
         new = os.path.join(base, prof.UNPACKING + secrets.token_hex(4))
