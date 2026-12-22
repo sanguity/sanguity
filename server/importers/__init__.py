@@ -41,6 +41,10 @@ MAX_NAME = 4096
 # ... and any other text a record holds (a visit's sub, a letter's body, a detail's fields), at most: the longest a
 # portal writes is a note of some kilobytes, and what the child sends back is unpickled whole in the server
 MAX_TEXT = 1024 ** 2
+# how many of an export's imports may share one source key (#2041). A person's own can be many: each lab typed in and each
+# connected source's pull with a new result is an import, all with that test's key, so a save or a pull of one test every day
+# for 13 years still loads; a file made by hand with more is refused before it's compared with what's here
+KEY_SHARED = 5_000
 _LARGEST = sys.float_info.max   # an int past it can't be a float (1e999 written as 400 digits, #1217)
 
 
@@ -194,6 +198,7 @@ def check(out, files=None, imports=False):
     if p:
         return p
     ids, event_keys, lab_keys = set(), set(), set()
+    shared = collections.Counter()   # (events or lab series, key) -> how many have it
 
     def key_ok(what, x, seen):
         """The optional stable source key: a non-empty string, unique among the events (or among the lab series)."""
@@ -206,6 +211,9 @@ def check(out, files=None, imports=False):
             p.append(f"{what}: key {k!r} is used twice")
         else:
             seen.add(of)
+            shared[(id(seen), k)] += 1
+            if shared[(id(seen), k)] == KEY_SHARED + 1:   # (said once)
+                p.append(f"{what}: key {k[:80]!r} is shared by more than {KEY_SHARED:,} imports")
 
     for i, e in enumerate(data["events"]):
         if not isinstance(e, dict) or any(k not in e for k in ("id", "t", "k", "title")):

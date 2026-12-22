@@ -1582,7 +1582,7 @@ class SeveralImports(unittest.TestCase):
             p = f"/api/profiles/{to}"
             if how == "one":   # shown again with one Undo, as it was hidden with one press
                 self.assertEqual(self.robin.request("DELETE", f"{p}/edits/{self.data(to)['edits'][0]['id']}", headers=H).status_code, 200)
-                self.assertEqual([n for _, _, n in self.days(to)], [["Glucose", "Sodium"], ["Zorbase"]])
+                self.assertEqual(sorted(n for _, _, n in self.days(to)), [["Glucose", "Sodium"], ["Zorbase"]])
 
     def test_2041_two_hides_under_one_key_both_come_back(self):
         """Two imports' lab events sharing a key, each hidden: both corrections come back, not the first alone."""

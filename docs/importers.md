@@ -332,7 +332,8 @@ the source wrote it (a bare date as noon, `common.iso`), the value as reported i
 `check()` refuses a key that isn't a non-empty string, or that is used twice within one import: among the events,
 among the lab series, among `problems` and among `upcoming` (each list separately). An Export everything zip holds the
 records of several imports: the `sanguity` importer (`IMPORTS = True`) says which each event and lab series came from,
-and two imports' may share a key (#2041); their lab days of one date become one (`server/one_import.py`). It doesn't check the prefix: the
+and two imports' may share a key (#2041), up to 5,000 of them (`KEY_SHARED`); their lab days of one date become one, but
+those the person moved, renamed, merged or hid (`server/one_import.py`). It doesn't check the prefix: the
 `sanguity` importer passes keys through unchanged, so a re-imported export keeps the keys the original importer gave,
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).

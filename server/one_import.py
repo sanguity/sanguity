@@ -3,13 +3,14 @@ and loaded, by an upload (importers/sanguity.py) or the command line (profiles.i
 What told two imports' records apart was the import alone, and a lab day finds its results by its import and its date
 (crossmatch, util-app.js labDraws): two imports' lab days of one date, loaded as they were, each counted the other's
 results. So join() makes the lab days of a date one, listing the lab events of each; what the export says of either
-(corrections, answers, document links, each by a record's key) says it of that one. Nothing else is joined: two
+(answers, document links, each by a record's key) says it of that one. A lab day the person corrected (moved, renamed,
+merged or hidden) stays its own, so the correction finds that one and takes its own results alone, as in the profile
+exported; two left on one date are told apart by the tests each lists (records._row_series). Nothing else is joined: two
 imports' records or series with one key stay two records.
 
-A pure function of an export's data.json, which anyone can write: it reads and moves only what's in that file.
+A pure function of an export's data.json, which anyone can write: it reads and moves only what's in that file, in work
+that grows with the file's size.
 """
-import secrets
-
 from . import edits
 from .importers import common
 
@@ -25,35 +26,30 @@ def _keys(e):
     return edits.keys_of({k: e.get(k) for k in ("key", "k", "t", "title")})
 
 
-def _was(e):
-    return {"k": e.get("k"), "t": e.get("t"), "title": e.get("title")}
-
-
 def join(data):
     """data (an export's data.json) with the lab days of each date that came from more than one import made one, in
-    place. That one is the earliest import's (one with a source key first), so a later export of the same profile
-    names it the same. Does nothing where the events' ids can't tell them apart (importers.check refuses those)."""
+    place, but those the person corrected (_corrected). That one is the earliest import's (one with a source key
+    first), so a later export of the same profile names it the same. Does nothing where the events' ids can't tell them
+    apart (importers.check refuses those)."""
     events, details = data.get("events"), data.get("details")
     if not isinstance(events, list) or not isinstance(details, dict):
         return
-    by_id = {str(e.get("id")): e for e in events if isinstance(e, dict)}
-    if len(by_id) != sum(isinstance(e, dict) for e in events):
+    if len({str(e.get("id")) for e in events if isinstance(e, dict)}) != sum(isinstance(e, dict) for e in events):
         return
     days = {}
     for e in events:
         d = details.get(str(e.get("id"))) if isinstance(e, dict) and e.get("k") == "lab" else None
         if isinstance(d, dict) and d.get("type") == "labday" and isinstance(d.get("ids"), list):
             days.setdefault(str(e.get("t") or "")[:10], []).append(e)
-    groups = [sorted(es, key=_first) for es in days.values() if len({imp_of(e.get("imp")) for e in es}) > 1]
+    days = [es for es in days.values() if len({imp_of(e.get("imp")) for e in es}) > 1]
+    if not days:
+        return
+    own = _corrected(data, [e for es in days for e in es], details)
+    left = [[e for e in es if str(e["id"]) not in own] for es in days]
+    groups = [sorted(es, key=_first) for es in left if len({imp_of(e.get("imp")) for e in es}) > 1]
     if not groups:
         return
-    of = {}   # a lab day's key -> [(its group's place, the lab day as it was, what it held)], for what the export says of it
-    for g, es in enumerate(groups):
-        for e in es:
-            d = details[str(e["id"])]
-            held = edits.holds("lab", d, lambda i: details.get(str(i)))
-            for k in _keys(e):
-                of.setdefault(k, []).append((g, e, held, list(d["ids"])))
+    was = [(g, k) for g, es in enumerate(groups) for e in es for k in _keys(e)]
     gone = set()
     for es in groups:
         _one(es, details)
@@ -62,10 +58,36 @@ def join(data):
     data["events"] = [e for e in events if not (isinstance(e, dict) and str(e.get("id")) in gone)]
     for i in gone:
         details.pop(i, None)
-    left = {k for e in data["events"] if isinstance(e, dict) and not any(e is es[0] for es in groups) for k in _keys(e)}
-    moves = {k: _keys(groups[hits[0][0]][0])[0] for k, hits in of.items() if k not in left}
-    _corrections(data, by_id, details, groups, of, moves)
+    first = {str(es[0]["id"]) for es in groups}
+    kept = {k for e in data["events"] if isinstance(e, dict) and str(e.get("id")) not in first for k in _keys(e)}
+    moves = {}
+    for g, k in was:
+        if k not in kept:
+            moves.setdefault(k, _keys(groups[g][0])[0])
+    fix = data.get("corrections")
+    if isinstance(fix, dict) and isinstance(fix.get("look"), list):   # an answer that names one, naming the one it's in
+        fix["look"] = [{**x, "key": moves[x["key"]]} if isinstance(x, dict) and x.get("of") == "event" and isinstance(x.get("key"), str)
+                       and x["key"] in moves else x for x in fix["look"]]
     _links(data, moves)
+
+
+def _corrected(data, days, details):
+    """The ids (as text) of the lab days that one of the export's corrections is of, or merges with another: found as
+    the profile finds them (edits.apply: by key, and of those sharing it the ones holding what it held)."""
+    fix = data.get("corrections")
+    asked = []   # (a key, what the event held, None: whatever it held)
+    for x in fix["edits"] if isinstance(fix, dict) and isinstance(fix.get("edits"), list) else []:
+        if isinstance(x, dict) and x.get("action") != "result_day":   # (that one is of a result)
+            asked += [(x[f], edits._held(x.get("value"), h)) for f, h in (("key", "holds"), ("other", "other_holds")) if isinstance(x.get(f), str)]
+    if not asked:
+        return set()
+    by = {}   # (key, one thing held, or None) -> the lab days not found yet: each list is read once, however many ask
+    for e in days:
+        held = edits.holds("lab", details[str(e["id"])], lambda i: details.get(str(i)))
+        for k in _keys(e):
+            for h in (None, *held):
+                by.setdefault((k, h), []).append(str(e["id"]))
+    return {i for k, held in asked for h in ((None,) if held is None else held) for i in by.pop((k, h), ())}
 
 
 def _first(e):
@@ -88,53 +110,6 @@ def _one(es, details):
         first["title"] = common.lab_day_title(0)   # (one lab's name isn't both's)
     subs = [e["sub"] for e in es if isinstance(e.get("sub"), str) and e["sub"]]
     first["sub"] = common.lab_day_sub(list(dict.fromkeys(subs)))   # (where a lab event doesn't say its order)
-
-
-def _corrections(data, by_id, details, groups, of, moves):
-    """The export's corrections and answers that name a lab day made one with others, naming that one."""
-    fix = data.get("corrections")
-    if not isinstance(fix, dict):
-        return
-    if isinstance(fix.get("edits"), list):
-        out = []
-        for x in fix["edits"]:
-            if isinstance(x, dict) and x.get("action") == "hide" and (own := _hidden(x, by_id, details, groups, of)) is not None:
-                out += own
-            elif (x := _moved(x, moves)) is not None:
-                out.append(x)
-        fix["edits"] = out
-    if isinstance(fix.get("look"), list):
-        fix["look"] = [y for x in fix["look"] if (y := _moved(x, moves) if isinstance(x, dict) and x.get("of") == "event" else x) is not None]
-
-
-def _moved(x, moves):
-    """x with its key and other key moved, or None where that leaves a lab day beside itself (two merged: one already)."""
-    if not isinstance(x, dict):
-        return x
-    to = {f: moves[x[f]] for f in ("key", "other") if isinstance(x.get(f), str) and x[f] in moves}
-    if not to:
-        return x
-    now = {**x, **to}
-    return None if now.get("other") is not None and now.get("key") == now["other"] else now
-
-
-def _hidden(x, by_id, details, groups, of):
-    """A lab day hidden while another it's made one with isn't: its own lab events hidden instead, undone together, so
-    what was shown stays shown; None where it's hidden with all of them, or isn't one of them."""
-    value = x.get("value") if isinstance(x.get("value"), dict) else {}
-    held = edits._held(value)
-    hits = [h for h in of.get(x["key"], ()) if held is None or held & h[2]] if isinstance(x.get("key"), str) else []
-    if not hits or all(sum(h[0] == g for h in hits) == len(groups[g]) for g in {h[0] for h in hits}):
-        return None
-    ids = list({str(i): None for h in hits for i in h[3]})
-    items = [by_id[i] for i in ids if i in by_id and by_id[i].get("k") == "labitem"]
-    batch = value.get("batch") or secrets.token_hex(8)
-    out = []
-    for e in items:
-        rows = sorted(edits.holds("labitem", details.get(str(e["id"])), None))
-        out.append({**x, "key": _keys(e)[0], "value": {**{k: v for k, v in value.items() if k != "holds"}, "was": _was(e), "batch": batch,
-                                                      **({"holds": rows} if rows else {})}})
-    return out or None
 
 
 def _links(data, moves):
