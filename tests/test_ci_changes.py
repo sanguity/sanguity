@@ -3,7 +3,7 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, datetime, io, json, os, re, subprocess, sys, tempfile, unittest
+import contextlib, datetime, hashlib, io, json, os, re, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
@@ -957,7 +957,8 @@ class StoresJob(unittest.TestCase):
         job = jobs["stores"]
         self.assertEqual(job["needs"], ["version", "image", "release"])
         self.assertEqual(job["if"], "${{ !contains(needs.version.outputs.version, '-') }}")
-        self.assertEqual(job["if"], jobs["deploy-test"]["if"], "stores take releases only, as the deploy test does")
+        # was the deploy test's whole condition too, which now also runs when this job failed (its compose test needs no store files)
+        self.assertIn("!contains(needs.version.outputs.version, '-')", jobs["deploy-test"]["if"], "releases only, as here")
         self.assertEqual(job["permissions"], {"contents": "write"})
         steps = job["steps"]
         self.assertIs(steps[0]["with"]["persist-credentials"], False)
@@ -1037,7 +1038,10 @@ class StoreDeployTests(unittest.TestCase):
         run = self.one("gh release download")
         self.assertIn('if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || {', run)
         self.assertLess(run.index("gh release download"), run.index("deploy/stores.py bundle"))
-        self.assertEqual(release_workflow()["jobs"]["deploy-test"]["needs"], ["version", "release", "stores"])
+        release = release_workflow()["jobs"]["deploy-test"]
+        self.assertEqual(release["needs"], ["version", "release", "stores"])
+        self.assertEqual(release["if"], "${{ !cancelled() && needs.release.result == 'success' && !contains(needs.version.outputs.version, '-') }}",
+                         "without the stores' files, the compose install and upgrade are still tested")
         self.assertEqual(self.wf["jobs"]["deploy"]["if"], "${{ !inputs.image }}")
 
     def test_truenas(self):
@@ -1077,7 +1081,7 @@ class UnraidTemplatesJob(unittest.TestCase):
     def test_the_job(self):
         jobs = release_workflow()["jobs"]
         job = jobs["unraid-templates"]
-        self.assertEqual(job["needs"], ["version", "deploy-test"])
+        self.assertEqual(job["needs"], ["version", "stores", "deploy-test"], "with no cancelled() or always() in its if, each must have succeeded")
         self.assertEqual(job["if"], "${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}",
                          "never for a prerelease or in a fork")
         self.assertEqual(job["permissions"], {"contents": "read"})
@@ -1088,7 +1092,8 @@ class UnraidTemplatesJob(unittest.TestCase):
         self.assertEqual(ask["env"], {"THERE": "${{ secrets.UNRAID_TEMPLATES_TOKEN != '' }}"}, "whether it's set, not the token")
         self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", out["uses"])
         self.assertEqual(out["with"]["token"], "${{ secrets.UNRAID_TEMPLATES_TOKEN }}")
-        self.assertEqual(sorted(push["env"]), ["GH_REPO", "GH_TOKEN", "VERSION"])
+        self.assertEqual(sorted(push["env"]), ["FILES_SHA256", "GH_REPO", "GH_TOKEN", "VERSION"])
+        self.assertEqual(push["env"]["FILES_SHA256"], "${{ needs.stores.outputs.files_sha256 }}")
         self.assertEqual(push["env"]["GH_TOKEN"], "${{ github.token }}")
         self.assertNotIn("if", ask)
         for there, wrote, said in (("false", "", "::warning::"), ("true", "there=true\n", "")):   # no environment or no secret in it: green
@@ -1100,9 +1105,68 @@ class UnraidTemplatesJob(unittest.TestCase):
                 self.assertEqual(open(out_file, encoding="utf-8").read() if os.path.exists(out_file) else "", wrote)
         self.assertEqual((out["if"], push["if"]), ("steps.token.outputs.there == 'true'",) * 2)
         self.assertEqual(out["with"]["repository"], "sanguity/unraid-templates")
-        self.assertIn('cp -r "store-files-$VERSION/unraid/." templates/', push["run"])
         self.assertEqual(re.findall(r"git push.*", push["run"]), ["git push -q origin HEAD"])
         self.assertFalse([st for st in job["steps"] if "${{" in str(st.get("run"))], "outside text reaches a script as a variable only")
+
+    def test_the_archives_hash_is_the_stores_jobs(self):
+        """Taken where the archive is built, before it's attached to the release."""
+        job = release_workflow()["jobs"]["stores"]
+        self.assertEqual(job["outputs"], {"files_sha256": "${{ steps.files.outputs.sha256 }}"})
+        runs = [str(s.get("run", "")) for s in job["steps"]]
+        at = next(i for i, s in enumerate(job["steps"]) if s.get("id") == "files")
+        self.assertLess(next(i for i, r in enumerate(runs) if "stores.py bundle" in r), at)
+        self.assertLess(at, next(i for i, r in enumerate(runs) if "gh release upload" in r))
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "dist"))
+            with open(os.path.join(d, "dist", "store-files-1.2.0.tar.gz"), "wb") as f:
+                f.write(b"x")
+            subprocess.run(["bash", "-e", "-c", runs[at]], cwd=d, check=True,
+                           env={"PATH": os.environ["PATH"], "VERSION": "1.2.0", "GITHUB_OUTPUT": os.path.join(d, "out")})
+            with open(os.path.join(d, "out"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), f"sha256={hashlib.sha256(b'x').hexdigest()}\n")
+
+    def test_only_the_files_the_stores_job_built_are_pushed(self):
+        """The step itself, on a real bundle and a local repository: the archive with the stores job's hash gives the three
+        files; one changed since, or no hash, stops it with nothing pushed."""
+        push = release_workflow()["jobs"]["unraid-templates"]["steps"][-1]["run"]
+        with open(os.path.join(changelog.ROOT, "deploy", "truenas", "sanguity", "app.yaml"), encoding="utf-8") as f:
+            v = str(yaml.safe_load(f)["app_version"])
+        name = f"store-files-{v}"
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.org"]
+        with tempfile.TemporaryDirectory() as top:
+            def git(*a, cwd=top):
+                return subprocess.run(["git", *who, *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+            subprocess.run([sys.executable, "-I", os.path.join(changelog.ROOT, "deploy", "stores.py"), "bundle", "--version", v,
+                            "--digest", "sha256:" + "0" * 64, "--out", os.path.join(top, "dist")], check=True, capture_output=True)
+            built = os.path.join(top, "dist", name + ".tar.gz")
+            with open(built, "rb") as f:
+                built_hash = hashlib.sha256(f.read()).hexdigest()
+            unraid = os.path.join(top, "dist", name, "unraid")
+            held = sorted(os.path.relpath(os.path.join(p, x), unraid) for p, _, fs in os.walk(unraid) for x in fs)
+            with open(os.path.join(unraid, "another.txt"), "w", encoding="utf-8") as f:
+                f.write("another\n")
+            changed = os.path.join(top, "changed.tar.gz")
+            subprocess.run(["tar", "-czf", changed, "-C", os.path.join(top, "dist"), name], check=True)
+            with open(changed, "rb") as f:
+                changed_hash = hashlib.sha256(f.read()).hexdigest()
+            for case, archive, sha, ok in (("as built", built, built_hash, True), ("changed since", changed, built_hash, False),
+                                           ("no hash", built, "", False), ("a file more", changed, changed_hash, True)):
+                with self.subTest(case):
+                    d = os.path.join(top, case)
+                    os.makedirs(os.path.join(d, "bin"))
+                    git("init", "-q", "--bare", "-b", "main", "remote.git", cwd=d)
+                    git("clone", "-q", "remote.git", "templates", cwd=d)
+                    git("commit", "-q", "--allow-empty", "-m", "first", cwd=os.path.join(d, "templates"))
+                    git("push", "-q", "origin", "HEAD:main", cwd=os.path.join(d, "templates"))
+                    with open(os.path.join(d, "bin", "gh"), "w", encoding="utf-8") as f:
+                        f.write(f'#!/bin/sh\n[ "$1" = api ] && echo v{v} && exit 0\ncp "{archive}" "{name}.tar.gz"\n')
+                    os.chmod(os.path.join(d, "bin", "gh"), 0o755)
+                    got = subprocess.run(["bash", "-e", "-c", push], cwd=d, capture_output=True, text=True,
+                                         env={"PATH": os.path.join(d, "bin") + ":" + os.environ["PATH"], "HOME": d, "VERSION": v,
+                                              "GH_REPO": "x/y", "FILES_SHA256": sha})
+                    files = git("ls-tree", "-r", "--name-only", "main", cwd=os.path.join(d, "remote.git")).split()
+                    self.assertEqual((got.returncode == 0, files), (ok, held if ok else []), got.stdout + got.stderr)
+                    self.assertEqual(git("rev-list", "--count", "main", cwd=os.path.join(d, "remote.git")).strip(), "2" if ok else "1")
 
     def test_a_failed_push_leaves_the_release_as_it_is(self):
         """The release is published jobs before, and no job waits for this one."""

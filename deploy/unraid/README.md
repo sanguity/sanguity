@@ -67,15 +67,18 @@ job fails and the release stands: renew it and re-run the job. Change the templa
 The secret is in this repository's `unraid-templates` environment on GitHub, not among the repository's
 own secrets: the environment's **Deployment branches and tags** allow tags matching `v*` only, so a workflow on a branch or
 a pull request can't read it. The first release that finds no such environment makes an empty one with no rules: add the
-`v*` rule before the secret. What's left is a person with write access pushing a `v*` tag on a commit of their own, whose
-workflows then run with the token. A tag ruleset for `v*` that restricts creations to repository admins closes that
-(GitHub's "Rulesets" page, in the repository's settings).
+`v*` rule before the secret. That rule looks only at the tag's name, so the tag ruleset (step 2 below) comes before the
+secret too: with it, only repository admins can make or move a `v*` tag, and they are who can start a run that uses the
+token.
 
 The owner does this once, in their own words: nothing in this repository posts to Unraid.
 
 1. Turn on two-factor authentication for the GitHub organisation (CA's policy).
-2. Open a support thread for Sanguity in the forums' Docker Containers section, and put its address in
+2. On GitHub, in this repository's settings, add a tag ruleset, active, for `v*`: restrict creations, updates and
+   deletions, with repository admins on its bypass list.
+3. Then the `unraid-templates` environment: its rule for `v*` tags first, the `UNRAID_TEMPLATES_TOKEN` secret last.
+4. Open a support thread for Sanguity in the forums' Docker Containers section, and put its address in
    [`../store.yaml`](../store.yaml) as `stores.unraid.support`: `python3 deploy/stores.py` writes it as `<Support>`, and
    the next release puts it in the templates repository, in `ca_profile.xml`'s `<Forum>` too.
-3. After a release has filled the templates repository: at [ca.unraid.net/submit](https://ca.unraid.net/submit), give that
+5. After a release has filled the templates repository: at [ca.unraid.net/submit](https://ca.unraid.net/submit), give that
    repository, run Validate, then Scan, and submit it for review once every scan check passes.
