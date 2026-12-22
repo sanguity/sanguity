@@ -936,6 +936,20 @@ class PlainRuns(unittest.TestCase):
         self.fake.no_dates = True
         self.assertEqual(self.go("list", 120)[:2], ("failed", E.NO_DATE))
 
+    def test_an_s3_lock_noted_before_holds_nothing_here(self):
+        offsite.note_lock(self.db, 30, self.now + 30 * 86400, self.now)
+        name = self.backup()
+        self.go("upload")
+        self.assertEqual(self.go("prune", 60, name=name)[0], "done")
+        self.go("upload", 120)
+        temp = offsite_webdav.Target(net.Permit(PURPOSE, {self.fake.host}), self.fake.url, "sanguity", USER, PASSWORD,
+                                     owner=offsite.install_uid(self.db))._temp_name()
+        self.fake.put_object("sanguity/" + temp, b"an envelope a stop left half sent")
+        state, _, got = self.go("prune", 180, params={"all": True})
+        self.assertEqual((state, got["deleted"], got["locked"], got["envelopes_left"]), ("done", 1, 0, 0))
+        self.assertEqual(self.fake.keys("sanguity"), [])
+        self.assertEqual(offsite.lock_most(self.db)["days"], 30)   # (still there for a return to S3)
+
     def test_a_stop_between_the_upload_and_the_rename(self):
         """A kill there leaves the file under its temporary name: never listed as a copy, and gone before the next one is sent."""
         name = self.backup()
