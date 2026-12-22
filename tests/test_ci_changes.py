@@ -1081,6 +1081,8 @@ class UnraidTemplatesJob(unittest.TestCase):
         self.assertEqual(job["if"], "${{ github.repository == 'sanguity/sanguity' && !contains(needs.version.outputs.version, '-') }}",
                          "never for a prerelease or in a fork")
         self.assertEqual(job["permissions"], {"contents": "read"})
+        self.assertEqual(job["environment"], "unraid-templates", "which holds the token, for v* tags only")
+        self.assertEqual([n for n, j in jobs.items() if "environment" in j], ["unraid-templates"])
         ask, out, push = job["steps"]
         self.assertIn("::warning::", ask["run"])
         self.assertEqual(ask["env"], {"THERE": "${{ secrets.UNRAID_TEMPLATES_TOKEN != '' }}"}, "whether it's set, not the token")
@@ -1088,6 +1090,14 @@ class UnraidTemplatesJob(unittest.TestCase):
         self.assertEqual(out["with"]["token"], "${{ secrets.UNRAID_TEMPLATES_TOKEN }}")
         self.assertEqual(sorted(push["env"]), ["GH_REPO", "GH_TOKEN", "VERSION"])
         self.assertEqual(push["env"]["GH_TOKEN"], "${{ github.token }}")
+        self.assertNotIn("if", ask)
+        for there, wrote, said in (("false", "", "::warning::"), ("true", "there=true\n", "")):   # no environment or no secret in it: green
+            with self.subTest(there), tempfile.TemporaryDirectory() as d:
+                got = subprocess.run(["bash", "-e", "-c", ask["run"]], capture_output=True, text=True,
+                                     env={"PATH": os.environ["PATH"], "THERE": there, "GITHUB_OUTPUT": os.path.join(d, "out")})
+                self.assertEqual((got.returncode, got.stdout[:11]), (0, said))
+                out_file = os.path.join(d, "out")
+                self.assertEqual(open(out_file, encoding="utf-8").read() if os.path.exists(out_file) else "", wrote)
         self.assertEqual((out["if"], push["if"]), ("steps.token.outputs.there == 'true'",) * 2)
         self.assertEqual(out["with"]["repository"], "sanguity/unraid-templates")
         self.assertIn('cp -r "store-files-$VERSION/unraid/." templates/', push["run"])
