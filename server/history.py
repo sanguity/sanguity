@@ -43,6 +43,7 @@ another import linking it. Asked before anything is read for the undo, and again
 import collections, json, os
 
 from . import activity, crypto, db as dbm, importers as registry, labmap, records, uploads, watch_store
+from .importers import _payments
 
 FILES_SHOWN = 20   # file names listed per import; the rest are counted
 NOTES = {
@@ -114,6 +115,12 @@ def _names(db, pid, upload_id, summary=None):
     return sorted(n for n in names or (summary or {}).get("files") or [] if not ONLY_ME_IN.search(n))
 
 
+def _shown(fmt, names):
+    """An import's file names as the history says them, to viewers too: a payments file's with each long number its last
+    four (#1956), whenever it was saved or undone."""
+    return sorted(_payments.masked_filename(n) for n in names) if str(fmt).startswith("payments-") else names
+
+
 def _entry(db, pid, imp):
     """What the history shows for a live import (a row of imports)."""
     iid, origin = imp["id"], imp["origin"]
@@ -129,6 +136,7 @@ def _entry(db, pid, imp):
     else:
         by = BY.get(origin, activity.COMMAND_LINE)
     names = _names(db, pid, job["upload_id"], summary) if job else []
+    names = _shown(imp["format"], names)
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
@@ -161,6 +169,7 @@ def entries(db, pid):
     gone = []
     for r in db.execute("SELECT at, by_name, entry FROM import_undos WHERE profile_id=?", (pid,)):
         e = json.loads(crypto.dec(r["entry"]))
+        e["files"] = _shown(e.get("format"), e.get("files") or [])   # (one undone before its name was masked)
         gone.append({**e, "state": "undone", "can_undo": False, "undone_at": r["at"], "undone_by": r["by_name"]})
     return sorted(live + gone, key=lambda e: (e["at"], e["id"], e["state"] == "active"), reverse=True)
 

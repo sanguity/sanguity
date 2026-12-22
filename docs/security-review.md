@@ -956,7 +956,7 @@ plain on purpose (`AtRest`).
   more, is "…" and its last four (#1956); OFX accounts by an HMAC lookup keyed per profile, never their numbers; the
   review's summary and the choices are sealed; the file is deleted at save, at discard, or after 7 days waiting, and
   left out of **Export everything** while it waits (a backup made meanwhile holds it sealed); the history's file names
-  are masked as the rows are.
+  lose a run of 9 or more digits the same way, however long ago they were saved (a written date is kept).
 - **Logged:** the reread's activity entry is counts only (`{"action": "choose", "importer", "kept", "read"}`); the
   setting's change is logged by its key.
 - **Review:** met (5.5, 6.1.3, 7.1.2, 8.3.8). No finding.
