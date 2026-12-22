@@ -703,7 +703,7 @@ def _save(db, j):
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
         dups = preview.keep(data, preview.find(db, pid, name, data), keep)
         new = preview.trim(data, dups)
-        problems = registry.check({"data": new, "warnings": []}, names)   # a trimmed lab day must still hold together
+        problems = registry.check({"data": new, "warnings": []}, names, getattr(mod, "IMPORTS", False))   # a trimmed lab day must still hold together
         if problems:
             raise Failed(f"Without the duplicates, the {label} records couldn't be loaded: " + "; ".join(problems[:5]) + ".")
         skipped = preview.report(data, dups, summarise)["duplicates"]

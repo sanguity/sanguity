@@ -110,6 +110,8 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
     _check(data)
     shown = {str(e.get("id")) for e in data["events"] if isinstance(e, dict)}
     data["details"] = {k: v for k, v in (data.get("details") or {}).items() if str(k) in shown}   # what the page can open
+    from . import one_import
+    one_import.join(data)   # (#2041) an export's lab days of one date, from several imports: one, as an upload has it
     os.makedirs(profile_dir(pid), exist_ok=True)
     folder, gone = src_dir, []
     try:

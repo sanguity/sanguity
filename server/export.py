@@ -800,7 +800,11 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             idmap.setdefault((kind, x["id"]), rid)
 
     # corrections, by the keys of the records they change
-    have = {(r["target"], r["action"], r["other"]) for r in db.execute("SELECT target, action, other FROM edits WHERE profile_id=?", (pid,))}
+    # (#937, #2041) two imports' lab events can share a key, each with its own correction, told apart by what each held:
+    # one here is another record's where they held nothing in common
+    have, sent = collections.defaultdict(list), set()
+    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
+        have[(r["target"], r["action"], r["other"])].append(edits._held(_dec(r["value"])))
     events = {}
     for e in data.get("events") or []:
         if isinstance(e, dict):
@@ -808,10 +812,12 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
 
     def add_edit(action, key, other, value, at):
         mark = (edits.target_hash(key), action, edits.target_hash(other) if other else None)
-        if mark in have:
+        held = edits._held(value)
+        same = (mark, None if held is None else frozenset(held))
+        if same in sent or any(not held or not h or held & h for h in have.get(mark, ())):
             n["here"] += 1
             return False
-        have.add(mark)
+        sent.add(same)
         edits._insert(db, pid, None, action, key, value, other, at or dbm.now())
         n["corrections"] += 1
         return True
