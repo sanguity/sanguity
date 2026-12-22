@@ -225,9 +225,10 @@ function statusOf(p) {
   return st;
 }
 const flaggedWords = (flags, form = "count") => FLAGGED_FORMS[form][0] + ([...flags].some(flagSaysNeither) ? FLAGGED_FORMS[form][1] : "");
-/* (#1236) results given in words of which it can't be told whether their report flags them (server/crossmatch.py
-   word_flags), said beside any sentence that none is outside its range (server/summary.py not_judged) */
-const wordsNotJudged = n => `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"} given in words ${n === 1 ? "isn't" : "aren't"} judged here`;
+/* (#1236) the tests with results given in words of which it can't be told whether their report flags them
+   (server/crossmatch.py word_flags), three by name and how many more, said beside any sentence that none is outside its
+   range (server/summary.py not_judged) */
+const wordsNotJudged = names => `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${(names.length - 3).toLocaleString("en-US")} more` : ""}: given in words, not judged here`;
 const NONE_IN_NUMBERS = "No result given in numbers";
 /* (#1670, whats-new 3) a count of flagged results by flaggedWords, as a heading ("3 results outside their reference
    range": What's new's lists) or with verb a sentence ("3 results are outside …": an import card's Saved, a typed-in

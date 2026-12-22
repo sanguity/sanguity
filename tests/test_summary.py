@@ -1629,7 +1629,7 @@ class SayTrue(unittest.TestCase):
         self.assertNotIn("not judged here", text)
 
     def test_a_word_result_never_takes_another_tests_row(self):
-        d, hcv = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody"
+        d, hcv, shown = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody", "Hepatitis C antibody"   # (its name in the records, and as Sanguity says it)
         row = self.report(1, d, ["HEP C AB", "Reactive", "", "", "A"])
         for why, texts, reports in (
                 ("a series has the row's name", [(hcv, d, "Reactive"), ("HEP C AB", "2026-12-01T08:00:00", "Nonreactive")], [row]),
@@ -1639,12 +1639,12 @@ class SayTrue(unittest.TestCase):
             with self.subTest(why):
                 got, text = self.said_by(texts, *reports)
                 self.assertEqual(got, [])
-                self.assertIn(hcv, text[text.index("on their own report."):text.index("given in words, not judged here")])
+                self.assertIn(shown, text[text.index("on their own report."):text.index("given in words, not judged here")])
         # the row's test is known from another import
         pid = self.profile({"events": [self.VISIT], "labs": [{"name": "HEP C AB", "unit": "", "panel": "", "pts": [], "txt": [["2026-10-01T08:00:00", "Nonreactive"]]}]},
                            {"events": [row[0]], "details": {"1": row[1]}, "labs": [{"name": hcv, "unit": "", "panel": "", "pts": [], "txt": [[d, "Reactive"]]}]})
         s, _ = self.build(pid)
-        self.assertEqual((s["out_of_range"], s["not_judged"]), ([], [hcv]))
+        self.assertEqual((s["out_of_range"], s["not_judged"]), ([], [shown]))
 
     def test_word_results_whose_flag_cant_be_told_are_named(self):
         d = "2026-12-14T08:00:00"

@@ -27,6 +27,12 @@ function slFound(pid) {
       : `${seen.length === on.length ? "all have" : seen.length === 1 ? "one has" : `${seen.length} have`} been opened, last on ${fmtD(last * 1000)}.`);
 }
 const SL_PHONE = matchMedia("(max-width:700px)");   // a phone's width, as the drawer's and the menus' (#1103)
+/* (#1648) the owner's list: the tests a link shows that have results in units it doesn't (others: [{lab, unit}], the
+   server's), "Vitamin D, 25-OH also has results in nmol/L, which this link doesn't show. …" */
+function slOther(others) {
+  const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} also has results in ${others.filter(o => o.lab === lab).map(o => o.unit).join(" and in ")}`);
+  return `${labs.join("; ")}, which this link doesn't show. To show ${others.length > 1 ? "those" : "that unit"}, make a new link.`;
+}
 function slRange(from, to) {
   return from && to ? `dated ${fmtD(dayTs(from))} to ${fmtD(dayTs(to))}` : from ? `dated ${fmtD(dayTs(from))} or later`
     : to ? `dated up to ${fmtD(dayTs(to))}` : "of any date";
@@ -125,7 +131,9 @@ function shareLinksPanel(p, {open = false} = {}) {
       el("tbody", {}, ...rows.map(l => el("tr", {class: l.state === "active" ? "" : "ended", "data-link": l.id},
         el("td", {}, el("b", {text: l.label || "Unnamed link"}), el("div", {class: "muted"}, keepDates(`made by ${l.created_by}, ${when(l.created)}`), slReach(l, info.sharing))),
         el("td", {}, l.sections.map(s => names[s] || s).join(", ") + (l.labs.length ? ` (${l.labs.length} lab${l.labs.length === 1 ? "" : "s"})` : ""),
-          el("div", {class: "muted"}, keepDates(slRange(l.from, l.to)))),
+          el("div", {class: "muted"}, keepDates(slRange(l.from, l.to))),
+          // (#1648) a test it shows has results in another unit, which it doesn't: said here only, never on the link
+          l.otherUnits?.length ? el("div", {class: "muted", text: slOther(l.otherUnits)}) : null),
         el("td", {}, l.state === "active" ? keepDates(when(l.expires)) : SL_STATE[l.state],
           l.state === "revoked" ? el("div", {class: "muted"}, keepDates(`by ${l.revoked_by}, ${when(l.revoked)}`)) : null),
         el("td", {}, l.views ? keepDates(`${l.views.toLocaleString("en-US")} time${l.views === 1 ? "" : "s"}, last ${when(l.last_viewed)}`) : "never"),
@@ -154,7 +162,8 @@ function shareLinksPanel(p, {open = false} = {}) {
     // (#1335) each lab by the name you see it by (the server's label: your rename, else Sanguity's name, as the link
     // shows it), its series' name the box's value, and muted beside it where you renamed it (the server's "renamed")
     const labChecks = info.labs.map(x => ({n: x.name, label: x.label || x.name, renamed: !!x.renamed, input: el("input", {type: "checkbox", value: x.name})}));
-    const labBox = el("div", {class: "share-labpick", hidden: true}, ...labChecks.map(c => el("label", {class: "check"}, c.input, " " + c.label,
+    const labBox = el("div", {class: "share-labpick", hidden: true},
+      el("p", {class: "hint", text: "A test with results in two units that can't be converted is listed once for each. The link shows only the ones you tick."}), ...labChecks.map(c => el("label", {class: "check"}, c.input, " " + c.label,
       c.renamed ? el("small", {class: "muted", text: ` · ${c.n}`}) : null)));
     const labsPart = el("fieldset", {class: "share-labs"}, el("legend", {text: "Which labs"}),
       el("label", {class: "check"}, allLabs, " Every lab"),

@@ -1729,7 +1729,11 @@ plain on purpose (`AtRest`).
 - **What a link shows over time (4.1.3, #1695):** its scope is fixed when it's made. A link made since 0.3.7 carries a
   mark (`labsAs`, `share_links.create`) and picks its labs by the names they're charted under, so a test whose spelling
   Sanguity has learned since shows all of it; a link made before has none and is matched by the names its results
-  were charted under then, so it keeps showing only what it showed, never more (`share_links._build`). Tests:
+  were charted under then, so it keeps showing only what it showed, never more (`share_links._picked`). Since a test's
+  results in a unit that can't be converted are a series of their own (#1648), a link shows exactly the series ticked,
+  by name, and nothing on it says another exists (only the owner's list does, `share_links.other_units`); one made
+  before brings each unit's, as it did. A time on the page has its offset from UTC, never the maker's time zone, whose
+  name can tell their city (#1671). Tests: `tests/test_share_links.py` `PickedByTest`,
   `tests/test_lab_aliases_change.py` `test_settings_saved_under_a_learned_spelling_apply_to_its_test`,
   `test_a_link_made_since_picking_a_spelling_shows_its_test`.
 - **The page (3.1.1, #1555, #1590):** `share.html` takes the token out of its address once read, so a printed page

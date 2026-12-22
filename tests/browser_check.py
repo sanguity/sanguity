@@ -25016,7 +25016,9 @@ def unit_review_check(check, browser, base, cookies):
 def words_flagged_1236_check(check, browser, base, cookies):
     """(#1236) A result given in words that its own report flags ("Detected", High), from a stored report, is said where
     the page says what's flagged: the Overview's Key labs and headline, Labs' Latest with Flagged only, and the visit
-    summary's preview; at 375 px its Overview row and Latest fit, axe-core clean. Returns script errors."""
+    summary's preview; at 375 px its Overview row and Latest fit, axe-core clean. A share link of it counts it, says an
+    appointment's offset and no time zone's name, and the owner's list says when its test has results in a unit the link
+    doesn't show, which the link never does (#1648, #1671). Returns script errors."""
     from server import db as dbm_w, profiles as prof_w, records as rec_w
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies(cookies)
@@ -25034,6 +25036,7 @@ def words_flagged_1236_check(check, browser, base, cookies):
                     "details": {"1": {"type": "result", "name": "C. difficile toxin", "rows": [["C. difficile toxin", "Detected", "", "Not detected", "H"]]},
                                 "2": {"type": "result", "name": "Sodium", "rows": [["Sodium", "140", "mmol/L", "135-145", ""]]},
                                 "3": {"type": "labday", "ids": [1, 2]}},
+                    "upcoming": [{"t": "2026-12-20T17:00:00Z", "title": "Office visit (fictional)", "who": "", "where": ""}],
                     "labs": [{"name": "C. difficile toxin", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [[day, "Detected"]]},
                              {"name": "Sodium", "unit": "mmol/L", "panel": "", "n": 1, "pts": [[day, 140, 135, 145, "", "140"]], "txt": []}]}, "upload", fmt="csv")
         finally:
@@ -25070,13 +25073,37 @@ def words_flagged_1236_check(check, browser, base, cookies):
         check("…and the visit summary's preview lists it, never “No results since” (#1236)",
               "Detected" in said and "Out of range or flagged since" in said and "No results since" not in said, said[:900])
         made = js("""async p => (await (await fetch(`api/profiles/${p}/links`, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
-            body: JSON.stringify({sections: ['results'], hours: 1})})).json()).path""", pid)
+            body: JSON.stringify({sections: ['results', 'appointments'], labs: ['C. difficile toxin', 'Sodium'], hours: 1})})).json()).path""", pid)
         page.goto("about:blank")
         page.goto(base + "/" + made)
         page.wait_for_selector("#share-results", timeout=15000)
         head = js(text, "#shareHead")
-        check("…and a share link's headline counts it, and its page names the time zone its days and times are in (#1236, #1671)",
-              "1 is outside its reference range or flagged on its report" in head and "are in the time zone " in head, head)
+        ups = js(text, "#share-appointments .share-said")
+        check("…and a share link's headline counts it and says what it counts; an appointment's time says its offset, and no time zone is named (#1236, #1671)",
+              "1 is outside its reference range or flagged on its report" in head and "only the results on this page, each in the unit shown" in head
+              and "time zone" not in head and re.search(r" [AP]M UTC([+\u2212]\d+)?$", ups), [head, ups])
+        page.set_viewport_size({"width": 375, "height": 800})
+        page.wait_for_timeout(300)
+        bad, serious, was = phone_fits(page, "share link"), axe_check(page, "share link")[0], js(text, "main")
+        db = dbm_w.connect()
+        try:
+            with dbm_w.transaction(db):
+                rec_w.store(db, pid, {"costs": [], "events": [], "details": {}, "labs": [
+                    {"name": "Sodium", "unit": "mg/L", "panel": "", "loinc": "", "n": 1, "pts": [[day, 3000, 3100, 3300, "L", "3000"]], "txt": []}]}, "upload", fmt="fhir")
+        finally:
+            db.close()
+        page.goto("about:blank")
+        page.goto(base + "/" + made)
+        page.wait_for_selector("#share-results", timeout=15000)
+        now = js(text, "main")
+        page.goto(base + f"/sharing.html?profile={pid}#links")
+        page.wait_for_selector("#links .share-links tbody tr[data-link]", timeout=15000)
+        row = js(text, "#links .share-links tbody tr[data-link]")
+        check("…and once a test on it has results in a unit it doesn't show, the owner's list says so and the link says what it did (#1648)",
+              "Sodium also has results in mg/L, which this link doesn't show" in row and now == was, [row, now[:600]])
+        bad += phone_fits(page, "share links list")
+        serious += axe_check(page, "share links list")[0]
+        check("…both fit 375 px, axe-core clean (the link's page and the list)", not bad and not serious, (bad + serious)[:6])
     finally:
         ctx.close()
         if pid:

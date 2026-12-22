@@ -208,6 +208,20 @@ def local_time(t, tz=None):
         return t
 
 
+def utc_offset(t, tz=None):
+    """The offset local_time's wall clock had from UTC at t, "UTC−8" or "UTC+5:30"; "" for a time without one of its own,
+    whose zone isn't known."""
+    try:
+        x = datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+        if not x.tzinfo:
+            return ""
+        m = int(x.astimezone(tz).utcoffset().total_seconds() // 60)
+    except (ValueError, OverflowError):
+        return ""
+    h, rest = divmod(abs(m), 60)
+    return "UTC" + (f"{'+' if m > 0 else chr(0x2212)}{h}" + (f":{rest:02d}" if rest else "") if m else "")
+
+
 def fmt_date(d):
     if not d:
         return ""
@@ -449,16 +463,17 @@ def flag_word(s, n):
     return {"flag": f} if f else {"unknown": True} if unknown(s, n) else {}
 
 
-def not_judged(n):
-    """The words for n results in words that may be flagged or not (www/js/ranges.js wordsNotJudged)."""
-    return f"{n:,} {'result' if n == 1 else 'results'} given in words {'isn' if n == 1 else 'aren'}'t judged here"
+def not_judged(names):
+    """The words for the tests with results in words that may be flagged or not (www/js/ranges.js wordsNotJudged)."""
+    more = f" and {len(names) - 3:,} more" if len(names) > 3 else ""
+    return f"{', '.join(names[:3])}{more}: given in words, not judged here"
 
 
 def none_out(s):
     """What the out-of-range list says with nothing in it: none are, but for the results in words that can't be told."""
-    n = s.get("not_judged") or 0
-    return ("No results given in numbers since then are outside the reference range on their own report. " + not_judged(n) + "."
-            if n else "No results since then are outside the reference range on their own report.")
+    names = s.get("not_judged")
+    return ("No results given in numbers since then are outside the reference range on their own report. " + not_judged(names) + "."
+            if names else "No results since then are outside the reference range on their own report.")
 
 
 def words(data, day=_day):
@@ -626,8 +641,8 @@ def build(db, pid, uid, profile_name, opts):
         out["conditions"] = {"current": [c for c in kept if c["active"]], "other": other[:MAX_OTHER_CONDITIONS],
                              "more": max(0, len(other) - MAX_OTHER_CONDITIONS), "unticked": len(every) - len(kept)}
     if "out_of_range" in wanted:
-        if (n := sum(p["unknown"] and p["d"] > since for ps in said.values() for p in ps)):
-            out["not_judged"] = n   # (#1236: said, so nothing reads as if every result was looked at)
+        if (names := [common.display_name(n, nick, shown) for n, ps in said.items() if any(p["unknown"] and p["d"] > since for p in ps)]):
+            out["not_judged"] = sorted(names, key=str.lower)   # (#1236: said, so nothing reads as if every result was looked at)
         rows = []
         for s in each(series):   # a lab in two units: each its own row (#781)
             name = s["name"]
