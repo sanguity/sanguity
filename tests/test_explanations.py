@@ -570,6 +570,11 @@ class File(unittest.TestCase):
             self.assertEqual(by_id[tid], f"The lab's report marked this result as {way}, or its value is {side} the range shown "
                              "with it: the report's own, or the range set in Profile, Labs and ranges when the report gave none.")
 
+    def test_results_in_words_text(self):   # (#1520 slice 9 review) what Latest lists: no number in the period, the latest text
+        self.assertEqual({e["id"]: e["text"] for e in explanations.load()["terms"]}["results-in-words"],
+                         "Tests whose results in this period came as text, such as negative or no growth, with none as"
+                         " a number. The latest is shown for each test.")
+
     def test_each_lab_is_written_from_a_public_domain_source(self):   # (#1520, owner 2026-12-12) MedlinePlus, NCI or CDC
         site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
         for e in explanations.load()["labs"]:

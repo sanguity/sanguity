@@ -781,7 +781,7 @@
    "text": "This copy of the report printed no reference range, so the row shows the range printed on another copy of the same result.",
    "source": "sanguity"},
   {"id": "results-in-words", "group": "results", "term": "Results given in words", "where": ["latest"],
-   "text": "Tests whose results came back as text, such as negative or no growth, rather than as figures, for tests with no figure in this period when shown in this view.",
+   "text": "Tests whose results in this period came as text, such as negative or no growth, with none as a number. The latest is shown for each test.",
    "source": "sanguity"}
  ]
 }
