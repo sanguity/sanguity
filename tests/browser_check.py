@@ -18098,6 +18098,14 @@ def household_double_check(check, browser, base, cookies):
         p2.evaluate(shown)
         p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00']:not(.logged) .dose-quick", timeout=10000)
         check("…and Today's doses on the records page are read again when it's shown again (#1669)", p2.evaluate("k => !DATA.doses.some(d => d.med === k)", a))
+        p2.route("**/api/profiles/1/medications/doses", lambda r: (p2.wait_for_timeout(400), r.continue_()) and None)
+        p2.click(f"#medToday [data-dose-row='{a} 00:00'] .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_function("() => document.getElementById('sgStatus').textContent === 'Saving…'", timeout=5000)
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00'].logged", timeout=10000)
+        p2.wait_for_timeout(300)
+        left = p2.evaluate("document.getElementById('sgStatus').textContent")
+        check("…and one logged there, however slowly it's saved, leaves nothing saying “Saving…” to a screen reader (#1669)", "Saving" not in left, left)
+        p2.unroute("**/api/profiles/1/medications/doses")
     finally:
         def tidy(what, f, *a):
             try:
