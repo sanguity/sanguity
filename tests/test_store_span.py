@@ -31,7 +31,7 @@ def ahead(ev, pts=()):
     ss = ",".join("{ts: Date.parse('%sT12:00:00Z')}" % d for d in pts)
     pre = (f"var EV = [{evs}], SERIES = [{{pts: [{ss}]}}], MEDS = [], state = {{}}, DATA = {{}}, zToday = () => '2026-12-13',"
            " dayTs = s => Date.parse(s + 'T12:00:00Z'), DAY = 864e5, WATCH = null;" + STORE_SPAN)
-    return page_js("(storeSpan(), [state.min, state.max, state.last].map(t => new Date(t).toISOString().slice(0, 10)))", [], pre)
+    return page_js("(storeSpan(), [state.min, state.max, state.last].map(t => new Date(t - DAY / 2).toISOString().slice(0, 10)))", [], pre)
 
 
 with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
@@ -42,10 +42,10 @@ def headline(*tests):
     """The words of a share link's headline for tests of [(date, flag)] results, newest first, today 13 December 2026."""
     d = {"sections": [{"id": "results"}], "results": [{"label": f"Test {i + 1}", "results": [{"t": f"{t}T12:00:00", "flag": f} for t, f in rs]}
                                                       for i, rs in enumerate(tests)]}
-    pre = ("useDates('UTC', 'mdy'); Date.now = () => Date.parse('2026-12-13T12:00:00Z');"
+    pre = ("Date.now = () => Date.parse('2026-12-13T12:00:00Z');"
            " var el = (tag, attrs, ...kids) => kids.length ? kids.flat(Infinity).join('') : attrs.text || '',"
            " keepDates = s => [s], shDay = s => fmtD(dayTs(s.slice(0, 10)));" + SH_FIND)
-    return page_js(f"shFind({json.dumps(d)})", ["dates.js", "ranges.js"], "var DAY = 864e5;" + pre)
+    return page_js(f"(useDates('UTC', 'mdy'), shFind({json.dumps(d)}))", ["dates.js", "ranges.js"], "var DAY = 864e5;" + pre)
 
 
 def utc(y, m, d):
