@@ -179,7 +179,23 @@ def days(db, uid):
     """local_day in this person's own time zone, for readers that take a day() (_series, _visits, _upcoming_rows,
     visitprep): an appointment at 23:00 UTC is the next morning's in Sydney (#1671)."""
     tz = time_zone(db, uid)
-    return lambda t: local_day(t, tz)
+
+    def day(t):
+        return local_day(t, tz)
+    day.tz = tz
+    return day
+
+
+def moment(t, day=None):
+    """What the times of one day are sorted by: the instant, a time without an offset read in the zone of day (days():
+    the person's own), so 20:00 comes after what's written as 01:00Z that evening (#1671); a day alone, its start. One
+    that isn't a time, as text before them all."""
+    try:
+        x = datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+        x = x if x.tzinfo else x.replace(tzinfo=getattr(day, "tz", None)) if getattr(day, "tz", None) else x.astimezone()
+        return (1, x.timestamp(), str(t))
+    except (ValueError, OverflowError, OSError):
+        return (0, 0.0, str(t))
 
 
 def local_time(t, tz=None):
@@ -383,7 +399,7 @@ def _series(data, rcfg=None, day=_day):
                                                              "unlisted": bool(unlisted.get(str(n))), "judged": judged})
     out, tests = {}, {k: {p["test"] for p in pts} for k, pts in by.items()}   # (#1648: what a pick matches, picked())
     for (name, unit), pts in by.items():
-        pts.sort(key=lambda p: (p["d"], str(p["t"])))   # (its day first: a date alone sorts among times with an offset)
+        pts.sort(key=lambda p: (p["d"], moment(p["t"], day)))   # (its day first: a date alone sorts among times with an offset)
         kept, at = [], {}
         for p in pts:   # (as the page's same.js isCopy compares them)
             key = (p["t"], p["v"], p["text"], p["lo"], p["hi"], p["flag"], p["edge"], p.pop("apart"))
@@ -396,10 +412,10 @@ def _series(data, rcfg=None, day=_day):
                 k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util-app.js labDraws)
         pts = [{**(p if p.pop("judged") else _judged(p, test, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
                for p in kept for test in [p.pop("test")]]   # (#1648) a range set in Settings is its test's
-        pts.sort(key=lambda p: (p["d"], str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
+        pts.sort(key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))   # (#833) at one time, a flagged result last
         out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts, "tests": tests[(name, unit)]})
     for name, ss in out.items():
-        ss.sort(key=lambda s: (s["pts"][-1]["d"], str(s["pts"][-1]["t"])), reverse=True)   # the latest result's unit first
+        ss.sort(key=lambda s: (s["pts"][-1]["d"], moment(s["pts"][-1]["t"], day)), reverse=True)   # the latest result's unit first
         out[name] = {**ss[0], "also": ss[1:]}
     return out
 
@@ -419,15 +435,35 @@ def text_flag(s, n):
     return (str(m.get("flag") or ""), str(m.get("range") or "")) if isinstance(m, dict) else ("", "")
 
 
+def unknown(s, n):
+    """Whether it can't be told if text result n of series s is flagged on its own report (crossmatch.word_flags)."""
+    marks = s.get("txtFlags")
+    m = marks.get(str(n)) if isinstance(marks, dict) else None
+    return isinstance(m, dict) and bool(m.get("unknown"))
+
+
 def flag_word(s, n):
-    """{"flag": "High", "Low" or "Flagged"} of text result n of series s where its own report flags it, else {}."""
+    """{"flag": "High", "Low" or "Flagged"} of text result n of series s where its own report flags it, {"unknown": True}
+    where that can't be told, else {}."""
     f = out_of_range({"flag": text_flag(s, n)[0]})
-    return {"flag": f} if f else {}
+    return {"flag": f} if f else {"unknown": True} if unknown(s, n) else {}
+
+
+def not_judged(n):
+    """The words for n results in words that may be flagged or not (www/js/ranges.js wordsNotJudged)."""
+    return f"{n:,} {'result' if n == 1 else 'results'} given in words {'isn' if n == 1 else 'aren'}'t judged here"
+
+
+def none_out(s):
+    """What the out-of-range list says with nothing in it: none are, but for the results in words that can't be told."""
+    n = s.get("not_judged") or 0
+    return ("No results given in numbers since then are outside the reference range on their own report. " + not_judged(n) + "."
+            if n else "No results since then are outside the reference range on their own report.")
 
 
 def words(data, day=_day):
     """(#1236) The results given in words ("Detected", "No growth"), which _series leaves out (it reads numbers):
-    {name: [{"t", "d", "w", "text", "flag", "range", "src"}]}, each name's oldest first; one from two imports (the same
+    {name: [{"t", "d", "w", "text", "flag", "range", "unknown", "src"}]}, each name's oldest first; one from two imports (the same
     time and words) once, with the flag either report gives it. day: as _series'."""
     imports, by = data.get("imports") or {}, {}
     for s in data.get("labs") or []:
@@ -439,11 +475,12 @@ def words(data, day=_day):
             if not text or not _day(x[0]):
                 continue
             f, rng = text_flag(s, n)
-            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "srcs": {}})
+            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "unknown": True, "srcs": {}})
             p["srcs"][src] = 1
+            p["unknown"] = p["unknown"] and unknown(s, n)
             if f and not p["flag"]:
                 p["flag"], p["range"] = f, rng
-    return {name: [{**p, "src": "; ".join(x for x in p.pop("srcs") if x)} for p in sorted(ps.values(), key=lambda p: (p["d"], str(p["t"]), bool(p["flag"])))]
+    return {name: [{**p, "src": "; ".join(x for x in p.pop("srcs") if x)} for p in sorted(ps.values(), key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))]
             for name, ps in by.items()}
 
 
@@ -459,14 +496,14 @@ def picked(series, names):
 def _visits(data, now, day=_day):
     past = [(d, e) for e in data.get("events") or [] if e.get("k") == "visit" and not e.get("hidden") and (d := day(e.get("t")))
             and d < now]
-    past.sort(key=lambda x: (x[0], str(x[1].get("t"))), reverse=True)
+    past.sort(key=lambda x: (x[0], moment(x[1].get("t"), day)), reverse=True)
     return [{"date": d, "title": e.get("title") or "Visit", "sub": e.get("sub") or ""} for d, e in past]
 
 
 def _upcoming_rows(data, now, day=_day):
     """The records' appointments from today on, soonest first, as they are (visitprep.ident reads them). day: as _series'."""
     rows = [u for u in data.get("upcoming") or [] if isinstance(u, dict) and (day(u.get("t")) or "") >= now]
-    rows.sort(key=lambda u: (day(u.get("t")), str(u.get("t"))))
+    rows.sort(key=lambda u: (day(u.get("t")), moment(u.get("t"), day)))
     return rows
 
 
@@ -589,6 +626,8 @@ def build(db, pid, uid, profile_name, opts):
         out["conditions"] = {"current": [c for c in kept if c["active"]], "other": other[:MAX_OTHER_CONDITIONS],
                              "more": max(0, len(other) - MAX_OTHER_CONDITIONS), "unticked": len(every) - len(kept)}
     if "out_of_range" in wanted:
+        if (n := sum(p["unknown"] and p["d"] > since for ps in said.values() for p in ps)):
+            out["not_judged"] = n   # (#1236: said, so nothing reads as if every result was looked at)
         rows = []
         for s in each(series):   # a lab in two units: each its own row (#781)
             name = s["name"]
@@ -620,6 +659,12 @@ def build(db, pid, uid, profile_name, opts):
             after = [p for p in s["pts"] if p["d"] > since]
             then = before[-1] if before else None
             last = after[-1] if after else None
+            # (#1236) a newer result of the test in words ("Detected"): it is the Now, never an older number
+            told = [p for x in dict.fromkeys([name, *sorted(t for t in s["tests"] if isinstance(t, str))]) for p in said.get(x) or [] if p["d"] > since]
+            told.sort(key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))
+            nums = len(after)
+            if told and last and (told[-1]["d"], moment(told[-1]["t"], day)[:2]) > (last["d"], moment(last["t"], day)[:2]):
+                last = None
             change = None
             if then and last and then["v"] is not None and last["v"] is not None:
                 # never from a value given as "<5" or ">90" (#718: "<5" then 6 was "+1"), said as the lab panel says it
@@ -633,13 +678,12 @@ def build(db, pid, uid, profile_name, opts):
             # band marked so; its value as the table says it, "<5" (#718); "<" or ">" where its range leaves its limit's
             # edge out, "<5" (#780)
             now_ = last and {**at_cell(last), "range": range_text(last)}
-            told = [p for p in said.get(name) or [] if p["d"] > since] if not last and s is series[name] else []
-            if told:   # (#1236) none in numbers since, but in words ("Hemolyzed"): never "no new result"
+            if told and not last:
                 now_ = {"value": told[-1]["text"], "date": told[-1]["d"], "flag": out_of_range(told[-1]), "range": told[-1]["range"], "words": True}
             rows.append({"name": name, "label": common.display_name(name, nick, shown), "unit": s["unit"],
                          "then": then and at_cell(then, last), "now": now_,
                          "change": change if change in (None, NOT_WORKED_OUT) else ("+" if change > 0 else "") + fmt_num(0 if abs(change) < 1e-9 else change),
-                         "since": len(after) or len(told),
+                         "since": nums + (0 if last else len(told)),
                          "spark": [[p["d"], p["v"], out_of_range(p), p["lo"], p["hi"], ranges.SOURCE if p["rs"] == ranges.SOURCE else None,
                                     value_text(p), p["edge"]] for p in line if p["v"] is not None]})
         out["trends"] = rows
@@ -739,7 +783,8 @@ def notes(s):
                                                                                       if any(map(from_settings, oor)) else "")
                                + "." + (FLAGGED_NOTE if any(map(ranges.says_neither, flags)) else "")
                                + (BOUND_NOTE if any(ranges.comparator(r["value"]) for r in oor if not r.get("words")) else "")
-                               + (WORDS_NOTE if any(r.get("words") for r in oor) else ""))
+                               + (WORDS_NOTE if any(r.get("words") for r in oor) else "")
+                               + (f" {not_judged(s['not_judged'])}." if s.get("not_judged") else ""))
     if tr:
         sets = any(map(uses_settings, tr))   # its Now's range, or its sparkline's and chart's band (#649)
         flagged = any(ranges.says_neither((r[k] or {}).get("flag")) for r in tr for k in ("then", "now"))
@@ -1171,7 +1216,7 @@ def _render(s, charts):
                 flagged = ranges.flagged_words(flags_said(rows), "short")   # "Out of range or flagged" with a ◆ (#819)
                 lay.heading(f"{flagged[0].upper()}{flagged[1:]} since {fmt_date(since['date'])}", len(rows))
                 if not rows:
-                    lay.note("No results since then are outside the reference range on their own report.")
+                    lay.note(none_out(s))
                     continue
                 lay.table(sid, [("TEST", 140), ("RESULT", 72), ("FLAG", 42), ("RANGE", 96), ("DATE", 66), ("SOURCE", None)],
                           rows, lambda r: [r["label"] + (f"  ({r['out']} of {r['of']})" if r["of"] > 1 else ""),

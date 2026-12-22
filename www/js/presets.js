@@ -166,13 +166,13 @@ function presetsBlock(sec) {
     const several = conds.length > 1;   // which conditions a lab is from, said once there's more than one (#187)
     const fromText = names => "From " + presetText(names.map(presetShort));
     const gs = labGroups(keyLabTiles(plan.keyLabs, LABS, false), LABS);   // by panel, as the Overview shows them (#441)
-    const tiles = gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(n => {
-      const s = labLatest(n), last = s.pts.at(-1);   // its latest as the Overview reads it (settings.js, #845)
+    const tiles = gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(of => {
+      const s = labLatest(of, plan.keyLabs), n = s.name, last = s.pts.at(-1);   // its latest as the Overview reads it (settings.js, #845)
       // its name in the records said as the Overview's tile says it: for the user's rename only (#1335, util-app.js labRenamed)
       return el("div", {class: "tile", "data-lab": n},
-        el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null, before.includes(n) ? null : el("span", {class: "tag pre-new", text: "new"})),
+        el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null, before.includes(of) ? null : el("span", {class: "tag pre-new", text: "new"})),
         el("span", {class: "val"}, last[5] || fmtNum(last[1]), el("small", {text: s.unit || ""})),
-        several && from.has(n) ? el("span", {class: "pre-from", text: fromText(from.get(n))}) : null);
+        several && from.has(of) ? el("span", {class: "pre-from", text: fromText(from.get(of))}) : null);
     })]).filter(Boolean);
     /* each condition's own list, most important first, for reading where a tile came from (#187) */
     const own = c => el("details", {class: "pre-def", "data-id": c.id, open: openDefs.has(c.id) ? "" : null,

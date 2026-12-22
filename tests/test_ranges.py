@@ -1621,7 +1621,7 @@ class OverviewSaysTrue(unittest.TestCase):
 
     def test_a_shared_link_with_words_not_judged_says_so(self):
         d = {"sections": [{"id": "results"}], "results": [{"label": "Sodium", "results": [{"t": "2026-12-14T08:00:00", "value": "140", "flag": None}]},
-             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected", "unknown": True}]}]}
+             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected"}]}], "notJudged": 1}
         self.assertEqual(self.share_find(d)[0], "1 test, the latest drawn Dec 14, 2026; no result given in numbers is outside its reference range or flagged on its report at its latest result; "
                                                 "1 result given in words isn't judged here.")
 

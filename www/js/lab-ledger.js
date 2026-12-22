@@ -112,11 +112,12 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null,
   if (!drawn.length) return null;
   // (#1236) a result of the draw given in words ("Detected") that its own report flags: flagged, a High one too, as it
   // has no range to be outside of
-  const words = SERIES.filter(s => !s.watch && (s.txt || []).some(p => p.flag && (t => t >= draw - 2 * DAY && (upTo == null || t <= upTo))(zParse(p[0])))).length;
+  const inWords = is => SERIES.filter(s => !s.watch && (s.txt || []).some(p => is(p) && (t => t >= draw - 2 * DAY && (upTo == null || t <= upTo))(zParse(p[0])))).length;
+  const words = inWords(p => p.flag), unsure = inWords(p => p.unknown);   // (unsure: whether their report flags them can't be told)
   const fl = drawn.map(s => lastOf(s)[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length + words;
   const day = year ? fmtD(draw) : fmtD(draw).replace(/, \d{4}$/, "");
   return (out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
-    : `Nothing from the ${day} draw is outside its reference range`) + drawFlaggedWords(dia);
+    : `${unsure ? NONE_IN_NUMBERS : "Nothing"} from the ${day} draw is outside its reference range`) + drawFlaggedWords(dia) + (unsure ? `; ${wordsNotJudged(unsure)}` : "");
 }
 /* a draw's results flagged on their report alone (◆, a flag that says neither way, #819), said after what's outside its
    range by drawFinding, with flags or without: "; 1 is flagged on its report", "; 2 are flagged on their report"; ""
@@ -130,13 +131,15 @@ const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flag
    reference range at its latest result". other (#1268, Key labs' count of those its list leaves out): the flagged ones
    alone, "2 other labs are outside their reference range at their latest results".
    -> the sentence, without its full stop; null for no labs */
-function labsOutWords(n, out, odd, when, other = false) {
+function labsOutWords(n, out, odd, when, other = false, unsure = 0) {   // unsure (#1236): how many results in words can't be told flagged or not
   if (!n) return null;
   const k = out + odd, its = k === 1 ? "its" : "their";
+  const more = unsure ? `; ${wordsNotJudged(unsure)}` : "";
+  if (!k && unsure) return `${NONE_IN_NUMBERS} is outside its reference range ${when(0)}${more}`;
   if (!k) return `${n === 1 ? "The one lab isn't" : `None of the ${n.toLocaleString("en-US")} labs is`} outside its reference range ${when(0)}`;
   const who = other ? `${k.toLocaleString("en-US")} other lab${k === 1 ? " is" : "s are"}`
     : n === 1 ? "The one lab is" : `${k.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} labs ${k === 1 ? "is" : "are"}`;
-  return `${who} outside ${its} reference range${odd ? ` or flagged by ${its} report` : ""} ${when(k)}`;
+  return `${who} outside ${its} reference range${odd ? ` or flagged by ${its} report` : ""} ${when(k)}${more}`;
 }
 
 /* ---- a lab's finding over its results pts (the Overview's featured trend, #ovFeatured): its latest outside its range;

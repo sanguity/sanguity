@@ -252,7 +252,8 @@ function sumFind(s, since, labels) {
   let find;
   if (none) find = [none];
   else if (!oor) find = [`A summary since ${since}`];
-  else if (!oor.length) find = [`Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
+  else if (!oor.length) find = [s.not_judged ? `${NONE_IN_NUMBERS} since ${since} is ${FLAGGED_FORMS.its.join("")}; ${wordsNotJudged(s.not_judged)}`
+    : `Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
   else {
     const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = sumFlags(oor);
     find = [el("span", {class: "sum-n-out", text: nOf(res, "result")}),
@@ -313,7 +314,9 @@ function renderPreview(s) {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(sumFlags(s.out_of_range), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
-        rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none("No results since then are outside the reference range on their own report."), said("out_of_range"));
+        rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none(s.not_judged
+          ? `No results given in numbers since then are outside the reference range on their own report. ${wordsNotJudged(s.not_judged)}.`   // (server/summary.py none_out)
+          : "No results since then are outside the reference range on their own report."), said("out_of_range"));
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
       parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},

@@ -339,7 +339,8 @@ function labsRead() {
   labsMemo = [LABS, RANGE_CFG, out];
   return out;
 }
-const labLatest = n => labsRead().filter(s => s.name === n).reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts ? s : a, null);
+const labLatest = (n, picks = [n]) => labsRead().filter(s => s.name === n || testOf(s) === n && !picks.includes(s.name))   // (#1648: any unit of the pick's test, overview.js ovKeySeries)
+  .reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts || s.pts.at(-1).ts === a.pts.at(-1).ts && s.pts.at(-1)[4] && !a.pts.at(-1)[4] ? s : a, null);
 const nick = n => labNameShown(n, NICK, LAB_SHOWN);   // (the user's name, else Sanguity's, #1332: util-app.js labNameShown)
 /* (#1335) a lab's name in the records, muted beside the name it's shown by, where the user renamed it (util.js
    labRenamed): " · Platelet Count" beside "Thrombocytes", nothing beside Sanguity's "Platelets" */
@@ -384,8 +385,8 @@ function tilesEditor(value, changed, ro, setting) {
     more: n => [{text: "Remove", run: () => take(n, "menu")}]});
   function drawPreview() {
     const names = keyLabTiles(ol.get(), LABS, isDefault(ol.get())), gs = groups(names);
-    preview.replaceChildren(...gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(n => {
-      const s = labLatest(n), last = s.pts.at(-1), st = statusOf(last);   // its status as the Overview's tile says it (#845)
+    preview.replaceChildren(...gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(of => {
+      const s = labLatest(of, names), n = s.name, last = s.pts.at(-1), st = statusOf(last);   // its status as the Overview's tile says it (#845)
       return el("div", {class: "tile", "data-lab": n},
         el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null,   // #358 (a rename's alone, #1335)
           ...(st && st.cls !== "ok" ? [el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text), st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null] : [])),

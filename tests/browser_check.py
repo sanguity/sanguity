@@ -25054,6 +25054,10 @@ def words_flagged_1236_check(check, browser, base, cookies):
                 rows = [js(text, s) for s in ("#ltWords li", "#ltFind", "#ltQn")]
                 check("…Labs' Latest keeps it with Flagged only, and doesn't say that no lab is outside or flagged (#1236)",
                       "Detected ▲ High" in rows[0] and "or flagged by its report" in rows[1] and rows[2].startswith("1 of 2"), rows)
+                js("ltF.flagged = false, ltSeen = {seen: {import: 0, at: 1}, new: new Set(SERIES.filter(s => s.txt?.length).flatMap(s => s.imps))}, "
+                   "document.querySelector('#ltShow input[value=new]').click()")
+                new = [js(text, s) for s in ("#ltSays", "#ltWords li")]
+                check("…and New since you last looked lists it (#1236)", "Nothing new" not in new[0] and "Detected ▲ High" in new[1], new)
             page.set_viewport_size({"width": 375, "height": 800})
             page.wait_for_timeout(300)
             bad += phone_fits(page, tab)
@@ -25065,6 +25069,14 @@ def words_flagged_1236_check(check, browser, base, cookies):
         said = js(text, "#prevBody")
         check("…and the visit summary's preview lists it, never “No results since” (#1236)",
               "Detected" in said and "Out of range or flagged since" in said and "No results since" not in said, said[:900])
+        made = js("""async p => (await (await fetch(`api/profiles/${p}/links`, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({sections: ['results'], hours: 1})})).json()).path""", pid)
+        page.goto("about:blank")
+        page.goto(base + "/" + made)
+        page.wait_for_selector("#share-results", timeout=15000)
+        head = js(text, "#shareHead")
+        check("…and a share link's headline counts it, and its page names the time zone its days and times are in (#1236, #1671)",
+              "1 is outside its reference range or flagged on its report" in head and "are in the time zone " in head, head)
     finally:
         ctx.close()
         if pid:
