@@ -2971,6 +2971,73 @@ class ReadCopyGoesWithTheDocument(unittest.TestCase):
         self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid), 0)
         self.assertEqual(len(self.holders()), 1, "the document's own file stays")
 
+    def leave_copy(self, doc, job=True):   # an upload holding the document's bytes under its read copy's name
+        db = dbm.connect()
+        up = uploads.create(db, self.pid, self.robin)
+        uploads.add_file(db, self.pid, up, f"{doc}.pdf", io.BytesIO(self.data))
+        uploads.finish(db, self.pid, up)
+        if job:
+            db.execute("INSERT INTO jobs(profile_id, upload_id, importer, state, created, created_by) VALUES(?, ?, 'scan-labs', 'done', 0, ?)",
+                       (self.pid, up, self.robin))
+        db.close()
+        return up
+
+    def test_a_file_that_only_looks_like_a_copy_is_kept(self):
+        doc = self.add()
+        nojob = self.leave_copy(doc, job=False)   # a bill's file or one sent on Sources: no read of it
+        held = self.leave_copy(doc)   # a stored document (a bill's or typed in) lies in it
+        db = dbm.connect()
+        (f,) = [p for u, _, p in uploads.stored_files(db, self.pid) if u == held]
+        db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, 'pdf')", ("bill-" + doc[:20], self.pid, crypto.enc(f)))
+        db.close()
+        self.delete(doc)
+        self.assertEqual(one("SELECT state FROM uploads WHERE id=?", nojob), "ready")
+        self.assertEqual(one("SELECT state FROM uploads WHERE id=?", held), "ready")
+
+    def test_undoing_the_documents_import_takes_its_copies_or_waits_for_the_read(self):
+        from server import history
+        doc = self.add()
+        iid = one("SELECT import_id FROM documents WHERE id=?", doc)
+        j = run(self.pid, start(self.pid, doc, self.robin))
+        db = dbm.connect()
+        with self.assertRaises(history.Refused) as e:
+            history.undo(db, self.pid, iid, self.who)
+        self.assertEqual(e.exception.status, 409)
+        jobs.discard(db, self.pid, j["id"], self.who)
+        self.leave_copy(doc)
+        self.assertEqual(len(self.holders()), 2)
+        history.undo(db, self.pid, iid, self.who)
+        db.close()
+        self.assertEqual(self.holders(), [])
+
+    def test_a_read_started_as_the_document_goes_is_refused(self):
+        doc = self.add()
+        db, real, done = dbm.connect(), jobs.reading_job, []
+
+        def deleting(*a):   # weakened: another editor deletes the document after this read's first look at it
+            got = real(*a)
+            if not done:
+                done.append(1)
+                doc_add.delete(dbm.connect(), self.pid, doc, self.who)
+            return got
+        with mock.patch.object(jobs, "reading_job", deleting):
+            with self.assertRaises(jobs.Refused) as e:
+                jobs.read_results(db, self.pid, doc, self.robin)
+        db.close()
+        self.assertEqual((e.exception.status, str(e.exception)), (404, "Document not found."))
+        self.assertEqual(self.holders(), [])
+
+    def test_a_damaged_manifest_doesnt_fail_a_delete(self):
+        doc = self.add()
+        db = dbm.connect()
+        up = uploads.create(db, self.pid, self.robin)
+        uploads.add_file(db, self.pid, up, "other.pdf", io.BytesIO(b"%PDF-1.4 fictional"))
+        uploads.finish(db, self.pid, up)
+        db.execute("UPDATE uploads SET manifest=? WHERE id=?", ("not sealed", up))
+        db.close()
+        self.addCleanup(lambda: dbm.connect().execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (up,)))
+        self.assertEqual(self.delete(doc), {"deleted": doc})
+
     def test_a_scan_sent_on_sources_keeps_its_upload(self):
         db = dbm.connect()
         up = uploads.create(db, self.pid, self.robin)

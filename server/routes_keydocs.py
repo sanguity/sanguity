@@ -50,6 +50,7 @@ def _key(db, pid, eid):
 def _save(db, s, pid, request, key, change):
     """The row of the record key changed (change(body) gives the change, doccat.clean's), in one transaction, logged."""
     with dbm.transaction(db):
+        need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed since the first look
         try:   # (doccat.change) at most keydocs.MOST key documents, as a settings import or restore takes
             doccat.change(db, pid, key, change, s["id"])
         except doccat.CatalogError as x:

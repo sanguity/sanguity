@@ -1120,6 +1120,7 @@ class Applying(RouteCase):
         return {e["title"]: e["doc"] for e in data["events"]}
 
     def test_access_ended_or_lowered_as_a_write_starts_writes_nothing(self):   # (#1398) checked again under the write lock
+        roots, doc = f"/api/profiles/{self.pid}", self.doc["Paper 5"]
         up = uploads.create(db, self.pid, UID["robin"])
         uploads.add_file(db, self.pid, up, "late.pdf", io.BytesIO(letter("A fictional late letter")))
         uploads.finish(db, self.pid, up)
@@ -1128,16 +1129,20 @@ class Applying(RouteCase):
         uploads.finish(db, self.pid, up2)
         mine = doc_add.add(db, self.pid, {"id": UID["robin"], "username": "robin"}, up2, ["mine.pdf"])["added"][0]["doc"]
         self.addCleanup(lambda: doc_add.delete(db, self.pid, mine, {"id": UID["robin"], "username": "robin"}))
+        ev = {e["title"]: e["id"] for e in json.loads(records.served(db, self.pid))["events"]}
+        linked = self.call("robin", "POST", f"{roots}/documents/{doc}/links", {"rec": {"type": "event", "id": ev["Paper 9"]}}).json()["links"][-1]["h"]
+        self.assertEqual(self.call("robin", "PUT", roots + "/keydocs", {"event": ev["Paper 8"], "kind": "poa"}).status_code, 200)
         applied = self.apply(False, who="robin").json()
-        roots = f"/api/profiles/{self.pid}"
-        doc = self.doc["Paper 5"]
         calls = [("POST", f"{self.base}/{self.a}/apply", {"dry": False}), ("POST", f"{self.base}/{self.a}/undo", {"undo": applied["undo"]}),
                  ("POST", self.base, {**RULE, "tags": [self.ins]}), ("PUT", f"{self.base}/{self.a}", {"on": False}),
                  ("DELETE", f"{self.base}/{self.a}", None), ("POST", roots + "/doc-tags", {"name": "Late (fictional)", "colour": 1}),
                  ("PUT", f"{roots}/doc-tags/{self.den}", {"name": "Renamed (fictional)"}), ("DELETE", f"{roots}/doc-tags/{self.den}", None),
                  ("PUT", f"{roots}/documents/{doc}/details", {"note": "late"}), ("POST", roots + "/documents/bulk", {"docs": [doc], "from": "late"}),
                  ("POST", roots + "/documents/add", {"upload": up, "files": ["late.pdf"]}),
-                 ("POST", f"{roots}/documents/{doc}/read-results", None), ("DELETE", f"{roots}/documents/{mine}", None)]
+                 ("POST", f"{roots}/documents/{doc}/read-results", None), ("DELETE", f"{roots}/documents/{mine}", None),
+                 ("POST", f"{roots}/documents/{doc}/links", {"rec": {"type": "event", "id": ev["Paper 6"]}}),
+                 ("DELETE", f"{roots}/documents/{doc}/links/{linked}", None),
+                 ("PUT", roots + "/keydocs", {"event": ev["Paper 7"], "kind": "poa"}), ("DELETE", f"{roots}/keydocs/{ev['Paper 8']}", None)]
         tables = ("doc_rules", "doc_catalog", "doc_tags", "doc_links", "documents", "jobs", "uploads", "activity")
         count = lambda: [db.execute(f"SELECT COUNT(*) FROM {t}" + (" WHERE state<>'discarded'" if t == "uploads" else "")).fetchone()[0]
                                         for t in tables] + \
