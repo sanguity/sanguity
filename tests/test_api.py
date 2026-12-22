@@ -5,7 +5,7 @@ a profile is shared with. Uses the fictional demo data in a temporary folder.
   pip install -r requirements-dev.txt
   python3 tests/test_api.py
 """
-import atexit, base64, json, os, shutil, subprocess, sys, tempfile, unittest
+import atexit, base64, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -592,6 +592,14 @@ class Api(unittest.TestCase):
         with open(os.path.join(src, "data.json"), "w", encoding="utf-8") as f:
             json.dump({"events": [{"id": 1, "t": "2025-01-01T00:00:00", "k": "document", "title": "L"}],
                        "details": {"1": {"type": "file", "url": "docs/letter.pdf", "ext": "pdf"}}}, f)
+        # one cut off before it's anybody's isn't there at all: nobody could open it, or delete it
+        before = db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0]
+        db.execute("CREATE TEMP TRIGGER cut_off BEFORE INSERT ON main.memberships BEGIN SELECT RAISE(ABORT, 'cut off'); END")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "cut off"):
+            prof.create_profile(db, "Half made", owner_id=1)
+        db.execute("DROP TRIGGER cut_off")
+        self.assertFalse(db.in_transaction)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0], before)
         pid = prof.create_profile(db, "To be deleted", owner_id=1)
         prof.import_dataset(db, pid, src)
         ben.put(f"/api/profiles/{pid}/members", json={"username": "edna", "role": "editor"}, headers=H)
