@@ -1224,6 +1224,95 @@ class PickedByTest(unittest.TestCase):
             with self.subTest(as_=as_):
                 self.assertEqual(self.shown(pid, self.link(pid, [self.APART], as_=as_)), {(self.APART, "nmol/L"): self.NMOL_ROWS})
 
+    VITD = {**NG, "name": "Vit D Total", "pts": [[D(-100) + "T08:00:00", 44, 30, 100, ""]]}
+    LOW = ("31", "Low")
+
+    def left_out(self, pid, lid, why=""):
+        """The result the owner left off isn't on the link, under any name. -> what the link shows."""
+        got = self.shown(pid, lid)
+        self.assertNotIn(self.LOW, [r for rows in got.values() for r in rows], why)
+        return got
+
+    def merge(self, pid, a, b):
+        from server import labmap
+        with dbm.transaction(self.db):
+            return labmap.set_matches(self.db, pid, labmap.charted_as(self.db, pid, a), b, self.who)
+
+    def undo_import(self, pid, n):
+        from server import history
+        ids = [r[0] for r in self.db.execute("SELECT id FROM imports WHERE profile_id=? ORDER BY id", (pid,))]
+        history.undo(self.db, pid, ids[n], self.who)
+
+    def test_left_out_stays_off_once_the_test_has_another_name(self):
+        alt = lambda n, u, v, d: {"name": n, "unit": u, "panel": "LFT", "loinc": "1742-6", "txt": [], "pts": [[D(d) + "T08:00:00", v, 5, 50, ""]]}   # noqa: E731
+        pid = self.profile([alt("ALT (SGPT)", "U/L", 30, -100)], [alt("ALT (SGPT)", "\u00b5kat/L", 0.5, -50)])
+        lid = self.link(pid, ["ALT (SGPT)"])
+        self.store(pid, [alt("ALT", "U/L", 33, -3)])   # every ALT is charted as ALT from here
+        self.assertEqual(self.shown(pid, lid), {("ALT", "U/L"): [("33", None), ("30", None)]})
+
+    def test_left_out_stays_off_once_its_test_is_merged_into_another(self):
+        for picked in ([self.NAME, "Vit D Total"], ["Vit D Total"]):
+            with self.subTest(picked=picked):
+                pid = self.profile([self.NG, self.VITD], [self.NMOL])
+                lid = self.link(pid, picked)
+                before = self.left_out(pid, lid)
+                self.merge(pid, self.NAME, "Vit D Total")
+                self.assertEqual(set(self.left_out(pid, lid)), {("Vit D Total", "ng/mL")})
+                self.store(pid, [{**self.NMOL, "pts": [[D(-2) + "T08:00:00", 33, 75, 250, "L"]]}])
+                self.assertEqual(set(self.left_out(pid, lid)), {("Vit D Total", "ng/mL")}, "a later one beside it neither")
+                from server import labmap
+                with dbm.transaction(self.db):
+                    for r in self.db.execute("SELECT id FROM labmap_changes WHERE profile_id=? ORDER BY id DESC", (pid,)).fetchall():
+                        labmap.undo(self.db, pid, r["id"])
+                self.assertEqual(self.left_out(pid, lid), before, "merged no longer")
+
+    def test_left_out_stays_off_once_said_to_be_another_picked_test(self):
+        from server import look
+        pid = self.profile([self.NG, {**self.SODIUM, "name": "Fictional marker", "unit": "nmol/L"}], [self.NMOL])
+        lid = self.link(pid, [self.NAME, "Fictional marker"])
+        item = look.records_part(self.db, pid, self.who["id"])["units"][0]
+        with dbm.transaction(self.db):
+            look.choose_unit(self.db, pid, self.who, item["ref"], "other", "Fictional marker")
+        self.assertEqual(self.left_out(pid, lid)[("Fictional marker", "nmol/L")], [("140", None)])
+
+    def test_left_out_stays_off_when_its_import_is_undone_and_brought_again(self):
+        """What was there as the link was made is gone since, so no later result's age can be told."""
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        self.undo_import(pid, 1)
+        self.store(pid, [self.NMOL])
+        self.assertEqual(self.left_out(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
+        self.undo_import(pid, 0)   # the unit left out is the chart's own now
+        self.assertEqual(self.left_out(pid, lid), {})
+        self.store(pid, [self.NG])
+        self.left_out(pid, lid)
+
+    def test_a_picked_tests_import_brought_again_still_shows_it(self):
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        self.undo_import(pid, 1)
+        self.undo_import(pid, 0)
+        self.store(pid, [self.NG])
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
+
+    def test_a_new_copy_of_a_left_out_result_said_to_be_the_same_stays_off(self):
+        from server import crossmatch
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        self.store(pid, [{**self.NMOL, "pts": [[D(-5) + "T09:30:00", 31, 75, 250, "L"]]}])
+        a, b = [s for s in json.loads(records.served(self.db, pid))["labs"] if s["name"] == self.APART]
+        with dbm.transaction(self.db):
+            crossmatch.decide(self.db, pid, self.who["id"], *crossmatch.pair_keys(a, 0, b, 0), True, [])
+        self.assertEqual(self.left_out(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
+
+    def test_a_second_link_keeps_its_own_choice(self):
+        """A link can't be changed: another is made. Each keeps what was ticked for it."""
+        pid = self.profile([self.NG], [self.NMOL])
+        one, both = self.link(pid, [self.NAME]), self.link(pid, [self.NAME, self.APART])
+        self.left_out(pid, one)
+        self.assertEqual(self.shown(pid, both), {(self.NAME, "ng/mL"): self.NG_ROWS, (self.APART, "nmol/L"): self.NMOL_ROWS})
+        self.assertNotIn("left", json.dumps(share_links.get(self.db, pid, one)), "what's kept for it isn't listed")
+
     def test_results_said_to_be_another_test_arent_drawn_back_in(self):
         from server import look
         pid = self.profile([self.NG, {**self.SODIUM, "name": "Fictional marker", "unit": "nmol/L"}], [self.NMOL])
