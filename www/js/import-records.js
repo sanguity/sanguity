@@ -86,7 +86,7 @@
     }
   }
   const MAX_LEN = {long: 4000};
-  const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,application/pdf,image/png,image/jpeg,image/gif";
+  const ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
   /* #285: the kinds as chips in groups, each adding its form at the end of the list. A height is typed in About this
      person, where its history is (the server still reads one sent here) */
   const GROUPS = [["Results and visits", ["labs", "visit", "vitals", "stay", "procedure", "imaging", "study", "immunization", "problem", "upcoming"]],
@@ -238,7 +238,7 @@
     const note = card.querySelector(".man-file"), p = pid(), mine = String(++seq);
     forget(card);
     card.dataset.sending = mine;
-    if (!/\.(pdf|png|jpe?g|gif)$/i.test(file.name)) { note.textContent = "Attach a PDF or a picture (PNG, JPEG or GIF)."; delete card.dataset.sending; changed(); return; }
+    if (!/\.(pdf|png|jpe?g)$/i.test(file.name)) { note.textContent = "Attach a PDF or a picture (PNG or JPEG)."; delete card.dataset.sending; changed(); return; }
     note.textContent = `Uploading ${file.name}…`;
     try {
       const up = await call(`profiles/${p}/uploads`, {method: "POST"});

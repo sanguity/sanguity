@@ -23,12 +23,15 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, costplan, crypto, db as dbm, export, main, records   # noqa: E402
+from server import accounts, costplan, crypto, db as dbm, export, main, pdfdoc, records   # noqa: E402
 from tests.whole_records import whole   # noqa: E402
 import logging   # noqa: E402
 from datetime import date   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+_doc = pdfdoc.Document(title="A fictional bill")   # a real one-page PDF: a file attached is checked as a document's is
+_doc.page().text(50, 740, "A fictional bill", size=12)
+BILL_PDF = _doc.output()
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites"}
 CLINIC = "Lakeside Clinic (fictional)"
@@ -234,7 +237,7 @@ class PlanYears(unittest.TestCase):
 
     def test_6_a_file_and_a_later_claim(self):
         up = self.robin.post(f"/api/profiles/{self.pid}/uploads", headers=H).json()["id"]
-        self.robin.put(f"/api/profiles/{self.pid}/uploads/{up}/files", params={"path": "bill.pdf"}, content=b"%PDF-1.4 fictional bill", headers=H)
+        self.robin.put(f"/api/profiles/{self.pid}/uploads/{up}/files", params={"path": "bill.pdf"}, content=BILL_PDF, headers=H)
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/finish", headers=H).status_code, 200)
         r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"save": True, "keep_duplicates": True, "items": [
             {"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging", "upload": str(up), "file": "bill.pdf"}]}, headers=H)
@@ -244,7 +247,7 @@ class PlanYears(unittest.TestCase):
         d = whole(self.robin, self.pid)
         doc = next(e for e in d["events"] if e["id"] == b["file"])
         self.assertEqual((doc["k"], doc["title"], b["claim"]), ("document", "Bill: Harbor Imaging", None))
-        self.assertEqual(self.robin.get("/" + d["details"][str(doc["id"])]["url"]).content, b"%PDF-1.4 fictional bill")
+        self.assertEqual(self.robin.get("/" + d["details"][str(doc["id"])]["url"]).content, BILL_PDF)
         # a claim imported later is offered
         r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"save": True, "items": [
             {"kind": "claim", "date": "2027-02-02", "provider": "Harbor Imaging", "title": "MRI", "billed": "500", "paid": "380", "owe": "120"}]}, headers=H)

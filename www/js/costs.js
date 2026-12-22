@@ -862,7 +862,7 @@ function billForm(b) {   // a bill typed: new (b null) or changed
   const form = el("div", {class: "oop-form needs-server"}, f("service", "Date of service", b?.service, "date"), f("provider", "Provider", b?.provider, "text", {size: 24}),
     f("amount", "Amount billed", b?.amount, "text", {inputmode: "decimal", size: 9}), f("due", "Due (optional)", b?.due, "date"),
     el("label", {for: id("claim")}, el("span", {text: "Its claim"}), claim),
-    f("file", b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)", null, "file", {accept: ".pdf,.png,.jpg,.jpeg,.gif"}));
+    f("file", b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)", null, "file", {accept: ".pdf,.png,.jpg,.jpeg"}));
   const drop = b?.file != null ? el("label", {class: "toggle"}, el("input", {type: "checkbox", id: id("drop")}), "Remove its file") : null;
   if (drop) form.append(drop);
   const back = () => { billState.edit = null; billState.first = false; keepFocus(renderCosts);   // from the empty page: back to it

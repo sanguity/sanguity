@@ -43537,7 +43537,7 @@ def main():
             # import back, so the bill saved then has one document, not three
             live1228 = "api(`profiles/${PROFILE.id}/imports`).then(r => r.json()).then(j => j.imports.filter(i => i.state !== 'undone').length)"
             n1228 = [js(live1228)]
-            page.set_input_files("#bill-file", files=[{"name": "bill.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fictional bill"}])
+            page.set_input_files("#bill-file", files=[{"name": "bill.pdf", "mimeType": "application/pdf", "buffer": pdf1400("A fictional bill")}])
             page.click("#billEdit button:text-is('Save')")
             page.wait_for_function("/amount/.test(document.getElementById('billMsg')?.textContent || '')", timeout=10000)
             settle(500)

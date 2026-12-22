@@ -22,11 +22,14 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crypto, db as dbm, documents, history, jobs, main, profiles as prof, records, uploads, watch_store   # noqa: E402
+from server import accounts, activity, crypto, db as dbm, documents, history, jobs, main, profiles as prof, pdfdoc, records, uploads, watch_store   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+_doc = pdfdoc.Document(title="A fictional letter")   # a real one-page PDF: a file attached is checked as a document's is
+_doc.page().text(50, 740, "A fictional letter", size=12)
+TYPED_PDF = _doc.output()
 H = {"X-Sanguity": "1"}
 PW = {"ines": "harbour lantern pebble crow", "tomas": "seventeen quiet orange kites", "vera": "maple tunnel brisk saddle"}
 FIX = os.path.join(ROOT, "tests", "fixtures")
@@ -600,7 +603,7 @@ class History(unittest.TestCase):
 
     # ---------------------------------------------------------------- a document something else still uses (#1861)
 
-    def typed(self, pid, items, name="file.pdf", data=b"%PDF-1.4 fictional letter"):
+    def typed(self, pid, items, name="file.pdf", data=TYPED_PDF):
         """Records typed in (routes_manual), a document's or a receipt's file sent first as an upload: the import's id."""
         up = self.upload(pid, {name: data})
         items = [{**x, "upload": str(up), "file": name} if x.get("file") else x for x in items]

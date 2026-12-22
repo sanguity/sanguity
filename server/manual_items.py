@@ -79,7 +79,7 @@ from .importers import _claims, common, csv_labs
 NAME = "manual"
 SOURCE = "Typed in"
 SHORT, LONG = 300, 4000   # characters a field may hold: a line, a note
-DOC_TYPES = ("pdf", "png", "jpg", "jpeg", "gif")   # what the drawer shows inline
+DOC_TYPES = ("pdf", "png", "jpg", "jpeg")   # by name; the bytes are checked as a document's (routes_manual.py)
 CLAIM_CATEGORIES = ("Doctor visits", "Hospital stay (facility)", "Hospital outpatient (facility)", "Hospital physician care",
                     "Lab & pathology", "Imaging & tests", "Procedures", "Chemo, infusions & drugs", "Radiation therapy",
                     "Physical therapy", "Home health", "Equipment & supplies", "Pharmacy", "Other medical")
@@ -286,7 +286,7 @@ def read(n, item, order, guessed, uploads):
     "ident"}. summary is one line of what it became; summary_parts is the same line split at its own dates, the dates
     at the odd places ("2026-05-04" or "2026-05-04 07:30", as stored), for the page to write those in the person's
     format and the rest as typed (#317). parts says what it adds (see build()); ident is what makes it the same as another typed in the same save.
-    uploads(upload_id, file) -> (the stored file, None) or (None, why it can't be used)."""
+    uploads(upload_id, file) -> ((the stored file, its ext by its bytes), None) or (None, why it can't be used)."""
     kind, values, bad = clean(item)
     if kind not in FIELDS:
         return {"n": n, "kind": kind, "ok": False, "problems": [bad["kind"]], "fields": bad, "notes": [], "parts": None}
@@ -470,7 +470,7 @@ def _payment(r):
     amount = r.money("amount")
     if v["hsa"] and v["hsa"] not in ("HSA", "FSA"):
         r.bad("hsa", f"has an account type Sanguity doesn't know ({v['hsa']}): HSA, FSA or none")
-    stored = _file(r) if v["upload"] else None
+    stored, ext = _file(r) or (None, None) if v["upload"] else (None, None)
     if r.fields or not t or (v["upload"] and not stored):
         return None, None, None
     key = _hkey("payment", t[:10], v["payee"], amount)
@@ -480,7 +480,6 @@ def _payment(r):
         p["hsa"] = v["hsa"]
     parts = {"payments": [p]}
     if stored:   # the receipt: a document of its own, which the payment names
-        ext = os.path.splitext(v["file"])[1].lstrip(".").lower()
         det = {"type": "file", "url": f"{int(v['upload'])}/{v['file']}", "ext": ext, "src": SOURCE}
         p["receipt"] = _hkey("receipt", t[:10], v["payee"], amount, v["file"])
         parts.update(events=[_event(t, "document", f"Receipt: {v['payee']}", f"${amount:,.2f} · {SOURCE}", det, p["receipt"])],
@@ -489,13 +488,13 @@ def _payment(r):
 
 
 def _file(r):
-    """The stored file of a record's upload and file fields (a document's, a payment's receipt), or None."""
+    """(stored file, ext) of a record's upload and file fields (a document's, a payment's receipt), or None."""
     v = r.v
     ext = os.path.splitext(v["file"])[1].lstrip(".").lower()
     if not re.fullmatch(r"\d{1,18}", v["upload"]) or not v["file"]:
         return r.bad("upload", "has a file that wasn't uploaded: choose it again")
     if ext not in DOC_TYPES:
-        return r.bad("upload", f"has a file Sanguity can't show ({v['file']}): attach a PDF or a picture (PNG, JPEG or GIF)")
+        return r.bad("upload", f"has a file Sanguity can't show ({v['file']}): attach a PDF or a picture (PNG or JPEG)")
     stored, why = r.uploads(int(v["upload"]), v["file"])
     return r.bad("upload", why) if why else stored
 
@@ -726,12 +725,11 @@ def _document(r):
     r.need("title", "upload")
     if v["doctype"] and v["doctype"] not in ("document", "letter"):
         r.bad("doctype", f"has a kind of document Sanguity doesn't know ({v['doctype']})")
-    stored = _file(r) if v["upload"] else None
+    stored, ext = _file(r) or (None, None) if v["upload"] else (None, None)
     if r.fields or not t or not stored:
         return None, None, None
     k = v["doctype"] or "document"
     key = _hkey(k, t, v["title"])
-    ext = os.path.splitext(v["file"])[1].lstrip(".").lower()
     det = {"type": "file", "url": f"{int(v['upload'])}/{v['file']}", "ext": ext, "src": SOURCE}
     return ({"events": [_event(t, k, v["title"], v["where"] or SOURCE, det, key)], "files": {det["url"]: stored}},
             _join(_dt(t), v["title"], v["file"]), key)
