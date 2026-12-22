@@ -14748,8 +14748,8 @@ def explain_check(check, browser, base, cookies):
         # labs-legend (Charts view)
         tab_click(page, "#tab-labs")
         page.click("#labsView button[data-view=chart]")
-        page.wait_for_function("!!document.querySelector('#view-labs .chart-aids button.ex-info[data-place=\"labs-legend\"]')", timeout=10000)
-        sel_ll = '#view-labs .chart-aids button.ex-info[data-place="labs-legend"]'
+        page.wait_for_function("!!document.querySelector('#view-labs .range-note button.ex-info[data-place=\"labs-legend\"]')", timeout=10000)
+        sel_ll = '#view-labs .range-note button.ex-info[data-place="labs-legend"]'
         meta_ll = js(NEST_CHECK, sel_ll)
         page.click(sel_ll)
         page.wait_for_function("document.getElementById('explainPop')?.matches(':popover-open')", timeout=5000)
@@ -15154,7 +15154,7 @@ def explain_check(check, browser, base, cookies):
             page.set_viewport_size({"width": 1400, "height": 900})
             page.emulate_media(color_scheme="light")
             page.wait_for_timeout(200)
-        tk_desk_back = js("(() => { const tk = document.getElementById('tlKindsInfo'); return !!tk && tk.previousElementSibling?.id === 'chips' && tk.nextElementSibling?.id === 'qBox'; })()")
+        tk_desk_back = js("(() => { const tk = document.getElementById('tlKindsInfo'); return !!tk && tk.nextElementSibling?.id === 'chips' && document.getElementById('qBox').previousElementSibling?.id === 'chips'; })()")
         check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels (and inside Filters sheet at 390 px), list each place's terms with the Sanguity credit, claim lists Plan paid and Your share, denied claim reads provider-denied note from explanations.json, Escape/close returns focus, and axe finds nothing serious",
               all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote")
               and where10_bad == [] and tk_phone_ok and tk_desk_back and not axe10,
@@ -49093,7 +49093,7 @@ def main():
                   js(pal_aria) == [True, "combobox", "true", "listbox", "palO0", "true", 1]
                   and {"Log a dose", "Upload files", "New share link"} <= {t for g, t in empty if g == "Actions"}
                   and bool({"Dark mode", "Light mode"} & {t for g, t in empty if g == "Actions"})
-                  and [t for g, t in empty if g == "Records tabs"] == ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Labs", "Costs"]
+                  and [t for g, t in empty if g == "Records tabs"] == ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Words in your records", "Labs", "Costs"]
                   and [t for g, t in empty if g == "Pages"] == ["Sources", "My records' profile", "Settings", "Household", "Getting started", "Help"], [js(pal_aria), empty])   # (Household's page, #1669, for an account on two or more profiles, as this one is; Account and Admin in Settings, #991; the profile's page, Sharing before, #1166, by its one name, #1273)
             page.keyboard.press("Escape")
             check("…Escape closes it, focus back where it was", not js("document.querySelector('dialog.palette').open") and js("document.activeElement.id") == "tab-overview")

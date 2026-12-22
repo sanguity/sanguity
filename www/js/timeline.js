@@ -220,7 +220,7 @@ function renderTimelineTab() {
   e.id = "tlNothing";
   main.append(e);
 }
-/* (#1520 slice 10) "About record kinds" ⓘ beside the Timeline's kind filter chips (or in the phone Filters sheet), omitted when explanations fail */
+/* (#1520 slice 10) "About record kinds" ⓘ before the Timeline's kind filter chips (or in the phone Filters sheet), omitted when explanations fail */
 function tlKindsInfo() {
   const filters = $(".tl-filters"), chips = $("#chips");
   if (!filters || !chips) return;
@@ -230,7 +230,7 @@ function tlKindsInfo() {
   if (old) { if (typeof barOrSheet === "function") barOrSheet(); return; }
   b.id = "tlKindsInfo";
   if (typeof PHONE !== "undefined" && PHONE.matches && typeof kindChecksHdRow !== "undefined") kindChecksHdRow.append(b);
-  else chips.after(b);
+  else chips.before(b);
 }
 /* ---- the tab's headline, in the page header (app.js tabHead, #1292): what the period holds in one sentence, from the
    records the chart and the list show (the period, the kinds and the search: "14 visits, 9 lab draws and a hospital

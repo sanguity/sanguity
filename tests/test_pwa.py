@@ -798,7 +798,7 @@ var localStorage = {
   setItem: (k, v) => STORE.set(k, String(v)),
   removeItem: k => STORE.delete(k),
 };
-var stub = () => ({append() {}, after() {}, close() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: {add() {}, toggle() {}}});
+var stub = () => ({append() {}, after() {}, before() {}, close() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: {add() {}, toggle() {}}});
 var el = stub, menuSheet = () => {}, phoneSheet = stub, openDialog = () => {}, SgNav = {menu: () => ({})};
 var PHONE = {matches: false, addEventListener() {}}, matchMedia = () => PHONE, addEventListener = () => {};
 var MutationObserver = function() { this.observe = () => {}; };
@@ -846,7 +846,7 @@ var localStorage = {
   setItem: (k, v) => STORE.set(k, String(v)),
   removeItem: k => STORE.delete(k),
 };
-var stub = () => ({append() {}, after() {}, close() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: {add() {}, toggle() {}}});
+var stub = () => ({append() {}, after() {}, before() {}, close() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: {add() {}, toggle() {}}});
 var el = stub, menuSheet = () => {}, phoneSheet = stub, openDialog = () => {}, SgNav = {menu: () => ({})};
 var PHONE = {matches: false, addEventListener() {}}, matchMedia = () => PHONE, addEventListener = () => {};
 var MutationObserver = function() { this.observe = () => {}; };
