@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
+from server import accounts, clock, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -1456,6 +1456,149 @@ class TypedOnce(unittest.TestCase):
         rows = measures.blocks(measures.Ctx(w, {}, {}), ["home_bp"], lambda x: True)["home_bp"]["rows"]
         self.assertEqual([r[0] for r in rows], ["2026-11-02T21:40", "2026-11-02T07:10"])
         self.assertEqual(rows[1][3], "Fictional Cuff (Health Connect)")
+
+
+class SayTrue(unittest.TestCase):
+    """What the summary says of a test in two units, of days in the person's own time zone and of results in words."""
+    NG = {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "Vitamins", "loinc": "1989-3", "txt": [],
+          "pts": [["2026-08-01T08:00:00", 41, 30, 100, ""], ["2026-10-01T08:00:00", 38, 30, 100, ""]]}
+    NMOL = {**NG, "unit": "nmol/L", "pts": [["2026-12-15T08:00:00", 31, 75, 250, "L"]]}
+    K = {"name": "Potassium", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [["2026-12-15T08:00:00", 4.1, 3.5, 5.1, ""]]}
+    VISIT = {"id": 1, "t": "2026-11-12T09:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": ""}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        cls.db = dbm.connect()
+        n = cls.db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        cls.uid = accounts.create(cls.db, f"sayer{n}", password="harbour lantern pebble crow")[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        clock.start("2026-12-17T12:00:00+00:00")
+        self.addCleanup(clock.start, None)
+        self.zone("UTC")
+
+    def zone(self, z):
+        with dbm.transaction(self.db):
+            settings.put(self.db, "dates.timeZone", z, uid=self.uid)
+
+    def profile(self, *files):
+        pid = prof.create_profile(self.db, "Sam (fictional)", owner_id=self.uid)
+        with dbm.transaction(self.db):
+            for f in files:
+                records.store(self.db, pid, {"events": [], "details": {}, "costs": [], "labs": [], **f}, "upload", fmt="fhir")
+        return pid
+
+    def build(self, pid, sections=("out_of_range", "trends", "appointments"), **opts):
+        s = summary.build(self.db, pid, self.uid, "Sam (fictional)", {"sections": list(sections), **opts})
+        return s, " ".join(text_of(summary.render(s)[0])[1].split())
+
+    # ---- a pick is its test (#1648)
+    def test_a_picked_lab_and_a_key_lab_bring_each_units_series(self):
+        pid = self.profile({"events": [self.VISIT], "labs": [self.NG, self.K]}, {"labs": [self.NMOL]})
+        want = [("Vitamin D, 25-OH", "ng/mL", "38", None), ("Vitamin D, 25-OH (nmol/L)", "nmol/L", None, "31")]
+        rows = lambda s: [(r["name"], r["unit"], (r["then"] or {}).get("value"), (r["now"] or {}).get("value")) for r in s["trends"]]   # noqa: E731
+        self.assertEqual(rows(self.build(pid, labs=["Vitamin D, 25-OH"])[0]), want)
+        self.assertEqual(rows(self.build(pid, labs=["Vitamin D, 25-OH (nmol/L)"])[0]), want[1:], "the unit's own series alone")
+        with dbm.transaction(self.db):
+            settings.put(self.db, "overview.keyLabs", ["Vitamin D, 25-OH"], pid=pid)
+        s, _ = self.build(pid)
+        self.assertEqual(rows(s), want)
+        self.assertEqual([(r["name"], r["key"]) for r in s["out_of_range"]], [("Vitamin D, 25-OH (nmol/L)", True)])
+        self.assertEqual(summary.options(self.db, pid, self.uid)["keyLabs"], [w[0] for w in want])
+
+    # ---- the person's own days
+    def test_appointments_and_results_are_on_the_persons_day(self):
+        up = lambda t: {"t": t, "title": "Cardiology visit (fictional)", "who": "", "where": ""}   # noqa: E731
+        lab = lambda t: {**self.K, "pts": [[t, 5.9, 3.5, 5.1, "H"]]}   # noqa: E731
+        #    zone, now, the appointment, its day, the draw, its day
+        for zone, now, t, on, drawn, day_ in (
+                ("Australia/Sydney", "2026-12-22T21:00:00+00:00", "2026-12-22T23:00:00Z", "2026-12-23", "2026-12-20T22:00:00Z", "2026-12-21"),
+                ("America/Los_Angeles", "2026-12-23T18:00:00+00:00", "2026-12-24T00:30:00Z", "2026-12-23", "2026-12-19T01:00:00Z", "2026-12-18"),
+                # both ends of a day
+                ("Australia/Sydney", "2026-12-22T13:00:00+00:00", "2026-12-23T12:59:00Z", "2026-12-23", "2026-12-21T13:00:00Z", "2026-12-22"),
+                ("America/Los_Angeles", "2026-12-23T08:00:00+00:00", "2026-12-24T07:59:00Z", "2026-12-23", "2026-12-23T07:59:00Z", "2026-12-22"),
+                # the day the clocks change: 23:30 is UTC-7 on Oct 31, UTC-8 on Nov 1
+                ("America/Los_Angeles", "2026-11-01T20:00:00+00:00", "2026-11-02T07:30:00Z", "2026-11-01", "2026-11-01T06:30:00Z", "2026-10-31"),
+                ("Australia/Sydney", "2026-10-03T20:00:00+00:00", "2026-10-04T12:30:00Z", "2026-10-04", "2026-10-03T13:30:00Z", "2026-10-03"),
+                # a day without a time is that day everywhere
+                ("Australia/Sydney", "2026-12-22T21:00:00+00:00", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-20"),
+                ("America/Los_Angeles", "2026-12-23T18:00:00+00:00", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-20")):
+            with self.subTest(zone=zone, t=t):
+                clock.start(now)
+                self.zone(zone)
+                pid = self.profile({"labs": [lab(drawn)], "upcoming": [up(t)]})
+                self.assertEqual([u["date"] for u in summary.options(self.db, pid, self.uid)["upcoming"]], [on])
+                s, text = self.build(pid, appointment=0)
+                self.assertEqual((s["for"]["date"], s["appointments"][0]["date"], s["out_of_range"][0]["date"]), (on, on, day_))
+                self.assertIn(f"For: Cardiology visit (fictional) on {summary.fmt_date(on)}", text)
+
+    def test_an_appointment_past_on_the_persons_day_isnt_upcoming(self):
+        clock.start("2026-12-24T09:00:00+00:00")   # 01:00 on Dec 24 in Los Angeles
+        self.zone("America/Los_Angeles")
+        pid = self.profile({"upcoming": [{"t": "2026-12-24T07:00:00Z", "title": "Late visit (fictional)", "who": "", "where": ""}]})
+        self.assertEqual(self.build(pid)[0]["appointments"], [], "it was at 23:00 on Dec 23")
+
+    def test_the_last_visit_is_on_the_persons_day(self):
+        self.zone("America/Los_Angeles")
+        pid = self.profile({"events": [{**self.VISIT, "t": "2026-11-13T00:30:00Z"}], "labs": [self.K]})
+        self.assertEqual(self.build(pid)[0]["since"]["date"], "2026-11-12")
+
+    # ---- results given in words
+    def words(self, value, flag, name="C. difficile toxin", t="2026-12-15T08:00:00", rng="Not detected"):
+        """A result in words as an import brings it: its series, and its report's row in a lab event."""
+        return {"events": [{"id": 1, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1}],
+                "details": {"1": {"type": "result", "name": name, "rows": [[name, value, "", rng, flag]]}},
+                "labs": [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value]]}]}
+
+    def test_a_result_in_words_its_report_flags_is_listed(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
+        s, text = self.build(pid)
+        self.assertEqual(s["results"], {"since": 1, "all": 1})
+        self.assertEqual([(r["name"], r["value"], r["unit"], r["flag"], r["range"], r["date"], r["out"], r["of"]) for r in s["out_of_range"]],
+                         [("C. difficile toxin", "Detected", "", "Flagged", "Not detected", "2026-12-15", 1, 1)])
+        self.assertNotIn("No results since", text)
+        self.assertNotIn("No results since then are outside", text)
+        self.assertIn("Out of range or flagged since Nov 12, 2026 (1)", text)
+        self.assertIn("A result given in words is listed where its own report flags it.", text)
+
+    def test_a_word_result_flagged_high_isnt_said_to_be_outside_a_range(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Large", "H"))
+        s, text = self.build(pid)
+        self.assertEqual((s["out_of_range"][0]["value"], s["out_of_range"][0]["flag"]), ("Large", "High"), "its words, its flag")
+        self.assertIn("Out of range or flagged since", text)
+
+    def test_a_result_in_words_not_flagged_is_counted_and_never_judged(self):
+        for flag in ("", "N"):
+            pid = self.profile({"events": [self.VISIT]}, self.words("Detected", flag))
+            s, text = self.build(pid)
+            self.assertEqual((s["results"], s["out_of_range"]), ({"since": 1, "all": 1}, []), flag)
+            self.assertNotIn("No results since Nov", text)
+
+    def test_one_word_result_from_two_imports_counts_once(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Detected", ""), self.words("Detected", "A"))
+        s, _ = self.build(pid)
+        self.assertEqual((s["results"], [(r["flag"], r["of"]) for r in s["out_of_range"]]), ({"since": 1, "all": 1}, [("Flagged", 1)]))
+
+    def test_a_flagged_word_result_whose_report_is_hidden_is_listed(self):
+        """Hidden by hand from the Timeline, a result stays in summaries (the drawer says so): its report's flag too."""
+        from server import crossmatch
+        w = self.words("Detected", "A")
+        data = {"events": [], "details": {}, "labs": [{**w["labs"][0], "imp": 1}]}
+        crossmatch.word_flags(data, {"events": [{**w["events"][0], "imp": 1}], "details": w["details"]})
+        self.assertEqual(data["labs"][0]["txtFlags"], {"0": {"flag": "A", "range": "Not detected"}})
+
+    def test_a_trend_with_only_words_since_says_them(self):
+        pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [["2026-11-01T08:00:00", 4.1, 3.5, 5.1, ""]]}]},
+                           self.words("Hemolyzed", "", name="Potassium", rng=""))
+        s, text = self.build(pid, labs=["Potassium"])
+        self.assertEqual((s["trends"][0]["now"]["value"], s["trends"][0]["since"], s["trends"][0]["change"]), ("Hemolyzed", 1, None))
+        self.assertNotIn("no new result", text)
 
 
 if __name__ == "__main__":
