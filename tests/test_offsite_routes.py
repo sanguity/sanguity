@@ -96,7 +96,8 @@ class Base(unittest.TestCase):
         self.db = dbm.connect()
         self.addCleanup(self.db.close)
         settings.clear(self.db, OFFSITE_KEYS, "install")
-        for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META):
+        for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META,
+                  offsite_jobs.ENV_META):
             dbm.meta_set(self.db, k, None)
         for t in ("offsite_copies", "offsite_runs", "outside_contacts"):
             self.db.execute(f"DELETE FROM {t}")
@@ -279,6 +280,29 @@ class Configure(Base):
         r = self.ada.put("/api/offsite", json={**self.place(), "escrow": False, "key_file_kept": True}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIs(r.json()["settings"]["escrow"], False)
+
+    def test_keeping_the_key_file_deletes_the_key_envelopes_before_the_phrase_goes(self):
+        self.backups(STAMP)
+        self.set_up()
+        self.run_all()
+        self.assertTrue([k for k in self.fake.keys() if "keys" in k], "an envelope is at the storage")
+        bare = {k: v for k, v in self.place().items() if k not in SIGN_IN}
+        r = self.ada.put("/api/offsite", json={**bare, "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIsNotNone(r.json()["id"], "a run deletes the envelopes")
+        self.assertIsNotNone(dbm.meta_get(self.db, offsite.RECOVERY_META), "the phrase is kept until they are gone")
+        self.run_all()
+        row = self.run_row(r.json()["id"])
+        self.assertEqual((row["state"], json.loads(row["result"])["envelopes"]), ("done", 1), row["message"])
+        self.assertEqual([k for k in self.fake.keys() if "keys" in k], [])
+        self.assertIsNone(dbm.meta_get(self.db, offsite.RECOVERY_META))
+
+    def test_keeping_the_key_file_and_changing_where_at_once_is_refused(self):
+        self.set_up()
+        self.try_place(prefix="elsewhere")
+        r = self.ada.put("/api/offsite", json={**self.place(prefix="elsewhere"), "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.PHRASE_OFF_FIRST))
+        self.assertIsNotNone(dbm.meta_get(self.db, offsite.RECOVERY_META))
 
     def test_stale_is_asked_to_confirm_and_nothing_is_saved(self):
         self.try_place()
@@ -582,6 +606,18 @@ class Runs(Base):
         self.run_all()
         self.assertEqual(noted(self.db, "offsite.fail"), [])
 
+    def test_off_deleting_every_copy_takes_the_key_envelopes_while_the_key_file_is_kept(self):
+        self.backups(STAMP)
+        self.set_up()
+        self.run_all()
+        settings.put(self.db, "offsite.escrow", False)   # (the phrase still kept, as when the run that forgets it failed)
+        settings.forget_saved()
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H)
+        self.run_all()
+        row = self.run_row(r.json()["id"])
+        self.assertEqual(row["state"], "done", row["message"])
+        self.assertEqual([k for k in self.fake.keys() if "keys" in k], [])
+
     def test_off_deleting_every_copy(self):
         r = self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H)
         self.assertEqual(r.status_code, 202, r.text)
@@ -595,6 +631,287 @@ class Runs(Base):
         self.assertEqual((v["runs"][0]["id"], v["runs"][0]["result"]["deleted"]), (r.json()["id"], 1),
                          "the run that turned it off, for the page to say how it went, while status() says only off")
         self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 1, "locked": 0})])
+
+
+class KeyEnvelopes(Base):
+    """While this install keeps no recovery phrase by choice, every key envelope it wrote at the place in use is deleted
+    or named on the page as still there, and why; it is tried again by itself; and Delete every copy never says none
+    are left while one is. The table: each way in, then what the page says and what the storage holds."""
+    LATER = 2 * 86400   # (the schedule's next looks, as run_due is given them)
+
+    def held(self):
+        return [k for k in self.fake.keys() if "keys" in k]
+
+    def page(self):
+        v = self.ada.get("/api/offsite").json()
+        return v, " ".join(v["status"]["warnings"] if v["status"]["kind"] != "off" else [])
+
+    def keep_key_file(self, **over):
+        bare = {k: v for k, v in self.place().items() if k not in SIGN_IN}
+        r = self.ada.put("/api/offsite", json={**bare, "escrow": False, "key_file_kept": True, **over}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def sent(self, **over):
+        self.backups(STAMP)
+        self.set_up(**over)
+        self.run_all()
+        self.assertEqual(len(self.held()), 1, "an envelope is at the storage")
+
+    def later(self):
+        offsite_jobs.run_due(int(time.time()) + self.LATER)
+
+    def says_nothing(self, text):
+        self.assertNotIn("envelope", text)
+        self.assertNotIn("recovery phrase", text)
+
+    def test_set_up_with_the_key_file_from_the_start(self):
+        self.try_place()
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual((self.held(), v["has_phrase"]), ([], False))
+
+    def test_changed_while_nothing_else_runs(self):
+        self.sent()
+        r = self.keep_key_file()
+        self.assertTrue(r["forgets"])
+        self.run_all()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual((self.held(), v["has_phrase"]), ([], False))
+
+    def test_another_run_first_is_tried_again_by_itself(self):
+        self.sent()
+        with mock.patch.object(offsite_jobs, "submit", side_effect=offsite_jobs.Busy("busy")):   # weakened: a run that began between the check and the queueing can't be timed
+            r = self.keep_key_file()
+        self.assertEqual((r["id"], r["forgets"]), (None, False))
+        self.run_all()
+        v, text = self.page()
+        self.assertIn("still kept", text, "named, with why")
+        self.assertEqual((len(self.held()), v["has_phrase"]), (1, True))
+        self.later()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual((self.held(), v["has_phrase"]), ([], False))
+
+    def test_a_failed_run_leaves_it_named_and_tried_again(self):
+        self.sent()
+        self.fake.fail("DELETE", "object", 500, "InternalError", times=50)
+        self.keep_key_file()
+        self.run_all()
+        v, text = self.page()
+        self.assertIn("1 of this server's key envelopes is still at the storage, because deleting them failed", text)
+        self.assertEqual(len(self.held()), 1)
+        self.fake.faults.clear()
+        self.later()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual(self.held(), [])
+
+    def test_locked_then_free(self):
+        self.sent()
+        key = self.held()[0]
+        self.fake.objects[fakes3.BUCKET][key].update(lock_until=time.time() + 5 * 86400, mode="COMPLIANCE")
+        self.keep_key_file()
+        self.run_all()
+        v, text = self.page()
+        self.assertIn("key envelope", text)
+        self.assertEqual(len(self.held()), 1)
+        self.fake.objects[fakes3.BUCKET][key]["lock_until"] = None
+        self.later()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual(self.held(), [])
+
+    def test_the_storage_deletes_old_copies_itself(self):
+        self.sent(deletes="storage")
+        self.keep_key_file(deletes="storage")
+        self.run_all()
+        v, text = self.page()
+        self.assertIn("the storage deletes old copies itself", text)
+        self.assertEqual(len(self.held()), 1)
+        self.later()
+        self.assertEqual(len(self.held()), 1, "nothing of Sanguity's to delete there")
+        self.assertIn("the storage deletes old copies itself", self.page()[1])
+
+    def test_storage_gone_and_back(self):
+        self.sent()
+        self.fake.fail("GET", "list", 500, "InternalError", times=500)
+        self.keep_key_file()
+        self.run_all()
+        v, text = self.page()
+        self.assertIn("still kept", text)
+        self.assertEqual(v["has_phrase"], True)
+        self.fake.faults.clear()
+        self.later()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual((self.held(), v["has_phrase"]), ([], False))
+
+    def test_storage_gone_for_good_then_a_move(self):
+        self.sent()
+        self.fake.fail("GET", "list", 500, "InternalError", times=500)
+        self.keep_key_file()
+        self.run_all()
+        self.fake.faults.clear()
+        self.try_place(prefix="elsewhere")
+        bare = {k: v for k, v in self.place(prefix="elsewhere").items() if k not in SIGN_IN}
+        r = self.ada.put("/api/offsite", json={**self.place(prefix="elsewhere"), "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, "a move isn't held for a phrase already turned off: " + r.text)
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual(v["has_phrase"], False)
+        self.assertEqual(v["envelopes_earlier"], 1, "named as still at the earlier place")
+        self.assertEqual(len(self.held()), 1)
+
+    def test_off_and_on_again(self):
+        self.sent()
+        self.assertEqual(self.ada.post("/api/offsite/off", json={"delete_copies": False}, headers=H).status_code, 200)
+        self.assertTrue(self.ada.get("/api/offsite").json()["has_phrase"])
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["forgets"], "the envelope is deleted before the phrase is forgotten")
+        self.run_all()
+        v, text = self.page()
+        self.assertEqual((self.held(), v["has_phrase"]), ([], False))
+
+    def test_a_restart_between(self):
+        self.sent()
+        with mock.patch.object(offsite_jobs, "submit", side_effect=offsite_jobs.Busy("busy")):   # weakened: a run that began between the check and the queueing can't be timed
+            self.keep_key_file()
+        offsite_jobs._params.clear()
+        offsite_jobs.recover(self.db)   # (what a restart does to a run waiting)
+        v, text = self.page()
+        self.assertIn("still kept", text)
+        self.later()
+        self.assertEqual((self.held(), self.page()[0]["has_phrase"]), ([], False))
+
+    def test_a_phrase_made_and_not_used_is_not_forgotten_by_the_schedule(self):
+        self.try_place()
+        self.phrase()
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        settings.put(self.db, "offsite.escrow", False)
+        settings.forget_saved()
+        self.later()
+        self.assertTrue(self.ada.get("/api/offsite").json()["has_phrase"])
+
+    def test_delete_every_copy_finds_what_the_trimmed_runs_no_longer_name(self):
+        self.sent()
+        settings.put(self.db, "offsite.lockDays", 30)   # (copies and envelopes are held for 30 days: nothing is deleted yet)
+        settings.forget_saved()
+        self.keep_key_file()
+        self.run_all()
+        self.db.execute("DELETE FROM offsite_runs")   # (a hundred later runs: the rows that named it are gone)
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H)
+        self.run_all()
+        got = json.loads(self.run_row(r.json()["id"])["result"])
+        self.assertEqual((got["envelopes"], got["envelopes_left"]), (0, 1), "one is still there, and it says so")
+        v = self.ada.get("/api/offsite").json()
+        self.assertEqual((len(self.held()), v["envelopes_earlier"], v["settings"]["kind"]), (1, 1, "off"))
+
+
+    # the record kept as things really go (each: the page's words, and what the storage holds)
+
+    def envelopes_at(self, prefix):
+        return [k for k in self.fake.keys() if k.startswith(prefix + "/") and "keys" in k]
+
+    def moved_then_key_file(self):
+        """Moved with the phrase on, then the key file kept at the new place: the first place's envelope stays there."""
+        self.sent()
+        self.try_place(prefix="elsewhere")
+        r = self.ada.put("/api/offsite", json={**self.place(prefix="elsewhere"), "escrow": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.run_all()
+        bare = {k: v for k, v in self.place(prefix="elsewhere").items() if k not in SIGN_IN}
+        r = self.ada.put("/api/offsite", json={**bare, "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.run_all()
+
+    def test_an_earlier_place_s_envelope_is_named_and_the_new_place_s_deleted(self):
+        self.moved_then_key_file()
+        v, text = self.page()
+        self.assertEqual((self.envelopes_at("sanguity"), self.envelopes_at("elsewhere"), v["has_phrase"]), (self.envelopes_at("sanguity"), [], False))
+        self.assertEqual(len(self.envelopes_at("sanguity")), 1)
+        self.assertEqual(v["envelopes_earlier"], 1)
+
+    def test_what_was_deleted_at_the_storage_is_named_no_more(self):
+        self.sent()
+        self.fake.fail("DELETE", "object", 403, "AccessDenied", times=500)
+        self.keep_key_file()
+        self.run_all()
+        self.assertIn("key envelope", self.page()[1])
+        self.fake.faults.clear()
+        for k in self.held():   # (by the person, or the storage's own rule)
+            self.fake.objects[fakes3.BUCKET].pop(k)
+        self.later()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual(v["envelopes_earlier"], 0)
+
+    def test_back_at_an_earlier_place_what_is_gone_is_named_no_more(self):
+        self.moved_then_key_file()
+        for k in self.envelopes_at("sanguity"):
+            self.fake.objects[fakes3.BUCKET].pop(k)
+        self.try_place()
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.later()
+        self.assertEqual(self.page()[0]["envelopes_earlier"], 0)
+
+    def test_after_an_outage_it_is_deleted_and_the_warning_goes(self):
+        self.sent()
+        self.fake.fail("DELETE", "object", 403, "AccessDenied", times=500)
+        self.keep_key_file()
+        self.run_all()
+        self.assertIn("deleting them failed", self.page()[1])
+        self.fake.faults.clear()
+        self.later()
+        v, text = self.page()
+        self.says_nothing(text)
+        self.assertEqual(self.held(), [])
+        self.assertEqual(v["envelopes_earlier"], 0)
+
+    def test_a_place_that_only_had_copies_is_not_counted(self):
+        self.try_place()
+        self.ada.put("/api/offsite", json={**self.place(), "escrow": False, "key_file_kept": True}, headers=H)
+        self.backups(STAMP)
+        self.run_all()
+        self.later()
+        self.try_place(prefix="elsewhere")
+        r = self.ada.put("/api/offsite", json={**self.place(prefix="elsewhere"), "escrow": False, "key_file_kept": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        v = self.page()[0]
+        self.assertEqual((self.held(), v["envelopes_earlier"]), ([], 0))
+        self.assertGreater(v["earlier"], 0, "the copies are still said")
+
+    def test_turned_off_keeping_the_copies_still_names_the_envelope(self):
+        self.sent()
+        self.assertEqual(self.ada.post("/api/offsite/off", json={"delete_copies": False}, headers=H).status_code, 200)
+        v = self.ada.get("/api/offsite").json()
+        self.assertEqual((v["settings"]["kind"], v["envelopes_earlier"], len(self.held())), ("off", 1, 1))
+
+    def test_turned_on_again_before_the_run_keeps_the_phrase(self):
+        self.sent()
+        r = self.keep_key_file()
+        r = self.ada.put("/api/offsite", json={**{k: v for k, v in self.place().items() if k not in SIGN_IN}, "escrow": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.run_all()
+        v, text = self.page()
+        self.assertEqual((v["has_phrase"], len(self.held())), (True, 1))
+
+    def test_a_new_phrase_waits_while_the_old_one_is_being_turned_off(self):
+        self.sent()
+        self.fake.fail("GET", "list", 500, "InternalError", times=500)
+        self.keep_key_file()
+        self.run_all()
+        self.fake.faults.clear()
+        got = self.ada.post("/api/offsite/phrase", headers=H).json()
+        a, b = got["positions"]
+        r = self.ada.post("/api/offsite/phrase/confirm", json={"w1": got["words"][a - 1], "w2": got["words"][b - 1], "saved": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.PHRASE_STILL))
 
 
 NAME = "sanguity-backup-20261211-030000.tar.gz"
@@ -727,6 +1044,26 @@ class Me(Base):
         settings.put(self.db, "offsite.lockDays", 0)
         dbm.meta_set(self.db, offsite.LOCK_META, json.dumps({"days": 200, "until": dbm.now() + 86400}))
         self.assertEqual(self.me("robin")["offsite_kept"], {"days": 200}, "a lock still holding counts though lowered")
+
+    def test_a_date_kept_past_the_calendar_doesn_t_stop_the_pages(self):
+        self.set_up()
+        self.db.execute("INSERT INTO offsite_runs(kind, origin, state, created, created_name, result) VALUES('list', 'manual', 'done', ?, 'ada', ?)",
+                        (dbm.now(), json.dumps({"lease": True, "future": 10**13, "keys_unreadable": False, "missing_keys": 0, "listed": True})))
+        self.assertEqual(self.ada.get("/api/me").status_code, 200)
+        self.assertEqual(self.ada.get("/api/offsite").status_code, 200)
+
+    def test_copies_left_at_an_earlier_place_are_said(self):
+        row = lambda: self.db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state)
+                                         VALUES('elsewhere', 'sanguity-backup-20261201-000000.tar.gz', 1, 'x', 'k', 1, 'present')""")
+        self.assertIsNone(self.me("robin")["offsite_kept"])
+        row()
+        self.assertEqual(self.me("robin")["offsite_kept"], {"left": True}, "off, with copies still at the storage")
+        self.assertEqual(self.ada.get("/api/offsite").json()["earlier"], 1)
+        settings.put(self.db, "offsite.kind", "s3")
+        settings.put(self.db, "offsite.endpoint", self.fake.url)
+        settings.put(self.db, "offsite.bucket", fakes3.BUCKET)
+        settings.forget_saved()
+        self.assertEqual(self.me("robin")["offsite_kept"], {"months": 12, "left": True}, "on, at another place")
 
     def test_offsite_kept(self):
         self.assertIsNone(self.me()["offsite_kept"])
@@ -922,6 +1259,18 @@ class PageJs(unittest.TestCase):
     def test_a_copy_s_time_from_its_name(self):
         self.assertEqual(ofs_js('[ofsWhen("sanguity-backup-20261211-030000.tar.gz"), ofsWhen("not-a-backup")].map(s => s.replace(/\\s/g, " "))'),   # (node's ICU spaces the time's AM as it likes)
                          ["Dec 11, 2026, 3:00 AM", "not-a-backup"])
+
+    def test_earlier_copies_name_the_storage_they_were_sent_to(self):
+        got = ofs_js("[ofsEarlier({earlier: 2, envelopes_earlier: 1}), ofsEarlier({earlier: 0, envelopes_earlier: 2})].map(e => e.attrs.text)",
+                     "var el = (tag, attrs) => ({tag, attrs});")
+        self.assertEqual(got, ["2 copies sent earlier are still at the storage they were sent to. A key envelope Sanguity wrote is there too, "
+                               "and it stays until deleted. Sanguity no longer looks there, so this doesn't change: delete them at that storage.",
+                               "2 key envelopes Sanguity wrote are still at a storage copies no longer go to, and they stay until deleted there. Sanguity no longer looks there, "
+                               "so this doesn't change: delete them at that storage."])
+
+    def test_a_run_that_sends_a_backup_isn_t_called_deleting_the_key_envelopes(self):
+        got = ofs_js('(ofsOwn[5] = "envelopes", [{id: 5, kind: "upload", file: null}, {id: 5, kind: "prune", file: null}].map(ofsWhat))')
+        self.assertEqual(got, ["Sending the newest backup", "Deleting the key envelopes"])
 
     def test_the_stages(self):
         table = {"checking": "Checking the backup", "sealing": "Encrypting it again", "sending": "Sending",

@@ -15,6 +15,8 @@ storage: see their own pages. Providers change their screens: when a step here d
   - Every copy sent is kept for the days the rule says. The daily, weekly and monthly counts aren't used.
   - The rule must cover the whole folder (`sanguity/`), key envelopes too. Sanguity writes the envelope again every few days, so
     the rule never takes the current one while the server is sending.
+  - **Key envelopes written under a recovery phrase you then turned off stay until the rule removes them.** The card names how
+    many are still there; Sanguity doesn't delete them with this choice, and the old phrase still opens them until they go.
   - **If this server is lost, the rule keeps deleting.** The copies and the key envelope go once they reach that age, so choose
     enough days to notice and recover. The examples use 90.
   - **A key that can't delete can still write over a copy.** In a bucket that keeps older versions, the copy written over stays

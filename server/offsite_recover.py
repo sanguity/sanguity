@@ -124,11 +124,19 @@ def target(values, access_key_id="", secret="", user=None):
 
 
 def keys_from(tgt, listing, entropy):
-    """The data keys (newest first) from the newest key envelope in listing that entropy opens. Reads at most
-    ENVELOPES_TRIED envelopes, highest number first. NO_ENVELOPE if there are none; WRONG_WORDS if none opens."""
+    """The data keys (newest first) from the key envelope in listing that entropy opens and was written last (its
+    "updated"; of equal ones, the higher number). See newest_keys."""
+    return newest_keys(tgt, listing, entropy)[0]
+
+
+def newest_keys(tgt, listing, entropy):
+    """(the data keys, when that envelope was written in epoch seconds): reads at most ENVELOPES_TRIED envelopes, highest
+    number first, and takes the one that entropy opens and that was written last, not the highest-numbered. NO_ENVELOPE
+    if there are none; WRONG_WORDS if none opens."""
     names = offsite.envelope_names([i["name"] for i in listing])
     if not names:
         raise Refused(Refused.NO_ENVELOPE)
+    best = None
     for name in names[:ENVELOPES_TRIED]:
         blob = None
         try:
@@ -140,9 +148,11 @@ def keys_from(tgt, listing, entropy):
         env = None
         with contextlib.suppress(offsite.Refused):
             env = offsite.open_envelope(blob, entropy)
-        if env is not None:
-            return list(env["keys"])
-    raise Refused(Refused.WRONG_WORDS)
+        if env is not None and (best is None or env["updated"] > best["updated"]):
+            best = env
+    if best is None:
+        raise Refused(Refused.WRONG_WORDS)
+    return list(best["keys"]), best["updated"]
 
 
 def holds_records(data_dir):
@@ -280,7 +290,7 @@ def copies(listing):
     out = []
     for item in listing:
         name = item.get("name")
-        if offsite.NAME.fullmatch(name or ""):
+        if offsite.NAME.fullmatch(name or "") and copy_when(offsite.backup_name(name)) != offsite.backup_name(name):   # (one whose name is no real time isn't a copy)
             out.append({"name": offsite.backup_name(name), "size": item["size"], "at": item["at"]})
     out.sort(key=lambda c: c["name"], reverse=True)
     return out
@@ -291,7 +301,18 @@ def copy_when(name):
     m = offsite._STAMP.fullmatch(name)
     if not m:
         return name
-    return datetime.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        return datetime.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:   # (a name of a backup's shape with no such time)
+        return name
+
+
+def said_when(at):
+    """A key envelope's time (epoch seconds, UTC) as "on YYYY-MM-DD at HH:MM UTC"."""
+    try:
+        return datetime.datetime.fromtimestamp(at, datetime.timezone.utc).strftime("on %Y-%m-%d at %H:%M UTC")
+    except (ValueError, OverflowError, OSError):
+        return "at a time that can't be shown"
 
 
 def bring(tgt, copy, folder, keys, progress=None, on_open=None):

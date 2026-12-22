@@ -43,6 +43,10 @@ NEW_SECRET = jobs.Refused.NEW_SECRET
 NO_SIGN_IN = offsite_s3.S3Error.NO_SIGN_IN
 NEED_PHRASE = "Make the recovery phrase and confirm it first, or choose to keep the key file yourself."
 KEY_FILE_TICK = "Tick that you have a copy of the key file somewhere other than this server."
+PHRASE_OFF_FIRST = ("Turn the recovery phrase off first, so its key envelopes are deleted from the storage you have now, "
+                    "then change where copies go.")
+PHRASE_STILL = ("The recovery phrase you turned off is still kept until its key envelopes are deleted from the storage. Try again "
+                "when that has finished, or turn it on again.")
 NO_PENDING = "There's no recovery phrase waiting to be confirmed: make one first."
 EXPIRED = "That phrase was made more than 15 minutes ago and wasn't confirmed: make a new one."
 WRONG_WORD = "Word {n} isn't the word shown. Check what you wrote down."
@@ -248,6 +252,18 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
     if not body.escrow and not body.key_file_kept:
         _no(400, KEY_FILE_TICK)
     first = saved["kind"] == "off"
+    kept = dbm.meta_get(db, offsite.RECOVERY_META) is not None
+    # (the key envelopes at the storage go before the phrase that opens them is forgotten, wherever the phrase is turned
+    # off from: setting up again, or changing; a move is held until they are, unless that was asked already or copies
+    # are off, when the place they are at can't be reached from here, and the page says they stay there)
+    elsewhere = any(values[n] != saved[n] for n in _PLACE if n != "kind") if first else moved   # (off: its kind is "off")
+    leaving = not body.escrow and kept and elsewhere and (first or jobs.phrase_off_asked(db))
+    drop = not body.escrow and kept and not leaving
+    if drop:
+        if elsewhere:
+            _no(409, PHRASE_OFF_FIRST)
+        if jobs._busy(db):
+            _no(409, jobs.Refused.BUSY)
     fresh(request, s, "set up off-site copies" if first else "change off-site copies")
     new = {**values, **policy, "escrow": body.escrow}
     changed = sorted(n for n, v in new.items() if v != saved[n]) + (["sign_in"] if typed is not None else [])
@@ -257,19 +273,29 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
                 settings.put(db, jobs.setting_key(n), v, by=s["id"])
         if typed is not None:
             offsite.set_storage_secret(db, typed)
-        if not body.escrow:
-            offsite.set_recovery_entropy(db, None)
+        if drop:
+            jobs.ask_phrase_off(db)   # (kept until its envelopes are deleted; tried again until they are)
+        elif not body.escrow:
+            jobs.forget_phrase_now(db)
+        else:
+            jobs.forget_phrase_asked(db)
         activity.log(db, "offsite.configure", s, detail={"kind": values["kind"], "host": net.host_of(values["endpoint"]),
                                                          "changed": changed, "first": first}, ip=_client_ip(request))
     settings.forget_saved()
-    rid = None
-    if (first or moved) and backup.list_backups():
+    rid, forgets = None, False
+    if drop:
+        try:
+            rid = jobs.submit(db, "prune", who=s, ip=_client_ip(request), params={"envelopes": True})
+            forgets = True
+        except jobs.Busy:   # (another run first: tried again by itself, as the page says)
+            rid = None
+    elif (first or moved) and backup.list_backups():
         try:
             rid = jobs.submit(db, "upload", who=s, ip=_client_ip(request))
         except jobs.Busy:   # (another run first: the schedule sends it once that's done)
             rid = None
     jobs.wake()
-    return {**_view(db), "id": rid}
+    return {**_view(db), "id": rid, "forgets": forgets}
 
 
 class PolicyIn(BaseModel):
@@ -368,6 +394,8 @@ def confirm_phrase(body: ConfirmIn, request: Request, s=Depends(admin), db=Depen
             _no(400, WRONG_WORD.format(n=n))
     if not body.saved:
         _no(400, SAVED_TICK)
+    if jobs.phrase_off_asked(db):   # (the one turned off still opens what is there: gone first, then a new one)
+        _no(409, PHRASE_STILL)
     fresh(request, s, "confirm a recovery phrase")
     kept = None
     try:

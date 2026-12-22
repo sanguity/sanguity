@@ -215,6 +215,23 @@ def fictional(n, seed=b"zq7"):
     return bytes(out[:n])
 
 
+class Dates(unittest.TestCase):
+    def test_a_time_past_the_calendar_isn_t_a_time(self):
+        self.assertEqual(offsite_s3._when("2026-12-01T10:00:00.000Z"), 1796119200)
+        for bad in ("9999-12-31T23:59:59-23:59", "0001-01-01T00:00:00+23:59", "1970-01-01T00:00:00Z", "x"):
+            self.assertIsNone(offsite_s3._when(bad), bad)
+
+
+class Nesting(unittest.TestCase):
+    def test_an_answer_nested_deeper_than_any_real_one_is_unreadable(self):
+        deep = lambda n: b"<a>" * n + b"x" + b"</a>" * n   # noqa: E731
+        self.assertEqual(offsite_s3._xml(deep(offsite_s3.XML_DEEPEST))[-1][1], "")
+        with self.assertRaises(offsite_s3._Unreadable):
+            offsite_s3._xml(deep(offsite_s3.XML_DEEPEST + 1))
+        with self.assertRaises(offsite_s3._Unreadable):
+            offsite_s3._xml(deep(20000))
+
+
 class Address(unittest.TestCase):
     """What a Target takes, refused before any request: the bucket's name, the address, the addressing, the region,
     the sign-in."""

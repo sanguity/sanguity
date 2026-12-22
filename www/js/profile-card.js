@@ -58,12 +58,16 @@ function profileDelete(p) {
     }}).node;
 }
 /* (#156, Q8) how long its records stay in off-site copies, from /api/me's offsite_kept: the longest the counts keep,
-   or the storage's own rule; null while off-site copies are off. Where they are is never said */
+   or the storage's own rule, and copies sent earlier to a place no longer in use (left); null when there are none to
+   say. Where they are is never said */
 function profileOffsite(kept) {
   if (!kept) return null;
-  if (kept.storage) return "Its records stay in off-site copies too, until the storage's own rule deletes them.";
+  const left = kept.left ? " Copies sent earlier to a place no longer in use stay there until they're deleted at that storage." : "";
+  if (kept.left && !kept.storage && !kept.months && !kept.weeks && !kept.days)
+    return "Its records stay in the off-site copies sent earlier, now that sending is off, until they're deleted at that storage.";
+  if (kept.storage) return "Its records stay in off-site copies too, until the storage's own rule deletes them." + left;
   const [k, w] = kept.months ? ["months", "month"] : kept.weeks ? ["weeks", "week"] : ["days", "day"], n = kept[k] || 1;
-  return `Its records stay in off-site copies too, until those are deleted: by this server's settings, up to ${n} ${n === 1 ? w : k}.`;
+  return `Its records stay in off-site copies too, until those are deleted: by this server's settings, up to ${n} ${n === 1 ? w : k}.` + left;
 }
 /* after a delete: the next profile, as if picked (the one deleted isn't asked about: nothing of it can be kept), or
    with none left, your own settings only */
