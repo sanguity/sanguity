@@ -2597,12 +2597,19 @@ def offsite_check(browser, base, cookies, check, db_path):
             for k, val in (("endpoint", url), ("region", REGION156), ("bucket", BUCKET156), ("prefix", "sanguity-bc"),
                            ("access_key_id", KEY156), ("secret", SECRET156)):
                 page.fill("#ofsF-" + k, val)
+            fake.fail("GET", "lock", 501, "NotImplemented")
             page.click("#ofsTest")
             page.wait_for_function("document.getElementById('ofsTestSaid')?.textContent.startsWith('Passed')", timeout=30000)
+            r2_step = js("[...document.querySelectorAll('#ofsSteps li')].at(-1).textContent.trim()")
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsPhraseKept", state="visible", timeout=10000)
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsEstimate", state="visible", timeout=10000)
+            r2_note = js("""[document.getElementById('ofsLockNote').hidden, document.getElementById('ofsLockNote').textContent,
+              document.getElementById('ofsF-lock_days').getAttribute('aria-disabled'), document.getElementById('ofsF-lock_days').value]""")
+            check("…storage that doesn't say whether it has object lock (as Cloudflare R2) passes the test; step 3 holds the lock at 0 and says why (#156, off-site 8)",
+                  r2_step.startswith("Passed: Couldn't tell whether this bucket has object lock")
+                  and r2_note == [False, "The test didn't find object lock on for this bucket, so copies can't be locked.", "true", "0"], [r2_step, r2_note])
             s3_rule = js("document.getElementById('ofsH-deletes-storage').textContent")
             stale()
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
