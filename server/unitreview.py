@@ -160,14 +160,16 @@ def _apart_name(have, test, unit, uk):
 def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
     """(lab_plan without the splits it took, {"asked": [{"ref": "u:<i>", "of": [i, …], "kind": "chart" | "split",
     "test", "name", "unit", "to_unit", "loinc", "n", "exact", "sure", "may_alias", "targets", "apart"[, "same",
-    "panels", "codes", "cased"]}], "ids": [unit choice ids that applied]}): Rulings 2-4. sure: an exact pair nothing
+    "panels", "codes", "cased"]}], "ids": [unit choice ids that applied]}): Rulings 2-4. A row listed as a series of this
+    name ("same": one saved since the review was first read, #497) is asked about too, as a fresh upload would, and stays in
+    lab_plan marked "asked", so what's typed there isn't lost; or "kept_apart" where an answer given before keeps it apart. sure: an exact pair nothing
     tells apart, so Chart them together is picked; one that isn't (its panels, _differs; its source's codes; its
     name's letter case, "cased") has nothing picked and has to be answered (unpicked). same: a split in its chart's
     own unit, that of the "profile" or of this "import". one_choice: ask too where keeping them apart is all there is
     to choose (typed in). have: the profile's assembled lab series when the caller already has them (cached from
     records.page, routes_manual.py); else records.assemble."""
     named = labmap.apply(data, lab_plan["auto"])["labs"]
-    pending = {e["ref"] for e in lab_plan["listed"] if not e.get("before")}
+    pending = {e["ref"] for e in lab_plan["listed"] if not e.get("before") and not e.get("same")}
     remembered = set(lab_plan["ids"])
     if have is None:
         have = (records.assemble(db, pid) or {}).get("labs") or []
@@ -183,7 +185,7 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
     for n, s in mine.items():
         first_of.setdefault(n.casefold(), s)
     stored, chosen = _Stored(db, pid), None
-    groups, ids, taken = {}, set(), set()
+    groups, ids, taken, apart_before = {}, set(), set(), set()
     for i, s in enumerate(named):
         if (not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str)
                 or not isinstance(s.get("unit"), str) or not (s.get("pts") or s.get("txt"))):
@@ -232,6 +234,8 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
             said = units.holds(c, units._canon(t), s["unit"], f["unit"])
             if said == "apart" or said and not renames:   # (the same unit, in another letter case: asked, to be renamed)
                 ids.add(c["id"])
+                if said == "apart":
+                    apart_before.add(ref)
                 continue
         differs = {}
         # (one in its chart's own unit is that chart's or not, whatever the import has beside it in another)
@@ -271,8 +275,26 @@ def plan(db, pid, importer, data, lab_plan, have=None, one_choice=False):
     if taken:
         listed = [copy.deepcopy(e) for e in lab_plan["listed"] if e["ref"] not in taken]
         lab_plan = {**lab_plan, "listed": listed, "targets": lab_plan["targets"] if listed else []}
+    in_question = {f"s:{i}" for e in groups.values() for i in e["of"]}
+    mark = lambda e: "asked" if e["ref"] in in_question else "kept_apart" if e["ref"] in apart_before else None   # noqa: E731
+    lab_plan = {**lab_plan, "listed": [{**e, mark(e): True} if e.get("same") and mark(e) else e for e in lab_plan["listed"]]}
     asked = sorted(groups.values(), key=lambda e: (e["test"].casefold(), e["unit"].casefold()))
     return lab_plan, {"asked": asked, "ids": sorted(ids)}
+
+
+def elsewhere(listed, sent):
+    """The series refs a person filed under another series than the one of their name, in a row the unit question is
+    asked beside ("asked", plan): the question isn't about them any more."""
+    return {e["ref"] for e in listed or [] if isinstance(e, dict) and e.get("asked")
+            and (sent or {}).get(e["ref"]) and sent[e["ref"]].casefold() != e["same"].casefold()}
+
+
+def without(unit_plan, refs):
+    """unit_plan's questions less the series refs (elsewhere)."""
+    if not refs:
+        return unit_plan
+    kept = [{**e, "of": [i for i in e["of"] if f"s:{i}" not in refs]} for e in (unit_plan or {}).get("asked") or []]
+    return {**unit_plan, "asked": [e for e in kept if e["of"]]}
 
 
 def unpicked(asked, sent):
