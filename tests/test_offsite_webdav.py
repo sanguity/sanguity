@@ -536,6 +536,17 @@ class Integration(unittest.TestCase):
             self.assertTrue(g.json()["has_secret"])
             self.assertEqual(g.json()["settings"]["kind"], "webdav")
             self.assertEqual(g.json()["settings"]["user"], USER)
+            # an address that isn't one, and another one without the password, each said in WebDAV's words
+            for change, said in (({"endpoint": "ftp://zq7-typed"}, settings.OFFSITE_ADDRESS_WEBDAV),
+                                 ({"endpoint": self.fake.url + "/x", "password": ""}, offsite_jobs.Refused.NEW_PASSWORD),
+                                 ({"user": "robin", "password": ""}, offsite_jobs.Refused.NEW_PASSWORD)):
+                r = c.post("/api/offsite/test", json={**place, **change}, headers=H)
+                self.assertEqual((r.status_code, r.json()["detail"]), (400, said))
+            # turned off, the copies kept: the kind of sign-in kept is still known, and the same place tests with it
+            r = c.post("/api/offsite/off", json={"delete_copies": False}, headers=H)
+            self.assertEqual((r.status_code, r.json()["settings"]["kind"], r.json()["secret_kind"]), (200, "off", "webdav"), r.text)
+            r = c.post("/api/offsite/test", json={**place, "password": ""}, headers=H)
+            self.assertEqual((r.status_code, r.json().get("ok")), (200, True), r.text)
 
     def test_setup_recover_offsite_webdav_subprocess(self):
         bk_path = backup.create(dest=FOLDER)
