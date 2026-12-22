@@ -24,7 +24,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, medications, profiles as prof, records, share_links   # noqa: E402
+from server import accounts, crypto, db as dbm, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -1137,6 +1137,124 @@ class LocalAddress(unittest.TestCase):
     def test_no_note_beside_a_public_link(self):
         for url in ("https://records.example.com/share.html#tok", "https://records.example.com/sanguity/share.html#tok", "http://8.8.8.8/share.html#tok"):
             self.assertIsNone(self.note(url, True), url)
+
+
+class PickedByTest(unittest.TestCase):
+    """(#1648) A lab picked for a link is its test: its results in a unit that can't be converted to its chart's, a
+    series named for its unit since ("Vitamin D, 25-OH (nmol/L)"), are the pick's too. A link showed only the old unit's,
+    an old in-range value as the latest, while a newer one was low. Never more than the owner chose."""
+    NG = {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "Vitamins", "loinc": "1989-3", "txt": [],
+          "pts": [[D(-250) + "T08:00:00", 41, 30, 100, ""], [D(-200) + "T08:00:00", 38, 30, 100, ""]]}
+    NMOL = {**NG, "unit": "nmol/L", "pts": [[D(-5) + "T08:00:00", 31, 75, 250, "L"]]}
+    SODIUM = {"name": "Sodium", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [[D(-5) + "T08:00:00", 140, 135, 145, ""]]}
+    NAME, APART = "Vitamin D, 25-OH", "Vitamin D, 25-OH (nmol/L)"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        cls.db = dbm.connect()
+        n = cls.db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        cls.who = {"id": accounts.create(cls.db, f"picker{n}", password="harbour lantern pebble crow")[0], "username": f"picker{n}"}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def profile(self, *files):
+        pid = prof.create_profile(self.db, "Picks (fictional)", owner_id=self.who["id"])
+        for labs in files:
+            self.store(pid, labs)
+        return pid
+
+    def store(self, pid, labs, **more):
+        with dbm.transaction(self.db):
+            return records.store(self.db, pid, {"events": [], "details": {}, "costs": [], "labs": labs, **more}, "upload", fmt="fhir")
+
+    def link(self, pid, labs, sections=("results",), as_=None, **scope):
+        """A link to these labs, as this version makes it; as_: as an older one kept it (its labsAs, None: without)."""
+        _, scope = share_links.clean("", list(sections), labs, scope.get("start"), scope.get("end"), 24)
+        with dbm.transaction(self.db):
+            _, lid = share_links.create(self.db, pid, self.who, "", scope, 24)
+            if as_ is not None:
+                self.db.execute("UPDATE share_links SET scope=? WHERE id=?",
+                                (crypto.enc(json.dumps({**scope, **({"labsAs": as_} if as_ else {})})), lid))
+        return lid
+
+    def shown(self, pid, lid):
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (lid,)).fetchone()
+        return {(s["name"], s["unit"]): [(p["value"], p["flag"]) for p in s["results"]] for s in share_links.build(self.db, r)["results"]}
+
+    NG_ROWS, NMOL_ROWS = [("38", None), ("41", None)], [("31", "Low")]
+
+    def test_an_older_links_pick_brings_each_units_series(self):
+        pid = self.profile([self.NG, self.SODIUM], [self.NMOL])
+        for as_ in ("charted", ""):   # 0.3.7's, and one from before that
+            with self.subTest(as_=as_):
+                self.assertEqual(self.shown(pid, self.link(pid, [self.NAME], as_=as_)),
+                                 {(self.NAME, "ng/mL"): self.NG_ROWS, (self.APART, "nmol/L"): self.NMOL_ROWS}, "as 0.3.7 showed, each in its own unit")
+
+    def test_a_unit_left_unticked_stays_off_the_link(self):
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
+        self.store(pid, [{**self.NMOL, "unit": "NMOL/L", "pts": [[D(-2) + "T08:00:00", 33, 75, 250, "L"]]}])
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS}, "nor its later results, however the unit is spelled")
+        self.assertNotIn("nmol", json.dumps(share_links.get(self.db, pid, lid)).lower(), "what's kept for it isn't listed")
+
+    def test_a_unit_left_out_stays_off_once_its_the_charts_own(self):
+        """The first import undone, the series left out is its test's only one and has its plain name: still not shown."""
+        from server import history
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        first = self.db.execute("SELECT MIN(id) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0]
+        history.undo(self.db, pid, first, self.who)
+        self.assertEqual({s["name"] for s in json.loads(records.served(self.db, pid))["labs"]}, {self.NAME})
+        self.assertEqual(self.shown(pid, lid), {})
+
+    def test_a_unit_that_first_comes_later_is_shown(self):
+        pid = self.profile([self.NG])
+        lid = self.link(pid, [self.NAME])
+        self.store(pid, [self.NMOL])
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS, (self.APART, "nmol/L"): self.NMOL_ROWS})
+
+    def test_the_unit_named_series_alone_brings_only_itself(self):
+        pid = self.profile([self.NG], [self.NMOL])
+        for as_ in (None, "charted"):
+            with self.subTest(as_=as_):
+                self.assertEqual(self.shown(pid, self.link(pid, [self.APART], as_=as_)), {(self.APART, "nmol/L"): self.NMOL_ROWS})
+
+    def test_results_said_to_be_another_test_arent_drawn_back_in(self):
+        from server import look
+        pid = self.profile([self.NG, {**self.SODIUM, "name": "Fictional marker", "unit": "nmol/L"}], [self.NMOL])
+        item = look.records_part(self.db, pid, self.who["id"])["units"][0]
+        self.assertIn("Fictional marker", [t["name"] for t in item["targets"]])
+        with dbm.transaction(self.db):
+            look.choose_unit(self.db, pid, self.who, item["ref"], "other", "Fictional marker")
+        self.assertEqual(self.shown(pid, self.link(pid, [self.NAME], as_="charted")), {(self.NAME, "ng/mL"): self.NG_ROWS})
+
+    def test_days_are_the_makers_own(self):
+        """An appointment, a result and a visit are on the day they were for the owner who made the link, at its time there."""
+        from datetime import date as day
+        settings.put(self.db, "dates.timeZone", "America/Los_Angeles", uid=self.who["id"])
+        self.addCleanup(settings.put, self.db, "dates.timeZone", "", uid=self.who["id"])
+        pid = self.profile()
+        self.store(pid, [{**self.SODIUM, "pts": [["2026-12-19T01:00:00Z", 140, 135, 145, ""], ["2026-12-20", 141, 135, 145, ""]]}],
+                   upcoming=[{"t": "2026-12-24T00:30:00Z", "title": "Cardiology visit (fictional)", "who": "", "where": ""},
+                             {"t": "2026-12-23T07:59:00Z", "title": "Yesterday (fictional)", "who": "", "where": ""}])
+        lid = self.link(pid, [], ("results", "appointments"), end="2026-12-23")
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (lid,)).fetchone()
+        got = share_links.build(self.db, r, today=day(2026, 12, 23).isoformat())
+        self.assertEqual([a["t"] for a in got["appointments"]], ["2026-12-23T16:30:00"])
+        self.assertEqual([p["t"] for p in got["results"][0]["results"]], ["2026-12-20", "2026-12-18T17:00:00"])
+
+    def test_words_their_report_flags_are_sent_with_the_flag(self):
+        pid = self.profile()
+        t, n = D(-5) + "T08:00:00", "C. difficile toxin"
+        self.store(pid, [{"name": n, "unit": "", "pts": [], "txt": [[t, "Detected"]]}], events=[{"id": 1, "t": t, "k": "labitem", "title": n, "sub": "", "hidden": 1}],
+                   details={"1": {"type": "result", "name": n, "rows": [[n, "Detected", "", "", "A"]]}})
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (self.link(pid, []),)).fetchone()
+        self.assertEqual(share_links.build(self.db, r)["results"][0]["texts"], [{"t": t, "value": "Detected", "flag": "Flagged"}])
 
 
 if __name__ == "__main__":

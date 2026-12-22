@@ -881,5 +881,19 @@ class PageWords(unittest.TestCase):
                       page_js("NEWS_ABOUT", NEWS_FILES))
 
 
+class WordFlags(unittest.TestCase):
+    """A result given in words that its own report flags is news too, in its words with its flag; one it doesn't flag never is."""
+    def test_flagged_words_are_listed_once(self):
+        lab = lambda imp, **kw: {"name": "C. difficile toxin", "unit": "", "imp": imp, "pts": [], "txt": [[D, "Detected"]],   # noqa: E731
+                                 "txtFlags": {"0": {"flag": "A", "range": "Not detected"}}, **kw}
+        plain = {"name": "Culture", "unit": "", "imp": NEW, "pts": [], "txt": [[D, "Detected"]]}
+        got = lambda *labs: whats_new.flagged({**DATA, "labs": list(labs)}, RCFG, {NEW}, T)[0]   # noqa: E731
+        (e,) = got(lab(NEW), lab(NEW), plain)
+        self.assertEqual((*row(e), e["unit"], e["v"], e["day"], e["words"]), ("C. difficile toxin", "Detected", "A", "Not detected", "report", "", None, "2026-12-09", True))
+        self.assertEqual(got(lab(OLD), lab(NEW)), [], "an older import has it")
+        self.assertEqual(got(lab(NEW, unlisted={"t0": 1})), [], "on no lab day")
+        self.assertEqual(got(lab(NEW, txt=[["2028-12-09T08:00:00", "Detected"]])), [], "dated ahead")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

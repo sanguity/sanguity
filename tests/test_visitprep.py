@@ -2170,5 +2170,64 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
         self.assertEqual([i["text"] for i in visitprep.preps(DB, b, UID["robin"], T)["general"]["items"]], ["In general (fictional)?"])
 
 
+class SayTrue(RouteCase):
+    """What a visit prep offers and finds: results in words, a test's other unit, and days in the person's own zone."""
+    def profile(self, **data):
+        pid = prof.create_profile(DB, "Di Example (fictional)", owner_id=UID["robin"])
+        DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (UID["kim"], pid))
+        with dbm.transaction(DB):
+            records.store(DB, pid, {"events": [], "labs": [], "details": {}, "upcoming": [], **data}, "upload", fmt="fhir")
+        return pid
+
+    def zone(self, who, z):
+        assert self.c[who].put("/api/settings/user/dates.timeZone", json={"value": z}, headers=H).status_code == 200
+        self.addCleanup(self.c[who].put, "/api/settings/user/dates.timeZone", json={"value": "UTC"}, headers=H)
+
+    def test_results_in_words_are_offered_and_found_again(self):
+        t = "2026-12-12T08:00:00"
+        row = lambda n, v, f: {"type": "result", "name": n, "rows": [[n, v, "", "Not detected", f]]}   # noqa: E731
+        pid = self.profile(events=[{"id": k, "t": t, "k": "labitem", "title": n, "sub": "", "hidden": 1} for k, n in ((1, "C. difficile toxin"), (2, "Culture"))],
+                           details={"1": row("C. difficile toxin", "Detected", "A"), "2": row("Culture", "No growth", "")},
+                           labs=[{"name": "C. difficile toxin", "unit": "", "pts": [], "txt": [[t, "Detected"]]},
+                                 {"name": "Culture", "unit": "", "pts": [[t, 3, 1, 9, ""]], "txt": [[t, "No growth"]]}])
+        got = self.c["robin"].get(f"/api/profiles/{pid}/prep/general/candidates", headers=H).json()["results"]
+        self.assertEqual([(r["name"], r["value"], r["flag"], r.get("words")) for r in got],
+                         [("C. difficile toxin", "Detected", "Flagged", True), ("Culture", "3", None, None), ("Culture", "No growth", None, True)])
+        for r in got:
+            ref = {k: r[k] for k in ("name", "unit", "d", "words") if k in r}
+            a = self.c["robin"].post(f"/api/profiles/{pid}/prep/general/items", json={"kind": "result", "ref": ref, "private": False}, headers=H)
+            self.assertIn(a.status_code, (200, 201), a.text)
+        items = visitprep.preps(DB, pid, UID["robin"], T)["general"]["items"]
+        self.assertEqual([(i["target"]["value"], i["target"]["flag"]) for i in items], [("Detected", "Flagged"), ("3", None), ("No growth", None)])
+        self.assertTrue(all(r["in"] for r in visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]))
+
+    def test_a_morning_visit_in_sydney_is_prepared_on_its_day(self):
+        self.addCleanup(clock.start, NOON)
+        clock.start("2026-12-22T21:00:00+00:00")   # 08:00 on Dec 23 in Sydney
+        self.zone("robin", "Australia/Sydney")
+        u = {"t": "2026-12-22T23:00:00Z", "title": "Cardiology visit (fictional)", "who": "", "where": ""}
+        pid = self.profile(upcoming=[u], labs=[{"name": "Potassium", "unit": "mmol/L", "txt": [], "pts": [["2026-12-20T22:00:00Z", 5.9, 3.5, 5.1, "H"]]}])
+        r = self.c["robin"].post(f"/api/profiles/{pid}/prep", json={"appt_ident": visitprep.ident(u)}, headers=H)
+        self.assertIn(r.status_code, (200, 201), r.text)
+        (p,) = r.json()["preps"]
+        self.assertEqual(p["status"], "upcoming")
+        got = self.c["robin"].get(f"/api/profiles/{pid}/prep/{p['id']}/candidates", headers=H).json()["results"][0]
+        self.assertEqual(got["on"], "2026-12-21")
+        ref = {k: got[k] for k in ("name", "unit", "d")}
+        self.c["robin"].post(f"/api/profiles/{pid}/prep/{p['id']}/items", json={"kind": "result", "ref": ref, "private": False}, headers=H)
+        see = lambda who: visitprep.preps(DB, pid, UID[who], date(2026, 12, 23))["preps"][0]["items"][0]   # noqa: E731
+        self.assertIn("Dec 21", visitprep.ref_line(see("robin"), lambda d: {"2026-12-21": "Dec 21", "2026-12-20": "Dec 20"}[d]))
+        self.assertIn("Dec 20", visitprep.ref_line(see("kim"), lambda d: {"2026-12-21": "Dec 21", "2026-12-20": "Dec 20"}[d]), "another member's own day, never gone")
+
+    def test_an_appointment_is_past_by_the_persons_day(self):
+        self.zone("robin", "America/Los_Angeles")
+        u = {"t": "2026-12-24T00:30:00Z", "title": "Cardiology visit (fictional)", "who": "", "where": "Clinic (fictional)"}   # 16:30 on Dec 23
+        pid = self.profile(events=[{"id": 1, "t": "2026-12-24T00:40:00Z", "k": "visit", "title": "Seen (fictional)", "sub": ""}], upcoming=[u])
+        p = prep(snap(u), pid=pid)
+        state = lambda d: visitprep.preps(DB, pid, UID["robin"], d)["preps"][0]["status"]   # noqa: E731
+        self.assertEqual((state(date(2026, 12, 23)), state(date(2026, 12, 24))), ("upcoming", "past"))
+        self.assertEqual([o["t"] for o in visitprep.offers(DB, pid, p, date(2026, 12, 24), UID["robin"])], ["2026-12-23"])
+
+
 if __name__ == "__main__":
     unittest.main()
