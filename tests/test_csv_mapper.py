@@ -131,7 +131,7 @@ class RowsAddUp(unittest.TestCase):
         files = self.write(body)
         info = csv_labs.sniff(files)["l.csv"]
         return info, csv_labs.parse(files, {"l.csv": columns or self.DATE_TEST_VALUE},
-                                    {"l.csv": {"line": info["line"], "headers": info["lookup_headers"]}})
+                                    csv_labs.header_rows({"l.csv": info}))
 
     @staticmethod
     def results(out):
@@ -608,6 +608,51 @@ class CsvMapperAPI(unittest.TestCase):
         self.assertIsNone(j["csv_map_used"])
         self.assertEqual(j["columns"]["c.csv"]["headers"][2], "Ergebnis %")
 
+    def test_files_with_one_header_row_are_matched_once(self):   # #1383
+        pid = self.fresh_profile("Many (fictional)")
+        files = {f"{i:03}.csv": ("Lab export\n" if i % 2 else "") + f"Datum,Analyse,Ergebnis\n2025-03-14,Kalium {i},4.1\n" for i in range(30)}
+        files["z.csv"] = "Tag,Test,Wert,Einheit\n2025-03-14,Natrium,140,mmol/L\n"
+        jid = self.start(self.upload(files, pid=pid), pid=pid)
+        cols = self.wait(jid, pid=pid)["columns"]
+        self.assertEqual({rel: x["files"] for rel, x in cols.items()}, {"000.csv": 30, "z.csv": 1})
+        self.assertEqual([row[1] for row in cols["000.csv"]["sample"]], [f"Kalium {i}" for i in range(5)])
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread", json={"columns": {
+            "000.csv": self.COLS, "z.csv": {**self.COLS, "3": "unit"}}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.save(pid, self.wait(jid, pid=pid))
+        self.assertEqual(j["counts"]["results"], 31)
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM csv_maps WHERE profile_id=?", (pid,)).fetchone()[0], 2)
+        finally:
+            db.close()
+        # the next ones, one of each and all read with what was matched
+        again = {rel: body.replace("2025-03-14", "2025-04-14") for rel, body in files.items()}
+        j = self.wait(self.start(self.upload(again, pid=pid), pid=pid), pid=pid)
+        self.assertEqual((set(j["csv_map_used"]), j["counts"]["results"]), ({"000.csv", "z.csv"}, 31))
+        self.assertEqual(set(j["csv_map_used"]["z.csv"]), {"columns", "created"})
+
+    def test_too_many_header_rows_at_once(self):   # #1383
+        pid = self.fresh_profile("Layouts (fictional)")
+
+        def files(n):
+            return {f"{i:02}.csv": f"Datum,Analyse,Ergebnis {i}a\n2025-03-14,Kalium,4.1\n" for i in range(n)}
+        j = self.wait(self.start(self.upload(files(csv_labs.MAX_LAYOUTS + 1), pid=pid), pid=pid), pid=pid)
+        self.assertEqual((j["state"], j["importer"], j["message"]), ("failed", "csv", csv_labs.too_many(11) + " Nothing was saved."))
+        j = self.wait(self.start(self.upload(files(csv_labs.MAX_LAYOUTS), pid=pid), pid=pid), pid=pid)
+        self.assertEqual((j["state"], len(j["columns"])), ("preview", 10))
+
+    def test_a_known_and_an_unknown_spreadsheet_together(self):   # #1383: the words say what can be done
+        pid = self.fresh_profile("Mixed (fictional)")
+        unknown = "Drawn on,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"
+        j = self.wait(self.start(self.upload({"a.csv": "Date,Test,Value\n2025-01-01,Glucose,92\n", "b.csv": unknown, "c.csv": "Name,Email\n"},
+                                             pid=pid), pid=pid), pid=pid)
+        self.assertEqual(j["counts"]["results"], 1)
+        self.assertIn("or upload it on its own to choose its columns by hand. Columns found: Drawn on, Lab test, Number, Unit.", j["warnings"][0])
+        self.assertTrue(j["warnings"][1].startswith("Not read: c.csv has no column for"))
+        self.assertNotIn("on its own", j["warnings"][1])   # (too few columns to match)
+        self.assertIn("b.csv", self.wait(self.start(self.upload({"b.csv": unknown}, pid=pid), pid=pid), pid=pid)["columns"])
+
     def test_matched_again_with_the_same_columns_the_layout_stays_its_imports(self):   # #1671
         head = ["Drawn on", "Lab test", "Number", "Unit"]
         cols = {**self.COLS, "3": "unit"}
@@ -686,22 +731,28 @@ class CsvMapperAPI(unittest.TestCase):
         from unittest import mock
         files = {"a.csv": "/tmp/fake/a.csv"}
         # Non-ASCII digit in guess is dropped
-        got = jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "lookup_headers": ["A", "B", "C"], "line": 0,
+        got = jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "lookup_headers": ["A", "B", "C"], "files": {"a.csv": 0},
                                              "sample": [["1", "2", "3"]], "guess": {"٠": {"field": "date", "guessed": False},
                                                        "0": {"field": "date", "guessed": False}}}}, files)
         self.assertEqual(got["a.csv"]["guess"], {"0": {"field": "date", "guessed": False}})
-        # (#1383) a header row's line it couldn't have, or none, is refused
-        row = {"headers": ["A", "B", "C"], "lookup_headers": ["A", "B", "C"], "line": 3, "sample": [["1", "2", "3"]], "guess": {}}
-        self.assertEqual(jobs._check_sniffed({"a.csv": row}, files)["a.csv"]["line"], 3)
+        # (#1383) a header row's line it couldn't have, or none, is refused; so are files not in the upload, or twice
+        row = {"headers": ["A", "B", "C"], "lookup_headers": ["A", "B", "C"], "files": {"a.csv": 3}, "sample": [["1", "2", "3"]], "guess": {}}
+        self.assertEqual(jobs._check_sniffed({"a.csv": row}, files)["a.csv"]["files"], {"a.csv": 3})
         for line in (None, True, -1, "0", 1.0, csv_labs.HEAD_BYTES):
-            self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "line": line}}, files), line)
+            self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "files": {"a.csv": line}}}, files), line)
+        two = {**files, "b.csv": "/tmp/fake/b.csv", ".c.csv": "/tmp/fake/c", "d.pdf": "/tmp/fake/d"}
+        for rows in (None, {}, [], {"b.csv": 0}, {"a.csv": 0, "x.csv": 0}, {"a.csv": 0, ".c.csv": 0}, {"a.csv": 0, "d.pdf": 0}):
+            self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "files": rows}}, two), rows)
+        both = {**row, "files": {"a.csv": 0, "b.csv": 0}}
+        self.assertEqual(set(jobs._check_sniffed({"a.csv": both}, two)), {"a.csv"})
+        self.assertIsNone(jobs._check_sniffed({"a.csv": both, "b.csv": both}, two))
         # Reject lone surrogate, bidi control, C0 control, non-kept dotfile, non-CSV extension
         for bad in ("A\ud800", "A\u202e"):
             self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "headers": [bad, "B", "C"]}}, files))
             self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "lookup_headers": [bad, "B", "C"]}}, files))
         self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "sample": [["x\x07", "2", "3"]]}}, files))
-        self.assertIsNone(jobs._check_sniffed({".hidden.csv": row}, {".hidden.csv": "/tmp/h"}))
-        self.assertIsNone(jobs._check_sniffed({"a.pdf": row}, {"a.pdf": "/tmp/p"}))
+        for rel in (".hidden.csv", "a.pdf"):
+            self.assertIsNone(jobs._check_sniffed({rel: {**row, "files": {rel: 0}}}, {rel: "/tmp/h"}))
 
         # Wrong mod returning columns is refused
         db = dbm.connect()
