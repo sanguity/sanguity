@@ -27,10 +27,11 @@ function slFound(pid) {
       : `${seen.length === on.length ? "all have" : seen.length === 1 ? "one has" : `${seen.length} have`} been opened, last on ${fmtD(last * 1000)}.`);
 }
 const SL_PHONE = matchMedia("(max-width:700px)");   // a phone's width, as the drawer's and the menus' (#1103)
-/* (#1648) the owner's list: the tests a link shows that have other results it doesn't (others: [{lab, unit}], the
-   server's), in a unit it may show some in: "Vitamin D, 25-OH also has other results in nmol/L that this link doesn't show. …" */
+/* (#1648) the owner's list: the tests on a link that have results it doesn't show (others: [{lab, unit}], the server's),
+   whether or not it shows others of theirs: "Vitamin D, 25-OH has results in nmol/L that this link doesn't show. …" */
 function slOther(others) {
-  const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} also has other results in ${others.filter(o => o.lab === lab).map(o => o.unit).join(" and in ")}`);
+  const units = lab => others.filter(o => o.lab === lab).map(o => o.unit ? `in ${o.unit}` : "without a unit").join(" and ");
+  const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} has results ${units(lab)}`);
   return `${labs.join("; ")} that this link doesn't show. To show them, make a new link.`;
 }
 function slRange(from, to) {
