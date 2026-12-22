@@ -17954,8 +17954,9 @@ def household_double_check(check, browser, base, cookies):
     after), both have Household open. The owner logs the 0:00 dose; the editor's page, not showing it, is refused: said
     at the row tapped, which now shows the dose, focus on its medication, one dose in the log. The page shown again
     reads Household again, once, focus, scroll and those words kept, not with a dialog open. Two scheduled at one time,
-    tapped quickly, are both saved; a double tap on one row saves one. A dose on no row is named with its medication. As needed's dialog and the medication drawer's Log a dose stay when refused, what was typed
-    kept, and a second press logs. Returns script errors."""
+    tapped quickly, are both saved; a double tap on one row saves one. A dose on no row is named with its medication. As
+    needed's dialog and the medication drawer's Log a dose stay when refused, what was typed kept, and a second press, not
+    a double click's (a second after), logs. Returns script errors."""
     from server import db as dbm, security
     errs, made, keys, other, sdb, c2 = [], {"own": [], "rem": []}, [], None, None, None
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
@@ -18001,11 +18002,14 @@ def household_double_check(check, browser, base, cookies):
             p.wait_for_selector(row(a) + " .dose-quick", timeout=20000)
         page.click(row(a) + " .dose-quick button:text-is('Mark taken')")
         page.wait_for_selector(row(a) + ".logged", timeout=10000)
+        p2.evaluate("""() => { announce(''); window.said1669 = []; const b = document.getElementById('sgAlert');
+            if (b) new MutationObserver(() => said1669.push(b.textContent)).observe(b, {childList: true, characterData: true, subtree: true}); }""")
         p2.click(row(a) + " .dose-quick button:text-is('Mark taken')")
         p2.wait_for_selector(row(a) + ".logged .dose-told", timeout=10000)
+        p2.wait_for_timeout(300)
         at_row = """k => { const r = document.querySelector(`#hh-1 [data-dose-row="${k} 00:00"]`);
             return [r.querySelector('.dose-told')?.textContent || '', document.activeElement === r.querySelector('.dose-med'), document.querySelector('.sg-toast')?.textContent || '']; }"""
-        got, heard = p2.evaluate(at_row, a), p2.evaluate("document.getElementById('sgAlert').textContent")
+        got, heard = p2.evaluate(at_row, a), p2.evaluate("said1669.find(t => t) || ''")
         by = logged(a)[0]["by"]
         said = f"Not logged. {by} logged a dose of this (12:00 AM, taken), which this page didn't show."
         check("Household: a dose someone else logged since the page was shown isn't logged again: said at the row tapped and announced, with where another can be logged, focus on its medication (#1669)",
@@ -18026,8 +18030,9 @@ def household_double_check(check, browser, base, cookies):
 
         # ---- quick taps: two at one time are two, a double tap on one row is one
         p2.route("**/api/profiles/1/medications/doses", lambda r: (p2.wait_for_timeout(400), r.continue_()) and None)
-        p2.evaluate("k => { for (const n of ['', ' 2']) document.querySelector(`#hh-1 [data-dose-row='${k} 00:00${n}'] .dose-quick button`).click(); }", twin)
-        way = p2.evaluate("k => ['', ' 2'].map(n => document.querySelector(`#hh-1 [data-dose-row='${k} 00:00${n}'] .dose-way`)?.textContent || '')", twin)
+        way = p2.evaluate("""k => { const at = n => document.querySelector(`#hh-1 [data-dose-row="${k} 00:00${n}"]`);
+            for (const n of ['', ' 2']) at(n).querySelector('.dose-quick button').click();
+            return ['', ' 2'].map(n => at(n).querySelector('.dose-way')?.textContent || ''); }""", twin)
         for n in ("", " 2"):
             p2.wait_for_selector(row(twin, n) + ".logged", timeout=10000)
         toast2 = p2.evaluate("document.querySelector('.sg-toast .sg-toast-text')?.textContent || ''")
@@ -18054,6 +18059,7 @@ def household_double_check(check, browser, base, cookies):
         p2.wait_for_function("document.querySelector('dialog[open] .edit-msg')?.textContent.startsWith('Not logged. ')", timeout=10000)
         p2.wait_for_selector("dialog[open] button[type=submit]:not([data-sending])", timeout=5000)
         got = [still, p2.input_value("dialog[open] textarea"), len(logged(o))]
+        p2.wait_for_timeout(1100)
         p2.click("dialog[open] button[type=submit]")
         p2.wait_for_selector("dialog[open]", state="detached", timeout=10000)
         check("…As needed's dialog: not read again under it, refused with what was typed kept, a second press logs (#1669)",
@@ -18065,7 +18071,7 @@ def household_double_check(check, browser, base, cookies):
             p2.set_viewport_size({"width": w, "height": 900})
             wide[w] = p2.evaluate("document.documentElement.scrollWidth <= innerWidth")
         check("…a dose that's on no row is named with its medication, and nothing scrolls sideways (#1669)",
-              also == f"Also logged today: 12:02 AM, taken late, by {by}" and all(wide.values()), [also, wide])
+              also == f"Also logged today: 12:02\u00a0AM, taken late, by {by}" and all(wide.values()), [also, wide])
 
         # ---- the medication drawer's Log a dose
         p2.goto(base + "/?profile=1#medications")
@@ -18078,6 +18084,7 @@ def household_double_check(check, browser, base, cookies):
         p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 1", arg=a, timeout=10000)
         p2.wait_for_selector("#dbody form.jform:not([data-saving]) button[type=submit]:not([data-sending])", timeout=5000)
         got = [p2.input_value("#dbody textarea"), len(logged(a))]
+        p2.wait_for_timeout(1100)
         p2.click("#dbody form.jform button[type=submit]")
         p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 2", arg=a, timeout=10000)
         check("…the medication drawer's Log a dose: refused with what was typed kept, a second press logs (#1669)",

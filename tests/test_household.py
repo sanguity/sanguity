@@ -673,6 +673,12 @@ class Answer(unittest.TestCase):
         got = self.part("robin", pid)
         self.assertEqual(([d["id"] for d in got["asneeded"][0]["logged"]], got["also"]), ([a], {}))
 
+    def test_a_phones_dose_is_matched_with_its_own_medications(self):   # #1669
+        """Two medications' alike doses from the phone, which have no id: the one on no row is named, not the other's"""
+        d = {"status": "taken", "t": "2026-12-11T08:00", "app": "Apple Health", "dose": "1 tablet"}
+        rows = [{"med": "b", "logged": household._logged(d)}, {"med": "a", "logged": None}]
+        self.assertEqual(list(household._also(rows, [], [{**d, "med": "a"}, {**d, "med": "b"}], "2026-12-11")), ["a"])
+
     def test_two_carers_with_the_same_page_log_a_dose_once(self):
         """Robin and Pat both have Household open; Robin logs the 8:00 dose, then Pat, whose page doesn't show it"""
         pid = self.own()

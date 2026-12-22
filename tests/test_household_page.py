@@ -103,7 +103,8 @@ class HouseholdModel(unittest.TestCase):
           HH.answer = {day: "2026-12-11", profiles: [{...P, asneeded: [{...P.asneeded[0], logged: [...P.asneeded[0].logged, {id: 12, status: "taken", t: "2026-12-11T08:55"}]}]}]};
           const msg = el("p", {}), out = {med: "o", t: "2026-12-11T09:00", status: "taken"}, no = unseen => ({detail: "Not logged. (fictional)", said: "Not logged.", unseen});
           sheet.send(out, msg); ANSWER(409, no([12])); await tick(); const said = SAID.at(-1), kept = closed.length;
-          sheet.send({...out, t: "2026-12-10T09:00"}, msg); ANSWER(409, no([5])); await tick();
+          Date.now = () => zParse("2026-12-11T09:01");
+          sheet.send({...out, t: "2026-12-10T09:00"}, msg); ANSWER(409, no([5])); await tick(); Date.now = () => zParse("2026-12-11T09:02");
           sheet.send({...out, t: "2026-12-10T09:00"}, msg); ANSWER(201, {id: 13, doses: [{id: 13, med: "o"}]}); await tick();
           sheet.send(out, msg);
           return {seen: CALLS.map(c => c[2].seen), said, kept, closed: closed.length, read}; })()"""
@@ -112,6 +113,7 @@ class HouseholdModel(unittest.TestCase):
 
     def test_a_row_says_only_what_household_draws(self):   # #1669
         expr = "(async () => {" + BEN + """
+          document.getElementById = () => null;
           const p = {...P, also: {a: [{id: 15, status: "taken", t: "2026-12-11T03:00", by: "robin"}, {id: null, status: "taken", t: "2026-12-11T14:00", app: "Apple Health", dose: "1 tablet"}]}};
           const s = hhSection(p, {day: "2026-12-11"}), row = k => text(find(s, x => x.attrs && x.attrs["data-dose-row"] === k));
           named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0PM").attrs.onclick();
@@ -119,7 +121,7 @@ class HouseholdModel(unittest.TestCase):
           return {seen: CALLS.map(c => c[2].seen), open: row("a 20:00"), done: row("a 08:00"), rows: hhSeen(P, "o")}; })()"""
         got = page_js(expr, HH_FILES, HH_PAGE)
         self.assertEqual((got["seen"], got["rows"]), ([[7, 15], []], [9]))
-        self.assertIn("Also logged today: 3:00\u00a0AM, taken, by robin; 2:00\u00a0PM, taken, 1 tablet, from Apple Health".encode().decode("unicode_escape"), got["open"])
+        self.assertIn("Also logged today: 3:00\u00a0AM, taken, by robin; 2:00\u00a0PM, taken, 1 tablet, from Apple Health", got["open"])
         self.assertNotIn("Also", got["done"])
 
     def test_household_reads_nothing_of_one_profile(self):

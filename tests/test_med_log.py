@@ -766,7 +766,8 @@ class TodayRows(unittest.TestCase):
 
     def test_the_drawers_form_knows_what_was_there_when_it_opened(self):   # #1669
         """Log a dose in the drawer says what the page held as the form opened, on the day picked, not what a reading behind
-        it brought since; refused, it stays, and pressed again it knows what the refusal named, though reading again failed"""
+        it brought since; refused, it stays, and pressed again it knows what the refusal named, though reading again failed
+        (a double click's second press, the refusal just said, doesn't)"""
         expr = "(async () => {" + SCENE + """
           const d = (id, med, t) => ({id, med, name: med, t, status: "taken"});
           DATA.doses = [d(7, "a", "2026-12-11T08:12"), d(3, "a", "2026-12-10T08:00"), d(9, "o", "2026-12-11T06:40")]; medLogLoad();
@@ -779,10 +780,10 @@ class TodayRows(unittest.TestCase):
           doseForm(MEDS[0], null);
           DATA.doses = [...DATA.doses, d(12, "a", "2026-12-11T08:00"), d(14, "a", "2026-12-10T21:00")]; medLogLoad();   // (read again behind the form)
           const out = {med: "a", t: "2026-12-11T09:00", status: "taken"};
-          await send(out, {}); const said = SAID.at(-1); refuse = [14]; await send({...out, t: "2026-12-10T09:00"}, {}); refuse = null; await send(out, {});
+          await send(out, {}); const said = SAID.at(-1); await send(out, {}); Date.now = () => zParse("2026-12-11T09:01"); refuse = [14]; await send({...out, t: "2026-12-10T09:00"}, {}); Date.now = () => zParse("2026-12-11T09:02"); refuse = null; await send(out, {});
           return {calls: CALLS, said}; })()"""
         got = page_js(expr, PAGE_FILES, PAGE)
-        self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]]])
+        self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]], ["storePut", "doses"]])
         self.assertEqual(got["said"], ["Not logged. (fictional)", True])
 
     def test_todays_rows_ask_nothing_yet_and_would_say_only_what_they_draw(self):   # #1669
@@ -802,7 +803,7 @@ class TodayRows(unittest.TestCase):
         got = page_js(expr, PAGE_FILES, PAGE)
         self.assertEqual([x and sorted(x) for x in got["seen"]], [None, [7, 10, 55]], "(55: the one this page saved)")
         self.assertFalse(got["off"])
-        self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin".encode().decode("unicode_escape"), got["on"])
+        self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["on"])
 
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
@@ -899,7 +900,7 @@ class DoseRows(unittest.TestCase):
               x.querySelectorAll = q => q.includes("dose-quick") ? (x.buttons ? [{setAttribute: (n, v) => { x.held = v; }, removeAttribute: () => { x.held = null; }}] : [])
                 : x.kids.filter(k => /dose-(way|told)/.test(k.attrs.class)).map(k => ({remove: () => { x.kids = x.kids.filter(y => y !== k); }}));
               x.querySelector = q => q === ".dose-med" ? {focus() { x.focused++; }} : null;
-              x.append = (...k) => x.kids.push(...k); LI.set(row, x); } return LI.get(row); };
+              x.focus = () => { x.focused++; }; x.append = (...k) => x.kids.push(...k); LI.set(row, x); } return LI.get(row); };
           const place = {querySelector: q => { const m = /data-dose-row="([^"]+)"/.exec(q); return m && li(m[1]); }, querySelectorAll: () => [], contains: () => false};
           const says = row => li(row).kids.map(text).join(" "), live = kw => list({scope: () => place, seen: () => [7], ...kw});
           const no = {detail: "Not logged. robin (fictional). If you gave another, log it again.", said: "Not logged. robin (fictional).", unseen: [12]};
@@ -914,15 +915,18 @@ class DoseRows(unittest.TestCase):
           named(L.scheduled(med, s, null), TAKEN).attrs.onclick(); PEND[0](409, no); await tick();
           const first = [says("a 08:00"), ALERTS, reads, li("a 08:00").focused, li("a 08:00").held, NEWDAY.length, SAVED.length];
           const again = live(kw), open = text(again.scheduled(med, s, null)), done = text(again.scheduled(med, s, {status: "taken", ts: zParse("2026-12-11T08:00")}));
+          named(again.scheduled(med, s, null), TAKEN).attrs.onclick(); const double = [CALLS.length, says("a 08:00")];   // (a double tap's second)
+          Date.now = () => zParse("2026-12-11T09:01");
           named(again.scheduled(med, s, null), TAKEN).attrs.onclick(); const pressed = says("a 08:00");
           PEND[1](0); await tick(); const failed = [li("a 08:00").held, says("a 08:00")];
           named(again.scheduled(med, s, null), TAKEN).attrs.onclick(); PEND[2](201, {id: 13, doses: [{id: 13, med: "a"}]}); await tick();
-          return {first, open, done, pressed, failed, seen: CALLS.map(c => c[2].seen), saved: SAVED.length, after: text(live(kw).scheduled(med, s, null))}; })()"""
+          return {first, open, done, double, pressed, failed, seen: CALLS.map(c => c[2].seen), saved: SAVED.length, after: text(live(kw).scheduled(med, s, null))}; })()"""
         got = page_js(expr, ROW_FILES, ROW_PAGE)
         self.assertEqual(got["first"], ["Not logged. robin (fictional). If you gave another, log it again.",
                                         [["Not logged. robin (fictional). If you gave another, log it again.", True]], 1, 1, None, 0, 0])
         self.assertIn("If you gave another, log it again.", got["open"])
         self.assertIn("If you gave another, log it on its medication's page.", got["done"])
+        self.assertEqual(got["double"], [1, got["first"][0]], "the second of a double tap, the refusal just said: nothing sent")
         self.assertEqual((got["pressed"], got["failed"]), ("Saving…", [None, ""]))
         self.assertEqual(got["seen"], [[7], [7, 12], [7, 12]])
         self.assertEqual(got["saved"], 1)
@@ -943,7 +947,7 @@ class DoseRows(unittest.TestCase):
           return {sent, way, mid, calls: CALLS.map(c => [c[2].med, c[2].seen]), saved: SAVED.map(j => j.doses.map(d => d.id)), toast: TOAST.t}; })()"""
         got = page_js(expr, ROW_FILES, ROW_PAGE)
         self.assertEqual((got["sent"], got["way"]), (2, ["Saving…", "Saving…"]))
-        self.assertEqual(got["mid"], [3, 0, "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\u00a0AM, first of 2.".encode().decode("unicode_escape"), "Logged", "Saving…"])
+        self.assertEqual(got["mid"], [3, 0, "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\u00a0AM, first of 2.", "Logged", "Saving…"])
         self.assertEqual(got["calls"], [["a", [7]], ["b", [7]], ["a", [7, 21]]])
         self.assertEqual(got["saved"], [[21, 22]])
         self.assertIn("second of 2", got["toast"])
