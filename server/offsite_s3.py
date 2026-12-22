@@ -134,6 +134,8 @@ LOCK_UNKNOWN = ("Couldn't tell whether this bucket has object lock: the storage 
                 "ask. Sanguity won't lock copies there.")
 LOCK_UNKNOWN_ASKED = ("Couldn't tell whether this bucket has object lock, so copies can't be locked. Set the lock to 0 "
                       "days, or let the key read the bucket's object lock.")
+LOCK_OFF_ASKED = ("Object lock isn't on for this bucket, so copies can't be locked. Turn it on when making a bucket, or set "
+                  "the lock to 0 days.")
 
 
 class S3Error(Exception):
@@ -726,8 +728,7 @@ class Target:
             elif not lock_days:
                 step("lock", True, "Object lock isn't on for this bucket. Copies aren't locked.")
             else:
-                step("lock", False, "Object lock isn't on for this bucket, so copies can't be locked. Turn it on when "
-                                    "making a bucket, or set the lock to 0 days.")
+                step("lock", False, LOCK_OFF_ASKED)
         except (S3Error, net.Refused) as e:
             step(current, False, str(e))
         finally:
