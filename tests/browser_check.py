@@ -2261,7 +2261,8 @@ def offsite_check(browser, base, cookies, check, db_path):
     the copy at the storage; Check, Bring back and Delete from the copies table; a failing send's warning, beside
     Backups in the sidebar and in /api/me; a new recovery phrase; turning off with the copies deleted, nothing of ours
     left at the storage; the dialog's guard. axe and the page's fit at 320, 412 and 1400 px, 200% text, dark and
-    forced colours in each state; none of the phrase's words in the page's storage or address. Everything put back.
+    forced colours in each state; none of the phrase's words in the page's storage or address. Then a WebDAV folder
+    (tests/fakewebdav.py): a changed address without its password, and off then on for both kinds. Everything put back.
     Returns the page's script errors."""
     import shutil as shutil156, sqlite3
     from fakes3 import FakeS3, ACCESS_KEY_ID as KEY156, SECRET as SECRET156, BUCKET as BUCKET156, REGION as REGION156
@@ -2540,6 +2541,9 @@ def offsite_check(browser, base, cookies, check, db_path):
             page.wait_for_selector("#ofsConfirmed", timeout=10000)
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsLockNote:not([hidden])", timeout=10000)
+            wd_rule = js("document.getElementById('ofsH-deletes-storage').textContent")
+            check("…step 3 on WebDAV says what “My storage does” means there: a rule of the server's own, no lifecycle rule or key",
+                  "Your server needs a rule that deletes old copies" in wd_rule and "lifecycle" not in wd_rule and "key without" not in wd_rule, wd_rule)
             stale()
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsDlgReauth input", timeout=10000)
@@ -2551,12 +2555,68 @@ def offsite_check(browser, base, cookies, check, db_path):
             check("…WebDAV card running: shows WebDAV host and folder path, never the password",
                   "WebDAV at 127.0.0.1" in wd_card and "/sanguity-wd/" in wd_card and WD_PW not in wd_card, wd_card)
             shapes += looks("Off-site copies, WebDAV running", "#offsite")
-            page.get_by_role("button", name="Turn off").click()
-            box = page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
-            box.query_selector("input[value=keep]").check()
-            box.query_selector(".sg-ask-acts button:last-child").click()
-            msg("Off-site copies are off.", timeout=30000)
-            page.wait_for_selector("#ofsSetUp", timeout=10000)
+            page.wait_for_selector("#ofsList tr[data-copy]", timeout=120000)
+
+            # another address without the password: said at the password's own field, on the page
+            page.get_by_role("button", name="Change where").click()
+            page.wait_for_selector("dialog.ofs-dlg[open] #ofsF-endpoint", timeout=10000)
+            page.fill("#ofsF-endpoint", wd_url + "/elsewhere")
+            page.click("#ofsTest")
+            page.wait_for_selector("#ofsE-password:not([hidden])", state="visible", timeout=10000)
+            wd_again = js("""[document.getElementById('ofsE-password').textContent, document.activeElement.id,
+              document.getElementById('ofsF-password').checkVisibility(), document.getElementById('ofsF-password').getAttribute('aria-describedby')]""")
+            check("…a changed WebDAV address without the password: Type the password again, shown at the Password field, focus on it",
+                  wd_again[0].startswith("Type the password again") and wd_again[1] == "ofsF-password" and wd_again[2] is True
+                  and "ofsE-password" in (wd_again[3] or ""), wd_again)
+            shapes += looks("Off-site copies, WebDAV address changed", "dialog.ofs-dlg")
+            page.get_by_role("button", name="Cancel").click()
+            answer_ask(page)
+            page.wait_for_function("!document.querySelector('dialog.ofs-dlg')", timeout=10000)
+
+            def off_then_on():   # turned off, the copies kept; Set up again: what the dialog starts with, and a test with the kept sign-in
+                page.get_by_role("button", name="Turn off").click()
+                box = page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+                box.query_selector("input[value=keep]").check()
+                box.query_selector(".sg-ask-acts button:last-child").click()
+                msg("Off-site copies are off.", timeout=30000)
+                page.click("#ofsSetUp")
+                page.wait_for_selector("dialog.ofs-dlg[open] #ofsF-endpoint", timeout=10000)
+                starts = js("""[document.querySelector('#ofsDlgForm input[name=kind]:checked').value, document.getElementById('ofsF-endpoint').value,
+                  [...document.querySelectorAll('#ofsH-secret, #ofsH-password')].filter(e => e.checkVisibility()).map(e => e.textContent).join(' ')]""")
+                page.click("#ofsTest")
+                page.wait_for_selector("#ofsTestSaid", timeout=30000)
+                return [*starts, js("document.getElementById('ofsTestSaid').textContent")]
+            wd_back = off_then_on()
+            check("…turned off and on again on WebDAV: the dialog starts on WebDAV with its address, says a password is kept, and tests with it",
+                  wd_back[:2] == ["webdav", wd_url] and "A password is kept" in wd_back[2] and wd_back[3].startswith("Passed"), wd_back)
+
+            # the same for S3, from the dialog as it's open now
+            page.check("#ofsF-kind-s3")
+            page.wait_for_selector("#ofsS3Fields:not([hidden])", timeout=10000)
+            s3_help = js("document.getElementById('ofsHelpHead').textContent")
+            for k, val in (("endpoint", url), ("region", REGION156), ("bucket", BUCKET156), ("prefix", "sanguity-bc"),
+                           ("access_key_id", KEY156), ("secret", SECRET156)):
+                page.fill("#ofsF-" + k, val)
+            page.click("#ofsTest")
+            page.wait_for_function("document.getElementById('ofsTestSaid')?.textContent.startsWith('Passed')", timeout=30000)
+            page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+            page.wait_for_selector("#ofsPhraseKept", state="visible", timeout=10000)
+            page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+            page.wait_for_selector("#ofsEstimate", state="visible", timeout=10000)
+            s3_rule = js("document.getElementById('ofsH-deletes-storage').textContent")
+            stale()
+            page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+            page.wait_for_selector("#ofsDlgReauth input", timeout=10000)
+            page.fill("#ofsDlgReauth input", PW)
+            page.locator("#ofsDlgReauth").get_by_role("button", name="Confirm").click()
+            msg("Off-site copies are on.")
+            page.wait_for_selector("#ofsList tr[data-copy]", timeout=120000)
+            s3_back = off_then_on()
+            check("…turned off and on again on S3: the dialog starts on S3 with its address, says a secret key is kept, and tests with it",
+                  s3_back[:2] == ["s3", url] and "A secret key is kept" in s3_back[2] and s3_back[3].startswith("Passed")
+                  and "lifecycle rule" in s3_rule and s3_help == "What permissions the key needs", [s3_back, s3_rule, s3_help])
+            page.get_by_role("button", name="Cancel").click()
+            page.wait_for_function("!document.querySelector('dialog.ofs-dlg')", timeout=10000)
         finally:
             wd_fake.stop()
 
