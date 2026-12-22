@@ -26,9 +26,9 @@ from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
 
-def generate(out, end):
+def generate(out, end, *flags):
     """The demo written by its generator into out (its watch summary into out/watch), as data.json gives it."""
-    subprocess.run([sys.executable, "-I", GENERATOR, out, "--end", end, "--watch", os.path.join(out, "watch")],
+    subprocess.run([sys.executable, "-I", GENERATOR, out, "--end", end, *flags, "--watch", os.path.join(out, "watch")],
                    check=True, stdout=subprocess.DEVNULL)
     with open(os.path.join(out, "data.json"), encoding="utf-8") as f:
         return json.load(f)
@@ -88,18 +88,24 @@ class Generator(unittest.TestCase):
             "Automated Abs Neutrophil Cnt": 4.25, "Hemoglobin": 14.3, "Lymphocytes Absolute": 1.58, "Platelet Count":
             259, "WBC": 6.9, "ALT": 24, "AST": 21, "Total Bilirubin": 0.6, "Creatinine": 0.93, "Potassium, Blood":
             4.2, "Sodium, Blood": 140}
-        data = generate(os.path.join(TMP, "g-waiting"), "2026-12-11")
+        data = generate(os.path.join(TMP, "g-waiting"), "2026-12-11", "--unit-question")
         events = sorted(data["events"], key=lambda e: e["id"])
         added = [e for e in events if (e.get("key") or "").startswith("demo:")][-3:]
-        self.assertEqual([e["key"] for e in added], ["demo:labitem:bili-umol", "demo:labday:bili-umol", "demo:message:ahead"])
+        self.assertEqual([e["key"] for e in added], ["demo:message:ahead", "demo:labitem:bili-umol", "demo:labday:bili-umol"])
         earlier = [[e["id"], e["t"], e["k"], e["title"]] for e in events if e not in added]
         self.assertEqual((len(earlier), hashlib.sha256(json.dumps(earlier).encode()).hexdigest()[:16]), EARLIER)
         self.assertGreater(added[0]["id"], earlier[-1][0])
         days = sorted((e["t"][:10], e["title"]) for e in events if e["k"] == "lab")
         self.assertEqual(days[-1], ("2026-11-12", "11 lab results"))
-        self.assertLess(added[1]["t"], days[-1][0], "the lone result before it")
+        self.assertLess(added[2]["t"], days[-1][0], "the lone result before it")
         self.assertEqual({s["name"]: s["pts"][-1][1] for s in data["labs"] if s["pts"][-1][0][:10] == days[-1][0]}, LATEST)
         self.assertEqual([e["k"] for e in events if e["t"][:10] > "2026-12-11"], ["auto_msg"])
+        plain = generate(os.path.join(TMP, "g-plain"), "2026-12-11")   # the setup build's: without the unit question, the rest the same
+        self.assertEqual(sorted(plain["events"], key=lambda e: e["id"]), events[:-2])
+        self.assertEqual(plain["labs"], [s for s in data["labs"] if s["unit"] != "umol/L"])
+        self.assertEqual({k: v for k, v in data["details"].items() if k in plain["details"]}, plain["details"])
+        self.assertEqual({k: v for k, v in plain.items() if k not in ("events", "details", "labs")},
+                         {k: v for k, v in data.items() if k not in ("events", "details", "labs")})
 
     def test_allergies_and_conditions_for_the_visit_summary(self):   # #1373
         data = generate(os.path.join(TMP, "g-problems"), "2026-11-15")

@@ -7,7 +7,7 @@ blood-count dips, one hospital stay, recovery with physical therapy, insurance c
 a Firefly III export, an OFX download and a QIF file),
 watch + smart-scale data, and home blood pressure and temperature readings.
 
-Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
+Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big] [--unit-question]
         OUT_DIR defaults to www/ and receives data.json, settings.json, demo-profile.json (the demo profile's own
         settings: About this person, its emergency card, a key document, a symptom group), payments.csv (the Firefly III,
         OFX and QIF files are written in a temporary folder and not kept), watch/daily.json,
@@ -18,13 +18,16 @@ Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         1,000 small documents (files/big/), ten years of daily watch data and home readings, blood glucose, SpO2
         and the vitals taken at visits, for the performance budgets
         (docs/performance.md, tests/test_performance.py). Still fictional, still the same on every run.
+        --unit-question adds, after everything else, one result in a unit Sanguity can't convert to its chart's, which
+        Sources → Waiting for you asks about (#1671): the demo profile's (server/demo.py), not the setup build's.
 """
 import csv, hashlib, json, math, os, random, struct, sys, tempfile, zlib
 from datetime import date, datetime, timedelta
 
 argv = sys.argv[1:]
 WATCH_DIR, BIG = None, "--big" in argv
-argv = [a for a in argv if a != "--big"]
+UNIT_ASK = "--unit-question" in argv
+argv = [a for a in argv if a not in ("--big", "--unit-question")]
 if "--watch" in argv:
     i = argv.index("--watch"); WATCH_DIR = argv[i + 1]; del argv[i:i + 2]
 sys.argv = sys.argv[:1] + argv
@@ -993,32 +996,35 @@ add(at(END - timedelta(days=14), 17), "rx", "Ondansetron 8 mg tablet", "Pharmacy
 
 # ------------------------------------------------------------------ Waiting for you examples (#1671, #1648)
 # Added here without drawing from R and without claims, so no earlier event id, claim or payment moves:
-# - One result in an unconvertible unit (Total Bilirubin in umol/L beside the mg/dL chart; umol/L has no exact factor), a
-#   few days after the last draw but one, so the latest lab day stays the full panel the Overview reads.
 # - One automated message dated ahead of END, three days: listed while END is today or yesterday (demo mode's is each
 #   day's). No further, and no visit: every period ends at the latest record (www/js/store.js storeSpan), and a visit
 #   would head the Overview's Recent activity.
+# - With --unit-question, last, so without it the rest is the same: one result in an unconvertible unit (Total Bilirubin in
+#   umol/L beside the mg/dL chart; umol/L has no exact factor), a few days after the last draw but one, so the latest lab
+#   day stays the full panel the Overview reads.
 # (The duplicate payment is added beside the other payments-csv rows above.)
-_bili_d = sorted(draw_days)[-2][0] + timedelta(days=5)
-_bili_t = at(_bili_d, 8, 30)
-_bili_det = {"type": "result", "order": "COMPREHENSIVE METABOLIC PANEL", "collected": _bili_t[:16].replace("T", " "),
-             "resulted": _bili_d.isoformat(), "provider": ONC, "status": "Final", "specimen": "Blood",
-             "lab": f"{CANCER} Laboratory", "dx": [], "rows": [["Total Bilirubin", "10.3", "umol/L", "2 - 21", ""]],
-             "report": [], "comments": []}
-_bili_id = add(_bili_t, "labitem", "COMPREHENSIVE METABOLIC PANEL", f"{ONC} · Final · {CANCER}", _bili_det,
-               hidden=1, key="demo:labitem:bili-umol")
-add(_bili_t, "lab", "1 lab result", "COMPREHENSIVE METABOLIC PANEL", {"type": "labday", "ids": [_bili_id]},
-    key="demo:labday:bili-umol")
 add(at(END + timedelta(days=3), 9, 30), "auto_msg", "Your statement is ready", CLINIC,
     {"type": "conversation", "messages": [{"from": CLINIC, "t": at(END + timedelta(days=3), 9, 30), "att": [],
      "body": "Your statement is ready to view. (Fictional, and dated ahead of today to show Waiting for you.)"}]},
     key="demo:message:ahead")
+if UNIT_ASK:
+    _bili_d = sorted(draw_days)[-2][0] + timedelta(days=5)
+    _bili_t = at(_bili_d, 8, 30)
+    _bili_det = {"type": "result", "order": "COMPREHENSIVE METABOLIC PANEL", "collected": _bili_t[:16].replace("T", " "),
+                 "resulted": _bili_d.isoformat(), "provider": ONC, "status": "Final", "specimen": "Blood",
+                 "lab": f"{CANCER} Laboratory", "dx": [], "rows": [["Total Bilirubin", "10.3", "umol/L", "2 - 21", ""]],
+                 "report": [], "comments": []}
+    _bili_id = add(_bili_t, "labitem", "COMPREHENSIVE METABOLIC PANEL", f"{ONC} · Final · {CANCER}", _bili_det,
+                   hidden=1, key="demo:labitem:bili-umol")
+    add(_bili_t, "lab", "1 lab result", "COMPREHENSIVE METABOLIC PANEL", {"type": "labday", "ids": [_bili_id]},
+        key="demo:labday:bili-umol")
 
 # ------------------------------------------------------------------ write
 events.sort(key=lambda e: e["t"])
 lab_series = [{"name": n, "unit": LABS[n][0], "panel": LABS[n][1], "n": len(p), "pts": sorted(p), "txt": []} for n, p in series.items()]
-lab_series.append({"name": "Total Bilirubin", "unit": "umol/L", "panel": "COMPREHENSIVE METABOLIC PANEL", "n": 1,
-                   "pts": [[_bili_t, 10.3, 2, 21, "", "10.3"]], "txt": [], "key": "demo:lab:total-bilirubin|umol/L"})
+if UNIT_ASK:
+    lab_series.append({"name": "Total Bilirubin", "unit": "umol/L", "panel": "COMPREHENSIVE METABOLIC PANEL", "n": 1,
+                       "pts": [[_bili_t, 10.3, 2, 21, "", "10.3"]], "txt": [], "key": "demo:lab:total-bilirubin|umol/L"})
 lab_series += VITALS
 lab_series.sort(key=lambda s: (-s["n"], s["name"]))
 data = {"built": at(END, 6), "source": "Sanguity demo data (fictional)", "events": events, "details": details, "labs": lab_series,
