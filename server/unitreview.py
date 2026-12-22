@@ -410,8 +410,7 @@ def choices(unit_plan, sent):
                 own = e["apart"] if e.get("apart") not in (None, e["name"]) else None
                 for i in e["of"]:
                     keep[f"s:{i}"] = own   # (None: under the name it has)
-                    if own:
-                        rename[f"s:{i}"] = own
+                    rename[f"s:{i}"] = e.get("apart") or e["name"]   # (over a series typed in the names table)
             if ch == "alias":
                 unit.append((e["test"], e.get("loinc"), e["unit"], "alias", e["to_unit"]))
                 if e.get("new_chart"):   # either may be the chart's first series once saved (the most results first)
