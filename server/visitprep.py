@@ -9,7 +9,8 @@ The appointment's identity is its source key, else its date, title and place as 
 calendar feed hashes it into each event's UID (calendar._uid), so it must never change by a byte. A prep keeps it,
 inside its sealed body.
 
-Nothing here reads a clock: today is the caller's (summary.today in the routes)."""
+Nothing here reads a clock: today is the caller's (summary.today in the routes). An appointment's, a visit's and a
+result's day is the reader's own (day: summary.days), as today is."""
 import datetime
 import json
 import re
@@ -134,7 +135,7 @@ def _records(db, pid):
     return json.loads(body) if body else {}
 
 
-def _live(db, pid, today):
+def _live(db, pid, today, day=summary._day):
     """{ident: upcoming entry}: the records' appointments from today on, as the visit summary lists them (_upcoming).
     Read from the imports' own lists (calendar.upcoming_rows), in the order the records put them together (imports by
     id, records._merge), not from all the records: putting those together took ten years' worth half a second, on
@@ -142,12 +143,12 @@ def _live(db, pid, today):
     from . import calendar   # (here: calendar imports this module)
     now, live = today.isoformat(), {}
     for _, u in calendar.upcoming_rows(db, pid):
-        if isinstance(u, dict) and (d := summary._day(u.get("t"))) and d >= now:
+        if isinstance(u, dict) and (d := day(u.get("t"))) and d >= now:
             live.setdefault(ident(u), u)
     return live
 
 
-def _appt(snapshot, live, today):
+def _appt(snapshot, live, today, day):
     """(the appointment as shown, its status): while it's in today's list, as the list has it now (a keyed one moved
     shows its new day); else as the prep kept it, past once its day is before today, missing otherwise."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
@@ -156,13 +157,19 @@ def _appt(snapshot, live, today):
         return {"ident": snapshot.get("ident"), "t": u.get("t"),
                 **{k: str(u.get(k) or "") for k in ("title", "who", "where")}}, "upcoming"
     shown = {k: snapshot.get(k) for k in ("ident", "t", "title", "who", "where")}
-    return shown, "past" if (summary._day(shown["t"]) or "9999") < today.isoformat() else "missing"
+    return shown, "past" if (day(shown["t"]) or "9999") < today.isoformat() else "missing"
 
 
 def _id(ref):
     """A journal entry's or follow-up's id in a reference, or None (only a whole number is one)."""
     v = ref.get("id") if isinstance(ref, dict) else None
     return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def _on(p):
+    """{"on": the day it was for the person reading} where that isn't the day as written (its "d", which a reference
+    keeps, so it's found for a reader in any time zone), else {}."""
+    return {"on": p["d"]} if p["d"] != p["w"] else {}
 
 
 def _resolve(db, pid, uid, data, items):   # data: the records, or a function giving them (read only for a result's reference)
@@ -177,7 +184,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
     entries = {e["id"]: e for e in journal.listing(db, pid, ids=jids)} if jids else {}
     fids = {x for i in refs if i["kind"] == "followup" and (x := _id(i["ref"])) is not None}
     fus = {f["id"]: f for f in followups.listing(db, pid, ids=fids)} if fids else {}
-    series = None
+    series, day = None, summary.days(db, uid)
     for i in refs:
         ref, target = i["ref"] if isinstance(i["ref"], dict) else {}, None
         if i["kind"] == "journal":
@@ -189,12 +196,12 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
         else:
             if series is None:
                 data = data() if callable(data) else data
-                series = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)))))
+                series = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)), day)))
             name, unit, d = ref.get("name"), ref.get("unit"), ref.get("d")
-            pt = next((p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"]) if p["d"] == d), None)
+            pt = next((p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"]) if p["w"] == d), None)
             if pt is not None and isinstance(d, str):
                 target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
-                          "flag": summary.out_of_range(pt)}
+                          "flag": summary.out_of_range(pt), **_on(pt)}
         i["target"] = target
         if target is None:
             i["gone"] = GONE_JOURNAL if i["kind"] == "journal" else GONE
@@ -209,7 +216,8 @@ def preps(db, pid, uid, today, data=None, results=True):
     else a result's reference reads the kept ones (_records). results False (visit-prep 7 review, I2: the Overview's and a
     visit drawer's first read, which draw counts only): a result's reference left unread (no "target", no "gone"), so the
     records aren't read at all."""
-    live = _live(db, pid, today) if db.execute("SELECT 1 FROM visit_preps WHERE profile_id=? LIMIT 1", (pid,)).fetchone() else {}
+    day = summary.days(db, uid)
+    live = _live(db, pid, today, day) if db.execute("SELECT 1 FROM visit_preps WHERE profile_id=? LIMIT 1", (pid,)).fetchone() else {}
     out, general = [], []
     by_prep = {}
     for r, b in _items(db, pid, uid):
@@ -228,7 +236,7 @@ def preps(db, pid, uid, today, data=None, results=True):
         b = _open(r["body"])
         if not isinstance(b, dict):
             continue
-        appt, status = _appt(b.get("appt"), live, today)
+        appt, status = _appt(b.get("appt"), live, today, day)
         out.append({"id": r["id"], "appt": appt, "status": status, "visit": b.get("visit"), "done": bool(b.get("done")),
                     "done_at": b.get("done_at"), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
                     "changed_by": r["changed_name"], "rev": stale.rev(r), "items": by_prep.get(r["id"], [])})
@@ -251,7 +259,7 @@ def ref_line(i, day):
         return " · ".join(x for x in (k, day(t.get("t")) if t.get("t") else "",
                                       (t.get("title") or "") + (f" (severity {t['severity']})" if t.get("severity") is not None else "")) if x)
     if i["kind"] == "result":
-        return " · ".join(x for x in (k, day(t.get("d")) if t.get("d") else "",
+        return " · ".join(x for x in (k, day(t.get("on") or t["d"]) if t.get("d") else "",
                                       " ".join(str(v) for v in (t.get("name"), t.get("value"), t.get("unit")) if v),
                                       t.get("flag"), t.get("range") and f"range {t['range']}") if x)
     return " · ".join(x for x in (k, t.get("text"), t.get("due") and f"by {day(t['due'])}", t.get("done") and "done") if x)
@@ -278,12 +286,13 @@ JOURNAL_MOST = 50   # (§5.3) the newest journal entries listed
 RESULTS_MOST = 50   # (visit-prep 6 review) the results listed, the flagged first (a prep holds at most ITEMS_MAX)
 
 
-def since(data, day):
+def since(data, day, day_of=summary._day):
     """(§5.3) Where "since the last visit" starts for a prep on day (YYYY-MM-DD: its appointment's, or today's when
     that's later, as for the general prep and every one still to come): the last visit in the records before it, as
-    the visit summary finds it (summary._visits: a visit, not hidden), else summary.DEFAULT_DAYS before it.
+    the visit summary finds it (summary._visits: a visit, not hidden), else summary.DEFAULT_DAYS before it. day_of: a
+    time's day (summary.days).
     -> {"date", "visit": True} or {"date", "visit": False, "days"}"""
-    v = summary._visits(data, day)
+    v = summary._visits(data, day, day_of)
     if v:
         return {"date": v[0]["date"], "visit": True}
     d = datetime.date.fromisoformat(day) - datetime.timedelta(days=summary.DEFAULT_DAYS)
@@ -305,22 +314,22 @@ def candidates(db, pid, uid, prep_id, today):
     rescheduled one's new day), or today when that's sooner. Reads the kept records (_records), on demand only; writes
     nothing."""
     from . import followups, journal, ranges, settings   # (here: followups imports calendar, which imports this module)
-    day = today.isoformat()
+    day, day_of = today.isoformat(), summary.days(db, uid)
     if prep_id is not None:
         b = next((b for r, b in _preps(db, pid) if r["id"] == prep_id), None)
         if b is None:
             raise NotHere(NO_PREP)
-        shown, _ = _appt(b.get("appt"), _live(db, pid, today), today)   # (review: the live day, not the kept one)
-        d = summary._day(shown.get("t"))   # (None for a day no calendar has, "2026-11-99", #1930: today's since, never a 500)
+        shown, _ = _appt(b.get("appt"), _live(db, pid, today, day_of), today, day_of)   # (review: the live day, not the kept one)
+        d = day_of(shown.get("t"))   # (None for a day no calendar has, "2026-11-99", #1930: today's since, never a 500)
         day = min(d or day, day)
     data = _records(db, pid)
-    s = since(data, day)
+    s = since(data, day, day_of)
     have = {_ref_key(b.get("kind"), b.get("ref")) for r, b in _items(db, pid, uid)
             if r["prep_id"] == prep_id and isinstance(b, dict) and b.get("kind") in REFS}
-    ents = [e for e in journal.listing(db, pid) if (summary._day(e.get("t")) or "") > s["date"]]
+    ents = [e for e in journal.listing(db, pid) if (day_of(e.get("t")) or "") > s["date"]]
     ents.sort(key=lambda e: (str(e["t"]), e["id"]), reverse=True)
     cfg = settings.merged(db, pid, uid)
-    series = summary._series(data, ranges.config(cfg))
+    series = summary._series(data, ranges.config(cfg), day_of)
     key_labs = set(summary.picked(series, (cfg.get("overview") or {}).get("keyLabs") or []))   # (#1648) each unit's
     rows = []
     for x in summary.each(series):
@@ -328,13 +337,13 @@ def candidates(db, pid, uid, prep_id, today):
         if pts:
             # (review) its newest flagged one, as the summary's out of range row, else its newest; read as a reference to
             # that day reads it (_resolve: the newest result that day)
-            d = next((p["d"] for p in reversed(pts) if summary.out_of_range(p)), pts[-1]["d"])
-            p = next(p for p in reversed(pts) if p["d"] == d)
-            rows.append({"name": x["name"], "unit": x["unit"], "d": p["d"], "value": summary.value_text(p),
+            d = next((p["w"] for p in reversed(pts) if summary.out_of_range(p)), pts[-1]["w"])
+            p = next(p for p in reversed(pts) if p["w"] == d)
+            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
-                         "in": ("result", x["name"], x["unit"], p["d"]) in have})
+                         "in": ("result", x["name"], x["unit"], d) in have})
     rows.sort(key=lambda r: r["name"].casefold())
-    rows.sort(key=lambda r: r["d"], reverse=True)
+    rows.sort(key=lambda r: r.get("on") or r["d"], reverse=True)
     rows.sort(key=lambda r: r["name"] not in key_labs)
     rows.sort(key=lambda r: not r["flag"])   # out of range first (stable: the summary's order within)
     fus = [f for f in followups.listing(db, pid) if not f.get("done")]
@@ -359,18 +368,18 @@ def _same(a, b):
     return bool(a) and a == b
 
 
-def match_visit(data, appt, today):
+def match_visit(data, appt, today, day_of=summary._day):
     """(§5.3) The visits in the records a past appointment may have been, offered, never set (the person says): a visit
     (not hidden) on its day, or MATCH_DAYS either side with the same provider or place (its details' who or where);
     the same day first, then the nearest, then by time; at most MATCH_MOST. None before its day has passed.
     -> [{"id", "t", "title", "who", "where"}]"""
     appt = appt if isinstance(appt, dict) else {}
-    day = summary._day(appt.get("t"))
+    day = day_of(appt.get("t"))
     if not day or day >= today.isoformat():
         return []
     d0, details, out = datetime.date.fromisoformat(day), (data or {}).get("details") or {}, []
     for e in (data or {}).get("events") or []:
-        if not isinstance(e, dict) or e.get("k") != "visit" or e.get("hidden") or _id(e) is None or not (d := summary._day(e.get("t"))):
+        if not isinstance(e, dict) or e.get("k") != "visit" or e.get("hidden") or _id(e) is None or not (d := day_of(e.get("t"))):
             continue
         gap, det = abs((datetime.date.fromisoformat(d) - d0).days), details.get(str(e["id"]))
         det = det if isinstance(det, dict) else {}
@@ -387,11 +396,12 @@ def _prep_body(db, pid, prep_id):
     return b
 
 
-def offers(db, pid, prep_id, today):
+def offers(db, pid, prep_id, today, uid=None):
     """The visits offered for a prep's appointment (match_visit) once it's past, from the kept records (_records:
     outside a transaction, never put together); none while it's upcoming or missing. Writes nothing."""
-    shown, status = _appt(_prep_body(db, pid, prep_id).get("appt"), _live(db, pid, today), today)
-    return match_visit(_records(db, pid), shown, today) if status == "past" else []
+    day = summary.days(db, uid) if uid is not None else summary._day
+    shown, status = _appt(_prep_body(db, pid, prep_id).get("appt"), _live(db, pid, today, day), today, day)
+    return match_visit(_records(db, pid), shown, today, day) if status == "past" else []
 
 
 def _save_prep(db, pid, who, prep_id, body):
@@ -407,8 +417,9 @@ def set_visit(db, pid, who, prep_id, visit, data, today):
     new = None
     if visit is not None:
         x = _id(visit)
-        shown, _ = _appt(b.get("appt"), _live(db, pid, today), today)
-        got = next((o for o in match_visit(data or {}, shown, today) if o["id"] == x), None) if x is not None else None
+        day = summary.days(db, who["id"])
+        shown, _ = _appt(b.get("appt"), _live(db, pid, today, day), today, day)
+        got = next((o for o in match_visit(data or {}, shown, today, day) if o["id"] == x), None) if x is not None else None
         if got is None:
             raise NotHere(NO_VISIT)
         new = {k: got[k] for k in ("id", "t", "title")}
@@ -455,7 +466,7 @@ def carry(db, pid, who, rows, to_prep, today):
     return out
 
 
-def followup_about(db, pid, prep_id):
+def followup_about(db, pid, prep_id, uid):
     """(§5.4) What a follow-up made from an item is about: the visit matched, else the appointment, else (the general
     prep) nothing."""
     if prep_id is None:
@@ -464,7 +475,7 @@ def followup_about(db, pid, prep_id):
     if isinstance(b.get("visit"), dict):
         return {k: b["visit"].get(k) for k in ("id", "title", "t")}
     a = b.get("appt") if isinstance(b.get("appt"), dict) else {}
-    return {"title": a.get("title") or "Appointment", "t": summary._day(a.get("t"))}
+    return {"title": a.get("title") or "Appointment", "t": summary.days(db, uid)(a.get("t"))}
 
 
 def set_followup(db, pid, who, iid, b, fid):
@@ -519,7 +530,7 @@ def _refresh(db, pid, prep_id, live):
 def make(db, pid, who, appt_ident, today, refresh=True):
     """(prep id, made): the prep of one of the records' upcoming appointments, made once (the one there, refreshed
     unless refresh is False: a viewer's ask, which changes nothing others see)."""
-    live = _live(db, pid, today)
+    live = _live(db, pid, today, summary.days(db, who["id"]))
     if not isinstance(appt_ident, str) or appt_ident not in live:
         raise NotHere(NO_APPT)
     for r, b in _preps(db, pid):
@@ -537,7 +548,7 @@ def make(db, pid, who, appt_ident, today, refresh=True):
 def move(db, pid, who, prep_id, appt_ident, today):
     """A prep moved to another of the upcoming appointments (one no other prep has); False when it is already that
     one's: nothing changed (Ruling 10)."""
-    live = _live(db, pid, today)
+    live = _live(db, pid, today, summary.days(db, who["id"]))
     if not isinstance(appt_ident, str) or appt_ident not in live:
         raise NotHere(NO_APPT)
     mine = None
@@ -702,7 +713,7 @@ def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
     if at is not None:
         _place(db, pid, who["id"], prep_id, iid, at)
     if prep_id is not None and today:
-        _refresh(db, pid, prep_id, _live(db, pid, today))
+        _refresh(db, pid, prep_id, _live(db, pid, today, summary.days(db, who["id"])))
     return iid
 
 
