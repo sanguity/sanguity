@@ -822,8 +822,9 @@ const SgNav = (() => {
     if (updatingTimer) return;
     updatingTimer = setInterval(() => {
       if (!document.getElementById("updatingBanner")) { clearInterval(updatingTimer); updatingTimer = null; return; }
-      api("me").then(r => r.ok ? r.json() : null).then(me => {
-        if (me && !me.updating) {
+      // healthz first: a failed "me" turns the records page offline (offline.js); background(): not use (#1063)
+      fetch("api/healthz", {cache: "no-store"}).then(r => r.ok ? api("me", background()) : null).then(r => r?.ok ? r.json() : null).then(me => {
+        if (me && !me.offline && !me.updating) {
           document.getElementById("updatingBanner")?.remove();
           clearInterval(updatingTimer);
           updatingTimer = null;

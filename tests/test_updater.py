@@ -2823,6 +2823,7 @@ var call = (p, m, b) => CALL(p, m, b);
         out = page_js(r"""(async () => {
           const NODES = new Map();
           const INTERVALS = new Map();
+          const fetch = async () => ({ok: true}), background = () => ({});   // (healthz answers)
           let nextId = 1, calls = 0, answers = [{ok: true, updating: {to: '9.0.1'}}, {ok: false}, {ok: true, updating: null}];
           const el = (tag, attrs) => ({tag, id: attrs.id || '', textContent: attrs.text || '', remove() { NODES.delete(this.id); }});
           const main = {prepend(n) { NODES.set(n.id, n); }};
@@ -2838,7 +2839,7 @@ var call = (p, m, b) => CALL(p, m, b);
           updatingBanner();
           const ms = [...INTERVALS.values()].map(x => x.ms);
           const fn = [...INTERVALS.values()][0].fn;
-          const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+          const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
           fn(); await flush();
           const afterUpdating = !!NODES.get('updatingBanner');
           fn(); await flush();
@@ -2853,6 +2854,48 @@ var call = (p, m, b) => CALL(p, m, b);
         self.assertTrue(out["afterErr"])
         self.assertFalse(out["afterDone"])
         self.assertEqual(out["left"], 0)
+
+    def test_nav_updating_banner_asks_healthz_before_me(self):
+        """An outage never asks me (a failed one turns the records page offline, offline.js); each me asked is marked a
+        background request, so a page left open isn't use (#1063)."""
+        from tests.pagejs import page_js
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "www", "js", "nav.js"), encoding="utf-8") as f:
+            nav = f.read()
+        start = nav.index("let updatingTimer = null;")
+        snippet = nav[start:nav.index("document.addEventListener(\"DOMContentLoaded\"", start)]
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "www", "js", "util-app.js"), encoding="utf-8") as f:
+            marked = next(line for line in f if line.startswith("const background = "))   # (the page's own)
+        out = page_js(r"""(async () => {
+          const NODES = new Map();
+          let tick = null, health = null, answer = null, sent = [];
+          const el = (tag, attrs) => ({tag, id: attrs.id, remove() { NODES.delete(this.id); }});
+          const document = {querySelector: () => ({prepend(n) { NODES.set(n.id, n); }}), getElementById: id => NODES.get(id) || null};
+          const setInterval = fn => { tick = fn; return 1; }, clearInterval = () => { tick = null; };
+          const fetch = async (p, o) => { sent.push([p, o]); if (!health) throw new Error('down'); return health; };
+          const api = async (p, o) => { sent.push([p, o]); return {ok: true, json: async () => answer}; };
+        """ + marked + snippet + r"""
+          updatingBanner();
+          const round = async (h, a) => {
+            health = h; answer = a; sent = [];
+            tick?.();
+            for (let i = 0; i < 12; i++) await Promise.resolve();
+            return {bar: NODES.has('updatingBanner'), timer: !!tick, sent};
+          };
+          return {
+            down: await round(null, {offline: true}),
+            proxy: await round({ok: false}, {offline: true}),
+            copy: await round({ok: true}, {offline: true}),
+            updating: await round({ok: true}, {updating: {to: '9.0.1'}}),
+            done: await round({ok: true}, {updating: null}),
+          };
+        })()""", [])
+        health = ["api/healthz", {"cache": "no-store"}]
+        me = ["me", {"headers": {"X-Sanguity-Background": "1"}}]
+        self.assertEqual(out["down"], {"bar": True, "timer": True, "sent": [health]})
+        self.assertEqual(out["proxy"], {"bar": True, "timer": True, "sent": [health]})
+        self.assertEqual(out["copy"], {"bar": True, "timer": True, "sent": [health, me]})
+        self.assertEqual(out["updating"], {"bar": True, "timer": True, "sent": [health, me]})
+        self.assertEqual(out["done"], {"bar": False, "timer": False, "sent": [health, me]})
 
     def test_nav_update_ended_sends_shown_run_id(self):
         from tests.pagejs import page_js
