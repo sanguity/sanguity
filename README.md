@@ -1379,7 +1379,8 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 
 - **Address:** the folder's own URL, like `https://cloud.example.com/remote.php/dav/files/alice` (Nextcloud: Files →
   Files settings shows it as WebDAV), and a folder within it (`sanguity`), made if it isn't there. `http://` works only for a
-  server on your local network. Give Sanguity a folder of its own: the account must be able to read everything in it.
+  server on your local network. Give Sanguity a folder of its own: one with thousands of other
+  files can't be listed.
 - **Sign-in:** a user name and a password. On Nextcloud and ownCloud make an app password for it (in its own security settings),
   so it can be revoked on its own and works with two-factor sign-in.
 - **What the server must allow:** creating, listing, reading, renaming and deleting files, and saying when each was last

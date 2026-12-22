@@ -642,7 +642,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 |---|---|---|---|
 | 9.1.1 | TLS for all client connectivity | Accepted; see A1 | HTTPS is the owner's reverse proxy or Tailscale, or the app's own built-in HTTPS listener (#1159, opt-in, on its own port), and passkeys, offline records and installing the app need it. The sign-in and Settings pages warn when opened over plain HTTP from outside the home network or a tailnet (`plainHttpWarning` in `www/js/util.js`). |
 | 9.1.2–9.1.3 | Strong TLS settings | Accepted | Behind a proxy or Tailscale, the proxy's. The app's own built-in HTTPS listener (#1159, opt-in) uses the Python runtime's default TLS settings. |
-| 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). Off-site copies to S3 are HTTPS with the certificate checked (`server/net.py:429-430`); `http://` only to a local address (MinIO on the LAN), as notifications (`server/offsite_s3.py:413-431`). |
+| 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). Off-site copies to S3 are HTTPS with the certificate checked (`server/net.py:440-441`); `http://` only to a local address (MinIO on the LAN), as notifications (`server/offsite_s3.py:413-431`). |
 | 9.2.2 | Encrypted connections to other services | Met; nginx to the app Accepted | As 9.2.1. |
 
 ## V11 Business logic
@@ -1899,7 +1899,7 @@ plain on purpose (`AtRest`).
 - **Accepted.** An off-site run has no overall deadline: each socket wait is at most 60 s (`server/offsite_s3.py:117`,
   `:458`), so a storage that answers slowly but steadily can hold one off-site run. It holds up only other off-site
   runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:122-130`), and `recover` marks the run
-  interrupted at the next start (`server/offsite_jobs.py:1532-1536`). Tests: `tests/test_offsite_s3.py`,
+  interrupted at the next start (`server/offsite_jobs.py:1542-1546`). Tests: `tests/test_offsite_s3.py`,
   `tests/test_offsite_jobs.py`.
 - **The routes** (`server/routes_offsite.py`, off-site 4). Every one is an admin's (`Depends(admin)`, with the admin's
   own second factor), hidden in the demo and absent on the sharing port. Setting up or changing where copies go, both
@@ -1917,20 +1917,20 @@ plain on purpose (`AtRest`).
   browser's storage (`tests/browser_check.py` `offsite_check`). Tests: `tests/test_offsite_routes.py`.
 - **A WebDAV folder** (`server/offsite_webdav.py`, off-site 7). As with S3, only the host an admin typed is contacted,
   through `server/net.py`; a redirect is refused, never followed, and `http://` goes only to a local address, checked and
-  then connected to (`:421-440`).
+  then connected to (`:422-440`).
   - The password is kept sealed, used only with the address and user name it was kept for (also after off-site copies were
     turned off), and never in an answer, an error or a log.
-  - The server's XML is read only below 1 MiB and without a DOCTYPE or entity (`:125-151`); its words are never kept.
+  - The server's XML is read only below 1 MiB and without a DOCTYPE or entity (`:126-153`); its words are never kept.
   - A PUT may be written in place as it arrives, so nothing is sent under its own name: each file goes up under a temporary
-    one, its size is asked back, and it's renamed (`:566-663`). The key envelope is always written under a new number, never
+    one, its size is asked back, and it's renamed (`:574-671`). The key envelope is always written under a new number, never
     over a file (`Overwrite: F`), and read back before the one before it goes (`server/offsite_jobs.py:759-897`). What a stop
     left half sent is known as this install's by its first bytes, never by its name alone (`server/offsite_jobs.py:916-933`).
-  - A list with a refused entry, without the folder's own, or with an undated copy or envelope is refused whole, and
-    nothing is marked, written or deleted (`:805-846`).
+  - A list with a refused copy or envelope, without the folder's own entry, or with an undated copy or envelope is refused
+    whole: nothing is marked, written or deleted, and the card says so while it lasts (`:813-865`).
   - **Accepted:** WebDAV has no object lock, and an account that can rename files can usually delete them, so "My storage does"
     doesn't keep copies from someone who controls this server; a server's trash bin can still hold a deleted key envelope
     under an old phrase. README → Off-site copies → A WebDAV folder says both. The answer to an upload or a rename is
-    waited for up to 10 minutes, a second at a time, so a stop isn't held up (`:508-517`).
+    waited for up to 10 minutes, a second at a time, so a stop isn't held up (`:511-523`).
   Tests: `tests/test_offsite_webdav.py`.
 - **Disaster recovery** (`server/offsite_recover.py`, `docker/setup.py:252`, off-site 5):
   - it runs in the setup service, with no database and no route; it never imports `outside`, `settings` or
