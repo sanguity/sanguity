@@ -7,7 +7,7 @@ data in backups (#227): taken as it is, counted by a check, and put back by a re
 
   python3 tests/test_backups.py
 """
-import asyncio, base64, contextlib, hashlib, importlib.util, io, json, os, re, secrets, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
+import asyncio, base64, contextlib, errno, hashlib, importlib.util, io, json, os, re, secrets, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2741,8 +2741,20 @@ class Backups(unittest.TestCase):
             self.assertFalse(crypto.make_key_file(key))
             with open(key) as f:
                 self.assertEqual(f.read(), held)
+        # its reader's before the key is in it: stopped between the two, it's empty, not a key the reader can't open
+        os.remove(key)
+        sizes = []
+        self.assertTrue(crypto.make_key_file(key, lambda p: sizes.append(os.path.getsize(p))))
+        self.assertEqual(sizes, [0])
+        # where files can't be locked, a new one is made as ever, and an empty one is left: it may be another start's
+        with mock.patch.object(crypto.fcntl, "flock", side_effect=OSError(errno.ENOLCK, "No locks available")):
+            os.remove(key)
+            self.assertTrue(crypto.make_key_file(key))
+            with open(key, "w"):
+                pass
+            self.assertFalse(crypto.make_key_file(key))
+            self.assertEqual(os.path.getsize(key), 0)
 
-    @unittest.skipUnless(backup.fcntl, "no file locks here")
     def test_24d_two_starts_at_once_make_one_key(self):
         """Two processes that both find the key file empty (or missing) end up with one key, the same for both: a second
         one written over the first would leave what the first had sealed unreadable."""
