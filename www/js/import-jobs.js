@@ -229,7 +229,7 @@
   // box, never chosen for the person (#546), as is a match remembered before that to check (#569). -> {part, picked, wrong, kept, put}
   function labTable(j) {
     const listed = j.labs || [];
-    if (!listed.length) return {part: null, picked: () => ({}), wrong: () => null, kept: () => ({}), put: () => {}};
+    if (!listed.length) return {part: null, picked: () => ({}), wrong: () => null, kept: () => ({}), put: () => {}, moved: () => new Set()};
     const named = new Map((j.lab_targets || []).map(t => [t.name.toLowerCase(), t.name]));
     const rows = listed.map((l, i) => {
       const id = `imp${j.id}-lab${i}`, before = l.before;
@@ -244,7 +244,10 @@
       const top = before ? null : sure[0] || unsure[0];
       const said = before ? (before.target == null ? "Kept separate as before." : "Matched as before.")
                  : l.check && !top?.sure ? `Maybe: ${l.check.target}, matched before by a rule Sanguity no longer uses, so it's not used until an admin checks it. Pick it from the list to match it; your choice is used for later imports too.`
-                 : l.same ? `This profile has a series of this name now (${l.same}): left empty, its results go there.`   // (saved meanwhile, #497)
+                 // (saved meanwhile, #497; a name in another letter case is a series of its own, so it isn't said there)
+                 : l.asked ? `This profile has a series of this name now (${l.same}), in another unit: say what these results are below, or pick another series here.`
+                 : l.kept_apart ? `This profile has a series of this name now (${l.same}), in another unit: left empty, these results stay their own chart, as chosen before.`
+                 : l.same === l.name ? `This profile has a series of this name now (${l.same}): left empty, its results go there.`
                  : top ? (top.sure ? `Suggested: ${top.name}, ${top.reason}.` : `Maybe: ${top.name}, ${top.reason}. Pick it from the list to match it.`)
                  : "Nothing in this profile looks like it.";
       const why = node("span", {class: before ? "before" : "why", id: id + "-why", text: said});
@@ -293,7 +296,10 @@
       r.box.value = v;
       if (bad) r.box.dispatchEvent(new Event("change"));
     } };
-    return {part, picked, wrong, kept, put};
+    // the unit questions (by ref) not to be answered: their row's name, of a series saved meanwhile, was filed elsewhere
+    const moved = () => new Set(rows.filter(r => r.l.asked && r.read() && r.read().toLowerCase() !== r.l.same.toLowerCase())
+      .map(r => "u:" + r.l.ref.slice(2)));
+    return {part, picked, wrong, kept, put, moved};
   }
 
   /* (#1671) what tells a unit question's two groups of results apart, for a person to say if they're one test: their
@@ -358,8 +364,8 @@
     const picks = rs => Object.fromEntries(rs.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
     const picked = () => picks(rows), kept = () => picks(rows.filter(r => r.touched));   // (one picked for the person isn't put back in a review drawn again)
     // what stops Add, [what's said, where to choose], the part opened: another test picked with no test chosen, or one to be answered that isn't
-    const wrong = () => {
-      const r = rows.find(r => r.read() ? r.read().choice === "other" && !r.pick.value : unitNeeds(r.x));
+    const wrong = moved => {
+      const r = rows.filter(r => !moved.has(r.x.ref)).find(r => r.read() ? r.read().choice === "other" && !r.pick.value : unitNeeds(r.x));
       if (!r) return null;
       part.open = true;
       return r.read() ? ["Pick the test they are first.", r.pick] : [`Choose what the results of ${r.x.test} in ${r.x.unit} are first.`, r.li.querySelector("input")];
@@ -931,11 +937,11 @@
         add.addEventListener("click", async () => {
           const bad = labs.wrong();
           if (bad) { say("A lab name has a series that isn't there: pick one from its list, or leave it empty."); bad.focus(); return; }
-          const odd = units.wrong();
+          const moved = labs.moved(), odd = units.wrong(moved);
           if (odd) { say(odd[0]); odd[1].focus(); return; }
           f.held = card.contains(document.activeElement);
           busy(true); say("Adding…");
-          const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), units: units.picked(), same: same.picked()});
+          const ok = await act("confirm", {keep: [...dups.picked(), ...changes.picked()], labs: labs.picked(), units: Object.fromEntries(Object.entries(units.picked()).filter(([ref]) => !moved.has(ref))), same: same.picked()});
           if (ok === null) return;
           if (!ok) { busy(false); back(add); return; }
           saving();

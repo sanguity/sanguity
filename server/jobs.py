@@ -557,7 +557,7 @@ def _with_days(rng, watch):
     return {"from": min(days), "to": max(days)} if days else None
 
 
-PLANNED = "rule.5"   # which rule a review's names and units were planned by: raised when that changes what one offers
+PLANNED = "rule.6"   # which rule a review's names and units were planned by: raised when that changes what one offers
 
 
 def _stamp(db, pid):
@@ -690,6 +690,7 @@ def _save(db, j):
     keep = json.loads(j["keep"]) if j["keep"] else []
     sent = json.loads(crypto.dec(j["labs"])) if j["labs"] else {}
     held["units"] = unitreview.recheck(held.get("units"), data, held["labs"])   # (a plan made before its rule, #1671)
+    held["units"] = unitreview.without(held["units"], unitreview.elsewhere((held.get("labs") or {}).get("listed"), sent))
     picks = unitreview.choices(held.get("units"), json.loads(crypto.dec(j["units"])) if j["units"] else {})
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking
@@ -1116,7 +1117,8 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
         asked = (shown or {}).get("units")
         if unitreview.outdated(asked):   # (planned before an upgrade, on a page open since)
             raise Refused("What this import asks has changed since the page was opened. Reload the page and look again.", 409)
-        if (e := unitreview.unpicked(asked, units)):
+        moved = unitreview.elsewhere((shown or {}).get("labs"), labs)   # ("s:<i>", its question "u:<i>")
+        if (e := unitreview.unpicked([q for q in asked or [] if "s:" + q["ref"][2:] not in moved], units)):
             raise Refused(f"Choose what the results of {e['test']} in {e['unit']} are first.", 400)
         with _asked(db):   # the person's access asked again as it's saved
             n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=?, units=? WHERE id=?
