@@ -320,9 +320,10 @@ def candidates(db, pid, uid, prep_id, today):
     ents = [e for e in journal.listing(db, pid) if (summary._day(e.get("t")) or "") > s["date"]]
     ents.sort(key=lambda e: (str(e["t"]), e["id"]), reverse=True)
     cfg = settings.merged(db, pid, uid)
-    key_labs = set((cfg.get("overview") or {}).get("keyLabs") or [])
+    series = summary._series(data, ranges.config(cfg))
+    key_labs = set(summary.picked(series, (cfg.get("overview") or {}).get("keyLabs") or []))   # (#1648) each unit's
     rows = []
-    for x in summary.each(summary._series(data, ranges.config(cfg))):
+    for x in summary.each(series):
         pts = [p for p in x["pts"] if p["d"] > s["date"]]
         if pts:
             # (review) its newest flagged one, as the summary's out of range row, else its newest; read as a reference to

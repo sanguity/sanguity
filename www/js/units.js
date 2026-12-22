@@ -11,6 +11,9 @@
    ucValue / ucRange are the one conversion for anything else in a series' units (a reference range from elsewhere).
    Plain script, loaded in order by index.html before app.js; all files share one global scope. */
 "use strict";
+/* (#1648) a lab series' test, as server/units.py test_of has it: its name, or, one named for a unit that can't be
+   converted to its test's chart's ("Vitamin D, 25-OH (nmol/L)", s.unitAsk), its test's */
+const testOf = s => s.unitAsk?.test ?? s.name;
 const UNIT_PART = {conventional: "lab", si: "lab", lb: "weight", kg: "weight", F: "temperature", C: "temperature", cm: "height", ftin: "height"};   // height: #194
 /* the conversion this person chose for a conv map, as {to, a, b}, or null */
 function ucChoose(conv) {
