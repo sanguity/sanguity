@@ -35343,8 +35343,10 @@ def main():
                 check("…Taken tapped twice before the answer is in: held (aria-disabled) while it's on its way, one POST with its key, one dose (#1206)",
                       held1206 == ["true"] and len(posts1206) == 1 and posts1206[0] and js("(DATA.doses || []).length") == n1206 + 1, [held1206, posts1206])
                 posts1206.clear()
-                js("window.sgNow1206 = Date.now; Date.now = () => window.sgNow1206() + 86400000")   # the person's next day, the list still drawn
-                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first.locator(".dose-quick button:text-is('Mark taken')").click()
+                # the person's next day, the list still drawn: moved and tapped at once, or the page's own look at the day (every
+                # 30 seconds) can come between and draw the new day's list first
+                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first.locator(".dose-quick button:text-is('Mark taken')").evaluate(
+                    "b => { window.sgNow1206 = Date.now; Date.now = () => window.sgNow1206() + 86400000; b.click(); }")
                 settle(400)
                 day1206 = js("""(() => ({toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' '), day: DOSE_DAY, today: zToday(),
                     n: (DATA.doses || []).length}))()""")
