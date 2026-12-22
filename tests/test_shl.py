@@ -93,6 +93,14 @@ class Parsing(unittest.TestCase):
             shl.decrypt(jwe, self.KEY, limit=config.MB)
         self.assertEqual(e.exception.status, 413)
 
+    def test_reading_json_is_held_to_the_size_a_link_may_bring(self):
+        """What a text of nested empty lists would take in memory is counted before it's read, not by its bytes."""
+        with mock.patch.object(shl, "max_bytes", lambda: 100_000):   # weakened: SHL_MAX_MB made small so the test text is small; the count runs unmocked
+            self.assertEqual(shl.json_loads(b'{"files": []}'), {"files": []})
+            with self.assertRaises(shl.Refused) as e:
+                shl.json_loads(b'{"files":[' + b"[]," * 90_000 + b"[]]}")   # 270 kB, but 180 000 objects
+            self.assertEqual(e.exception.status, 413)
+
     def test_http_and_private_addresses_refused_before_any_connection(self):
         with mock.patch.object(shl, "ALLOW_PRIVATE", False), mock.patch("socket.create_connection") as conn:
             for url in ("http://shl.example.org/m", "https://127.0.0.1/m", "https://10.1.2.3/m", "https://[::1]/m",
@@ -443,6 +451,14 @@ class Links(unittest.TestCase):
         self.srv.manifest("/shl/many", [(shl.FHIR, jwe)] * 3)
         with given.settings(SHL_MAX_FILES="2"):
             r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/many", key), "confirm": True})
+        self.assertEqual(r.status_code, 413, r.text)
+
+    def test_what_files_unpack_to_counts_against_the_links_size(self):
+        key = os.urandom(32)
+        jwe = shl.encrypt(b"0" * 2_000_000, key, zip_=True)   # a few kB on the wire each
+        self.srv.manifest("/shl/unpacked", [(shl.FHIR, jwe)] * 3)
+        with mock.patch.object(shl, "max_bytes", lambda: 3_000_000):   # weakened: SHL_MAX_MB made small so the files are small; the count runs unmocked
+            r = self.post("import", {"link": shl.encode(self.srv.base + "/shl/unpacked", key), "confirm": True})
         self.assertEqual(r.status_code, 413, r.text)
 
     def dribble(self, head, pieces, tail=b""):

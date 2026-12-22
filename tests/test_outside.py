@@ -135,6 +135,25 @@ class Static(unittest.TestCase):
 class Gateway(unittest.TestCase):
     """net.py on its own."""
 
+    def test_a_chunk_size_that_is_not_plain_hex_digits_is_read_as_an_incomplete_answer(self):   # both connection classes
+        import socket
+        self.assertIs(net._Conn.response_class, net._Response)
+        self.assertIs(net._ConnHTTP.response_class, net._Response)
+        for size in (b"-1", b"+5", b"0x5", b"5_0", b" -1", b""):
+            a, b = socket.socketpair()
+            with a, b:
+                b.sendall(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + size + b"\r\nxxxxx\r\n0\r\n\r\n")
+                r = net._Response(a)
+                r.begin()
+                with self.assertRaises(http.client.IncompleteRead, msg=size):
+                    r.read(10)
+        a, b = socket.socketpair()
+        with a, b:   # a good one still reads (an extension after the size is skipped)
+            b.sendall(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nhello\r\n0\r\n\r\n")
+            r = net._Response(a)
+            r.begin()
+            self.assertEqual(r.read(), b"hello")
+
     def test_unlisted_host_refused_before_anything_is_recorded_or_sent(self):
         seen = []
         p = net.Permit("A test's own purpose", {"fhir.example.org"}, lambda h, why: seen.append((h, why)))
