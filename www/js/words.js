@@ -172,15 +172,15 @@ function wordsSections({allLabs = false} = {}) {
   return WORDS_ORDER.map(id => ({id, title: WORDS_HEADINGS[id], items: map[id]}));
 }
 
-/* case-insensitive multi-word filter across title, aliases, text, measures, why, credit and review line */
+/* case-insensitive multi-word filter across title, aliases, text, measures and why; not the credit nor the review line,
+   which most entries share */
 function wordsFilter(sections, q) {
   const words = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return sections;
   const out = [];
   for (const sec of sections) {
     const items = sec.items.filter(it => {
-      const review = typeof it.reviewed === "boolean" ? (it.reviewed ? EXPLAIN_SAYS.reviewed : EXPLAIN_SAYS.notReviewed) : "";
-      const hay = [it.title, ...(it.aliases || []), it.text, it.measures, it.why, it.credit, review].filter(Boolean).join(" ").toLowerCase();
+      const hay = [it.title, ...(it.aliases || []), it.text, it.measures, it.why].filter(Boolean).join(" ").toLowerCase();
       return words.every(w => hay.includes(w));
     });
     if (items.length) out.push({...sec, items});
