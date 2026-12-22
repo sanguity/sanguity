@@ -526,15 +526,25 @@ def load():
     return doc
 
 
+def _lab_name(e):
+    """The name the app gives a lab entry's test: its first lab's display or name in lab-aliases.json, else its name in
+    condition-presets.json, else the entry's first aka (a clinic's vital sign, which neither file names)."""
+    name = (lab_keys.spellings(e["labs"][0]) or (None,))[0] if e["labs"] else None
+    return common.lab_defs().get(name, {}).get("display") or name or (e.get("aka") or e["labs"])[0]
+
+
 @functools.lru_cache(maxsize=None)
 def index():
     """What the page reads (GET /api/explanations): each entry's text and credit, and the codes, spellings, panel
-    names, units and places that find it. Nothing else: no checked address, allow or house rules."""
+    names, units and places that find it. Nothing else: no checked address, allow or house rules. The spellings are
+    lower-case, but for an entry's first: its lab's name as the app shows it (_lab_name), which Words in your records
+    lists it by (www/js/words.js)."""
     doc = load()
     credit = {k: v["credit"] for k, v in doc["sources"].items()}
     labs, codes, names = [], {}, {}
     for n, e in enumerate(doc["labs"]):
         labs.append({"measures": e["measures"], "why": e["why"], "credit": credit[e["source"]], "reviewed": e["reviewed"]})
+        names.setdefault(_lab_name(e), n)
         for lab in e["labs"]:
             if presets.loinc_ok(lab):
                 codes[lab] = n
