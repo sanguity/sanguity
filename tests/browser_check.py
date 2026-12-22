@@ -26326,6 +26326,15 @@ def main():
             sharing_port_down()
 
         try:
+            start_part("sharing")   # sharing too: the page sheets of the pages about sharing, and Help (#1321; from pages-4, which ran up to its 30 minutes)
+            errs1321h = page_sheets_check(browser, base, page.context.cookies(), check, pages=("sharing.html", "share.html", "help.html"))
+            check("…and no script fails in page_sheets_check (sharing.html, share.html, help.html) (#1321)", not errs1321h, errs1321h)
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:   # report what was caught so far instead of a bare traceback
+            problems.append(f"check stopped: {stopped(e)}")
+
+        try:
             start_part("smoke")   # --part smoke (only by name): a pull request's quick check, under a minute
             # ---- smoke: what a pull request must not break, quickly. Every records tab renders its main content at 1400 and
             # 375 px (light), fits 375 px with nothing scrolling sideways and passes axe-core's WCAG A and AA rules at 1400 px,
@@ -53912,8 +53921,8 @@ def main():
             drop_profile([page], cpid)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was_profile)
             errs1321s = page_sheets_check(browser, base, page.context.cookies(), check,
-                                          pages=("index.html", "sharing.html", "share.html", "help.html"))   # (#1321, cold-load 2b) records, sharing and help stylesheets
-            check("…and no script fails in page_sheets_check (index.html, sharing.html, share.html, help.html) (#1321)", not errs1321s, errs1321s)
+                                          pages=("index.html",))   # (#1321, cold-load 2b) the records page's stylesheet (the others: pages-3 and sharing)
+            check("…and no script fails in page_sheets_check (index.html) (#1321)", not errs1321s, errs1321s)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
