@@ -2342,7 +2342,7 @@ plain on purpose (`AtRest`).
   `server/__main__.py:232-238`). Demo mode refuses to start with a sharing port (`demo.check_sharing`,
   `server/demo.py:331`). The container image exposes `8444` (`docker/app.Dockerfile`), and every deployment template
   leaves it unpublished by default (`compose.yaml`, `compose.release.yaml` and CasaOS have no active `8444` mapping and
-  keep theirs commented out under `app`; TrueNAS and Unraid are off/empty by default; checked by `deploy/check.py`).
+  keep theirs commented out under `app`; TrueNAS's is off by default; Unraid's template has none; checked by `deploy/check.py`).
 - **Review:** met (4.1.1 deny by default, 4.1.3 least privilege, 11.1.4 anti-automation, 14.4 headers). One
   finding, fixed before it merged: a body cut short (less sent than its `Content-Length`, then the connection closed)
   reached the share route, which failed on it, so each such request from the internet was an error in the log and in

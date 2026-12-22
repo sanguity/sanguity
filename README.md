@@ -285,7 +285,7 @@ checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it i
 is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
 of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
+template, a port to add on Unraid ([how](deploy/unraid/README.md)), a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
 keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
 a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
 connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
@@ -886,8 +886,9 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   container use `8444`, the port every template can publish) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
   port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
   `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
-  or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS (default
-  host port `38732`, off until published) or Unraid (empty by default) template. With **Sharing port's HTTPS** off, that
+  or `deploy/casaos/Sanguity/docker-compose.yml`, enable the optional **Sharing port** field in the TrueNAS template (default
+  host port `38732`, off until published), or add the port to the Unraid container
+  ([how](deploy/unraid/README.md)). With **Sharing port's HTTPS** off, that
   port serves plain HTTP: when your tunnel or reverse proxy runs on the same host, bind
   `127.0.0.1:${SHARING_PUBLISHED_PORT:-8732}:8444` (or restrict the port with a firewall) rather than exposing plain HTTP
   to the network.

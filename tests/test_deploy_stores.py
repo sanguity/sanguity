@@ -110,6 +110,7 @@ class StoreFile(Base):
             (put(["links", "home"], "http://x"), "https"),
             (put(["links", "files"], store["links"]["files"].rstrip("/")), "ends with /"),
             (put(["stores", "unraid", "media"], "https://media.example.test/"), "stores.unraid.media is TrueNAS's own"),
+            (put(["stores", "casaos", "optional_ports"], "x"), "stores.casaos.optional_ports is Unraid's own"),
             (put(["stores", "truenas", "media"], "http://media.sys.truenas.net/apps/sanguity/"), "https"),
             (put(["stores", "truenas", "media"], "https://media.sys.truenas.net/apps/sanguity"), "ends with /"),
             (put(["stores", "casaos", "icon"], "docs/stores/nope.svg"), "stores.casaos.icon: docs/stores/nope.svg isn't there"),
@@ -399,6 +400,12 @@ UNRAID_SUPPORT = "https://github.com/sanguity/sanguity/issues"   # store.yaml's 
 FIRST_STEPS_UNRAID = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the "
                       "container's log (Docker, Sanguity's icon, Logs), and in setup-code.txt in the Data folder. Keep a copy of "
                       "the Encryption key folder somewhere other than the data and its backups: without it, the records can't be read.")
+OPTIONAL_PORTS_UNRAID = (
+    " Two optional ports aren't published: built-in HTTPS and the sharing port. To publish one, turn it on in Sanguity first "
+    "(Settings, Install, General; give the sharing port the number 8444 there). Then edit the container in Unraid, choose Add "
+    "another Path, Port, Variable, Label or Device, and set Config Type to Port, Container Port to 8443 for built-in HTTPS or "
+    "8444 for the sharing port, and Host Port to a free port of the server. To stop publishing it, remove that port again: "
+    "left there with no number, it's published on a port Docker picks.")
 OVERVIEW = ("Your medical records, insurance claims and wearable data on one private timeline, on your own server. Sanguity "
             "brings together what your patient portals, insurers, phone and watch know about you: lab trends, visits, hospital "
             "stays, medications, documents and what your care actually cost. Upload the exports you can download, type records "
@@ -418,20 +425,18 @@ class Unraid(Base):
         got = {f.name: f.value for f in self.fs if f.where[0] != "xml-attr"}
         self.assertEqual(len(OVERVIEW), 1077)
         self.assertEqual(got, {
-            "Name": "Sanguity", "Overview": OVERVIEW, "Requires": FIRST_STEPS_UNRAID, "Category": "Productivity: Tools:",
+            "Name": "Sanguity", "Overview": OVERVIEW, "Requires": FIRST_STEPS_UNRAID + OPTIONAL_PORTS_UNRAID, "Category": "Productivity: Tools:",
             "Icon": FILES + ICON, "Screenshot": SHOTS,
             "Support": UNRAID_SUPPORT, "Project": "https://github.com/sanguity/sanguity",
             "Changes": "[b]See the changelog:[/b] https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md"})
 
     def test_every_config_has_words_but_the_legacy_ones(self):
         configs = {f.where[1]: f for f in self.fs if f.where[0] == "xml-attr"}
-        self.assertEqual(set(configs), {"8080", "8081", "8443", "8444", "RECEIVER_PORT", "/data", "/run/secrets/sanguity", "/backups",
+        self.assertEqual(set(configs), {"8080", "8081", "RECEIVER_PORT", "/data", "/run/secrets/sanguity", "/backups",
                                         "/watch", "/srv/records", "/config", "TZ", "PUID", "PGID", "SANGUITY_DEPLOYMENT"})
         self.assertEqual(configs["PUID"].name, "Config PUID's Description")
         self.assertEqual((configs["PUID"].value, configs["PUID"].source),
                          ("The user the app runs as, who owns its files (99 = nobody).", "stores.unraid.descriptions.PUID"))
-        self.assertEqual((configs["8443"].value, configs["8443"].source), (self.store["ports"]["https"], "ports.https"))
-        self.assertEqual((configs["8444"].value, configs["8444"].source), (self.store["ports"]["sharing"], "ports.sharing"))
         self.assertEqual(configs["TZ"].source, "variables.TZ")
         spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
         check = importlib.util.module_from_spec(spec)
@@ -484,7 +489,7 @@ class UnraidRun(Base):
     def test_the_templates_own(self):
         args = self.run_of()
         self.assertEqual(args[:4], ["run", "-d", "--name=Sanguity", "--net=bridge"])
-        self.assertEqual(self.after(args, "-p"), ["8730:8080/tcp", "8731:8081/tcp", ":8443/tcp", ":8444/tcp"])
+        self.assertEqual(self.after(args, "-p"), ["8730:8080/tcp", "8731:8081/tcp"], "built-in HTTPS and the sharing port aren't published (#2019)")
         at = "/mnt/user/appdata/sanguity"
         self.assertEqual(self.after(args, "-v"), [f"{at}/data:/data:rw", f"{at}-key:/run/secrets/sanguity:rw", f"{at}/backups:/backups:rw",
                                                   f"{at}/watch:/watch:rw", f"{at}/records:/srv/records:ro", f"{at}/config:/config:ro"])
@@ -501,6 +506,11 @@ class UnraidRun(Base):
         self.assertFalse([v for v in self.after(args, "-v") if "/config" in v], "a folder left empty isn't mounted")
         self.assertIn("TZ=Europe/London", args)
         self.assertEqual(args[-1], "x:ci")
+
+    def test_a_port_left_empty_is_still_passed(self):
+        """(#2019) As Unraid does, and Docker then picks the server's port: why the template has no empty one."""
+        args = self.run_of(lambda t: t.replace("</Container>", '  <Config Name="P" Target="8443" Default="" Mode="tcp" Type="Port"></Config>\n</Container>'))
+        self.assertEqual(self.after(args, "-p")[2:], [":8443/tcp"])
 
     def test_what_it_refuses(self):
         for change, kw, said in ((lambda t: t, {"values": {"/nope": "x"}}, "no Config has the Target /nope"),
@@ -655,11 +665,12 @@ class Whole(Base):
         fs = self.s.fields(self.s.load(tmp), tmp)
         # owner OK 2026-12-18 (#1758 Q3, Q4): 66 -> 67, the TrueNAS template's note (tpl.notes.add_info) is one more field
         # (#1339): 67 -> 69, sharing_port in TrueNAS questions.yaml and port 8444 in Unraid sanguity.xml
-        self.assertEqual(len(fs), 69)
+        # (#2019): 69 -> 67, Unraid's 24 -> 22: its template has no field for ports 8443 and 8444
+        self.assertEqual(len(fs), 67)
         self.assertEqual(collections.Counter(f.file for f in fs), {
             TRUENAS + "app.yaml": 9, TRUENAS + "item.yaml": 4, TRUENAS + "README.md": 1, TRUENAS + "questions.yaml": 11,
-            TRUENAS + "templates/docker-compose.yaml": 1, UNRAID: 24, CASAOS: 19})
-        self.assertEqual(len({(f.file, f.name) for f in fs}), 69, "each field's name is its own")
+            TRUENAS + "templates/docker-compose.yaml": 1, UNRAID: 22, CASAOS: 19})
+        self.assertEqual(len({(f.file, f.name) for f in fs}), 67, "each field's name is its own")
         for f in fs:
             with self.subTest(file=f.file, field=f.name):
                 old = read(tmp, f.file)
@@ -675,7 +686,7 @@ class Whole(Base):
         tmp = self.tree()
         for f in self.s.fields(self.s.load(tmp), tmp):
             self.edit(tmp, f.file, lambda t: self.s.put(t, f.where, ["x"] if isinstance(f.value, list) else "x"))
-        self.assertEqual(len(self.s.check(tmp)), 69)   # owner OK 2026-12-18 (#1758 Q4): 67; (#1339): +2 sharing port fields
+        self.assertEqual(len(self.s.check(tmp)), 67)   # owner OK 2026-12-18 (#1758 Q4): 67; (#1339): +2 sharing port fields; (#2019): -2, Unraid's ports
         changed, left = self.s.write(tmp)
         self.assertEqual((sorted(changed), left), (sorted(self.s.FILES), []))
         for file in self.s.FILES:
@@ -1016,14 +1027,14 @@ class CommandLine(Base):
     def test_check_and_write(self):
         tmp = self.tree()
         code, lines = self.run_it(tmp, "--check")
-        # owner OK 2026-12-18 (#1758 Q4): 66 -> 67; (#1339): 67 -> 69, sharing port in TrueNAS and Unraid
-        self.assertEqual((code, lines[-1:]), (0, ["69 fields from deploy/store.yaml, 0 not as it says"]), lines)
+        # owner OK 2026-12-18 (#1758 Q4): 66 -> 67; (#1339): 67 -> 69, sharing port in TrueNAS and Unraid; (#2019): 69 -> 67
+        self.assertEqual((code, lines[-1:]), (0, ["67 fields from deploy/store.yaml, 0 not as it says"]), lines)
         item = TRUENAS + "item.yaml"
         self.edit(tmp, item, lambda t: self.s.put(t, ("dump", "tags"), ["x"]))
         code, lines = self.run_it(tmp, "--check")
         self.assertEqual(code, 1, lines)
         self.assertTrue([l for l in lines if l.startswith(f"FAIL   {item}: tags")], lines)
-        self.assertEqual(lines[-1], "69 fields from deploy/store.yaml, 1 not as it says")
+        self.assertEqual(lines[-1], "67 fields from deploy/store.yaml, 1 not as it says")
         code, lines = self.run_it(tmp)
         self.assertEqual(code, 0, lines)
         self.assertIn(f"wrote {item}", lines)
@@ -1050,7 +1061,7 @@ class CommandLine(Base):
         code, lines = self.run_it(tmp, *args)
         self.assertEqual((code, lines[-1]), (1, "no store files written, 3 wrong"))
         self.assertEqual(self.run_it(tmp, "bundle", "--version", v)[0], 2)   # --digest and --out are needed
-        self.assertEqual(self.run_it(tmp, "--check")[1][-1], "69 fields from deploy/store.yaml, 0 not as it says")
+        self.assertEqual(self.run_it(tmp, "--check")[1][-1], "67 fields from deploy/store.yaml, 0 not as it says")
 
 
 if __name__ == "__main__":

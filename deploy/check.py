@@ -880,6 +880,15 @@ def unraid_plain(root):
         check(f"unraid: {k} is plain text, no < or > (CA's policy; #1757)", not re.search(r"[<>]", text), text[:80])
 
 
+def unraid_ports(configs):
+    """(#2019) The template's Port fields: the web app's and the receiver's only. Unraid passes Docker every Port field, and
+    one left empty is published on a port Docker picks, so built-in HTTPS and the sharing port have none."""
+    ports = {c.get("Target"): c.get("Default") for c in configs if c.get("Type") == "Port"}
+    check("unraid: publishes the web app on 8730 and the receiver on 8731, and no other port, not even an empty field (#2019)",
+          ports == {"8080": "8730", "8081": "8731"}, ports)
+    return ports
+
+
 def unraid(want):
     path = os.path.join(HERE, "unraid", "sanguity.xml")
     try:
@@ -914,17 +923,12 @@ def unraid(want):
     for t, ro in needed.items():
         if t in paths:
             check(f"unraid: {t} is {'read-only' if ro else 'writable'}", (paths[t] == "ro") == ro, paths[t])
-    ports = {int(c.get("Target")): int(c.get("Default")) for c in configs if c.get("Type") == "Port" and c.get("Default")}
-    check("unraid: publishes the web app on 8730 and the receiver on 8731", ports == {8080: 8730, 8081: 8731}, ports)
-    https = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8443"), None)
-    check("unraid: a built-in HTTPS port field (8443), empty (not published) by default (#1159)",
-          https is not None and https.get("Default") == "" and https.get("Required") == "false", https is not None and https.attrib)
-    sharing = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8444"), None)
-    check("unraid: a sharing port field (8444), empty (not published) by default (#1339)",
-          sharing is not None and sharing.get("Default") == "" and sharing.get("Required") == "false", sharing is not None and sharing.attrib)
+    ports = unraid_ports(configs)
+    requires = root.findtext("Requires") or ""
+    check("unraid: Requires says how to publish built-in HTTPS (8443) and the sharing port (8444) (#2019)", "8443" in requires and "8444" in requires)
     rp = next((c for c in configs if c.get("Type") == "Variable" and c.get("Target") == "RECEIVER_PORT"), None)
     check("unraid: the app gets the receiver's published port, the same default, for the phone upload address (#1007)",
-          rp is not None and rp.get("Default") == str(ports.get(8081)) and rp.get("Required") == "true", rp is not None and rp.attrib)
+          rp is not None and rp.get("Default") == ports.get("8081") and rp.get("Required") == "true", rp is not None and rp.attrib)
     variables = {c.get("Target") for c in configs if c.get("Type") == "Variable"}
     check("unraid: sets PUID, PGID and TZ", {"PUID", "PGID", "TZ"} <= variables, sorted(variables))
     check("unraid: sets only the container's own variables, and the legacy fields (#1158)", variables <= TEMPLATE_ENV | LEGACY,

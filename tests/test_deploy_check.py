@@ -121,6 +121,18 @@ class UnraidPlainText(unittest.TestCase):
         self.assertTrue(self.fails(Requires="x > y"))
         self.assertEqual(len(self.fails(Overview="a <b>", Requires="x > y")), 2)
 
+    def test_only_the_two_ports_with_a_number(self):
+        """(#2019) Unraid publishes every Port field, one left empty on a port Docker picks."""
+        def ports(*more):
+            root = copy.deepcopy(self.root)
+            for target, value in more:
+                ET.SubElement(root, "Config", Type="Port", Target=target, Default=value).text = value
+            del self.check.failed[:], self.check.passed[:]
+            self.check.unraid_ports(root.findall("Config"))
+            self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+            return len(self.check.failed)
+        self.assertEqual([ports(), ports(("8443", "")), ports(("8444", "")), ports(("8444", "8732"))], [0, 1, 1, 1])
+
 
 class CasaOSServices(unittest.TestCase):
     """(#1757) Each CasaOS service's own x-casaos describes every variable, port and folder it has, once each, with
