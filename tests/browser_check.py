@@ -19399,6 +19399,50 @@ def lab_ahead_1671_check(check, browser, base, cookies):
     return errs
 
 
+def overview_left_out_1268_check(check, browser, base, cookies):
+    """(#1268) Labs outside their range that Key labs' list leaves out (not a key lab, and not tested within two weeks
+    of the latest draw) are counted under it, as a link to Labs' Latest on everything on file, whose headline counts
+    them; nothing new where there are none. Returns script errors."""
+    from server import clock
+    errs, pids = [], []
+    ctx = page_clock(browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+
+    def overview(pid):
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#ovOut')", timeout=20000)
+        return js("""() => [document.querySelector('#ovOut .ov-out-say').textContent, [...document.querySelectorAll('#ovOut .ov-row .n')].map(x => x.textContent),
+            [...document.querySelectorAll('#ovOut a')].map(a => [a.textContent, a.getAttribute('href')])]""")
+    try:
+        d900, d200, d30 = [(clock.today() - dt1751.timedelta(days=n)).isoformat() for n in (900, 200, 30)]
+        fine = {"Hemoglobin": ("g/dL", [(d30, 14.0, 13.5, 17.5, "")])}
+        pids.append(fictional_labs("Left out of Key labs (fictional)", {
+            **fine, "Creatinine": ("mg/dL", [(d200, 1.9, 0.6, 1.3, "H")]),
+            "Alkaline Phosphatase": ("U/L", [(d200, 180, 40, 130, "H")]), "Ferritin": ("ng/mL", [(d900, 12, 30, 400, "L")])}))
+        pids.append(fictional_labs("Nothing left out (fictional)", fine))
+        got = overview(pids[0])
+        line = "2 other labs are outside their reference range at their latest results."
+        check("Key labs counts the labs outside their range that its list leaves out (#1268), in Labs' words, as a link to Labs' Latest",
+              got[1] == ["Creatinine"] and got[2] == [[line, "#labs-latest"]], got)
+        page.locator("#ovOut a").click()
+        page.wait_for_function("state.tab === 'labs' && state.labsView === 'latest' && !!document.querySelector('#ltFind').textContent", timeout=20000)
+        there = js("[state.preset, document.getElementById('ltFind').textContent]")
+        check("…which opens Labs' Latest on everything on file, its headline counting them beside the one listed",
+              there == ["all", "3 of 4 labs are outside their reference range at their latest results."], there)
+        got = overview(pids[1])
+        check("…and with none left out there's no such line", got == ["Nothing outside its reference range at its latest result.", [], []], got)
+    except Exception as e:
+        check("Key labs' count of the labs left out (#1268) ran", False, stopped(e))
+    finally:
+        ctx.close()
+        if pids:
+            fictional_gone(*pids)
+    return errs
+
+
 def med_lane_stale_1682_check(check, browser, base, cookies):
     """(#1682, review) As the owner whose cookies are given, on profile 1's Medications at 1400 px, with a dose logged
     today from Today (deleted after) and the records ending 400 days before today (the records' span, state.max, set
@@ -54967,6 +55011,8 @@ def main():
             check("…and no script fails in page_sheets_check (index.html) (#1321)", not errs1321s, errs1321s)
             errs1671 = lab_ahead_1671_check(check, browser, base, page.context.cookies())
             check("…and no script fails with a lab result dated ahead (#1671)", not errs1671, errs1671)
+            errs1268 = overview_left_out_1268_check(check, browser, base, page.context.cookies())
+            check("…and no script fails counting the labs Key labs leaves out (#1268)", not errs1268, errs1268)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
