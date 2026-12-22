@@ -14,8 +14,6 @@ process).
 |---|---|---|
 | Web UI port | 8080 | 8730 |
 | Watch receiver port | 8081 | 8731 |
-| Built-in HTTPS port (advanced, off until set) | 8443 | (empty) |
-| Sharing port (advanced, off until set, #1339) | 8444 | (empty) |
 | Watch receiver port, for the upload address (the same number again: the app gives it in the phone's upload address, #1007) | `RECEIVER_PORT` | 8731 |
 | Data | `/data` | `/mnt/user/appdata/sanguity/data` |
 | Encryption key | `/run/secrets/sanguity` | `/mnt/user/appdata/sanguity-key` |
@@ -25,6 +23,19 @@ process).
 | Config files (advanced, read-only) | `/config` | `/mnt/user/appdata/sanguity/config` |
 | Time zone | `TZ` | `UTC` |
 | PUID / PGID (advanced) | | 99 / 100 |
+
+**Built-in HTTPS and the sharing port** (#1159, #1339) aren't published, and have no field in the template: Unraid hands
+Docker every port field, and one left empty is published on a port Docker picks (#2019). To publish one:
+
+1. In Sanguity, turn it on under **Settings → Install → General**: Built-in HTTPS under Host, or the sharing port, with the
+   number 8444.
+2. In Unraid: Docker → Sanguity's icon → Edit → **Add another Path, Port, Variable, Label or Device**.
+3. **Config Type** Port, **Container Port** 8443 (built-in HTTPS) or 8444 (the sharing port), **Host Port** a free port of
+   the server, **Connection Type** TCP. Click Save, then Apply.
+
+To stop publishing it, remove that port and click Apply. A container made from an earlier template keeps its own copy of the
+fields: if its **Built-in HTTPS port** or **Sharing port** is empty, remove it the same way (Edit, Show more settings,
+Remove, Apply).
 
 The key has its own appdata folder, `sanguity-key`, not one inside `sanguity/`. A backup of `appdata/sanguity`
 (for example with the Appdata Backup plugin) then doesn't carry the key along with the data. Keep a copy of

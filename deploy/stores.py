@@ -39,7 +39,7 @@ KEYS = ("name", "tagline", "description", "not_advice", "keywords", "developer",
         "screenshots", "thumbnail", "folders", "ports", "variables", "stores")
 LINKS = ("home", "docs", "changelog", "support", "files")
 STORES = ("truenas", "unraid", "casaos")
-STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support", "media", "icon")
+STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support", "media", "icon", "optional_ports")
 PORTS = ("web", "receiver", "https", "sharing")
 WORDS = ("folders", "ports", "variables")   # the shared words, a store's own descriptions name one of their keys
 PLACEHOLDERS = {"first_run": {"log", "data"}, "key_note": {"key"}}
@@ -149,6 +149,8 @@ def problems(store, root=ROOT):
             out.append(f"{STORE}: stores.{s}.media is TrueNAS's own (its catalog's picture host); no other store has one")
         elif isinstance(own.get("media"), str) and own["media"].startswith("https://") and not own["media"].endswith("/"):
             out.append(f"{STORE}: stores.{s}.media isn't a folder's address: the pictures' paths follow it, so it ends with /")
+        if "optional_ports" in own and s != "unraid":
+            out.append(f"{STORE}: stores.{s}.optional_ports is Unraid's own (its template has no field for them); no other store shows it")
     for k, want in PLACEHOLDERS.items():
         if isinstance(store.get(k), str) and _fields_of(store[k]) != want:
             out.append(f"{STORE}: {k} uses exactly " + " and ".join("{" + w + "}" for w in sorted(want, reverse=True)))
@@ -480,14 +482,15 @@ def truenas(store, root):
 
 
 UNRAID = "deploy/unraid/sanguity.xml"
-UNRAID_PORTS = {"8080": "web", "8081": "receiver", "8443": "https", "8444": "sharing"}   # each Port Config's role, by its container port
+# each Port Config's role, by its container port. None for 8443 and 8444 (#2019): stores.unraid.optional_ports says why
+UNRAID_PORTS = {"8080": "web", "8081": "receiver"}
 # (#1158) the legacy fields, going away, keep their own words: deploy/check.py's LEGACY
 UNRAID_OWN_WORDS = {"PUBLIC_ORIGINS", "COOKIE_SECURE"}
 
 
 def unraid(store, root):
     """(fields, missing words) of the Unraid template: its name, Overview (Unraid's markup: [br]), category, pictures,
-    Requires (the first steps), links, and the Description of every Config but the legacy ones."""
+    Requires (the first steps, then the optional ports), links, and the Description of every Config but the legacy ones."""
     fr, kn = first_steps(store, "unraid")
     d, links = store["description"], store["links"]
     own = store["stores"]["unraid"]
@@ -501,7 +504,8 @@ def unraid(store, root):
     out.append(Field(UNRAID, "Screenshot", ("xml-list", "Screenshot", "Icon"), [url(store, p) for p in store["screenshots"]],
                      "links.files and screenshots"))
     out += [Field(UNRAID, tag, ("xml-text", tag), v, src) for tag, v, src in (
-        ("Requires", f"{fr} {kn}", "first_run, key_note and stores.unraid"), ("Support", support, support_from),
+        ("Requires", " ".join([fr, kn, *([own["optional_ports"]] if own.get("optional_ports") else [])]),
+         "first_run, key_note and stores.unraid"), ("Support", support, support_from),
         ("Project", links["home"], "links.home"), ("Changes", "[b]See the changelog:[/b] " + links["changelog"], "links.changelog"))]
     missing = []
     if _unreadable(root, UNRAID):

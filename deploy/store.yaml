@@ -103,6 +103,14 @@ stores:
     log: the container's log (Docker, Sanguity's icon, Logs)
     data: the Data folder
     key: the Encryption key folder
+    # (#2019) shown after the first steps (Requires). The template has no field for these two: Unraid publishes every
+    # Port field, and one left empty lands on a port Docker picks. The labels are those of its Edit page
+    optional_ports: >-
+      Two optional ports aren't published: built-in HTTPS and the sharing port. To publish one, turn it on in Sanguity
+      first (Settings, Install, General; give the sharing port the number 8444 there). Then edit the container in Unraid,
+      choose Add another Path, Port, Variable, Label or Device, and set Config Type to Port, Container Port to 8443 for
+      built-in HTTPS or 8444 for the sharing port, and Host Port to a free port of the server. To stop publishing it,
+      remove that port again: left there with no number, it's published on a port Docker picks.
     descriptions:
       PUID: The user the app runs as, who owns its files (99 = nobody).
       PGID: The group the app runs as (100 = users).

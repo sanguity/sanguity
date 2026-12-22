@@ -175,7 +175,10 @@ jobs:
         run: |
           mapfile -d '' args < <(/usr/bin/python3 -I deploy/stores.py unraid-run --template "$FILES/unraid/templates/sanguity.xml" --image "$IMAGE:$TAG")
           docker "${args[@]}"
-          docker port Sanguity
+          ports=$(docker port Sanguity); echo "$ports"
+          grep -q '^8080/' <<< "$ports" || { echo "the web port isn't published"; exit 1; }
+          # (#2019) built-in HTTPS and the sharing port: published only by someone who adds them
+          if grep -E '^(8443|8444)/' <<< "$ports"; then echo "a port nobody asked for is published"; exit 1; fi
           echo "APP=Sanguity" >> "$GITHUB_ENV"
 
       # build_dist.sh installs its Python packages with pip, which Ubuntu's own Python refuses unless told otherwise

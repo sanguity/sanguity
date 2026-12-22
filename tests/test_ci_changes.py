@@ -1055,6 +1055,16 @@ class StoreDeployTests(unittest.TestCase):
 
     def test_unraid(self):
         self.assertIn('deploy/stores.py unraid-run --template "$FILES/unraid/templates/sanguity.xml" --image "$IMAGE:$TAG")', self.one("unraid-run"))
+        lines = self.one("unraid-run").splitlines()
+        at = next(i for i, l in enumerate(lines) if "docker port Sanguity" in l)
+        check = "\n".join(lines[at:lines.index('echo "APP=Sanguity" >> "$GITHUB_ENV"')])
+        both = "8080/tcp -> 0.0.0.0:8730\n8081/tcp -> 0.0.0.0:8731\n"
+        for said, ok in ((both, True), (both + "8443/tcp -> 0.0.0.0:32768\n", False), (both + "8444/tcp -> [::]:32769\n", False),
+                         ("", False)):   # (#2019)
+            with self.subTest(said):
+                got = subprocess.run(["bash", "-e", "-c", 'docker() { printf %s "$SAID"; }\n' + check], capture_output=True, text=True,
+                                     env={"PATH": os.environ["PATH"], "SAID": said})
+                self.assertEqual(got.returncode == 0, ok, got.stdout + got.stderr)
         steps = workflow()["jobs"]["release-image"]["steps"]
         aio = next(str(s["run"]) for s in steps if "--name sanguity-aio" in str(s.get("run", "")))
         self.assertIn("deploy/stores.py unraid-run --image sanguity-release:ci --name sanguity-aio", aio)
