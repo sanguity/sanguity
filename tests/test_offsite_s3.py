@@ -916,6 +916,50 @@ class Test(WithFake):
                                      "said": "Object lock isn't on for this bucket, so copies can't be locked. Turn it on "
                                              "when making a bucket, or set the lock to 0 days."})
 
+    def test_a_storage_that_won_t_say_about_object_lock(self):
+        """(#156, off-site 8) R2 has no such request, and a key given only what copies need may not ask: with no lock
+        asked for the test still passes, saying it couldn't tell. With one asked for it fails: copies couldn't be locked."""
+        for status, code in ((501, "NotImplemented"), (403, "AccessDenied"), (400, "InvalidRequest"), (405, "MethodNotAllowed"),
+                             (404, "NotFound")):
+            with self.subTest(status=status):
+                self.fake.fail("GET", "lock", status, code)
+                self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": True, "said": offsite_s3.LOCK_UNKNOWN})
+                self.fake.fail("GET", "lock", status, code)
+                self.assertEqual(make(self.fake).test(lock_days=30)[-1],
+                                 {"step": "lock", "ok": False, "said": offsite_s3.LOCK_UNKNOWN_ASKED})
+        self.assertEqual(offsite_s3.LOCK_UNKNOWN,
+                         "Couldn't tell whether this bucket has object lock: the storage doesn't say, or the key isn't allowed "
+                         "to ask. Sanguity won't lock copies there.")
+        self.assertEqual(offsite_s3.LOCK_UNKNOWN_ASKED,
+                         "Couldn't tell whether this bucket has object lock, so copies can't be locked. Set the lock to 0 days, "
+                         "or let the key read the bucket's object lock.")
+
+    def test_a_storage_that_answers_the_lock_question_with_something_else(self):
+        """One that ignores ?object-lock and lists the bucket hasn't said there's no lock."""
+        query = {"list-type": "2", "prefix": "sanguity/"}
+        self.fake._on_lock = lambda h, method, bucket, key, _query, body: self.fake._on_list(h, method, bucket, key, query, body)
+        self.assertIsNone(make(self.fake).lock_on())
+        self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": True, "said": offsite_s3.LOCK_UNKNOWN})
+        self.assertEqual(make(self.fake).test(lock_days=30)[-1]["said"], offsite_s3.LOCK_UNKNOWN_ASKED)
+
+    def test_a_lock_question_that_only_failed_is_never_a_pass(self):
+        """A bucket that may well have a lock: one question that failed (not answering, asked to slow down, another
+        refusal's own reason, an answer from something before the storage) still fails the test, in its own words."""
+        self.fake.lock = True
+        for status, code, times, said in ((503, None, 3, E.UNAVAILABLE.format(status=503)), (503, "SlowDown", 3, E.SLOW_DOWN),
+                                          (500, "InternalError", 3, E.UNAVAILABLE.format(status=500)),
+                                          (520, None, 1, E.UNAVAILABLE.format(status=520)),
+                                          (429, "TooManyRequests", 1, E.OTHER.format(status=429)),
+                                          (403, "SignatureDoesNotMatch", 1, E.WRONG_SECRET),
+                                          (403, "RequestTimeTooSkewed", 1, E.SKEWED), (404, "NoSuchBucket", 1, E.NO_BUCKET)):
+            with self.subTest(status=status, code=code):
+                self.fake.fail("GET", "lock", status, code, times=times)
+                self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": False, "said": said})
+        for status in (200, 403):   # (a page of a proxy's, not the storage's)
+            with self.subTest(html=status):
+                self.fake._on_lock = lambda h, *_a, status=status: self.fake._send(h, status, b"<html><p>zq7 not closed</html>")
+                self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": False, "said": E.NOT_S3})
+
     def test_the_first_failing_step_ends_it(self):
         self.fake.fail("PUT", "object", 403, "AccessDenied")
         self.assertEqual(make(self.fake).test(), [{"step": "write", "ok": False, "said": E.ACCESS_DENIED}])

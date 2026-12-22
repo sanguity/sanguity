@@ -21,7 +21,8 @@ every part, so the storage refuses bytes changed on the way.
     .get(name, into, progress=None, most=None) -> its size   into a file made new (mode 600)
     .list() -> [{"name", "size", "at"}]       every object directly in the folder, all pages, or S3Error: never part
     .delete(name)                             (one already gone is fine)
-    .lock_on() -> bool                        whether the bucket has object lock on
+    .lock_on() -> bool or None                whether the bucket has object lock on (None: its answer is about something else)
+    .lock_known() -> bool or None             the same, None too where the storage won't say
     .test(deletes, lock_days) -> [{"step", "ok", "said"}]   Test connection
     .abort_stale() -> n                       multipart uploads of copies left unfinished STALE ago, aborted
   S3Error: .said, one of its sentences and the whole message; .code (an error code of the allow-list, or None),
@@ -128,6 +129,11 @@ STALE = 7 * 86400   # an unfinished multipart upload of a copy this old is abort
 _ETAG = re.compile(r'"[\x20-\x7e]{0,126}"')
 _UPLOAD_ID = re.compile(r"[\x21-\x7e]{1,1024}")
 TEST_BODY = b"Sanguity's connection test. Safe to delete.\n"
+LOCK_UNSAID = frozenset({400, 403, 404, 405, 501})   # how a storage refuses the object lock question itself (lock_known)
+LOCK_UNKNOWN = ("Couldn't tell whether this bucket has object lock: the storage doesn't say, or the key isn't allowed to "
+                "ask. Sanguity won't lock copies there.")
+LOCK_UNKNOWN_ASKED = ("Couldn't tell whether this bucket has object lock, so copies can't be locked. Set the lock to 0 "
+                      "days, or let the key read the bucket's object lock.")
 
 
 class S3Error(Exception):
@@ -651,7 +657,8 @@ class Target:
             raise refused
 
     def lock_on(self):
-        """Whether the bucket has object lock on (S3Error for anything but yes or no)."""
+        """Whether the bucket has object lock on, None when it answers with something else (a storage that ignores the
+        question and lists the bucket). S3Error for a refusal or an answer that isn't XML."""
         try:
             _, _, raw = self._request("GET", None, {"object-lock": ""})
         except S3Error as e:
@@ -661,7 +668,21 @@ class Target:
         fields = _fields(raw)
         if fields is None:
             raise S3Error(S3Error.NOT_S3)
+        if "ObjectLockConfiguration" not in fields:
+            return None
         return fields.get("ObjectLockConfiguration/ObjectLockEnabled") == "Enabled"
+
+    def lock_known(self):
+        """lock_on(), or None where the storage refuses the question itself: it has no such request (Cloudflare R2), or
+        the key may not ask. Never None for a question that only failed (not answering, asked to slow down, a refusal
+        with a reason of its own, an answer that isn't the storage's): that's raised, as the bucket may have a lock."""
+        try:
+            return self.lock_on()
+        except S3Error as e:
+            if (e.retry or e.status not in LOCK_UNSAID or e.code not in (None, "AccessDenied")
+                    or e.said == S3Error.NOT_S3):
+                raise
+        return None
 
     def test(self, deletes="sanguity", lock_days=0):
         """Test connection: write a test file (sanguity-test-<16 hex>.txt, TEST_BODY), list the folder, read it back,
@@ -697,7 +718,10 @@ class Target:
                 left = False
                 step("delete", True, "Deleted the test file.")
             current = "lock"
-            if self.lock_on():
+            locks = self.lock_known()
+            if locks is None:   # (said as unknown, never as "isn't on"; a lock asked for isn't promised)
+                step("lock", not lock_days, LOCK_UNKNOWN_ASKED if lock_days else LOCK_UNKNOWN)
+            elif locks:
                 step("lock", True, "Object lock is on for this bucket, so copies can be locked.")
             elif not lock_days:
                 step("lock", True, "Object lock isn't on for this bucket. Copies aren't locked.")
