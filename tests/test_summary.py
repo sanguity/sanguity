@@ -1671,6 +1671,8 @@ class SayTrue(unittest.TestCase):
                 ("a series has the row's name", [(hcv, d, "Reactive"), ("HEP C AB", "2026-12-01T08:00:00", "Nonreactive")], [row]),
                 ("another result could be the row's", [(hcv, d, "Reactive"), ("Syphilis screen", d, "Reactive")], [row]),
                 ("two rows it could be", [(hcv, d, "Reactive")], [row, self.report(2, d, ["RPR", "Reactive", "", "", ""])]),
+                ("a result of the day before has no row left that day", [("RPR", "2026-12-13T08:00:00", "Reactive"), ("RPR", "2026-12-13T09:00:00", "Reactive"),
+                                                                         (hcv, d, "Reactive")], [row, self.report(2, "2026-12-13", ["RPR", "Reactive", "", "", ""])]),
                 ("another day's row", [(hcv, "2026-12-13T08:00:00", "Reactive")], [row])):
             with self.subTest(why):
                 got, text = self.said_by(texts, *reports)
