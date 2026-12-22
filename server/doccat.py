@@ -1394,6 +1394,23 @@ def _kept_under(db, pid, marks):
     return {k: out.get(k, k) for k in marks}, {k for k in marks if later.get(k)}
 
 
+def _also_marked(body, marks):
+    """(#1398) body with a line added to its note for each of marks, the key document marks that a document's one legal kind
+    couldn't hold ("Also marked as <the kind's words> (kept at <place>) before this version."), each only where the note
+    stays within NOTE_MOST (the person's own words are never cut) and doesn't say it already. -> (body, put in, left out)."""
+    note, put_in, left = body.get("note") or "", 0, 0
+    for m in marks:
+        line = f"Also marked as {keydocs.KINDS.get(m.get('kind'), m.get('kind'))}" + (f" (kept at {m['kept']})" if m.get("kept") else "") + " before this version."
+        if line in note.split("\n"):
+            continue
+        more = f"{note}\n{line}" if note else line
+        if len(more) > NOTE_MOST:
+            left += 1
+        else:
+            note, put_in = more, put_in + 1
+    return ({**body, "note": note} if note else body), put_in, left
+
+
 def move_profile(db, pid, marks=None, merge_later=False):
     """The profile's keyDocs setting (marks: its value, keydocs.check's; else read) made rows of the catalogue, each
     {"kind": "key", "keyKind", "kept", "filed": true}, and the setting put to {}. A key that has a row already keeps
@@ -1408,23 +1425,31 @@ def move_profile(db, pid, marks=None, merge_later=False):
     if not marks:
         return 0
     under, later = _kept_under(db, pid, marks)
-    made, merge = {}, set()   # merge: keys made only by a later record's mark (one holding the file, not the first)
+    made, merge, also = {}, set(), {}   # merge: keys made only by a later record's mark (one holding the file, not the first)
     for k in sorted(marks, key=lambda k: k != under[k]):   # a mark under the record's own key before one found otherwise
         m = marks[k]
         if under[k] not in made:
             made[under[k]] = clean({"kind": "key", "keyKind": m.get("kind"), "kept": m.get("kept") or "", "filed": True}, set())
             if k in later:
                 merge.add(under[k])
-    new = {}
+        elif (m.get("kind"), m.get("kept") or "") != (made[under[k]]["keyKind"], made[under[k]].get("kept") or ""):
+            also.setdefault(under[k], []).append(m)   # (#1398) a document has one legal kind: this mark goes in its note
+    new, noted, unplaced = {}, 0, 0
     for key, body in made.items():
         have = row(db, pid, key)
         if have is None:
+            body, put_in, left = _also_marked(body, also.get(key) or [])
             new[key] = body
+            noted, unplaced = noted + put_in, unplaced + left
         elif merge_later and key in merge and have["body"].get("kind") != "key":
             # (coordinator ruling) a later record's mark is never lost: the first record's row (an Add's Inbox row, say)
             # becomes the key document, its legal kind and Kept at the mark's, filed (a person made it), the rest kept.
             # A row of Kind "key" already is the first record's own mark, which wins: the later one adds nothing.
             new[key] = clean(body, {t["id"] for t in tags(db, pid)}, have["body"])
+            new[key], put_in, left = _also_marked(new[key], also.get(key) or [])
+            noted, unplaced = noted + put_in, unplaced + left
+    if noted or unplaced:
+        print(f"Profile {pid}: {noted} key document mark(s) put in a note, {unplaced} left out for want of room in it.", flush=True)
     if new and sum(b.get("kind") == "key" for b in rows(db, pid).values()) + len(new) > keydocs.MOST:
         raise CatalogError(f"At most {keydocs.MOST} key documents.")   # (the setting's own cap, now that it's emptied each time)
     for key, body in new.items():

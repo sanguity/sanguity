@@ -147,7 +147,7 @@ a command stores in today's terms (`manage import` of an export made now, before
 filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at start-up (and before a `manage` command
 that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
 (`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
-be moved keeps them in its setting, named in the log by number.
+be moved keeps them in its setting, named in the log by number. Two marks of one file with different legal kinds: the first record's is kept as the document's, and the other is added to the document's note ("Also marked as ...") where the note has room; the log says by number that one was put in a note.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.

@@ -1244,7 +1244,8 @@ plain on purpose (`AtRest`).
   restore) holds at most 100 marks, each key at most 400 characters (`keydocs.check`), and is moved into the catalogue
   as it's stored (`settings.put`, `doccat.move_profile`), or once at start-up (`doccat.move_keydocs`). A mark made in
   the app is refused past 100 key documents too (`doccat.change`), so a later settings import or restore is never
-  refused for it.
+  refused for it. A document has one legal kind: of two marks of one file the first record's is kept, and the other goes
+  into the document's note as one line (never cutting the person's own words), named in the log by profile number only.
 - **At rest:** since DOC-2 (#1401) a mark is the document's sealed row of the documents' catalogue (`doc_catalog`, Kind
   "key", found by a keyed hash of its record's key); each change is logged as a documents change
   (`{"change": "details", "count": 1}`, never the document or where it's kept).
