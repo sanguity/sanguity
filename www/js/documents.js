@@ -48,7 +48,7 @@ const docWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 function docLoad() {
   const pid = PROFILE && PROFILE.id;
-  if (pid == null || docList && docList.pid === pid) return;
+  if (pid == null || docList && docList.pid === pid && !docList.failed) return;   // (one that failed: asked again when next needed, #1398)
   if (!DATA || !(DATA.events || []).length) { docList = {pid, docs: []}; return; }   // no record, so no document: said at once (#199)
   const mine = docList = {pid, loading: true};   // the records changing, or another profile, while it's on its way: its answer dropped
   mine.drawn = api(`profiles/${pid}/documents`).then(r => r.ok ? r.json() : Promise.reject())   // (drawn: docFocusFirst waits for it)
