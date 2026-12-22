@@ -196,6 +196,61 @@ class RowsAddUp(unittest.TestCase):
         rows = [out["data"]["details"][e["id"]]["rows"][0] for e in out["data"]["events"] if e["k"] == "labitem"]
         return [tuple(r[:3]) for r in rows], out["warnings"]
 
+    SPLIT = 'Skipped {} with a comma in the value and no quote marks around it ("4,1"): '
+
+    def test_a_value_split_by_its_comma_isnt_saved_as_half(self):
+        """"4,1" without quote marks in a comma-delimited file was saved as 4, its unit as 1."""
+        good = "2025-03-20,Natrium,140"
+        for head, bad, whole in (
+                ("Date,Test,Value", ["Kalium,4,1", "Quick,13,5 H", "CRP,<0,5", "Kalium,4,1 mmol/L", "Thrombozyten,1,250", "TSH,0,0125", "Kalium,4,1,"], ""),
+                ("Date,Test,Value,Unit", ["Kalium,4,1,mmol/L", "Kalium,4,1,", "Kalium,4,1 mmol/L", "INR,2,5"], ",mmol/L"),
+                ("Date,Test,Value,Unit,Flag", ["Kalium,4,1,mmol/L,", "Kalium,4,1,mmol/L"], ",mmol/L,"),   # (the last cell left out)
+                ("Date,Test,Value,Unit,Reference range", ["Kalium,4,1,mmol/L,3,5-5,1"], ",mmol/L,135-145"),
+                ("Date,Test,Value,Range", ["Kalium,4,1,3-5"], ",135-145"),
+                ("Date,Test,Value,Einheit,Notiz", ["Kalium,4,1,mmol/L"], ",mmol/L,"),   # a unit column nothing reads
+                ("Date,Test,Value,Low,High", ["Kalium,4,1,3,5,5,1", "Kalium,4,1,3,5"], ",135,145"),
+                ("Date,Test,Value,Note", ["Kalium,4,1,fasting"], ",fasting")):
+            for row in bad:
+                got, said = self.values(f"{head}\n2025-03-14,{row}\n{good}{whole}\n")
+                self.assertEqual([r[:2] for r in got], [("Natrium", "140")], (head, row))
+                self.assertEqual(len(said), 1, said)
+                self.assertTrue(said[0].startswith(self.SPLIT.format("1 row") + "l.csv line 2 ('"), said)
+        got, said = self.values("Datum,Analyse,Ergebnis\n2025-03-14,Kalium,4,1\n2025-03-15,Kalium,5\n", self.DATE_TEST_VALUE)   # matched by hand
+        self.assertEqual((got, said), ([("Kalium", "5", "")], [self.SPLIT.format("1 row") + "l.csv line 2 ('4,1')."]))
+        # digits of three in a file that writes decimal points: thousands
+        got, said = self.values("Date,Test,Value\n2025-03-14,Thrombozyten,1,250\n2025-03-15,Kalium,4.1\n")
+        self.assertEqual((got, said), ([("Kalium", "4.1", "")], [self.SPLIT.format("1 row") + "l.csv line 2 ('1,250')."]))
+
+    def test_whole_numbers_are_kept_whatever_follows_them(self):
+        """Every row a good one: none skipped for a comma, and nothing said."""
+        for head, rows in (
+                ("Date,Test,Value,Unit", ["4,mmol/L", "140,", "12,%", "250,10^3/uL", "60,1/min", "12,10/uL"]),
+                ("Date,Test,Value,Note", ["140,12", "5,1", "7,"]),                       # a note column of digits
+                ("Date,Test,Value,", ["140,12", "5,1"]),                                 # without a name
+                ("Date,Test,Value", ["4,fasting", "5,2 h after a meal", "6"]),           # not even a comma for it
+                ("Date,Test,Value", ["4.1,12", "140,12", "5,1"]),                        # a file that writes decimal points
+                ("Date,Test,Value", ['"4,1",12', '"5,2",']),                             # quote marks around it
+                ("Date,Test,Value,Low,High", ["4,3,5", "5,3,5,fasting", "140,135,145"]),
+                ("Date,Test,Value,Low,High", ["4,3,5,", "140,135,145,", "7,,,"]),        # a comma ends every row
+                ("Date,Test,Value,Unit,Flag", ["2.4,1,", "3,1,H"])):                     # a ratio's unit, "1"
+            body = head + "\n" + "".join(f"2025-03-{i + 1:02d},Probe,{r}\n" for i, r in enumerate(rows))
+            got, said = self.values(body)
+            self.assertEqual((len(got), said), (len(rows), []), (head, rows))
+
+    def test_where_it_cant_be_told_the_row_is_kept_and_said(self):
+        for body, where in (
+                ("Date,Test,Value\n2025-03-14,Natrium,140,12\n2025-03-15,Kalium,5,fasting\n", "line 2 ('140,12')"),   # a column without a name
+                ("Date,Test,Value,Sample\n2025-03-14,Natrium,140,12,fasting\n2025-03-15,Kalium,5,13\n", "line 2 ('140,12')"),   # digits of its own
+                ("Date,Test,Value,Flag\n2025-03-14,Kalium,4,1,\n2025-03-15,Kalium,5,2,\n", None),   # no flag, or a comma ending each row
+                ("Date,Test,Value,Low,Unit,Note\n2025-03-14,Kalium,4,1,3,mmol/L\n2025-03-15,Kalium,5,3,mmol/L\n", "line 2 ('4,1')"),   # its last cells left out
+                ("Date,Test,Value,Unit\n2025-03-14,INR,2,1\n2025-03-15,Kalium,5,mmol/L\n", "line 2 ('2,1')"),
+                ("Date,Test,Value,Low,High\n2025-03-14,Kalium,4,3,5,\n2025-03-15,Kalium,5,3,5\n", "line 2 ('4,3')")):
+            got, said = self.values(body)
+            self.assertEqual(len(got), 2, body)
+            self.assertEqual(said, [f"1 value may go on after the comma, but was read as a whole number: check it: l.csv {where}." if where else
+                                    "2 values may go on after the comma, but were read as whole numbers: check them: "
+                                    "l.csv line 2 ('4,1'), l.csv line 3 ('5,2')."])
+
     def test_a_second_table_in_another_order_isnt_read(self):
         """Its results were read from the wrong columns ("mmol/L" as the value)."""
         words = "l.csv: line {} names the columns again in another order, so it and the {} after it weren't read. Upload them as a file of their own."

@@ -654,7 +654,10 @@ class _Warnings:
             # a value that isn't a number at all ("Negative", or a typo such as "abc"), as Type them in's note says it
             # (routes_manual.read, #1356: the review counted "abc" as a result and said nothing)
             "text": lambda n: f"{n} value{'s' if n != 1 else ''} {'aren' if n != 1 else 'isn'}'t a number, so "
-                              f"{'they were' if n != 1 else 'it was'} kept as a text result, not charted"}
+                              f"{'they were' if n != 1 else 'it was'} kept as a text result, not charted",
+            # (#1383) a whole number, digits in the cell after it that a comma without quote marks may have cut off
+            "comma": lambda n: f"{n} value{'s' if n != 1 else ''} may go on after the comma, but {'were' if n != 1 else 'was'} "
+                               f"read as {'whole numbers' if n != 1 else 'a whole number'}: check {'them' if n != 1 else 'it'}"}
 
     def __init__(self):
         self.plain, self.kinds, self.unread = [], collections.OrderedDict(), collections.OrderedDict()
@@ -787,6 +790,77 @@ def _names_again(cells, header, cols):
     return True
 
 
+_WHOLE = re.compile(rf"\s*+(?:{BOUNDS})?\s*+[-+]?\d++\s*+", re.ASCII)
+# what's left of "4,1", "18,1 H", "4,1 mmol/L", "1,250" or "1,234.5" past its comma (never "2 h after a meal")
+_AFTER_COMMA = re.compile(r"(?:\d{3}\.\d++|\d{1,4})(?:\s*+%|\s*+[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++)?"
+                          r"(?:\s*+(?:HH|LL|H|L|(?i:high|low)))?\s*+\*?", re.ASCII)
+_UNIT_ALONE = re.compile(r"%|[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++", re.ASCII)
+
+
+class _Commas:
+    """(#1383) A comma-delimited file's values written with a comma and no quote marks around them, which split them in two
+    ("4,1" as 4 and 1), told by what the rest of its rows hold."""
+
+    def __init__(self, rows, header, cols):
+        self.cols, self.width, self.next = cols, len(header), cols["value"] + 1
+        self.named = next((f for f, k in cols.items() if k == self.next), None)   # the field read from the cell after the value
+        rows = [c for c in rows if any(x.strip() for x in c)]
+        # a comma ending every row is none of its values'
+        self.ends = bool(rows) and all(len(c) > self.width and not c[-1].strip() for c in rows)
+        self.sure = any(not self._halves(c) for c in rows)   # (not where each may be a value split in two, its last cell blank)
+        rows = [self._cells(c) for c in rows]
+        value = [c[self.next - 1] for c in rows if len(c) >= self.next]
+        self.points = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d++\.\d++\s*+", v) for v in value)   # it writes 4.1, never 4,1
+        self.unnamed, self.digits, self.words = 0, False, set()
+        for c in rows:
+            after = c[self.next].strip() if self.next < len(c) else ""
+            if len(c) <= self.width:   # the column after the value holds digits of its own, as a sample's number
+                self.digits = self.digits or bool(_AFTER_COMMA.fullmatch(after))
+            elif not self._halves(c):   # cells past the last name that no comma made: a column without one
+                self.unnamed = max([self.unnamed] + [k + 1 for k in range(self.width, len(c)) if c[k].strip()])
+            if after and not _AFTER_COMMA.fullmatch(after):   # what the column after the value holds ("mmol/L")
+                self.words.add(after)
+
+    def _cells(self, cells):
+        return cells[:-1] if self.ends else cells
+
+    def _halves(self, cells):
+        return self.next < len(cells) and bool(_WHOLE.fullmatch(cells[self.next - 1]) and _AFTER_COMMA.fullmatch(cells[self.next].strip()))
+
+    def _fits(self, cells, back=1):
+        """Whether the cells after the value, moved back by one as after a split value (or 0), can be what their columns hold."""
+        for f, k in self.cols.items():
+            s = cells[k + back].strip() if k + back < len(cells) else ""
+            if k > self.next - 1 and s and (f in ("low", "high") and number_text(s) is None or f == "date" and not _date_parts(s)
+                                            or f == "unit" and not re.search(r"[A-Za-z%µμ]", s)):
+                return False
+        return True
+
+    def read(self, cells):
+        """"split": the row's value is the first half of one; "maybe": it can be, or the digits after it are a column's own;
+        None: neither."""
+        cells = self._cells(cells)
+        if not self._halves(cells):
+            return None
+        after, longer = cells[self.next].strip(), len(cells) > self.width
+        then = cells[self.next + 1].strip() if self.next + 1 < len(cells) else ""
+        moved = then in self.words   # what the other rows hold one column before
+        if self.named == "unit":   # no unit is a number, but "1", a ratio's
+            if after != "1" or self._fits(cells) and (longer or moved or _UNIT_ALONE.fullmatch(then)):
+                return "split"
+            return None if self.points else "maybe"
+        if not self._fits(cells) or self.points and not re.match(r"\d{3}(?!\d)", after):
+            return None
+        if not (longer or moved):
+            return None if self._fits(cells, 0) and (self.sure or not self.ends) else "maybe"
+        if moved:
+            return "split"
+        if len(cells) <= self.unnamed or (self.digits and self.named not in ("low", "high")) or \
+                (self.named in ("low", "high") and not any(c.strip() for c in cells[self.width:])):
+            return "maybe"
+        return "split"
+
+
 def _said(text):
     """(#1383) A cell as a warning says it, quoted, at most SAID_PATH characters of it."""
     return repr(text if len(text) <= SAID_PATH else text[:SAID_PATH - 1] + "…")
@@ -800,9 +874,9 @@ def parse(files, mapping=None, header_rows=None):
     value, unit, range, low, high, flag, panel, lab and loinc). header_rows (#1383): {relative path: {"line", "headers"}},
     the header row sniff() found in each mapped file: it's read with that row or not at all (_rows). Every line of a file
     with anything in it becomes a result or is said in the warnings: above the header row (but for a title over names
-    known), the header again, one that can't be read (read_row), one inside a quote mark left open, one after a second
-    table's names (_names_again), one that appeared twice. Raises ValueError with a plain-language message when no file
-    can be read."""
+    known), the header again, one that can't be read (read_row), one whose value a comma split in two (_Commas), one
+    inside a quote mark left open, one after a second table's names (_names_again), one that appeared twice. Raises
+    ValueError with a plain-language message when no file can be read."""
     per_file = isinstance(mapping, dict) and bool(mapping) and all(isinstance(v, dict) for v in mapping.values())
     warn = _Warnings()
     found, errors = [], []
@@ -852,6 +926,7 @@ def parse(files, mapping=None, header_rows=None):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")
         bounds = "low" in cols or "high" in cols
+        commas = _Commas([c for (_, c), named in zip(rows, again) if not named], header.cells, cols) if delim == "," else None
         for (line, cells), named in zip(rows, again):
             if not any(c.strip() for c in cells):
                 continue
@@ -859,10 +934,17 @@ def parse(files, mapping=None, header_rows=None):
             if named:
                 warn.row("repeating the column names", where)
                 continue
+            comma = commas and commas.read(cells)
+            printed = f"{where} ({_said(','.join(cells[cols['value']:cols['value'] + 2]))})"
+            if comma == "split":
+                warn.row('with a comma in the value and no quote marks around it ("4,1")', printed)
+                continue
             r, why = read_row(lambda f: get(cells, f), decimal_comma, order, bounds)
             if why:
                 warn.row(why[0], where + why[1])
                 continue
+            if comma:
+                warn.kept("comma", printed)
             for part, said in r["unread"]:   # kept, and said (#859)
                 warn.kept(part, f"{where} ({_said(said)})")
             if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
