@@ -585,6 +585,7 @@ def _drop_catalogue(db, pid, iid):
         db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action IN ('rename', 'date')",
                    (pid, edits.target_hash(k)))   # (#1398) its corrected title and date, as the catalogue row
         doccat.drop_links(db, pid, doc_key=k)
+        doccat.drop_links(db, pid, ref={"type": "event", "key": k})   # (#1398) a link to it from another document
 
 
 def _drop_read_copies(db, pid, doc):
