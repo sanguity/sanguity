@@ -952,6 +952,21 @@ class DoseRows(unittest.TestCase):
         self.assertEqual(got["saved"], [[21, 22]])
         self.assertIn("second of 2", got["toast"])
 
+    def test_a_refusal_is_announced_as_its_row_says_it_once_read_again(self):   # #1669
+        """Announced after the reading, with the words the row then shows: no button left, where it can be logged; a reading
+        that fails, the words as they stand; and still said when another medication's dose, saved meanwhile, took the line"""
+        expr = "(async () => {" + ROWS + self.LIVE + """
+          const run = async (row, again, meanwhile) => { ALERTS.length = 0; let go; const L = live({again: () => new Promise((yes, bad) => { go = () => again(yes, bad); })});
+            named(L.scheduled(med, {...s, at: row}, null), TAKEN.replace("8:00", row.slice(1))).attrs.onclick(); PEND.at(-1)(409, no); await tick();
+            const before = ALERTS.length; meanwhile?.(); go(); await tick(); return [before, ALERTS.map(a => [...a]), says("a " + row)]; };
+          return [await run("08:00", yes => { li("a 08:00").buttons = 0; yes(); }), await run("07:00", (yes, bad) => bad(new Error("down"))),
+                  await run("06:00", yes => yes(), () => doseSaved(2, {id: 30, doses: []}))]; })()"""
+        said, again, other = "Not logged. robin (fictional). ", "If you gave another, log it again.", "If you gave another, log it on its medication's page."
+        got = page_js(expr, ROW_FILES, ROW_PAGE)
+        self.assertEqual(got[0], [0, [[said + other, True]], said + other])
+        self.assertEqual(got[1], [0, [[said + again, True]], said + again])
+        self.assertEqual(got[2][:2], [0, [[said + again, True]]])
+
     def test_a_tap_made_before_a_refusal_was_said_doesnt_know_of_it(self):   # #1669
         expr = "(async () => {" + ROWS + self.LIVE + """
           let reads = 0; const L = live({again: async () => { reads++; }}), s2 = {...s, at: "20:00"};
