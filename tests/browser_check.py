@@ -18013,7 +18013,7 @@ def household_double_check(check, browser, base, cookies):
         by = logged(a)[0]["by"]
         said = f"Not logged. {by} logged a dose of this (12:00 AM, taken), which this page didn't show."
         check("Household: a dose someone else logged since the page was shown isn't logged again: said at the row tapped and announced, with where another can be logged, focus on its medication (#1669)",
-              len(logged(a)) == 1 and got == [said + " If you gave another, log it on its medication's page.", True, ""] and heard.startswith(said), [got, heard, len(logged(a))])
+              len(logged(a)) == 1 and got == [said + " If you gave another, log it on its medication's page.", True, ""] and heard == got[0], [got, heard, len(logged(a))])
 
         # ---- shown again
         mine(f"medications/doses/{logged(a)[0]['id']}", "DELETE")
