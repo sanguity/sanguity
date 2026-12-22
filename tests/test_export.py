@@ -1582,7 +1582,7 @@ class SeveralImports(unittest.TestCase):
             p = f"/api/profiles/{to}"
             if how == "one":   # shown again with one Undo, as it was hidden with one press
                 self.assertEqual(self.robin.request("DELETE", f"{p}/edits/{self.data(to)['edits'][0]['id']}", headers=H).status_code, 200)
-                self.assertEqual([n for _, _, n in self.days(to)], [["Glucose", "Sodium", "Zorbase"]])
+                self.assertEqual([n for _, _, n in self.days(to)], [["Glucose", "Sodium"], ["Zorbase"]])
 
     def test_2041_two_hides_under_one_key_both_come_back(self):
         """Two imports' lab events sharing a key, each hidden: both corrections come back, not the first alone."""
@@ -1608,6 +1608,190 @@ class SeveralImports(unittest.TestCase):
         self.job(to, {"export.zip": blob})
         self.assertEqual(self.days(to), want)
         self.assertEqual(self.days(self.by_command(blob, "Merged days, by command 2041 (fictional)")), want)
+
+    def shown(self, pid):
+        """The Timeline's lab days and Labs' results, as the page has them: ([(day, title, tests listed, results its
+        badge counts)], results())."""
+        from server import crossmatch
+        d = self.data(pid)
+        self.assertEqual(crossmatch.lab_faults(d), [])
+        days, by = [e for e in d["events"] if e["k"] == "lab"], {e["id"]: e for e in d["events"]}
+        badge = crossmatch._draws(by, d["details"], days, list(enumerate(d["labs"])))
+        return (sorted((e["t"][:10], e["title"], sorted(r[0] for i in d["details"][str(e["id"])]["ids"] for r in d["details"][str(i)]["rows"]),
+                        sorted(d["labs"][n]["name"] for n, _ in badge[e["id"]])) for e in days), self.results(pid))
+
+    def test_2041_a_corrected_lab_day_stays_its_own(self):
+        """(review I1) A lab day moved, merged or renamed isn't made one with another import's of its date: only its own
+        results go with the correction, loaded either way, and Labs keeps each result's day."""
+        for n, how in enumerate(("moved", "merged", "merged into", "renamed", "both renamed", "other renamed")):
+            src = self.new_profile(f"Corrected {n} 2041 (fictional)")
+            self.job(src, self.sheet("2024-01-05,Glucose,91,mg/dL,70-99,,CMP"))
+            self.job(src, self.sheet("2024-01-05,Zorbase (fictional),7,U/L,1-9,,Other"))
+            self.job(src, self.sheet("2024-01-04,Sodium,140,mmol/L,135-145,,CMP"))
+            d = self.data(src)
+            at = {r[0].split()[0]: e["id"] for e in d["events"] if e["k"] == "lab" for i in d["details"][str(e["id"])]["ids"]
+                  for r in d["details"][str(i)]["rows"]}
+            glu, zor, sod = at["Glucose"], at["Zorbase"], at["Sodium"]
+            for e, body in {"moved": [(glu, {"action": "date", "t": "2023-01-05T09:00"})],
+                            "merged": [(sod, {"action": "merge", "other": glu})], "merged into": [(glu, {"action": "merge", "other": sod})],
+                            "renamed": [(glu, {"action": "rename", "title": "Clinic draw (fictional)"})],
+                            "other renamed": [(zor, {"action": "rename", "title": "Clinic draw (fictional)"})],
+                            "both renamed": [(glu, {"action": "rename", "title": "Clinic draw (fictional)"}),
+                                             (zor, {"action": "rename", "title": "Home draw (fictional)"})]}[how]:
+                self.post(src, "edits", {"event": e, **body})
+            want, blob = self.shown(src), self.zipped(src)
+            if how == "moved":
+                self.assertEqual([(t, tests) for t, _, tests, _ in want[0]],
+                                 [("2023-01-05", ["Glucose"]), ("2024-01-04", ["Sodium"]), ("2024-01-05", ["Zorbase (fictional)"])])
+            to = self.new_profile(f"Corrected {n}, loaded 2041 (fictional)")
+            self.job(to, {"export.zip": blob})
+            for pid in (to, self.by_command(blob, f"Corrected {n}, by command 2041 (fictional)")):
+                with self.subTest(how=how, by="upload" if pid == to else "command"):
+                    self.assertEqual(self.shown(pid), want)
+                    self.assertTrue(all(x["found"] for x in self.data(pid)["edits"]))
+
+    def test_2041_a_result_moved_and_its_lab_day_hidden_come_back_as_they_were(self):
+        """(review, minor) Whether the lab day hidden went with the result or stayed where it was."""
+        for n, tests in enumerate(([("Glucose", 91)], [("Glucose", 91), ("Sodium", 140)])):
+            src = self.made(f"Moved and hidden {n} 2041 (fictional)", self.drawn("a", "2024-01-05", *tests), self.drawn("b", "2024-01-05", ("Zorbase", 7)))
+            d = self.data(src)
+            day, glu = next(e["id"] for e in d["events"] if e["k"] == "lab"), next(s for s in d["labs"] if s["name"] == "Glucose")
+            self.post(src, "edits/result-day", {"imp": glu["imp"], "test": "Glucose", "unit": "mg/dL", "t": glu["pts"][0][0], "value": "91", "day": "2024-01-09"})
+            self.post(src, "edits", {"event": day, "action": "hide"})
+            want, blob, to = self.shown(src), self.zipped(src), self.new_profile(f"Moved and hidden {n}, loaded 2041 (fictional)")
+            self.job(to, {"export.zip": blob})
+            for pid in (to, self.by_command(blob, f"Moved and hidden {n}, by command 2041 (fictional)")):
+                self.assertEqual(self.shown(pid), want)
+
+    def test_2041_a_file_sent_again_after_the_load_takes_nothing_from_another_sources_result(self):
+        """(review I2) A FHIR result with no range and a spreadsheet's copy with its range and High, one import's once
+        loaded: the FHIR file uploaded again is all here already, and the spreadsheet's keeps its range and flag."""
+        t = "2024-01-05T12:00:00"
+        fhir = {"events": [{"id": 1, "t": t, "k": "labitem", "title": "Glucose", "sub": "", "hidden": 1, "key": "fhir:Observation/g1"},
+                           {"id": 2, "t": t, "k": "lab", "title": "1 lab result", "sub": "Glucose", "key": "fhir:labday:2024-01-05"}],
+                "details": {"1": {"type": "result", "order": "Glucose", "rows": [["Glucose", "126", "mg/dL", "", ""]], "keys": ["fhir:Observation/g1"]},
+                            "2": {"type": "labday", "ids": [1]}},
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "key": "loinc:2345-7", "panel": "", "pts": [[t, 126, None, None, "", "126"]]}], "costs": []}
+        sheet = json.loads(json.dumps(fhir))
+        sheet["events"][0]["key"], sheet["events"][1]["key"] = "csv:labitem:x", "csv:labday:2024-01-05"
+        sheet["details"]["1"] = {"type": "result", "order": "Glucose", "rows": [["Glucose", "126", "mg/dL", "70-99", "H"]]}
+        sheet["labs"][0]["pts"] = [[t, 126, 70, 99, "H", "126"]]
+        src = self.made("Sent again 2041 (fictional)", fhir, sheet)
+        blob, to = self.zipped(src), self.new_profile("Sent again, loaded 2041 (fictional)")
+        self.job(to, {"export.zip": blob})
+        kept = lambda pid: sorted(((s["name"], p[1:6]) for s in json.loads(zipfile.ZipFile(io.BytesIO(self.zipped(pid))).read("data.json"))["labs"]   # noqa: E731
+                                   for p in s["pts"]), key=str)
+        want = kept(src)
+        self.assertEqual(len(want), 2)
+        self.assertEqual(kept(to), want)
+        from server import preview
+        db = dbm.connect()
+        try:
+            for name, pid in (("source", src), ("loaded", to)):
+                dups = preview.find(db, pid, "fhir", json.loads(json.dumps(fhir)))
+                self.assertEqual((dups["updates"], dups["points"][0]), ({}, {0}), name)
+            # the hospital's own amended since (a value, a range): its own result's alone, as in the profile exported
+            for q, row in (([t, 130, None, None, "", "130"], ["Glucose", "130", "mg/dL", "", ""]),
+                           ([t, 126, 60, 140, "", "126"], ["Glucose", "126", "mg/dL", "60-140", ""])):
+                now = json.loads(json.dumps(fhir))
+                now["labs"][0]["pts"], now["details"]["1"]["rows"] = [q], [row]
+                for name, pid in (("source", src), ("loaded", to)):
+                    dups = preview.find(db, pid, "fhir", json.loads(json.dumps(now)))
+                    at = [u["result"] for u in dups["updates"][0][0]]
+                    self.assertEqual([records._dec(db.execute("SELECT body FROM results WHERE id=?", (i,)).fetchone()[0])[2:5] for i in at],
+                                     [[None, None, ""]], (name, q))
+        finally:
+            db.close()
+
+    def many(self, n, points=3):
+        """n imports' copies of one series, each with its lab day, records of one key: (events, labs, details)."""
+        events, labs, details = [], [], {}
+        for i in range(n):
+            pts = []
+            for m in range(points):
+                t, a, r = f"2024-0{m + 1}-05T12:00:00", 10 * (i * points + m) + 1, f"fhir:Observation/{m}"
+                events += [{"id": a, "t": t, "k": "labitem", "title": "Glucose", "sub": "", "hidden": 1, "key": r, "imp": i},
+                           {"id": a + 1, "t": t, "k": "lab", "title": "1 lab result", "sub": "Glucose", "key": f"fhir:labday:{t[:10]}", "imp": i}]
+                details[str(a)] = {"type": "result", "order": "Glucose", "rows": [["Glucose", "90", "mg/dL", "", ""]], "keys": [r]}
+                details[str(a + 1)] = {"type": "labday", "ids": [a]}
+                pts.append([t, 90, 50 + i, 1000 + i, "", "90"])
+            labs.append({"name": "Glucose", "unit": "mg/dL", "key": "loinc:2345-7", "panel": "", "imp": i, "pts": pts})
+        return events, labs, details
+
+    def test_2041_many_series_of_one_key_are_compared_with_whats_here_once(self):
+        """(review C1) What an upload costs grows with its size, not with its series times the results stored: each stored
+        series is read and decrypted once, however many of the upload's series share its key."""
+        from server import one_import, preview
+        from unittest import mock
+
+        def calls(f):
+            n = [0]
+            def one(frame, event, arg):   # noqa: E306
+                n[0] += event in ("call", "c_call")
+            sys.setprofile(one)
+            try:
+                f()
+            finally:
+                sys.setprofile(None)
+            return n[0]
+        ev, labs, det = self.many(60)
+        pid = self.made("Many here 2041 (fictional)", *({"events": [e for e in ev if e["imp"] == i], "labs": [labs[i]], "costs": [],
+                                                         "details": {str(e["id"]): det[str(e["id"])] for e in ev if e["imp"] == i}} for i in range(60)))
+        db = dbm.connect()
+        try:
+            for shift in (0, 5000):   # what's here already, and as many other versions of the same records
+                read, work = [], []
+                for n in (60, 240):
+                    e, s, d = self.many(n)
+                    for x in s:
+                        x["pts"] = [[p[0], p[1], p[2], p[3] + shift, *p[4:]] for p in x["pts"]]
+                    data, seen = {"events": e, "labs": s, "details": d, "costs": []}, records._dec
+                    with mock.patch.object(records, "_dec", side_effect=seen) as dec:
+                        preview.find(db, pid, "sanguity", json.loads(json.dumps(data)))
+                    read.append(dec.call_count)
+                    work.append(calls(lambda: preview.find(db, pid, "sanguity", json.loads(json.dumps(data)))))   # noqa: B023
+                self.assertEqual(read[0], read[1], "each stored record read once")
+                self.assertLess(work[1], 6 * work[0], "four times the series, about four times the work")
+        finally:
+            db.close()
+        work = []
+        for n in (100, 400):   # and joining their lab days, each with a correction that names them all
+            e, s, d = self.many(n)
+            data = {"events": e, "labs": s, "details": d, "costs": [], "corrections": {"edits": [
+                {"action": "rename", "key": "fhir:labday:2024-01-05", "value": {"title": "x", "holds": [f"fhir:Observation/{i % 9}"]}} for i in range(n)]}}
+            work.append(calls(lambda: one_import.join(data)))   # noqa: B023
+        self.assertLess(work[1], 6 * work[0])
+
+    def test_2041_how_many_of_an_exports_imports_may_share_a_key_has_a_bound(self):
+        from server import importers as reg
+        v = lambda n: {"data": {"events": [{"id": i, "t": "2024-01-05", "k": "visit", "title": "V", "key": "x:v", "imp": i} for i in range(n)],   # noqa: E731
+                                "details": {}, "labs": [{"name": "L", "key": "x:l", "pts": [], "imp": i} for i in range(n)], "costs": []}, "warnings": []}
+        self.assertEqual(reg.check(v(reg.KEY_SHARED), imports=True), [])
+        said = reg.check(v(reg.KEY_SHARED + 40), imports=True)
+        self.assertEqual(len(said), 2, said)   # (said once for the events, once for the series)
+        self.assertIn("more than 5,000 imports", said[0])
+
+    def test_2041_settings_an_upload_leaves_out_are_said(self):
+        """(review I3)"""
+        from server import settings
+        born = [{"date": "2024-01-01", "label": "Began (fictional)"}]
+        for n, (own, want, never) in enumerate((({"milestones": born}, ["settings"], ["emergency", "watch"]),
+                                                ({"milestones": born, "person.bloodType": "O+"}, ["settings", "emergency card"], ["watch"]),
+                                                ({}, [], ["settings", "zip"]))):
+            src = self.made(f"Settings {n} 2041 (fictional)", self.drawn("a", "2024-01-05", ("Glucose", 91)))
+            db = dbm.connect()
+            try:
+                with dbm.transaction(db):
+                    for k, v in own.items():
+                        settings.put(db, k, v, "profile", src)
+            finally:
+                db.close()
+            review, _ = self.job(self.new_profile(f"Settings {n}, loaded 2041 (fictional)"), {"export.zip": self.zipped(src)})
+            said = " ".join(review["warnings"])
+            for w in [*want, *(["keep the zip"] if want else [])]:
+                self.assertIn(w, said)
+            for w in never:
+                self.assertNotIn(w, said)
 
     # ---- the zip is anyone's: what it says of its imports never lets a record take another's place
 
