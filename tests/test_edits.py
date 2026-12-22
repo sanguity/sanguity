@@ -1106,6 +1106,119 @@ class Edits(unittest.TestCase):
         sc_items = [e for e in data["events"] if e["k"] == "labitem" and e.get("title") == "Two"]
         self.assertEqual(sorted(e["sub"] for e in sc_items), ["1 result", "1 result"])
 
+    # ---- (#1671) a result linked as the same as another source's
+
+    def _two_sources(self, day="2025-03-14", other="2025-03-14"):
+        """A profile with Glucose 95 at 08:00 from a spreadsheet (on day) and from a FHIR file (on other), and that
+        file's Hemoglobin of its day -> (its id, the spreadsheet's import, the FHIR file's)."""
+        def file(tag, d, extra=False):
+            rows = [["Glucose", "95", "mg/dL", "70-99", ""]] + ([["Hemoglobin", "14.2", "g/dL", "13.5-17.5", ""]] if extra else [])
+            n = f"{len(rows)} result" + ("s" if extra else "")
+            return {"events": [{"id": 1, "t": f"{d}T08:00:00", "k": "lab", "title": n.replace(" ", " lab "), "sub": "CMP", "key": f"l:{tag}"},
+                               {"id": 2, "t": f"{d}T08:00:00", "k": "labitem", "title": "CMP", "sub": n, "key": f"li:{tag}"}],
+                    "details": {"1": {"type": "labday", "ids": [2]}, "2": {"type": "result", "order": "CMP", "rows": rows}},
+                    "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": f"s:{tag}", "n": 1,
+                              "pts": [[f"{d}T08:00:00", 95, 70, 99, "", "95", "lab"]]}]
+                    + ([{"name": "Hemoglobin", "unit": "g/dL", "panel": "CMP", "key": f"h:{tag}", "n": 1,
+                         "pts": [[f"{d}T08:00:00", 14.2, 13.5, 17.5, "", "14.2", "lab"]]}] if extra else []), "costs": []}
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Two sources (fictional)", owner_id=uid)
+            a = records.store(db, pid, file("csv", day), "upload", "csv-labs")
+            b = records.store(db, pid, file("fhir", other, extra=True), "upload", "fhir")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        return pid, a, b
+
+    def _glucose(self, pid):
+        """[(day, import)] of the Glucose results shown, the records' lab days holding together."""
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        return sorted((p[0][:10], s["imp"]) for s in data["labs"] if s["name"] == "Glucose" for p in s["pts"])
+
+    def _decide(self, pid, same=True):
+        (x,) = self._assembled(pid)["possible"]
+        r = self.robin.post(f"/api/profiles/{pid}/same", json={"ref": x["ref"], "same": same}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def _move_glucose(self, pid, imp, t, day):
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": t, "value": "95", "day": day}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def _undo(self, pid, what, i):
+        r = self.robin.delete(f"/api/profiles/{pid}/{what}/{i}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_a_result_linked_as_the_same_moves_as_one_result(self):   # the drawer's Fix the date…
+        pid, a, b = self._two_sources()
+        link = self._decide(pid)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a)])
+        eid = self._move_glucose(pid, a, "2025-03-14T08:00:00", "2025-03-20")
+        self.assertEqual(self._glucose(pid), [("2025-03-20", a)], "the other source's copy doesn't come back on the old day")
+        self.assertEqual([x["found"] for x in self._assembled(pid)["same"]], [True])
+        self._undo(pid, "edits", eid)   # the date's undone first, then the link
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a)])
+        self._undo(pid, "same", link)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a), ("2025-03-14", b)])
+
+    def test_undoing_the_link_first_shows_both_and_then_the_date_puts_them_back(self):
+        pid, a, b = self._two_sources()
+        link = self._decide(pid)
+        eid = self._move_glucose(pid, a, "2025-03-14T08:00:00", "2025-03-20")
+        self._undo(pid, "same", link)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", b), ("2025-03-20", a)])
+        self._undo(pid, "edits", eid)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a), ("2025-03-14", b)])
+        self.assertEqual(len(self._assembled(pid)["possible"]), 1, "asked about again, as before")
+
+    def test_a_link_made_after_the_move_outlives_its_undoing(self):
+        """The spreadsheet's day was wrong: moved to the FHIR file's, the two are linked; the link, and a "not the
+        same", is of the two results, whichever day the date fix has them on."""
+        for same in (True, False):
+            pid, a, b = self._two_sources(day="2025-03-02")
+            self.assertNotIn("possible", self._assembled(pid))
+            eid = self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")
+            self._decide(pid, same)
+            both = [("2025-03-14", a)] + ([] if same else [("2025-03-14", b)])
+            self.assertEqual(self._glucose(pid), both)
+            self._undo(pid, "edits", eid)
+            data = self._assembled(pid)
+            self.assertEqual([(x["same"], x["found"]) for x in data["same"]], [(same, True)])
+            self.assertEqual(self._glucose(pid), [("2025-03-02", a)] + ([] if same else [("2025-03-14", b)]))
+            self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")
+            self.assertEqual(self._glucose(pid), both)
+            self.assertNotIn("possible", self._assembled(pid), "not asked again")
+
+    def test_waiting_for_yous_fix_of_a_day_with_a_linked_result_clears_it(self):
+        pid, a, b = self._two_sources(day="2028-03-04", other="2028-03-04")
+        self._decide(pid)
+        listed = lambda: self.robin.get(f"/api/profiles/{pid}/look").json()["dates"]   # noqa: E731
+        ids = []
+        for n in (2, 1):   # each import's day, the older's first: the glucose shown once, and the hemoglobin
+            self.assertEqual(len(listed()), n)
+            r = self.robin.post(f"/api/profiles/{pid}/look/dates", json={"ref": listed()[0]["ref"], "day": "2026-03-04"}, headers=H)
+            self.assertEqual((r.status_code, r.json()["n"]), (201, 1), r.text)
+            ids.append(r.json()["id"])
+        self.assertEqual(listed(), [])
+        self.assertEqual(self._glucose(pid), [("2026-03-04", a)])
+        for i in ids:
+            self._undo(pid, "edits", i)
+        self.assertEqual((len(listed()), self._glucose(pid)), (2, [("2028-03-04", a)]))
+
+    def test_an_import_linked_in_its_review_to_a_moved_result_stays_linked(self):
+        pid, a, b = self._two_sources(day="2025-03-02")
+        eid = self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")
+        db = dbm.connect()
+        labs = [{"name": "Glucose", "unit": "mg/dL", "key": "s:third", "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95", "lab"]]}]
+        (x,) = [x for x in crossmatch.for_preview(db, pid, {"labs": labs}, {}) if x["other"]["imp"] == a]
+        db.close()
+        self.assertIn("2025-03-02T08:00:00", x["other_key"], "kept by the result as imported")
+        self._undo(pid, "edits", eid)
+
     def test_z_corrections_json_moves_once(self):   # last: it changes what the build shows
         db = dbm.connect()
         self.assertIsNone(dbm.meta_get(db, edits.MIGRATED), "nothing to move while there's no corrections.json")

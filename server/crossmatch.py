@@ -31,7 +31,8 @@ like edits.py's corrections.
                             page sends back. Plain, but tells nothing without the pepper.
                  a_key      the two point keys, encrypted. A point key is the series' source key (or, without one,
                  b_key      its name and unit), the time and the value as reported: what identifies a point across
-                            re-imports, as preview.py identifies one. Where both are the same (two imports
+                            re-imports, as preview.py identifies one (the time it was imported with, whatever day a
+                            fix of its date has it on, result_key). Where both are the same (two imports
                             giving a series one key, #810), each carries its import too (keys_for).
                  same       1 "same result", 0 "not the same" (the flag goes away and isn't raised again)
                  value      encrypted JSON: what each side was when decided, for the listing when one is gone
@@ -180,6 +181,20 @@ def point_key(s, p):
     return "\x1f".join(("pt", ident, common.unit_ident(s.get("unit")), str(p[0]), _shown(p)))   # (kept hashed: unit_ident)
 
 
+def imported(s, n, field="pts"):
+    """Point n of series s (a text result: field "txt") at the time it was imported with, before a fix of its date
+    (edits.EDITED_DAY, #1671)."""
+    p, marks = s[field][n], s.get(edits.EDITED_DAY)
+    ed = marks.get(("" if field == "pts" else "t") + str(n)) if isinstance(marks, dict) else None
+    return [ed["t"], *p[1:]] if isinstance(ed, dict) and ed.get("t") else p
+
+
+def result_key(s, n, field="pts"):
+    """point_key() of result n of series s as imported: the same before and after its date is fixed, and once that's
+    undone (#1671), so what the person said of it (same_results) holds through either."""
+    return point_key(s, imported(s, n, field))
+
+
 def keys_for(ka, ia, kb, ib):
     """The two point keys a decision on a pair is stored under, given each one's point key and import: the point keys,
     or, where the two are the same, each with its import (#810: two imports give a series the same key, both by LOINC
@@ -194,9 +209,9 @@ def with_imp(k, imp):
     return k + "\x1fimp\x1f" + str(imp)
 
 
-def pair_keys(sa, pa, sb, pb):
-    """keys_for() of point pa of series sa and point pb of series sb."""
-    return keys_for(point_key(sa, pa), sa.get("imp"), point_key(sb, pb), sb.get("imp"))
+def pair_keys(sa, na, sb, nb):
+    """keys_for() of result na of series sa and result nb of series sb (result_key())."""
+    return keys_for(result_key(sa, na), sa.get("imp"), result_key(sb, nb), sb.get("imp"))
 
 
 def pair_hash(ka, kb):
@@ -524,7 +539,7 @@ def apply(db, pid, data):
         if isinstance(s, dict) and not s.get("watch"):
             for n, p in enumerate(s.get("pts") or []):
                 if isinstance(p, list) and p:
-                    k = point_key(s, p)
+                    k = result_key(s, n)   # (a result whose date was fixed too: its link holds, #1671)
                     where.setdefault(k, (i, n))
                     where.setdefault(with_imp(k, s.get("imp")), (i, n))   # (#810) keys_for's, for a pair with one key
     groups, links, listed, decided = _Groups(), collections.defaultdict(list), [], set()
@@ -572,7 +587,7 @@ def apply(db, pid, data):
         if a in hidden or b in hidden:
             continue
         sa, pa, sb, pb = labs[a[0]], labs[a[0]]["pts"][a[1]], labs[b[0]], labs[b[0]]["pts"][b[1]]
-        h = pair_hash(*pair_keys(sa, pa, sb, pb))
+        h = pair_hash(*pair_keys(sa, a[1], sb, b[1]))
         if h in decided or groups.find(a) == groups.find(b):
             continue
         ra, rb = _row_of(drawer, sa, pa), _row_of(drawer, sb, pb)
@@ -588,9 +603,7 @@ def apply(db, pid, data):
                 out.append(s)
                 continue
             pts, marks = [], {}
-            # Remap EDITED_DAY indices when same_results folds away an earlier point in this series; note that
-            # same_results links made before a result_day move are keyed by the original timestamp and stay
-            # orphaned (found: false) until the move is undone.
+            # EDITED_DAY's indexes follow the points left once a linked one before them is left out
             old_ed = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else None
             new_ed = {k: v for k, v in old_ed.items() if k.startswith("t")} if old_ed else None
             for n, p in enumerate(s.get("pts") or []):
@@ -784,7 +797,7 @@ def copies(data, apart=()):
         # the results these copies are: by their own ranges (#847), and by what the person said (#833)
         own = {m: said(labs[m[0]]["pts"][m[1]]) for m in group}
         def told_apart(m, x):
-            ka, kb = pair_keys(labs[m[0]], labs[m[0]]["pts"][m[1]], labs[x[0]], labs[x[0]]["pts"][x[1]])
+            ka, kb = pair_keys(labs[m[0]], m[1], labs[x[0]], x[1])
             return ka != kb and pair_hash(ka, kb) in apart
         results = []
         for m in group:
@@ -847,7 +860,7 @@ def for_preview(db, pid, data, dups):
         for t in _tests(s):
             for j, m in by.get((_day(p[0]), t), ()):
                 if match({**s, "imp": None}, p, old[j], old[j]["pts"][m]):
-                    return old[j], old[j]["pts"][m]
+                    return old[j], m
         return None
 
     out = []
@@ -860,11 +873,12 @@ def for_preview(db, pid, data, dups):
                 continue
             hit = first_match(s, p)
             if hit:
-                o, q = hit
+                o, m = hit
+                q = o["pts"][m]
                 src = sources.get(str(o.get("imp"))) or {}
                 out.append({"ref": f"m:{i}:{n}", **describe(s, p), "imp": None,
                             "other": {**describe(o, q), "label": src.get("label") or "", "at": src.get("at")},
-                            "key": point_key(s, p), "other_key": point_key(o, q)})
+                            "key": point_key(s, p), "other_key": result_key(o, m)})
     return out
 
 
