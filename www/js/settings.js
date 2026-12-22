@@ -599,13 +599,13 @@ function paymentChoicesEditor(value, changed, ro, st) {
     const orig = val[kind], lists = listsFor(info, orig);
     const saidSpan = el("span", {text: sgChoiceSaid(orig, lists) || "nothing chosen"});
     const line = el("p", {class: "set-paychoice-line"}, el("b", {text: `${info.label}:`}), " ", saidSpan);
-    const entry = {kind, info, orig, lists, forgotten: false, opened: false, form: null,
+    const entry = {kind, info, orig, lists, forgotten: false, opened: false, edited: false, form: null,
       listInputs: [], flagInputs: [], words: null, wordInput: null, block: null, changeBtn: null};
     const current = () => {
       if (!entry.opened) return orig;
       const copy = {...orig};
       for (const l of entry.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
-      for (const f of entry.flagInputs) if (f.key in orig || f.touched) copy[f.key] = f.input.checked;
+      for (const f of entry.flagInputs) if (f.key in orig || entry.edited) copy[f.key] = f.input.checked;
       if (entry.words) {
         const w = entry.wordInput.value.trim().slice(0, 40).toLowerCase();
         const out = [...entry.words];
@@ -619,16 +619,16 @@ function paymentChoicesEditor(value, changed, ro, st) {
       const parts = [];
       for (const l of lists) {
         const made = l.items.map(it => {
-          const inp = el("input", {type: "checkbox", value: it.name, checked: true, onchange: () => { syncLine(); changed(); }});
+          const inp = el("input", {type: "checkbox", value: it.name, checked: true, onchange: () => { entry.edited = true; syncLine(); changed(); }});
           return [inp, el("label", {class: "imp-choose-box"}, inp, el("span", {text: it.label || it.name}))];
         });
         entry.listInputs.push({key: l.key, inputs: made.map(([i]) => i)});
         parts.push(el("fieldset", {class: "imp-choose-list"}, el("legend", {text: l.label}), ...made.map(([, lbl]) => lbl)));
       }
       for (const [fk, flabel] of Object.entries(info.flags || {})) {
-        const f = {key: fk, input: null, touched: false};
+        const f = {key: fk, input: null};
         f.input = el("input", {type: "checkbox", checked: typeof orig[fk] === "boolean" ? orig[fk] : true,
-          onchange: () => { f.touched = true; syncLine(); changed(); }});
+          onchange: () => { entry.edited = true; syncLine(); changed(); }});
         entry.flagInputs.push(f);
         parts.push(el("label", {class: "imp-choose-box"}, f.input, el("span", {text: flabel})));
       }
@@ -637,12 +637,12 @@ function paymentChoicesEditor(value, changed, ro, st) {
         entry.words = words;
         const wlist = el("ul", {class: "imp-choose-chips"});
         const input = el("input", {type: "text", maxlength: 40, "aria-label": "A word to add",
-          oninput: () => { syncLine(); changed(); }});
+          oninput: () => { entry.edited = true; syncLine(); changed(); }});
         entry.wordInput = input;
         const render = () => {
           wlist.replaceChildren(...words.map(w => {
             const rm = el("button", {class: "btn", type: "button", "aria-label": `Remove ${w}`, text: "×",
-              onclick: () => { words.splice(words.indexOf(w), 1); render(); input.focus(); syncLine(); changed(); }});
+              onclick: () => { words.splice(words.indexOf(w), 1); entry.edited = true; render(); input.focus(); syncLine(); changed(); }});
             return el("li", {}, el("span", {text: w}), rm);
           }));
         };
@@ -716,10 +716,10 @@ function paymentChoicesEditor(value, changed, ro, st) {
       const e = byKind[k];
       if (!e) { out[k] = val[k]; continue; }
       if (e.forgotten) continue;
-      if (!e.opened) { out[k] = val[k]; continue; }
+      if (!e.edited) { out[k] = val[k]; continue; }
       const copy = {...e.orig};
       for (const l of e.listInputs) copy[l.key] = l.inputs.filter(x => x.checked).map(x => x.value);
-      for (const f of e.flagInputs) if (f.key in e.orig || f.touched) copy[f.key] = f.input.checked;
+      for (const f of e.flagInputs) copy[f.key] = f.input.checked;
       if (e.words) {
         const w = e.wordInput.value.trim().slice(0, 40).toLowerCase();
         const ws = [...e.words];

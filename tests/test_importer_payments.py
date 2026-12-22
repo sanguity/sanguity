@@ -1621,9 +1621,8 @@ class PageWords(unittest.TestCase):
                          "every payment from Card …0921; word pharmacy; merchants whose code says health care")
         self.assertEqual(self.run_js(f"sgChoiceSaid({json.dumps({'codes': False})}, [])"), "")
 
-    def test_payment_choices_editor_codes_switch(self):
-        """(finance 6, #1164) An OFX choice by merchant codes alone is kept and described, and opening Change without
-        toggling a switch never writes that switch into the saved choice."""
+    def editor(self, script):
+        """What `script` logs, with paymentChoicesEditor (www/js/settings.js) run in node on a small stand-in for the DOM."""
         import subprocess
         with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
             util_app = f.read()
@@ -1705,11 +1704,23 @@ const run = val => {{
   const ed = paymentChoicesEditor(val, () => {{ dirty++; }}, false, ST);
   return {{ed, node: ed.node, dirty: () => dirty, line: () => textOf(ed.node.querySelector(".set-paychoice-line")),
     open() {{ const b = ed.node.querySelector(".set-pc-change"); (b.onclick || b.listeners.click[0])(); }},
+    press(label) {{ ed.node.querySelectorAll("button").find(b => b.attrs["aria-label"] === label).listeners.click[0](); }},
+    type(text) {{ const i = ed.node.querySelectorAll("input").find(i => i.attrs.type === "text"); i.value = text; i.listeners.input[0](); }},
     checks() {{ return ed.node.querySelectorAll("input").filter(i => i.attrs.type === "checkbox"); }},
     toggle(i) {{ i.checked = !i.checked; if (i.onchange) i.onchange(); (i.listeners.change || []).forEach(fn => fn()); }},
   }};
 }};
-const c1 = run({{ofx: {{codes: true}}}});
+{script}
+"""
+        r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_payment_choices_editor_codes_switch(self):
+        """(finance 6, #1164) An OFX choice by merchant codes alone is kept and described, and opening Change without
+        toggling a switch never writes that switch into the saved choice."""
+        out = self.editor("""
+const c1 = run({ofx: {codes: true}});
 const c1Line = c1.line();
 c1.open();
 const c1Kept = c1.ed.get();
@@ -1718,7 +1729,7 @@ c1.toggle(c1Box);
 const c1DroppedLine = c1.line();
 const c1Dropped = c1.ed.get();
 
-const origNoSwitch = {{ofx: {{whole: ["a1"], labels: ["a1 Card …0921"]}}}};
+const origNoSwitch = {ofx: {whole: ["a1"], labels: ["a1 Card …0921"]}};
 const c2 = run(origNoSwitch);
 c2.open();
 const c2Untouched = c2.ed.get() === origNoSwitch;
@@ -1729,16 +1740,13 @@ c2.toggle(c2Boxes[1]);
 const c2On = c2.ed.get();
 const c2OnLine = c2.line();
 
-const origFf = {{firefly: {{categories: ["Medical"]}}}};
+const origFf = {firefly: {categories: ["Medical"]}};
 const c3 = run(origFf);
 c3.open();
 const c3Untouched = c3.ed.get() === origFf;
 
-console.log(JSON.stringify({{c1Line, c1Kept, c1DroppedLine, c1Dropped, c2Untouched, c2Off, c2On, c2OnLine, c3Untouched}}));
-"""
-        r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        out = json.loads(r.stdout)
+console.log(JSON.stringify({c1Line, c1Kept, c1DroppedLine, c1Dropped, c2Untouched, c2Off, c2On, c2OnLine, c3Untouched}));
+""")
         self.assertEqual(out["c1Line"], "OFX or QFX: merchants whose code says health care")
         self.assertEqual(out["c1Kept"], {"ofx": {"codes": True}})
         self.assertEqual(out["c1DroppedLine"], "OFX or QFX: nothing chosen")
@@ -1748,6 +1756,41 @@ console.log(JSON.stringify({{c1Line, c1Kept, c1DroppedLine, c1Dropped, c2Untouch
         self.assertEqual(out["c2On"]["ofx"]["codes"], True)
         self.assertIn("merchants whose code says health care", out["c2OnLine"])
         self.assertTrue(out["c3Untouched"], "untouched Firefly form must not add deposits or mark changed")
+
+    def test_payment_choices_editor_every_mix(self):
+        """(#1164) Every mix of accounts, words and the codes switch: Change opened and nothing touched keeps the choice
+        as it was, an empty one too; with the accounts and words then taken out, what's saved is what the line says, a
+        ticked switch counted; a word typed is saved with the switches as they show."""
+        out = self.editor("""
+const rows = [];
+for (const whole of [null, [], ["a1"]]) for (const words of [null, ["pharmacy"]]) for (const codes of [null, true, false]) {
+  const choice = {};
+  if (whole) choice.whole = whole;
+  if (words) choice.words = words;
+  if (codes != null) choice.codes = codes;
+  const val = {ofx: choice}, open = () => { const c = run(val); c.open(); return c; };
+  const kept = open().ed.get() === val;
+  const c = open();
+  const taken = !!((whole || []).length || words);
+  if ((whole || []).length) c.toggle(c.checks()[0]);
+  if (words) c.press("Remove pharmacy");
+  const typed = open();
+  typed.type("Dental");
+  rows.push({name: JSON.stringify(choice), ticked: codes !== false, kept, taken, line: c.line(), saved: c.ed.get(),
+    typedCodes: typed.ed.get().ofx.codes, typedWords: typed.ed.get().ofx.words, typedLine: typed.line(), had: words || []});
+}
+console.log(JSON.stringify(rows));
+""")
+        self.assertEqual(len(out), 18)
+        for r in out:
+            with self.subTest(choice=r["name"]):
+                self.assertTrue(r["kept"], "opened and untouched: as it was")
+                if r["taken"]:
+                    self.assertEqual(r["line"], "OFX or QFX: " + ("merchants whose code says health care" if r["ticked"] else "nothing chosen"))
+                    self.assertEqual((r["saved"].get("ofx") or {}).get("codes"), True if r["ticked"] else None)
+                    self.assertEqual("ofx" in r["saved"], r["ticked"], "saved when the line says something is chosen")
+                self.assertEqual((r["typedCodes"], r["typedWords"]), (r["ticked"], [*r["had"], "dental"]))
+                self.assertEqual("merchants whose code" in r["typedLine"], r["ticked"])
 
     def test_left_out_said(self):
         cases = [
