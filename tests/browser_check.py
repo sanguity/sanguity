@@ -8776,7 +8776,8 @@ def early_requests_check(browser, base, cookies, check):
     from collections import Counter
     errs = []
     EARLY = {"settings/user", "me", "profiles/{pid}/data", "profiles/{pid}/settings", "profiles/{pid}/watch",
-             "profiles/{pid}/latest/seen", "profiles/{pid}/cycle", "explanations", "lab-test-pages"}
+             "profiles/{pid}/latest/seen", "profiles/{pid}/cycle", "profiles/{pid}/news", "profiles/{pid}/visit-workouts",   # (these two: owner OK 2026-12-22)
+             "explanations", "lab-test-pages"}
 
     def norm(url):
         p = url.split("/api/", 1)[1].split("?", 1)[0]
