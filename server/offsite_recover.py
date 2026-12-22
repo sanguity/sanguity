@@ -110,7 +110,8 @@ def target(values, access_key_id="", secret="", user=None):
     if kind == "webdav":
         _, host, _ = offsite_webdav._endpoint(endpoint)
         permit = net.Permit(PURPOSE, {host})
-        return offsite_webdav.Target(permit, endpoint, prefix, user if user is not None else (values.get("user") or ""), secret)
+        return offsite_webdav.Target(permit, endpoint, prefix, user if user is not None else (values.get("user") or ""), secret,
+                                     dated=False)   # (a copy is found by its name: a date isn't needed to bring it back)
     bucket = values.get("bucket") or ""
     region = values.get("region") or ""
     addressing = values.get("addressing") or "path"

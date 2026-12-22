@@ -7,17 +7,31 @@ http.client's connection methods are called on that object. https:// is required
 is on the local network (net.local_address), and the request is then connected to the address checked, never looked up
 again (as offsite_s3._ip and notify._local_only do).
 
-  Target(permit, endpoint, prefix="", user="", password="", limit_kbps=0, stop=None, clock=time.time, sleep=time.sleep)
-    .write(name, data, lock_until=None)       a small object (the key envelope, Test connection's file)
+Nothing is ever sent under its own name: many servers write a PUT in place as it arrives, so one cut short would leave
+a part of a file there, over what was. A file goes up under a name of its own (TEMP), its size is asked back, and only
+then is it renamed (MOVE); a server without MOVE is refused, by Test connection too. What each stop leaves:
+  - in the PUT, or before the MOVE: the real name as it was, and a TEMP file. A failure deletes it at once; one a kill
+    left is deleted before this install's next copy (abort_stale), or by any install once it's STALE old;
+  - in the MOVE: the real name is the old file, the new one, or (a server that deletes the old one first, or copies)
+    gone or part of the new one, with the TEMP file still whole: it's tried again. After a kill there, a copy listed
+    with another size than it was sent with isn't good (offsite_jobs._mark), and the key envelope is always under a
+    new number, so the one before it is still whole (offsite_jobs._envelope).
+TEMP matches neither offsite.NAME nor offsite.ENVELOPE, so nothing takes one for a copy or a key envelope.
+
+  Target(permit, endpoint, prefix="", user="", password="", limit_kbps=0, stop=None, clock=time.time, sleep=time.sleep,
+         owner=None, dated=True)              owner: the install's id, so abort_stale knows its own TEMP files; dated:
+                                              whether list() refuses copies and envelopes without a date
+    .write(name, data, lock_until=None)       a small object (the key envelope, Test connection's file) under a free
+                                              name: TAKEN for one that's there, which stays as it is
     .read(name, most=SMALL_MOST) -> bytes
-    .put(name, path, sha256, progress=None, lock_until=None)   a sealed copy streamed as one PUT with Content-Length,
-                                              verified afterwards by PROPFIND getcontentlength
+    .put(name, path, sha256, progress=None, lock_until=None)   a sealed copy, in place of one of that name
     .get(name, into, progress=None, most=None) -> its size   into a file made new (mode 600)
-    .list() -> [{"name", "size", "at"}]       direct child files in the folder (collections and subfolders skipped)
+    .list() -> [{"name", "size", "at"}]       direct child files in the folder (collections and subfolders skipped),
+                                              whole or an error; at: None for a file of another kind without a date
     .delete(name)                             (one already gone is fine)
     .quota() -> {"available", "used"} | None  WebDAV quota properties (RFC 4331), when returned
     .lock_on() -> False                       WebDAV targets have no S3 object lock
-    .abort_stale() -> 0                       WebDAV targets have no multipart uploads
+    .abort_stale() -> n                       TEMP files left by a stop, deleted
     .test(deletes="sanguity", lock_days=0) -> [{"step", "ok", "said"}]   Test connection
   WebDAVError: .said, one of its sentences and the whole message; .code (or None), .status (HTTP status or None), .retry
 
@@ -25,17 +39,22 @@ XML parsing refuses any DOCTYPE, ENTITY, unparsed entity or notation declaration
 entity parsing) and caps answers at XML_MOST bytes before parsing with xml.etree.ElementTree. Errors never carry server
 bodies, headers, usernames or passwords, and no exception raised here carries another in its __context__.
 """
-import base64, datetime, email.utils, hashlib, ipaddress, os, re, secrets, time, urllib.parse
+import base64, datetime, email.utils, hashlib, ipaddress, os, re, secrets, select, time, urllib.parse
 from xml.etree import ElementTree as ET
 from xml.parsers import expat
 
 from . import net, offsite, offsite_s3
 
-TIMEOUT, XML_MOST, SMALL_MOST = 60, 1 << 20, 1 << 16
+TIMEOUT, XML_MOST, SMALL_MOST = 60, 1 << 20, 1 << 16   # seconds per socket operation; bytes of an answer; of a small object
+ANSWER, EARLY = 600, 5   # seconds for the answer to a whole upload or a MOVE (a proxy may pass it on, a server copy, first);
+# for one given before the whole body was taken
+STALE = 7 * 86400   # a TEMP file of any install's this old is deleted (abort_stale)
 TRIES, WAITS = 3, (2, 8)
 PIECE, READ_PIECE = 64 << 10, 1 << 20
 SMALL_DEADLINE = 120
 RETRY_STATUS = frozenset({500, 502, 503, 504})
+TEMP = re.compile(r"sanguity-sending-([0-9a-f]{12})-[0-9a-f]{16}\.sge")   # a file on its way: whose, and a random part.
+# (No leading dot or .part: servers hide or refuse those)
 _COUNT = re.compile(r"[0-9]{1,18}")
 _SIGNED_INT = re.compile(r"-?[0-9]{1,18}")
 _HTTP_OK = re.compile(r"HTTP/\d(?:\.\d)?\s+(2\d\d)\b")
@@ -78,6 +97,13 @@ class WebDAVError(Exception):
     CHANGED = "The sealed copy changed while it was being sent, so it wasn't kept."
     SHORT = "The download ended early. Sanguity tries again later."
     WRONG_SIZE = "The copy at the WebDAV server isn't the size Sanguity sent."
+    NO_MOVE = ("The WebDAV server refused to rename a file (HTTP {status}). Sanguity sends each file under a temporary "
+               "name and renames it once it's whole, so the server and this account must allow renaming.")
+    TAKEN = "The WebDAV server has a file of that name already, so it was left as it is. Sanguity tries again later."
+    LIST_INCOMPLETE = ("The WebDAV server's list of the folder was incomplete, so nothing was marked or deleted. Give "
+                       "Sanguity a folder of its own that this account can read whole.")
+    NO_DATE = ("The WebDAV server doesn't say when its files were last changed, which Sanguity needs to tell old copies "
+               "from new ones, so nothing was marked or deleted.")
     NO_DELETE = ("The WebDAV server refused to delete an old copy (403). Choose “My storage does” under who deletes old "
                  "copies, or give the account delete permission.")
     GONE = "That copy isn't at the WebDAV server any more."
@@ -185,6 +211,22 @@ def _ok_props(resp_elem):
     return out
 
 
+def _entry(resp_elem):
+    """(whether it's a collection, its size or None, when it was last changed or None) of one <response>."""
+    is_dir, size, at = False, None, None
+    for prop in _ok_props(resp_elem):
+        rt = _child(prop, "resourcetype")
+        if rt is not None and _child(rt, "collection") is not None:
+            is_dir = True
+        cl = _child(prop, "getcontentlength")
+        if cl is not None and _COUNT.fullmatch((cl.text or "").strip()):
+            size = int(cl.text.strip())
+        lm = _child(prop, "getlastmodified")
+        if lm is not None:
+            at = _when(lm.text)
+    return is_dir, size, at
+
+
 def _read_most(resp, most, raise_on_error=False):
     out = bytearray()
     err = False
@@ -252,18 +294,23 @@ def _when(text):
     dt = None
     try:
         dt = email.utils.parsedate_to_datetime(s)
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, OverflowError):
         dt = None
     if dt is None:
         try:
             dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
-        except ValueError:
+        except (ValueError, OverflowError):
             dt = None
     if dt is None:
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=datetime.timezone.utc)
-    return int(dt.timestamp())
+    at = None
+    try:
+        at = int(dt.timestamp())
+    except (ValueError, OverflowError):
+        at = None
+    return at if at is not None and at > 0 else None   # (1 January 1970: how a server without the date says so)
 
 
 def _bytes_words(n):
@@ -332,13 +379,16 @@ class Target:
     """A WebDAV folder as an off-site target. Every request goes through net.py under permit."""
 
     def __init__(self, permit, endpoint, prefix="", user="", password="", limit_kbps=0, stop=None,
-                 clock=time.time, sleep=time.sleep):
+                 clock=time.time, sleep=time.sleep, owner=None, dated=True):
         self.scheme, self.host, self.base_path = _endpoint(endpoint)
         _check_creds(user, password)
         self.permit = permit
         self._user = user
         self._auth = _basic_auth(user, password)
         self._stop, self._clock, self._sleep = stop, clock, sleep
+        self._owned, self._dated = owner is not None, dated
+        self._tag = (hashlib.sha256(f"sending|{owner}".encode("utf-8")).hexdigest() if owner is not None
+                     else secrets.token_hex(32))[:12]
         limit_clock = time.monotonic if clock is time.time else clock
         self._limit = offsite_s3.Limit(int(limit_kbps or 0) * 1024, limit_clock, sleep)
         self.url = f"{self.scheme}://{self.host}/"
@@ -389,21 +439,21 @@ class Target:
         return ips[0]
 
     def _request(self, method, path, headers=None, body=None, want=(200,), stream=False, progress=None,
-                 small=True, is_put_file=False):
-        for attempt in range(TRIES):
+                 small=True, is_put_file=False, tries=TRIES, wait=None, stoppable=True):
+        for attempt in range(tries):
             if attempt:
                 self._sleep(WAITS[attempt - 1])
             try:
                 return self._once(method, path, dict(headers or {}), body, want, stream, progress,
-                                  small and not isinstance(body, _File), is_put_file)
+                                  small and (wait or 0) <= TIMEOUT and not isinstance(body, _File), is_put_file,
+                                  wait, stoppable)
             except WebDAVError as e:
-                if not e.retry or attempt == TRIES - 1:
-                    if is_put_file and e.retry and e.status is None:
-                        raise WebDAVError(WebDAVError.UPLOAD_FAILED) from None
+                if not e.retry or attempt == tries - 1:
                     raise
 
-    def _once(self, method, path, headers, body, want, stream, progress, small, is_put_file):
-        self._check_stop()
+    def _once(self, method, path, headers, body, want, stream, progress, small, is_put_file, wait, stoppable):
+        if stoppable:
+            self._check_stop()
         ip = self._ip()
         deadline = time.monotonic() + SMALL_DEADLINE if small and self.scheme == "https" else None
         conn = net.connection(self.permit, self.url, ip=ip, timeout=TIMEOUT, deadline=deadline)
@@ -413,7 +463,7 @@ class Target:
             body = bytes(body or b"")
             size = len(body)
         line = _encode_path(path)
-        why, resp = None, None
+        why, resp, sending = None, None, False
         try:
             conn.putrequest(method, line, skip_host=True, skip_accept_encoding=True)
             conn.putheader("Host", self.host)
@@ -423,14 +473,20 @@ class Target:
             if body or method in ("PUT", "PROPFIND"):
                 conn.putheader("Content-Length", str(size))
             conn.endheaders()
+            sending = True
             self._send(conn, body, size, progress)
+            sending = False
+            if wait is not None:
+                self._await(conn, wait)
             resp = conn.getresponse()
         except net.Errors as e:
             why = net.why(e)
         except BaseException:
             conn.close()
             raise
-        if why is not None:
+        if why is not None and sending:
+            resp = self._refused_early(conn)
+        if why is not None and resp is None:
             conn.close()
             if is_put_file:
                 raise WebDAVError(WebDAVError.UPLOAD_FAILED, retry=True) from None
@@ -448,6 +504,28 @@ class Target:
         if too_big:
             raise WebDAVError(WebDAVError.NOT_WEBDAV, status=status) from None
         return status, resp_headers, raw
+
+    def _await(self, conn, wait):
+        """Wait for the answer to begin, up to wait seconds, a second at a time: a stop isn't held up by it."""
+        sock = conn.sock
+        sock.settimeout(wait)
+        until, look = time.monotonic() + wait, select.poll()
+        look.register(sock, select.POLLIN)
+        while not (getattr(sock, "pending", int)() or look.poll(1000)):
+            self._check_stop()
+            if time.monotonic() >= until:
+                raise TimeoutError("no answer")
+
+    def _refused_early(self, conn):
+        """The answer of a server that refused before it took the whole body (a wrong password, a size limit) and closed
+        the connection, or None."""
+        resp = None
+        try:
+            conn.sock.settimeout(EARLY)
+            resp = conn.getresponse()
+        except (*net.Errors, AttributeError):   # (nothing said, or the socket is gone)
+            resp = None
+        return resp if resp is not None and resp.status >= 400 else None
 
     def _send(self, conn, body, size, progress):
         if not size:
@@ -474,23 +552,120 @@ class Target:
                 if e.status != 405:
                     raise
 
-    def write(self, name, data, lock_until=None):
-        """Write a small object (the key envelope, Test connection's file)."""
-        path = self._object_path(name)
-        payload = bytes(data)
-        retry_mkcol = False
+    def _temp_name(self):
+        return f"sanguity-sending-{self._tag}-{secrets.token_hex(8)}.sge"
+
+    def _discard(self, name):
+        """Delete name (a TEMP file, or Test connection's), once, even while stopping; its own failure is ignored
+        (abort_stale tries again)."""
         try:
-            self._request("PUT", path, headers={"Content-Type": "application/octet-stream"},
-                          body=payload, want=(200, 201, 204))
+            self._request("DELETE", self._object_path(name), want=(200, 204, 404), tries=1, stoppable=False)
+        except (WebDAVError, net.Refused):
+            pass
+
+    def _upload(self, name, body, size, over, progress=None):
+        """Send body (bytes or a _File) as name: under a TEMP name, its size asked back, then renamed (_place). over:
+        whether it takes the place of a file of that name. Each try has a TEMP name of its own, as a proxy may still be
+        passing on the one before; one whose answer never came counts when it's there whole."""
+        is_file = isinstance(body, _File)
+        wait = ANSWER if is_file else TIMEOUT
+        attempt, made_folder = 0, False
+        while True:
+            temp, err, there, keep = self._temp_name(), None, None, False
+            try:
+                try:
+                    self._request("PUT", self._object_path(temp), headers={"Content-Type": "application/octet-stream"},
+                                  body=body, want=(200, 201, 204), progress=progress, is_put_file=is_file, tries=1,
+                                  wait=wait)
+                except WebDAVError as e:
+                    err = e
+                if err is None:
+                    there = self._remote_length(self._object_path(temp))
+                    if there != size:
+                        raise WebDAVError(WebDAVError.WRONG_SIZE) from None
+                elif err.retry:
+                    there = self._arrived(temp)
+                if there == size:
+                    keep = True   # (kept on a stop: the server may be renaming it still)
+                    try:
+                        self._place(temp, name, size, over, wait)
+                    except WebDAVError as e:
+                        keep = e.said == WebDAVError.STOPPED
+                        raise
+                    return
+            finally:
+                if not keep and not (err is not None and err.status == 401):   # (nothing was stored)
+                    self._discard(temp)
+            if err.status in (404, 409) and self._prefix_segs and not made_folder:
+                self._ensure_folder()
+                made_folder = True
+                continue
+            if not err.retry or attempt == TRIES - 1:
+                raise err from None
+            self._sleep(WAITS[attempt])
+            attempt += 1
+
+    def _arrived(self, temp):
+        """The size of a TEMP file whose upload broke off or wasn't answered well, or None. A server that answers this
+        with 401 refused the password all along: that's what is said, not the upload."""
+        try:
+            return self._remote_length(self._object_path(temp), tries=1)
         except WebDAVError as e:
-            if e.status in (404, 409) and self._prefix_segs:
-                retry_mkcol = True
-            else:
+            if e.status == 401:
                 raise
-        if retry_mkcol:
-            self._ensure_folder()
-            self._request("PUT", path, headers={"Content-Type": "application/octet-stream"},
-                          body=payload, want=(200, 201, 204))
+        return None
+
+    def _place(self, temp, name, size, over, wait):
+        """Rename the whole TEMP file to name. A MOVE that broke off may have been done all the same: then the TEMP
+        file is gone and name is whole; else it's tried again."""
+        src, dest = self._object_path(temp), self._object_path(name)
+        err = None
+        for attempt in range(TRIES):
+            if attempt:
+                self._sleep(WAITS[attempt - 1])
+            err = None
+            try:
+                self._move(src, dest, over, wait)
+            except WebDAVError as e:
+                err = e
+            if err is None:
+                break
+            if (err.retry or err.status == 404) and self._remote_length(src) is None and self._remote_length(dest) == size:
+                err = None
+                break
+            if not err.retry:
+                break
+        if err is None and self._remote_length(dest) != size:
+            err = WebDAVError(WebDAVError.WRONG_SIZE)
+        if err is not None:
+            raise err from None
+
+    def _move(self, src, dest, over, wait):
+        """One MOVE. The destination is a whole address, as every server takes, then (refused as another server's: 400
+        or 502, a server that knows itself by another name than its proxy's) its path alone, as RFC 4918 allows."""
+        path = _encode_path(dest)
+        err = None
+        for to in (f"{self.scheme}://{self.host}{path}", path):
+            err = None
+            try:
+                self._request("MOVE", src, headers={"Destination": to, "Overwrite": "T" if over else "F"},
+                              want=(200, 201, 204), tries=1, wait=wait)
+            except WebDAVError as e:
+                err = e
+            if err is None or err.status not in (400, 502):
+                break
+        if err is None:
+            return
+        if err.status == 412 and not over:
+            raise WebDAVError(WebDAVError.TAKEN, status=412) from None
+        if err.status in (403, 405, 501):
+            raise WebDAVError(WebDAVError.NO_MOVE.format(status=err.status), status=err.status) from None
+        raise err from None
+
+    def write(self, name, data, lock_until=None):
+        """Write a small object (the key envelope, Test connection's file) under a name that's free: TAKEN otherwise."""
+        payload = bytes(data)
+        self._upload(name, payload, len(payload), over=False)
 
     def read(self, name, most=SMALL_MOST):
         """Read a small object's bytes; WRONG_SIZE for one larger than most."""
@@ -525,10 +700,18 @@ class Target:
         finally:
             conn.close()
 
-    def _remote_length(self, path):
-        _, _, raw = self._request("PROPFIND", path,
-                                  headers={"Depth": "0", "Content-Type": "application/xml; charset=utf-8"},
-                                  body=_PROPFIND_SIZE, want=(200, 207))
+    def _remote_length(self, path, tries=TRIES):
+        """The size the server gives for the file at path; None when it isn't there, or without one."""
+        raw = None
+        try:
+            _, _, raw = self._request("PROPFIND", path,
+                                      headers={"Depth": "0", "Content-Type": "application/xml; charset=utf-8"},
+                                      body=_PROPFIND_SIZE, want=(200, 207), tries=tries)
+        except WebDAVError as e:
+            if e.status != 404:
+                raise
+        if raw is None:
+            return None
         root = None
         try:
             root = _safe_xml_tree(raw)
@@ -542,21 +725,14 @@ class Target:
             href_path = _href_path(_child(r, "href"), self.scheme, self.host)
             if href_path != path:
                 continue
-            is_dir, size = False, None
-            for prop in _ok_props(r):
-                rt = _child(prop, "resourcetype")
-                if rt is not None and _child(rt, "collection") is not None:
-                    is_dir = True
-                el = _child(prop, "getcontentlength")
-                if el is not None and _COUNT.fullmatch((el.text or "").strip()):
-                    size = int(el.text.strip())
+            is_dir, size, _ = _entry(r)
             if not is_dir and size is not None:
                 return size
         return None
 
     def put(self, name, path, sha256, progress=None, lock_until=None):
-        """Stream the sealed copy at path as name with Content-Length, then verify getcontentlength via PROPFIND."""
-        obj_path = self._object_path(name)
+        """Send the sealed copy at path as name (_upload), in the place of one already there."""
+        self._object_path(name)   # (BAD_NAME before anything is read)
         h, size = hashlib.sha256(), 0
         with open(path, "rb") as f:
             while piece := f.read(READ_PIECE):
@@ -564,23 +740,7 @@ class Target:
                 size += len(piece)
         if h.hexdigest() != sha256:
             raise WebDAVError(WebDAVError.CHANGED) from None
-        body = _File(path, size, sha256)
-        retry_mkcol = False
-        try:
-            self._request("PUT", obj_path, headers={"Content-Type": "application/octet-stream"},
-                          body=body, want=(200, 201, 204), progress=progress, is_put_file=True)
-        except WebDAVError as e:
-            if e.status in (404, 409) and self._prefix_segs:
-                retry_mkcol = True
-            else:
-                raise
-        if retry_mkcol:
-            self._ensure_folder()
-            self._request("PUT", obj_path, headers={"Content-Type": "application/octet-stream"},
-                          body=_File(path, size, sha256), want=(200, 201, 204), progress=progress, is_put_file=True)
-        got_size = self._remote_length(obj_path)
-        if got_size != size:
-            raise WebDAVError(WebDAVError.WRONG_SIZE) from None
+        self._upload(name, _File(path, size, sha256), size, over=True, progress=progress)
 
     def get(self, name, into, progress=None, most=None):
         """Download name into a new file at into (mode 600); returns its size."""
@@ -643,7 +803,11 @@ class Target:
             conn.close()
 
     def list(self):
-        """Every file directly in the folder (collections and subfolders ignored): [{"name", "size", "at"}], sorted."""
+        """Every file directly in the folder (collections and subfolders ignored): [{"name", "size", "at"}], sorted. The
+        listing is whole or WebDAVError, as S3's: LIST_INCOMPLETE unless the folder's own entry is there and every
+        entry in it was given (a 207 can hold refused ones, and RFC 4918 says a list cut short by a 507 for the
+        folder), each a collection or a file with its size; NO_DATE for a copy or a key envelope without a date it can
+        be told old by (dated)."""
         _, _, raw = self._request("PROPFIND", self.folder_path,
                                   headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8"},
                                   body=_PROPFIND_LIST, want=(200, 207))
@@ -654,34 +818,31 @@ class Target:
             root = None
         if root is None or _local(root.tag) != "multistatus":
             raise WebDAVError(WebDAVError.NOT_WEBDAV) from None
-        found = {}
-        folder = self.folder_path
-        folder_no_slash = folder.rstrip("/")
+        found, folder, whole = {}, self.folder_path, False
         for r in _children(root, "response"):
-            if not _response_ok(r):
-                continue
             href_path = _href_path(_child(r, "href"), self.scheme, self.host)
-            if href_path is None or href_path == folder or href_path == folder_no_slash:
+            if href_path is None:   # (which file it's about can't be told)
+                raise WebDAVError(WebDAVError.LIST_INCOMPLETE)
+            is_folder = href_path in (folder, folder.rstrip("/"))
+            rel = href_path[len(folder):] if href_path.startswith(folder) else ""
+            if not is_folder and (not rel or "/" in rel.rstrip("/")):   # (not directly in the folder)
                 continue
-            if not href_path.startswith(folder):
+            is_dir, size, at = _entry(r)
+            if not _response_ok(r) or (is_folder and not is_dir):
+                raise WebDAVError(WebDAVError.LIST_INCOMPLETE)
+            if is_folder:
+                whole = True
+            if is_dir or rel.endswith("/"):
                 continue
-            rel = href_path[len(folder):]
-            if _clean_segment(rel) is None:
+            if size is None:
+                raise WebDAVError(WebDAVError.LIST_INCOMPLETE)
+            if _clean_segment(rel) is None:   # (never one of ours)
                 continue
-            is_dir, size, at = False, None, None
-            for prop in _ok_props(r):
-                rt = _child(prop, "resourcetype")
-                if rt is not None and _child(rt, "collection") is not None:
-                    is_dir = True
-                cl = _child(prop, "getcontentlength")
-                if cl is not None and _COUNT.fullmatch((cl.text or "").strip()):
-                    size = int(cl.text.strip())
-                lm = _child(prop, "getlastmodified")
-                if lm is not None and lm.text:
-                    at = _when(lm.text)
-            if is_dir or size is None:
-                continue
-            found[rel] = {"name": rel, "size": size, "at": at if at is not None else int(self._clock())}
+            if at is None and self._dated and (offsite.NAME.fullmatch(rel) or offsite.ENVELOPE.fullmatch(rel)):
+                raise WebDAVError(WebDAVError.NO_DATE)
+            found[rel] = {"name": rel, "size": size, "at": at}
+        if not whole:
+            raise WebDAVError(WebDAVError.LIST_INCOMPLETE)
         return [found[n] for n in sorted(found)]
 
     def delete(self, name):
@@ -735,10 +896,19 @@ class Target:
         return False
 
     def abort_stale(self):
-        return 0
+        """Delete the TEMP files a stop left: this install's own (one run at a time, so none is on its way), and any
+        other's STALE old by the server's date; one without a date stays. Returns how many."""
+        old, n = self._clock() - STALE, 0
+        for i in self.list():
+            m = TEMP.fullmatch(i["name"])
+            if m and ((self._owned and m.group(1) == self._tag) or (i["at"] is not None and i["at"] < old)):
+                self._discard(i["name"])
+                n += 1
+        return n
 
     def test(self, deletes="sanguity", lock_days=0):
-        """Test connection: write, list, read back, delete (skipped in 'storage' mode), then check quota properties."""
+        """Test connection: write (and rename, _upload), list, read back, delete (skipped in 'storage' mode), then check
+        quota properties."""
         name = f"sanguity-test-{secrets.token_hex(8)}.txt"
         steps, left = [], False
 
@@ -750,9 +920,12 @@ class Target:
         try:
             self.write(name, TEST_BODY)
             left = deletes != "storage"
-            step("write", True, f"Wrote a test file, {name}.")
+            step("write", True, f"Wrote a test file and renamed it to {name}.")
             current = "list"
-            there = any(x["name"] == name for x in self.list())
+            mine = [x for x in self.list() if x["name"] == name]
+            there = bool(mine)
+            if there and mine[0]["at"] is None:
+                raise WebDAVError(WebDAVError.NO_DATE)
             if not step("list", there, "Listed the folder, and the test file is there." if there else
                         "Listed the folder, but the test file isn't in it."):
                 return steps
@@ -782,8 +955,5 @@ class Target:
             step(current, False, str(e))
         finally:
             if left:
-                try:
-                    self.delete(name)
-                except (WebDAVError, net.Refused):
-                    pass
+                self._discard(name)
         return steps

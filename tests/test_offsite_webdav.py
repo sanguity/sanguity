@@ -422,31 +422,28 @@ class Integration(unittest.TestCase):
         with mock.patch.object(t, "_request", return_value=(207, {}, bad_propfind)):
             self.assertIsNone(t._remote_length("/remote.php/dav/files/alice/sanguity/a.sge"))
 
-        bad_list = (
-            b'<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">'
-            b'<d:response><d:href>http://[::1/bad</d:href>'
-            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
-            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
-            b'<d:response><d:href>http://other.example.test/remote.php/dav/files/alice/sanguity/evil.sge</d:href>'
-            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
-            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
-            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/..</d:href>'
-            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
-            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
-            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/bad%0aname.sge</d:href>'
-            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
-            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
-            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/denied.sge</d:href>'
-            b'<d:status>HTTP/1.1 403 Forbidden</d:status>'
-            b'<d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop>'
-            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
-            b'<d:response><d:href>/remote.php/dav/files/alice/sanguity/good.sge</d:href>'
-            b'<d:propstat><d:prop><d:getcontentlength>7</d:getcontentlength></d:prop>'
-            b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
-            b'</d:multistatus>'
-        )
-        with mock.patch.object(t, "_request", return_value=(207, {}, bad_list)):
+        def entry(href, props=b"<d:getcontentlength>5</d:getcontentlength>", status=b""):
+            return (b"<d:response><d:href>" + href + b"</d:href>" + status + b"<d:propstat><d:prop>" + props
+                    + b"</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+
+        def listing(*entries):
+            return (b'<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">' + b"".join(entries)
+                    + b"</d:multistatus>")
+        base = b"/remote.php/dav/files/alice/sanguity/"
+        folder = entry(base, b"<d:resourcetype><d:collection/></d:resourcetype>")
+        good = entry(base + b"good.sge", b"<d:getcontentlength>7</d:getcontentlength>")
+        # readable, but never one of ours: passed over
+        passed_over = [entry(base + b".."), entry(base + b"bad%0aname.sge"), entry(base + b"a%2fb.sge"),
+                       entry(base + b"below/deep.sge"), entry(b"/remote.php/dav/files/alice/beside.sge")]
+        with mock.patch.object(t, "_request", return_value=(207, {}, listing(folder, *passed_over, good))):
             self.assertEqual([x["name"] for x in t.list()], ["good.sge"])
+        # another server's, unreadable or refused: which file is missing can't be told, so nothing is listed
+        for bad in (entry(b"http://[::1/bad"), entry(b"http://other.example.test" + base + b"evil.sge"),
+                    entry(base + b"denied.sge", status=b"<d:status>HTTP/1.1 403 Forbidden</d:status>")):
+            with self.subTest(bad=bad), mock.patch.object(t, "_request", return_value=(207, {}, listing(folder, bad, good))):
+                with self.assertRaises(E) as cm:
+                    t.list()
+                self.assertEqual(cm.exception.said, E.LIST_INCOMPLETE)
 
     def test_webdav_lock_days_refused_and_never_noted(self):
         with TestClient(main.app, base_url="http://testserver") as c:
@@ -572,6 +569,385 @@ class Integration(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn(PASSWORD, r.stdout + r.stderr)
         self.assertTrue(os.path.isfile(os.path.join(dest_root, "backups", bk_name)))
+
+
+CP = "sanguity-backup-20261211-030000.tar.gz.sge"
+
+
+class PlainServer(WithFake):
+    """The target against what plain servers do: a PUT written in place and cut short, no MOVE, a MOVE that breaks off,
+    a list that isn't whole, no dates."""
+
+    def setUp(self):
+        super().setUp()
+        self.t = make(self.fake, owner="u1")
+        self.good, self.new = fictional(5000, b"good"), fictional(5000, b"new")   # (one size: re-sealed copies are)
+
+    def put(self, data, t=None, name=CP):
+        (t or self.t).put(name, self.file("send.sge", data), hashlib.sha256(data).hexdigest())
+
+    def methods(self):
+        return [m for m, *_ in self.fake.requests]
+
+    def test_an_upload_cut_short_leaves_the_file_there_as_it_was(self):
+        self.put(self.good)
+        for status, said in ((507, E.INSUFFICIENT_STORAGE), (0, E.UPLOAD_FAILED), (413, E.TOO_LARGE_THERE)):
+            with self.subTest(status=status):
+                self.fake.cut_put = ("sanguity", status)
+                with self.assertRaises(E) as cm:
+                    self.put(self.new)
+                self.assertEqual(cm.exception.said, said)
+                self.assertEqual(self.fake.keys("sanguity"), [CP])   # (nothing half sent left beside it)
+                self.assertEqual(self.fake.stored("sanguity/" + CP), self.good)
+                with self.assertRaises(E):
+                    self.t.write("sanguity-keys-1.sge", b"an envelope")
+                self.assertEqual(self.fake.keys("sanguity"), [CP])
+        self.fake.cut_put = None
+        self.put(self.new)
+        self.assertEqual(self.fake.stored("sanguity/" + CP), self.new)
+
+    def test_a_file_on_its_way_is_never_a_copy_or_an_envelope(self):
+        name = self.t._temp_name()
+        self.assertTrue(offsite_webdav.TEMP.fullmatch(name))
+        self.assertIsNone(offsite.NAME.fullmatch(name))
+        self.assertIsNone(offsite.ENVELOPE.fullmatch(name))
+        self.fake.put_object("sanguity/" + name, self.good)
+        listing = self.t.list()
+        self.assertEqual((offsite_recover.copies(listing), offsite.envelope_names([i["name"] for i in listing])), ([], []))
+
+    def test_a_server_without_move_is_refused(self):
+        self.put(self.good)
+        for status in (403, 405, 501):
+            with self.subTest(status=status):
+                self.fake.refuse_move = status
+                with self.assertRaises(E) as cm:
+                    self.put(self.new)
+                self.assertEqual(cm.exception.said, E.NO_MOVE.format(status=status))
+                steps = self.t.test()
+                self.assertEqual([(s["step"], s["ok"], s["said"]) for s in steps], [("write", False, E.NO_MOVE.format(status=status))])
+                self.assertEqual((self.fake.keys("sanguity"), self.fake.stored("sanguity/" + CP)), ([CP], self.good))
+
+    def test_a_move_that_breaks_off(self):
+        for how in ("before", "after", "deleted", "half"):
+            with self.subTest(how=how):
+                self.fake.items.clear()
+                self.put(self.good)
+                self.fake.drop_move = [how]
+                self.put(self.new)
+                self.assertEqual((self.fake.keys("sanguity"), self.fake.stored("sanguity/" + CP)), ([CP], self.new))
+        self.fake.drop_move = ["before"] * offsite_webdav.TRIES
+        with self.assertRaises(E):
+            self.put(self.good)
+        self.assertEqual((self.fake.keys("sanguity"), self.fake.stored("sanguity/" + CP)), ([CP], self.new))
+
+    def test_a_server_known_by_another_name_behind_its_proxy(self):
+        self.fake.move_host = "backend.example.test"
+        self.put(self.good)
+        self.assertEqual((self.fake.keys("sanguity"), self.fake.stored("sanguity/" + CP)), ([CP], self.good))
+
+    def test_write_never_replaces_a_file(self):
+        self.fake.put_object("sanguity/sanguity-keys-3.sge", b"another install's")
+        with self.assertRaises(E) as cm:
+            self.t.write("sanguity-keys-3.sge", b"mine")
+        self.assertEqual(cm.exception.said, E.TAKEN)
+        self.assertEqual((self.fake.keys("sanguity"), self.fake.stored("sanguity/sanguity-keys-3.sge")),
+                         (["sanguity-keys-3.sge"], b"another install's"))
+
+    def test_what_a_stop_left_is_cleared(self):
+        now = int(time.time())
+        other = make(self.fake, owner="u2")
+        names = {k: t._temp_name() for k, t in (("mine", self.t), ("theirs", other), ("old", other), ("undated", other))}
+        for k, at in (("mine", now), ("theirs", now), ("old", now - 8 * 86400), ("undated", 0)):
+            self.fake.put_object("sanguity/" + names[k], b"half", at=at)
+        self.fake.put_object("sanguity/" + CP, self.good, at=now - 400 * 86400)
+        self.fake.put_object("sanguity/sanguity-sending-notes.txt", b"theirs", at=now - 400 * 86400)
+        self.assertEqual(self.t.abort_stale(), 2)
+        self.assertEqual(self.fake.keys("sanguity"), sorted([CP, "sanguity-sending-notes.txt", names["theirs"], names["undated"]]))
+        self.assertEqual(make(self.fake).abort_stale(), 0)   # (one that doesn't know whose it is: only old ones)
+
+    def test_a_stop_leaves_no_half_sent_copy(self):
+        asked = []
+        t = make(self.fake, owner="u1", stop=lambda: len(asked) > 2)
+        with self.assertRaises(E) as cm:
+            t.put(CP, self.file("big.sge", fictional(400_000)), hashlib.sha256(fictional(400_000)).hexdigest(),
+                  lambda d, n: asked.append(d))
+        self.assertEqual(cm.exception.said, E.STOPPED)
+        self.assertEqual(self.fake.keys("sanguity"), [])
+
+    def test_an_upload_stored_whole_without_an_answer_isnt_sent_again(self):
+        for fault in ("lose", "504"):
+            with self.subTest(fault=fault):
+                self.fake.items.clear()
+                self.fake.requests.clear()
+                if fault == "lose":
+                    self.fake.lose_put_answer = 1
+                else:
+                    self.addCleanup(setattr, self.fake, "_put", self.fake._put)
+
+                    def slow(handler, path, was=self.fake._put, send=self.fake._send):   # (the proxy gave up waiting; the server hadn't)
+                        self.fake._send = lambda h, status, *a, **k: send(h, 504, b"", **k)
+                        try:
+                            was(handler, path)
+                        finally:
+                            self.fake._send = send
+                        return 504
+                    self.fake._put = slow
+                self.put(self.good)
+                self.assertEqual((self.methods().count("PUT"), self.fake.keys("sanguity")), (1, [CP]))
+
+    def test_a_server_slow_to_answer_is_waited_for(self):
+        self.fake.put_wait = 1.5
+        was = offsite_webdav.TIMEOUT
+        self.addCleanup(setattr, offsite_webdav, "TIMEOUT", was)
+        offsite_webdav.TIMEOUT = 1
+        self.put(self.good)
+        self.assertEqual(self.methods().count("PUT"), 1)
+
+    def test_a_refusal_before_the_body_is_read_says_why(self):
+        big = fictional(4 << 20)
+        t = make(self.fake, password="zq7-not-the-password")
+        with self.assertRaises(E) as cm:
+            self.put(big, t)
+        self.assertEqual((cm.exception.said, self.methods().count("PUT")), (E.UNAUTHORIZED, 1))
+        self.fake.refuse_put_early = 413
+        with self.assertRaises(E) as cm:
+            self.put(big)
+        self.assertEqual(cm.exception.said, E.TOO_LARGE_THERE)
+
+    def test_a_list_that_isnt_whole_is_refused(self):
+        self.put(self.good)
+        for how in ("empty", "folder-507", "tail-507", "no-folder", "child-403", "no-size"):
+            with self.subTest(how=how):
+                self.fake.list_as = how
+                with self.assertRaises(E) as cm:
+                    self.t.list()
+                self.assertEqual(cm.exception.said, E.LIST_INCOMPLETE)
+
+    def test_no_date_is_ever_made_up(self):
+        self.fake.put_object("sanguity/notes.txt", b"x")
+        for text in (None, "yesterday", "Mon, 01 Jan 99999999999999999999 00:00:00 GMT", "Thu, 01 Jan 1970 00:00:00 GMT",
+                     "9999999999-01-01T00:00:00Z", "0001-01-01T00:00:00+14:00"):
+            with self.subTest(text=text):
+                self.fake.no_dates, self.fake.date_text = text is None, text
+                self.assertEqual(self.t.list(), [{"name": "notes.txt", "size": 1, "at": None}])
+                for name in (CP, "sanguity-keys-2.sge"):
+                    self.fake.put_object("sanguity/" + name, self.good)
+                    with self.assertRaises(E) as cm:
+                        self.t.list()
+                    self.assertEqual(cm.exception.said, E.NO_DATE)
+                    del self.fake.items[fakewebdav.ROOT_PATH + "/sanguity/" + name]
+                steps = self.t.test()
+                self.assertEqual([(s["step"], s["ok"]) for s in steps], [("write", True), ("list", False)])
+                self.assertEqual(steps[-1]["said"], E.NO_DATE)
+                self.assertEqual(self.fake.keys("sanguity"), ["notes.txt"])
+        # recovery finds a copy by its name: a server without dates doesn't keep it from being brought back
+        self.fake.put_object("sanguity/" + CP, self.good)
+        tgt = offsite_recover.target({"kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER},
+                                     user=USER, secret=PASSWORD)
+        self.assertEqual([c["name"] for c in offsite_recover.copies(tgt.list())], [offsite.backup_name(CP)])
+
+
+class PlainRuns(unittest.TestCase):
+    """The off-site thread's runs against the same: what a run that ends badly leaves, and what the next one makes of it."""
+
+    def setUp(self):
+        self.fake = fakewebdav.FakeWebDAV()
+        self.fake.start()
+        self.addCleanup(self.fake.stop)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+        for t in ("offsite_runs", "offsite_copies"):
+            self.db.execute("DELETE FROM " + t)
+        dbm.meta_set(self.db, offsite.LOCK_META, None)
+        self.set(kind="webdav", endpoint=self.fake.url, prefix="sanguity", user=USER, escrow=True, deletes="sanguity",
+                 lockDays=0, keepDaily=7, keepWeekly=4, keepMonthly=12)
+        offsite.set_storage_secret(self.db, {"password": PASSWORD})
+        offsite.set_recovery_entropy(self.db, P1)
+        waits = offsite_webdav.WAITS
+        self.addCleanup(setattr, offsite_webdav, "WAITS", waits)
+        offsite_webdav.WAITS = (0, 0)
+        offsite_jobs._stop.clear()   # (set by the app a test before this one stopped)
+        self.now = int(time.time())
+        self.addCleanup(self.no_backups)
+
+    def no_backups(self):
+        for p in backup.list_backups():
+            os.remove(p)
+
+    def set(self, **kw):
+        for k, v in kw.items():
+            settings.put(self.db, "offsite." + k, v)
+        settings.forget_saved()
+
+    def backup(self):
+        """A backup alone in the backups folder, a second newer than any before it."""
+        names = [os.path.basename(p) for p in backup.list_backups()]
+        while True:
+            self.no_backups()
+            name = os.path.basename(backup.create(dest=FOLDER))
+            if name not in names:
+                return name
+            time.sleep(0.3)
+
+    def go(self, kind, after=0, **kw):
+        now = self.now + after
+        self.fake.clock = lambda: now
+        rid = offsite_jobs.submit(self.db, kind, actor="test", now=now, **kw)
+        offsite_jobs.run(rid, now)
+        r = dict(self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+        return r["state"], r["message"], json.loads(r["result"] or "null")
+
+    def envelopes(self):
+        """{an envelope's name: whether the phrase opens it}."""
+        out = {}
+        for n in self.fake.keys("sanguity"):
+            if offsite.ENVELOPE.fullmatch(n):
+                try:
+                    offsite.open_envelope(self.fake.stored("sanguity/" + n), P1)
+                    out[n] = True
+                except offsite.Refused:
+                    out[n] = False
+        return out
+
+    def recovers(self):
+        tgt = offsite_recover.target({"kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER},
+                                     user=USER, secret=PASSWORD)
+        return len(offsite_recover.keys_from(tgt, tgt.list(), P1)) > 0
+
+    def test_the_only_key_envelope_outlives_a_write_cut_short(self):
+        self.backup()
+        self.assertEqual(self.go("upload")[0], "done")
+        self.assertEqual(self.envelopes(), {"sanguity-keys.sge": True})
+        week, had = 4 * 86400, self.fake.keys("sanguity")
+        faults = [("cut_put", ("sanguity-", 507)), ("cut_put", ("sanguity-", 0)), ("refuse_move", 405),
+                  ("drop_move", ["before"] * 9), ("drop_move", ["deleted"] * 9)]
+        for name, value in faults:
+            with self.subTest(fault=name, value=value):
+                setattr(self.fake, name, value)
+                self.assertEqual(self.go("list", week)[0], "failed")
+                setattr(self.fake, name, [] if name == "drop_move" else None)
+                self.assertTrue(self.recovers())
+                self.assertEqual(self.fake.keys("sanguity"), had)
+        state, said, got = self.go("list", week + 60)
+        self.assertEqual((state, got["lease"], got["envelope"]), ("done", False, "sanguity-keys-1.sge"))
+        self.assertEqual(self.envelopes(), {"sanguity-keys-1.sge": True})   # (the one before goes once the new one opens)
+        self.assertTrue(self.recovers())
+
+    def test_an_envelope_half_renamed_is_known_as_ours(self):
+        self.backup()
+        self.go("upload")
+        self.fake.drop_move = ["half"] * 9
+        self.assertEqual(self.go("list", 4 * 86400)[0], "failed")
+        self.fake.drop_move = []
+        self.assertEqual(self.envelopes(), {"sanguity-keys.sge": True, "sanguity-keys-1.sge": False})
+        self.assertTrue(self.recovers())
+        state, _, got = self.go("list", 4 * 86400 + 60)
+        self.assertEqual((state, got["lease"], got["envelope"]), ("done", False, "sanguity-keys-2.sge"))
+        self.assertEqual(self.envelopes(), {"sanguity-keys-2.sge": True})
+
+    def test_another_installs_envelope_under_the_number_we_were_to_use(self):
+        """(two installs on one folder) Both take the next number: the other's stays, holds the lease, and is never deleted."""
+        self.backup()
+        self.go("upload")
+        theirs = offsite.seal_envelope(bytes(range(16, 32)), [b"x" * 32], "f" * 32, self.now)
+        was = self.fake._put
+
+        def meanwhile(handler, path):   # (theirs lands between our list and our rename)
+            out = was(handler, path)
+            self.fake.items.setdefault(fakewebdav.ROOT_PATH + "/sanguity/sanguity-keys-1.sge",
+                                       {"data": theirs, "at": self.now + 4 * 86400})
+            return out
+        self.fake._put = meanwhile
+        state, said, _ = self.go("list", 4 * 86400)
+        self.fake._put = was
+        self.assertEqual((state, said), ("failed", E.TAKEN))
+        state, _, got = self.go("list", 4 * 86400 + 60)
+        self.assertEqual((state, got["lease"], got["envelope"]), ("done", True, "sanguity-keys-2.sge"))
+        self.assertEqual(self.fake.stored("sanguity/sanguity-keys-1.sge"), theirs)
+
+    def test_a_new_phrases_envelope_cut_short_or_half_renamed(self):
+        self.backup()
+        self.go("upload")
+        new = {"params": {"entropy": bytes(range(16, 32))}}
+        self.fake.drop_move = ["half"] * 9
+        self.assertEqual(self.go("rekey", 60, **new)[0], "failed")
+        self.fake.drop_move = []
+        self.assertTrue(self.recovers())   # (the phrase kept is still the one before)
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        state, _, got = self.go("list", 120)
+        self.assertEqual((state, got["lease"]), ("done", False))
+        state, _, got = self.go("rekey", 180, **new)
+        self.assertEqual((state, got["lease"], self.envelopes()), ("done", False, {got["envelope"]: False}))
+
+    def test_a_copy_sent_again_and_cut_short(self):
+        name = self.backup()
+        self.go("upload")
+        good = self.fake.stored("sanguity/" + offsite.object_name(name))
+        self.fake.cut_put = ("sanguity-", 507)
+        self.assertEqual(self.go("upload", 60)[:2], ("failed", E.INSUFFICIENT_STORAGE))
+        self.fake.cut_put = None
+        self.assertEqual(self.fake.stored("sanguity/" + offsite.object_name(name)), good)
+        newer = self.backup()
+        self.fake.cut_put = ("sanguity-", 0)
+        self.assertEqual(self.go("upload", 120)[0], "failed")
+        self.fake.cut_put = None
+        self.assertEqual([k for k in self.fake.keys("sanguity") if "-keys" not in k], [offsite.object_name(name)])
+        self.assertNotIn(newer, [r["name"] for r in self.db.execute("SELECT name FROM offsite_copies")])
+
+    def test_a_copy_listed_with_another_size_isnt_good(self):
+        first = self.backup()
+        self.go("upload")
+        second = self.backup()
+        self.go("upload", 60)
+        whole = self.fake.stored("sanguity/" + offsite.object_name(second))
+        self.fake.put_object("sanguity/" + offsite.object_name(second), whole[:len(whole) // 2])
+        self.assertEqual(self.go("list", 120)[0], "done")
+        rows = {r["name"]: (r["state"], r["check_ok"]) for r in self.db.execute("SELECT * FROM offsite_copies")}
+        self.assertEqual(rows, {first: ("present", None), second: ("present", 0)})
+        st = offsite_jobs.status(self.db, self.now + 120)
+        self.assertEqual((st["state"], st["warnings"]), ("failed", [
+            "1 off-site copy is damaged at the storage, so it can't be restored. Delete it, or send the newest again if it's that one."]))
+        # it never takes the good one's place in what's kept, and can be deleted by hand
+        self.set(keepDaily=1, keepWeekly=0, keepMonthly=0)
+        self.assertEqual(self.go("prune", 180)[2]["deleted"], 0)
+        self.assertEqual(self.go("prune", 240, name=second)[0], "done")
+        self.assertEqual([k for k in self.fake.keys("sanguity") if "-keys" not in k], [offsite.object_name(first)])
+        self.assertEqual(offsite_jobs.status(self.db, self.now + 240)["warnings"], [])
+
+    def test_a_partial_list_marks_and_writes_nothing(self):
+        name = self.backup()
+        self.go("upload")
+        theirs = offsite.seal_envelope(bytes(range(16, 32)), [b"x" * 32], "f" * 32, self.now)
+        self.fake.put_object("sanguity/sanguity-keys-7.sge", theirs)
+        before = {k: v["data"] for k, v in self.fake.items.items()}
+        for how in ("empty", "folder-507", "tail-507", "child-403"):
+            with self.subTest(how=how):
+                self.fake.list_as = how
+                self.assertEqual(self.go("list", 60)[:2], ("failed", E.LIST_INCOMPLETE))
+                self.assertEqual({k: v["data"] for k, v in self.fake.items.items()}, before)
+                self.assertEqual([tuple(r) for r in self.db.execute("SELECT name, state FROM offsite_copies")], [(name, "present")])
+
+    def test_a_server_without_dates_never_holds_or_frees_the_lease_by_a_guess(self):
+        self.backup()
+        self.go("upload")
+        old = offsite.seal_envelope(bytes(range(16, 32)), [b"x" * 32], "f" * 32, self.now)
+        self.fake.put_object("sanguity/sanguity-keys-7.sge", old, at=self.now - 400 * 86400)
+        self.assertEqual(self.go("list", 60)[2]["lease"], False)
+        self.fake.no_dates = True
+        self.assertEqual(self.go("list", 120)[:2], ("failed", E.NO_DATE))
+
+    def test_a_stop_between_the_upload_and_the_rename(self):
+        """A kill there leaves the file under its temporary name: never listed as a copy, and gone before the next one is sent."""
+        name = self.backup()
+        self.fake.drop_move = ["before"] * 9
+        self.fake.fail("DELETE", 503, times=9)   # (the app is gone: nothing tidies up after it)
+        self.assertEqual(self.go("upload")[0], "failed")
+        self.fake.drop_move, self.fake.faults = [], []
+        left = self.fake.keys("sanguity")
+        self.assertEqual((len(left), bool(offsite_webdav.TEMP.fullmatch(left[0]))), (1, True))
+        self.assertEqual(self.go("list", 60)[2]["copies"], 0)
+        self.assertEqual(self.go("upload", 120)[0], "done")
+        self.assertEqual(self.fake.keys("sanguity"), sorted([offsite.object_name(name), "sanguity-keys.sge"]))
 
 
 if __name__ == "__main__":

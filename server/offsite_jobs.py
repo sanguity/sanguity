@@ -1,6 +1,6 @@
 """Off-site backups (#156), slice 3: the off-site thread, "sanguity-offsite", beside backup_jobs' own. It sends each
-backup, sealed again (offsite.seal_file), to the S3-compatible storage an admin set up (offsite_s3.Target, through
-net.py under Outside connections' "Off-site backups", switch outside.offsite), lists what is there, deletes old copies by
+backup, sealed again (offsite.seal_file), to the S3-compatible storage or WebDAV folder an admin set up
+(offsite_s3.Target, offsite_webdav.Target, through net.py under Outside connections' "Off-site backups", switch outside.offsite), lists what is there, deletes old copies by
 retention, now and then checks a copy by bringing it back, and keeps the key envelope up to date. Its runs are rows of
 offsite_runs (schema version 69), one at a time, as backup_runs are: asked for (submit: python -m server.manage
 offsite, and slice 4's page) or due.
@@ -15,8 +15,8 @@ Each tick (every TICK seconds, or at once when woken: a backup made by backup_jo
   4. a list run, if none ran in the last LIST_EVERY;
   5. a check of the newest copy, CHECK_EVERY after the last one (CHECK_RETRY after one that failed).
 Each is its own row, and each run that lists makes its own listing. Nothing runs while off-site copies are off, while
-the settings can't be read, while they go over SFTP or WebDAV (not built yet), or while escrow is on and no recovery
-phrase is kept.
+the settings can't be read, while they go over SFTP (not built yet), or while escrow is on and no recovery phrase is
+kept.
 
 At start-up (recover, before any worker starts): rows left queued or running failed (INTERRUPTED); then the older keys
 copies still need are remembered (offsite.remember_keys), so a key line the admin deletes later doesn't strand them.
@@ -161,7 +161,7 @@ def _loop():
 def config(db):
     """The off-site settings as they are saved now (Config), or None while off-site copies are off. Refused
     SETTINGS_UNREADABLE while any of them doesn't read back (nothing is sent, checked or deleted on a guess), NOT_YET
-    for SFTP and WebDAV."""
+    for SFTP."""
     values, unread = settings.read_install(db)
     if settings.saved_unreadable() or any(k.startswith("offsite.") for k in unread):
         raise Refused(Refused.SETTINGS_UNREADABLE)
@@ -219,7 +219,8 @@ def target(db, cfg, p, stop=None):
         if "password" not in sign_in:
             raise Refused(Refused.NEW_SECRET)
         user = settings.install_values(db, "offsite.")["offsite.user"]
-        return offsite_webdav.Target(p, cfg.endpoint, cfg.prefix, user, sign_in["password"], cfg.limit_kbps, stop=stop)
+        return offsite_webdav.Target(p, cfg.endpoint, cfg.prefix, user, sign_in["password"], cfg.limit_kbps, stop=stop,
+                                     owner=offsite.install_uid(db))
     if "access_key_id" not in sign_in:
         raise Refused(Refused.NEW_SECRET)
     return offsite_s3.Target(p, cfg.endpoint, cfg.bucket, cfg.prefix, cfg.region, cfg.addressing,
@@ -730,16 +731,20 @@ def _copies_in(listing):
 def _mark(db, ctx, listing):
     """The rows at this target as the whole listing has them: a copy listed again is present; one present and gone is
     missing, or, while the storage deletes old copies, expired when older than the oldest copy still listed (its own
-    rule takes the oldest first). Notes offsite.missing for those newly missing. Returns how many."""
+    rule takes the oldest first). Notes offsite.missing for those newly missing. Returns how many. On WebDAV, where a
+    server can leave part of a file, one listed with another size than was sent failed its check (check_ok 0)."""
     listed, now = _copies_in(listing), ctx.now()
     oldest = min(listed) if listed else None
-    rows = db.execute("SELECT id, name, state FROM offsite_copies WHERE target=? AND state != 'deleted'",
+    sizes = {offsite.backup_name(i["name"]): i["size"] for i in listing if offsite.NAME.fullmatch(i["name"])}
+    rows = db.execute("SELECT id, name, state, size, check_ok FROM offsite_copies WHERE target=? AND state != 'deleted'",
                       (ctx.tid,)).fetchall()
     missing = 0
     for r in rows:
         if r["name"] in listed:
             if r["state"] != "present":
                 db.execute("UPDATE offsite_copies SET state='present', gone=NULL WHERE id=?", (r["id"],))
+            if ctx.cfg.kind == "webdav" and sizes[r["name"]] != r["size"] and r["check_ok"] != 0:
+                db.execute("UPDATE offsite_copies SET checked=?, check_ok=0 WHERE id=?", (now, r["id"]))
         elif r["state"] == "present":
             expired = ctx.cfg.deletes == "storage" and oldest is not None and r["name"] < oldest
             db.execute("UPDATE offsite_copies SET state=?, gone=? WHERE id=?",
@@ -759,8 +764,8 @@ def _envelope(db, ctx, listing, force=False, new=None):
     writer's) is never written over. The lease holds while another writer's that opens is younger than offsite.LEASE,
     or one that doesn't open was last changed less than that ago, unless it's one of this install's own under a phrase
     since replaced (retired, below); "future" is the latest date past now + FUTURE that any gives. Written (under a
-    lock, as a new number) when forced, when there's none of ours, when what it would hold changed, when ours is
-    REFRESH old, or dated ahead of now, once a copy has been sent there; then read back and opened, or READ_BACK. It
+    lock, and on WebDAV, as a new number) when forced, when there's none of ours, when what it would hold changed, when
+    ours is REFRESH old, or dated ahead of now, once a copy has been sent there; then read back and opened, or READ_BACK. It
     holds the key file's keys, the older ones copies need (offsite.remember_keys, from the table alone), and the keys
     of another writer under the same phrase while its lease holds; more than offsite.MOST_KEYS is TOO_MANY_KEYS, never
     trimmed. Older keys that can't be read leave it as it is (keys_unreadable).
@@ -807,6 +812,8 @@ def _envelope(db, ctx, listing, force=False, new=None):
         env = _read_envelope(ctx, name, entropy)
         if env is False:   # deleted since it was listed
             continue
+        if env is None and name not in retired and _half_sent(db, ctx, name):
+            retired.add(name)
         if env is None and name in retired:   # (ours, under a phrase since replaced: never another's lease)
             future += [t for t in (at[name],) if t > now + FUTURE]
             continue
@@ -844,7 +851,8 @@ def _envelope(db, ctx, listing, force=False, new=None):
         out["envelope"] = mine[0]
         return out
     use_lock = ctx.cfg.kind == "s3" and bool(ctx.cfg.lock_days)
-    if use_lock or new is not None:
+    dav = ctx.cfg.kind == "webdav"
+    if use_lock or new is not None or (dav and names):   # (dav: a rename over one can lose it, offsite_webdav)
         name = offsite.next_envelope_name(list(at))
     elif mine is not None:
         name = mine[0]
@@ -856,7 +864,9 @@ def _envelope(db, ctx, listing, force=False, new=None):
     blob = offsite.seal_envelope(under, keys, uid, now)
     if use_lock:
         offsite.note_lock(db, ctx.cfg.lock_days, now + ctx.cfg.lock_days * 86400, now)
-    if new is not None:   # (M7: whatever stops the run from here, none of these ever holds the lease)
+    if dav:   # (as M7 below, by what was sent: a name alone may be another install's by then)
+        _note_retired(db, ctx, [*ours, *retired] if new is not None else retired, {name: blob})
+    elif new is not None:   # (M7: whatever stops the run from here, none of these ever holds the lease)
         _note_retired(db, ctx, [name, *ours, *retired])
     ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if use_lock else None)
     back = _read_envelope(ctx, name, under, blob)
@@ -891,12 +901,35 @@ def _once(names):
     return list(dict.fromkeys(names))
 
 
-def _note_retired(db, ctx, names):
+def _note_retired(db, ctx, names, sent=None):
     """The run's result for as long as it hasn't ended done: names, this install's own envelopes that never hold the
     lease however it ends (_retired), or nothing. Written before what it guards against (a new phrase's envelope sent,
-    or the phrase kept), so a failure, a kill or an update's freeze after it changes nothing."""
-    db.execute("UPDATE offsite_runs SET result=? WHERE id=?",
-               (json.dumps({"retired": sorted(set(names)), "target": ctx.tid}) if names else None, ctx.rid))
+    or the phrase kept), so a failure, a kill or an update's freeze after it changes nothing. sent: {name: envelope}
+    about to be sent there (WebDAV), noted by how it begins (_half_sent)."""
+    note = {"retired": sorted(set(names)), "target": ctx.tid}
+    if sent:
+        note["sent"] = {n: blob[:ENVELOPE_HEAD].hex() for n, blob in sent.items()}
+    db.execute("UPDATE offsite_runs SET result=? WHERE id=?", (json.dumps(note) if names or sent else None, ctx.rid))
+
+
+def _half_sent(db, ctx, name):
+    """Whether the envelope name, which doesn't open, is what a run of this install's that didn't end well sent there
+    (all or part of it): it begins as that one did, with its own nonce. Never by its name alone, as another install
+    may have taken it since."""
+    heads = []
+    for r in db.execute("SELECT result FROM offsite_runs WHERE result LIKE '%\"sent\"%'"):
+        got = json.loads(r["result"])
+        if got.get("target") == ctx.tid and isinstance(got.get("sent"), dict) and name in got["sent"]:
+            heads.append(bytes.fromhex(got["sent"][name]))
+    if not heads:
+        return False
+    blob = None
+    try:
+        blob = ctx.target.read(name)
+    except TARGET_ERRORS as e:
+        if e.said not in _WRONG_SIZE_SAID | _GONE_SAID:
+            raise
+    return blob is not None and any(h.startswith(blob[:ENVELOPE_HEAD]) for h in heads)
 
 
 def _new_phrase(db, ctx, new):
@@ -1015,6 +1048,7 @@ def _prune(db, r, ctx):
                       (ctx.tid,)).fetchall()
     names = [x["name"] for x in rows if x["name"] in listed]
     checked = [x["name"] for x in rows if x["check_ok"] and x["name"] in listed]
+    bad = {x["name"] for x in rows if x["check_ok"] == 0} if cfg.kind == "webdav" else set()
     days = lock_days(db, cfg, now)
     held = {x["name"] for x in rows if days and x["uploaded"] + days * 86400 > now}
     protect = ({max(checked)} if checked else set()) | held
@@ -1022,6 +1056,9 @@ def _prune(db, r, ctx):
     kept = None
     try:
         kept = offsite.keep(names, today, cfg.daily, cfg.weekly, cfg.monthly, protect)
+        good = [n for n in names if n not in bad]
+        if len(good) < len(names):   # (one that isn't good never takes a good one's place)
+            kept = {*kept, *offsite.keep(good, today, cfg.daily, cfg.weekly, cfg.monthly, protect)}
     except Exception as e:   # weakened: any refusal deletes nothing; logged by its type alone (carried item 8)
         log.warning("off-site: which copies to keep couldn't be worked out (%s); nothing was deleted", type(e).__name__)
     if kept is None:
@@ -1131,6 +1168,9 @@ def _delete_all(db, r, ctx):
             continue
         ctx.target.delete(name)
         envelopes += 1
+    if cfg.kind == "webdav":   # (a file a stop left half sent: a copy's or an envelope's)
+        with contextlib.suppress(*TARGET_ERRORS, net.Refused):
+            ctx.target.abort_stale()
     who = ctx.who
     with dbm.transaction(db):
         settings.put(db, "offsite.kind", "off", by=who["id"] if who else None)
@@ -1148,7 +1188,7 @@ def _own_envelopes(db, ctx, listing):
     uid, out = offsite.install_uid(db), _retired(db, ctx.tid, {i["name"]: i["at"] for i in listing})
     for name in offsite.envelope_names([i["name"] for i in listing]):
         env = _read_envelope(ctx, name, entropy) if entropy is not None else None
-        if env and env["writer"] == uid:
+        if (env and env["writer"] == uid) or (env is None and _half_sent(db, ctx, name)):
             out.add(name)
     return sorted(out & {i["name"] for i in listing})
 
@@ -1288,6 +1328,8 @@ class Warn:
     LATE = "No backup has been sent off-site for {age}."
     FAILING = "The last try to send a copy failed: {message}"
     CHECK_FAILED = "The newest check of an off-site copy failed: {name}."
+    NOT_GOOD = ("{n} off-site {copies} {are} damaged at the storage, so {they} can't be restored. Delete {them}, or send the "
+                "newest again if it's that one.")
 
 
 def _run_row(r):
@@ -1361,6 +1403,10 @@ def _warnings(db, cfg, tid, now):
     gone = sum(r["state"] == "missing" for r in rows)
     if gone:
         missing.append(Warn.MISSING.format(n=gone, copies=_plural(gone, "copy", "copies"), are=_plural(gone, "is", "are")))
+    bad = sum(r["state"] == "present" and r["check_ok"] == 0 for r in rows) if cfg.kind == "webdav" else 0
+    if bad:
+        failed.append(Warn.NOT_GOOD.format(n=bad, copies=_plural(bad, "copy", "copies"), are=_plural(bad, "is", "are"),
+                                           they=_plural(bad, "it", "they"), them=_plural(bad, "it", "them")))
     sent = max((r["uploaded"] for r in rows), default=None)
     if sent is not None and now - sent > LATE[cfg.send]:
         late.append(Warn.LATE.format(age=backup_jobs._age(now - sent)))
