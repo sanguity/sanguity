@@ -132,6 +132,18 @@ class Registry(unittest.TestCase):
         o["data"]["upcoming"] = [{"t": "2026-12-01", "key": "x:1"}, {"t": "2026-12-02", "key": ""}]
         self.assertEqual(reg.check(o), ["problems 1: key 'x:p1' is used twice", "upcoming 1: key must be a non-empty string"])
 
+    def test_a_key_is_shared_only_between_an_exports_imports(self):   # #2041
+        """check(…, imports=True), a Sanguity export's: records of two imports may share a key, two of one never; every
+        other importer's never, whatever import its records say."""
+        v = lambda i, imp: {"id": i, "t": "2026-01-01", "k": "visit", "title": "V", "key": "x:1", "imp": imp}   # noqa: E731
+        out = lambda *imps: {"data": {"events": [v(i, x) for i, x in enumerate(imps, 1)], "details": {}, "costs": [],   # noqa: E731
+                                      "labs": [{"name": "L", "pts": [], "key": "loinc:1", "imp": x} for x in imps]}}
+        self.assertEqual(reg.check(out(1, 2), imports=True), [])
+        twice = ["event 2: key 'x:1' is used twice", "lab series 'L': key 'loinc:1' is used twice"]
+        self.assertEqual(reg.check(out(1, 1), imports=True), twice)
+        self.assertEqual(reg.check(out(1, 2)), twice)
+        self.assertEqual([m.NAME for m in reg.importers() if getattr(m, "IMPORTS", False)], ["sanguity"])
+
     def test_long_titles_names_and_units(self):
         """(#1186) a title, a lab series' name or unit over MAX_NAME is refused: a visit titled 50,000 spaces and "a"
         held the server each time its profile's records were put together."""

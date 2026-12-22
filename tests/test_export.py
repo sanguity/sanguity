@@ -1398,6 +1398,354 @@ class Export(unittest.TestCase):
         self.assertFalse([n for n in on_disk if "fictional" in n], on_disk)
 
 
+class SeveralImports(unittest.TestCase):
+    """(#2041, #2042) An Export everything zip of a profile filled by several imports, uploaded on a new profile's import
+    page: every record of each comes back, whatever keys their imports share."""
+    HEALTH = os.path.join(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
+    SHEET = "Date,Test,Result,Units,Reference Range,Flag,Panel\n"
+
+    upload, new_profile = Export.upload, Export.new_profile
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        r = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()
+        cls.uid = {"robin": r[0] if r else accounts.create(db, "robin", password=PW["robin"])[0]}
+        db.close()
+        cls.robin, cls.pid = client(), None
+        assert cls.robin.post("/api/login", json={"username": "robin", "password": PW["robin"]}, headers=H).status_code == 200
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    @classmethod
+    def data(cls, pid):
+        from whole_records import whole
+        return whole(cls.robin, pid)
+
+    def job(self, pid, files, keep=(), end="done"):
+        """files uploaded on pid's import page and saved: (its review, the job as it ended)."""
+        up, _ = self.upload(pid, files)
+        r = self.robin.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        jid, stop, seen = r.json()["id"], time.time() + 30, None
+        while time.time() < stop:
+            j = self.robin.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+            if j["state"] == "preview" and seen is None:
+                seen = j
+                self.assertEqual(self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", json={"keep": list(keep)}, headers=H).status_code, 202)
+            elif j["state"] in ("done", "failed", "discarded"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(j["state"], end, j)
+        return seen, j
+
+    def sheet(self, *rows):
+        return {"labs.csv": (self.SHEET + "".join(r + "\n" for r in rows)).encode()}
+
+    def zipped(self, pid):
+        r = self.robin.get(f"/api/profiles/{pid}/export")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return r.content
+
+    def post(self, pid, path, body, status=201):
+        r = self.robin.post(f"/api/profiles/{pid}/{path}", json=body, headers=H)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def by_command(self, blob, name):
+        pid, path = self.new_profile(name), os.path.join(TMP, "several-imports.zip")
+        with open(path, "wb") as f:
+            f.write(blob)
+        db = dbm.connect()
+        try:
+            export.import_archive(db, pid, path)
+        finally:
+            db.close()
+        return pid
+
+    def made(self, name, *imports):
+        """A profile with each of imports (data.json shapes) saved as an import of its own."""
+        pid = self.new_profile(name)
+        db = dbm.connect()
+        try:
+            for x in imports:
+                with dbm.transaction(db):
+                    records.store(db, pid, json.loads(json.dumps(x)), "upload", fmt="csv")
+        finally:
+            db.close()
+        return pid
+
+    @staticmethod
+    def drawn(pre, day, *tests, hour="09"):
+        """An import of one lab day: each test (name, value) a lab event of its own."""
+        t = f"{day}T{hour}:00:00"
+        items = [{"id": n, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1, "key": f"{pre}:item:{day}:{name}"}
+                 for n, (name, _) in enumerate(tests, 1)]
+        ids = [e["id"] for e in items]
+        n = len(tests)
+        return {"events": items + [{"id": 99, "t": t, "k": "lab", "title": f"{n} lab result{'s' if n != 1 else ''}",
+                                    "sub": ", ".join(sorted(x for x, _ in tests)), "key": f"{pre}:labday:{day}"}],
+                "details": {**{str(i): {"type": "result", "order": name, "rows": [[name, str(v), "mg/dL", "", ""]]}
+                               for i, (name, v) in zip(ids, tests)}, "99": {"type": "labday", "ids": ids}},
+                "labs": [{"name": name, "unit": "mg/dL", "key": f"t:{name}", "panel": "", "pts": [[t, v, None, None, "", str(v)]]}
+                         for name, v in tests], "costs": []}
+
+    def results(self, pid):
+        return sorted((s["name"], p[0][:10], p[5]) for s in self.data(pid)["labs"] for p in s["pts"])
+
+    def days(self, pid):
+        """The lab days shown: [(day, title, the tests its drawer lists)], with nothing wrong with any."""
+        from server import crossmatch
+        d = self.data(pid)
+        self.assertEqual(crossmatch.lab_faults(d), [])
+        return sorted((e["t"][:10], e["title"], sorted(r[0] for i in d["details"][str(e["id"])]["ids"] for r in d["details"][str(i)]["rows"]))
+                      for e in d["events"] if e["k"] == "lab")
+
+    def test_2041_two_spreadsheets_and_a_typed_result_come_back(self):
+        src = self.new_profile("Two sheets 2041 (fictional)")
+        self.job(src, self.sheet("2024-03-14,Hemoglobin,12.9,g/dL,13.5 - 17.5,L,CBC", "2024-03-14,Glucose,91,mg/dL,70-99,,CMP"))
+        self.job(src, self.sheet("2025-03-14,Hemoglobin,13.9,g/dL,13.5 - 17.5,,CBC"))
+        self.post(src, "manual", {"save": True, "rows": [{"date": "2025-09-01", "test": "Hemoglobin", "value": "14.1", "unit": "g/dL"}]}, 200)
+        blob, want = self.zipped(src), self.results(src)
+        self.assertEqual(len(want), 4)
+        to = self.new_profile("Two sheets, loaded 2041 (fictional)")
+        _, j = self.job(to, {"export.zip": blob})
+        self.assertEqual(self.results(to), want)
+        self.assertEqual(self.days(to), self.days(src))
+        again, _ = self.job(to, {"export.zip": blob}, end="discarded")   # the same zip: all here already
+        self.assertFalse(again["new"], again)
+        self.assertEqual(self.results(to), want)
+        iid = next(x["id"] for x in self.robin.get(f"/api/profiles/{to}/imports").json()["imports"])
+        self.post(to, f"imports/{iid}/undo", {}, 200)   # and undone, nothing of any of them is left
+        db = dbm.connect()
+        try:
+            self.assertEqual([db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (to,)).fetchone()[0]
+                              for t in ("events", "series", "results", "documents")], [0, 0, 0, 0])
+        finally:
+            db.close()
+
+    def test_2041_two_lab_days_of_one_date_become_one_however_its_loaded(self):
+        src = self.new_profile("One day 2041 (fictional)")
+        self.job(src, self.sheet("2024-01-05,Glucose,91,mg/dL,70-99,,CMP"))
+        self.job(src, self.sheet("2024-01-05,Zorbase (fictional),7,U/L,1-9,,Other"))
+        self.assertEqual(len(self.days(src)), 2)
+        blob, to = self.zipped(src), self.new_profile("One day, loaded 2041 (fictional)")
+        self.job(to, {"export.zip": blob})
+        cmd = self.by_command(blob, "One day, by command 2041 (fictional)")
+        for pid in (to, cmd):
+            self.assertEqual(self.results(pid), self.results(src))
+            (day, title, tests), = self.days(pid)
+            self.assertEqual((day, title, len(tests)), ("2024-01-05", "2 lab results", 2))
+
+    def test_2041_what_names_either_lab_day_finds_the_one_they_become(self):
+        src = self.made("Named days 2041 (fictional)", self.drawn("a", "2024-01-05", ("Glucose", 91)),
+                        self.drawn("b", "2024-01-05", ("Zorbase", 7), hour="15"), self.drawn("b", "2024-02-06", ("Zorbase", 8)))
+        up, _ = self.upload(src, {"scan.png": png()})
+        doc = self.post(src, "documents/add", {"upload": up, "files": ["scan.png"]})
+        d = self.data(src)
+        a, b = [e["id"] for e in sorted((e for e in d["events"] if e["k"] == "lab" and e["t"][:10] == "2024-01-05"), key=lambda e: e["t"])]
+        doc = next(x["url"].split("/")[4] for x in d["details"].values() if isinstance(x, dict) and x.get("type") == "file")
+        self.post(src, f"documents/{doc}/links", {"rec": {"type": "event", "id": b}})
+        self.post(src, "edits", {"event": b, "action": "rename", "title": "Clinic draw (fictional)"})
+        glu = next(s for s in d["labs"] if s["name"] == "Glucose")
+        self.post(src, "edits/result-day", {"imp": glu["imp"], "test": "Glucose", "unit": "mg/dL", "t": glu["pts"][0][0],
+                                            "value": "91", "day": "2024-01-09"})
+        blob, to = self.zipped(src), self.new_profile("Named days, loaded 2041 (fictional)")
+        self.job(to, {"export.zip": blob})
+        for pid in (to, self.by_command(blob, "Named days, by command 2041 (fictional)")):
+            self.assertEqual(self.results(pid), self.results(src))
+            self.assertEqual([(t, n) for t, _, n in self.days(pid)], [("2024-01-05", ["Zorbase"]), ("2024-01-09", ["Glucose"]), ("2024-02-06", ["Zorbase"])])
+            d = self.data(pid)
+            self.assertTrue(all(x["found"] for x in d["edits"]), d["edits"])
+            day = next(e for e in d["events"] if e["k"] == "lab" and e["t"][:10] == "2024-01-05")
+            self.assertEqual(day["title"], "Clinic draw (fictional)")
+            listed = self.robin.get(f"/api/profiles/{pid}/documents").json()
+            self.assertIn(day["id"], [x.get("id") for f in listed["documents"] for x in f.get("links") or []], listed)
+
+    def test_2041_a_hidden_lab_day_hides_its_own_results_alone(self):
+        for how in ("one", "both"):
+            src = self.made(f"Hidden day {how} 2041 (fictional)", self.drawn("a", "2024-01-05", ("Glucose", 91), ("Sodium", 140)),
+                            self.drawn("b", "2024-01-05", ("Zorbase", 7)))
+            for e in [e for e in self.data(src)["events"] if e["k"] == "lab"][:1 if how == "one" else 2]:
+                self.post(src, "edits", {"event": e["id"], "action": "hide"})
+            want = [n for _, _, n in self.days(src)]
+            self.assertEqual(want, [["Zorbase"]] if how == "one" else [])
+            blob, to = self.zipped(src), self.new_profile(f"Hidden day {how}, loaded 2041 (fictional)")
+            self.job(to, {"export.zip": blob})
+            for pid in (to, self.by_command(blob, f"Hidden day {how}, by command 2041 (fictional)")):
+                self.assertEqual([n for _, _, n in self.days(pid)], want)
+                self.assertEqual(self.results(pid), self.results(src))   # still in Labs, as there
+            p = f"/api/profiles/{to}"
+            if how == "one":   # shown again with one Undo, as it was hidden with one press
+                self.assertEqual(self.robin.request("DELETE", f"{p}/edits/{self.data(to)['edits'][0]['id']}", headers=H).status_code, 200)
+                self.assertEqual([n for _, _, n in self.days(to)], [["Glucose", "Sodium", "Zorbase"]])
+
+    def test_2041_two_hides_under_one_key_both_come_back(self):
+        """Two imports' lab events sharing a key, each hidden: both corrections come back, not the first alone."""
+        one, two = self.drawn("a", "2024-01-05", ("Glucose", 91)), self.drawn("a", "2024-01-05", ("Zorbase", 7))
+        two["events"][0]["key"] = one["events"][0]["key"] = "a:item:2024-01-05"
+        src = self.made("Two hides 2041 (fictional)", one, two)
+        for e in [e for e in self.data(src)["events"] if e["k"] == "labitem"]:
+            self.post(src, "edits", {"event": e["id"], "action": "hide"})
+        self.assertEqual(self.days(src), [])
+        blob, to = self.zipped(src), self.new_profile("Two hides, loaded 2041 (fictional)")
+        self.job(to, {"export.zip": blob})
+        self.assertEqual(self.days(to), [])
+        self.assertEqual([x["found"] for x in self.data(to)["edits"]], [True, True])
+        self.job(to, {"export.zip": blob}, end="discarded")
+        self.assertEqual(len(self.data(to)["edits"]), 2)
+
+    def test_2041_merged_lab_days_of_one_date_load(self):
+        """Two lab days a person merged into one are one already once loaded: no merge of a day into itself is left."""
+        src = self.made("Merged days 2041 (fictional)", self.drawn("a", "2024-01-05", ("Glucose", 91)), self.drawn("b", "2024-01-05", ("Zorbase", 7)))
+        a, b = [e["id"] for e in self.data(src)["events"] if e["k"] == "lab"]
+        self.post(src, "edits", {"event": a, "action": "merge", "other": b})
+        want, blob, to = self.days(src), self.zipped(src), self.new_profile("Merged days, loaded 2041 (fictional)")
+        self.job(to, {"export.zip": blob})
+        self.assertEqual(self.days(to), want)
+        self.assertEqual(self.days(self.by_command(blob, "Merged days, by command 2041 (fictional)")), want)
+
+    # ---- the zip is anyone's: what it says of its imports never lets a record take another's place
+
+    def crafted(self, events, labs=(), details=None):
+        return {"README.txt": b"Sanguity export: made by hand", "data.json": json.dumps(
+            {"events": events, "details": details or {}, "labs": list(labs), "costs": []}).encode()}
+
+    def test_2041_a_key_twice_in_one_import_is_still_refused(self):
+        v = lambda i, **kw: {"id": i, "t": "2024-01-05", "k": "visit", "title": f"Visit {i}", "sub": "", "key": "x:v", **kw}   # noqa: E731
+        s = lambda **kw: {"name": "L", "unit": "", "key": "x:l", "pts": [], **kw}   # noqa: E731
+        for n, files in enumerate((self.crafted([v(1), v(2)]), self.crafted([v(1, imp=4), v(2, imp=4), v(3, imp=5)]),
+                                   self.crafted([v(1, imp=4)], [s(imp=5), s(imp=5)]), self.crafted([v(1, imp=[4]), v(2, imp=[4]), v(3, imp={})]))):
+            pid = self.new_profile(f"Refused {n} 2041 (fictional)")
+            up, _ = self.upload(pid, files)
+            jid, stop = self.post(pid, f"uploads/{up}/import", {}, 202)["id"], time.time() + 30
+            while (j := self.robin.get(f"/api/profiles/{pid}/jobs/{jid}").json())["state"] in ("queued", "running") and time.time() < stop:
+                time.sleep(0.05)
+            self.assertEqual((j["state"], "is used twice" in str(j)), ("failed", True), (n, j))
+
+    def test_2041_records_sharing_a_key_never_take_each_others_place(self):
+        """Two records of one key from two imports, on a profile that has one of them: the other is added beside it, what's
+        here stays as it is, and a second upload finds both."""
+        v = lambda i, title, **kw: {"id": i, "t": "2024-01-05", "k": "visit", "title": title, "sub": "", "key": "x:v", **kw}   # noqa: E731
+        note = lambda x: {"type": "visit", "note": x}   # noqa: E731
+        pid = self.made("Beside 2041 (fictional)", {"events": [v(1, "Mine (fictional)")], "details": {"1": note("mine")}, "labs": [], "costs": []})
+        files = self.crafted([v(1, "Mine (fictional)", imp=1), v(2, "Another (fictional)", imp=2)], details={"1": note("mine"), "2": note("another")})
+        seen = lambda: sorted((e["title"], self.data(pid)["details"][str(e["id"])]["note"]) for e in self.data(pid)["events"])   # noqa: E731
+        first, _ = self.job(pid, files)
+        self.assertEqual(first["duplicates"]["changed"]["n"], 0, first["duplicates"])
+        want = [("Another (fictional)", "another"), ("Mine (fictional)", "mine")]
+        self.assertEqual(seen(), want)
+        again, _ = self.job(pid, files, end="discarded")
+        self.assertFalse(again["new"], again)
+        self.assertEqual(seen(), want)
+
+    # ---- #2042: an export holding another format's upload
+
+    def test_2042_an_export_holding_an_apple_health_upload_is_read_as_sanguitys(self):
+        src = self.made("Health 2042 (fictional)", FILE)
+        with open(self.HEALTH, "rb") as f:
+            health = f.read()
+        self.job(src, {"apple_health_export/export.xml": health})
+        self.post(src, "journal", {"kind": "note", "t": D(-5), "title": "Kept (fictional)", "note": "Fictional note"})
+        blob = self.zipped(src)
+        self.assertTrue(any(n.endswith("apple_health_export/export.xml") for n in zipfile.ZipFile(io.BytesIO(blob)).namelist()))
+        for files in ({"export.zip": blob},):
+            to = self.new_profile("Health, loaded 2042 (fictional)")
+            review, j = self.job(to, files)
+            self.assertEqual(review["importer"], "sanguity")
+            self.assertNotIn("also look like", " ".join(review["warnings"]))
+            # what an upload of an export leaves out is said, not left to be found missing
+            self.assertIn("watch", " ".join(review["warnings"]))
+            self.assertEqual(sorted(e["title"] for e in self.data(to)["events"]), sorted(e["title"] for e in self.data(src)["events"]))
+            self.assertEqual([x["title"] for x in self.data(to)["journal"]], ["Kept (fictional)"])
+
+    def test_2042_other_uploads_are_picked_as_before(self):
+        from server import importers as reg
+        with open(self.HEALTH, "rb") as f:
+            health = f.read()
+        xml, readme = "apple_health_export/export.xml", b"Sanguity export: Someone (fictional)"
+        data = json.dumps({"events": [], "details": {}, "labs": [], "costs": []}).encode()
+        for n, (files, want, tied) in enumerate((
+                ({xml: health}, "apple-health", []),
+                ({xml: health, "README.txt": readme}, "apple-health", []),                          # no data.json beside it
+                ({xml: health, "README.txt": b"Notes", "data.json": data}, "apple-health", []),     # someone else's README
+                ({xml: health, "notes/README.txt": readme, "data.json": data}, "apple-health", []),   # not beside it
+                ({"x/README.txt": readme, "x/data.json": data, xml: health}, "apple-health", ["sanguity"]),   # two exports, side by side
+                ({"README.txt": readme, "data.json": data, "uploads/3/" + xml: health}, "sanguity", []),
+                ({"x/README.txt": readme, "x/data.json": data, "x/uploads/3/" + xml: health, "__MACOSX/._x": b"0"}, "sanguity", []))):
+            root = tempfile.mkdtemp(dir=TMP)
+            for rel, blob in files.items():
+                os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+                with open(os.path.join(root, rel), "wb") as f:
+                    f.write(blob)
+            hit = reg.match(reg.files_in(root))
+            self.assertEqual((hit["importer"].NAME, [m.NAME for m in hit["tied"]]), (want, tied), n)
+
+    # ---- all of it at once, there and back
+
+    def same(self, blob):
+        """An export's data.json as it must come back: the records by their keys, their ids, imports and versions aside,
+        the lab days of a date as one, and what the person wrote and decided."""
+        d = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("data.json"))
+        key = {str(e["id"]): e["key"] for e in d["events"]}
+        own = lambda x: {k: v for k, v in x.items() if k not in ("id", "imp", "ver", "rev")}   # noqa: E731
+        docs = lambda x: {**x, "url": x["url"] and x["url"].rsplit("/", 1)[-1]} if isinstance(x, dict) and "url" in x else x   # noqa: E731
+        held = {}
+        for e in d["events"]:
+            if e["k"] == "lab":
+                held.setdefault(e["t"][:10], set()).update(key[str(i)] for i in d["details"][str(e["id"])]["ids"])
+        return {"events": sorted((json.dumps([own(e), docs(d["details"].get(str(e["id"])))], sort_keys=True) for e in d["events"] if e["k"] != "lab")),
+                "lab days": {k: sorted(v) for k, v in held.items()},
+                "labs": sorted(json.dumps([s["key"], s["name"], s["unit"], p]) for s in d["labs"] for p in [*s["pts"], *(s.get("txt") or [])]),
+                "corrections": {k: sorted(json.dumps(own(x), sort_keys=True) for x in v) for k, v in d["corrections"].items()},
+                "links": [(x["doc"], x["rec"], x["state"]) for x in d["docLinks"]],
+                "catalogue": sorted(json.dumps(own(x), sort_keys=True) for x in d["docCatalog"]), "tags": d["docTags"],
+                "journal": [own(x) for x in d["journal"]], "bills": [own(x) for x in d["costBills"]]}
+
+    def test_2041_there_and_back_everything_is_the_same(self):
+        src = self.new_profile("There and back (fictional)")
+        self.job(src, self.sheet("2024-03-14,Hemoglobin,12.9,g/dL,13.5 - 17.5,L,CBC", "2024-03-14,Glucose,91,mg/dL,70-99,,CMP",
+                                 '2024-03-14,"Vitamin D, 25-OH",30,ng/mL,30-100,,Vitamins'))
+        self.job(src, self.sheet("2025-03-14,Hemoglobin,13.9,g/dL,13.5 - 17.5,,CBC", '2025-03-14,"Vitamin D, 25-OH",75,nmol/L,75-250,,Vitamins'))
+        self.job(src, self.sheet("2024-03-14,Zorbase (fictional),Negative,,,,Other"))   # a second file on one day
+        self.post(src, "manual", {"save": True, "rows": [{"date": "2025-09-01", "test": "Hemoglobin", "value": "14.1", "unit": "g/dL"}]}, 200)
+        with open(self.HEALTH, "rb") as f:
+            self.job(src, {"apple_health_export/export.xml": f.read()})
+        self.post(src, "journal", {"kind": "note", "t": D(-5), "title": "Kept (fictional)", "note": "Fictional note"})
+        up, _ = self.upload(src, {"bill.png": png()})
+        got = self.post(src, "manual", {"save": True, "items": [{"kind": "document", "date": "2025-02-02", "title": "Bill (fictional)", "doctype": "document",
+                                                                 "upload": str(up), "file": "bill.png"}]}, 200)
+        self.post(src, "costs/bills", {"service": "2025-02-01", "provider": "Harbor Imaging (fictional)", "amount": 120, "file_import": got["import_id"]})
+        d = self.data(src)
+        doc = next(x["url"].split("/")[4] for x in d["details"].values() if isinstance(x, dict) and x.get("type") == "file")
+        tag = self.post(src, "doc-tags", {"name": "Kept (fictional)", "colour": 1})
+        r = self.robin.post(f"/api/profiles/{src}/documents/bulk", json={"docs": [doc], "add_tags": [tag["tag"]["id"]]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        days = [e for e in d["events"] if e["k"] == "lab" and e["t"][:10] == "2024-03-14"]
+        self.assertEqual(len(days), 2)
+        self.post(src, f"documents/{doc}/links", {"rec": {"type": "event", "id": days[1]["id"]}})
+        ask = self.robin.get(f"/api/profiles/{src}/look").json()["units"]
+        for x in ask:
+            self.post(src, "look/units", {"ref": x["ref"], "choice": "apart"})
+        glu = next(s for s in d["labs"] if s["name"].startswith("Glucose"))
+        self.post(src, "edits/result-day", {"imp": glu["imp"], "test": glu["name"], "unit": "mg/dL", "t": glu["pts"][0][0], "value": "91", "day": "2024-03-20"})
+        blob, to = self.zipped(src), self.new_profile("There and back, loaded (fictional)")
+        self.job(to, {"export.zip": blob})
+        back = self.zipped(to)
+        self.maxDiff = None
+        a, b = self.same(blob), self.same(back)
+        self.assertEqual((len(a["corrections"]["edits"]), len(a["corrections"]["units"]), len(a["links"]), len(a["bills"])), (1, 1, 1, 1))
+        for part in a:
+            self.assertEqual(b[part], a[part], part)
+        self.assertEqual(self.results(to), self.results(src))
+        self.days(to)
+        names = zipfile.ZipFile(io.BytesIO(back)).namelist()
+        self.assertEqual(sum(n.startswith("documents/") for n in names), 1)
+
+
 class PrepExport(unittest.TestCase):
     """(visit-prep 8, #1668) Visit prep in Export everything: every prep with its shared items in data.json, the
     exporting account's own Only me items in prep/only-me.json, never another's; loaded again, shared items come back
