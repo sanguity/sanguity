@@ -91,6 +91,9 @@ W_PATHS = ("The compose files and .env must be in the install's folder, with nam
            "edit them.")
 W_MOUNTS = ("The updater's container doesn't mount the Docker socket and DATA_DIR/updater as compose.release.yaml has "
             "them.")
+W_WRITABLE = ("The install's folder (the compose file and .env) is in a folder Sanguity itself can write (DATA_DIR, "
+              "BACKUP_DIR or the watch folder, or one that holds them). Move the install's folder out of it, so the updater "
+              "only runs files Sanguity can't change.")
 W_IMAGE = "SANGUITY_IMAGE isn't an image name like ghcr.io/sanguity/sanguity."
 W_NO_APP = "Sanguity's app isn't running."
 W_OTHER_IMAGE = "The app doesn't run an image of SANGUITY_IMAGE, so the updater won't change it."
@@ -490,7 +493,7 @@ def _fsync_folder(p):
 
 # (R9) every inspect asks for only these, so no container's environment is ever read
 SELF_FORMAT = '{"id":{{json .Id}},"image":{{json .Image}},"labels":{{json .Config.Labels}},"mounts":{{json .Mounts}}}'
-APP_FORMAT = '{"image":{{json .Image}},"name":{{json .Config.Image}}}'
+APP_FORMAT = '{"image":{{json .Image}},"name":{{json .Config.Image}},"mounts":{{json .Mounts}}}'
 IMAGE_FORMAT = '{"id":{{json .Id}},"digests":{{json .RepoDigests}},"labels":{{json .Config.Labels}}}'
 ID_FORMAT = "{{.Id}}"
 
@@ -570,6 +573,35 @@ def _json(out):
         return None
 
 
+def holds(mounts, paths, parent=False):
+    """Whether any of paths is one of the folders or files in mounts (host paths), or inside one. parent: mounts are
+    the mailbox's, DATA_DIR/updater, so it is the folder above each that counts."""
+    for m in mounts:
+        top = os.path.dirname(m) if parent else m
+        if type(top) is not str or not top.startswith("/"):
+            continue
+        top = os.path.normpath(top)
+        if any(os.path.normpath(p) == top or top == "/" or os.path.normpath(p).startswith(top + "/") for p in paths):
+            return True
+    return False
+
+
+def writable_sources(mounts):
+    """The host paths the app's container can write: the sources of its mounts that aren't read-only. None when the
+    mounts aren't a list of mounts Docker described (then nothing is known: not ready)."""
+    if not isinstance(mounts, list):
+        return None
+    out = []
+    for m in mounts:
+        if not isinstance(m, dict) or type(m.get("RW")) is not bool or type(m.get("Source")) is not str:
+            return None
+        if m["RW"]:
+            out.append(m["Source"])
+            if m.get("Destination") == "/watch/keys":   # the app's one writable part of the watch folder: the folder itself
+                out.append(os.path.dirname(m["Source"]))   # is the receiver's, which writes all of it
+    return out
+
+
 def labels(cid):
     """(R10) The install, from the updater's own container (cid): its compose labels name the project P, its folder D,
     its compose files F (F[0] the one the runner may replace) and its env file E (D/.env when they name none); its
@@ -595,6 +627,8 @@ def labels(cid):
     src = {m.get("Destination"): m.get("Source") for m in mounts if isinstance(m, dict)} if isinstance(mounts, list) else {}
     if not (path_ok(src.get(SOCKET)) and path_ok(src.get(MAILBOX_MOUNT))):
         raise NotReady(W_MOUNTS)
+    if holds([src[MAILBOX_MOUNT]], [folder, *files, env_file], parent=True):   # DATA_DIR, the app's user's to write
+        raise NotReady(W_WRITABLE)
     return Install(doc["id"], doc["image"], project, folder, files, env_file, src[SOCKET], src[MAILBOX_MOUNT])
 
 
@@ -616,6 +650,11 @@ def image_of(ref):
             "labels": lab if isinstance(lab, dict) else {}}
 
 
+class App(tuple):
+    """(the app's container ID, its image's ID, the image it was asked for); .writable: the host paths it can write."""
+    writable = None
+
+
 def app_container(inst):
     """The project's one running app container: (its ID, its image's ID, the image it was asked for), or None."""
     code, out = docker(["ps", "--no-trunc", "--filter", f"label={COMPOSE}project={inst.project}", "--filter",
@@ -628,7 +667,9 @@ def app_container(inst):
     doc = _json(out) if code == 0 else None
     if not (isinstance(doc, dict) and _digest(doc.get("image")) and type(doc.get("name")) is str):
         return None
-    return found[0], doc["image"], doc["name"]
+    app = App((found[0], doc["image"], doc["name"]))
+    app.writable = writable_sources(doc.get("mounts"))
+    return app
 
 
 def app_version(inst):
@@ -638,6 +679,8 @@ def app_version(inst):
     if app is None:
         raise NotReady(W_NO_APP)
     cid, image, name = app
+    if app.writable is None or holds(app.writable, [inst.dir, *inst.files, inst.env]):
+        raise NotReady(W_WRITABLE)
     repo = repository()
     if repo is None or not name.startswith((repo + ":", repo + "@")):
         raise NotReady(W_OTHER_IMAGE)
@@ -904,6 +947,8 @@ class Watcher:
         runner can't be started."""
         if rec is None or rec["id"] != run or rec["ended"]:
             return interrupted_words(run)
+        if _ver(version()) and _ver(rec["to"]) and parts(version()) >= parts(rec["to"]):
+            return interrupted_words(run)   # (the updater is updated last, after done: this run ended, whatever a record put back says)
         n = max(rec["recoveries"], self.recovered.get(run, 0))
         host = os.environ.get("HOSTNAME", "")
         try:

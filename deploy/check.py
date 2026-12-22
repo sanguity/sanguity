@@ -611,6 +611,8 @@ def release_shape():
     sources = {target(v): source(v) for svc in compose["services"].values() for v in svc.get("volumes", [])}
     check("compose.release.yaml: the key folder is a folder of its own (AUTH_DIR), not inside DATA_DIR",
           sources.get(key, "").startswith("${AUTH_DIR"), sources.get(key))
+    # (compose only: in the all-in-one container, Unraid's and CasaOS's, the app can write the key folder too, so setup reaches
+    # it by its handle and never follows a link below it)
     check("compose.release.yaml: only setup can write the key folder",
           all(m["mounts"].get(key, True) is (n != "setup") or key not in m["mounts"] for n, m in s.items()))
     return compose, s

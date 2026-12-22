@@ -74,11 +74,26 @@ def check_mounts():
 
 
 def nginx_folder():
-    """nginx's folder in /tmp, for PUID:PGID: docker/web.py writes its configuration there."""
-    os.makedirs(NGINX_TMP, exist_ok=True)
-    for root, dirs, files in os.walk(NGINX_TMP):
-        for n in [root] + [os.path.join(root, x) for x in files]:
-            os.chown(n, UID, GID)
+    """nginx's folder in /tmp, for PUID:PGID: docker/web.py writes its configuration there. It is made again at start
+    when what is there isn't a folder."""
+    try:
+        os.mkdir(NGINX_TMP)
+    except FileExistsError:
+        pass
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        top = os.open(NGINX_TMP, flags)
+    except OSError:   # a link or a file where the folder belongs
+        os.unlink(NGINX_TMP)
+        os.mkdir(NGINX_TMP)
+        top = os.open(NGINX_TMP, flags)
+    try:
+        os.fchown(top, UID, GID)
+        for _root, dirs, files, fd in os.fwalk(".", dir_fd=top, follow_symlinks=False):
+            for n in dirs + files:
+                os.chown(n, UID, GID, dir_fd=fd, follow_symlinks=False)
+    finally:
+        os.close(top)
 
 
 def main():

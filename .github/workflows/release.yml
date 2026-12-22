@@ -146,11 +146,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The images these two actions pull are pinned by digest too (not the moving tags they default to), and neither
+      # action keeps what it fetched in the runners' shared cache. Kept current with the actions: when dependabot
+      # moves them, read the digests again (docker buildx imagetools inspect tonistiigi/binfmt:latest, and
+      # moby/buildkit:buildx-stable-1) and change them in the same pull request.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm,arm64
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0   # latest, 2026-12-22
+          cache-image: false
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c   # buildx-stable-1, 2026-12-22
+          cache-binary: false
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -195,8 +204,6 @@ jobs:
           tags: ${{ steps.tags.outputs.tags }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       - name: (#1598) Build and publish the updater image, beside the app's (same platforms and tags)
         id: updater
@@ -211,8 +218,6 @@ jobs:
           tags: ${{ steps.tags.outputs.updater_tags }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=updater
-          cache-to: type=gha,scope=updater,mode=max
 
       - name: (#1598) The app image's build attestation
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
