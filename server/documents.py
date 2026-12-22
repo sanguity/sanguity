@@ -108,10 +108,11 @@ def _bills(data):
 
 
 def listed(data):
-    """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind"}}
+    """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind", "cat"}}
     of the assembled records data (see the module's docstring). kind: the "doc" of its first record (the lowest id), as
     doccat.annotate gave it, else default_kind's of the record its title is (with its "docType"), or of the first
-    record when none has a title."""
+    record when none has a title. cat: that "doc" as it is (None when there's none), for the page to tell its records are
+    older than its list (#1402)."""
     events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
     bills = _bills(data)
     order = details_order(data)
@@ -140,7 +141,8 @@ def listed(data):
         else:   # (doccat.annotate always gives one) the Kind of the record the title is, else of the lowest id
             kind = default_kind(events[tr], bills, doc_type(data, tr))
         out[doc] = {"events": sorted(ids), "title": title,
-                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None, "kind": kind}
+                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None, "kind": kind,
+                    "cat": cat if isinstance(cat, dict) else None}
     return out
 
 
@@ -172,7 +174,7 @@ def disposition(name):
 
 
 def listing(db, pid):
-    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size", "delete",
+    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "cat", "ext", "pages", "text", "size", "delete",
     "links"}]}, newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its
     own, "ok", or why not ("import", "bill"; doc_add.why_not, documents 2). links: its linked records (documents 3b,
     #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?, "hidden"?}]), kept with the records. One query for the rows and their text's state, and a file's
@@ -195,7 +197,7 @@ def listing(db, pid):
             continue
         path = crypto.dec(r["path"])
         text = ocr.text_state(r["ext"], r["state"], r["tries"])
-        out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "ext": r["ext"],
+        out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "cat": x["cat"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,
                     "size": crypto.plain_size(path) if path else None, "delete": why.get(doc, "import"),
                     "links": [dict(link) for link in x.get("links") or []], "_t": x["t"] or ""})
