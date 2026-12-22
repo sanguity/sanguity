@@ -397,7 +397,7 @@ with a choice (`choice`), and only chosen rows ever leave `parse`. Each importer
 allows (all keys when omitted); OFX stores accounts by per-profile HMAC lookups beside their display labels
 (`"<lookup> <label>"`). Once saved or discarded, the uploaded file is deleted (`jobs._drop_read`); while waiting in
 review it is kept encrypted, left out of **Export everything** (`jobs.held_back`), and discarded after 7 days
-(`jobs.sweep_waiting`). File names kept in import history go through `_payments.masked`.
+(`jobs.sweep_waiting`). File names in import history go through `_payments.masked_filename`.
 
 Source labels match in `oop.FILE_SOURCES`, `SRC_LABELS`, `www/js/costs.js` (`OOP_SRC`), and `taxreport.SRC` (none
 saying "bank", "account" or "export", #1163).

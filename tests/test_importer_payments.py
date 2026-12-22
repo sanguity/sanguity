@@ -168,6 +168,29 @@ class Shared(unittest.TestCase):
         plain = "statement-2026-03-02.csv"
         self.assertIs(pay.masked_filename(plain), plain, "nothing masked: the text as given")
 
+    def test_dates_and_extensions_in_filenames(self):
+        """(#1956) A written date in a payments file's name is kept, beside another number too, and only a real extension
+        is left out of what's masked; an account's number still keeps only its last four."""
+        whole = ("2026-01-31_2026-02-28.csv", "export-2026-02-28 (2).csv", "labs 2026-01-31 to 2026-02-28.csv", "2026.01.31.csv",
+                 "2026.01.31", "01_31_2026_02_28_2026.csv", "statement (3).ofx", "2026-01-31T10-15-30.csv")
+        for given in whole:
+            with self.subTest(given=given):
+                self.assertEqual(pay.masked_filename(given), given)
+        cases = [
+            ("stmt 0001234567_2026-01-31.csv", "stmt …4567_2026-01-31.csv"),
+            ("2026-01-31-4111111111111111.csv", "2026-01-31-…1111.csv"),
+            ("4111 1111 1111 1111 2026-01-31.csv", "…1111 2026-01-31.csv"),
+            ("card.4111111111111111", "card.…1111"),
+            ("1234-5678-9012-3456.qif", "…3456.qif"),
+            ("0001234567.csv", "…4567.csv"),
+            ("411111112026-01-31.csv", "…0131.csv"),   # (a date run into other digits is no date)
+            ("20260131_20260228.csv", "…0228.csv"),   # (dates without separators can't be told from a number)
+        ]
+        for given, want in cases:
+            with self.subTest(given=given):
+                self.assertEqual(pay.masked_filename(given), want)
+                self.assertEqual(pay.masked_filename(want), want, "masked again: the same")
+
     def test_kinds_name_each_format_as_its_importer_does(self):   # (finance 6, #1164)
         from server.importers import payments_csv, payments_firefly, payments_ofx, payments_qif
         self.assertEqual(set(pay.KINDS), set(pay.FORMATS))
