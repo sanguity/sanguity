@@ -1593,6 +1593,58 @@ class SayTrue(unittest.TestCase):
         crossmatch.word_flags(data, {"events": [{**w["events"][0], "imp": 1}], "details": w["details"]})
         self.assertEqual(data["labs"][0]["txtFlags"], {"0": {"flag": "A", "range": "Not detected"}})
 
+    def report(self, eid, t, *rows):
+        """A result event dated t with these report rows, and its details."""
+        return ({"id": eid, "t": t, "k": "labitem", "title": rows[0][0], "sub": "", "hidden": 1}, {"type": "result", "name": rows[0][0], "rows": list(rows)})
+
+    def said_by(self, texts, *reports):
+        """The summary over results in words [(name, time, words)] and report events, its flagged ones and its text."""
+        pid = self.profile({"events": [self.VISIT]}, {
+            "events": [e for e, _ in reports], "details": {str(e["id"]): d for e, d in reports},
+            "labs": [{"name": n, "unit": "", "panel": "", "pts": [], "txt": [[t, w]]} for n, t, w in texts]})
+        s, text = self.build(pid)
+        return [(r["name"], r["flag"]) for r in s["out_of_range"]], text
+
+    def test_a_word_results_flag_is_its_own_reports_whatever_its_day(self):
+        d14, d15 = "2026-12-14T08:00:00", "2026-12-15T08:00:00"
+        got, text = self.said_by([("Blood culture", d14, "Detected")], self.report(1, d15, ["Blood culture", "Detected", "", "", "A"]))
+        self.assertEqual(got, [("Blood culture", "Flagged")], "its report is dated the day after it was drawn")
+        # never another test's: Rh Factor's own row, on its report's day, has none
+        got, text = self.said_by([("Rh Factor", d14, "Positive"), ("Influenza A", d14, "Positive")],
+                                 self.report(1, d15, ["Rh Factor", "Positive", "", "", ""]), self.report(2, d14, ["Influenza A", "Positive", "", "", "A"]))
+        self.assertEqual(got, [("Influenza A", "Flagged")])
+        self.assertNotIn("judged here", text)
+
+    def test_a_word_result_whose_flag_cant_be_told_is_said_so(self):
+        d = "2026-12-14T08:00:00"
+        flu = self.report(1, d, ["Influenza A", "Positive", "", "", "A"])
+        got, text = self.said_by([("Rh Factor", d, "Positive"), ("Influenza A", d, "Positive")], flu)
+        self.assertEqual(got, [("Influenza A", "Flagged")])
+        self.assertIn("1 result given in words isn't judged here.", text)
+        got, text = self.said_by([("Rh Factor", d, "Positive")], flu)   # a row of another name may be another test's
+        self.assertEqual(got, [])
+        self.assertIn("No results given in numbers since then are outside the reference range on their own report. 1 result given in words isn't judged here.", text)
+        self.assertNotIn("No results since then are outside", text)
+        two = self.report(1, "2026-12-13", ["Culture", "Growth", "", "", "A"]), self.report(2, "2026-12-12", ["Culture", "Growth", "", "", ""])
+        self.assertIn("isn't judged here", self.said_by([("Culture", d, "Growth")], *two)[1], "two reports of it, which one unknown")
+
+    def test_a_newer_result_in_words_is_a_trends_now(self):
+        """Never an older number, whichever side of the last visit's day it's on."""
+        w = self.words("Detected", "A", name="Hepatitis C RNA")
+        w["labs"][0].update(unit="IU/mL", pts=[["2026-11-20T08:00:00", 12, 0, 15, ""]])
+        s, text = self.build(self.profile({"events": [self.VISIT]}, w), labs=["Hepatitis C RNA"])
+        r = s["trends"][0]
+        self.assertEqual((r["now"]["value"], r["now"]["date"], r["now"]["flag"], r["change"], r["since"]), ("Detected", "2026-12-15", "Flagged", None, 2))
+        w["labs"][0]["pts"] = [["2026-12-16T08:00:00", 12, 0, 15, ""]]
+        s, _ = self.build(self.profile({"events": [self.VISIT]}, w), labs=["Hepatitis C RNA"])
+        self.assertEqual((s["trends"][0]["now"]["value"], s["trends"][0]["now"]["date"]), ("12", "2026-12-16"), "a newer number is")
+
+    def test_results_of_one_day_are_in_the_persons_own_time(self):
+        self.zone("America/Los_Angeles")
+        for a in ("2026-12-15T20:00:00", "2026-12-15T20:00:00-08:00"):   # after 17:00 there, written 01:00Z the next day
+            pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [[a, 5.9, 3.5, 5.1, "H"], ["2026-12-16T01:00:00Z", 4.0, 3.5, 5.1, ""]]}]})
+            self.assertEqual(self.build(pid, labs=["Potassium"])[0]["trends"][0]["now"]["value"], "5.9", a)
+
     def test_a_trend_with_only_words_since_says_them(self):
         pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [["2026-11-01T08:00:00", 4.1, 3.5, 5.1, ""]]}]},
                            self.words("Hemolyzed", "", name="Potassium", rng=""))

@@ -1602,6 +1602,45 @@ class OverviewSaysTrue(unittest.TestCase):
         flags, _, head = self.says(words(None), sodium)
         self.assertEqual((flags, head), (["Nothing outside its reference range at its latest result."], "Nothing from the Dec 14 draw is outside its reference range"), "never judged")
 
+    TOXIN = {"name": "C. difficile toxin", "unit": "", "imp": 3}
+    NA = {"name": "Sodium", "unit": "mmol/L", "imp": 3, "pts": [["2026-12-14T08:00:00", 140, 135, 145, "", "140"]]}
+
+    def test_an_older_flagged_word_result_is_counted_as_a_number_is(self):
+        old = {**self.TOXIN, "txt": [["2026-11-14T08:00:00", "Detected"]], "txtFlags": {"0": {"flag": "A", "range": ""}}}
+        flags, _, _ = self.says(old, self.NA, keys=["Sodium"])
+        self.assertEqual(flags, ["Nothing outside its reference range at its latest result.", "1 other lab is outside its reference range or flagged by its report at its latest result."])
+        flags, _, _ = self.says(old, self.NA, keys=["Sodium", "C. difficile toxin"])   # a key lab with results in words alone
+        self.assertEqual((flags[0], len(flags)), ("Outside its reference range or flagged on its report at its latest result (1):", 2))
+        self.assertIn("Flagged on Nov 14, 2026", flags[1])
+
+    def test_a_word_result_whose_flag_cant_be_told_is_said_so(self):
+        lab = {**self.TOXIN, "txt": [["2026-12-14T08:00:00", "Detected"]], "txtFlags": {"0": {"unknown": 1}}}
+        flags, _, head = self.says(lab, self.NA)
+        self.assertEqual(flags, ["No result given in numbers is outside its reference range at its latest result; 1 result given in words isn't judged here."])
+        self.assertEqual(head, "No result given in numbers from the Dec 14 draw is outside its reference range; 1 result given in words isn't judged here")
+
+    def test_a_shared_link_with_words_not_judged_says_so(self):
+        d = {"sections": [{"id": "results"}], "results": [{"label": "Sodium", "results": [{"t": "2026-12-14T08:00:00", "value": "140", "flag": None}]},
+             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected", "unknown": True}]}]}
+        self.assertEqual(self.share_find(d)[0], "1 test, the latest drawn Dec 14, 2026; no result given in numbers is outside its reference range or flagged on its report at its latest result; "
+                                                "1 result given in words isn't judged here.")
+
+    def test_the_settings_preview_shows_the_tests_newest_result(self):
+        with open(os.path.join(ROOT, "www", "js", "settings.js"), encoding="utf-8") as f:
+            line = re.search(r"^const labLatest = .*?;$", f.read(), re.S | re.M).group()
+        labs = [{**self.NG, "pts": [["2025-11-17T08:00:00", 41, 30, 100, "", "41"]]}, {**self.NMOL, "pts": [["2026-12-14T08:00:00", 31, 75, 250, "L", "31"]]}]
+        got = page_js("(() => { const L = %s; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]); const labsRead = () => L; %s; const a = %s, b = %s; "
+                      "return [labLatest(a, [a]).unit, labLatest(a, [a, b]).unit, labLatest(b, [b]).unit]; })()"
+                      % (json.dumps(labs), line, json.dumps(self.NAME), json.dumps(self.NMOL["name"])), ["dates.js", "ranges.js", "units.js"], "var DAY = 864e5;")
+        self.assertEqual(got, ["nmol/L", "ng/mL", "nmol/L"])
+
+    def share_find(self, d):
+        with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
+            share = f.read()   # (the page itself asks for its link as it loads: its headline's functions alone)
+        fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^function shFind\(.*?^}")]
+        return page_js("(() => { %s; useDates('UTC', 'mdy'); Date.now = () => Date.parse('2026-12-17T12:00:00Z'); return shFind(%s).map(said); })()"
+                       % (";\n".join(fns), json.dumps(d)), ["dates.js", "ranges.js", "units.js", "util-app.js"], SAY_PAGE)
+
     def test_a_shared_links_headline_counts_a_flagged_word_result(self):
         d = {"sections": [{"id": "results"}], "results": [{"label": "Sodium", "results": [{"t": "2026-12-14T08:00:00", "value": "140", "flag": None}]},
              {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected", "flag": "High"}]}]}
