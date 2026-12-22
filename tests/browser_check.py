@@ -14674,7 +14674,6 @@ def explain_check(check, browser, base, cookies):
               hm_p == [True, True], hm_p)
 
         # 4. Drawer lab day panel heading (info BEFORE details.res in DOM order, not inside <summary>) + switching + standalone result + phone sheet at 390 px
-        js("setWide(true)")   # use the wide drawer at 1400 px; docked 560 px drawer hits #1994 (.res-wrap col-1 collapse)
         try:
             js(HGB_DRAW)
             page.wait_for_function(f"!!document.querySelector('#drawer {CBC_INFO}')", timeout=10000)
@@ -18310,6 +18309,47 @@ def household_start_check(check, browser, base, cookies):
                 print(f"  household_start_check: couldn't remove the account: {e}")
         if c2 is not None:
             c2.close()
+        ctx.close()
+    return errs
+
+
+def res_reported_1994_check(check, browser, base, cookies):
+    """(#1994) the docked drawer's results with lab units chosen (SI): "Reported 12.5 g/dL, ref 13.5–17.5" wraps under its
+    value, so at 1280 and 1400 px each test's name keeps 100 px or more and its ? is inside the table and takes a click;
+    at 390 px (stacked) the line isn't squeezed to the value's width. The units go back in finally. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    put = """v => fetch('api/settings/user/units', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify({value: v})}).then(r => r.status)"""
+    READ = """() => { const w = [...document.querySelectorAll('#dbody .res-wrap')].find(x => x.checkVisibility() && x.querySelector('td:nth-child(2) > .orig'));
+      const o = w.querySelector('td:nth-child(2) > .orig'), q = w.querySelector('tbody .tq'), l = w.getBoundingClientRect().left;
+      q.scrollIntoView({block: 'center'});
+      const b = q.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      return {name: Math.round(w.querySelector('tbody td').getBoundingClientRect().width), q: b.left >= l && (hit === q || q.contains(hit)),
+              orig: Math.round(o.getBoundingClientRect().width), said: o.textContent}; }"""
+    was = None
+    try:
+        pg.goto(base + "/?profile=1#timeline")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        was = pg.evaluate("fetch('api/settings/user').then(r => r.json()).then(j => j.units)")
+        got = {"put": pg.evaluate(put, {"lab": "si", "weight": "reported", "temperature": "reported", "height": "reported"})}
+        pg.reload()
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.evaluate("openEvent(EV.filter(e => e.k === 'lab' && !e.hidden && (e.res || []).some(([s, p]) => p.orig)).at(-1))")
+        pg.wait_for_selector("#dbody .res-wrap td:nth-child(2) > .orig", timeout=10000)
+        for w in (1280, 1400, 390):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(300)
+            got[w] = pg.evaluate(READ)
+        check("The docked drawer's results with lab units chosen (#1994): each name keeps its room and its ? takes a click at 1280 and 1400 px, "
+              "the reported line wrapped under the value; at 390 px that line has the row's room",
+              got["put"] == 200 and all(got[w]["name"] >= 100 and got[w]["q"] for w in (1280, 1400)) and got[390]["q"] and got[390]["orig"] >= 150, got)
+    finally:
+        if was is not None:
+            pg.evaluate(put, was)
         ctx.close()
     return errs
 
@@ -55863,6 +55903,8 @@ def main():
             check("…and no script fails there (household 4's start, #1669)", not errs1669t, errs1669t)
             errs1670h = household_news_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (whats-new 4's Household line, #1670)", not errs1670h, errs1670h)
+            errs1994 = res_reported_1994_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1994)", not errs1994, errs1994)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
