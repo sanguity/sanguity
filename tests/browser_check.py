@@ -24413,6 +24413,55 @@ def doc_panel_now_1402_check(check, browser, base, cookies):
     return errs
 
 
+def import_review_said_check(check, browser, base, cookies):
+    """(#497, #1383) An import's review says what Add will do and shows what to look at, on a new profile of the owner's
+    (deleted after): a spreadsheet whose dates read either way has that note in the open, its others collapsed; a review
+    left open while the same test was saved in a unit with no conversion asks the unit question, its names table saying
+    so, and a series typed there wins over that question. Returns script errors."""
+    errs, name, pid = [], "Rae 1383 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    last = "[...document.querySelectorAll('#importer .import-job')].at(-1)"
+    first = "document.querySelector('#importer .import-job')"
+
+    def upload(n, rows):
+        page.set_input_files("#pickFiles", files=[{"name": f"said-{n}.csv", "mimeType": "text/csv",
+                                                   "buffer": ("Date,Test,Result,Units\n" + rows).encode()}])
+        page.wait_for_function(f"document.querySelectorAll('#importer .import-job').length === {n} && /^Ready to import/.test({last}.textContent)",
+                               timeout=30000)
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible", timeout=10000)
+        upload(1, "03/11/2026,Zeta marker,47,U/L\nnot a day,Zeta marker,48,U/L\n")
+        said = js(f"""(c => [[...c.querySelectorAll('.imp-check')].map(p => p.textContent), !!c.querySelector('.imp-check')?.closest('details'),
+            [...c.querySelectorAll('details li')].map(li => li.textContent)])({first})""")
+        check("an import's review shows in the open that dates could be read either way, its other notes collapsed (#1383)",
+              len(said[0]) == 1 and "read either way" in said[0][0] and not said[1] and said[2] and not any("either way" in x for x in said[2]), said)
+        upload(2, "2026-03-09,Zeta marker,92,kat/L\n")
+        js(f"{last}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({last}.textContent) && !!{first}.querySelector('.imp-units')", timeout=30000)
+        again = js(f"(c => [c.querySelector('.imp-labs .why').textContent, c.querySelectorAll('.imp-units fieldset').length])({first})")
+        check("…a review left open while that test was saved in another unit asks what the results are, its names table saying so (#497)",
+              again == ["This profile has a series of this name now (Zeta marker), in another unit: say what these results are below, "
+                        "or pick another series here.", 1], again)
+        js(f"(c => {{ c.querySelector('details.imp-labs').open = true; const i = c.querySelector('.imp-labs input[list]'); i.value = 'Ferritin'; "
+           f"i.dispatchEvent(new Event('change')); c.querySelector('.imp-actions .primary').click(); }})({first})")
+        page.wait_for_function(f"/^Imported/.test({first}.textContent)", timeout=30000)
+        names = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.map(s => s.name).sort())")
+        check("…a series picked there is where the results go", names == ["Ferritin", "Zeta marker"], names)
+    finally:
+        if pid:
+            docs1401_gone(page, base, pid, name)
+        ctx.close()
+    return errs
+
+
 def unit_review_check(check, browser, base, cookies):
     """(needs-a-look 5, #1648, #1671) an import's review asks about a test in another unit than its chart's and about a
     test in two units within one file: Another test with no test picked refused with focus moved, Chart together and
@@ -46812,6 +46861,8 @@ def main():
             check("…and no script fails where a part not there was said as “null” (#1766)", not errs1766, errs1766)
             errs1402p = doc_panel_now_1402_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a document's panel after a change (#1402)", not errs1402p, errs1402p)
+            errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
             errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
