@@ -1628,6 +1628,42 @@ class SayTrue(unittest.TestCase):
         self.assertEqual([(r["name"], r["value"], r["flag"]) for r in s["out_of_range"]], [("Hepatitis C Virus Antibody", "Reactive", "Flagged")])
         self.assertNotIn("not judged here", text)
 
+    def test_a_report_dated_a_day_late_gives_no_other_result_its_flag(self):
+        """Charted by their codes, as FHIR reads them: each result's row is on its report's day, the next one's drawn."""
+        from server.importers import fhir
+        hbv, hcv, late, path = ("HBSAG SCR", "5196-1"), ("HEP C AB", "16128-1"), {13: 14, 14: 15}, os.path.join(TMP, "late.json")
+
+        def bundle(*results):
+            out = []
+            for i, ((name, code), day, reported, flag) in enumerate(results):
+                o = {"resourceType": "Observation", "id": f"o{i}", "status": "final", "effectiveDateTime": f"2026-12-{day}T08:00:00Z",
+                     "valueString": "Reactive", "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]},
+                     "category": [{"coding": [{"code": "laboratory"}]}]}
+                out += [{**o, "interpretation": [{"coding": [{"code": flag}]}]} if flag else o,
+                        {"resourceType": "DiagnosticReport", "id": f"r{i}", "status": "final", "code": {"text": name},
+                         "effectiveDateTime": f"2026-12-{reported}T08:00:00Z", "result": [{"reference": f"Observation/o{i}"}]}]
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in out]}, f)
+            return fhir.parse({"late.json": path})["data"]
+        for why, results, listed, named in (
+                ("another test's, flagged", [(hbv, 13, late[13], "A"), (hcv, 14, late[14], "")], [], ["Hepatitis B", "Hepatitis C"]),
+                ("its own of the day before, not flagged", [(hcv, 13, late[13], ""), (hcv, 14, late[14], "A")], [], ["Hepatitis C"]),
+                ("its own of the day before, flagged", [(hcv, 13, late[13], "A"), (hcv, 14, late[14], "")], [], ["Hepatitis C"]),
+                ("the row of the day before's own day is a third test's", [(("RPR", ""), 13, 13, ""), (hbv, 13, late[13], "A"), (hcv, 14, late[14], "")],
+                 [], ["Hepatitis B", "Hepatitis C"]),
+                ("each on its own day", [(hbv, 13, 13, ""), (hcv, 14, 14, "A")], ["Hepatitis C Virus Antibody"], [])):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, bundle(*results[::turn]))
+                    s, text = self.build(pid)
+                    self.assertEqual([r["name"] for r in s["out_of_range"]], listed)
+                    self.assertEqual([" ".join(n.split()[:2]) for n in s.get("not_judged") or []], named)
+                    for x in records.assemble(self.db, pid)["labs"]:
+                        if any(x["name"].startswith(n) for n in named):
+                            self.assertEqual(x.get("txtFlags"), {str(n): {"unknown": 1} for n in range(len(x["txt"]))}, x["name"])
+                    self.assertEqual("not judged here" in text, bool(named))
+                    self.assertNotIn("No results since then are outside", text)
+
     def test_a_word_result_never_takes_another_tests_row(self):
         d, hcv, shown = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody", "Hepatitis C antibody"   # (its name in the records, and as Sanguity says it)
         row = self.report(1, d, ["HEP C AB", "Reactive", "", "", "A"])
