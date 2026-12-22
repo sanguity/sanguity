@@ -20,7 +20,8 @@ records' revision, so the records page reads them again too).
                                                 "target"?: one of its targets, for "other"}
                                                 -> 201 {"id", "choice"}, or {"change", "results", "choice"} for "other"
   POST   /api/profiles/{pid}/look/dates        {"ref": a listed lab date item's, "day": "YYYY-MM-DD", "days"?, "mins"?}
-                                                -> 201 {"id", "ids", "n"}   (needs-a-look 8: batch result_day edit)
+                                                -> 201 {"id", "ids", "n"}   (needs-a-look 8: batch result_day edit; "id" null
+                                                where every result is back on its own day, no edit left)
   DELETE /api/profiles/{pid}/look/units/{cid}  a unit choice taken back (Ask again, the toast's Undo)   -> {"ok"}
 """
 from typing import Literal, Optional
@@ -112,15 +113,15 @@ def fix_date(pid: int, body: FixDate, request: Request, s=Depends(user), db=Depe
     need(db, s, pid, "editor")
     with dbm.transaction(db):
         try:
-            eid, ids, _, day = look.fix_date(db, pid, s, body.ref, body.day, body.days, body.mins)
+            eid, ids, n, day = look.fix_date(db, pid, s, body.ref, body.day, body.days, body.mins)
         except edits.EditError as e:
             raise HTTPException(400, str(e)) from None
         except look.Gone:
             raise HTTPException(409, look.GONE) from None
         except look.TooMany:
             raise HTTPException(400, look.TOO_MANY) from None
-        activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": len(ids)}, _client_ip(request))
-    return {"id": eid, "ids": ids, "n": len(ids)}
+        activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": n}, _client_ip(request))
+    return {"id": eid, "ids": ids, "n": n}
 
 
 @router.delete("/api/profiles/{pid}/look/units/{cid}")

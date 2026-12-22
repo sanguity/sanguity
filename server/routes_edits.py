@@ -109,7 +109,8 @@ def _result_matches(p, value):
 
 @router.post("/api/profiles/{pid}/edits/result-day", status_code=201)
 def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(user), db=Depends(get_db)):
-    """Fix the day of a single lab result (needs-a-look 8, #1671), keeping its time of day."""
+    """Fix the day of a single lab result (needs-a-look 8, #1671), keeping its time of day -> {"id", "records"}; "id" null
+    for one moved back to its own day, whose edit is undone."""
     need(db, s, pid, "editor")
     try:
         day = edits.valid_day(body.day)
@@ -156,7 +157,8 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
             if edits.shifted(was["t"], *by) == now_t:
                 raise edits.EditError("That result is already on that date.")
             eid = edits.add_result_day(db, pid, s["id"], key, day, was, by)
-            activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": 1}, _client_ip(request))
+            activity.log(db, "edit", s, pid, {"action": "result_day", **({"undone": True} if eid is None else {"day": day}), "n": 1},
+                         _client_ip(request))
     except edits.EditError as x:
         raise HTTPException(400, str(x))
     return with_records(db, pid, {"id": eid}, 201)

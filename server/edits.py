@@ -1041,30 +1041,29 @@ def _day_value(day, by, was, batch=None):
 def add_result_day(db, pid, uid, key, day, was, by=None):
     """Record a result_day edit for the lab result identified by its original point_key `key`: day, the day it's to show
     on; by, how far that is from its time as imported (day_shift; None: from the day that's written with).
-    Replaces any existing result_day edit for the same key. Call inside a transaction. Returns edit id."""
-    value = _day_value(valid_day(day), by, was)
-    th = target_hash(key)
-    db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, th))
-    eid = _insert(db, pid, uid, "result_day", key, value)
+    Replaces any existing result_day edit for the same key. Call inside a transaction. Returns the edit's id, or None
+    for a result moved back to its own day: no edit is left."""
+    eid = _put_result_day(db, pid, uid, key, _day_value(valid_day(day), by, was))
     _bump(db, pid)
     return eid
 
 
+def _put_result_day(db, pid, uid, key, value):
+    """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit)."""
+    db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, target_hash(key)))
+    return _insert(db, pid, uid, "result_day", key, value) if value["days"] or value.get("mins") else None
+
+
 def add_result_day_batch(db, pid, uid, items, day):
     """Record result_day edits for several results [(point_key, was) or (point_key, was, by), ...] at once under one
-    batch id, each as add_result_day. Call inside a transaction. Returns list of edit ids."""
+    batch id, each as add_result_day. Call inside a transaction. Returns the ids of the edits there are."""
     day = valid_day(day)
     if not items:
         raise EditError("No results to move.")
     batch = secrets.token_hex(8) if len(items) > 1 else None
-    ids = []
-    for key, was, *by in items:
-        value = _day_value(day, by[0] if by else None, was, batch)
-        th = target_hash(key)
-        db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, th))
-        ids.append(_insert(db, pid, uid, "result_day", key, value))
+    ids = [_put_result_day(db, pid, uid, key, _day_value(day, by[0] if by else None, was, batch)) for key, was, *by in items]
     _bump(db, pid)
-    return ids
+    return [i for i in ids if i is not None]
 
 
 def add_batch(db, pid, uid, action, event_id, also=(), title=None, k=None, rule=False):
