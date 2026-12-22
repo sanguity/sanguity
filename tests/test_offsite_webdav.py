@@ -1041,6 +1041,12 @@ class PlainRuns(unittest.TestCase):
         self.fake.refused_entries = ("notes.txt",)
         self.assertEqual(self.go("list", 60)[0], "done")
         self.assertEqual(offsite_jobs.status(self.db, self.now + 60)["warnings"], [])
+        # another install's file on its way, locked by the server just now, stops nothing either: nothing is decided by it
+        moving = "sanguity-sending-0123456789ab-0123456789abcdef.sge"
+        self.fake.put_object("sanguity/" + moving, b"theirs")
+        self.fake.refused_entries = ("notes.txt", moving)
+        self.assertEqual(self.go("list", 90)[0], "done")
+        self.assertEqual(offsite_jobs.status(self.db, self.now + 90)["warnings"], [])
         # one of ours refused stops a run, but recovering brings back the others
         second = self.backup()
         self.go("upload", 120)
