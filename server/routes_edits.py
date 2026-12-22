@@ -87,7 +87,9 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
 
 
 class NewResultDay(BaseModel):
-    day: str
+    day: str                      # YYYY-MM-DD, the day the result is to show on
+    days: Optional[int] = None    # how far that is from its time as imported, as its viewer sees both (edits.day_shift)
+    mins: Optional[int] = None
     imp: Optional[int] = None
     test: Optional[str] = None
     unit: Optional[str] = None
@@ -119,10 +121,8 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
                     raise HTTPException(404, "No such edit.")
                 from . import crypto
                 cur = edits._dec(r["value"]) or {}
-                if cur.get("day") == day:
-                    raise edits.EditError("That result is already on that date.")
-                key = crypto.dec(r["target_key"])
-                was = cur.get("was")
+                key, was = crypto.dec(r["target_key"]), cur["was"]
+                now_t = edits.shifted(was["t"], *edits.result_shift(cur))
             else:
                 if body.imp is None or not body.test or not body.t or body.value is None:
                     raise edits.EditError("Say which result's date to change.")
@@ -136,14 +136,10 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
                         continue
                     if want_unit is not None and common.unit_key(se.get("unit")) != want_unit:
                         continue
-                    ed_map = se.get(edits.EDITED_DAY) if isinstance(se.get(edits.EDITED_DAY), dict) else {}
                     for field in ("pts", "txt"):
-                        prefix = "" if field == "pts" else "t"
                         for idx, p in enumerate(se.get(field) or []):
                             if isinstance(p, list) and p and str(p[0]) == body.t and _result_matches(p, body.value):
-                                ed = ed_map.get(prefix + str(idx))
-                                orig_t = ed["t"] if isinstance(ed, dict) and ed.get("t") else p[0]
-                                hit = (se, p, str(orig_t))
+                                hit = (se, p, crossmatch.imported(se, idx, field))
                                 break
                         if hit:
                             break
@@ -151,13 +147,14 @@ def add_result_day(pid: int, body: NewResultDay, request: Request, s=Depends(use
                         break
                 if hit is None:
                     raise HTTPException(409, "That result isn't in these records any more. Reload the page.")
-                se, p, orig_t = hit
-                if day == str(p[0])[:10]:
-                    raise edits.EditError("That result is already on that date.")
-                key = crossmatch.point_key(se, [orig_t, *p[1:]])
-                was = {"name": units.test_of(se), "t": orig_t, "value": crossmatch._shown(p),
+                se, p, orig = hit
+                key, now_t = crossmatch.point_key(se, orig), str(p[0])
+                was = {"name": units.test_of(se), "t": str(orig[0]), "value": crossmatch._shown(p),
                        "unit": se.get("unit") or "", "imp": se.get("imp")}
-            eid = edits.add_result_day(db, pid, s["id"], key, day, was)
+            by = edits.day_shift(was["t"], day, body.days, body.mins)
+            if edits.shifted(was["t"], *by) == now_t:
+                raise edits.EditError("That result is already on that date.")
+            eid = edits.add_result_day(db, pid, s["id"], key, day, was, by)
             activity.log(db, "edit", s, pid, {"action": "result_day", "day": day, "n": 1}, _client_ip(request))
     except edits.EditError as x:
         raise HTTPException(400, str(x))

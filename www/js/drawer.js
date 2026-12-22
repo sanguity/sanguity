@@ -529,19 +529,20 @@ function rowResult(d, i, ev) {
 /* (needs-a-look 8, #1671) inline date picker for a single lab result row's Fix the date… */
 function openResultDayForm(box, target, ev, shown, opener) {
   const {s, p, txt} = target;
-  const rawDay = typeof p[0] === "string" && /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? p[0].slice(0, 10) : isoDay(p.ts);
-  const input = el("input", {type: "date", "aria-label": `New date for ${shown}`, value: rawDay && rawDay >= "1000" ? rawDay : ""});
+  const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d), was = isFinite(zParse(p[0])) ? isoDay(zParse(p[0])) : "";   // the day it shows here (a time with an offset may be written with the day beside)
+  const input = el("input", {type: "date", "aria-label": `New date for ${shown}`, value: isDay(was) && was >= "1000" ? was : ""});
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   const cancel = () => { box.replaceChildren(); opener?.focus(); };
   const save = async ev2 => {
     ev2?.preventDefault();
     const day = input.value.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+    if (!isDay(day)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
     const val = txt ? String(p.raw ?? p[1] ?? "") : String(p.raw ?? (p.orig ? p.orig.v : (p[5] ?? p[1] ?? "")));
     const unit = p.orig ? (p.orig.uc?.from || "") : (s.unit || "");
+    const [days, mins] = dayShift(p.editedDay?.t ?? String(p[0]), day);   // from its time as imported
     const payload = p.editedDay
-      ? {edit: p.editedDay.id, day}
-      : {imp: s.imp, test: s.name, unit, t: String(p[0] || ""), value: val, day};
+      ? {edit: p.editedDay.id, day, days, mins}
+      : {imp: s.imp, test: s.name, unit, t: String(p[0] || ""), value: val, day, days, mins};
     const free = drawerBusy(msg), at = drawerNow();
     if (!free) return;
     sayIn(msg, "Saving…");
@@ -1056,8 +1057,7 @@ function describeEdit(x) {
   if (x.action === "date") return `Date of ${quoted(was.title)} changed${was.t ? " from " + fmtDT(was.t) : ""} to ${fmtDT(v.t)}`;
   if (x.action === "result_day") {
     const what = was.name ? `${was.name}${was.value ? ` (${was.value}${was.unit ? " " + was.unit : ""})` : ""}` : "a lab result";
-    const from = was.t ? ` from ${fmtD(dayTs(String(was.t).slice(0, 10)))}` : "";
-    return `Date of ${what} changed${from} to ${fmtD(dayTs(v.day))}`;
+    return `Date of ${what} changed` + (was.t ? ` from ${fmtD(was.t)} to ${fmtD(shiftedTs(was.t, v.days, v.mins))}` : ` to ${fmtD(dayTs(v.day))}`);   // as each viewer sees them
   }
   if (x.action === "not_stay") return `${quoted(was.title)} marked as not a hospital stay`;
   if (x.action === "merge") return `${quoted((x.other || v.other || {}).title)} merged into ${quoted(was.title)}`;

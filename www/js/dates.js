@@ -105,16 +105,31 @@ const zdate = t => new ZDate(t);
 const isoDay = t => zdate(t).iso();
 const zToday = () => isoDay(Date.now());
 const dayTs = d => zFromWall(Date.parse(String(d).slice(0, 10) + "T12:00:00Z"));
+const _OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
 /* an ISO time: with Z or an offset it's an instant; a bare date is noon that day; without an offset it's their wall clock */
 function zParse(s) {
   if (s == null || s === "") return NaN;
   if (typeof s === "number") return s;
   s = String(s);
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return dayTs(s);
-  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) return Date.parse(s);
+  if (_OFFSET.test(s)) return Date.parse(s);
   const w = Date.parse(s + "Z");
   return isNaN(w) ? Date.parse(s) : zFromWall(w);
 }
+
+/* how far to move the ISO time t so that it shows on day ("YYYY-MM-DD"), [days, minutes] (Fix the date… of a lab
+   result, #1671; the server moves it by them: server/edits.py shifted): whole days, its time and offset kept as
+   written, and no minutes, but where a clock change between the two days would show one near midnight on the day
+   beside: then the change's too, so it shows at its time of day */
+function dayShift(t, day) {
+  const at = zParse(t);
+  if (!isFinite(at)) return [null, null];   // no time a day can be told from: from the day written, on the server
+  const days = Math.round((Date.parse(day) - Date.parse(isoDay(at))) / 864e5), to = at + days * 864e5;
+  if (!_OFFSET.test(t) || isoDay(to) === day) return [days, 0];
+  return [days, Math.round((zFromWall(zdate(at).w.getTime() + days * 864e5) - to) / 6e4)];
+}
+/* the instant t is at once moved so */
+const shiftedTs = (t, days, mins = 0) => _OFFSET.test(t) ? zParse(t) + days * 864e5 + mins * 6e4 : zFromWall(zdate(zParse(t)).w.getTime() + days * 864e5);
 
 /* ---------------------------------------------------------------- formatting: each takes ms, a Date or an ISO string */
 const _ms = t => typeof t === "string" ? zParse(t) : +t;

@@ -19,7 +19,7 @@ records' revision, so the records page reads them again too).
   POST   /api/profiles/{pid}/look/units        {"ref": a listed unit item's, "choice": "apart" | "alias" | "other",
                                                 "target"?: one of its targets, for "other"}
                                                 -> 201 {"id", "choice"}, or {"change", "results", "choice"} for "other"
-  POST   /api/profiles/{pid}/look/dates        {"ref": a listed lab date item's, "day": "YYYY-MM-DD"}
+  POST   /api/profiles/{pid}/look/dates        {"ref": a listed lab date item's, "day": "YYYY-MM-DD", "days"?, "mins"?}
                                                 -> 201 {"id", "ids", "n"}   (needs-a-look 8: batch result_day edit)
   DELETE /api/profiles/{pid}/look/units/{cid}  a unit choice taken back (Ask again, the toast's Undo)   -> {"ok"}
 """
@@ -101,7 +101,9 @@ def choose_unit(pid: int, body: UnitChoice, request: Request, s=Depends(user), d
 
 class FixDate(BaseModel):
     ref: str = Field(min_length=1, max_length=64)        # a listed lab date item's ref (GET …/look "dates")
-    day: str = Field(min_length=1, max_length=16)
+    day: str = Field(min_length=1, max_length=16)        # the day the results are to show on
+    days: Optional[int] = None                           # how far that is from the item's "at" (look.fix_date)
+    mins: Optional[int] = None
 
 
 @router.post("/api/profiles/{pid}/look/dates", status_code=201)
@@ -110,7 +112,7 @@ def fix_date(pid: int, body: FixDate, request: Request, s=Depends(user), db=Depe
     need(db, s, pid, "editor")
     with dbm.transaction(db):
         try:
-            eid, ids, _, day = look.fix_date(db, pid, s, body.ref, body.day)
+            eid, ids, _, day = look.fix_date(db, pid, s, body.ref, body.day, body.days, body.mins)
         except edits.EditError as e:
             raise HTTPException(400, str(e)) from None
         except look.Gone:

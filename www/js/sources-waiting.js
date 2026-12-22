@@ -33,7 +33,8 @@
      POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok" | "not_same_visit"}: The date is right, Not the
                                                     same of a visit twice; DELETE .../look/marks/{id} undoes it (the
                                                     toast's Undo, Your answers' Ask again)
-     POST   api/profiles/{pid}/look/dates           {ref, day: "YYYY-MM-DD"}: Fix the date… for a lab day (needs-a-look 8);
+     POST   api/profiles/{pid}/look/dates           {ref, day: "YYYY-MM-DD", days, mins} (dates.js dayShift): Fix the date…
+                                                    for a lab day (needs-a-look 8);
                                                     DELETE .../edits/{id} undoes the batch
      POST   api/profiles/{pid}/look/units           {ref, choice: "apart" | "alias" | "other", target?}: Save choice;
                                                     DELETE .../look/units/{id} undoes a kept one (the toast's Undo, Ask
@@ -268,7 +269,9 @@
   /* ---------------------------------------------------------------- dates that can't be right */
   const WHY = {ahead: "after today", before_birth: "before the birth date", too_early: "before 1900"};
   function dateRow(x) {
-    const pid = SgSources.pid(), when = day(x.t), title = x.title || "A record";
+    const pid = SgSources.pid(), title = x.title || "A record";
+    // the day it shows here: a day of results whose first carries an offset (x.at) may be written with the day beside (#1671)
+    const at = x.at && x.t >= "1000" && isFinite(zParse(x.at)) ? isoDay(zParse(x.at)) : x.t, when = day(at);
     const said = [[x.kind === "lab" ? plural(x.n || 0, "result", "results") : null, x.imp && x.imp.label ? `from “${x.imp.label}”` : null]
       .filter(Boolean).join(", "), WHY[x.why]].filter(Boolean).join(" · ");
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("calendar"),
@@ -276,7 +279,7 @@
     const fixBox = el("div", {class: "src-date-box"});
     const openFix = () => {
       if (fixBox.firstChild) { fixBox.firstChild.querySelector("input")?.focus(); return; }
-      const input = el("input", {type: "date", "aria-label": `New date for ${title}, ${when}`, value: typeof x.t === "string" && x.t >= "1000" ? x.t : ""});
+      const input = el("input", {type: "date", "aria-label": `New date for ${title}, ${when}`, value: typeof at === "string" && at >= "1000" ? at : ""});
       const saveBtn = el("button", {class: "btn primary small needs-server", type: "submit"}, "Save");
       let busy = false;
       const close = () => { sayIn(msg, ""); fixBox.replaceChildren(); li.querySelector(`[data-key="fix${x.ref}"]`)?.focus(); };
@@ -287,11 +290,12 @@
           if (busy) return;
           const d = input.value.trim();
           if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+          const [days, mins] = dayShift(x.at || x.t, d);
           busy = true;
           saveBtn.disabled = true;
           try {
             await answer("dates", li,
-              () => api(`profiles/${pid}/look/dates`, {method: "POST", body: JSON.stringify({ref: x.ref, day: d})}),
+              () => api(`profiles/${pid}/look/dates`, {method: "POST", body: JSON.stringify({ref: x.ref, day: d, days, mins})}),
               j => `Date updated for ${plural(j.n ?? x.n ?? 1, "result", "results")}.`,
               j => api(`profiles/${pid}/edits/${j.id}`, {method: "DELETE"}));
           } finally {
