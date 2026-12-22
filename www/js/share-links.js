@@ -27,11 +27,11 @@ function slFound(pid) {
       : `${seen.length === on.length ? "all have" : seen.length === 1 ? "one has" : `${seen.length} have`} been opened, last on ${fmtD(last * 1000)}.`);
 }
 const SL_PHONE = matchMedia("(max-width:700px)");   // a phone's width, as the drawer's and the menus' (#1103)
-/* (#1648) the owner's list: the tests a link shows that have results in units it doesn't (others: [{lab, unit}], the
-   server's), "Vitamin D, 25-OH also has results in nmol/L, which this link doesn't show. …" */
+/* (#1648) the owner's list: the tests a link shows that have other results it doesn't (others: [{lab, unit}], the
+   server's), in a unit it may show some in: "Vitamin D, 25-OH also has other results in nmol/L that this link doesn't show. …" */
 function slOther(others) {
-  const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} also has results in ${others.filter(o => o.lab === lab).map(o => o.unit).join(" and in ")}`);
-  return `${labs.join("; ")}, which this link doesn't show. To show ${others.length > 1 ? "those" : "that unit"}, make a new link.`;
+  const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} also has other results in ${others.filter(o => o.lab === lab).map(o => o.unit).join(" and in ")}`);
+  return `${labs.join("; ")} that this link doesn't show. To show them, make a new link.`;
 }
 function slRange(from, to) {
   return from && to ? `dated ${fmtD(dayTs(from))} to ${fmtD(dayTs(to))}` : from ? `dated ${fmtD(dayTs(from))} or later`
