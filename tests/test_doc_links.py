@@ -5,7 +5,7 @@ keyed hash of it (doccat.rec_hash), a person's link made and taken off, a link t
 
   python3 tests/test_doc_links.py
 """
-import contextlib, io, json, os, sys, tempfile, unittest, zipfile
+import contextlib, io, json, os, sys, tempfile, time, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1288,9 +1288,17 @@ class ScannedResultsFollow(unittest.TestCase):
             added = doc_add.add(db, pid, ROBIN, _upload(pid, "report.pdf", f.read()), ["report.pdf"])["added"][0]
         doc = added["doc"]
         jid = jobs.read_results(db, pid, doc, ROBIN["id"])
-        jobs.run(jid)
+        def reach(want):   # run here or by the app's own worker, whichever takes it first
+            jobs.run(jid)
+            for _ in range(600):
+                state = db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()["state"]
+                if state not in ("queued", "running"):
+                    break
+                time.sleep(0.05)
+            self.assertEqual(state, want)
+        reach("preview")
         jobs.confirm(db, pid, jid, ROBIN["id"])
-        jobs.run(jid)
+        reach("done")
         key = doccat.scan_key(db, pid, doc)
         self.assertTrue(key)
         found = [d["scan"] for d in json.loads(records.details(db, pid, [e["id"] for e in served(pid)["events"]])[0])["details"].values()
