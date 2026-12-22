@@ -2,8 +2,9 @@
 routes_household.py). For each profile the account is a member of, and only those (main._profiles_for, read in the
 same request; an admin's answer is their own memberships' too): today's scheduled medication doses with the dose logged
 for each (typed, and the phone's), the As needed medications, the next few appointments, the follow-ups not done whose
-date has passed or is within FOLLOWUP_DAYS, the account's role there, and what's new there since the account last looked
-(whats_new.count: counts only, null when nothing is). It reads only what each profile holds.
+date has passed or is within FOLLOWUP_DAYS, the account's role there, what's new there since the account last looked
+(whats_new.count: counts only, null when nothing is), and how many things wait for an owner or editor there (look.total;
+null for a viewer). It reads only what each profile holds.
 
 The doses are worked out as the profile's own Today works them out on the page, so the two agree:
   - which medications: meds.js:327 mrStarted (current, its latest span started by today);
@@ -226,7 +227,7 @@ def part(db, p, day, zone, held=None):
                               "who": a["who"], "source": a["source"]}
                              for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],
             "followups": [{**f, "passed": f["due"] < iso} for f in fus],
-            "news": None, "look": None}   # (whats-new 4) news: build's, the caller's own marker; look: Needs a look's (household 5)
+            "news": None, "look": None}   # build's: news the caller's own marker's (whats-new 4), look for owners and editors (#1671)
 
 
 def opens_first(db, uid, profiles):
@@ -243,7 +244,7 @@ def build(db, s, profiles, ip):
     in this request, and nothing else is read: never a profile not among them, whoever s is (an admin's are their own
     memberships too). household.left's ids not among them are ignored. Each part built is logged in its profile's
     activity as looked at on Household, once a session."""
-    from . import activity, config, demo, med_reminders, settings, whats_new
+    from . import activity, config, demo, look, med_reminders, settings, whats_new
     mine = settings.effective(db, None, s["id"])
     name = mine["dates.timeZone"][0]
     zone = med_reminders._zone(name)
@@ -269,6 +270,11 @@ def build(db, s, profiles, ip):
             got["news"] = news if news["imports"] else None
         except Exception:   # weakened: a count that fails leaves news null; the profile's doses still answer (#1670)
             log.exception("household: what's new on profile %s couldn't be counted", p["id"])
+        if p["role"] in ("owner", "editor"):   # (#1671) how many are waiting for you there: theirs alone, as the list is
+            try:
+                got["look"] = look.total(db, p["id"], s["id"], held)
+            except Exception:   # weakened: a count that fails leaves look null; the profile's doses still answer (#1671)
+                log.exception("household: what's waiting on profile %s couldn't be counted", p["id"])
         activity.once(db, s, p["id"], "view", ip, {"on": "household"}, key="household")
         out.append(got)
     return {"day": day.isoformat(), "zone": name or None, "profiles": out, "more": max(0, len(shown) - HOUSEHOLD_MOST),

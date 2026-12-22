@@ -2194,12 +2194,16 @@ plain on purpose (`AtRest`).
   (`main._profiles_for`), an admin's too (`is_admin` is never read). A digest is kept per profile in memory, keyed by
   the records' revision, and read only after the membership is.
 - **Limits:** 30 profiles, 20 doses each, 3 appointments; one profile that can't be read is `error: true`, its error
-  logged without its message; a count of what's new that fails leaves only `news` null, logged the same way.
+  logged without its message; a count of what's new, or of what's waiting, that fails leaves only `news` or `look`
+  null, logged the same way.
+- **Waiting for you's count** (`look`, #1671): one number, for owners and editors alone, as `GET …/look/count` gives them;
+  null for a viewer, who is refused that list.
 - **What's sent:** nothing; no notification, share link, feed or export carries it.
 - **At rest:** nothing but the two plain settings (profile ids, a boolean).
 - **Review:** met (4.1.1, 4.1.3, 4.2.1, 7.1.2). No finding.
 - **Tests:** `tests/test_household.py` `test_each_profile_one_is_on_with_its_role`, `test_access_ends_between_two_requests`,
-  `test_left_off_and_stale_ids`, `test_a_viewer_cant_write_through_it`, `test_each_look_is_logged_once_a_session`.
+  `test_left_off_and_stale_ids`, `test_a_viewer_cant_write_through_it`, `test_each_look_is_logged_once_a_session`,
+  `test_what_waits_is_counted_for_owners_and_editors`.
 
 ### What's new since the last import (#1670)
 

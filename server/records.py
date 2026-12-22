@@ -1361,6 +1361,7 @@ def forget(pid=None):
             _cache.clear()
         else:
             _cache.pop(pid, None)
-    from . import household, whats_new
+    from . import household, look, whats_new
+    look.forget_total(pid)   # (#1671) and how many are waiting there
     household.forget(pid)   # (#1669) and what Household kept of it
     whats_new.forget(pid)   # (#1670) and the flagged counts What's new kept of it
