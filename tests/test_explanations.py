@@ -621,8 +621,10 @@ class File(unittest.TestCase):
             self.assertEqual(e["where"], places, tid)
             self.assertEqual(e["term"], label, tid)
             self.assertNotIn("allow", e, tid)
+            # (slice 10 review) each fact's own page: a glossary entry, or CMS's on reading an explanation of benefits, never
+            # the glossary's list of links
             for u in e.get("checked", []):
-                self.assertEqual(urllib.parse.urlsplit(u).hostname, "www.healthcare.gov", (tid, u))
+                self.assertRegex(u, r"\Ahttps://www\.(healthcare\.gov/glossary/[a-z-]+/|cms\.gov/.+/read-explanation-benefits)\Z", tid)
 
         self.assertIn("covered, in-network services", costs["oop-max"]["text"])
         self.assertIn("It is not a bill.", costs["eob"]["text"])
