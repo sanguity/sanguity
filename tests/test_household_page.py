@@ -92,42 +92,35 @@ class HouseholdModel(unittest.TestCase):
         self.assertEqual(got["done"], 1)
         self.assertEqual(got["said"][-2:], [["You can only view this profile.", True], ["Saving…", False]])
 
-    def test_the_dialog_stays_when_refused_and_a_second_press_knows(self):
-        """As needed's dialog: refused for a dose the page didn't show, it says so, Household is read again behind it, and
-        a second press says that dose too; another day's date says nothing of what the page knew"""
+    def test_the_dialog_knows_what_was_drawn_when_it_opened(self):   # #1669
+        """As needed's dialog says what its section had drawn as it opened, not what a reading behind it brought; for another
+        day, which Household doesn't show, nothing; refused, it stays, and pressed again it knows what the refusal named"""
         expr = "(async () => {" + BEN + """
-          const done = [], msg = el("p", {}), p = {...P, seen: {o: [9]}}; let read = 0;
-          HH.answer = {day: "2026-12-11", profiles: [p]};
-          hhLoad = async () => { read++; HH.answer = {day: "2026-12-11", profiles: [{...p, seen: {o: [9, 12]}}]}; };
-          const send = hhSender(2, {done: j => done.push(j), seen: out => hhSeen(p, out.med, out.t.slice(0, 10))}), out = {med: "o", t: "2026-12-11T09:00", status: "taken"};
-          send(out, msg); ANSWER(409, {detail: "Another dose (fictional).", unseen: true}); await tick();
-          const said = SAID.at(-1), kept = done.length;
-          send(out, msg); ANSWER(201, {id: 13, doses: []}); await tick();
-          send({...out, t: "2026-12-10T09:00"}, msg);
-          return {seen: CALLS.map(c => c[2].seen ?? null), said, kept, read, done: done.length}; })()"""
-        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), {"seen": [[9], [9, 12], None], "said": ["Another dose (fictional).", True],
-                                                            "kept": 0, "read": 1, "done": 1})
+          let read = 0, sheet = null; HH.answer = {day: "2026-12-11", profiles: [P]}; hhLoad = async () => { read++; };
+          doseSheet = o => { sheet = o; return {form: el("form", {}), first: null}; }; openDialog = () => {}; document.body = {append() {}}; const closed = [];
+          const make = el; el = (...a) => { const x = make(...a); x.close = () => closed.push(1); x.remove = () => {}; return x; };
+          hhSheet(P, {key: "o", name: "O for Ben", shown: "O"}, {asneeded: true});
+          HH.answer = {day: "2026-12-11", profiles: [{...P, asneeded: [{...P.asneeded[0], logged: [...P.asneeded[0].logged, {id: 12, status: "taken", t: "2026-12-11T08:55"}]}]}]};
+          const msg = el("p", {}), out = {med: "o", t: "2026-12-11T09:00", status: "taken"}, no = unseen => ({detail: "Not logged. (fictional)", said: "Not logged.", unseen});
+          sheet.send(out, msg); ANSWER(409, no([12])); await tick(); const said = SAID.at(-1), kept = closed.length;
+          sheet.send({...out, t: "2026-12-10T09:00"}, msg); ANSWER(409, no([5])); await tick();
+          sheet.send({...out, t: "2026-12-10T09:00"}, msg); ANSWER(201, {id: 13, doses: [{id: 13, med: "o"}]}); await tick();
+          sheet.send(out, msg);
+          return {seen: CALLS.map(c => c[2].seen), said, kept, closed: closed.length, read}; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), {"seen": [[9], [12], [12, 5], [9, 12, 5]], "said": ["Not logged. (fictional)", True],
+                                                            "kept": 0, "closed": 1, "read": 3})
 
-    def test_a_row_refused_reads_household_again_and_says_why(self):
+    def test_a_row_says_only_what_household_draws(self):   # #1669
         expr = "(async () => {" + BEN + """
-          const p = {...P, seen: {a: [7]}}, line = el("p", {}); let read = 0, focused = "";
-          HH.answer = {day: "2026-12-11", profiles: [p]}; hhLoad = async () => { read++; };
-          document.querySelector = q => q === "#hh-2 .edit-msg" ? line : null;
-          document.getElementById = id => id === "hh-2" ? {contains: () => false, querySelector: q => ({focus() { focused = q; }})} : null;
-          const s = hhSection(p, {day: "2026-12-11"});
+          const p = {...P, also: {a: [{id: 15, status: "taken", t: "2026-12-11T03:00", by: "robin"}, {id: null, status: "taken", t: "2026-12-11T14:00", app: "Apple Health", dose: "1 tablet"}]}};
+          const s = hhSection(p, {day: "2026-12-11"}), row = k => text(find(s, x => x.attrs && x.attrs["data-dose-row"] === k));
           named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0PM").attrs.onclick();
-          ANSWER(409, {detail: "Another dose (fictional).", unseen: true}); await tick();
-          return {seen: CALLS[0][2].seen, sent: CALLS.length, read, said: SAID.at(-1), focused, toast: TOAST}; })()"""
-        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), {"seen": [7], "sent": 1, "read": 1, "said": ["Another dose (fictional).", True],
-                                                            "focused": '[data-dose-row="a 20:00"] .dose-med', "toast": None})
-
-    def test_shown_again_it_is_read_again_unless_something_is_open(self):
-        expr = "(async () => {" + BEN + """
-          let read = 0, open = false; hhLoad = async () => { read++; }; document.querySelector = () => open ? {} : null;
-          const got = []; const go = () => { hhShown(); got.push(read); };
-          go(); HH.answer = {day: "2026-12-11", profiles: []}; go(); open = true; go(); open = false; document.hidden = true; go();
-          return got; })()"""
-        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [0, 1, 1, 1])
+          named(s, "Mark taken: Examplol 5 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, first of 2").attrs.onclick();
+          return {seen: CALLS.map(c => c[2].seen), open: row("a 20:00"), done: row("a 08:00"), rows: hhSeen(P, "o")}; })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertEqual((got["seen"], got["rows"]), ([[7, 15], []], [9]))
+        self.assertIn("Also logged today: 3:00\u00a0AM, taken, by robin; 2:00\u00a0PM, taken, 1 tablet, from Apple Health".encode().decode("unicode_escape"), got["open"])
+        self.assertNotIn("Also", got["done"])
 
     def test_household_reads_nothing_of_one_profile(self):
         src = open(os.path.join(ROOT, "www", "js", "household.js"), encoding="utf-8").read()

@@ -17951,10 +17951,10 @@ def household_check(check, browser, base, cookies):
 
 def household_double_check(check, browser, base, cookies):
     """(#1669) A dose isn't logged twice because a page was old: the owner and a second account, an editor (removed
-    after), both have Household open. The owner logs the 0:00 dose; the editor's page, not showing it, is refused: its
-    section says which dose and by whom, the row shows it, focus on its medication, one dose in the log. Two scheduled
-    at one time are still logged one by one. The page shown again reads Household again, focus and scroll kept, not
-    with a dialog open. As needed's dialog and the medication drawer's Log a dose stay when refused, what was typed
+    after), both have Household open. The owner logs the 0:00 dose; the editor's page, not showing it, is refused: said
+    at the row tapped, which now shows the dose, focus on its medication, one dose in the log. The page shown again
+    reads Household again, once, focus, scroll and those words kept, not with a dialog open. Two scheduled at one time,
+    tapped quickly, are both saved; a double tap on one row saves one. A dose on no row is named with its medication. As needed's dialog and the medication drawer's Log a dose stay when refused, what was typed
     kept, and a second press logs. Returns script errors."""
     from server import db as dbm, security
     errs, made, keys, other, sdb, c2 = [], {"own": [], "rem": []}, [], None, None, None
@@ -18002,47 +18002,70 @@ def household_double_check(check, browser, base, cookies):
         page.click(row(a) + " .dose-quick button:text-is('Mark taken')")
         page.wait_for_selector(row(a) + ".logged", timeout=10000)
         p2.click(row(a) + " .dose-quick button:text-is('Mark taken')")
-        p2.wait_for_selector(row(a) + ".logged", timeout=10000)
-        p2.wait_for_function("document.querySelector('#hh-1 .edit-msg').textContent.includes('Nothing was added.')", timeout=10000)
-        got = p2.evaluate("k => [document.querySelector('#hh-1 .edit-msg').textContent, document.activeElement.matches(`#hh-1 [data-dose-row=\"${k} 00:00\"] .dose-med`), document.querySelector('.sg-toast')?.textContent || '']", a)
+        p2.wait_for_selector(row(a) + ".logged .dose-told", timeout=10000)
+        at_row = """k => { const r = document.querySelector(`#hh-1 [data-dose-row="${k} 00:00"]`);
+            return [r.querySelector('.dose-told')?.textContent || '', document.activeElement === r.querySelector('.dose-med'), document.querySelector('.sg-toast')?.textContent || '']; }"""
+        got, heard = p2.evaluate(at_row, a), p2.evaluate("document.getElementById('sgAlert').textContent")
         by = logged(a)[0]["by"]
-        check("Household: a dose someone else logged since the page was shown isn't logged again: which dose and by whom said in its section, the row shows it, focus on its medication (#1669)",
-              len(logged(a)) == 1 and got == [f"Another dose of this was logged since this page was shown: 12:00 AM, taken, by {by}. Nothing was added.", True, ""], [got, len(logged(a))])
-        for n in ("", " 2"):
-            p2.click(row(twin, n) + " .dose-quick button:text-is('Mark taken')")
-            p2.wait_for_selector(row(twin, n) + ".logged", timeout=10000)
-        check("…two scheduled at one time are logged one by one (#1669)", len(logged(twin)) == 2, logged(twin))
+        said = f"Not logged. {by} logged a dose of this (12:00 AM, taken), which this page didn't show."
+        check("Household: a dose someone else logged since the page was shown isn't logged again: said at the row tapped and announced, with where another can be logged, focus on its medication (#1669)",
+              len(logged(a)) == 1 and got == [said + " If you gave another, log it on its medication's page.", True, ""] and heard.startswith(said), [got, heard, len(logged(a))])
 
         # ---- shown again
         mine(f"medications/doses/{logged(a)[0]['id']}", "DELETE")
-        p2.focus(row(a) + " .dose-med")
         p2.evaluate("k => scrollTo(0, document.querySelector(`#hh-1 [data-dose-row='${k} 00:00']`).getBoundingClientRect().top + scrollY - 200)", a)
         y = p2.evaluate("scrollY")
-        p2.evaluate(shown)
+        reads = []
+        p2.on("request", lambda r: reads.append(r.url) if r.url.endswith("/api/household") else None)
+        p2.evaluate(shown + "; dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})); " + shown)
         p2.wait_for_selector(row(a) + ":not(.logged) .dose-quick", timeout=10000)
-        got = p2.evaluate("k => [scrollY, document.activeElement.matches(`#hh-1 [data-dose-row=\"${k} 00:00\"] .dose-med`), document.querySelector('#hh-1 .edit-msg').textContent]", a)
-        check("…the page shown again reads Household again, focus and scroll kept (#1669)", y > 0 and got == [y, True, ""], [y, got])
+        p2.wait_for_timeout(300)
+        got = [p2.evaluate("scrollY"), *p2.evaluate(at_row, a)[:2], len(reads)]
+        check("…the page shown again reads Household again, once, focus and scroll kept, and what was refused still said there (#1669)",
+              y > 0 and got == [y, said + " If you gave another, log it again.", True, 1], [y, got])
+
+        # ---- quick taps: two at one time are two, a double tap on one row is one
+        p2.route("**/api/profiles/1/medications/doses", lambda r: (p2.wait_for_timeout(400), r.continue_()) and None)
+        p2.evaluate("k => { for (const n of ['', ' 2']) document.querySelector(`#hh-1 [data-dose-row='${k} 00:00${n}'] .dose-quick button`).click(); }", twin)
+        way = p2.evaluate("k => ['', ' 2'].map(n => document.querySelector(`#hh-1 [data-dose-row='${k} 00:00${n}'] .dose-way`)?.textContent || '')", twin)
+        for n in ("", " 2"):
+            p2.wait_for_selector(row(twin, n) + ".logged", timeout=10000)
+        toast2 = p2.evaluate("document.querySelector('.sg-toast .sg-toast-text')?.textContent || ''")
+        check("…two scheduled at one time, tapped quickly: each row says it's on its way, both are saved, and the refusal said before is gone (#1669)",
+              way == ["Saving…", "Saving…"] and len(logged(twin)) == 2 and "second of 2" in toast2 and p2.evaluate(at_row, a)[0] == "", [way, len(logged(twin)), toast2])
+        p2.dblclick(row(a) + " .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_selector(row(a) + ".logged", timeout=10000)
+        p2.unroute("**/api/profiles/1/medications/doses")
+        check("…a double tap on one row logs one (#1669)", len(logged(a)) == 1, len(logged(a)))
+        mine(f"medications/doses/{logged(a)[0]['id']}", "DELETE")
 
         # ---- As needed's dialog
         p2.click(f"#hh-1 [data-dose-row='{o} '] button:text-is('Log a dose')")
         p2.wait_for_selector("dialog[open] form.jform", timeout=5000)
         p2.fill("dialog[open] textarea", "Kept note (fictional)")
-        reads = []
-        p2.on("request", lambda r: reads.append(r.url) if r.url.endswith("/api/household") else None)
+        reads.clear()
         p2.evaluate(shown)
         p2.wait_for_timeout(500)
         still = len(reads)
         day = p2.evaluate("HH.answer.day")
         mine("medications/doses", "POST", {"med": o, "t": day + "T00:01", "status": "taken", "asneeded": True})
+        mine("medications/doses", "POST", {"med": twin, "t": day + "T00:02", "status": "late"})
         p2.click("dialog[open] button[type=submit]")
-        p2.wait_for_function("document.querySelector('dialog[open] .edit-msg')?.textContent.includes('Nothing was added.')", timeout=10000)
-        p2.wait_for_function("k => (HH.answer.profiles.find(p => p.id === 1).seen[k] || []).length === 1", arg=o, timeout=10000)
+        p2.wait_for_function("document.querySelector('dialog[open] .edit-msg')?.textContent.startsWith('Not logged. ')", timeout=10000)
         p2.wait_for_selector("dialog[open] button[type=submit]:not([data-sending])", timeout=5000)
         got = [still, p2.input_value("dialog[open] textarea"), len(logged(o))]
         p2.click("dialog[open] button[type=submit]")
         p2.wait_for_selector("dialog[open]", state="detached", timeout=10000)
         check("…As needed's dialog: not read again under it, refused with what was typed kept, a second press logs (#1669)",
               got == [0, "Kept note (fictional)", 1] and len(logged(o)) == 2, [got, len(logged(o))])
+        p2.wait_for_selector(row(twin, " 2") + " .dose-also", timeout=10000)
+        also = p2.inner_text(row(twin, " 2") + " .dose-also")
+        wide = {}
+        for w in (412, 1400):
+            p2.set_viewport_size({"width": w, "height": 900})
+            wide[w] = p2.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        check("…a dose that's on no row is named with its medication, and nothing scrolls sideways (#1669)",
+              also == f"Also logged today: 12:02 AM, taken late, by {by}" and all(wide.values()), [also, wide])
 
         # ---- the medication drawer's Log a dose
         p2.goto(base + "/?profile=1#medications")
@@ -18051,7 +18074,7 @@ def household_double_check(check, browser, base, cookies):
         p2.fill("#dbody textarea", "Kept note (fictional)")
         mine("medications/doses", "POST", {"med": a, "t": day + "T00:00", "status": "taken", "slot": "00:00"})
         p2.click("#dbody form.jform button[type=submit]")
-        p2.wait_for_function("document.querySelector('#dbody .edit-msg')?.textContent.includes('Nothing was added.')", timeout=10000)
+        p2.wait_for_function("document.querySelector('#dbody .edit-msg')?.textContent.startsWith('Not logged. ')", timeout=10000)
         p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 1", arg=a, timeout=10000)
         p2.wait_for_selector("#dbody form.jform:not([data-saving]) button[type=submit]:not([data-sending])", timeout=5000)
         got = [p2.input_value("#dbody textarea"), len(logged(a))]

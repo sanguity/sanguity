@@ -644,27 +644,47 @@ class Answer(unittest.TestCase):
         log_dose(self.c["pat"], pid, "2026-12-11T11:50", status="skipped", slot="20:00")
         self.assertEqual(self.part("robin", pid)["doses"][1]["logged"]["status"], "skipped")
 
-    def test_the_days_typed_doses_are_named_by_their_ids(self):   # what a log from the page says it knew of (seen)
+    def test_a_dose_on_no_row_is_listed_with_its_medication(self):
+        """also: the day's doses of the medications listed that no row of the answer has, typed and the phone's, with who
+        logged them, so a log says it knew only of doses the page drew"""
         pid = self.own()
-        watch_summary(pid, [["2026-12-11T13:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
-        self.assertEqual(self.part("robin", pid)["seen"], {})                    # the phone's have no id
-        log_dose(self.c["pat"], pid, "2026-12-10T08:00")                        # yesterday's: not today's
+        watch_summary(pid, [["2026-12-11T19:00:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
+        log_dose(self.c["pat"], pid, "2026-12-10T03:00")                        # yesterday's
         a = log_dose(self.c["pat"], pid, "2026-12-11T08:12", slot="08:00")
-        b = log_dose(self.c["pat"], pid, "2026-12-11T03:00")                    # no scheduled time's: on no row, named all the same
-        log_dose(self.c["pat"], pid, "2026-12-11T09:00", med="examplol")        # on no row at all: not sent
-        self.assertEqual(self.part("robin", pid)["seen"], {"fictionamide": [b, a]})
+        b = log_dose(self.c["pat"], pid, "2026-12-11T03:00", amount=2, unit="tablets")
+        log_dose(self.c["pat"], pid, "2026-12-11T09:00", med="examplol")        # its medication isn't listed here
+        got = self.part("robin", pid)
+        self.assertEqual(got["doses"][0]["logged"]["id"], a)
+        self.assertEqual(got["also"], {"fictionamide": [{"id": b, "status": "taken", "t": "2026-12-11T03:00", "amount": 2, "unit": "tablets", "by": "pat"},
+                                                        {"id": None, "status": "taken", "t": "2026-12-11T14:00", "app": "Apple Health", "dose": "1 tablet"}]})
+        self.assertNotIn("seen", got)
+
+    def test_a_dose_on_a_row_past_the_most_listed_is_listed_with_its_medication(self):
+        pid = self.own(times=None)
+        add_line(self.c["robin"], pid, "fictionamide", [f"{h:02d}:00" for h in range(24)])
+        a = log_dose(self.c["pat"], pid, "2026-12-11T23:00", slot="23:00")
+        got = self.part("robin", pid)
+        self.assertEqual((got["doses_more"], [d["id"] for d in got["also"]["fictionamide"]]), (4, [a]))
+
+    def test_as_needed_lists_its_own(self):
+        pid = self.own(times=None)
+        add_line(self.c["robin"], pid, "ondamplex", [], asneeded=True)
+        a = log_dose(self.c["pat"], pid, "2026-12-11T06:40", med="ondamplex", asneeded=True)
+        got = self.part("robin", pid)
+        self.assertEqual(([d["id"] for d in got["asneeded"][0]["logged"]], got["also"]), ([a], {}))
 
     def test_two_carers_with_the_same_page_log_a_dose_once(self):
         """Robin and Pat both have Household open; Robin logs the 8:00 dose, then Pat, whose page doesn't show it"""
         pid = self.own()
-        robins, pats = self.part("robin", pid), self.part("pat", pid)
-        post = lambda who, page: self.c[who].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={   # noqa: E731
-            "med": "fictionamide", "t": "2026-12-11T08:00", "day": "2026-12-11", "status": "taken", "slot": "08:00", "seen": page["seen"].get("fictionamide", [])})
-        self.assertEqual(post("robin", robins).status_code, 201)
-        r = post("pat", pats)
-        self.assertEqual((r.status_code, r.json()["unseen"]), (409, True))
-        self.assertIn("8:00 AM, taken, by robin. Nothing was added.", r.json()["detail"])
-        self.assertEqual(len(self.part("pat", pid)["seen"]["fictionamide"]), 1)
+        self.assertEqual([self.part(w, pid)["doses"][0]["logged"] for w in ("robin", "pat")], [None, None])
+        post = lambda who, seen: self.c[who].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={   # noqa: E731
+            "med": "fictionamide", "t": "2026-12-11T08:00", "day": "2026-12-11", "status": "taken", "slot": "08:00", "seen": seen})
+        a = post("robin", [])
+        self.assertEqual(a.status_code, 201)
+        r = post("pat", [])
+        self.assertEqual((r.status_code, r.json()["unseen"]), (409, [a.json()["id"]]))
+        self.assertEqual(r.json()["said"], "Not logged. robin logged a dose of this (8:00 AM, taken), which this page didn't show.")
+        self.assertEqual(len(self.c["pat"].get(f"/api/profiles/{pid}/medications/doses").json()["doses"]), 1)
 
     def test_hidden_or_gone_medication_gives_none(self):
         pid = self.own()
