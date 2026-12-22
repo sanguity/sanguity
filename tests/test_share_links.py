@@ -1337,6 +1337,13 @@ class PickedByTest(unittest.TestCase):
         self.assertEqual([a["t"] for a in got["appointments"]], ["2026-12-23T16:30:00"])
         self.assertEqual([p["t"] for p in got["results"][0]["results"]], ["2026-12-20", "2026-12-18T17:00:00"])
 
+    def test_the_makers_time_zone_is_named(self):
+        settings.put(self.db, "dates.timeZone", "Australia/Sydney", uid=self.who["id"])
+        self.addCleanup(settings.put, self.db, "dates.timeZone", "", uid=self.who["id"])
+        pid = self.profile([self.SODIUM])
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (self.link(pid, []),)).fetchone()
+        self.assertEqual(share_links.build(self.db, r)["zone"], "Australia/Sydney")
+
     def test_words_their_report_flags_are_sent_with_the_flag(self):
         pid = self.profile()
         t, n = D(-5) + "T08:00:00", "C. difficile toxin"
