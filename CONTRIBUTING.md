@@ -380,6 +380,20 @@ while any fragment is left, as it would be missing from the release's notes.
   Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it. So must
   `ghcr.io/sanguity/sanguity-updater` (#1598), created private by the first release that pushes it (0.4.0): make it
   public the same way, then re-run the release job.
+- **The app stores' files** (#1757), on `dev` before the fold:
+  - **Pictures:** if Overview, Documents, Labs, Timeline or Costs, the logo or the demo data changed since they were
+    last drawn, run `python3 tools/make_store_assets.py`, look at each one, and commit `docs/stores/`.
+  - **TrueNAS's catalog:** set `TRUENAS_APPS` in `deploy/catalogs.env` to github.com/truenas/apps' newest commit (and
+    `TRUENAS_VALIDATION`'s digest to its image's today), and `lib_version` and `lib_version_hash` in
+    `deploy/truenas/sanguity/app.yaml` to the newest in its `library/hashes.yaml`. The `templates` job says if a default port is taken since.
+  - **After the prerelease** (X.Y.Z-rc.1), run the stores' part of the deploy test with the prerelease's image:
+    `gh workflow run deploy-test.yml --ref dev -f version=X.Y.Z -f image=X.Y.Z-rc.1`.
+- **After the release:** its last jobs run each store's files (`deploy-test`) and update
+  [sanguity/unraid-templates](https://github.com/sanguity/unraid-templates). Then, by hand, once the app is in the store:
+  - **CasaOS:** a pull request to IceWhaleTech/CasaOS-AppStore replacing `Apps/Sanguity/` with `casaos/Sanguity/` from
+    the release's `store-files-X.Y.Z.tar.gz`.
+  - **TrueNAS:** their Renovate proposes the new version by itself; if it hasn't within two days, open an issue there.
+  - **Unraid:** nothing: its template runs `:latest`, and Unraid offers the update itself.
 - **The first real run of the new release steps is `v0.4.0-rc.1`** (the owner's decision): the updater image's push,
   the attestations and the digests line in the notes have only been checked by `check.yml`'s dry run and by tests
   that read `release.yml` until then. Watch that run, and make the updater's package public after it.
