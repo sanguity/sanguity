@@ -486,6 +486,10 @@ class Layout(unittest.TestCase):
         t.join()
 
     def test_nothing_is_left_on_disk(self):
+        own = tempfile.mkdtemp(dir=TMP)   # a temporary folder of its own: another run at the same time has its files in the shared one
+        p = mock.patch.object(tempfile, "tempdir", own)
+        p.start()
+        self.addCleanup(p.stop)
         mine = lambda: sorted(n for n in os.listdir(tempfile.gettempdir()) if n.startswith("sanguity-ocr-"))
         before = mine()
         ocr.layout(self.file("page.png", SCAN_PNG), "png")
