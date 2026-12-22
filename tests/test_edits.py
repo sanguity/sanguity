@@ -1209,6 +1209,80 @@ class Edits(unittest.TestCase):
             self._undo(pid, "edits", i)
         self.assertEqual((len(listed()), self._glucose(pid)), (2, [("2028-03-04", a)]))
 
+    # ---- (#1671) the day chosen is the day shown, in the viewer's zone
+
+    SHOWN_DAY = [   # (the viewer's zone, the result's time as imported, the day it shows, the day chosen, its time moved)
+        ("America/New_York", "2025-03-15T03:00:00+00:00", "2025-03-14", "2025-03-10", "2025-03-11T03:00:00+00:00"),   # their evening
+        ("America/New_York", "2025-03-15T15:00:00Z", "2025-03-15", "2025-03-10", "2025-03-10T15:00:00Z"),
+        ("Asia/Tokyo", "2025-03-14T20:00:00Z", "2025-03-15", "2025-03-10", "2025-03-09T20:00:00Z"),   # their next morning
+        ("America/New_York", "2025-03-15T04:30:00Z", "2025-03-15", "2025-03-01", "2025-03-01T05:30:00Z"),   # half past midnight, over a clock change
+        ("America/New_York", "2025-03-12T04:30:15.5+00:00", "2025-03-12", "2025-03-09", "2025-03-09T05:30:15.5+00:00"),   # onto the day of 23 hours
+        ("America/New_York", "2025-01-10T09:15:00-05:00", "2025-01-10", "2025-07-01", "2025-07-01T09:15:00-05:00"),
+        ("Asia/Tokyo", "2025-03-14T23:30:00", "2025-03-14", "2025-03-09", "2025-03-09T23:30:00"),   # no offset: the clock where it was drawn
+        ("America/New_York", "2025-03-14", "2025-03-14", "2025-03-09", "2025-03-09"),
+    ]
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_store_span)
+    def test_the_day_saved_is_the_day_shown(self):
+        page = lambda zone, expr: page_js(f"(useDates({json.dumps(zone)}), {expr})", ["dates.js"])   # noqa: E731
+        for zone, t, shown, day, want in self.SHOWN_DAY:
+            with self.subTest(zone=zone, t=t, day=day):
+                j = json.dumps
+                self.assertEqual(page(zone, f"isoDay(zParse({j(t)}))"), shown)
+                [days, mins] = page(zone, f"dayShift({j(t)}, {j(day)})")
+                self.assertEqual(edits.shifted(t, days, mins), want)
+                self.assertEqual(page(zone, f"isoDay(zParse({j(want)}))"), day)
+                self.assertEqual(page(zone, f"isoDay(shiftedTs({j(t)}, {days}, {mins}))"), day, "what All edits says")
+                self.assertEqual(page(zone, f"dayShift({j(t)}, {j(shown)})"), [0, 0])
+
+    def _one_glucose(self, t):
+        day = t[:10]
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Evening draw (fictional)", owner_id=uid)
+            imp = records.store(db, pid, {
+                "events": [{"id": 1, "t": t, "k": "lab", "title": "1 lab result", "sub": "CMP", "key": "l:" + day},
+                           {"id": 2, "t": t, "k": "labitem", "title": "CMP", "sub": "1 result", "key": "li:" + day}],
+                "details": {"1": {"type": "labday", "ids": [2]},
+                            "2": {"type": "result", "order": "CMP", "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]}},
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1, "pts": [[t, 95, 70, 99, "", "95", "lab"]]}],
+                "costs": []}, "upload", "fhir")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        return pid, imp
+
+    def test_a_result_is_moved_as_many_days_as_the_viewer_moved_it(self):
+        pid, imp = self._one_glucose("2025-03-15T04:30:00Z")
+        send = {"imp": imp, "test": "Glucose", "unit": "mg/dL", "t": "2025-03-15T04:30:00Z", "value": "95", "day": "2025-03-01"}
+        for days, mins in ((40, 0), (-14, 5000), (10 ** 9, 0)):   # not the day it says
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**send, "days": days, "mins": mins}, headers=H)
+            self.assertEqual(r.status_code, 400, r.text)
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**send, "days": -14, "mins": 60}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        self.assertEqual({e["t"] for e in data["events"]} | {data["labs"][0]["pts"][0][0]}, {"2025-03-01T05:30:00Z"}, "its lab day with it")
+        (e,) = data["edits"]
+        self.assertEqual((e["value"]["day"], e["value"]["days"], e["value"]["mins"]), ("2025-03-01", -14, 60))
+        # fixed again, counted from its imported day
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": e["id"], "day": "2025-03-10", "days": -5, "mins": 0}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self._assembled(pid)["labs"][0]["pts"][0][0], "2025-03-10T04:30:00Z")
+
+    def test_a_loaded_exports_date_fix_says_how_far(self):
+        pid, imp = self._one_glucose("2025-03-15T04:30:00Z")
+        self._move_glucose(pid, imp, "2025-03-15T04:30:00Z", "2025-03-01")
+        db = dbm.connect()
+        data = export.plan(db, pid)["data"]
+        db.close()
+        export.check_parts(data)
+        for wrong in ({"days": None}, {"days": "3"}, {"days": True}, {"days": 10 ** 9}, {"mins": 5000}):
+            bad = json.loads(json.dumps(data))
+            bad["corrections"]["edits"][0]["value"].update(wrong)
+            with self.assertRaises(ValueError, msg=wrong):
+                export.check_parts(bad)
+
     def test_an_import_linked_in_its_review_to_a_moved_result_stays_linked(self):
         pid, a, b = self._two_sources(day="2025-03-02")
         eid = self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")

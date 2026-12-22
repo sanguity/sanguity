@@ -34,7 +34,8 @@ by a route that already exists, and is gone from the list once it is.
   dates     a record or a day of lab results dated where no record can be: ahead of today (after today and a day's
             slack for a time zone ahead, as importers.ahead_of_today), before the person's birth date (a day's slack,
             only with a birth date), or on or before 1900-01-01 (a placeholder like 0001-01-01 or 1900-01-01).
-            1970-01-01 is never one: it's the day a missing time reads as, and a real day too. One item per record and
+            A day of results whose first carries an offset says when that is ("at"): its viewer may see it on the day
+            beside. 1970-01-01 is never one: it's the day a missing time reads as, and a real day too. One item per record and
             per (import, day) of lab results, never per result; corrected with an edit (edits.py) or the import undone,
             or answered "The date is right" (needs-a-look 2, #1671: say(), kept in lookmarks.py): a record by its key
             (edits.key_of), a day of results result by result (each by its point key, crossmatch.point_key), so an
@@ -241,16 +242,19 @@ def dates(data, birth, today, said=frozenset()):
         if (w := why(d)) and (r := ref("date", edits.key_of(e))) not in said:
             out.append({"ref": r, "kind": e.get("k"), "title": e.get("title"), "t": d, "n": 1,
                         "why": w, "event": e.get("id"), "imp": imp_of(e.get("imp"))})
-    results = collections.Counter()
+    results, at = collections.Counter(), {}   # at: a day's first result with an offset (its viewer may see it on the day beside)
     for s in data.get("labs") or []:
         if not isinstance(s, dict) or s.get("watch"):
             continue
         for p in _results(s):
             if (d := _day(p[0])) and why(d) and not (said and lookmarks.target("result", crossmatch.point_key(s, p)) in said):
-                results[(s.get("imp"), d)] += 1
+                k = (s.get("imp"), d)
+                results[k] += 1
+                if edits._OFFSET.search(str(p[0])):
+                    at[k] = min(at.get(k, str(p[0])), str(p[0]))
     for (imp, d), n in results.items():
         out.append({"ref": ref("date-lab", imp, d), "kind": "lab", "title": "Lab results", "t": d, "n": n, "why": why(d),
-                    "event": lab_days.get((imp, d)), "imp": imp_of(imp)})
+                    "event": lab_days.get((imp, d)), "imp": imp_of(imp), **({"at": at[(imp, d)]} if (imp, d) in at else {})})
     out.sort(key=lambda x: (x["t"], x["ref"]))
     return out
 
@@ -402,9 +406,11 @@ def say(db, pid, who, kind, ref):
     return mid, n, lookmarks._cut(x["title"], lookmarks.TITLE_MAX)   # (as kept: the activity log's title)
 
 
-def fix_date(db, pid, who, ref, day):
+def fix_date(db, pid, who, ref, day, days=None, mins=None):
     """Fix the day of all lab results of a Waiting for you date item (kind 'lab'), creating one result_day edit per
-    result under one batch (needs-a-look 8, #1671). Call inside the transaction that writes them. Returns
+    result under one batch (needs-a-look 8, #1671): day, the day they're to show on; days, mins: how far that is from
+    the item's time ("at"), as its viewer sees both (dates.js dayShift; edits.day_shift). They move together, as far
+    each. Call inside the transaction that writes them. Returns
     (first_edit_id, edit_ids, item); raises edits.EditError, Gone or TooMany."""
     day = edits.valid_day(day)
     part = records_part(db, pid, who["id"])
@@ -414,25 +420,22 @@ def fix_date(db, pid, who, ref, day):
     data = records.assemble(db, pid) or {}
     imp, old_day = x["imp"]["id"], x["t"]
     said_ok = lookmarks.said(db, pid).get("date_ok", frozenset())
+    days, mins = edits.day_shift(x.get("at") or old_day, day, days, mins)
     items, seen = [], set()
     for s in data.get("labs") or []:
         if not isinstance(s, dict) or s.get("watch") or s.get("imp") != imp:
             continue
-        ed_map = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else {}
         for field in ("pts", "txt"):
-            prefix = "" if field == "pts" else "t"
             for idx, p in enumerate(s.get(field) or []):
                 if not (isinstance(p, list) and p) or _day(p[0]) != old_day:
                     continue
-                ed = ed_map.get(prefix + str(idx))
-                orig_t = ed["t"] if isinstance(ed, dict) and ed.get("t") else p[0]
-                k = crossmatch.point_key(s, [orig_t, *p[1:]])
+                orig_t, k = str(crossmatch.imported(s, idx, field)[0]), crossmatch.result_key(s, idx, field)
                 if k in seen or lookmarks.target("result", k) in said_ok:
                     continue
                 seen.add(k)
-                was = {"name": units.test_of(s), "t": str(orig_t), "value": crossmatch._shown(p),
+                was = {"name": units.test_of(s), "t": orig_t, "value": crossmatch._shown(p),
                        "unit": s.get("unit") or "", "imp": imp}
-                items.append((k, was))
+                items.append((k, was, edits.moved_by(orig_t, edits.shifted(p[0], days, mins))))
     if not items:
         raise Gone()
     if len(items) > lookmarks.MOST:

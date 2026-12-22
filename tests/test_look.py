@@ -421,6 +421,27 @@ class Look(Profiles):
         self.assertEqual(glu["editedDay"]["0"]["t"], "2028-03-04T08:00:00")
 
 
+    def test_a_day_of_results_with_an_offset_says_when_and_moves_as_the_viewer_sees_it(self):
+        """(#1671) 03:00 UTC is the evening before in New York: the item gives the first result's time, so the page names
+        the day it shows there and sends how far to move it; the day's results move together, as far."""
+        self.store({
+            "events": [
+                {"id": 1, "t": "2028-03-05T03:00:00Z", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:2028"},
+                {"id": 2, "t": "2028-03-05T03:00:00Z", "k": "labitem", "title": "CMP", "sub": "2 results", "key": "li:2028"}],
+            "details": {"1": {"type": "labday", "ids": [2]},
+                        "2": {"type": "result", "order": "CMP", "rows": [["Glucose", "95", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]}},
+            "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1, "pts": [["2028-03-05T03:00:00Z", 95, 70, 99, "", "95", "lab"]]},
+                     {"name": "Culture", "unit": "", "panel": "CMP", "key": "s:c", "n": 0, "pts": [], "txt": [["2028-03-05T15:00:00Z", "Negative"]]}],
+            "costs": []})
+        (x,) = self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"]
+        self.assertEqual((x["t"], x["n"], x["at"]), ("2028-03-05", 2, "2028-03-05T03:00:00Z"))
+        # (the page's dayShift from March 4, 2028 to March 4, 2026 in New York)
+        r = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": x["ref"], "day": "2026-03-04", "days": -731, "mins": 0}, headers=H)
+        self.assertEqual((r.status_code, r.json()["n"]), (201, 2), r.text)
+        labs = self.robin.get(f"/api/profiles/{self.pid}/data").json()["labs"]
+        self.assertEqual({p[0] for s in labs for p in (s.get("pts") or []) + (s.get("txt") or [])}, {"2026-03-05T03:00:00Z", "2026-03-05T15:00:00Z"})
+
+
 # ---------------------------------------------------------------- Waiting for you's answers (needs-a-look 2, #1671)
 
 SHOWN = {"title": "Fictional visit", "t": "0001-01-01", "why": "too_early", "label": "Visits file"}

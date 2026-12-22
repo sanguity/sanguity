@@ -538,7 +538,7 @@ def _edit(x):
     elif action == "date" and not (isinstance(value.get("t"), str) and edits._TIME.match(value["t"]) and edits._parse(value["t"])):
         raise ValueError("its date isn't one")
     elif action == "result_day":
-        edits.valid_day(value.get("day"))
+        edits.result_shift(value)
     elif action in ("kind", edits.RULE) and value.get("k") not in edits.MOVABLE:
         raise ValueError("it moves the record to a category Sanguity doesn't have")
     if action == edits.RULE:
