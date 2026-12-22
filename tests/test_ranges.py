@@ -1616,14 +1616,33 @@ class OverviewSaysTrue(unittest.TestCase):
     def test_a_word_result_whose_flag_cant_be_told_is_said_so(self):
         lab = {**self.TOXIN, "txt": [["2026-12-14T08:00:00", "Detected"]], "txtFlags": {"0": {"unknown": 1}}}
         flags, _, head = self.says(lab, self.NA)
-        self.assertEqual(flags, ["No result given in numbers is outside its reference range at its latest result; 1 result given in words isn't judged here."])
-        self.assertEqual(head, "No result given in numbers from the Dec 14 draw is outside its reference range; 1 result given in words isn't judged here")
+        self.assertEqual(flags, ["No result given in numbers is outside its reference range at its latest result; C. difficile toxin: given in words, not judged here."])
+        self.assertEqual(head, "No result given in numbers from the Dec 14 draw is outside its reference range; C. difficile toxin: given in words, not judged here")
+
+    def test_the_overview_names_unjudged_words_only_where_its_headline_covers_them(self):
+        """Years old and no key lab: the headline is of the key labs and the latest draws, so its words are too."""
+        old = lambda n, t: {"name": n, "unit": "", "imp": 3, "txt": [[t, "Hemolyzed"]], "txtFlags": {"0": {"unknown": 1}}}   # noqa: E731
+        flags, _, head = self.says(old("Hemolyzed Index", "2019-03-01T08:00:00"), self.NA)
+        self.assertEqual((flags, head), (["Nothing outside its reference range at its latest result."], "Nothing from the Dec 14 draw is outside its reference range"))
+        flags, _, _ = self.says(old("Hemolyzed Index", "2026-12-14T08:00:00"), self.NA)
+        self.assertEqual(flags, ["No result given in numbers is outside its reference range at its latest result; Hemolyzed Index: given in words, not judged here."])
 
     def test_a_shared_link_with_words_not_judged_says_so(self):
         d = {"sections": [{"id": "results"}], "results": [{"label": "Sodium", "results": [{"t": "2026-12-14T08:00:00", "value": "140", "flag": None}]},
-             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected"}]}], "notJudged": 1}
+             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected"}]}], "notJudged": ["C. difficile toxin"]}
         self.assertEqual(self.share_find(d)[0], "1 test, the latest drawn Dec 14, 2026; no result given in numbers is outside its reference range or flagged on its report at its latest result; "
-                                                "1 result given in words isn't judged here.")
+                                                "C. difficile toxin: given in words, not judged here. " + self.ONLY)
+
+    ONLY = "This counts only the results on this page, each in the unit shown."
+
+    def test_a_shared_pages_times_say_their_offset(self):
+        with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
+            share = f.read()
+        fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^const shWhen = [^\n]*", r"^function shDated\(.*?^}")]
+        got = page_js("(() => { %s; useDates('America/New_York', 'mdy'); return [shWhen('2026-12-23T16:30:00', 'UTC\u22128'), shWhen('2026-12-23T16:30:00'), shWhen('2026-12-23'), "
+                      "said(shDated('2026-12-23T16:30:00', null, 'UTC\u22128'))]; })()" % ";\n".join(fns), ["dates.js", "util-app.js"], SAY_PAGE)
+        self.assertEqual(got[:3], ["Dec 23, 2026, 4:30\u00a0PM UTC\u22128", "Dec 23, 2026, 4:30\u00a0PM", "Dec 23, 2026"])
+        self.assertEqual(got[3].count("4:30\u00a0PM UTC\u22128"), 2, "its badge on a phone, and its words")
 
     def test_the_settings_preview_shows_the_tests_newest_result(self):
         with open(os.path.join(ROOT, "www", "js", "settings.js"), encoding="utf-8") as f:
@@ -1649,7 +1668,7 @@ class OverviewSaysTrue(unittest.TestCase):
         fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^function shFind\(.*?^}")]
         got = page_js("(() => { %s; useDates('UTC', 'mdy'); Date.now = () => Date.parse('2026-12-17T12:00:00Z'); return shFind(%s).map(said); })()"
                       % (";\n".join(fns), json.dumps(d)), ["dates.js", "ranges.js", "units.js", "util-app.js"], SAY_PAGE)
-        self.assertEqual(got[0], "2 tests, the latest drawn Dec 14, 2026; 1 is outside its reference range or flagged on its report at its latest result.")
+        self.assertEqual(got[0], "2 tests, the latest drawn Dec 14, 2026; 1 is outside its reference range or flagged on its report at its latest result. " + self.ONLY)
         self.assertIn("C. difficile toxin ▲ High", got[1])
 
 

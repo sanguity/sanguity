@@ -1142,7 +1142,8 @@ class LocalAddress(unittest.TestCase):
 class PickedByTest(unittest.TestCase):
     """(#1648) A lab picked for a link is its test: its results in a unit that can't be converted to its chart's, a
     series named for its unit since ("Vitamin D, 25-OH (nmol/L)"), are the pick's too. A link showed only the old unit's,
-    an old in-range value as the latest, while a newer one was low. Never more than the owner chose."""
+    an old in-range value as the latest, while a newer one was low. That's for a link made before a unit's own series was
+    offered in the form; one made since shows the series ticked, by the names they were ticked under, and nothing else."""
     NG = {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "Vitamins", "loinc": "1989-3", "txt": [],
           "pts": [[D(-250) + "T08:00:00", 41, 30, 100, ""], [D(-200) + "T08:00:00", 38, 30, 100, ""]]}
     NMOL = {**NG, "unit": "nmol/L", "pts": [[D(-5) + "T08:00:00", 31, 75, 250, "L"]]}
@@ -1200,29 +1201,51 @@ class PickedByTest(unittest.TestCase):
         self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
         self.store(pid, [{**self.NMOL, "unit": "NMOL/L", "pts": [[D(-2) + "T08:00:00", 33, 75, 250, "L"]]}])
         self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS}, "nor its later results, however the unit is spelled")
-        self.assertNotIn("nmol", json.dumps(share_links.get(self.db, pid, lid)).lower(), "what's kept for it isn't listed")
 
-    def test_a_unit_left_out_stays_off_once_its_the_charts_own(self):
-        """The first import undone, the series left out is its test's only one and has its plain name: still not shown."""
-        from server import history
+    def test_a_link_keeps_its_picks_by_name_and_nothing_else(self):
+        """No import times, row numbers or list of what was left out: only how its picks are read (labsAs)."""
         pid = self.profile([self.NG], [self.NMOL])
         lid = self.link(pid, [self.NAME])
-        first = self.db.execute("SELECT MIN(id) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0]
-        history.undo(self.db, pid, first, self.who)
-        self.assertEqual({s["name"] for s in json.loads(records.served(self.db, pid))["labs"]}, {self.NAME})
-        self.assertEqual(self.shown(pid, lid), {})
+        scope = json.loads(crypto.dec(self.db.execute("SELECT scope FROM share_links WHERE id=?", (lid,)).fetchone()[0]))
+        self.assertEqual((set(scope), scope["labs"]), ({"sections", "labs", "from", "to", "labsAs"}, [self.NAME]))
 
-    def test_a_unit_that_first_comes_later_is_shown(self):
-        pid = self.profile([self.NG])
-        lid = self.link(pid, [self.NAME])
+    def test_a_unit_that_first_comes_later_is_said_to_the_owner_only(self):
+        """A new link shows the series ticked: the owner's list says the test has results in a unit it doesn't show, and
+        nothing on the link does; its words are the same on every link."""
+        pid = self.profile([self.NG, self.SODIUM])
+        lid, every = self.link(pid, [self.NAME]), self.link(pid, [])
+        view = lambda n: share_links.build(self.db, self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (n,)).fetchone())   # noqa: E731
+        listed = lambda: {x["id"]: x.get("otherUnits") for x in share_links.listing(self.db, pid, self.who["id"])}   # noqa: E731
+        before = view(lid)
+        self.assertEqual(listed(), {lid: None, every: None})
         self.store(pid, [self.NMOL])
-        self.assertEqual(self.shown(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS, (self.APART, "nmol/L"): self.NMOL_ROWS})
+        self.assertEqual(listed(), {lid: [{"lab": self.NAME, "unit": "nmol/L"}], every: None})
+        self.assertEqual({k: v for k, v in view(lid).items()}, before, "the link says nothing of it")
+        self.assertEqual([x["what"] for x in view(lid)["sections"]], ["Each test's latest result, in the unit shown. A test's name opens its history."])
+        self.assertEqual(view(every)["sections"], view(lid)["sections"])
+        self.assertIn("in the unit shown", next(w for i, _, w in share_links.SECTIONS if i == "results"), "as the owner's form says")
+
+    def test_the_owners_list_says_only_what_another_link_would_show(self):
+        """Not results outside the link's dates, nor for a link that shows every unit, or that has ended."""
+        pid = self.profile([self.NG], [self.NMOL])
+        one, old, both = self.link(pid, [self.NAME], end=D(-100)), self.link(pid, [self.NAME], as_="charted"), self.link(pid, [self.NAME, self.APART])
+        ended = self.link(pid, [self.NAME])
+        with dbm.transaction(self.db):
+            share_links.revoke(self.db, pid, ended, self.who)
+        self.assertEqual({x["id"]: x.get("otherUnits") for x in share_links.listing(self.db, pid, self.who["id"])}, {one: None, old: None, both: None, ended: None})
 
     def test_the_unit_named_series_alone_brings_only_itself(self):
         pid = self.profile([self.NG], [self.NMOL])
-        for as_ in (None, "charted"):
+        self.assertEqual(self.shown(pid, self.link(pid, [self.APART])), {(self.APART, "nmol/L"): self.NMOL_ROWS})
+
+    def test_an_older_links_importer_made_name_brings_what_it_brought(self):
+        """An importer named a series "Vitamin D, 25-OH (nmol/L)" itself: picked on an older link, it's that series alone,
+        never the test's own results in that unit, which had the test's plain name then."""
+        made = {**self.NMOL, "name": self.APART, "loinc": "", "pts": [[D(-300) + "T08:00:00", 99, 75, 250, ""]]}
+        pid = self.profile([self.NG, made], [self.NMOL])
+        for as_ in ("charted", ""):
             with self.subTest(as_=as_):
-                self.assertEqual(self.shown(pid, self.link(pid, [self.APART], as_=as_)), {(self.APART, "nmol/L"): self.NMOL_ROWS})
+                self.assertEqual(self.shown(pid, self.link(pid, [self.APART], as_=as_)), {(self.APART, "nmol/L"): [("99", None)]})
 
     VITD = {**NG, "name": "Vit D Total", "pts": [[D(-100) + "T08:00:00", 44, 30, 100, ""]]}
     LOW = ("31", "Low")
@@ -1266,26 +1289,53 @@ class PickedByTest(unittest.TestCase):
                         labmap.undo(self.db, pid, r["id"])
                 self.assertEqual(self.left_out(pid, lid), before, "merged no longer")
 
-    def test_left_out_stays_off_once_said_to_be_another_picked_test(self):
+    def by_name(self, pid, lid):
+        """The rule, from the records as served: the series whose name was ticked (or the lab a ticked name is charted as)."""
+        from server import labmap
+        picks = set(share_links.get(self.db, pid, lid)["labs"])
+        picks |= {to for n, to in labmap.joined_names(self.db, pid).items() if n in picks}
+        return {(s["name"], s["unit"]) for s in json.loads(records.served(self.db, pid))["labs"] if s["name"] in picks}
+
+    def test_results_said_to_be_another_ticked_test_are_that_tests(self):
+        """The owner says they're the Fictional marker's, which is ticked: the link shows them as it, by its name."""
         from server import look
         pid = self.profile([self.NG, {**self.SODIUM, "name": "Fictional marker", "unit": "nmol/L"}], [self.NMOL])
-        lid = self.link(pid, [self.NAME, "Fictional marker"])
+        lid, only = self.link(pid, [self.NAME, "Fictional marker"]), self.link(pid, [self.NAME])
         item = look.records_part(self.db, pid, self.who["id"])["units"][0]
         with dbm.transaction(self.db):
             look.choose_unit(self.db, pid, self.who, item["ref"], "other", "Fictional marker")
-        self.assertEqual(self.left_out(pid, lid)[("Fictional marker", "nmol/L")], [("140", None)])
+        self.assertEqual(self.left_out(pid, only), {(self.NAME, "ng/mL"): self.NG_ROWS}, "not ticked: not shown")
+        got = self.shown(pid, lid)
+        self.assertEqual((got[(self.NAME, "ng/mL")], sorted(r for k, rows in got.items() if k[0] == "Fictional marker" for r in rows)),
+                         (self.NG_ROWS, [("140", None), ("31", "Low")]))
+        self.assertEqual(set(got), self.by_name(pid, lid))
 
     def test_left_out_stays_off_when_its_import_is_undone_and_brought_again(self):
-        """What was there as the link was made is gone since, so no later result's age can be told."""
         pid = self.profile([self.NG], [self.NMOL])
         lid = self.link(pid, [self.NAME])
         self.undo_import(pid, 1)
         self.store(pid, [self.NMOL])
         self.assertEqual(self.left_out(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
-        self.undo_import(pid, 0)   # the unit left out is the chart's own now
-        self.assertEqual(self.left_out(pid, lid), {})
+
+    def test_once_its_charted_by_the_ticked_name_it_shows_as_that(self):
+        """The first import undone, the other unit's series is the test's only one, with its plain name: the rule is the
+        name, so the link shows it, and still once the first is brought again, named for its unit now."""
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        self.undo_import(pid, 0)
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "nmol/L"): self.NMOL_ROWS})
+        self.assertEqual(set(self.shown(pid, lid)), self.by_name(pid, lid))
         self.store(pid, [self.NG])
-        self.left_out(pid, lid)
+        self.assertEqual(self.shown(pid, lid), {(self.NAME, "nmol/L"): self.NMOL_ROWS})
+        self.assertEqual(share_links.listing(self.db, pid, self.who["id"])[0]["otherUnits"], [{"lab": self.NAME, "unit": "ng/mL"}], "and the owner is told")
+
+    def test_left_out_stays_off_when_the_profiles_own_export_is_loaded(self):
+        import io
+        from server import export
+        pid = self.profile([self.NG], [self.NMOL])
+        lid = self.link(pid, [self.NAME])
+        export.import_archive(self.db, pid, io.BytesIO(b"".join(export.stream(export.plan(self.db, pid), "t"))))
+        self.assertEqual(self.left_out(pid, lid), {(self.NAME, "ng/mL"): self.NG_ROWS})
 
     def test_a_picked_tests_import_brought_again_still_shows_it(self):
         pid = self.profile([self.NG], [self.NMOL])
@@ -1311,7 +1361,6 @@ class PickedByTest(unittest.TestCase):
         one, both = self.link(pid, [self.NAME]), self.link(pid, [self.NAME, self.APART])
         self.left_out(pid, one)
         self.assertEqual(self.shown(pid, both), {(self.NAME, "ng/mL"): self.NG_ROWS, (self.APART, "nmol/L"): self.NMOL_ROWS})
-        self.assertNotIn("left", json.dumps(share_links.get(self.db, pid, one)), "what's kept for it isn't listed")
 
     def test_results_said_to_be_another_test_arent_drawn_back_in(self):
         from server import look
@@ -1337,25 +1386,58 @@ class PickedByTest(unittest.TestCase):
         self.assertEqual([a["t"] for a in got["appointments"]], ["2026-12-23T16:30:00"])
         self.assertEqual([p["t"] for p in got["results"][0]["results"]], ["2026-12-20", "2026-12-18T17:00:00"])
 
-    def test_words_that_may_be_flagged_are_counted(self):
+    def test_each_time_says_its_offset_and_never_the_zone(self):
+        """A time worked out from an instant says the offset it had then, across a change of the clocks; a day alone and a
+        time as its record wrote it, whose zone isn't known, none. The zone's name, which can tell the maker's city, is never sent."""
+        settings.put(self.db, "dates.timeZone", "America/Los_Angeles", uid=self.who["id"])
+        self.addCleanup(settings.put, self.db, "dates.timeZone", "", uid=self.who["id"])
+        pid = self.profile()
+        times = ["2026-03-08T09:59:00Z", "2026-03-08T10:00:00Z", "2026-11-01T08:30:00+00:00", "2026-11-01T09:30:00Z", "2026-12-01", "2026-12-02T08:00:00"]
+        self.store(pid, [{**self.SODIUM, "pts": [[t, 140, 135, 145, ""] for t in times]}],
+                   events=[{"id": 1, "t": "2026-07-01T17:00:00Z", "k": "visit", "title": "Office visit (fictional)", "sub": ""}],
+                   upcoming=[{"t": D(30) + "T20:00:00Z", "title": "Cardiology visit (fictional)", "who": "", "where": ""}])
+        view = lambda *secs: share_links.build(self.db, self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?",   # noqa: E731
+                                                                        (self.link(pid, [], secs),)).fetchone())
+        got = view("results", "visits", "appointments")
+        self.assertEqual([(p["t"], p.get("offset")) for p in got["results"][0]["results"]][::-1], [
+            ("2026-03-08T01:59:00", "UTC\u22128"), ("2026-03-08T03:00:00", "UTC\u22127"), ("2026-11-01T01:30:00", "UTC\u22127"),
+            ("2026-11-01T01:30:00", "UTC\u22128"), ("2026-12-01", None), ("2026-12-02T08:00:00", None)])
+        self.assertEqual((got["visits"][0]["t"], got["visits"][0]["offset"]), ("2026-07-01T10:00:00", "UTC\u22127"))
+        self.assertIn("offset", got["appointments"][0])
+        self.assertNotIn("Los_Angeles", json.dumps(got))
+        self.assertTrue(all(set(x) == {"id", "label", "what"} for x in got["sections"]), got["sections"])
+        settings.put(self.db, "dates.timeZone", "Asia/Kolkata", uid=self.who["id"])
+        self.assertEqual(view("visits")["visits"][0]["offset"], "UTC+5:30")
+        settings.put(self.db, "dates.timeZone", "UTC", uid=self.who["id"])
+        self.assertEqual(view("visits")["visits"][0]["offset"], "UTC")
+
+    def test_a_home_readings_own_time_has_no_offset(self):
+        settings.put(self.db, "dates.timeZone", "Australia/Sydney", uid=self.who["id"])
+        self.addCleanup(settings.put, self.db, "dates.timeZone", "", uid=self.who["id"])
+        path = os.path.join(TMP, "phone", "elsewhere.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, json.dumps({**PHONE, "tz": "America/New_York"}).encode())
+        pid = prof.create_profile(self.db, "Away (fictional)", owner_id=self.who["id"], watch_file=path)
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (self.link(pid, [], ("home_bp",)),)).fetchone()
+        got = json.dumps(share_links.build(self.db, r))
+        self.assertIn("T15:00", got, "its own wall clock")
+        for w in ("UTC", "Sydney", "New_York", "zone", "offset"):
+            self.assertNotIn(w, got)
+
+    def test_words_that_may_be_flagged_are_named(self):
         pid, t = self.profile(), D(-5) + "T08:00:00"
         rh = {"name": "Rh Factor", "unit": "", "pts": [], "txt": [[t, "Positive"]]}
         view = lambda: share_links.build(self.db, self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?",   # noqa: E731
                                                                   (self.link(pid, []),)).fetchone())
-        self.store(pid, [rh], events=[{"id": 1, "t": t, "k": "labitem", "title": "Flu", "sub": "", "hidden": 1}],
+        flu = {"name": "Influenza A", "unit": "", "pts": [], "txt": [[t, "Positive"]]}
+        self.store(pid, [rh, flu], events=[{"id": 1, "t": t, "k": "labitem", "title": "Flu", "sub": "", "hidden": 1}],
                    details={"1": {"type": "result", "name": "Flu", "rows": [["Influenza A", "Positive", "", "", "A"]]}})
         got = view()
-        self.assertEqual((got["notJudged"], got["results"][0]["texts"]), (1, [{"t": t, "value": "Positive"}]), "never another test's flag")
+        self.assertEqual((got["notJudged"], {s["name"]: s["texts"] for s in got["results"]}), (["Rh Factor"], {
+            "Rh Factor": [{"t": t, "value": "Positive"}], "Influenza A": [{"t": t, "value": "Positive", "flag": "Flagged"}]}), "never another test's flag")
         self.store(pid, [{**rh, "txt": [[D(-3) + "T08:00:00", "Positive"]]}], events=[{"id": 1, "t": D(-3) + "T08:00:00", "k": "labitem", "title": "Rh", "sub": "", "hidden": 1}],
                    details={"1": {"type": "result", "name": "Rh", "rows": [["Rh Factor", "Positive", "", "", ""]]}})
         self.assertNotIn("notJudged", view(), "its latest's own report has no flag")
-
-    def test_the_makers_time_zone_is_named(self):
-        settings.put(self.db, "dates.timeZone", "Australia/Sydney", uid=self.who["id"])
-        self.addCleanup(settings.put, self.db, "dates.timeZone", "", uid=self.who["id"])
-        pid = self.profile([self.SODIUM])
-        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (self.link(pid, []),)).fetchone()
-        self.assertEqual([s.get("zone") for s in share_links.build(self.db, r)["sections"]], ["Australia/Sydney"])
 
     def test_words_their_report_flags_are_sent_with_the_flag(self):
         pid = self.profile()
