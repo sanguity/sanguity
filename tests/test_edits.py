@@ -1365,6 +1365,11 @@ class Edits(unittest.TestCase):
             bad["corrections"]["edits"][0]["value"].update(wrong)
             with self.assertRaises(ValueError, msg=wrong):
                 export.check_parts(bad)
+        for was in (None, "2025-03-15", {}, {"t": None}, {"t": 5}, {"t": "last spring"}, {"t": "2025-13-45T04:30:00Z"}, {"t": "0001-01-02T04:30:00Z"}):
+            bad = json.loads(json.dumps(data))   # (the last: a day it can't be moved to)
+            bad["corrections"]["edits"][0]["value"]["was"] = was
+            with self.assertRaisesRegex(ValueError, "it doesn't say when the result was", msg=was):
+                export.check_parts(bad)
 
     def test_an_import_linked_in_its_review_to_a_moved_result_stays_linked(self):
         pid, a, b = self._two_sources(day="2025-03-02")
