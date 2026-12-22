@@ -110,7 +110,10 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null,
   const lastOf = s => upTo == null ? s.pts.at(-1) : s.pts.findLast(p => p.ts <= upTo);
   const drawn = draw ? SERIES.filter(s => !s.watch && lastOf(s)?.ts >= draw - 2 * DAY) : [];
   if (!drawn.length) return null;
-  const fl = drawn.map(s => lastOf(s)[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length;
+  // (#1236) a result of the draw given in words ("Detected") that its own report flags: flagged, a High one too, as it
+  // has no range to be outside of
+  const words = SERIES.filter(s => !s.watch && (s.txt || []).some(p => p.flag && (t => t >= draw - 2 * DAY && (upTo == null || t <= upTo))(zParse(p[0])))).length;
+  const fl = drawn.map(s => lastOf(s)[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length + words;
   const day = year ? fmtD(draw) : fmtD(draw).replace(/, \d{4}$/, "");
   return (out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
     : `Nothing from the ${day} draw is outside its reference range`) + drawFlaggedWords(dia);

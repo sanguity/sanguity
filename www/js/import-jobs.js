@@ -1163,7 +1163,8 @@
     try {
       const r = await call(`profiles/${pid}/news/import/${iid}`);
       if (!r.ok) { console.warn("Flagged results not shown:", r.status); return null; }
-      const j = await r.json(), flags = (j.flagged || []).map(e => e.flag), more = j.flagged_more || 0;
+      const j = await r.json(), flags = (j.flagged || []).map(e => e.words ? "Flagged" : e.flag),   // (as news.js newsFlag)
+        more = j.flagged_more || 0;
       return flags.length + more ? flaggedCount(flags, more, true) + "." : null;
     } catch (e) { console.warn("Flagged results not shown:", e?.name || "no answer"); return null; }
   }

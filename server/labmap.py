@@ -199,8 +199,8 @@ def as_reported(db, pid):
 # ---------------------------------------------------------------- what's there to match to
 
 JOINED_FROM = "joinedFrom"   # (#1695) a served series charted as its lab by listed: the name it was charted under before
-WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS)   # a series' marks worked out
-# each time its profile's records are put together (crossmatch.apply, copies and unlisted; units.annotate and, #1648,
+WORKED_OUT = ("same", "apart", "unlisted", "txtFlags", "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS)   # a series' marks worked out
+# each time its profile's records are put together (crossmatch.apply, copies, unlisted and word_flags; units.annotate and, #1648,
 # name_apart), never kept from a file
 SRC_FMT = "src_fmt"   # (#1549) a loaded export's series: the importer it came from (records.store), for its matches
 

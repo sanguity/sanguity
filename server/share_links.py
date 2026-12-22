@@ -496,11 +496,11 @@ def _build(db, link, today, section):
         for s in rdata.get("labs") or []:
             if not isinstance(s, dict) or not s.get("name") or s.get("watch"):
                 continue
-            for x in s.get("txt") or []:
+            for n, x in enumerate(s.get("txt") or []):
                 if isinstance(x, list) and len(x) >= 2 and _in(day(x[0]), scope) and _text(x[1]):
-                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1])})
+                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n)})   # (its own report's flag)
         for name, said in words.items():
-            said = sorted({(w["t"], w["value"]): w for w in said}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
+            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: "flag" in w)}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)
             if lab is None:
                 lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",

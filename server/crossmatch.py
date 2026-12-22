@@ -339,6 +339,43 @@ def unlisted(data, hidden):
             labs[i] = {**s, "unlisted": marks}
 
 
+def word_flags(data, hidden=None):
+    """(#1236) The results given in words ("Detected": a series' txt, which has only their time and words) that their own
+    report flags, marked in their series: "txtFlags": {index: {"flag": "H", "L" or "A" (ranges.read_flag), "range": its
+    report's as printed}}, from the report rows that show them (_rows_of: in a lab event, one hidden by hand among them
+    (hidden, as unlisted()'s: its flags still stand in summaries, as a number's do), or in a procedure's or a study's
+    own). Of several, the one at its time; one matched by its words and unit alone, only where all of those say the same."""
+    labs = data.get("labs") or []
+    if not any(isinstance(s, dict) and s.get("txt") and not s.get("watch") for s in labs):
+        return
+    rows, row_at, when = collections.defaultdict(list), {}, {}
+    for d in (data, hidden or {}):
+        details = d.get("details") or {}
+        evs = [{**e, "k": "labitem"} for e in d.get("events") or [] if isinstance(e, dict) and isinstance(details.get(str(e.get("id"))), dict)
+               and e.get("k") != "lab" and details[str(e["id"])].get("rows")]
+        when.update((e["id"], str(e.get("t"))) for e in evs)
+        for k, rs in _rows({"events": evs, "details": details}).items():
+            rows[k] += rs
+            row_at.update(((eid, r), row) for eid, r, row in rs)
+    said = lambda at, text: ranges.read_flag(row_at[at][4] if len(row_at[at]) > 4 else "", None, None, None, text)   # noqa: E731
+    for i, s in enumerate(labs):
+        if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("txt"), list):
+            continue
+        marks = {}
+        for n, p in enumerate(s["txt"]):
+            if not (isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str)):
+                continue
+            named, alike = _rows_of(rows, s, p)
+            at = named or (alike if len({said(x, p[1]) for x in alike}) == 1 else [])
+            at = [x for x in at if when[x[0]] == str(p[0])] or at
+            hit = next((x for x in at if said(x, p[1])), None)
+            if hit:
+                rng = row_at[hit][3]
+                marks[str(n)] = {"flag": said(hit, p[1]), "range": " ".join(rng.split())[:200] if isinstance(rng, str) else ""}
+        if marks:
+            labs[i] = {**s, "txtFlags": marks}
+
+
 def _unlisted(s, field, n):
     marks = s.get("unlisted")
     return isinstance(marks, dict) and bool(marks.get(("" if field == "pts" else "t") + str(n)))

@@ -78,7 +78,7 @@ function prepPullLine(g, c) {
   return prepRefLine({kind: PREP_PULL_KIND[g], target: c}).replace(/^[^·]+· /, "");
 }
 /* what POST …/items takes for a row: its kind and reference */
-const prepPullRef = (g, c) => ({kind: PREP_PULL_KIND[g], ref: g === "results" ? {name: c.name, unit: c.unit, d: c.d} : {id: c.id}});
+const prepPullRef = (g, c) => ({kind: PREP_PULL_KIND[g], ref: g === "results" ? {name: c.name, unit: c.unit, d: c.d, ...(c.words ? {words: true} : {})} : {id: c.id}});
 
 /* ---- after the visit (visit-prep 7): its words and counts, read alone */
 const PREP_AFTER_DAYS = 14;   // (§5.5, the designer's call) Up next's after row, this many days after the appointment

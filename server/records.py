@@ -981,6 +981,7 @@ def _assemble(db, pid, raw=False):
         crossmatch.copies(out, crossmatch.not_same(db, pid))   # one result twice, not linked: each copy with the one
                                                                # result's range and flag (#825), never two said not the same (#833)
         crossmatch.unlisted(out, hidden)   # their results, on no lab day (#950)
+        crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
         _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)

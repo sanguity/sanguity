@@ -158,6 +158,16 @@ function ovNewest(of = SERIES) {
   }
   return m;
 }
+/* (#1236) each test's latest result given in words ("Detected", "No growth"), up to today, with its series: of two at one
+   time, a flagged one. -> Map test to {s, p, ts} */
+function ovWords() {
+  const m = new Map(), end = ovTodayEnd();
+  for (const s of SERIES) if (!s.watch) for (const p of s.txt || []) {
+    const ts = zParse(p[0]), was = m.get(testOf(s));
+    if (ts < end && (!was || ts > was.ts || ts === was.ts && p.flag && !was.p.flag)) m.set(testOf(s), {s, p, ts});
+  }
+  return m;
+}
 /* the key labs' series: a pick is its test, so the newest of its units' (#1648), less a unit's own series picked beside
    it, which is a pick of its own; a pick of that alone, that one */
 function ovKeySeries(keys) {
@@ -224,13 +234,29 @@ function ovKeyLabs(lastDraw) {
     let i = run.length - 1; while (i > 0 && run[i - 1][4] === last[4]) i--;
     out.push({s, last, key, since: run[i].ts, streak: run.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
   }
-  out.sort((a, b) => (b.key - a.key) || b.s.n - a.s.n);
+  // (#1236) a test whose latest result is given in words ("Detected") and flagged by its own report: listed in its words;
+  // one with words since its numbers isn't "not repeated since"
+  for (const [t, {s, p, ts}] of ovWords()) {
+    const n = newest.get(t)?.pts.at(-1).ts, key = keyLabs.includes(s.name) || keyLabs.includes(t), was = out.find(o => testOf(o.s) === t);
+    if (was && ts > was.last.ts) was.old = false;
+    if (!p.flag || n > ts || !(key || lastDraw && ts >= lastDraw - 14 * DAY)) continue;
+    if (was && ts > was.last.ts) out.splice(out.indexOf(was), 1);   // (its latest is the words)
+    out.push({s, words: p, last: {ts}, key});
+  }
+  out.sort((a, b) => (b.key - a.key) || (b.s.n || 0) - (a.s.n || 0));
   const ovInfo = explainTermsButton("overview-keylabs");
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
   const outSay = el("p", {class: "ov-out-say", text: out.length
-    ? `${capFirst(flaggedWords(out.map(o => o.last[4]), "its"))} at its latest result (${out.length}):` : "Nothing outside its reference range at its latest result."});
+    ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):` : "Nothing outside its reference range at its latest result."});
   const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
+    if (o.words) {   // (not a press: Labs charts numbers)
+      const f = FLAG_OF(o.words.flag);
+      flags.append(el("div", {class: "ov-row still"}, el("span", {class: "n", text: nice(o.s.name)}),
+        el("span", {class: "v"}, `${o.words[1]} `, el("span", {class: "st " + f.cls, text: flagWord(o.words.flag)})),
+        o.words.range ? el("span", {class: "r", text: `ref ${o.words.range}`}) : null, el("span", {class: "s", text: `${f.word} on ${fmtD(o.last.ts)}`})));
+      continue;
+    }
     const st = statusOf(o.last), word = FLAG_OF(o.last[4]).word;
     flags.append(el("div", {class: "ov-row", ...pressable(() => goSeries(o.s.name))},
       el("span", {class: "n", text: nice(o.s.name)}), el("span", {class: "v"}, `${o.last[5] || fmtNum(o.last[1])} ${o.s.unit} `, el("span", {class: "st " + st.cls, text: st.text}), ucOrig(o.s, o.last) ? el("span", {class: "orig", text: " reported " + ucOrig(o.s, o.last)}) : null),

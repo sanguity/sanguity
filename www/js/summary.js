@@ -240,6 +240,9 @@ function trendCell(r) {
 const nOf = (n, one, many = one + "s") => `${n ? n.toLocaleString("en-US") : "no"} ${n === 1 ? one : many}`;
 const andList = xs => xs.length < 2 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
 const midLabel = t => /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+/* the out-of-range rows' flags for the words over them (server/summary.py flags_said): a result given in words is flagged on
+   its report, a High one too, as it has no range to be outside of (#1236) */
+const sumFlags = rows => rows.map(r => r.words ? "Flagged" : r.flag);
 /* (#1567) with no lab results since the "since" day, and a results section ticked, the summary says so first, as the
    PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
 const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
@@ -251,7 +254,7 @@ function sumFind(s, since, labels) {
   else if (!oor) find = [`A summary since ${since}`];
   else if (!oor.length) find = [`Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
   else {
-    const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = oor.map(r => r.flag);
+    const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = sumFlags(oor);
     find = [el("span", {class: "sum-n-out", text: nOf(res, "result")}),
       res === oor.length ? ` since ${since} ${res === 1 ? "is" : "are"} ${flaggedWords(flags, res === 1 ? "its" : "count")}`
         : ` since ${since}, in ${nOf(oor.length, "test")}, are ${flaggedWords(flags)}`];
@@ -307,7 +310,7 @@ function renderPreview(s) {
       if (c.more) parts.push(el("p", {class: "hint", text: `and ${c.more} more in the records`}));
       parts.push(said("conditions"));
     } else if (id === "out_of_range") {
-      parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
+      parts.push(el("h3", {text: `${capFirst(flaggedWords(sumFlags(s.out_of_range), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
         rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none("No results since then are outside the reference range on their own report."), said("out_of_range"));
