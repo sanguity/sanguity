@@ -259,6 +259,59 @@ class Uploads(unittest.TestCase):
             uploads.clean_path("a/../b")
         self.assertEqual(uploads.clean_path("./a/b/"), "a/b")
 
+    def test_a_zip_packed_in_an_unusual_way_is_refused_in_words(self):
+        """Entries stored or deflated (or bzip2, whose reads are bounded) are opened; any other packing is refused, and
+        the words say what to do."""
+        for how, name in ((zipfile.ZIP_LZMA, "lzma"),):
+            u, r = self.upload({"export.zip": zip_bytes({"a.csv": LAB_CSV}, how)})
+            self.assertEqual(r.status_code, 400, name)
+            self.assertIn("make it again as an ordinary zip", r.json()["detail"], name)
+        for how in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2):
+            u, r = self.upload({"export.zip": zip_bytes({"a.csv": LAB_CSV}, how)})
+            self.assertEqual(r.status_code, 200, (how, r.text))
+
+    def test_a_small_bzip2_entry_cannot_take_hundreds_of_megabytes_to_read(self):
+        """A bzip2 entry that unpacks to far more than its size is refused as the other packings are, and reading it
+        holds only a piece at a time: this Python's bz2 reads are bounded, and the image's Python isn't pinned."""
+        import tracemalloc
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_BZIP2) as zf, zf.open("a.csv", "w", force_zip64=True) as w:
+            for _ in range(300):
+                w.write(bytes(1 << 20))
+        self.assertLess(len(buf.getvalue()), 1 << 20)
+        tracemalloc.start()
+        try:
+            u, r = self.upload({"export.zip": buf.getvalue()})
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(r.status_code, 413, r.text)
+        self.assertIn("zip bomb", r.json()["detail"])
+        self.assertLess(peak, 100 * 1024 ** 2)
+
+    def test_a_zip_whose_own_list_is_too_long_is_refused_before_the_list_is_read(self):
+        """A zip says in its last bytes how long its list of files is: more than uploads.MAX_ZIP_LISTING, or more
+        entries than the upload may hold, is refused without reading the list."""
+        from unittest import mock
+        big = zip_bytes({f"f{i}.txt": b"x" for i in range(30)})
+        for what, patch in (("bytes", {"MAX_ZIP_LISTING": 100}), ("entries", {"MAX_ZIP_ENTRIES": 10})):
+            with mock.patch.multiple(uploads, **patch), \
+                    mock.patch.object(zipfile.ZipFile, "infolist", side_effect=AssertionError("its list was read")):   # weakened: only to prove it isn't read
+                u, r = self.upload({"export.zip": big})
+            self.assertEqual(r.status_code, 413, (what, r.text))
+            self.assertIn("lists far more files", r.json()["detail"])
+
+    def test_a_zip_of_twenty_thousand_files_is_still_opened(self):
+        z = zip_bytes({f"portal/{i % 100}/r{i}.txt": b"x" for i in range(20000)}, zipfile.ZIP_STORED)
+        self.assertLess(len(z) // 1024 ** 2, uploads.MAX_ZIP_LISTING // 1024 ** 2)
+        path = os.path.join(TMP, "twenty-thousand.zip")
+        with open(path, "wb") as f:
+            f.write(z)
+        end = uploads.zip_listing(path)
+        self.assertEqual(end[0], 20000)
+        self.assertLess(end[1], uploads.MAX_ZIP_LISTING)
+        self.assertLess(end[0], uploads.MAX_ZIP_ENTRIES)
+
     def test_an_empty_zip_says_so(self):
         """(#1437) A zip with nothing in it, or an empty file sent as one, is said to be empty, not met by the long
         \"didn't recognise these files\"; a file of nothing beside others is no reason to refuse them."""

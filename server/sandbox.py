@@ -5,7 +5,7 @@ for every importer: jobs reads an upload here (detect, parse and check: importer
 (importers.parse_with).
 
 The child is a new interpreter (python -I -B: no user site, environment or current directory on the path, no .pyc
-written) that imports this app's code from where the server's is, runs one function named by module and name, and
+written) with only the environment child_env() lists that imports this app's code from where the server's is, runs one function named by module and name, and
 sends back what it returned, and any messages on the way (on_message), as pickles a restricted unpickler reads here:
 plain values only (dicts, lists, tuples, sets, strings, numbers, bytes, None, and VALUES), never another class. It holds an address-space
 limit of MEMORY (RLIMIT_AS, where the system has one), is killed after SECONDS, with any process it started (its own
@@ -27,6 +27,16 @@ REFUSED = "This file needs more time or memory to read than this server allows."
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRELOAD = []                 # (folder, module) the child imports first, calling its install() (the tests' importers)
 _HEAD = struct.Struct("<Q")
+# What the child is given of the server's environment: where things are (the container's own SANGUITY_ paths, config.CONTAINER's, the
+# key file's among them: some jobs open the key), the language, time zone and temporary folder, and the switches the
+# code it runs reads. Nothing else: not the proxy, not the secrets and tokens a compose file or .env passes the server.
+KEEP_ENV = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "SANGUITY_LAB_ALIASES", "SANGUITY_DEMO",
+            "SANGUITY_SAVED_SETTINGS", "CONNECT_ALLOW_HTTP")
+
+
+def child_env():
+    keep = set(KEEP_ENV) | {n for n in config.CONTAINER if n.startswith("SANGUITY_")}
+    return {k: v for k, v in os.environ.items() if k in keep}
 
 
 class Refused(ValueError):
@@ -130,7 +140,8 @@ def run(target, *args, on_message=None, seconds=None, memory=None):
     job = pickle.dumps({"target": target, "args": args, "saved": config.saved() if config.saved is not None else None,
                         "preload": list(PRELOAD), "clock": clock.OFFSET}, protocol=pickle.HIGHEST_PROTOCOL)
     p = subprocess.Popen([sys.executable, "-I", "-B", "-c", _CHILD, ROOT, str(memory), str(MAX_RESULT)],
-                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, close_fds=True, start_new_session=True)
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, close_fds=True, start_new_session=True,
+                         env=child_env())
     end = time.monotonic() + seconds
     try:
         try:

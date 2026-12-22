@@ -88,7 +88,7 @@ encryption, and files sealed with an older key, are re-sealed with the current k
 Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
-import bisect, gzip, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+import bisect, gzip, io, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
 from itertools import accumulate
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -106,6 +106,7 @@ from server import glucose   # noqa: E402  (blood glucose, meters and CGMs, #181
 from server import cycle   # noqa: E402  (menstrual cycle tracking, opt-in, #183)
 from server import ecg   # noqa: E402  (ECG recordings and irregular rhythm notifications, #182)
 from server import hrzones   # noqa: E402  (a workout's heart rate, #197)
+from server.importers import common as importers_common   # noqa: E402  (json_cost_bytes: what a parse would take)
 from server import security   # noqa: E402  (the app's own throttle, for bad signatures, #222)
 
 DATA = os.environ.get("DATA", "/data")
@@ -155,6 +156,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 32 * 1024 * 1024
 BAD_FREE = 10   # bad signatures or secrets an address may send in 15 minutes before it waits (#222)
 IDLE = 30   # (#1221.2) seconds a connection may send nothing before it's closed
+MOST_CONNECTIONS = 256   # connections served at once, each on a thread of its own (the all-in-one container's app needs threads too); the next ones are closed
+HEAD_SECONDS = 60   # a request's head is all here within this, however steadily it comes (a body is read_paced's)
+REFUSED_SAID = 60   # seconds between two log lines about connections closed for the most
+MIN_FREE = 256 * 1024 ** 2   # room a disk keeps before an upload is taken (an upload may need 4 times its own size)
+PARSE_MEMORY = 768 * 1024 ** 2   # most memory an upload's parse is estimated to take (at 32 MB, honest uploads are estimated at 15 to 21 times their size; they take 5 to 9)
 PREAUTH_READS = 4   # (#1221.2) signed bodies read at once before their signature is checked; more are answered 503
 PREAUTH_RATE = 16 * 1024   # (#1221.2's review) bytes a second an unchecked body must average after IDLE's grace, else 408
 AUTH_READS = 4   # (#1482) uploads with a right secret read and parsed at once; more are answered 503
@@ -255,6 +261,8 @@ def reads_held():
     with _reads_lock:
         return sum(_reads.values())
 BUSY = b"Too many uploads are being checked at once. Try again in a minute."
+FULL = b"The server's disk is nearly full, so the upload was not kept. It will be taken once there is room."
+TOO_BIG = b"The upload would take more of the server's memory to read than health data does, so it was not read."
 SLOW = b"The upload came in too slowly, so it was stopped. Try again on a better connection."
 
 
@@ -2224,7 +2232,50 @@ def received_start(store):
         log("FAILED to check when", slot or "first profile", "last received an upload", quiet(e))
 
 
+class _InTime(io.RawIOBase):
+    """A connection's bytes. A request's head is read within HEAD_SECONDS in all; once it's here `until` is None and the
+    socket's own timeout is all there is."""
+    def __init__(self, sock):
+        self.sock, self.until = sock, None
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        if self.until is not None:
+            left = self.until - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("the head took too long")
+            self.sock.settimeout(min(IDLE, left))
+        return self.sock.recv_into(b)
+
+
 class Server(ThreadingHTTPServer):
+    def __init__(self, *a, **kw):
+        self.slots = threading.BoundedSemaphore(MOST_CONNECTIONS)
+        self.refused, self.said = 0, None
+        super().__init__(*a, **kw)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):   # all the places are taken: this one is closed, and said now and then
+            self.refused += 1
+            now = time.monotonic()
+            if self.said is None or now - self.said >= REFUSED_SAID:
+                log(f"closed: too many connections open at once ({MOST_CONNECTIONS}); {self.refused} closed since the last line")
+                self.said, self.refused = now, 0
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:   # no thread to answer it: its place given back
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
     def handle_error(self, request, client_address):   # in place of socketserver's traceback on stderr (#592)
         log("FAILED to answer", client_address[0], quiet(sys.exc_info()[1]))
 
@@ -2232,6 +2283,25 @@ class Server(ThreadingHTTPServer):
 class H(BaseHTTPRequestHandler):
     server_version = "watch-receiver"
     timeout = IDLE   # (#1221.2) a socket silent this long is closed (handle_one_request's TimeoutError), its read let go
+
+    def setup(self):
+        super().setup()
+        self.rfile.close()   # (the socket's own reader: its place in the socket's count given back)
+        self.timed = _InTime(self.connection)
+        self.rfile = io.BufferedReader(self.timed)
+
+    def handle_one_request(self):
+        self.timed.until = time.monotonic() + HEAD_SECONDS
+        super().handle_one_request()
+
+    def parse_request(self):
+        ok = super().parse_request()
+        self.timed.until = None   # the head is here: the body is timed by read_paced
+        try:
+            self.connection.settimeout(self.timeout)
+        except OSError:
+            pass
+        return ok
 
     def _send(self, code, msg=b""):
         self.send_response(code)
@@ -2328,6 +2398,10 @@ class H(BaseHTTPRequestHandler):
         # (#1701) signed, as the Life Dashboard Protocol sends, or with X-Signature beside a right bearer secret (it has
         # said it speaks the protocol: lead, 2026-12-18); a bearer one alone is Health Auto Export's
         signed = body is not None or bool((self.headers.get("X-Signature") or "").strip())
+        free = shutil.disk_usage(DATA).free
+        if free < max(MIN_FREE, 4 * n):   # the disk is nearly full: nothing is kept, and the phone tries again later (5xx)
+            log("refused: the disk is nearly full, from", who)
+            return self._refuse(503, 900, FULL)
         if body is None:   # (#1482) paced as an unchecked one is, as its read holds one of AUTH_READS
             try:
                 body = read_paced(self.connection, self.rfile, n, self.timeout)
@@ -2340,6 +2414,9 @@ class H(BaseHTTPRequestHandler):
             if body is None:   # it went before its body was all here
                 self.close_connection = True
                 return
+        if importers_common.json_cost_bytes(body) > PARSE_MEMORY:   # (as an importer's json_cost, before anything parses it)
+            log("refused: an upload too large to read, from", who)
+            return self._refuse(413, 0, TOO_BIG)
         why = refusal(body, signed)   # (#1701) nothing kept of it: nested past 64 levels, not an object, or (signed) not R29's
         if why:
             log(f"refused: an upload {why}, from", who)   # (so an owner whose phone shows failures finds why; no words of it)

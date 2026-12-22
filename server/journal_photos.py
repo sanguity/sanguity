@@ -39,7 +39,7 @@ Checked and cleaned before anything is stored:
     Pictures are never decoded or re-encoded here (no image library): only these blocks are taken out, so the pixels
     are exactly as sent.
 """
-import os, secrets, struct
+import os, re, secrets, struct
 
 from . import bidi, config, crypto, db as dbm
 
@@ -143,8 +143,21 @@ def _orientation_exif(v):
     return b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body
 
 
+MAX_BLOCKS = 100_000   # blocks (a JPEG's segments, a PNG's or WebP's chunks) a picture is taken apart into: each is held
+
+
+def _blocks_left(data):
+    """How many blocks a picture of this size may have: MAX_BLOCKS, and one more for each 1 KB of it (a 200 MB scan
+    written in 8 KB chunks has about 25,000), so a block held is never less than 1 KB of its own."""
+    return MAX_BLOCKS + len(data) // 1024
+
+
+_MARKER = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
+
+
 def _jpeg(data):
     out, found, orientation, i, n = [b"\xff\xd8"], set(), None, 2, len(data)
+    left = _blocks_left(data)
     while True:
         while i + 1 < n and data[i] == 0xFF and data[i + 1] == 0xFF:   # fill bytes
             i += 1
@@ -165,17 +178,15 @@ def _jpeg(data):
         end = i + 2 + size
         if size < 2 or end > n:
             raise PhotoError(NOT_A_PHOTO)
+        left -= 1
+        if left < 0:
+            raise PhotoError(NOT_A_PHOTO)
         seg, body = data[i:end], data[i + 4:end]
         if m == 0xDA:   # start of scan: its header, then the coded picture up to the next marker
-            j = end
-            while True:
-                j = data.find(b"\xff", j)
-                if j < 0 or j + 1 >= n:
-                    raise PhotoError(NOT_A_PHOTO)
-                if data[j + 1] == 0x00 or 0xD0 <= data[j + 1] <= 0xD7 or data[j + 1] == 0xFF:
-                    j += 1 if data[j + 1] == 0xFF else 2
-                    continue
-                break
+            hit = _MARKER.search(data, end)   # a 0xFF followed by a marker's byte (not a stuffed 0x00, a restart or a fill byte)
+            if hit is None:
+                raise PhotoError(NOT_A_PHOTO)
+            j = hit.start()
             out.append(data[i:j])
             i = j
             continue
@@ -207,9 +218,10 @@ PNG_KEEP = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRG
 
 
 def _png(data):
-    out, found, i, n, first = [data[:8]], set(), 8, len(data), True
+    out, found, i, n, first, left = [data[:8]], set(), 8, len(data), True, _blocks_left(data)
     while True:
-        if i + 12 > n:
+        left -= 1
+        if i + 12 > n or left < 0:
             raise PhotoError(NOT_A_PHOTO)
         size, typ = struct.unpack(">I", data[i:i + 4])[0], data[i + 4:i + 8]
         end = i + 12 + size
@@ -237,9 +249,10 @@ def _webp(data):
     size = struct.unpack("<I", data[4:8])[0]
     if size + 8 > len(data) or size < 4:
         raise PhotoError(NOT_A_PHOTO)
-    chunks, found, i, end, drawn = [], set(), 12, size + 8, False
+    chunks, found, i, end, drawn, left = [], set(), 12, size + 8, False, _blocks_left(data)
     while i < end:
-        if i + 8 > end:
+        left -= 1
+        if i + 8 > end or left < 0:
             raise PhotoError(NOT_A_PHOTO)
         typ, n = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
         nxt = i + 8 + n + (n & 1)

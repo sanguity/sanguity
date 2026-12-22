@@ -9,6 +9,7 @@ needs no change here: add its module and a fixture folder.
 
   python -m unittest discover -s tests -p "test_importer*.py" -v
 """
+import unittest.mock
 import glob, json, os, re, shutil, subprocess, sys, tempfile, types, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -872,6 +873,17 @@ class BuildVitals(unittest.TestCase):
         bp = next(s for s in data["labs"] if s["name"] == "Blood pressure, systolic")
         self.assertEqual(bp["panel"], "Vitals")
         self.assertEqual([p[:2] for p in bp["pts"]], [["2026-04-01T09:15:00", 128], ["2026-04-01T18:40:00", 128]])
+
+
+class ChildEnvironment(unittest.TestCase):
+    def test_the_child_gets_the_paths_it_needs_and_none_of_the_servers_secrets(self):
+        from server import sandbox
+        secrets = {"SANGUITY_TEST_TOKEN": "t", "SMTP_PASSWORD": "p", "HTTPS_PROXY": "http://proxy.invalid:3128", "OIDC_CLIENT_SECRET": "s"}
+        keep = {"SANGUITY_KEY_FILE": "/run/secrets/sanguity/data_key", "SANGUITY_DATA": "/data", "TZ": "UTC"}
+        with unittest.mock.patch.dict(os.environ, {**secrets, **keep}):
+            got = sandbox.run("tests.sandbox_probe:environment")
+        self.assertEqual({k: v for k, v in got.items() if k in secrets}, {}, "no secret reaches the child")
+        self.assertEqual({k: v for k, v in got.items() if k in keep}, keep, "the paths it opens its files by do")
 
 
 if __name__ == "__main__":

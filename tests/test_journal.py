@@ -8,7 +8,7 @@ or not at all, in the export, and in a share link only when ticked). Fictional d
 
   python3 tests/test_journal.py
 """
-import base64, io, json, os, re, shutil, struct, sys, tempfile, unittest, unittest.mock, zipfile
+import base64, io, json, os, re, shutil, struct, sys, tempfile, unittest, unittest.mock, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-journal-test-")
@@ -651,6 +651,38 @@ class Journal(unittest.TestCase):
             with self.assertRaises(journal_photos.PhotoError) as x:
                 journal_photos.strip(bad)
             self.assertIn(word, str(x.exception), bad[:12])
+
+    def test_a_picture_in_more_blocks_than_a_picture_has_is_refused(self):
+        """Blocks are held while a picture is taken apart: a picture made of very many empty blocks is refused; ones as
+        real writers make them pass."""
+        sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, 9, 9, 1) + b"\x01\x11\x00"
+        scan = b"\xff\xda" + struct.pack(">HB", 8, 1) + b"\x01\x00\x00\x3f\x00\x12\x34\xff\xd9"
+        crc = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        ihdr = crc(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+        real_idat = zlib.compress(b"\x00\x80")
+        empty = {"jpeg": b"\xff\xd8" + sof + b"\xff\xdb\x00\x02" * 1_000_000 + scan,
+                 "png": b"\x89PNG\r\n\x1a\n" + ihdr + crc(b"IDAT", b"") * 1_000_000 + crc(b"IDAT", real_idat) + crc(b"IEND", b""),
+                 "webp": None}
+        chunks = b"".join(b"JUNK" + struct.pack("<I", 0) for _ in range(1_000_000))
+        vp8l = b"VP8L" + struct.pack("<I", 5) + b"\x2f\x00\x00\x00\x00" + b"\x00"
+        body = b"WEBP" + chunks + vp8l
+        empty["webp"] = b"RIFF" + struct.pack("<I", len(body)) + body
+        for kind, data in empty.items():
+            with self.assertRaises(journal_photos.PhotoError, msg=kind):
+                journal_photos.strip(data)
+        many_real = b"\x89PNG\r\n\x1a\n" + ihdr + b"".join(crc(b"IDAT", b"") for _ in range(20000)) + crc(b"IDAT", real_idat) + crc(b"IEND", b"")
+        self.assertEqual(journal_photos.strip(many_real)[1], "png", "a PNG written in thousands of chunks")
+        self.assertEqual(journal_photos.strip(JPEG)[1], "jpeg")
+
+    def test_a_scan_of_nothing_but_fill_bytes_is_refused_without_a_long_wait(self):
+        import time
+        sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, 9, 9, 1) + b"\x01\x11\x00"
+        scan = b"\xff\xda" + struct.pack(">HB", 8, 1) + b"\x01\x00\x00\x3f\x00"
+        data = b"\xff\xd8" + sof + scan + b"\xff" * (25 * 1024 ** 2)
+        began = time.monotonic()
+        with self.assertRaises(journal_photos.PhotoError):
+            journal_photos.strip(data)
+        self.assertLess(time.monotonic() - began, 1.5)
 
     def test_photo_jfif_jfxx_thumbnails_taken_out(self):
         # (#1559) a thumbnail in the JFIF header, or a JFXX block (which holds one), is the picture before a crop: the

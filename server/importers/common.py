@@ -403,21 +403,31 @@ _WIDE = re.compile(rb"[\xc4-\xef]|\\u(?:0[1-9a-fA-F]|[1-9a-fA-F])")   # a charac
 _WIDEST = re.compile(rb"[\xf0-\xf4]|\\u[dD][89abAB]")   # ... past U+FFFF: 4
 
 
+def _cost(pieces):
+    """json_cost's estimate over pieces of a JSON text, as bytes, one after another."""
+    n, size, width = 0, 0, 1
+    tail = b""   # an escape cut in two by a piece's end
+    for piece in pieces:
+        seen, tail = tail + piece, piece[-5:]
+        n += 128 * (piece.count(b",") + piece.count(b":")) + 64 * (piece.count(b"[") + piece.count(b"{"))
+        size += len(piece)
+        if width < 4 and _WIDEST.search(seen):
+            width = 4
+        elif width < 2 and _WIDE.search(seen):
+            width = 2
+    return n + 2 * width * size   # the file as one string, and the strings it holds
+
+
 def json_cost(path):
     """An estimate of the memory json.load takes for the file at path, in bytes, at least what it takes; for an NDJSON
     file, its lines together. The file is read a piece at a time."""
-    n, size, width = 0, 0, 1
     with open(path, "rb") as f:
-        tail = b""   # an escape cut in two by a piece's end
-        while piece := f.read(1 << 20):
-            seen, tail = tail + piece, piece[-5:]
-            n += 128 * (piece.count(b",") + piece.count(b":")) + 64 * (piece.count(b"[") + piece.count(b"{"))
-            size += len(piece)
-            if width < 4 and _WIDEST.search(seen):
-                width = 4
-            elif width < 2 and _WIDE.search(seen):
-                width = 2
-    return n + 2 * width * size   # the file as one string, and the strings it holds
+        return _cost(iter(lambda: f.read(1 << 20), b""))
+
+
+def json_cost_bytes(data):
+    """The same estimate for a JSON text already in memory (a phone's upload), before anything parses it."""
+    return _cost(bytes(data[i:i + (1 << 20)]) for i in range(0, len(data), 1 << 20))
 
 
 class TooLarge(ValueError):
