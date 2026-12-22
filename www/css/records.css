@@ -814,6 +814,13 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small):has(+.rename-btn){margin-r
 td:has(>.cell-btn~.test-page.tq)>.rename-btn{margin-left:calc(-1 * var(--sp-7))}
 td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small):has(+.test-page.tq){margin-right:var(--sp-5)}
 td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:calc(-1 * var(--sp-5))}
+/* Fix the date… after them (#1671): a 24 px line too, so the name, ✎ and ? stay in line with each other. On a phone or
+   touch screen its 44 px target is drawn around its line, as the ✎'s (#373) */
+.res-wrap .res-day-btn{vertical-align:top;margin-bottom:0}
+@media (max-width:640px),(pointer:coarse){
+  .res-wrap .res-day-btn{min-height:24px;position:relative}
+  .res-wrap .res-day-btn::after{content:"";position:absolute;inset:-10px 0}
+}
 #hm .hm-tq{cursor:pointer;color:var(--accent)}
 #hm .hm-tq circle{fill:var(--surface);stroke:none}   /* what's clicked, under the icon (#257) */
 #hm .hm-tq:hover{color:var(--ink)}

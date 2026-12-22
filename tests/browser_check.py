@@ -30275,8 +30275,9 @@ def main():
             js("CFG.units = window._u181; G = undefined; renderHealth()")
             settle(200)
             check("…no lab glucose to show alongside in the demo: no option for it", js("!document.querySelector('#h-glucose input[type=checkbox]')"))
+            # both results well inside the last 30 days, which end at the latest record: the demo's message dated ahead (#1671)
             js("""SERIES.push({name: 'Glucose, Fasting', unit: 'mg/dL', watch: false, n: 2, txt: [], key: 'browser-check-181', pts: [['2026-11-03T08:10:00', 104, 70, 99, 'H', '104'],
-                   ['2026-10-20T08:05:00', 92, 70, 99, '', '92']].map(p => Object.assign(p, {ts: zParse(p[0])}))}); G = undefined; renderHealth()""")
+                   ['2026-10-27T08:05:00', 92, 70, 99, '', '92']].map(p => Object.assign(p, {ts: zParse(p[0])}))}); G = undefined; renderHealth()""")
             settle(300)
             lab_dots = "document.querySelectorAll('#h-glucose svg circle[fill=\"var(--surface)\"]').length"
             off = [js("!!document.querySelector('#h-glucose input[type=checkbox]') && !document.querySelector('#h-glucose input[type=checkbox]').checked"), js(lab_dots)]
@@ -48335,7 +48336,7 @@ def main():
             ev = js("(async () => { await loadDetails(DATA.events.map(e => e.id)); return EV.find(e => e.k === 'lab' && (DATA.details[e.id]?.ids || []).some(i => (DATA.details[i]?.rows || []).some(r => r[0] === 'Creatinine')))?.id; })()")
             js("id => openEvent(byId.get(id))", ev)
             page.wait_for_selector("#drawer.open #dbody td small.orig", timeout=10000)
-            row = js("[...document.querySelectorAll('#dbody tr')].map(r => [...r.cells].map(c => c.textContent)).find(c => c[0].replace(/[✎?]/g, '').trim() === 'Creatinine')")   # the ✎ and "What is this test?" (#163) beside the name
+            row = js("[...document.querySelectorAll('#dbody tr')].map(r => [...r.cells].map(c => c.textContent)).find(c => c[0].replace(/[✎?]|Fix the date…/g, '').trim() === 'Creatinine')")   # the ✎, "What is this test?" (#163) and Fix the date… (#1671) beside the name
             check("drawer: the result in µmol/L, its range converted, the reported value and range under it",
                   row and re.match(r"[\d.]+\sµmol/LReported [\d.]+ mg/dL, ref 0\.7", row[1]) and re.match(r"61\.9–115", row[2]), row)
             page.set_viewport_size({"width": 375, "height": 800})
