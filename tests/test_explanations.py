@@ -575,6 +575,11 @@ class File(unittest.TestCase):
                          "Tests whose results in this period came as text, such as negative or no growth, with none as"
                          " a number. The latest is shown for each test.")
 
+    def test_ranges_from_settings_say_in_numbers(self):   # (#1520 slice 9 review) a report may print its range in words
+        by_id = {e["id"]: e["text"] for e in explanations.load()["terms"]}
+        for tid, then in (("range-from-settings", "the result is coloured against"), ("settings-range", "this row uses")):
+            self.assertEqual(by_id[tid], f"The report printed no range in numbers, so {then} a range set in Profile, Labs and ranges.")
+
     def test_each_lab_is_written_from_a_public_domain_source(self):   # (#1520, owner 2026-12-12) MedlinePlus, NCI or CDC
         site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
         for e in explanations.load()["labs"]:
