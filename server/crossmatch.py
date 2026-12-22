@@ -472,12 +472,14 @@ def word_flags(data, hidden=None):
     in summaries, as a number's do), or of a procedure's or a study's own. A result's are those in its import, with its
     words and its test's name, as charted or as saved (units.SAVED_AS).
 
-    Whose row is whose, for a test's results with the same words in one import, day by day:
-      one result that day     the rows at its time, else that day's: flagged where one of them is
-      several                 each the row at its time, where the rows' times are the results', each once; else by what
-                              that day's rows all say (agreed): all flagged, none, or it can't be told
-      a day with fewer rows   a report is dated another day than its result, so a row on any day may be another's: every
-      than results            one by what all the test's rows say, where there's one for each; else it can't be told
+    Whose row is whose, for a test's results with the same words in one import:
+      as many rows as         one result that day: its row. Several: each the row at its time, where the rows' times are
+      results, each day       the results', each once; else by what that day's rows all say (agreed): all flagged, none, or
+                              it can't be told
+      a day with fewer        a report is dated another day than its result, so a row on any day may be another's: every
+                              one by what all the test's rows say, where there's one for each; else it can't be told
+      more rows than results  a row may be another import's result's, brought again by a report without it (preview.trim), or
+                              one's second: every one by what all the test's rows say, as above
     One with no row of its test's name (charted by its code: FHIR's "HEP C AB" is Hepatitis C Virus Antibody) takes the only
     row with its words that day, where no series has that row's name and no other result it could be is there, and only
     where every such result of its import with those words can have a row on its own day."""
@@ -543,13 +545,13 @@ def word_flags(data, hidden=None):
             need.update({d: len(xs) for d, xs in of.items()})
             away = [x for d, xs in of.items() if d not in on for x in xs]   # those with none on their day
             late.update(_day(x[2]) for x in away)
-            if all(len(on.get(d, ())) >= len(xs) for d, xs in of.items()):
+            if len(named[g]) <= len(drawn) and all(len(on.get(d, ())) >= len(xs) for d, xs in of.items()):
                 for d, xs in of.items():
                     by = collections.defaultdict(list)
                     for r in on[d]:
                         by[r[2]].append(r)
                     if len(xs) == 1:
-                        told = {xs[0]: first(by.get(xs[0][2]) or on[d])}
+                        told = {xs[0]: first(on[d])}
                     elif len(by) == len(on[d]) == len(xs) and set(by) == {x[2] for x in xs}:
                         told = {x: first(by[x[2]]) for x in xs}
                     else:
