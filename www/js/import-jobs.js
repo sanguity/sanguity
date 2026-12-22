@@ -245,9 +245,10 @@
       if (l.check) add(l.check.target, "Maybe: matched before, to check");   // (#569: remembered before #546, not applied)
       for (const s of [...sure, ...unsure]) add(s.name, `${s.sure ? "Suggested" : "Maybe"}: ${s.reason}`);
       for (const t of j.lab_targets || []) add(t.name, t.unit || null);
-      // (#497) a row of a series saved meanwhile that is charted beside it: empty, so only a series the person picks moves it
-      const beside = l.asked || l.kept_apart || l.own_chart;
-      const initial = before ? before.target || KEEP : !beside && sure.length ? sure[0].name : KEEP;
+      // (#497) a row of a series saved meanwhile, whose words say where its results go when left empty: empty, so only a series
+      // the person picks moves it
+      const meanwhile = l.asked || l.kept_apart || l.own_chart || l.same === l.name;
+      const initial = before ? before.target || KEEP : !meanwhile && sure.length ? sure[0].name : KEEP;
       const top = before ? null : sure[0] || unsure[0];
       const said = before ? (before.target == null ? "Kept separate as before." : "Matched as before.")
                  : l.check && !top?.sure ? `Maybe: ${l.check.target}, matched before by a rule Sanguity no longer uses, so it's not used until an admin checks it. Pick it from the list to match it; your choice is used for later imports too.`
