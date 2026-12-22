@@ -100,8 +100,9 @@ class WebDAVError(Exception):
     NO_MOVE = ("The WebDAV server refused to rename a file (HTTP {status}). Sanguity sends each file under a temporary "
                "name and renames it once it's whole, so the server and this account must allow renaming.")
     TAKEN = "The WebDAV server has a file of that name already, so it was left as it is. Sanguity tries again later."
-    LIST_INCOMPLETE = ("The WebDAV server's list of the folder was incomplete, so nothing was marked or deleted. Give "
-                       "Sanguity a folder of its own that this account can read whole.")
+    LIST_INCOMPLETE = ("The WebDAV server's list of the folder was incomplete, so nothing was marked or deleted. Check "
+                       "that this account can read every file of Sanguity's there, or give Sanguity a folder of its own.")
+    LIST_TOO_MANY = "The off-site folder holds too many files to list. Give Sanguity a folder of its own."
     NO_DATE = ("The WebDAV server doesn't say when its files were last changed, which Sanguity needs to tell old copies "
                "from new ones, so nothing was marked or deleted.")
     NO_DELETE = ("The WebDAV server refused to delete an old copy (403). Choose “My storage does” under who deletes old "
@@ -828,6 +829,9 @@ class Target:
             if not is_folder and (not rel or "/" in rel.rstrip("/")):   # (not directly in the folder)
                 continue
             is_dir, size, at = _entry(r)
+            if not is_folder and not is_dir and (not _response_ok(r) or size is None) and not (
+                    self._dated and any(p.fullmatch(rel) for p in (offsite.NAME, offsite.ENVELOPE, TEMP))):
+                continue   # (not one of ours: it changes nothing; recovering, the others can still be brought back)
             if not _response_ok(r) or (is_folder and not is_dir):
                 raise WebDAVError(WebDAVError.LIST_INCOMPLETE)
             if is_folder:

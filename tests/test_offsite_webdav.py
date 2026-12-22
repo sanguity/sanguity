@@ -432,14 +432,17 @@ class Integration(unittest.TestCase):
         base = b"/remote.php/dav/files/alice/sanguity/"
         folder = entry(base, b"<d:resourcetype><d:collection/></d:resourcetype>")
         good = entry(base + b"good.sge", b"<d:getcontentlength>7</d:getcontentlength>")
-        # readable, but never one of ours: passed over
+        refused = b"<d:status>HTTP/1.1 403 Forbidden</d:status>"
+        # never one of ours, whether it can be read or not: passed over
         passed_over = [entry(base + b".."), entry(base + b"bad%0aname.sge"), entry(base + b"a%2fb.sge"),
-                       entry(base + b"below/deep.sge"), entry(b"/remote.php/dav/files/alice/beside.sge")]
+                       entry(base + b"below/deep.sge"), entry(b"/remote.php/dav/files/alice/beside.sge"),
+                       entry(base + b"notes.txt", status=refused), entry(base + b"nosize.txt", b"")]
         with mock.patch.object(t, "_request", return_value=(207, {}, listing(folder, *passed_over, good))):
             self.assertEqual([x["name"] for x in t.list()], ["good.sge"])
         # another server's, unreadable or refused: which file is missing can't be told, so nothing is listed
         for bad in (entry(b"http://[::1/bad"), entry(b"http://other.example.test" + base + b"evil.sge"),
-                    entry(base + b"denied.sge", status=b"<d:status>HTTP/1.1 403 Forbidden</d:status>")):
+                    entry(base + CP.encode(), status=refused), entry(base + CP.encode(), b""),
+                    entry(base + b"sanguity-keys-4.sge", status=refused), entry(base, status=refused)):
             with self.subTest(bad=bad), mock.patch.object(t, "_request", return_value=(207, {}, listing(folder, bad, good))):
                 with self.assertRaises(E) as cm:
                     t.list()
@@ -937,6 +940,22 @@ class PlainRuns(unittest.TestCase):
                 self.assertEqual(self.go("list", 60)[:2], ("failed", E.LIST_INCOMPLETE))
                 self.assertEqual({k: v["data"] for k, v in self.fake.items.items()}, before)
                 self.assertEqual([tuple(r) for r in self.db.execute("SELECT name, state FROM offsite_copies")], [(name, "present")])
+
+    def test_a_strays_refused_entry_stops_nothing(self):
+        first = self.backup()
+        self.go("upload")
+        self.fake.put_object("sanguity/notes.txt", b"theirs")
+        self.fake.refused_entries = ("notes.txt",)
+        self.assertEqual(self.go("list", 60)[0], "done")
+        self.assertEqual(offsite_jobs.status(self.db, self.now + 60)["warnings"], [])
+        # one of ours refused stops a run, but recovering brings back the others
+        second = self.backup()
+        self.go("upload", 120)
+        self.fake.refused_entries = (offsite.object_name(second),)
+        self.assertEqual(self.go("list", 180)[:2], ("failed", E.LIST_INCOMPLETE))
+        tgt = offsite_recover.target({"kind": "webdav", "endpoint": self.fake.url, "prefix": "sanguity", "user": USER},
+                                     user=USER, secret=PASSWORD)
+        self.assertEqual([c["name"] for c in offsite_recover.copies(tgt.list())], [first])
 
     def test_a_server_without_dates_never_holds_or_frees_the_lease_by_a_guess(self):
         self.backup()
