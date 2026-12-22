@@ -24377,6 +24377,42 @@ def null_words_1766_check(check, browser, base, cookies):
     return errs
 
 
+def doc_panel_now_1402_check(check, browser, base, cookies):
+    """(#1402) A document's panel says what its list says: on a new profile of the owner's (deleted after) with one
+    fictional PDF added, the document's Kind, From and a tag set on the server after the page read its records (as a
+    Document rule does once the text is read), the list asked again, then the document opened. Returns script errors."""
+    errs, name, pid, held = [], "Ida 1402 (fictional)", None, {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    try:
+        pid = docs1401_profile(page, base, name, ["letter now 1402"], held)
+        doc = js("docRows()[0].doc")
+        hdr = {"X-Sanguity": "1", "Content-Type": "application/json"}
+        r = page.request.post(f"{base}/api/profiles/{pid}/doc-tags", headers=hdr, data=json.dumps({"name": "Claims (fictional)", "colour": 2}))
+        tag = r.json()["tag"]["id"]
+        r = page.request.put(f"{base}/api/profiles/{pid}/documents/{doc}/details", headers=hdr,
+                             data=json.dumps({"kind": "insurance", "from": "Harbor Lantern (fictional)", "tags": [tag]}))
+        before = js("[docRows()[0].kind, docRows()[0].e.doc.kind || 'other']")
+        js("() => { docList = null; docLoad(); }")
+        page.wait_for_function("!!docList && !!docList.docs && docList.docs[0].kind === 'insurance'", timeout=15000)
+        page.wait_for_timeout(1500)
+        page.click("#docList .doc-row")
+        page.wait_for_selector("#drawer.open #docCat dl", timeout=15000)
+        said = [js(DOCS1401_ROWS), js("docRows()[0].from"), dict(js(DOCS1401_DL))]
+        check("a document changed since the page read its records, then listed again: its panel says the Kind, From and tag "
+              "it has now (#1402)", r.ok and before == ["other", "other"] and said[1] == "Harbor Lantern (fictional)"
+              and said[2].get("Kind") == "Insurance" and said[2].get("From") == "Harbor Lantern (fictional)"
+              and said[2].get("Tags") == "Claims (fictional)", [before, said])
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def unit_review_check(check, browser, base, cookies):
     """(needs-a-look 5, #1648, #1671) an import's review asks about a test in another unit than its chart's and about a
     test in two units within one file: Another test with no test picked refused with focus moved, Chart together and
@@ -46774,6 +46810,8 @@ def main():
             check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)
             errs1766 = null_words_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails where a part not there was said as “null” (#1766)", not errs1766, errs1766)
+            errs1402p = doc_panel_now_1402_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a document's panel after a change (#1402)", not errs1402p, errs1402p)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
             errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
