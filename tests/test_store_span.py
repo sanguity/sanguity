@@ -38,14 +38,14 @@ with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
     SH_FIND = re.search(r"^function shFind\(d\) \{.*?^\}\n", f.read(), re.S | re.M).group(0)
 
 
-def headline(*tests):
-    """The words of a share link's headline for tests of [(date, flag)] results, newest first, today 13 December 2026."""
+def headline(*tests, zone="UTC"):
+    """The words of a share link's headline for tests of [(date, flag)] results, newest first, the visitor's clock at noon UTC on 13 December 2026, in zone."""
     d = {"sections": [{"id": "results"}], "results": [{"label": f"Test {i + 1}", "results": [{"t": f"{t}T12:00:00", "flag": f} for t, f in rs]}
                                                       for i, rs in enumerate(tests)]}
     pre = ("Date.now = () => Date.parse('2026-12-13T12:00:00Z');"
            " var el = (tag, attrs, ...kids) => kids.length ? kids.flat(Infinity).join('') : attrs.text || '',"
            " keepDates = s => [s], shDay = s => fmtD(dayTs(s.slice(0, 10)));" + SH_FIND)
-    return page_js(f"(useDates('UTC', 'mdy'), shFind({json.dumps(d)}))", ["dates.js", "ranges.js"], "var DAY = 864e5;" + pre)
+    return page_js(f"(useDates('{zone}', 'mdy'), shFind({json.dumps(d)}))", ["dates.js", "ranges.js"], "var DAY = 864e5;" + pre)
 
 
 def utc(y, m, d):
@@ -88,6 +88,12 @@ class ShareHeadline(unittest.TestCase):
     def test_with_every_result_dated_ahead_it_says_their_day(self):
         got = headline([("2031-01-01", "")])
         self.assertIn("the latest drawn Jan 1, 2031", got[0])
+
+    def test_another_time_zones_today_counts(self):   # #1671: dated tomorrow by this visitor's clock
+        for zone in ("America/New_York", "Pacific/Honolulu"):
+            with self.subTest(zone):
+                got = headline([("2026-12-14", "H"), ("2026-06-01", "")], zone=zone)
+                self.assertIn("the latest drawn Dec 14, 2026; 1 is outside its reference range", got[0])
 
 
 if __name__ == "__main__":
