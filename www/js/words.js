@@ -10,6 +10,7 @@
 "use strict";
 const WORDS_ORDER = ["results", "panels", "labs", "units", "costs", "records"];
 const WORDS_HEADINGS = {results: "Results", panels: "Panels", labs: "Labs", units: "Units", costs: "Costs", records: "Record kinds"};
+const WORDS_NOTES = {costs: "These are words U.S. health insurance uses."};   // a line under a section's heading
 const wordsState = {q: "", allLabs: false};
 
 const wordsCap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
@@ -104,7 +105,7 @@ function wordsSections({allLabs = false} = {}) {
   })).sort(wordsAlpha);
 
   const map = {results: byGroup.results, panels, labs, units, costs: byGroup.costs, records: byGroup.records};
-  return WORDS_ORDER.map(id => ({id, title: WORDS_HEADINGS[id], items: map[id]}));
+  return WORDS_ORDER.map(id => ({id, title: WORDS_HEADINGS[id], note: WORDS_NOTES[id], items: map[id]}));
 }
 
 /* case-insensitive multi-word filter across title, aliases, text, measures and why; not the credit nor the review line,
@@ -229,7 +230,8 @@ function wordsDraw() {
     } else {
       inner = el("div", {class: "words-grid"}, ...sec.items.map(it => wordsItemNode(it, sec.id)));
     }
-    return el("section", {class: "card words-sec", "aria-labelledby": `words-h-${sec.id}`}, hd, inner);
+    return el("section", {class: "card words-sec", "aria-labelledby": `words-h-${sec.id}`}, hd,
+      sec.note ? el("p", {class: "hint", text: sec.note}) : null, inner);
   });
   body.replaceChildren(...nodes);
 }
