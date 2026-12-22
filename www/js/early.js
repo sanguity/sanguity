@@ -6,7 +6,7 @@
    records for an owner or editor (cycle.js), and the labs' explanations (explain.js). Nothing the boot wouldn't ask:
    no profile's while the account must change its password or set up two-factor, when Household opens instead, or
    when the address names a profile that isn't theirs. Each answer (unless it failed or returned 5xx, which is dropped
-   so the boot asks again) goes, once, to the first util.js api() that asks the
+   so the boot asks again; the explanations' failures are kept, as the page does without them) goes, once, to the first util.js api() that asks the
    same (a GET with no options of its own), through fetch: offline.js, deferred, wraps fetch after this, so it keeps
    and answers what's handed over as it does any answer. "me" is handed over once the asks it leads to are made (#2014:
    the boot, already waiting for a late one, read it first and asked for the records a second time). At the ready mark
@@ -21,10 +21,11 @@ const sgEarlyEnd = (() => {
   const plain = o => !!o && o.cache === "no-store" && o.credentials === "same-origin"
     && Object.keys(o).every(k => k === "cache" || k === "credentials" || k === "headers") && !Object.keys(o.headers || {}).length;
   const cancel = r => r.body?.cancel();   // a body nobody will read, else its download stays open (#2014)
+  const quiet = new Set(["explanations", "lab-test-pages"]);   // the page does without these when they fail: asked once, not again
   const ask = (path, first = r => r) => {   // first: what to do with the answer before anyone gets it
     const p = real("api/" + path, {cache: "no-store", credentials: "same-origin", headers: {}}).then(first);
     got.set(path, p);
-    const drop = () => got.get(path) === p && got.delete(path);
+    const drop = () => got.get(path) === p && !quiet.has(path) && got.delete(path);
     p.then(r => { if (r.status >= 500 && drop()) return cancel(r); }, drop).catch(() => {});   // (offline, or a 5xx: let go so boot asks again)
   };
   window.fetch = function (input, opts) {

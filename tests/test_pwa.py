@@ -684,6 +684,16 @@ window.fetch = (input) => {
         self.assertEqual(out["got"]["profiles/1/latest/seen"], {"status": 404, "retried": False})
         self.assertEqual(out["got"]["explanations"], {"status": 200, "retried": False})
         self.assertEqual(out["after"], ["api/profiles/1/watch", "api/profiles/1/data", "api/profiles/1/settings"])
+        # what the page does without isn't asked for again: a failed answer is handed over as it is
+        failed = page_js(r"""(async () => {
+          REPLIES['api/explanations'] = () => Promise.resolve({ok: false, status: 500});
+          REPLIES['api/lab-test-pages'] = () => Promise.reject(new TypeError('offline'));
+          for (let i = 0; i < 12; i++) await Promise.resolve();
+          const opts = {cache: 'no-store', credentials: 'same-origin', headers: {}}, got = [];
+          for (const p of ['explanations', 'lab-test-pages']) got.push(await window.fetch('api/' + p, opts).then(r => r.status, e => e.name));
+          return {got, asked: REAL_CALLS.filter(c => c === 'api/explanations' || c === 'api/lab-test-pages').length};
+        })()""", ["early.js"], pre)
+        self.assertEqual(failed, {"got": [500, "TypeError"], "asked": 2})
 
         pre_me = r"""
 var REAL_CALLS = [], window = {}, location = {search: '', hash: ''};
