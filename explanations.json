@@ -847,7 +847,7 @@
    "text": "A free-form entry written in the journal to record context, questions or observations beside the chart.",
    "source": "sanguity"},
   {"id": "claim", "group": "records", "term": "Claim", "where": ["timeline-kinds"],
-   "text": "An insurance claim sent to a health plan for a visit, test, procedure or prescription, showing billed, paid and patient share amounts.",
+   "text": "An insurance claim sent to a health plan for a visit, test or procedure, with its billed, paid and patient share amounts. Pharmacy claims are kept as pharmacy fills, with Medications.",
    "source": "sanguity"},
   {"id": "immunization", "group": "records", "term": "Immunization", "where": ["timeline-kinds"],
    "text": "A vaccine dose recorded in the chart, including the date given, vaccine name and any lot or site details sent by the clinic.",
