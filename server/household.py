@@ -222,9 +222,14 @@ def part(db, p, day, zone, held=None):
     doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day)
     last = (day + timedelta(days=FOLLOWUP_DAYS)).isoformat()
     iso = day.isoformat()
+    seen = {x["med"]: [] for x in doses + need}   # (what a log from the page says it knew of: med_log.unseen)
+    for d in dg["doses"]:
+        if d["med"] in seen and str(d["t"])[:10] == iso:
+            seen[d["med"]].append(d["id"])
     fus = sorted((f for f in dg["followups"] if f["due"] <= last), key=lambda f: (f["due"], f["id"]))
     return {"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")),
             "doses": doses[:MOST_DOSES], "doses_more": max(0, len(doses) - MOST_DOSES), "asneeded": need,
+            "seen": {k: ids for k, ids in seen.items() if ids},
             "appointments": [{"day": a["day"].isoformat(), "at": _hm(a["at"], zone), "title": a["title"], "where": a["where"],
                               "who": a["who"], "source": a["source"]}
                              for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],

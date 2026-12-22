@@ -65,9 +65,12 @@ function doseUndo(pid, id, {row, say, scope = () => null, saved = () => {}}) {
    day ("YYYY-MM-DD") the list is drawn for; away: offline (offline.js: the kept copy, read-only), the buttons staying,
    each saying why it does nothing, as Add's Log a dose does; scope(): the element the rows live in, where focus goes
    back to; open(med): the medication's name cell; sheet(med, preset): the log form, As needed's Log a dose; saved(reply):
-   the server's reply to a log or an Undo ({doses}); newDay(): the list's day is over (#1206).
+   the server's reply to a log or an Undo ({doses}); newDay(): the list's day is over (#1206); seen(key): the ids of the
+   medication's typed doses of the day the page has now, sent with a log, and unseen(words, row): the server refused it,
+   as one was logged since (#1669): nothing was added, words say which (without the two, not asked).
    -> {write, msg, log, quick, another, logged, none, scheduled, asNeeded} */
-function doseList({pid, role, day, away = false, scope = () => null, open, sheet, saved = () => {}, newDay = () => {}}) {
+function doseList({pid, role, day, away = false, scope = () => null, open, sheet, saved = () => {}, newDay = () => {},
+                   seen = () => undefined, unseen = words => sayIn(msg, words, true)}) {
   const write = role === "owner" || role === "editor";
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   const off = away ? {"aria-disabled": "true", "data-tip": "Needs the server: you're offline"} : {};
@@ -80,6 +83,7 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     let r, j;
     try { r = await api(`profiles/${pid}/medications/doses`, opts); j = await r.json().catch(() => ({})); }
     catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    if (r.status === 409 && j.unseen) return unseen(j.detail, row);   // (#1669) never sent again by itself
     if (r.status === 409) return newDay();   // (#1206) logged on a day's list after it ended
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true); return; }
     saved(j);
@@ -103,7 +107,7 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     const at = Date.now(), now = doseHM({ts: at}), hm = status === "taken" && s && s.at < now ? s.at : now, t = `${isoDay(at)}T${hm}`;
     if (t.slice(0, 10) !== day) return newDay();
     send({method: "POST", body: JSON.stringify({med: m.key, t, day, status, slot: s ? s.at : null, note: "",
-      amount: s ? s.amount ?? null : null, unit: s ? s.unit || "" : ""})}, {row, say: `${DOSE_LABEL[status]}: ${what}`});
+      amount: s ? s.amount ?? null : null, unit: s ? s.unit || "" : "", seen: seen(m.key)})}, {row, say: `${DOSE_LABEL[status]}: ${what}`});
   };
   const btn = (st, t, m, s, row, what, cls = "") => el("button", {class: ("btn small " + cls).trim(), type: "button", text: t, "aria-label": `${t}: ${what}`, ...off, onclick: () => log(m, st, s, row, what)});
   // few (the Overview's, #440): Mark taken its one button, Mark taken late and Mark skipped under its ⋯; else all three,
