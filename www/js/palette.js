@@ -253,7 +253,8 @@ const SgPalette = (() => {
       if (onRecords) pickTab(t, view);
       else { const u = new URL(a.href); u.hash = t + hash; location.href = u.href; }
     };
-    return SgNav.TABS.map(t => document.getElementById("tab-" + t)).filter(a => a && !a.hidden).flatMap(a => {
+    const no = offline() && !(typeof EXPLAIN !== "undefined" && EXPLAIN) ? "tab-words" : null;   // (#1520) Words' explanations come from the server
+    return SgNav.TABS.map(t => document.getElementById("tab-" + t)).filter(a => a && !a.hidden && a.id !== no).flatMap(a => {
       const t = a.id.slice(4), title = a.textContent.trim();
       return [{icon: sgIcon(t), title, ctx: "Records tab", words: TAB_WORDS[t], go: open(a, t, FIRST_VIEW[t] || null, "")},   // (not a.click(): a View Transition draws the tab later, focus left behind, #1198)
         ...(all ? TAB_VIEWS.filter(v => v[0] === t).map(([, view, hash, vt, words, card]) => ({icon: sgIcon(t), title: vt, ctx: `Records tab › ${title}`, words,
