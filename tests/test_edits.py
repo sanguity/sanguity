@@ -6,7 +6,7 @@ rest, and corrections.json moving into edits once. Fictional data only.
 
   python3 tests/test_edits.py
 """
-import io, json, os, shutil, sys, tempfile, time, unittest, zipfile
+import io, json, os, re, shutil, sys, tempfile, time, unittest, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-edits-test-")
@@ -23,6 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, crossmatch, crypto, db as dbm, edits, export, fhir_export, main, profiles as prof, records   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -1127,6 +1128,55 @@ class Edits(unittest.TestCase):
         self.assertEqual([x["found"] for x in d["edits"]], [True, True, True, False])
         self.assertEqual(d["edits"][3]["was"], {"k": "stay", "t": "2026-06-01", "title": "Hospital stay"})
         self.assertEqual(self.ev("Outpatient CT", self.rebuild())["k"], "visit")
+
+
+with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+    DRAWER = f.read()
+
+
+def drawer_js(*names):
+    """The named functions of www/js/drawer.js (its other parts need the page), as code."""
+    return "".join(re.search(rf"^(?:function {n}\(.*?^\}}|const {n} = [^\n]*)\n", DRAWER, re.S | re.M).group(0) for n in names)
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_store_span)
+class FixTheDateOnThePage(unittest.TestCase):
+    """(needs-a-look 8, #1671) Which result a drawer row's Fix the date… moves, as the page works it out (drawer.js)."""
+
+    def moves(self, labs, events, zone="America/New_York"):
+        """For each event ({"t", "imp", "rows"}), the time of the result each of its rows' Fix the date… would move, or None."""
+        pre = drawer_js("rowSaid", "rowResult") + "var DATA = {labs: %s};" % json.dumps(labs)
+        return page_js("(useDates(%s), DATA.labs.forEach(s => (s.pts || []).forEach(p => { p.ts = zParse(p[0]); })),"
+                       " %s.map(e => e.rows.map((_, i) => rowResult({rows: e.rows, series: e.series, rowsFrom: e.rowsFrom}, i, {...e, ts: zParse(e.t)})?.p[0] ?? null)))"
+                       % (json.dumps(zone), json.dumps(events)), ["dates.js", "ranges.js"], pre)
+
+    def test_two_equal_draws_in_a_day_each_move_their_own(self):
+        glucose = {"name": "Glucose", "unit": "mg/dL", "imp": 1, "txt": [],
+                   "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95"], ["2025-03-14T20:00:00", 95, 70, 99, "", "95"]]}
+        culture = {"name": "Culture", "unit": "", "imp": 1, "pts": [],
+                   "txt": [["2025-03-14T08:00:00", "Negative"], ["2025-03-14T20:00:00", "Negative"]]}
+        rows = [["Glucose", "95", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]
+        got = self.moves([glucose, culture], [{"t": f"2025-03-14T{h}:00:00", "imp": 1, "rows": rows} for h in ("08", "20")])
+        self.assertEqual(got, [["2025-03-14T08:00:00"] * 2, ["2025-03-14T20:00:00"] * 2])
+
+    def test_a_row_never_moves_another_days_or_another_value(self):
+        culture = {"name": "Culture", "unit": "", "imp": 1, "pts": [], "txt": [["2025-06-14T15:00:00+00:00", "Negative"]]}
+        # (in New York the row's day reads June 14, as the other draw's)
+        self.assertEqual(self.moves([culture], [{"t": "2025-06-15T03:00:00+00:00", "imp": 1, "rows": [["Culture", "Negative"]]}]), [[None]])
+        glucose = {"name": "Glucose", "unit": "mg/dL", "imp": 1, "txt": [], "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95"]]}
+        self.assertEqual(self.moves([glucose], [{"t": "2025-03-14T08:00:00", "imp": 1, "rows": [["Glucose", "101", "mg/dL"]]}]), [[None]])
+
+    def test_a_row_that_may_be_either_of_two_offers_none(self):
+        glucose = {"name": "Glucose", "unit": "mg/dL", "imp": 1, "txt": [],
+                   "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95"], ["2025-03-14T20:00:00", 95, 70, 99, "", "95"]]}
+        self.assertEqual(self.moves([glucose], [{"t": "2025-03-14T00:00:00", "imp": 1, "rows": [["Glucose", "95", "mg/dL"]]}]), [[None]])
+
+    def test_the_one_result_with_the_value_whatever_its_time_or_the_one_with_the_unit(self):
+        hgb = {"name": "Hemoglobin", "unit": "g/dL", "imp": 1, "txt": [], "pts": [["2025-03-14T08:15:00", 14.2, None, None, "", "14.2"]]}
+        score = [{"name": "Score", "unit": u, "imp": 1, "txt": [], "pts": [["2025-03-14T08:00:00" + ("" if u else "Z"), 7, None, None, "", "7"]]} for u in ("", "pts")]
+        self.assertEqual(self.moves([hgb, *score], [{"t": "2025-03-14T08:00:00", "imp": 1,
+                                                     "rows": [["Hemoglobin", "14.2", "g/dL"], ["Score", "7", "pts"], ["Score", "7", ""]]}]),
+                         [["2025-03-14T08:15:00", "2025-03-14T08:00:00", "2025-03-14T08:00:00Z"]])
 
 
 if __name__ == "__main__":

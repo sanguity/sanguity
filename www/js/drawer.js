@@ -507,20 +507,24 @@ const rangeDash = t => { const s = String(t ?? "").trim(), parts = s.split(/(?!^
    in the range's cell, hidden from a screen reader, which hears the range and the flag in words. Where there's no room
    for the row on a line (a phone, or larger text), it stacks: the name, then the value and its flag, then the range,
    strip and sparkline (app.css .res-wrap; #829, #980: a long range wrapped on several lines) */
-/* text result point matching a drawer row (s.txt), used for Edited tag and Fix the date… (needs-a-look 8) */
-function rowTextPoint(d, i, ev) {
+/* the result a row's Fix the date… moves (needs-a-look 8, #1671), {s, p, txt} (txt: a text result), or null where it
+   can't be told for certain, which offers none: the one of the row's import and day, both as recorded (as the server
+   pairs a row with its result: crossmatch.py _rows_of), with its value; of several with it (the same value drawn twice
+   in a day), the one in the row's unit at its lab event's time. Never only the day's one result (rowPoint) */
+function rowResult(d, i, ev) {
   if (!ev) return null;
   const row = d.rows[i], name = d.series?.[i] ?? row[0], v = rowSaid(row.orig ? row.orig[0] : row[1]), from = d.rowsFrom?.[i];
-  const imp = from ? from[0] : ev.imp;
-  const day = from ? (typeof from[1] === "string" && /^\d{4}-\d{2}-\d{2}/.test(from[1]) ? from[1].slice(0, 10) : isoDay(zParse(from[1])))
-    : (typeof d.t === "string" && /^\d{4}-\d{2}-\d{2}/.test(d.t) ? d.t.slice(0, 10) : isoDay(ev.ts));
+  const imp = from ? from[0] : ev.imp, t = String((from ? from[1] : ev.t) ?? ""), unit = u => String(u ?? "").trim().toLowerCase();
+  let on = [];
   for (const s of DATA.labs) {
     if (s.watch || s.name !== name || (imp != null && s.imp != null && s.imp !== imp)) continue;
-    const on = (s.txt || []).filter(p => (typeof p[0] === "string" && /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? p[0].slice(0, 10) : isoDay(p.ts)) === day);
-    const p = on.find(p => rowSaid(p[1]) === v) || (on.length === 1 ? on[0] : null);
-    if (p) return {s, p, txt: true};
+    for (const [list, txt] of [[s.pts, false], [s.txt, true]]) for (const p of list || [])
+      if (String(p[0]).slice(0, 10) === t.slice(0, 10) && rowSaid(txt ? p[1] : p.orig ? p.orig.v : p.said || p[5] || p[1]) === v) on.push({s, p, txt});
   }
-  return null;
+  const u = unit(row.orig ? row.orig[1] : row[2]), inUnit = on.filter(x => unit(x.p.orig ? x.p.orig.uc?.from : x.s.unit) === u);
+  if (on.length > 1 && inUnit.length) on = inUnit;
+  if (on.length > 1) on = on.filter(x => zParse(x.p[0]) === zParse(t));
+  return on.length === 1 ? on[0] : null;
 }
 /* (needs-a-look 8, #1671) inline date picker for a single lab result row's Fix the date… */
 function openResultDayForm(box, target, ev, shown, opener) {
@@ -579,7 +583,7 @@ function resultTable(d, ev, resDayBox = null) {
       // its place, value and 6 months up to this draw, as every ledger row draws them (lab-ledger.js, #1268)
       const c = p ? labLedgerCells(s, p, s.pts.findLast(q => q.ts < p.ts) || null, {upTo: p.ts}) : null;
       c?.val.querySelector("small")?.before(" ");   // "14.1 g/dL" to a screen reader too, not "14.1g/dL"
-      const tx = !at[i] ? rowTextPoint(d, i, ev) : null, edTarget = p ? {s, p, txt: false} : tx;
+      const edTarget = rowResult(d, i, ev);
       return el("tr", {class: chart ? "link" : "", onclick: () => { if (chart) showSeries(sn); }},
         el("td", {}, chart ? el("button", {class: "cell-btn", type: "button", text: shown}) : shown, !looseSame(shown, n) ? el("small", {class: "muted", text: ` · ${n}`}) : null,   // #38
           SERIES.some(x => x.name === sn && x.n) ? renameButton("lab", sn) : null, explainButton(sn, true),
