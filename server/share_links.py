@@ -238,15 +238,17 @@ def listing(db, pid, uid=None):
 
 def other_units(db, link, data, nick):
     """(#1648) For the owner's list, never the link: the tests a link shows that also have results, in its dates, in a
-    unit it doesn't show: [{"lab": the test's name as shown, "unit"}], so the owner can make another."""
+    unit's series it doesn't show: [{"lab": the test's name as shown, "unit"}], so the owner can make another."""
     scope, day = json.loads(crypto.dec(link["scope"])), summary.days(db, link["created_by"])
-    form = lambda s: (units.test_of(s), common.unit_key(s.get("unit")))   # noqa: E731
-    labs = [s for s in data.get("labs") or [] if isinstance(s, dict) and not s.get("watch")]
-    here, out = {form(s) for s in _picked(db, link["profile_id"], scope, labs)}, {}
+    labs, out = [s for s in data.get("labs") or [] if isinstance(s, dict) and not s.get("watch")], {}
+    here = _picked(db, link["profile_id"], scope, labs)
+    shown, tests = {id(s) for s in here}, {units.test_of(s) for s in here}   # (the series themselves: two codes' can be in one unit)
     for s in labs:
-        if form(s) not in here and any(form(s)[0] == t for t, _ in here) \
+        test = units.test_of(s)
+        if id(s) not in shown and test in tests \
                 and any(isinstance(p, list) and p and _in(day(p[0]), scope) for p in [*(s.get("pts") or []), *(s.get("txt") or [])]):
-            out.setdefault(form(s), {"lab": _text(common.display_name(form(s)[0], nick, data.get("labNames") or {}), 200), "unit": _text(units.said(s.get("unit")), 50)})
+            out.setdefault((test, common.unit_key(s.get("unit"))),
+                           {"lab": _text(common.display_name(test, nick, data.get("labNames") or {}), 200), "unit": _text(units.said(s.get("unit")), 50)})
     return list(out.values())
 
 
