@@ -23532,7 +23532,7 @@ def csv_mapper_1383_check(check, browser, base, cookies):
         page.goto(base + f"/sources.html?profile={pid}#upload")
         page.wait_for_selector("#importer", state="visible")
         page.set_input_files("#pickFiles", files=[
-            {"name": f"{n} 1383.csv", "mimeType": "text/csv", "buffer": head + b"\n2025-05-02,Hemoglobin (fictional),13.9,low\n"}
+            {"name": f"{n} 1383.csv", "mimeType": "text/csv", "buffer": head + b"\n2025-05-02,Hemoglobin " + n.encode() + b" (fictional),13.9,low\n"}
             for n, head in (("a", b"Datum,Analyse,Ergebnis,Urteil"), ("b", b"Datum,Analyse,Ergebnis,Urteil"), ("c", b"Tag,Test,Wert,Urteil"))])
         page.wait_for_function(f"!!{last_card}?.querySelector('.imp-cols')", timeout=30000)
         many = js(f"(c => [c.querySelector('.imp-title').textContent, [...c.querySelectorAll('.imp-cols-name')].map(h => h.textContent), "
