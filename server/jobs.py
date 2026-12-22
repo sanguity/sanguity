@@ -1380,13 +1380,13 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
         for rel, cols in columns.items():
             if not isinstance(cols, dict):
                 raise Refused(f"{rel}: its columns must be an object.", 400)
-            headers = sniffed[rel].get("lookup_headers") or sniffed[rel]["headers"]
+            headers = sniffed[rel]["lookup_headers"]
             try:
                 good = csvmap.check_columns(headers, cols)
             except ValueError as e:
                 why = str(e).rstrip(".")
                 raise Refused(f"{rel}: {why}.", 400) from None
-            entry = {"headers": headers, "columns": {str(i): f for i, f in good.items()}}
+            entry = {"headers": headers, "line": sniffed[rel]["line"], "columns": {str(i): f for i, f in good.items()}}
             mid = sniffed[rel].get("matched_map_id")
             if isinstance(mid, int) and not isinstance(mid, bool):
                 entry["matched_map_id"] = mid
@@ -1863,11 +1863,11 @@ def _check_sniffed(raw, files):
         if (not isinstance(headers, list) or not (csv_labs.SNIFF_MIN_COLS <= len(headers) <= csv_labs.SNIFF_MAX_COLS)
                 or any(not _sniff_text_ok(h, csv_labs.SNIFF_HEADER_CHARS) for h in headers)):
             return None
-        lookup_headers = info.get("lookup_headers")
-        if lookup_headers is None:
-            lookup_headers = list(headers)
-        elif (not isinstance(lookup_headers, list) or len(lookup_headers) != len(headers)
-              or any(not _sniff_text_ok(h, csv_labs.MAX_HEADER) for h in lookup_headers)):
+        lookup_headers, line = info.get("lookup_headers"), info.get("line")
+        if (not isinstance(lookup_headers, list) or len(lookup_headers) != len(headers)
+                or any(not _sniff_text_ok(h, csv_labs.MAX_HEADER) for h in lookup_headers)):
+            return None
+        if not isinstance(line, int) or isinstance(line, bool) or not 0 <= line < csv_labs.HEAD_BYTES:   # (a byte a line)
             return None
         if (not isinstance(sample, list) or len(sample) > csv_labs.SNIFF_SAMPLE_ROWS
                 or any(not isinstance(row, list) or len(row) > len(headers)
@@ -1881,7 +1881,7 @@ def _check_sniffed(raw, files):
                         and isinstance(v, dict) and v.get("field") in csv_labs.FIELDS
                         and isinstance(v.get("guessed"), bool)):
                     clean_guess[k] = {"field": v["field"], "guessed": v["guessed"]}
-        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "sample": sample, "guess": clean_guess}
+        out[rel] = {"headers": headers, "lookup_headers": lookup_headers, "line": line, "sample": sample, "guess": clean_guess}
     return out
 
 
@@ -1910,9 +1910,10 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     match_again = bool((options or {}).get("match_again"))
     saved_maps = csvmap.all_for_profile(db, pid) if (pid and not name and not match_again and not opt_cols) else []
     csv_columns = {rel: csvmap.as_mapping(info["columns"]) for rel, info in opt_cols.items()} if opt_cols else None
+    csv_rows = {rel: {"line": info["line"], "headers": info["headers"]} for rel, info in opt_cols.items()} if opt_cols else None
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
                             _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
-                            saved_maps or None, csv_columns, match_again,
+                            saved_maps or None, csv_columns, match_again, csv_rows,
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
@@ -1931,9 +1932,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
                 if rel in sniffed and isinstance(claimed_id, int) and not isinstance(claimed_id, bool) and claimed_id in by_id:
                     m = by_id[claimed_id]
                     hdrs = sniffed[rel]["lookup_headers"]
-                    same_hdr = (tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in m["headers"])
-                                == tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in hdrs))
-                    if same_hdr:
+                    if csv_labs.same_headers(m["headers"], hdrs):
                         sniffed[rel]["matched_map_id"] = m["id"]
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()
                                                  if 0 <= i < len(hdrs) and f in csv_labs.FIELDS}
@@ -1942,9 +1941,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
             for rel, prev in options["prev_columns"].items():
                 if rel in sniffed and isinstance(prev, dict) and isinstance(prev.get("headers"), list) and isinstance(prev.get("columns"), dict):
                     hdrs = sniffed[rel]["lookup_headers"]
-                    same_hdr = (tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in prev["headers"])
-                                == tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in hdrs))
-                    if same_hdr:
+                    if prev["headers"] == hdrs:
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in prev["columns"].items()
                                                  if str(i).isascii() and str(i).isdigit() and 0 <= int(i) < len(hdrs) and f in csv_labs.FIELDS}
         return mod, None, [], None, {"columns": sniffed}

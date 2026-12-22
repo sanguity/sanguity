@@ -264,27 +264,25 @@ CHOSE_NOTHING = "it returned payments before anything was chosen"
 
 
 def _match_csv_maps(sniffed, csv_maps):
-    """Match sniffed CSV files against a profile's remembered csv_maps by evened-out header row. Pure (no DB/pepper).
-    Returns {rel: map_dict} for every file whose headers match a remembered map."""
+    """Match sniffed CSV files against a profile's remembered csv_maps by header row. Pure (no DB/pepper). Returns {rel:
+    map_dict} for every file whose header row is exactly a remembered map's (csv_labs.same_headers)."""
     if not csv_maps:
         return {}
     from . import csv_labs
     by_hdr = {}
     for m in csv_maps:
         if isinstance(m, dict) and isinstance(m.get("headers"), list) and isinstance(m.get("columns"), dict):
-            key = tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in m["headers"])
-            by_hdr[key] = m
+            by_hdr[tuple(m["headers"])] = m
     matched = {}
     for rel, info in sniffed.items():
-        hdrs = info.get("lookup_headers") or info["headers"]
-        key = tuple(csv_labs.even_header(h[:csv_labs.MAX_HEADER]) for h in hdrs)
-        if key in by_hdr:
-            matched[rel] = by_hdr[key]
+        m = by_hdr.get(tuple(info["lookup_headers"]))
+        if m and csv_labs.same_headers(m["headers"], info["lookup_headers"]):
+            matched[rel] = m
     return matched
 
 
 def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None,
-         csv_maps=None, csv_columns=None, match_again=False):
+         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
@@ -293,7 +291,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     values, only to an importer that READS_SCAN, #1672; account_key, the profile's key for a payments file's accounts'
     lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164; csv_maps, the profile's
     remembered lab spreadsheet column maps, matched inside the child against csv_labs.sniff (#1383); csv_columns,
-    {rel: {field: index}} chosen by hand on reread; match_again, True to re-enter column matching) and check(), as
+    {rel: {field: index}} chosen by hand on reread, and csv_rows, {rel: {"line", "headers"}}, the header row each was
+    chosen for: read with that row alone, csv_labs.parse; match_again, True to re-enter column matching) and check(), as
     plain values: {"importer", "problems"} with problems, else {"importer", "tied" (NAMEs), "problems": [], "cycle"
     (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a
     dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
@@ -325,6 +324,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                 if len(matched) == len(sniffed):
                     mod = get("csv")
                     csv_columns = {rel: {f: int(i) for i, f in m["columns"].items()} for rel, m in matched.items()}
+                    csv_rows = {rel: {"line": x["line"], "headers": x["lookup_headers"]} for rel, x in sniffed.items()}
                     csv_map_used = {rel: {"id": m["id"], "headers": m["headers"],
                                           "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
                                     for rel, m in matched.items()}
@@ -349,7 +349,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
         if mod.NAME == "csv" and csv_columns:
-            kw["mapping"] = csv_columns
+            kw.update(mapping=csv_columns, header_rows=csv_rows)
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
             picked = (choose or {}).get(chooses)

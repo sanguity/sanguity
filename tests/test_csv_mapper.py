@@ -11,6 +11,8 @@ import io
 import json
 import logging
 import os
+import random
+import re
 import shutil
 import sys
 import tempfile
@@ -106,6 +108,144 @@ class SniffUnit(unittest.TestCase):
         self.assertNotEqual(s1["lookup_headers"][0], s2["lookup_headers"][0])
         self.assertEqual(s1["lookup_headers"][0], h1)
         self.assertEqual(s2["lookup_headers"][0], h2)
+
+
+class RowsAddUp(unittest.TestCase):
+    """(#1383) Whatever a spreadsheet's header row and the columns matched, each of its rows becomes a result or is said:
+    the header row is never one of its results, and what's read is what was matched."""
+
+    DATE_TEST_VALUE = {"date": 0, "test": 1, "value": 2}
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="sanguity-rows-")
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def write(self, body):
+        p = os.path.join(self.d, "l.csv")
+        with open(p, "wb") as f:
+            f.write(body.encode("utf-8"))
+        return {"l.csv": p}
+
+    def matched(self, body, columns=None):
+        """(sniffed, parse's answer) of a file read with the columns matched in the row sniff() found."""
+        files = self.write(body)
+        info = csv_labs.sniff(files)["l.csv"]
+        return info, csv_labs.parse(files, {"l.csv": columns or self.DATE_TEST_VALUE},
+                                    {"l.csv": {"line": info["line"], "headers": info["lookup_headers"]}})
+
+    @staticmethod
+    def results(out):
+        return sum(e["k"] == "labitem" for e in out["data"]["events"])
+
+    def said(self, out):
+        """How many rows the warnings say weren't saved."""
+        w = " ".join(out["warnings"])
+        return sum(int(n) for n in re.findall(r"Skipped (\d+) row|Left out (\d+) result|: (\d+) lines? above", w) for n in n if n)
+
+    def test_a_result_is_never_the_header_row(self):
+        for head, rows in (
+                ("Datum;Analyse;Ergebnis;Bewertung", ["14.03.2025;Kalium;4,1;", "14.03.2025;Ferritin;12;low", "15.03.2025;Kalium;5,9;high", "16.03.2025;Kalium;4,4;"]),
+                ("Datum,Analyse,Ergebnis,Urteil", ["2025-03-14,Kalium,4.1,ok", "2025-03-15,Kalium,4.4,Normal", "2025-03-16,Kalium,4.2,Normal"]),
+                ("Drawn on,Investigation,Outcome,Unit,Notes", ["2025-03-14,Kalium,4.1,mmol/L,", "2025-03-15,Kalium,5.9,High,Abnormal", "2025-03-16,Kalium,4.4,mmol/L,"]),
+                ("Datum,Analyse,Ergebnis,Low,Hinweis", ["2025-03-14,Kalium,negativ,,low", "2025-03-15,Kalium,4.4,3.5,normal"]),   # a header naming "Low"
+                ("Datum;Analyse;Ergebnis;Urteil", ["2025-03-14;Kalium;4,1;", ";Ferritin;negativ;low", "2025-03-15;Kalium;4,2;"]),   # no date, no number
+                (";Analyse;Ergebnis;", ["2025-03-14;Kalium;4,1;", ";Ferritin;negativ;low"])):   # columns without a name
+            info, out = self.matched(head + "\n" + "\n".join(rows) + "\n")
+            self.assertEqual(info["headers"], head.split(";" if ";" in head else ","))
+            self.assertEqual(self.results(out) + self.said(out), len(rows), (head, out["warnings"]))
+            self.assertEqual(self.said(out), sum(r.startswith(";") for r in rows), out["warnings"])
+
+    def test_titles_blank_lines_and_sep(self):
+        rows = "14.03.2025;Kalium;4,1\n15.03.2025;Kalium;4,2\n"
+        for above, lines in (("Lab export for Robin (fictional)\n", "1 line above the column names wasn't read (line 1)."),
+                             ("Lab export for Robin (fictional);;\n\n;;\n", "1 line above the column names wasn't read (line 1)."),
+                             ("Robin Example (fictional), 12 Main St, Springfield\n", "1 line above the column names wasn't read (line 1)."),
+                             ("Patient;Robin (fictional);DOB;01.01.1990\n\nPrinted;16.03.2025\n", "2 lines above the column names weren't read (lines 1, 3)."),
+                             ("sep=;\n", None), ('"sep=;"\n\n', None), ("\n" * 30, None)):
+            info, out = self.matched(above + "Datum;Analyse;Ergebnis\n" + rows)
+            self.assertEqual(info["headers"], ["Datum", "Analyse", "Ergebnis"], above)
+            self.assertEqual(self.results(out), 2, above)
+            self.assertEqual(out["warnings"], [f"l.csv: {lines}"] if lines else [], above)
+        info, out = self.matched("sep=|\nDatum|Analyse, Probe|Ergebnis\n2025-03-14|Kalium, Serum|4,1\n")   # the delimiter it names
+        self.assertEqual((info["headers"], self.results(out)), (["Datum", "Analyse, Probe", "Ergebnis"], 1))
+
+    def test_line_breaks_in_quotes(self):
+        info, out = self.matched('"Datum\nder Probe",Analyse,Ergebnis,Notiz\n2025-03-14,Kalium,4.1,"nüchtern,\nmorgens"\n2025-03-15,Kalium,4.2,\n')
+        self.assertEqual(info["headers"][0], "Datum der Probe")
+        self.assertEqual((self.results(out), out["warnings"]), (2, []))
+
+    def test_a_quote_mark_left_open_is_said(self):
+        for close, kept in (("", 1), ('\n2025-03-17,Kalium,4.4,zu"\n2025-03-18,Kalium,4.5,', 2)):   # to the file's end, or a later quote mark
+            body = 'Datum,Analyse,Ergebnis,Notiz\n2025-03-14,Kalium,4.1,"offen\n2025-03-15,Kalium,4.2,\n2025-03-16,Kalium,4.3,' + close
+            _, out = self.matched(body)
+            self.assertEqual(self.results(out), kept)
+            n = body.strip().count("\n") - kept
+            self.assertTrue(out["warnings"][0].startswith(f'Skipped {n} rows inside a quote mark (") left open on an earlier line: l.csv line 3, '), out["warnings"])
+
+    def test_the_header_again_a_footer_and_rows_without_a_date_or_value(self):
+        _, out = self.matched("Datum;Analyse;Ergebnis\n14.03.2025;Kalium;4,1\nDatum;Analyse;Ergebnis\n15.03.2025;Kalium;4,2\n"
+                              ";Kalium;4,3\n16.03.2025;Kalium;\nEnde des Berichts\n")
+        self.assertEqual(self.results(out), 2)
+        self.assertEqual(out["warnings"], ["Skipped 1 row repeating the column names: l.csv line 3.",
+                                           "Skipped 1 row with no date: l.csv line 5.", "Skipped 1 row with no value: l.csv line 6.",
+                                           "Skipped 1 row with no test name: l.csv line 7."])
+
+    def test_known_column_names_too(self):   # read without matching: rows above and the header again are said, a title isn't
+        out = csv_labs.parse(self.write("My labs\nDatum,Analyse,Ergebnis\n2025-03-13,Kalium,4.0\nDate,Test,Value\n2025-03-14,Kalium,4.1\nDATE,Test,Value\n"))
+        self.assertEqual(self.results(out), 1)
+        self.assertEqual(out["warnings"], ["l.csv: 2 lines above the column names weren't read (lines 2, 3).",
+                                           "Skipped 1 row repeating the column names: l.csv line 6."])
+
+    def test_results_without_column_names_arent_matched(self):   # its first result would be taken for them
+        files = self.write("2025-03-14;Ferritin;12;low\n;Ferritin;negativ;low\n2025-03-15;Kalium;4,1;\n")
+        self.assertIsNone(csv_labs.sniff(files))
+        why = csv_labs.refusal(files)
+        self.assertEqual(why, "l.csv has no row of column names above its results, so it can't be read as a lab spreadsheet. " + csv_labs.NEEDS)
+
+    def test_read_with_the_row_matched_or_not_at_all(self):
+        files = self.write("Datum,Analyse,Ergebnis\n2025-03-14,Kalium,4.1\n")
+        for line, headers in ((1, ["Datum", "Analyse", "Ergebnis"]), (0, ["Datum", "Analyse", "Wert"]), (99, ["Datum", "Analyse", "Ergebnis"])):
+            with self.assertRaisesRegex(ValueError, "aren't the ones its columns were matched to"):
+                csv_labs.parse(files, {"l.csv": self.DATE_TEST_VALUE}, {"l.csv": {"line": line, "headers": headers}})
+
+    def test_a_remembered_layout_needs_the_same_header_row(self):
+        from server import importers
+        was = ["Datum", "Analyse", "Ergebnis #", "Ergebnis %"]
+        kept = [{"id": 7, "headers": was, "columns": {0: "date", 1: "test", 2: "value"}, "created": 1}]
+
+        def match(headers):
+            return importers._match_csv_maps({"l.csv": {"lookup_headers": headers}}, kept)
+        self.assertEqual(match(was)["l.csv"]["id"], 7)
+        self.assertEqual(match(["Datum", "Analyse", "Ergebnis %", "Ergebnis #"]), {})   # (even_header leaves the signs out)
+        self.assertEqual(match(was[:3]), {})
+        long = ["Datum", "Analyse", "E" * csv_labs.MAX_HEADER]   # cut: what follows isn't known
+        self.assertEqual(importers._match_csv_maps({"l.csv": {"lookup_headers": long}}, [{**kept[0], "headers": long}]), {})
+
+    def test_rows_add_up_in_made_up_files(self):
+        """A thousand files (one seed): titles, blank lines, sep=, any delimiter, words like "low" in the results, rows
+        without a date, a test or a value, the header again, footers, notes over two lines, more than 16 KB."""
+        rnd = random.Random(1383)
+        words = ["", "", "low", "high", "normal", "abnormal", "min", "ok", "H"]
+        for case in range(1000):
+            d = rnd.choice(",;\t")
+            head = rnd.choice([["Datum", "Analyse", "Ergebnis", "Urteil", "Notiz"], ["Drawn on", "Investigation", "Outcome", "Unit", "Notes"],
+                               ["When", "What", "How much", "Low", "High"], ["Dato", "Prøve", "Svar", "", "Merknad"]])
+            above = rnd.choice([[], [], ["Lab export"], ["Lab export" + d * 4, ""], ["", ""], [f"sep={d}"], [f"sep={d}", "Lab export"],
+                                [d.join(["Name", "Robin (fictional)", "DOB", "1990-01-01", ""])]])
+            rows, saved = [], 0
+            for i in range(rnd.randint(1, 30)):
+                kind = rnd.choice(["good"] * 6 + ["none", "date", "test", "value", "head", "foot"] if i else ["good"])
+                day, note = f"{2000 + i}-03-14", rnd.choice(["", "", "x" * rnd.choice([5, 2900]), '"two\nlines"', "normal"])
+                cells = {"good": [day, "Kalium", rnd.choice(["4", "negativ", "<5", "12 H"])], "none": ["", "", ""], "date": ["", "Ferritin", "7"],
+                         "test": [day, "", "7"], "value": [day, "Ferritin", ""], "head": head[:3], "foot": ["Ende", "", ""]}[kind]
+                extra = head[3:] if kind == "head" else ["", ""] if kind in ("none", "foot") else [rnd.choice(words), note]
+                rows.append(d.join(cells + extra))
+                saved += kind == "good"
+            said = sum(bool(r.strip(d)) for r in rows) - saved + sum(bool(a.strip(d)) and not a.startswith("sep=") for a in above)
+            body = "\n".join(above + [d.join(head)] + rows) + rnd.choice(["", "\n", "\n\n"])
+            info, out = self.matched(body)
+            self.assertEqual(info["headers"], head, (case, body[:300]))
+            self.assertEqual((self.results(out), self.said(out)), (saved, said), (case, body[:300], out["warnings"]))
 
 
 class CsvMapperAPI(unittest.TestCase):
@@ -422,6 +562,61 @@ class CsvMapperAPI(unittest.TestCase):
         finally:
             db.close()
 
+    COLS = {"0": "date", "1": "test", "2": "value"}
+
+    def read_with(self, pid, files, columns):
+        """Upload files, match their columns ({file: {index: field}}) and read them: the job, in review."""
+        jid = self.start(self.upload(files, pid=pid), pid=pid)
+        self.assertEqual(set(self.wait(jid, pid=pid)["columns"] or ()), set(columns))
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread", json={"columns": columns}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        return self.wait(jid, pid=pid)
+
+    def save(self, pid, j):
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.wait(j["id"], pid=pid)
+        self.assertEqual(j["state"], "done", j)
+        return j
+
+    def test_every_result_is_saved_whatever_its_flag_says(self):   # #1383: "low" in a result made it the header row
+        pid = self.fresh_profile("Flags (fictional)")
+        body = ("Datum;Analyse;Ergebnis;Bewertung\n14.03.2025;Kalium;4,1;\n14.03.2025;Ferritin;12;low\n"
+                "15.03.2025;Kalium;5,9;high\n16.03.2025;Kalium;4,4;\n")
+        j = self.save(pid, self.read_with(pid, {"l.csv": body}, {"l.csv": self.COLS}))
+        self.assertEqual((j["counts"]["results"], j["warnings"]), (4, []))
+
+    def test_every_result_of_a_long_file_is_saved(self):   # #1383: the card's column names and the read's are one row
+        pid = self.fresh_profile("Long rows (fictional)")
+        rows = [f"2025-03-{i:02d},Kalium,4.{i},ok,{'n' * 2900}" for i in range(1, 8)] + ["2025-03-08,Kalium,6.1,high,x", "2025-03-09,Kalium,4.0,ok,x"]
+        body = "Datum,Analyse,Ergebnis,Urteil,Notiz\n" + "\n".join(rows) + "\n"
+        self.assertGreater(len(body), 16384)
+        j = self.save(pid, self.read_with(pid, {"l.csv": body}, {"l.csv": self.COLS}))
+        self.assertEqual((j["counts"]["results"], j["warnings"]), (9, []))
+
+    def test_a_remembered_layout_reads_a_file_with_a_flag_and_only_its_own_header_row(self):
+        pid = self.fresh_profile("Remembered (fictional)")
+        self.save(pid, self.read_with(pid, {"a.csv": "Datum,Analyse,Ergebnis,Urteil\n2025-03-14,Kalium,4.1,ok\n"}, {"a.csv": self.COLS}))
+        jid = self.start(self.upload({"b.csv": "Datum,Analyse,Ergebnis,Urteil\n2025-04-14,Kalium,4.1,ok\n2025-05-14,Kalium,6.1,high\n"
+                                               "2025-06-14,Kalium,4.3,ok\n"}, pid=pid), pid=pid)
+        j = self.wait(jid, pid=pid)
+        self.assertIn("b.csv", j["csv_map_used"] or {})
+        self.assertEqual(self.save(pid, j)["counts"]["results"], 3)
+        # names that read alike but aren't the same ones: matched by hand, never read with the layout
+        jid = self.start(self.upload({"c.csv": "Datum,Analyse,Ergebnis %,Urteil\n2025-07-14,Kalium,41,ok\n"}, pid=pid), pid=pid)
+        j = self.wait(jid, pid=pid)
+        self.assertIsNone(j["csv_map_used"])
+        self.assertEqual(j["columns"]["c.csv"]["headers"][2], "Ergebnis %")
+
+    def test_what_isnt_read_is_on_the_review(self):
+        pid = self.fresh_profile("Said (fictional)")
+        j = self.read_with(pid, {"l.csv": "Lab export\nDatum,Analyse,Ergebnis\n2025-03-14,Kalium,4.1\nDatum,Analyse,Ergebnis\n,Kalium,4.2\nEnde\n"},
+                           {"l.csv": self.COLS})
+        self.assertEqual(j["counts"]["results"], 1)
+        self.assertEqual(j["warnings"], ["l.csv: 1 line above the column names wasn't read (line 1).",
+                                         "Skipped 1 row repeating the column names: l.csv line 4.",
+                                         "Skipped 1 row with no date: l.csv line 5.", "Skipped 1 row with no test name: l.csv line 6."])
+
     def test_long_headers_81_to_200_chars_round_trip(self):
         pid = self.fresh_profile("Long Headers (fictional)")
         prefix = "Very long column name " * 4   # 88 chars (> 80)
@@ -451,16 +646,22 @@ class CsvMapperAPI(unittest.TestCase):
         from unittest import mock
         files = {"a.csv": "/tmp/fake/a.csv"}
         # Non-ASCII digit in guess is dropped
-        got = jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "sample": [["1", "2", "3"]],
-                                             "guess": {"٠": {"field": "date", "guessed": False},
+        got = jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "lookup_headers": ["A", "B", "C"], "line": 0,
+                                             "sample": [["1", "2", "3"]], "guess": {"٠": {"field": "date", "guessed": False},
                                                        "0": {"field": "date", "guessed": False}}}}, files)
         self.assertEqual(got["a.csv"]["guess"], {"0": {"field": "date", "guessed": False}})
+        # (#1383) a header row's line it couldn't have, or none, is refused
+        row = {"headers": ["A", "B", "C"], "lookup_headers": ["A", "B", "C"], "line": 3, "sample": [["1", "2", "3"]], "guess": {}}
+        self.assertEqual(jobs._check_sniffed({"a.csv": row}, files)["a.csv"]["line"], 3)
+        for line in (None, True, -1, "0", 1.0, csv_labs.HEAD_BYTES):
+            self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "line": line}}, files), line)
         # Reject lone surrogate, bidi control, C0 control, non-kept dotfile, non-CSV extension
-        self.assertIsNone(jobs._check_sniffed({"a.csv": {"headers": ["A\ud800", "B", "C"], "sample": [], "guess": {}}}, files))
-        self.assertIsNone(jobs._check_sniffed({"a.csv": {"headers": ["A\u202e", "B", "C"], "sample": [], "guess": {}}}, files))
-        self.assertIsNone(jobs._check_sniffed({"a.csv": {"headers": ["A", "B", "C"], "sample": [["x\x07", "2", "3"]], "guess": {}}}, files))
-        self.assertIsNone(jobs._check_sniffed({".hidden.csv": {"headers": ["A", "B", "C"], "sample": [], "guess": {}}}, {".hidden.csv": "/tmp/h"}))
-        self.assertIsNone(jobs._check_sniffed({"a.pdf": {"headers": ["A", "B", "C"], "sample": [], "guess": {}}}, {"a.pdf": "/tmp/p"}))
+        for bad in ("A\ud800", "A\u202e"):
+            self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "headers": [bad, "B", "C"]}}, files))
+            self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "lookup_headers": [bad, "B", "C"]}}, files))
+        self.assertIsNone(jobs._check_sniffed({"a.csv": {**row, "sample": [["x\x07", "2", "3"]]}}, files))
+        self.assertIsNone(jobs._check_sniffed({".hidden.csv": row}, {".hidden.csv": "/tmp/h"}))
+        self.assertIsNone(jobs._check_sniffed({"a.pdf": row}, {"a.pdf": "/tmp/p"}))
 
         # Wrong mod returning columns is refused
         db = dbm.connect()
