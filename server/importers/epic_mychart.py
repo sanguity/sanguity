@@ -33,6 +33,7 @@ parse(files, org=..., tag=...). Compared with the old reader in build.py, its ou
 Standard library only, plus ccda.py from this package.
 """
 import collections
+import errno
 import hashlib
 import html
 import json
@@ -161,13 +162,14 @@ class _Out:
 
 
 def _load_json(files, rel, out):
-    """A JSON file of the export, or None (with a warning) when it can't be read. One that would take more memory than
-    a health record does, with the export's JSON read before it, refuses the upload (common.load_json, #1186)."""
+    """A JSON file of the export, or None (with a warning) when what it holds can't be read. One that would take more
+    memory than a health record does, with the export's JSON read before it, refuses the upload (common.load_json, #1186).
+    One that can't be opened, or a disk that can't read it (OSError), stops the import: a short one would pass for all of it."""
     try:
         doc = load_json(files[rel], rel, out.json_spent, **finite_json(out.not_finite))
     except TooLarge:
         raise
-    except (OSError, UnicodeDecodeError, ValueError) as e:
+    except (UnicodeDecodeError, ValueError) as e:
         out.warnings.append(f"{rel} couldn't be read ({type(e).__name__}: {str(e)[:80]}) and was left out.")
         return None
     if not isinstance(doc, dict):
@@ -415,6 +417,8 @@ def _cda_files(out, files, root):
                             return
                         yield name, raw
             except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, OSError, RuntimeError) as e:
+                if isinstance(e, OSError) and e.errno not in (None, errno.EINVAL):
+                    raise   # it can't be opened or read (_load_json); the two left are how a damaged zip's data and offsets fail
                 out.warnings.append(f"{rel} couldn't be unpacked ({type(e).__name__}) and was left out.")
 
 

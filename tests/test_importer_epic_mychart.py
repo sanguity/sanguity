@@ -429,6 +429,35 @@ class Parse(Tmp):
         self.assertIn("cut.xml is not well-formed XML", w)
         self.assertEqual(len([e for e in out["data"]["events"] if e["k"] == "visit"]), 2)   # the good ones still read
 
+    def test_a_file_that_cant_be_opened_stops_the_import(self):
+        """A file of the export that's there but can't be opened or read (a disk error, too many files open, gone since) is
+        no damaged file to leave out: a short import would pass for the whole export. It stops, and nothing is saved."""
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        with open(os.path.join(d, "visit-records", "loose.xml"), "w") as f:
+            f.write("<other/>")
+        files = reg.files_in(d)
+        self.assertTrue(epic.parse(files)["data"]["events"])
+        read = [r for r in files if r.endswith((".json", ".xml", ".zip"))]
+        self.assertEqual(len(read), 7, read)
+        for rel in read:
+            with self.subTest(rel), self.assertRaises(FileNotFoundError):
+                epic.parse({**files, rel: files[rel] + ".gone"})
+
+    def test_a_zip_damaged_inside_is_skipped_with_a_warning(self):
+        """What unpacking says of a damaged zip can look like a disk's error (OSError): it's left out, said, all the same."""
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        p = os.path.join(d, "visit-records", "damaged.zip")
+        with zipfile.ZipFile(p, "w", zipfile.ZIP_BZIP2) as z:
+            z.writestr("DOC.XML", os.urandom(5000))
+        with open(p, "r+b") as f:
+            f.seek(60)
+            f.write(b"x" * 30)
+        with zipfile.ZipFile(p) as z, self.assertRaises(OSError):
+            z.read("DOC.XML")
+        out = epic.parse(reg.files_in(d))
+        self.assertIn("damaged.zip couldn't be unpacked", " ".join(out["warnings"]))
+        self.assertEqual(len([e for e in out["data"]["events"] if e["k"] == "visit"]), 2)
+
     def test_a_zip_inside_is_held_to_the_zip_bomb_rule(self):
         """(#1186) visit-records/*.zip is a zip inside the upload, kept as a file and unpacked here: a 40 KB export whose
         one XML was 40 MB of "<a/>" deflated 1000:1 took 1 GB of the server's memory, three of them more than 3 GB."""
