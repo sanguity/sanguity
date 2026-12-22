@@ -197,6 +197,91 @@ class Rule(unittest.TestCase):
                          ["Potassium", "3.2", "mmol/L", "3.5-5.1", "L"])
 
 
+class ManyCopies(unittest.TestCase):
+    """Many copies of one result, each found by its value and time, never compared with every other."""
+    T = "2026-12-14T08:00:00Z"
+
+    @classmethod
+    def setUpClass(cls):
+        with mock.patch.object(sync, "start", lambda: None):   # (the pepper, for the pairs' refs)
+            TestClient(main.app, base_url="http://testserver").__enter__().__exit__(None, None, None)
+
+    def records(self, n, ranges=1):
+        """Two imports, each with n copies of one Potassium and of one result in words, each copy with its row."""
+        labs, events, details = [], [], {}
+        for imp in (1, 2):
+            pts = [[self.T, 4.1, *((3.5, 5.1 + k % ranges) if k % 2 else (None, None)), "", "4.1", "src", None] for k in range(n)]
+            labs += [{**S("Potassium", "mmol/L", "2823-3", imp), "panel": "BMP", "pts": pts, "txt": []},
+                     {**S("Blood culture", "", None, imp), "panel": "", "pts": [], "txt": [[self.T, "Detected"] for _ in range(n)]}]
+            for k in range(n):
+                events.append({"id": len(events) + 1, "k": "labitem", "t": self.T, "imp": imp, "title": "BMP"})
+                details[str(len(events))] = {"type": "labitem", "rows": [["Potassium", "4.1", "mmol/L", "", ""], ["Blood culture", "Detected", "", "", ""]]}
+        return {"labs": labs, "events": events, "details": details}
+
+    @staticmethod
+    def steps(f):
+        """How many lines of server/ run in f()."""
+        n, was, here = 0, sys.gettrace(), os.path.join(ROOT, "server") + os.sep
+
+        def line(frame, event, arg):
+            nonlocal n
+            n += event == "line"
+            return line
+        sys.settrace(lambda frame, event, arg: line if frame.f_code.co_filename.startswith(here) else None)
+        try:
+            f()
+        finally:
+            sys.settrace(was)
+        return n
+
+    def test_the_work_grows_as_their_number_does(self):
+        def rows(d):
+            at = cm._rows(d)
+            for s in d["labs"]:
+                for p in s["pts"] + s["txt"]:
+                    cm._row_of(at, s, p)
+
+        def page(d, *decided):   # "Not the same" said of the two imports' copies: every pair is answered
+            with mock.patch.object(cm, "_decided", lambda *_: [*decided]):
+                cm.apply(None, 1, d)
+
+        def preview(d):
+            with mock.patch.object(records, "assemble", lambda *_: d):
+                self.assertEqual(len(cm.for_preview(None, 1, {"labs": d["labs"][:1]}, {})), len(d["labs"][0]["pts"]))
+        d = self.records(1)
+        ka, kb = cm.pair_keys(d["labs"][0], 0, d["labs"][2], 0)
+        no = {"id": 1, "pair": cm.pair_hash(ka, kb), "a_key": crypto.enc(ka), "b_key": crypto.enc(kb), "same": 0, "value": None, "at": 1, "username": None}
+        for name, f, ranges in (("a result's row", rows, 1), ("the page's possible matches", page, 1), ("the same, answered", lambda d: page(d, no), 1),
+                                ("the review", preview, 1), ("one result's copies", cm.copies, 1), ("copies with ranges of their own", cm.copies, 10 ** 6),
+                                ("copies said not to be the same", lambda d: cm.copies(d, {no["pair"]}), 1), ("results in words", cm.word_flags, 1)):
+            with self.subTest(name):
+                few, many = (self.steps(lambda d=self.records(n, ranges): f(d)) for n in (50, 400))
+                self.assertLess(many, 12 * few, "eight times the copies")   # (each compared with every other: 64 times the work)
+
+    def test_what_is_found_is_what_the_rule_says(self):
+        """Every pair of a thousand small sets, by match() on each two and by candidates()."""
+        import itertools, random
+        rnd, found = random.Random(96), 0
+        times = [self.T, "2026-12-14T08:14:00Z", "2026-12-14T10:05:00+02:00", "2026-12-14T08:15:30", "2026-12-14T08:16:00", "2026-12-14", "2026-12-14T12:00:00",
+                 "2026-12-14T23:55:00-05:00", "2026-12-15T00:05:00Z", "2026-12-15", "no time"]
+        tests = [("Sodium, Blood", ("mmol/L", "mEq/L"), (None, "2951-2")), ("MCHC", ("g/dL", "%", "g/L"), (None, "99999-9")),
+                 ("Fictional marker", ("mg/L", "mg/dL", "ug/mL", "IU/L", ""), (None, "99999-9", "88888-8")), ("fictional marker", ("mg/L",), (None, "99999-9"))]
+        for _ in range(1200):
+            labs = []
+            for _ in range(rnd.randint(2, 6)):
+                name, u, codes = rnd.choice(tests)
+                pts = [[rnd.choice(times), *rnd.choice(((5, None, None, "", "5"), (50, None, None, "", "50"), (0.5, None, None, "", "0.5"), (5, None, None, "", "<5"),
+                                                        (5000, None, None, "", "5000"), (None, None, None, "", "4,5"), (None, None, None, "", "Negative")))]
+                       for _ in range(rnd.randint(1, 4))]
+                labs.append({**S(name, rnd.choice(u), rnd.choice(codes), rnd.randint(1, 3)), "pts": pts})
+            at = [(i, n) for i, s in enumerate(labs) for n in range(len(s["pts"]))]
+            want = sorted(tuple(sorted((a, b), key=lambda q: (labs[q[0]]["imp"], q))) for a, b in itertools.combinations(at, 2)
+                          if a[0] != b[0] and cm.match(labs[a[0]], labs[a[0]]["pts"][a[1]], labs[b[0]], labs[b[0]]["pts"][b[1]]))
+            self.assertEqual(cm.candidates(labs), want, labs)
+            found += len(want)
+        self.assertGreater(found, 300)
+
+
 class CrossSource(unittest.TestCase):
     """A file import and a connected source's sync bringing the same results."""
 
