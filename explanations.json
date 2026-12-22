@@ -754,10 +754,10 @@
  ],
  "terms": [
   {"id": "flag-high", "group": "results", "term": "▲ High", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
-   "text": "The lab's report marked this result above the range it printed, or the figure sat above the range it printed or a range set in Profile, Labs and ranges when the report gave no flag.",
+   "text": "The lab's report marked this result as high, or its value is above the range shown with it: the report's own, or the range set in Profile, Labs and ranges when the report gave none.",
    "allow": {"text": ["above the range"]}, "source": "sanguity"},
   {"id": "flag-low", "group": "results", "term": "▼ Low", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
-   "text": "The lab's report marked this result below the range it printed, or the figure sat below the range it printed or a range set in Profile, Labs and ranges when the report gave no flag.",
+   "text": "The lab's report marked this result as low, or its value is below the range shown with it: the report's own, or the range set in Profile, Labs and ranges when the report gave none.",
    "allow": {"text": ["below the range"]}, "source": "sanguity"},
   {"id": "flag-flagged", "group": "results", "term": "◆ Flagged", "where": ["lab-results", "labs-legend", "latest", "overview-keylabs"],
    "text": "The lab's report marked this result as flagged without saying which way.",
