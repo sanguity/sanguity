@@ -920,6 +920,9 @@ class Log(unittest.TestCase):
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), [[k for _, k in days] for _, days in self.PHONE_DAYS])
 
     def test_summary_and_share_links_only_when_ticked(self):
+        zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
+        self.addCleanup(zone, "")
+        zone("Asia/Tokyo")
         self.log(t=D(-1) + "T08:05", note=NOTE)
         self.log(t=D(-2) + "T08:10", status="skipped")
         # the visit summary offers it, unticked
@@ -944,6 +947,9 @@ class Log(unittest.TestCase):
         tok = self.c["robin"].post(f"/api/profiles/{self.pid}/links", json={"sections": ["medlog"]}, headers=H).json()["path"].split("#")[1]
         view = client().post("/api/share/view", json={"token": tok}, headers=H).json()
         self.assertIn(NOTE, json.dumps(view))
+        self.assertIn('"tz": "Asia/Tokyo"', json.dumps(self.data()["doses"]), "kept with the dose, for those on the profile")
+        self.assertNotIn("Tokyo", json.dumps(view), "and not in what a link shows")
+        self.assertNotIn("Tokyo", json.dumps(measures.blocks(measures.Ctx({"tz": "UTC"}, self.data(), {}), ["medlog"], lambda d: True)), "nor in the visit summary")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
