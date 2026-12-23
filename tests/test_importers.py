@@ -325,6 +325,13 @@ class Registry(unittest.TestCase):
                 self.assertEqual(p, [f"lab series 0: its {field} must be an object"], (field, bad))
                 self.assertNotIn("SECRET", " ".join(p))
 
+    @staticmethod
+    def lab_day(detail):
+        return {"events": [{"id": 1, "t": "2026-01-01", "k": "lab", "title": "Labs", "imp": 1},
+                           {"id": 2, "t": "2026-01-01", "k": "labitem", "title": "Panel", "imp": 1}],
+                "details": {"1": detail, "2": {"type": "lab", "rows": [["Sodium", "140", "mmol/L", ""]]}},
+                "labs": [{"name": "Sodium", "unit": "mmol/L", "imp": 1, "pts": [["2026-01-01", 140, None, None, "", "140"]]}]}
+
     def test_a_value_of_another_kind_where_a_page_reads_text_or_a_list(self):
         """Refused at the review, in words naming the field, never what it held: one such value and a page of the
         profile couldn't load. One stored before is read as if it weren't there."""
@@ -346,13 +353,21 @@ class Registry(unittest.TestCase):
                           ({"watch": {"tz": ["SECRET"]}}, "the watch data's tz must be text"),
                           ({"watch": {"metrics": [{"key": "x"}, {"key": "y", "unit": 7}]}}, "the watch data's metric 1: its unit must be text")):
             self.assertEqual(reg.check(out(**bad), {}), [said], bad)
-        from server import emergency, hrzones, insurance, problems, records, units
+        from server import emergency, fhir_export, hrzones, insurance, problems, records, units
         for odd in ([], ["x"], {"a": 1}, 5):
             self.assertIsNone(records._listed({"type": odd}))
             self.assertEqual(problems.allergies(out(problem={"type": "Allergy", "substance": "Peanut", "reactions": 5 if odd == ["x"] else odd})["data"])[0][0]["reactions"], [])
             self.assertEqual(emergency._providers(out(detail=odd or "x")["data"]), [])
             self.assertIsNone(hrzones._zone(odd))
             self.assertEqual(units.conversions("glucose", odd), units.conversions("glucose", None))
+            # a lab day's details of another kind, among results the drawer lists: the page's rows are still named
+            day = self.lab_day(odd)
+            records._row_series(day)
+            self.assertEqual(day["details"]["2"].get("series"), ["Sodium"])
+        allergy = {"type": "Allergy", "substance": "Peanut", "reactions": "Hives"}   # a text alone is one reaction, wherever it's read
+        self.assertEqual(problems.allergies({"problems": [allergy]})[0][0]["reactions"], ["Hives"])
+        b = types.SimpleNamespace(rid=lambda *a: "x", subject=lambda: {"display": "x"})
+        self.assertEqual([[m["text"] for m in r["manifestation"]] for r in next(iter(fhir_export._problems(b, {"problems": [allergy]})))["reaction"]], [["Hives"]])
         self.assertEqual(len(insurance.from_records({"costs": [{"id": 1, "kind": [], "ins": "Fictional Plan"}]}, [], [])["plans"]), 1)
 
     def test_long_texts(self):

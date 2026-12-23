@@ -108,6 +108,12 @@ def none_known(data):
     return list(out.values())
 
 
+def reactions(p):
+    """An allergy's reactions as a list: a text alone, as a file once saved may have it, is one; any other kind, none."""
+    told = p.get("reactions")
+    return told if isinstance(told, list) else [told] if isinstance(told, str) and told.strip() else []
+
+
 def allergies(data):
     """(allergies [{name, reactions, severity, criticality, date, src}], the words of the records saying there are none or
     "" (none_known; "No known food allergies (as recorded by Clinic A); NKDA"), the last one's sources or "").
@@ -127,7 +133,7 @@ def allergies(data):
         if not name or (ended(p) and name.lower() not in seen):
             continue
         a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": "", "_said": {"severity": [], "criticality": []}})
-        for r in p["reactions"] if isinstance(p.get("reactions"), list) else []:
+        for r in reactions(p):
             r = _text(r)
             if r and r.lower() not in (x.lower() for x in a["reactions"]):
                 a["reactions"].append(r)

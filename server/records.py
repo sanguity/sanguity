@@ -1169,7 +1169,7 @@ def _row_series(data):
     at, own = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and e.get("k") == "labitem"}, collections.defaultdict(dict)
     for e in data.get("events") or []:
         if isinstance(e, dict) and e.get("k") == "lab":
-            ids = (details.get(str(e["id"])) or {}).get("ids")
+            ids = d.get("ids") if isinstance(d := details.get(str(e["id"])), dict) else None   # (a stored file's may be another kind)
             for x in (at[str(i)] for i in ids if str(i) in at) if isinstance(ids, list) else ():
                 own[(x.get("imp"), str(x.get("t") or "")[:10])].setdefault(e["id"], []).append(x)
     for e in (x for of in own.values() if len(of) > 1 for xs in of.values() for x in xs):

@@ -56,7 +56,7 @@ Written as it's sent, a resource at a time, like Export everything (export.py).
 """
 import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
 
-from . import clock, crypto, ecg, edits, export, medications, profiles as prof, settings
+from . import clock, crypto, ecg, edits, export, medications, problems, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -738,7 +738,7 @@ def _problems(b, data):
         status = str(p.get("status") or "").strip()
         date = str(p.get("date") or "")[:10] or None
         if p.get("type") == "Allergy":
-            sev = str(p.get("severity") or "").lower()
+            sev, told = str(p.get("severity") or "").lower(), problems.reactions(p)
             crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower())
             system = {"SNOMED CT": "http://snomed.info/sct", "RxNorm": RXNORM}.get(p.get("system"), p.get("system")
                                                                                    if str(p.get("system") or "").startswith(("http", "urn:")) else None)
@@ -747,8 +747,8 @@ def _problems(b, data):
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
                           "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding(system, p.get("code")) if system else None),
                           "patient": b.subject(), "onsetDateTime": date,
-                          "reaction": [{"manifestation": [cc(r) for r in p.get("reactions") or [] if _text(r)],
-                                        "severity": sev if sev in ("mild", "moderate", "severe") else None}] if p.get("reactions") else []})
+                          "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
+                                        "severity": sev if sev in ("mild", "moderate", "severe") else None}] if told else []})
             continue
         code = CONDITION_STATUS.get(status.lower())
         cat = "health-concern" if p.get("type") == "Health concern" else "problem-list-item" if code else "encounter-diagnosis"

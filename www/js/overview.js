@@ -7,6 +7,7 @@ const ovNoneKnown = p => ["716186003", "409137002", "429625007", "428607008"].in
 // hint text built from the data, so no provider or insurer names live in the page
 const listOf = (xs, sep = " and ") => { const u = [...new Set(xs.filter(Boolean))]; return u.length < 2 ? (u[0] || "") : u.slice(0, -1).join(", ") + sep + u.at(-1); };
 const monthYear = d => zdate(dayTs(d.slice(0, 10))).toLocaleDateString(undefined, {month: "short", year: "numeric"});
+const reactionsOf = p => Array.isArray(p.reactions) ? p.reactions : typeof p.reactions === "string" && p.reactions.trim() ? [p.reactions.trim()] : [];   // an allergy's (a text alone, as a file once saved may have it, is one)
 function insurerSpans(rows) {   // [[insurer, first date, last date]] in order of first claim
   const by = new Map();
   for (const r of rows) { if (!r.ins) continue; const v = by.get(r.ins); if (!v) by.set(r.ins, [r.d, r.d]); else { if (r.d < v[0]) v[0] = r.d; if (r.d > v[1]) v[1] = r.d; } }
@@ -610,7 +611,7 @@ function ovRecord() {
     for (const p of allergies) ac.append(el("div", {class: "ov-row still"},
       el("span", {class: "n plain", text: p.substance || p.name.replace(/^Allergy: /, "")}),
       el("span", {class: "r", text: p.date ? fmtD(dayTs(p.date)) : ""}),
-      el("span", {class: "s", text: [(p.reactions || []).length ? "Reaction: " + p.reactions.join(", ") : "", p.severity ? "Severity: " + p.severity : "",
+      el("span", {class: "s", text: [reactionsOf(p).length ? "Reaction: " + reactionsOf(p).join(", ") : "", p.severity ? "Severity: " + p.severity : "",
         p.criticality ? "Criticality: " + p.criticality : "", p.status && p.status !== "Active" ? p.status : ""].filter(Boolean).join(" · ")})));
     left.push(ac);
   }
