@@ -656,7 +656,7 @@ def _scheduled(c, key, keep):
              if isinstance(d, dict) and d.get("med") == key and _day(d.get("t"))]
     doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if medications.med_key(d["name"]) == key]
     return med_log.schedule_counts(lines, doses, days, now, med.get("stop"), medications.gaps(med),   # (#1161: not between its times taken)
-                                   med.get("start"))   # (#1412: nor before it started)
+                                   med.get("start"), med.get("ended"))   # (#1412: nor before it started)
 
 
 def medlog(c, keep, most):

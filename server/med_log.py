@@ -231,11 +231,12 @@ def _min(hm):
     return int(hm[:2]) * 60 + int(hm[3:5])
 
 
-def scheduled(lines, day, stop=None, gaps=(), start=None):
+def scheduled(lines, day, stop=None, gaps=(), start=None, ended=None):
     """The doses a medication's schedule lines (med_reminders.listing's, its own) give on a day: [(time "HH:MM",
     {amount, unit})] by time, two at one time two; a paused line gives none. stop: the day the records say it stopped
     (it ends its lines); gaps: the days between the times it was taken (medications.gaps, #1161), which give none;
-    start: the day the records say it started (#1412: none before it, whatever a line's from)."""
+    start: the day the records say it started (#1412: none before it, whatever a line's from);
+    ended: the day the records stopped its latest listing, an earlier one active still (med_reminders.ends)."""
     from . import med_reminders
     k, iso = med_reminders.DAYS[day.weekday()], day.isoformat()
     if any(a <= iso <= b for a, b in gaps):
@@ -243,9 +244,9 @@ def scheduled(lines, day, stop=None, gaps=(), start=None):
     out = []
     for r in lines:
         if r.get("asneeded") or r.get("paused") or k not in (r.get("days") or ()) or not r.get("from") \
-                or med_reminders.begins(r, {"start": start}) > iso:
+                or med_reminders.begins(r, {"start": start}) > iso or med_reminders.off(r, iso):
             continue
-        last, _ = med_reminders.ends(r, {"stop": stop})
+        last, _ = med_reminders.ends(r, {"stop": stop, "ended": ended})
         if last and last < iso:
             continue
         amounts = r.get("amounts") or []
@@ -301,7 +302,7 @@ def match(sched, doses):
     return got, other
 
 
-def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None):
+def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, ended=None):
     """{"scheduled", "taken" (late ones included), "late", "skipped", "other"} of the doses a medication's schedule
     gives on the days (dates) up to today, each counted once its time has come (now: the person's wall-clock datetime)
     or a dose is logged for it; other: the doses logged on those days, up to today, that aren't one of them. doses: the
@@ -315,7 +316,7 @@ def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None):
     sched = []
     for i in range((last - first).days + 1):
         day = first + timedelta(days=i)
-        sched += [(f"{day.isoformat()}T{at}", a) for at, a in scheduled(lines, day, stop, gaps, start)]
+        sched += [(f"{day.isoformat()}T{at}", a) for at, a in scheduled(lines, day, stop, gaps, start, ended)]
     lo, hi = first.isoformat(), last.isoformat()
     got, other = match(sched, [d for d in doses if lo <= str(d.get("t") or "")[:10] <= hi])
     want, today, at_now = {d.isoformat() for d in days}, now.date().isoformat(), now.strftime("%Y-%m-%dT%H:%M")

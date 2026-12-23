@@ -991,6 +991,84 @@ class InTheRecords(unittest.TestCase):
         profiles.delete_profile(db, pid)
         db.close()
 
+    def test_a_schedule_that_ended_stays_ended_until_turned_on(self):
+        """A schedule set before the records stopped a later strength ended then: with the earlier strength listed as active
+        still, it doesn't start again by itself, on Today, in Household, the counts, the supply or the calendar feed. Someone turns it on: it gives doses from that day, none for the days between. A new one runs."""
+        import datetime as dt
+        from server import clock, export, household, med_log, med_reminders, profiles, supply
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "An old schedule (fictional)", owner_id=uid)
+        p = f"/api/profiles/{pid}"
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("a", iso(-60), "Fictorin 20 mg tablet", instructions="2 daily", status="Active")), "connection:9", fmt="fhir")
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-60)})
+        self.assertEqual(r.status_code, 201, r.text)
+        rid = r.json()["id"]
+        need = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "asneeded": True, "days": every, "start": iso(-60)}).json()["id"]
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("b", iso(-50), "Fictorin 5 mg tablet", instructions="1 daily for 5 days", status="Completed")), "connection:9", fmt="fhir")
+
+        def runs():   # the days each place gives its 8:00 dose of: 11 days ago to tomorrow's, -50 the last before
+            m, lines = med_reminders.current(db, pid)["fictorin"], [x for x in med_reminders.listing(db, pid) if not x["asneeded"]]
+            self.assertTrue(m["current"])
+            days = [n for n in (-51, -50, -49, -2, -1, 0, 1)]
+            got = [n for n in days if med_log.scheduled(lines, today + dt.timedelta(days=n), m["stop"], medications.gaps(m), m["start"], m.get("ended"))]
+            self.assertEqual([n for n in days if supply.use_on(lines, today + dt.timedelta(days=n), m, "tablet")], got)
+            self.assertEqual([n for n in days if household.today_doses(household._meds(db, pid, None), lines, [], today + dt.timedelta(days=n))[0]], got)
+            n = med_log.schedule_counts(lines, [], [today + dt.timedelta(days=n) for n in days], dt.datetime.combine(today, dt.time(23, 59)), m["stop"], medications.gaps(m), m["start"], m.get("ended"))
+            self.assertEqual(n["scheduled"], len([n for n in got if n <= 0]))
+            if shutil.which("node") or os.environ.get("CI"):
+                from pagejs import page_js
+                data = self.c.get(p + "/data").json()
+                js = page_js(f"DATA.medications = {json.dumps(data['medications'])}, DATA.reminders = {json.dumps(med_reminders.listing(db, pid))}, medsLoad(), "
+                             f"{json.dumps([iso(n) for n in days])}.map(d => [mrDoses(MEDS[0], d).length, !!mrAsNeeded(MEDS[0], d)])",
+                             ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                self.assertEqual([n for n, (d, _) in zip(days, js) if d], got)
+                needed = [n for n in days if household._as_needed(household._meds(db, pid, None)["fictorin"], [x for x in med_reminders.listing(db, pid) if x["asneeded"]], iso(n))]
+                self.assertEqual([n for n, (_, d) in zip(days, js) if d], needed)
+            return got, len(med_reminders.feed_events(db, pid, True, today)[0])
+        self.assertEqual(runs(), ([-51, -50], 0))
+        if shutil.which("node") or os.environ.get("CI"):   # what the drawer says of it
+            from pagejs import page_js
+            state = lambda: page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), "   # noqa: E731
+                                    f"(r => [mrAsleep(r, MEDS[0]), mrState(r, MEDS[0]).cls, mrState(r, MEDS[0]).text.replace(/^Ended .*?: /, '')])({json.dumps(med_reminders.listing(db, pid, [rid])[0])})",
+                                    ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+            self.assertEqual(state(), [True, "ended", "one listing of this medication stopped then. It stays off until it’s turned on"])
+        # Remind me off, or paused, isn't turning it on
+        for off in ({"on": False}, {"paused": True}):
+            self.assertEqual(self.c.patch(p + f"/medications/reminders/{rid}", headers=H, json=off).status_code, 200)
+        self.assertNotIn("resumed", med_reminders.get(db, pid, rid))
+        r = self.c.patch(p + f"/medications/reminders/{rid}", headers=H, json={"on": True, "paused": False})
+        self.assertEqual((r.status_code, r.json()["reminder"]["resumed"]), (200, [[iso(-50), iso(0)]]))
+        self.assertEqual(runs(), ([-51, -50, 0, 1], 1))
+        if shutil.which("node") or os.environ.get("CI"):
+            self.assertEqual(state()[:2], [False, "remind"])
+        m = med_reminders.current(db, pid)["fictorin"]
+        self.assertIsNone(household._as_needed(m, [x for x in med_reminders.listing(db, pid) if x["id"] == need], iso(0)), "the other line is still ended")
+        # changed after: still on, the days between still none; its export has it, and one that isn't a day isn't kept
+        line = med_reminders.listing(db, pid, [rid])[0]
+        r = self.c.put(p + f"/medications/reminders/{rid}", headers=H, json={"med": "fictorin", "times": ["09:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-60), "was": line["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(runs(), ([-51, -50, 0, 1], 1))
+        line = med_reminders.listing(db, pid, [rid])[0]
+        self.assertEqual(export._reminder(line)["resumed"], [[iso(-50), iso(0)]])
+        for bad in ("x", [["2026-01-01"]], [["<b>", None]], [[iso(-50), 5]], {"a": 1}, [[iso(-50), None]] * 500):
+            self.assertRaises(ValueError, export._reminder, {**line, "resumed": bad})
+        # a new one, set with the records as they are, runs
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["20:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-1)})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.c.delete(p + f"/medications/reminders/{rid}", headers=H).status_code, 200)
+        self.assertEqual(runs(), ([-1, 0, 1], 1))
+        # the records stop a later one still: ended again
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("c", iso(-1), "Fictorin 10 mg tablet", instructions="1 once", status="Completed")), "connection:9", fmt="fhir")
+        self.assertEqual(runs(), ([-1], 0))
+        profiles.delete_profile(db, pid)
+        db.close()
+
     def test_a_stop_to_come_is_current_until_then(self):
         """A stop dated ahead (a course of one's own, a stop planned with Stopped taking, an end the records give) leaves the
         medication current until that day, everywhere: a schedule can be set, its supply counted, Household gives its doses,

@@ -287,6 +287,22 @@ def _stop(spans):
     return max([s["to"] for s in spans if s["stopped"]] + [s["until"] for s in spans if s.get("still")])
 
 
+def _ended(spans):
+    """{"ended": the day} where the latest listing stopped while the medication is current by an earlier one ("still"), so
+    that it has no stop then, or a later one; else {}. A schedule set before it ended that day, and stays so until someone
+    turns it on (med_reminders.ends): the records don't say which of the two it was for."""
+    if not spans or not spans[-1]["stopped"]:
+        return {}
+    stop = _stop(spans)
+    return {"ended": spans[-1]["to"]} if stop is None or stop > spans[-1]["to"] else {}
+
+
+def _set_stop(m):
+    m["stop"] = _stop(m["spans"])
+    m.pop("ended", None)
+    m.update(_ended(m["spans"]))
+
+
 def _end(s, day, reason="", given=True):
     """Span s stopped by the person, on day (given), or on no day they gave."""
     s.pop("still", None)
@@ -350,7 +366,7 @@ def _lay_out(key, g):
     starts = [s["from"] for s in spans] + [f["t"] for f in fills]
     return {"name": name, "key": key, "rxnorm": sorted({s["rxnorm"] for s in spans if s["rxnorm"]}),
             "spans": spans, "changes": changes, "fills": fills, "start": min(starts) if starts else None,
-            "stop": _stop(spans)}
+            "stop": _stop(spans), **_ended(spans)}
 
 
 # ---------------------------------------------------------------- what follows a medication through a rename (#954)
@@ -774,7 +790,7 @@ def apply(m, row):
         elif "stop" not in ch and _stopped(ch.get("status") or ""):   # (marked stopped, whatever end the records give)
             at.pop("until", None)
         m["start"] = min([s["from"] for s in spans] + [f["t"] for f in m.get("fills") or []])
-        m["stop"] = _stop(spans)
+        _set_stop(m)
     m.update({k: ch[k] for k in ("route", "note") if ch.get(k)})
     return m
 
@@ -802,7 +818,7 @@ def again(m, periods):
                          "title": before.get("title") or m.get("name") or "", "status": "Stopped" if to else "",
                          "prescriber": before.get("prescriber"), "sources": [], "ids": [], "rxnorm": None, "again": True, **({"until": to} if to else {}),
                          **({"reason": a["reason"]} if to and a.get("reason") else {})})
-    m["stop"] = _stop(spans)
+    _set_stop(m)
     return m
 
 

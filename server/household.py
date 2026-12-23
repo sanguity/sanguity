@@ -69,7 +69,7 @@ def _as_needed(m, mine, iso):
         return None
     from . import med_reminders
     for r in mine:
-        if r.get("asneeded") and r.get("from") and r["from"] <= iso:
+        if r.get("asneeded") and r.get("from") and r["from"] <= iso and not med_reminders.off(r, iso):
             last, _ = med_reminders.ends(r, m)
             if not (last and last < iso):
                 return r
@@ -108,7 +108,7 @@ def today_doses(meds, lines, doses, day):
         sched = []
         for d in around:
             di = d.isoformat()
-            sched += [(f"{di}T{at}", a) for at, a in med_log.scheduled(mine, d, m.get("stop"), m.get("gaps") or (), m.get("start"))]
+            sched += [(f"{di}T{at}", a) for at, a in med_log.scheduled(mine, d, m.get("stop"), m.get("gaps") or (), m.get("start"), m.get("ended"))]
         theirs = [x for x in doses if x.get("med") == key and str(x.get("t") or "")[:10] in near]
         other = theirs
         if sched:
@@ -147,7 +147,7 @@ def _key(db, pid):
 
 
 def _meds(db, pid, rev, held=None):
-    """{key: {"name", "spans", "start", "stop", "gaps"}} of the medications the records page lists (none hidden). held:
+    """{key: {"name", "spans", "start", "stop", "ended", "gaps"}} of the medications the records page lists (none hidden). held:
     a dict the records read are left in, {"key": rev, "data"} (digest)."""
     from . import medications, records
     body = records.cached_body(pid, rev)
@@ -157,7 +157,7 @@ def _meds(db, pid, rev, held=None):
     out = {}
     for m in data.get("medications") or []:
         if isinstance(m, dict) and m.get("key"):
-            out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"),
+            out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"), "ended": m.get("ended"),
                              "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")),
                                         **{k: x[k] for k in ("still", "until") if k in x}}
                                        for x in m.get("spans") or [] if isinstance(x, dict)],

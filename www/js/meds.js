@@ -347,7 +347,9 @@ function mrDays(days) {
 }
 /* its end and why: {day, why: "stopped" | "until"} or null (server/med_reminders.ends) */
 function mrEnds(r, m) {
-  if (m.stop && (!r.until || m.stop < r.until)) return {day: m.stop, why: "stopped"};
+  // (m.ended: the records stopped its latest listing then, an earlier one active still; a line ends with it until turned on)
+  const stop = [m.stop, m.ended && !(r.resumed || []).some(([a]) => a >= m.ended) ? m.ended : null].filter(Boolean).sort()[0];
+  if (stop && (!r.until || stop < r.until)) return {day: stop, why: "stopped"};
   return r.until ? {day: r.until, why: "until"} : null;
 }
 /* "2 tablets at 8:00 AM and 1 tablet at 8:00 PM every day"; "8:00 AM on Mon and Fri" with no amounts; "As needed,
@@ -358,9 +360,14 @@ const mrWhat = r => r.asneeded ? "As needed" + (mrAmt(r.dose) ? `, usually ${mrA
 const mrTogether = as => as.length > 1 && as.every(a => a === as[0]) ? `${as.length} doses` + (as[0] ? ` of ${as[0]}` : "") : as.filter(Boolean).join(" and ");
 /* "… every day, from 18 Nov 2026, no end date" */
 const mrSays = r => `${mrWhat(r)}, from ${fmtD(dayTs(r.from))}` + (r.until ? ` until ${fmtD(dayTs(r.until))}` : ", no end date");
+/* a line that ended with one listing of its medication, another current still: it can be turned on again */
+const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day === m.ended && e.day < zToday())(mrEnds(r, m));
+/* a day between the one a line ended and the one it was turned on again (server/med_reminders.off) */
+const mrLineOff = (r, day) => (r.resumed || []).some(([a, b]) => b && a < day && day < b);
 function mrState(r, m) {
   const end = mrEnds(r, m);
   if (end && end.why === "stopped" && !mrCurrent(m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: this medication stopped then`};
+  if (mrAsleep(r, m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: one listing of this medication stopped then. It stays off until it’s turned on`};
   if (end && end.day < zToday()) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}`};
   if (r.paused) return {cls: "paused", text: "Paused: not on Today, in the counts or the calendar feed until resumed"};
   if (r.asneeded) return {cls: "asneeded", text: "Logged when taken: no reminders"};
@@ -375,12 +382,12 @@ const mrOff = (m, day) => !m.spans.some(s => s.still && s.from <= day && !(s.unt
 function mrDoses(m, day) {
   const k = MR_DAYS[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7][0];
   if (mrOff(m, day) || m.start > day) return [];
-  return mrOf(m).filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day))
+  return mrOf(m).filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day))
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i]})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
 /* its As needed line that day, or null */
-const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
+const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
 function medReminderSection(m) {
   const rs = mrAll(m), write = canEdit(), cur = mrCurrent(m);
   if (!rs.length && !(write && cur)) return [];
@@ -394,6 +401,9 @@ function medReminderSection(m) {
       write ? el("span", {class: "mr-acts needs-server"},   // what saves, off while offline (offline.js, #449)
         st.cls !== "ended" || mrEnds(r, m)?.why === "until" ? el("button", {class: "btn small", type: "button", text: "Edit",
           "aria-label": "Edit the schedule line " + mrSays(r), onclick: () => medReminderForm(m, r)}) : null,
+        mrAsleep(r, m) ? el("button", {class: "btn small", type: "button", text: "Turn on", "data-id": "pause-" + r.id,
+          "aria-label": "Turn on the schedule line " + mrSays(r),
+          onclick: () => mrSend(`/${r.id}`, {method: "PATCH", body: JSON.stringify({paused: false})}, msg, m)}) : null,
         st.cls !== "ended" && !r.asneeded && !r.paused ? el("button", {class: "toggle", type: "button", text: "Remind me", "aria-pressed": !!r.on,
           "aria-label": "Remind me: " + mrSays(r),
           onclick: () => mrSend(`/${r.id}`, {method: "PATCH", body: JSON.stringify({on: !r.on})}, msg, m)}) : null,
