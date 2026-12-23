@@ -2017,6 +2017,12 @@ class OverviewSaysTrue(unittest.TestCase):
           let drawn; ckSpark = p => { drawn = p.length; return {querySelector: () => null}; }; labPosStrip = () => null; labLedgerCells({unit: "mg/dL", pts}, pts.at(-1), pts.at(-2)); return drawn; })""", SAY_FILES, "var ckSpark;" + SAY_PAGE)
         self.assertEqual(got, [0, 3])
 
+    def test_the_overviews_periods_run_as_the_other_pages_do(self):
+        order = page_js("OV_SPANS.map(s => s[0])", SAY_FILES, SAY_PAGE)
+        with open(os.path.join(ROOT, "www", "js", "core.js"), encoding="utf-8") as f:
+            bar = json.loads(re.search(r"^const PRESETS = (\[.*\]);$", f.read(), re.M).group(1))
+        self.assertEqual(order, [k for k, _ in bar if k in order])
+
     def test_a_range_off_a_charts_scale_is_still_said(self):
         """Cholesterol 231 to 260, range up to 200, on an axis from 228: the range's words stand at the plot's foot; at its top where it's above."""
         got = page_js("""(() => { var ckK = () => 1, said = []; %s
