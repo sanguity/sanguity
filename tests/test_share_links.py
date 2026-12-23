@@ -257,6 +257,23 @@ class ShareLinks(unittest.TestCase):
         for word in ("ROUTESECRET", "NOTESECRET", "PRESCRIBERSECRET"):
             self.assertNotIn(word, r.text)
 
+    def test_a_medicine_no_longer_listed_has_the_day_it_was(self):
+        """One last on an earlier visit's list goes to that day, said in its status: a link from a later day has none of it.
+        Beside a strength still listed, that one alone is shared."""
+        last, med = "Last on a visit's list " + D(-30), lambda i, n, t, status: ({"id": i, "t": D(n), "k": "med", "title": t}, {"type": "med", "instructions": "1 daily", "status": status})
+        rows = [med("a", -90, "Fictorin 5 mg tablet", last), med("b", -90, "Examplol 5 mg tablet", "Active"), med("c", -60, "Examplol 10 mg tablet", last)]
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Last listed (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [e for e, _ in rows], "details": {e["id"]: d for e, d in rows}}, "upload")
+        finally:
+            db.close()
+        shared = lambda **more: [(m["name"], m["since"], m["until"], m["status"]) for m in self.view(self.make(pid=pid, sections=["medications"], **more)[0]).json()["medications"]]   # noqa: E731
+        self.assertEqual(shared(), [("Examplol 5 mg tablet", D(-90), None, "Active"), ("Fictorin 5 mg tablet", D(-90), D(-30), last)])
+        self.assertEqual(shared(**{"from": D(-40)})[1:], [("Fictorin 5 mg tablet", D(-90), D(-30), last)])
+        self.assertEqual(shared(**{"from": D(-20)}), [("Examplol 5 mg tablet", D(-90), None, "Active")])
+
     def test_direction_controls_in_a_name_are_left_out(self):   # #1747
         """A name with a right-to-left override (or another direction control) typed in is kept without it, so what's
         shown is what was typed, never letters turned round; one only of controls is no name. A name already stored
