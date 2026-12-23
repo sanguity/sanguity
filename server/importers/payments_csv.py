@@ -179,7 +179,7 @@ def _rows(rel, path, mapping):
             out.append((i + 1 + reader.line_num, cells))
     except csv.Error as e:
         raise ValueError(f"{rel} couldn't be read as a spreadsheet near line {i + 1 + reader.line_num}: {e}.") from None
-    return out, cols
+    return out, cols, header
 
 
 def _resolve(header, mapping):
@@ -200,6 +200,9 @@ def _resolve(header, mapping):
     return cols
 
 
+_STATUS = {"status", "payment status", "transaction status"}
+_BOOKKEEPING = {"cleared", "reconciled", "category group", "split amount"}   # Actual Budget's own: they change no payment
+_NOT_MADE = re.compile(r"\b(?:declined|failed|cancell?ed|voided|rejected)\b", re.I)   # no money left
 _REFUND_WORDS = re.compile(r"refund|return|reimburs|revers|credit", re.I)
 _DEBIT = {"debit", "dr", "withdrawal", "payment", "purchase", "sale", "charge", "out", "outflow"}
 _CREDIT = {"credit", "cr", "refund", "return", "deposit", "in", "inflow"}
@@ -244,11 +247,13 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     found, errors = [], []
     for rel, path in _csv._candidates(files):
         try:
-            rows, cols = _rows(rel, path, mapping)
+            rows, cols, header = _rows(rel, path, mapping)
         except ValueError as e:
             errors.append((rel, str(e)))
             continue
-        found.append((rel, rows, cols))
+        status = next((i for i, h in enumerate(header) if i not in cols.values() and _csv._norm(h) in _STATUS), None)
+        _claims_csv._not_read(warn, rel, header, cols, rows, {status, *(i for i, h in enumerate(header) if _csv._norm(h) in _BOOKKEEPING)})
+        found.append((rel, rows, cols, status))
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))
@@ -261,7 +266,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     payments, keys, olds, signs = [], pay.Keys(NAME), pay.Keys(NAME), {}
     # (finance 7) what the review offers, over every row read whatever is chosen; a row of zero is no payment
     total, days, texts, counts, grouped, zero, anything = 0, [], [], collections.Counter(), False, 0, False
-    for rel, rows, cols in found:
+    for rel, rows, cols, status in found:
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         grouped = grouped or "group" in cols
         amounts = [get(c, "amount") for _, c in rows]
@@ -284,6 +289,9 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             shown = (pay.masked(payee), pay.masked(memo))   # (fix round 1, M2) masked once, carried in the row
             chosen = every_row or pay.picked(choose, {"categories": pay.clean(group, pay.NAME_MAX)}, f"{shown[0]} {shown[1]}")
             skip = warn.row if chosen else (lambda what, where: None)   # (finance 7) a row not chosen is never warned about
+            if status is not None and status < len(cells) and _NOT_MADE.search(cells[status]):
+                skip("marked declined, failed or cancelled", where)
+                continue
             raw = get(cells, "date")
             t = _csv._timestamp(raw, "", order) if raw else None
             if not raw:

@@ -193,7 +193,17 @@ def _rows(rel, path, mapping):
             out.append((i + 1 + reader.line_num, cells))
     except csv.Error as e:
         raise ValueError(f"{rel} couldn't be read as a spreadsheet near line {i + 1 + reader.line_num}: {e}.") from None
-    return out, cols
+    return out, cols, header
+
+
+def _not_read(warn, rel, header, cols, rows, also=()):
+    """Say which of a spreadsheet's columns weren't read: one whose words change what a row means (a member, an adjustment)
+    is seen in the review. Only those that hold something."""
+    names = [" ".join(h.split())[:60] for i, h in enumerate(header) if h.strip() and i not in cols.values() and i not in also
+             and any(i < len(c) and c[i].strip() for _, c in rows)]
+    if names:
+        shown = ", ".join(names[:12]) + (f" and {len(names) - 12} more" if len(names) > 12 else "")
+        warn.add(f"{rel}: column{'s' if len(names) != 1 else ''} not read: {shown}.")
 
 
 _MONEY_JUNK = re.compile(r"[$€£¥\s]|USD|EUR|GBP", re.I)
@@ -222,10 +232,11 @@ def parse(files, mapping=None, insurer=None):
     found, errors = [], []
     for rel, path in _csv._candidates(files):
         try:
-            rows, cols = _rows(rel, path, mapping)
+            rows, cols, header = _rows(rel, path, mapping)
         except ValueError as e:
             errors.append((rel, str(e)))
             continue
+        _not_read(warn, rel, header, cols, rows)
         found.append((rel, rows, cols))
     if not found:
         if errors:
