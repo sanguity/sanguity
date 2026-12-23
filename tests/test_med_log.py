@@ -42,7 +42,7 @@ def client():
     return TestClient(main.app, base_url="http://testserver")
 
 
-PAGE_FILES = ("dates.js", "doserow.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
+PAGE_FILES = ("ranges.js", "dates.js", "doserow.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
 GOLDEN = os.path.join(ROOT, "tests", "fixtures", "today_doses.json")   # todayDoses() as drawn before household 2 (#1669)
 # the page's globals todayDoses and its rows reach, stubbed: el() gives {tag, attrs, kids}; api answers at once
 PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)};"
@@ -982,6 +982,16 @@ class Log(unittest.TestCase):
         watch = {"tz": "UTC", "med_doses": [[D(-n) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for n in range(11, 21)]}
         b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-20) <= d <= D(-11))["medlog"]
         self.assertEqual(b["lead"], ["Fictionamide 10 mg tablet: 10 of 10 scheduled doses taken"])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_reads_the_strengths_a_name_says_as_the_server(self):
+        said = {"Calmora 1,000 units": [(1000, "unit")], "Fictorin 2.5 mg": [(2500, "mcg")], "Fictorin 2,5 mg": [(2500, "mcg")], "Fictorin 0.5 mL": [(0.5, "ml")],
+                "Fictorin 25 mg-100 mg": [(25000, "mcg"), (100000, "mcg")], "Fictorin 5/325 mg": [(325000, "mcg")], "Fictorin 5-325 mg": [(325000, "mcg")],
+                "Fictorin 1.250 mg": [(1250, "mcg")], "Fictorin 10,000 mcg/5 ml": [(5, "ml"), (10000, "mcg")], "Fictorin 5%25 mg": [(5, "%"), (25000, "mcg")], "Fictorin B12": []}
+        for t, want in said.items():
+            self.assertEqual(med_log.strengths(t), set(want), t)
+        got = page_js("%s.map(t => [...doseStrengths(t)].map(x => x.split(' ')))" % json.dumps(list(said)), PAGE_FILES, PAGE)
+        self.assertEqual([{(float(n), u) for n, u in x} for x in got], [set(x) for x in said.values()])
 
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_the_page_keeps_a_phones_dose_with_the_medication_taken_that_day(self):
