@@ -371,6 +371,19 @@ class Layouts(Written):
         f = self.write("s.csv", "Date;Test;Value;Low;High\n2025-01-01;Platelets;1,250;150;400\n2025-01-01;Potassium;4;3.5;5.1\n")
         self.assertEqual(csv_labs.parse(f)["data"]["labs"][0]["pts"][0][1:5], [1250, 150, 400, "H"])   # its limits' own columns
 
+    def test_a_comment_doesnt_say_what_a_comma_is(self):
+        """A value's cell that starts with a number but is a comment ("12.03. nicht auswertbar") isn't one of the numbers that show
+        the file's decimal mark."""
+        head = "Date;Test;Value;Unit;Range\n2025-02-01;TSH;2,345;mU/l;\n"
+        for more in ("2025-02-01;Kalium;4,1;mmol/l;\n2025-02-01;Befund;12.03. nicht auswertbar;;\n", "2025-02-01;Kalium;4,1 mmol/l;;\n2025-02-01;Befund;1.5 of 3;;\n",
+                     "2025-02-01;Kalium;4,1 H;mmol/l;\n2025-02-01;Befund;2.5 siehe Text;mg/l;\n"):
+            out = csv_labs.parse(self.write("n.csv", head + more))
+            tsh = next(s for s in out["data"]["labs"] if "TSH" in s["name"])
+            self.assertEqual([p[1] for p in tsh["pts"]], [2.345], more)
+            self.assertFalse([w for w in out["warnings"] if "comma" in w], more)
+        out = csv_labs.parse(self.write("n.csv", head + "2025-02-01;Befund;4,1 siehe Text;;\n"))   # a comment's alone settles nothing
+        self.assertEqual([s["pts"] for s in out["data"]["labs"] if "TSH" in s["name"]], [[]])
+
     def test_no_thousands_after_a_leading_zero(self):
         """#859: "0,500" was 500 in a comma-delimited file that writes decimal points (a leading 0 read as a thousands
         group). Now, in each mode, values, ranges and Low and High columns alike: where the file's commas group thousands

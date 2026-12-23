@@ -647,14 +647,16 @@ def _bare_range(printed):
     return printed[1:-1].strip() if re.fullmatch(r"\([^()\[\]]*\)|\[[^()\[\]]*\]", printed) else printed
 
 
-def _printed_numbers(cells, printed):
-    """The numbers of a row as printed: the one each of its cells starts with, and its range's."""
-    return [m.group(2) for m in map(_VALUE_RE.match, cells) if m] + _NUMBERS.findall(range_part(_bare_range(printed))[0])
+def _printed_numbers(cells, printed, unit="", test=""):
+    """The numbers of a row as printed: each of its cells' (its value, its limits), with nothing but a unit or a flag after it
+    (a comment that starts with a number isn't one), and its range's."""
+    found = [m for m in map(_VALUE_RE.match, cells) if m]
+    return [m.group(2) for m in found if not m.group(3) or _after_number(m.group(3), unit, False, test)] + _NUMBERS.findall(range_part(_bare_range(printed))[0])
 
 
 def _writes_decimal_commas(rows):
     """Whether a file with tabs or semicolons writes decimal commas, by the numbers of its values, limits and ranges
-    ([(numbers' cells, ranges)] a row): True or False, None where they show neither or both."""
+    ([_printed_numbers' arguments] a row): True or False, None where they show neither or both."""
     marks = {_decimal_mark(n) for row in rows for n in _printed_numbers(*row)} - {None}
     return marks == {","} if len(marks) == 1 else None
 
@@ -1076,7 +1078,8 @@ def parse(files, mapping=None, header_rows=None):
                            f"upload it again."))
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         if delim != ",":
-            decimal_comma = _writes_decimal_commas(([get(c, f) for f in ("value", "low", "high")], get(c, "range"))
+            decimal_comma = _writes_decimal_commas(([get(c, f) for f in ("value", "low", "high")], get(c, "range"),
+                                                    get(c, "unit"), get(c, "test"))
                                                    for (_, c), named in zip(rows, again) if not named)
         else:   # a comma-delimited file with decimal commas has them quoted: "4,5", "0,500" (#859: no
             vals = [c[cols["value"]] for _, c in rows if len(c) > cols["value"]]   # thousands follow a leading 0)
@@ -1114,7 +1117,7 @@ def parse(files, mapping=None, header_rows=None):
             for part, said in r["unread"]:   # kept, and said (#859)
                 warn.kept(part, f"{where} ({_said(said)})")
                 unsure = unsure or decimal_comma is None and any("," in n and _GROUPED.fullmatch(n)
-                                                                           for n in _printed_numbers([said], said))
+                                                                           for n in _printed_numbers([said], said, r["unit"], r["test"]))
             if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
                 warn.kept("text", f"{where} ({_said(r['reported'])})")
             results.append({**r, "file": rel})
