@@ -158,7 +158,19 @@ class ShareLinks(unittest.TestCase):
         self.assertIsNone(form("http://192.168.1.20:8740/sharing.html", sharing="https://share.example.org"), "ticked to open from the internet")
         said, _ = form("http://192.168.1.20:8740/sharing.html", sharing="https://share.example.org",
                        then="const i = document.querySelectorAll('.share-form input[type=checkbox]').at(-1); i.checked = false; fire(i, 'change')")
-        self.assertIn("tick “Can be opened from the internet”", said)
+        self.assertIn("tick “Can be opened from the internet” in this form.", said)
+
+    def test_the_note_is_the_buttons_too(self):
+        got = {"links": [], "labs": [], "sections": [{"id": "visits", "label": "Visits", "what": "each one"}], "sharing": {"address": "https://share.example.org"}}
+        side = "(() => { const s = document.querySelector('.share-side'), n = s.querySelector('.share-reach'), b = s.querySelector('button[type=submit]'); return [[...s.children].map(c => c.getAttribute('class')), n.hidden, b.getAttribute('aria-describedby') === n.id && !!n.id]; })()"
+        ticked, off, said = page_js(f"""(async () => {{ const p = shareLinksPanel({{id: 1, name: "Sam"}}, {{open: true}}); document.body.append(p); for (let i = 0; i < 20; i++) await null;
+            [...document.querySelectorAll("button")].find(b => b.textContent === "New share link").click(); for (let i = 0; i < 20; i++) await null; const was = {side};
+            const i = document.querySelectorAll('.share-form input[type=checkbox]').at(-1); i.checked = false; runTimers(); fire(i, 'change'); runTimers();
+            return [was, {side}, document.getElementById('sgStatus').textContent]; }})()""", ["util.js", "dates.js", "util-app.js", "share-links.js"],
+            DOM_PAGE + f"location.href = 'http://192.168.1.20:8740/sharing.html'; var ME = {{user: {{is_admin: true}}}}, call = async () => ({json.dumps(got)}), when = () => 'Jan 5';")
+        self.assertEqual(ticked, [["share-reach", "share-sees", "row"], True, True], "what a holder sees stays right over the button")
+        self.assertEqual(off[1:], [False, True])
+        self.assertTrue(said.startswith("This link uses a local address"), said)
 
 
 class Install(unittest.TestCase):

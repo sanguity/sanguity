@@ -79,12 +79,12 @@ function sharingAddressAt() {
 }
 /* (#1679) beside a link just made (its address url): when it's at a local address, a note that it opens only there, and
    where the public address is set; while a sharing port is on (#1339; sharing: its address), its box, or, where that
-   address is a local one too, where it's set; else null */
-function localLinkNote(url, sharing = null) {
+   address is a local one too, where it's set; else null. here: beside a link not made yet, in the form with that box */
+function localLinkNote(url, sharing = null, here = false) {
   return !localUrl(url) ? null : el("p", {class: "muted local-note"},
     "This link uses a local address, so it opens only on this computer or its network. Someone outside, like a doctor's office, can't open it. ",
     ...(!sharing ? publicAddressAt() : localUrl(sharing) ? sharingAddressAt()
-      : ["To make a link that opens anywhere, tick “Can be opened from the internet” on a new one."]));
+      : [`To make a link that opens anywhere, tick “Can be opened from the internet” ${here ? "in this form" : "on a new one"}.`]));
 }
 
 /* (#1339, sharing-port 5) where the link l opens, for its meta line in the list: said while a sharing port is on
@@ -182,9 +182,11 @@ function shareLinksPanel(p, {open = false} = {}) {
     const internet = netAt ? el("input", {type: "checkbox", checked: true, "aria-describedby": netHint.id}) : null;
 
     // where the link will open, said before it's made: only here, at a local address, with what works today for someone outside
-    const reach = el("div", {class: "share-reach"});
+    const reach = el("div", {class: "share-reach", id: `sl-reach-${p.id}`});
+    go.setAttribute("aria-describedby", reach.id);
     const reachSay = () => {
-      const note = localLinkNote(internet?.checked ? netAt : info.base || location.href, netAt);
+      const note = localLinkNote(internet?.checked ? netAt : info.base || location.href, netAt, true);
+      reach.hidden = !note;
       reach.replaceChildren(...(note ? [note, el("p", {class: "muted"}, "Or print or download a ", el("a", {href: "#summary", text: "visit summary"}), " to hand over instead.")] : []));
     };
 
@@ -245,11 +247,11 @@ function shareLinksPanel(p, {open = false} = {}) {
         el("div", {class: "row"}, el("label", {}, "Records from (empty: the first)", from), el("label", {}, "to (empty: no end)", to)),
         el("label", {}, "Stops working after", hours),
         internet ? el("label", {class: "check"}, internet, " Can be opened from the internet") : null, netHint),
-      el("div", {class: "share-side"}, sees, reach,
+      el("div", {class: "share-side"}, reach, sees,
         // Cancel (#498): focus back on New share link, which the form went under, not left on the page
         el("div", {class: "row"}, go, el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { f.remove(); add.focus({preventScroll: true}); add.scrollIntoView({block: "nearest"}); }}))));
     f.addEventListener("input", explain); f.addEventListener("change", explain);
-    internet?.addEventListener("change", reachSay); reachSay();
+    internet?.addEventListener("change", () => { reachSay(); announce(reach.textContent); }); reachSay();
     explain();
     // (#1103) on a phone each section is its name alone: what it shows, in full, is in what a holder of the link sees
     const brief = () => { for (const w of f.querySelectorAll(".sl-what")) w.hidden = SL_PHONE.matches; };
