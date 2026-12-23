@@ -12,7 +12,8 @@ in the profile's activity log (as an "edit" with action "cost": what was said, n
                                        X-Records-Rev header is the records' revision after it
   POST   /api/profiles/{pid}/costs/plans        a plan year (#1127; costplan.py): {"start": "YYYY-MM-DD",
                                                 "deductible", "oop", "familyDeductible"?, "familyOop"?} (amounts)
-  PUT    /api/profiles/{pid}/costs/plans/{id}   the same, changed
+  PUT    /api/profiles/{pid}/costs/plans/{id}   the same, changed; with "was", its rev as the page read it, refused (409)
+                                                when someone saved it since
   DELETE /api/profiles/{pid}/costs/plans/{id}   removed
   POST   /api/profiles/{pid}/costs/bills        a provider's bill (#1128; costplan.py): {"service": "YYYY-MM-DD",
                                                 "provider", "amount", "due"?: "YYYY-MM-DD", "claim"?: a claim's event
@@ -120,6 +121,7 @@ class Plan(BaseModel):
     oop: Optional[Union[float, str]] = None
     familyDeductible: Optional[Union[float, str]] = None
     familyOop: Optional[Union[float, str]] = None
+    was: Optional[str] = None      # a change (PUT): its version as the page read it (rev, stale.py)
 
 
 @router.post("/api/profiles/{pid}/costs/plans", status_code=201)
@@ -132,7 +134,11 @@ def add_plan(pid: int, body: Plan, request: Request, response: Response, s=Depen
 @router.put("/api/profiles/{pid}/costs/plans/{eid}")
 def change_plan(pid: int, eid: int, body: Plan, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    _entry(db, s, pid, request, "plan", "change", lambda db: costplan.save_plan(db, pid, s, body.model_dump(), eid))
+    def change(db):
+        if body.was is not None:   # a page read before someone's save: refused
+            stale.check(db, "cost_plans", pid, eid, body.was)
+        return costplan.save_plan(db, pid, s, body.model_dump(), eid)
+    _entry(db, s, pid, request, "plan", "change", change)
     return _oop(db, pid, response)
 
 

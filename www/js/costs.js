@@ -725,8 +725,10 @@ function planForm(p) {   // a plan year typed: new (p null) or changed
       body[k] = a && a.t;
       if (a && a.wrong) { costBad(msg, $("#plan-" + k), a.wrong(name, 3000)); return; }
     }
+    if (p) body.was = p.rev;   // refused when someone saved it since
     costSend(p ? `plans/${p.id}` : "plans", p ? "PUT" : "POST", body, msg, () => { planState.edit = null; summaryState.year = body.start;   // the Summary on it (#1163)
-      requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); });
+      requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); },
+      p && (() => { planState.edit = (DATA.oop?.plans || []).some(x => x.id === p.id) ? p.id : null; keepFocus(renderCosts); $("#plan-start")?.focus(); }));
   }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
   return el("div", {class: "oop-edit", id: "planEdit"}, el("h4", {class: "sub", text: p ? "Change the plan year" : "Add a plan year"}), form, msg);
 }
