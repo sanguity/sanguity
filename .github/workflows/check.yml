@@ -1157,7 +1157,7 @@ jobs:
           docker compose -p sanguity-based -f compose.release.yaml down -v || true
           docker rmi sanguity-release-updater:ci || true   # weakened: clean-up only; the image is missing when an earlier step failed
 
-  # Upgrading from the previous release: its code (the last v* tag before this commit; until there is one, the
+  # Upgrading from the previous release: its code (the last v* tag before this commit, no prerelease; until there is one, the
   # commit before records moved into the database in #103) set up on the demo data and used, then this commit
   # started on the same folders and key. The database is migrated as the app starts: its schema must reach this
   # code's version, the records must still be served, and the account made on the old version must still sign in.
@@ -1183,7 +1183,7 @@ jobs:
 
       - name: The previous release's code beside this one, and one set of folders for both
         run: |
-          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || echo "$BEFORE_RELEASES")
+          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD^ 2>/dev/null || echo "$BEFORE_RELEASES")
           if [ "${{ matrix.from }}" = first ]; then prev=v0.1.0; fi
           echo "Upgrading from $prev: $(git log -1 --format='%h %s' "$prev")"
           git worktree add --detach "$RUNNER_TEMP/previous" "$prev"
