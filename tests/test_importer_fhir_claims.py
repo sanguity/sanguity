@@ -179,6 +179,13 @@ class Written(Shape, unittest.TestCase):
         alone = self.parse(bill)["data"]
         self.assertEqual(by_key(alone, "inst-1")[2]["cat"], "Hospital outpatient (facility)")
 
+    def test_estimates_and_prior_authorizations_are_no_claims(self):
+        """An EOB used for a prior authorization or an estimate says what may be owed: only the claim counts."""
+        out = self.parse(eob("pre-1", use="preauthorization"), eob("est-1", use="predetermination"), eob("c-1", use="claim"), eob("c-2"))
+        self.assertEqual(sorted(e["key"].split("/")[1] for e in claims_of(out["data"])), ["c-1", "c-2"])
+        self.assertEqual(len(out["data"]["costs"]), 2)
+        self.assertIn("Skipped 2 estimates or prior authorizations: they aren't claims, so their amounts aren't counted.", out["warnings"])
+
     def test_amounts_from_lines_when_there_are_no_totals(self):
         r = eob("e1", payment={"amount": {"value": 70.0}})
         data = self.parse(r)["data"]
