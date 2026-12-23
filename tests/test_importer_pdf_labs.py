@@ -310,7 +310,7 @@ class NeverGuess(Base):
         first = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")])
         lost = [gen._t(40, 750, "Quest Diagnostics", 16, True), gen._t(50, 700, "POTASSIUM"), gen._t(330, 700, "6.2 H"), gen._t(420, 700, "3.5-5.3 mmol/L"), gen._t(566, 700, "AMD")]
         words = [gen._t(40, 700, "About your results: talk with your doctor.")]
-        out = self.run_files(**{"r.pdf": self.pdf("r.pdf", first + [lost, words, []])})
+        out = reg.read(lambda name: None, "pdf-labs", {"r.pdf": self.pdf("r.pdf", first + [lost, words, []])}, False)
         said = [w for w in out["warnings"] if "results table" in w]
         self.assertEqual(said, ["r.pdf: pages 2 and 4: no results table was read on them, so any results there were left out. Check them in the PDF.",
                                 "r.pdf: page 3: no results table was read on it."])
@@ -321,6 +321,20 @@ class NeverGuess(Base):
                                                                        "Verified by repeat analysis.", ("TRIGLYCERIDES", "96", "", "<150", "mg/dL")]))})
         self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Triglycerides"])
         self.assertIn('("NON HDL"), page 1 line 13 ("CHOLESTEROL 150 H <130 mg/dL AMD")', out["warnings"][0])
+
+    def test_a_preliminary_report_says_so(self):
+        for status, want in ((None, "Final"), ("Report Status: PRELIMINARY", "Preliminary"), ("PRELIMINARY REPORT", "Preliminary"), ("Report Status: Final", "Final"),
+                             ("Report Status: Corrected", "Corrected")):
+            with self.subTest(status):
+                pdf_labs._cache.clear()
+                path = self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")], status=status))
+                d = self.run_files(**{"r.pdf": path})["data"]
+                self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], [want])
+        pdf_labs._cache.clear()   # the second of two reports, its status printed above its specimen number
+        pages = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")]) + self.report([self.CMP, ("GLUCOSE", "90", "", "65-99", "mg/dL")], "ZX555000B", "04/20/2026 / 09:00 EDT")
+        pages[1].append(gen._t(230, 720, "PRELIMINARY REPORT"))
+        d = self.run_files(**{"r.pdf": self.pdf("two.pdf", pages)})["data"]
+        self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], ["Final", "Preliminary"])
 
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
