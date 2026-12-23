@@ -214,7 +214,7 @@ class Password(Case):
             crypto.keyring.hand_over([mode.KEY, newer])
             atrest.seal_everything(db)
             crypto.keyring.hand_over([mode.KEY])
-            for value in self.unreadable()[:4]:
+            for value in self.unreadable():   # one never sealed too: sealing it would make it one that's read
                 dbm.meta_set(db, phone_backup.PASSWORD_META, value)
                 self.assertEqual(atrest.seal_everything(db)["fields"], 0)
                 self.assertEqual(dbm.meta_get(db, phone_backup.PASSWORD_META), value)
@@ -531,7 +531,9 @@ class Making(Case):
 
     def test_the_finished_file_is_read_back_before_its_offered(self):
         self.fill()
-        self.keep_password()
+        older = b"o" * 32   # made up
+        crypto.keyring.hand_over([mode.KEY, older])
+        self.addCleanup(crypto.keyring.hand_over, [mode.KEY])
         seal_file, keys_part = offsite.seal_file, phone_backup._keys_part
 
         def changed(src, dest, key):
@@ -547,13 +549,36 @@ class Making(Case):
             with open(src, "ab") as f:
                 f.write(b"more")
             return seal_file(src, dest, key)
-        for where, name, fake in ((offsite, "seal_file", changed), (offsite, "seal_file", another),
-                                  (phone_backup, "_keys_part", lambda *a: (lambda b: b[:-1] + bytes([b[-1] ^ 1]))(keys_part(*a))),
-                                  (phone_backup, "_keys_part", lambda *a: keys_part(*a[:-1], OTHER)),
-                                  (phone_backup, "_keys_part", lambda *a: keys_part(*a[:-1], None))):   # open, with a password kept
-            with mock.patch.object(where, name, fake), self.assertLogs("sanguity", "ERROR"):
-                self.refused(500, phone_backup.NOT_WHOLE_SAID)
+
+        def part(change):   # the keys' part written with something else in it: change(file key, keys, time, password)
+            return phone_backup, "_keys_part", lambda *a: keys_part(*change(*a))
+        fakes = {"archive changed": (offsite, "seal_file", changed), "another archive": (offsite, "seal_file", another),
+                 "part changed": (phone_backup, "_keys_part", lambda *a: (lambda b: b[:-1] + bytes([b[-1] ^ 1]))(keys_part(*a))),
+                 "another password": part(lambda f, k, at, t: (f, k, at, OTHER)),
+                 "a wrong key": part(lambda f, k, at, t: (f, [b"w" * 32, *k[1:]], at, t)),
+                 "a wrong older key": part(lambda f, k, at, t: (f, [k[0], b"w" * 32], at, t)),
+                 "no older key": part(lambda f, k, at, t: (f, k[:1], at, t)),
+                 "the older key first": part(lambda f, k, at, t: (f, k[::-1], at, t)),
+                 "a wrong time": part(lambda f, k, at, t: (f, k, at + 1, t)),
+                 "open": part(lambda f, k, at, t: (f, k, at, None))}   # with a password kept
+        for password in (None, PASSWORD):
+            if password:
+                self.keep_password(password)
+            for what, fake in fakes.items():
+                if what == "open" and not password:
+                    continue
+                with self.subTest(what, password=password), mock.patch.object(*fake), self.assertLogs("sanguity", "ERROR"):
+                    self.refused(500, phone_backup.NOT_WHOLE_SAID)
+                phone_backup._clear()   # one offered all the same isn't the next one's
         self.assertIsNone(inside("GET", WAS).json()["saved"])
+
+    def test_a_refusal_keeps_no_error_behind_it(self):   # its words can hold a path
+        for code, status in ((errno.EIO, 500), (errno.ENOSPC, 507)):
+            with database() as db, mock.patch.object(backup, "create", side_effect=OSError(code, "failed", config.DB_PATH)):
+                with self.assertRaises(phone_backup.Refused) as e:
+                    phone_backup.make(db)
+            self.assertEqual((e.exception.status, e.exception.__cause__, e.exception.__context__), (status, None, None))
+            self.assertEqual(left(), [])
 
     def test_a_stop_at_any_moment_leaves_the_next_one_free(self):   # the phone ends the app: each in a process of its own
         tmp = mode.in_folder("sanguity-phone-backup-stop-")

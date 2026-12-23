@@ -2398,10 +2398,11 @@ plain on purpose (`AtRest`).
   files of a profile it never made beside it, or that the file's keys don't open is refused. A backup whose manifest
   says a later version made it is refused as that, before its contents are judged; only that answer is taken from it.
   Too little room is said first. What's said names no password, key or path; what's logged is an error's kind. A refused
-  file leaves the data here and the keys in use as they were, and a restore that waits is cleared only once another file
-  has opened. The restored data keeps the password that opened the file, or none, whatever its database says. If the
-  file's keys open the records already here (only the key was lost), nothing is unpacked and those stay, as they may be
-  newer.
+  file leaves the data here and the keys in use as they were, and a restore that waits is cleared only once the other
+  file's keys and the first piece of its archive have opened. Damage further in, or in what the archive holds, is found
+  after that: the waiting restore is gone then, and the data in use still isn't touched. The restored data keeps the
+  password that opened the file, or none, whatever its database says. If the file's keys open the records already here
+  (only the key was lost), nothing is unpacked and those stay, as they may be newer.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
   has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until

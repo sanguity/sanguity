@@ -37,7 +37,7 @@ restore before that replaces it and leaves REPLACED, the person's own, as it is.
 
 Nothing here logs or answers a password, a key, a name or a path, but for the password itself in password.
 """
-import base64, contextlib, datetime, errno, hashlib, json, logging, os, secrets, shutil, sqlite3, sys, tarfile, tempfile
+import base64, contextlib, datetime, errno, hashlib, itertools, json, logging, os, secrets, shutil, sqlite3, sys, tarfile, tempfile
 import threading, unicodedata, zlib
 
 from argon2 import exceptions as argon2_errors, low_level
@@ -60,8 +60,8 @@ SHORT_SAID = "Use at least 12 characters. A few unrelated words are easy to reme
 LONG_SAID = "That password is too long."
 COMMON_SAID = ("That password is on lists that people who break in try first. Pick another: a few unrelated words work "
                "well.")
-UNREADABLE_SAID = ("The password kept on this phone can't be read, so no backup was made. Set it again, or turn it "
-                   "off.")
+UNREADABLE_SAID = ("The password kept on this phone can't be read, and backups need it. Turn it off, then add one "
+                   "again.")
 BUSY_SAID = "A backup is already being made."
 NO_ROOM_SAID = "There isn't enough space on this phone. This needs about {need} free, and there's {free}."
 FULL_SAID = "There isn't enough space on this phone. Free some space and try again."
@@ -331,15 +331,16 @@ def _open_file(f, typed):
     return {**held, "password": text}, crypto._stream_chunks(_First(f, end), {crypto.key_id(outer): outer})
 
 
-def _opens_to(path, text, sha256):
-    """Whether the file at path, opened as a restore would, needs the password text, or none for None, and holds the archive
-    with this SHA-256. Nothing is written. Anything damaged raises instead."""
+def _opens_to(path, text, keys, at, sha256):
+    """Whether the file at path, opened as a restore would, needs the password text, or none for None, and holds these keys
+    to the records, in this order, this time and the archive with this SHA-256. Nothing is written. Anything damaged raises
+    instead."""
     with open(path, "rb") as f:
         h = hashlib.sha256()
         held, pieces = _open_file(f, text)
         for piece in pieces:
             h.update(piece)
-    return held["password"] == text and h.hexdigest() == sha256
+    return (held["password"], held["keys"], held["updated"], h.hexdigest()) == (text, keys, at, sha256)
 
 
 def _write(db, text, at, name):
@@ -351,15 +352,15 @@ def _write(db, text, at, name):
     archive, sealed = backup.create(dest=folder), os.path.join(folder, "sealed")
     sha256 = offsite.sha256_of(archive)
     current, keys = crypto.keyring.load()
-    file_key = secrets.token_bytes(32)
+    keys, file_key = [current, *(k for k in keys.values() if k != current)], secrets.token_bytes(32)
     offsite.seal_file(archive, sealed, file_key)
     os.remove(archive)
-    part = _keys_part(file_key, [current, *(k for k in keys.values() if k != current)], at, text)
+    part = _keys_part(file_key, keys, at, text)
     with open(sealed, "ab") as f:
         f.write(part + len(part).to_bytes(4, "big") + MAGIC)
         f.flush()
-        if not _opens_to(sealed, text, sha256):
-            raise ValueError("the finished file doesn't hold the archive")
+        if not _opens_to(sealed, text, keys, at, sha256):
+            raise ValueError("the finished file doesn't hold what was to be in it")
         crypto.replace_synced(f, sealed, os.path.join(folder, name))
     return revs
 
@@ -373,7 +374,7 @@ def make(db):
         text = _kept(db)
         with _lock:   # done() clears the folder only while one is offered, so never under this one
             _offered = None
-        need, now, whole = None, clock.now(), False
+        need, now, whole, error = None, clock.now(), False, None
         at, name = int(now.timestamp()), f"Sanguity-backup-{now:%Y-%m-%d}.sanguity"
         try:
             _clear()
@@ -384,10 +385,12 @@ def make(db):
             whole = True
         except (OSError, sqlite3.Error, ValueError, MemoryError, backup.BackupError, crypto.KeyError_, offsite.Refused,
                 CannotRestore) as e:
-            raise _why(e, need) from None
+            error = _why(e, need)   # raised below, so e, whose words may hold a path, isn't kept behind it
         finally:
             if not whole:
                 _clear()
+        if error:
+            raise error
         with _lock:
             _offered = {"name": name, "at": at, "revs": revs}
         return {"name": name}
@@ -524,6 +527,7 @@ def _make_ready(text, at):
     backup._ready(path, None)
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's: the password it had is zeroed, not only let go
         with dbm.transaction(db):
             dbm.meta_set(db, PASSWORD_META, None if text is None else crypto.enc(text))
             dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db)}))
@@ -604,9 +608,10 @@ def restore(path, password=None):
     kept: only the key was lost. Those keys open the person's own records here, which may be newer than the backup, so nothing
     is unpacked, and before_start opens them as they are. Ones moved aside for another restore are the data folder again.
 
-    A restore that waits is cleared once this file opens, not before. The file is deleted at the end; whatever stops this
-    leaves it, so another password can be tried, and nothing else. Raises CannotRestore, NoRoom, or OSError without a path
-    in its words, nor in an error behind it."""
+    A restore that waits is cleared once this file's keys and the first piece of its archive open (kept: its keys), not
+    before. Damage further in, or in what the archive holds, is found after that, so it's gone then; the data in use still
+    isn't touched. The file is deleted at the end; whatever stops this leaves it, so another password can be tried. Raises
+    CannotRestore, NoRoom, or OSError without a path in its words, nor in an error behind it."""
     outside, error = sys.exception(), None   # error: raised outside its except, so the one it's for isn't kept behind it
     before, half = crypto.keyring._handed, False
     try:
@@ -617,6 +622,8 @@ def restore(path, password=None):
             crypto.keyring.hand_over(held["keys"])
             own = _whose()
             kept = own is not None and _keys_open(own)
+            if not kept:   # a file that's wrong from the start clears nothing
+                pieces = itertools.chain([next(pieces)], pieces)
             _discard(RESTORING)   # when kept too: with the same first key, before_start would put it in place
             if not kept:
                 half = True

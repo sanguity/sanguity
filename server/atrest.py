@@ -212,11 +212,11 @@ def seal_everything(db):
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))
             fields += 1
-    # the phone app's backup password (phone_backup.PASSWORD_META). One that can't be read stays as it is: a backup says so,
-    # and the person can set it again, which a stopped start would keep them from
+    # the phone app's backup password (phone_backup.PASSWORD_META). One that can't be read stays as it is, also one that
+    # was never sealed: a backup says so, and the person can turn it off, which a stopped start would keep them from
     v = dbm.meta_get(db, "phone.password")
     with contextlib.suppress(crypto.KeyError_, ValueError):
-        if v is not None and crypto.field_needs_resealing(v):
+        if isinstance(v, str) and v.startswith(crypto.FIELD) and crypto.field_needs_resealing(v):
             dbm.meta_set(db, "phone.password", crypto.enc(crypto.dec(v)))
             fields += 1
     return {"files": files, "fields": fields}
