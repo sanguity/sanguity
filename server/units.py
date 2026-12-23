@@ -44,7 +44,7 @@ _MASS = {"g": 0, "mg": -3, "ug": -6, "mcg": -6, "ng": -9, "pg": -12}
 _MOL = {"mol": 0, "mmol": -3, "umol": -6, "nmol": -9, "pmol": -12, "meq": -3, "eq": 0}   # meq kept apart from mmol
 _VOL = {"l": 0, "dl": -1, "ml": -3, "ul": -6, "fl": -15}
 _COUNTS = {"10*9/l": "k/ul", "x10e9/l": "k/ul", "10^9/l": "k/ul", "giga/l": "k/ul",
-           "10*12/l": "m/ul", "x10e12/l": "m/ul", "10^12/l": "m/ul", "tera/l": "m/ul"}
+           "10*12/l": "m/ul", "x10e12/l": "m/ul", "10^12/l": "m/ul", "tera/l": "m/ul", "million/ul": "m/ul"}   # (Quest's)
 _CELLS = {"": 0, "cell": 0, "cells": 0, "k": 3, "m": 6}   # a count per volume: "/uL", "cells/uL", "K/uL", "M/uL"
 
 # canonical test (lab-aliases.json) -> (conventional unit, SI unit, molar mass in g/mol or None for a prefix change only)

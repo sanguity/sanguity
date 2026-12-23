@@ -65,7 +65,7 @@ function explainFind(ix, name) {
 /* (#1520 slice 7) a unit's key in the units table: server/importers/common.py unit_for("", u) step for step (_counts,
    _NORM, the seconds rule), for a unit as the page shows it (util-app.js unitSaid; server/explanations.py unit_key says
    a unit the same way before keying it). tests/test_explanations.py PageUnits holds the two alike */
-const EXPLAIN_UNIT_COUNTS = [[/(?:x?10(?:[*^e]|\*\*)?3|x?10³|tho(?:u(?:s(?:and)?)?)?)\//g, "k/"], [/(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil(?:lion)?)\//g, "m/"],
+const EXPLAIN_UNIT_COUNTS = [[/(?:x?10(?:[*^e]|\*\*)?3|x?10³|tho(?:u(?:s(?:and)?)?)?)\//g, "k/"], [/(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil)\//g, "m/"],
   [/\/(?:c(?:u\.?)?mm|mm(?:\^?3|³))$/, "/ul"], [/^mm\[hg\]$/, "mmhg"]];
 const EXPLAIN_UNIT_SPELT = [["gm/dl", "g/dl"], ["x10e3/ul", "k/ul"], ["10*3/ul", "k/ul"], ["x10e6/ul", "m/ul"], ["10*6/ul", "m/ul"],
   ["iu/l", "u/l"], ["ml/min/1.73m2", "ml/min"], ["/100wbc", ""], ["seconds", "sec"], ["secs", "sec"]];
