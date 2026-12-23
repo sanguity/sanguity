@@ -504,6 +504,10 @@ class Layouts(Written):
             return r["x"], r["unit"], r["flag"]
         for u in self.UNITS:
             self.assertEqual(read("5.2 " + u), (5.2, u, ""), u)
+        self.assertEqual(csv_labs.read_row(lambda f: {"test": "Urobilinogen", "date": "2025-01-01", "value": "0.2 E.U./dL", "range": "0.2 - 1.0"}
+                                           .get(f, ""))[0]["x"], 0.2)
+        self.assertEqual(csv_labs.read_row(lambda f: {"test": "Urobilinogen", "date": "2025-01-01", "value": "0.2 E.U./dL", "unit": "EU/dL"}
+                                           .get(f, ""))[0]["x"], 0.2)
         for u in self.NOT_UNITS:
             self.assertEqual(read("9 " + u), (None, "", ""), u)
         for v in ("1l.9", "1O.2", "1O.2 mmol/L", "1Og/dL", "1Omg/dL", "1lg/dL", "1l g/dL", "1l/min", "1Smg/dL", "4.5x", "1O", "1l"):
