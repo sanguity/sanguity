@@ -3845,6 +3845,51 @@ class Backups(unittest.TestCase):
             os.remove(os.path.join(folder, "sanguity.db"))
             self.assertTrue(offsite_recover.holds_records(folder), "the key file there isn't replaced: its data is in the folder aside")
 
+    def test_21g_a_restore_with_no_room_for_the_database(self):
+        """The disk fills as the backup's database is written, before anything is moved: said, with nothing changed."""
+        path = backup.create(os.path.join(TMP, "backups-21g"))
+
+        def full(tar, m, target, manifest):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        before = live_state()
+        with mock.patch.object(backup, "_app_is_running", return_value=False), mock.patch.object(backup, "_extract_checked", full), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            manage.run(["restore", path, "--yes"])
+        self.assertEqual(str(cm.exception.code), "The restore couldn't be started (No space left on device): nothing was changed. "
+                                                 "Free some space if the disk is full, then restore again.")
+        self.assertEqual(live_state(), before)
+        self.assertNotIn(backup.UNDER_WAY, os.listdir(DATA))
+
+    def test_21h_commands_say_what_is_wrong(self):
+        """server.manage with a folder it can't make, a number that isn't one, a path that isn't there or a key file that
+        isn't one: a sentence, never a traceback."""
+        def run(*args, **env):
+            r = subprocess.run([sys.executable, "-m", "server.manage", *args], cwd=ROOT, env={**os.environ, **env}, capture_output=True,
+                               text=True, timeout=60, stdin=subprocess.DEVNULL)
+            self.assertNotIn("Traceback", r.stderr, args)
+            self.assertEqual(r.returncode, 1, args)
+            return r.stderr.strip().splitlines()[-1]
+        in_a_file = os.path.join(TMP, "keys", "data_key", "backups")
+        self.assertEqual(run("backup", in_a_file), f"Couldn't make the backup in {in_a_file} (Not a directory). Give a folder this "
+                                                   "user can write, with room for it.")
+        for bad in (["backup", "--keep", "abc"], ["backup", "--keep"]):
+            self.assertEqual(run(*bad), "--keep takes a whole number: how many of the newest backups to keep.")
+        self.assertEqual(run("import", str(self.pid), "/no/such/path"),
+                         "/no/such/path: no such file or folder here. In Docker the path is the container's: put the file in the "
+                         "backups folder and give /backups/ and its name.")
+        for bad in (["import", "abc", "/x"], ["share", "abc", "robin", "owner"], ["import-apple-health", "abc", "/x"], ["link-build", "abc"]):
+            with self.assertRaises(SystemExit) as cm:
+                manage.run(bad)
+            self.assertEqual(cm.exception.code, "abc isn't a profile's number: python -m server.manage list shows them.")
+        self.assertEqual(run("config", "set", "SESSION_DAYS", "abc"), "Not saved: 'abc' isn't a whole number.")
+        key = os.path.join(TMP, "keys", "no-key")
+        with open(key, "w") as f:
+            f.write("not a key\n")
+        said = run("reencrypt", SANGUITY_KEY_FILE=key)
+        self.assertIn(key, said)
+        self.assertIn(key, run("restore", backup.create(os.path.join(TMP, "backups-21h")), "--yes", SANGUITY_KEY_FILE=key,
+                               SANGUITY_DATA=os.path.join(TMP, "empty-21h")))
+
     def test_9b_what_a_restore_replaced(self):
         """What a restore moved aside (it may hold a profile deleted since) is deleted RESTORE_KEEP after the restore,
         at start and now and then while the app runs, or by an admin's Delete now; only folders named as restore()
