@@ -734,7 +734,7 @@ class Summary(unittest.TestCase):
         self.assertNotIn("No results", text_of(self.pdf().content)[1])
 
     def test_no_key_labs_says_where_theyre_set(self):   # Settings until #1166, the profile's own page since
-        with mock.patch.object(summary, "picked", lambda series, names: []):   # (none of them has a result)
+        with mock.patch.object(summary, "picked", lambda series, names: []):   # weakened: none of the key labs has a result; the summary itself runs unmocked
             text = " ".join(text_of(self.pdf().content)[1].split())
         self.assertIn("Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.", text)
 
