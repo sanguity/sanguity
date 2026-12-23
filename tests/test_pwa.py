@@ -1403,6 +1403,16 @@ class SignInEnded(unittest.TestCase):
         with open(os.path.join(WWW, "js", "medmine.js"), encoding="utf-8") as f:
             self.assertIn('MM_OFTEN_LOST = "sanguity-med-often-lost"', f.read(), "the name pwa.js clears")
 
+    def test_an_address_ending_in_a_malformed_percent_starts_the_page(self):
+        with open(os.path.join(WWW, "js", "util.js"), encoding="utf-8") as f:
+            line = next(x for x in f if x.startswith("const hashName"))
+        r = subprocess.run(["node", "-e", "const location = {hash: '#100%'};" + line + "console.log(JSON.stringify([hashName(), hashName('#labs%2Dchart'), hashName('')]));"], capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, '["","labs-chart",""]'), r.stderr)
+        for name in os.listdir(os.path.join(WWW, "js")):   # moved.js: before util.js, with its own
+            if name not in ("util.js", "moved.js"):
+                with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                    self.assertNotRegex(f.read(), r"decodeURIComponent\((location\.|u\.)?hash", name)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

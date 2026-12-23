@@ -122,6 +122,8 @@ document.addEventListener("submit", ev => {
    reads: a POST that changes nothing, only asks in its body (a live preview, a search), sent by the page on its own
    as often as not: it holds no button. (Flake 18: the visit summary's preview, sent from its timer just after a
    click on Reset to defaults, held that button, and the next click on it did nothing till the preview's answer) */
+/* a #'s name (the address's, unless given), decoded; one ending in a malformed % ("#100%") is no name, not an error that stops the page */
+const hashName = (h = location.hash) => { try { return decodeURIComponent(h.slice(1)); } catch (e) { return ""; } };
 const apiHeard = [];
 /* the server not reached (no answer: no signal, or it's off), in the same words everywhere, never the browser's own "Failed
    to fetch"; near: the message line they go in, a form's saying what's typed in it is still there */

@@ -790,7 +790,7 @@ const SgNav = (() => {
   for (const m of [prof, add, user, more, {list: manage}]) m.list.addEventListener("click", ev => {   // (and the sidebar's Manage)
     const a = ev.target.closest("a[href]");
     if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-    const u = new URL(a.href), file = u.pathname.split("/").pop() || "index.html", id = decodeURIComponent(u.hash.slice(1));
+    const u = new URL(a.href), file = u.pathname.split("/").pop() || "index.html", id = hashName(u.hash);
     if (!id || !sidePage(file)) return;
     const quiet = ev.detail > 0;   // a pointer's click (a link taken with Enter is a click with detail 0)
     if (file !== page) { try { sessionStorage.setItem(ARRIVE, file + "#" + id + (quiet ? "|quiet" : "")); } catch (e) {} return; }
@@ -802,7 +802,7 @@ const SgNav = (() => {
   document.addEventListener("DOMContentLoaded", () => {   // (groups.js is there by then)
     let w = null;
     try { w = sessionStorage.getItem(ARRIVE); sessionStorage.removeItem(ARRIVE); } catch (e) {}
-    const id = decodeURIComponent(location.hash.slice(1)), quiet = !!w && w.endsWith("|quiet");
+    const id = hashName(), quiet = !!w && w.endsWith("|quiet");
     if (quiet) w = w.slice(0, -"|quiet".length);
     if (w && id && w === page + "#" + id) focusOn(id, 10000, quiet);
   });
