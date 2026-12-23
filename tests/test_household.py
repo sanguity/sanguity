@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, jobs, look, main, med_reminders, profiles, records,   # noqa: E402
-                    route_policy, watch_store, whats_new)
+                    route_policy, supply, watch_store, whats_new)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -653,6 +653,41 @@ class Answer(unittest.TestCase):
         lg = self.part("robin", pid)["doses"][0]["logged"]
         self.assertIsInstance(lg.pop("id"), int)
         self.assertEqual(lg, {"status": "taken", "t": "2026-12-11T08:12", "amount": 1, "unit": "tablet"})
+
+    def test_what_is_running_low_as_supply_counts_it(self):
+        """Each medication running low by its supply's count, its end and days the same as Medications' Supply says, for a
+        viewer too; one turned off or with enough isn't listed; counted again when a dose, the days before or the day moves it"""
+        pid = self.own()
+        base = f"/api/profiles/{pid}/medications"
+        sql("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", UID["kim"], pid)
+        self.assertEqual(self.part("robin", pid)["supply"], [])
+        def counted(amount):
+            r = self.c["robin"].post(base + "/supply/counts", headers=H, json={"med": "fictionamide", "day": "2026-12-11", "amount": amount, "unit": "tablets"})
+            self.assertEqual(r.status_code, 201, r.text)
+        line = self.c["robin"].get(base + "/reminders").json()["reminders"][0]
+        r = self.c["robin"].put(f"{base}/reminders/{line['id']}", headers=H, json={"med": "fictionamide", "times": line["times"], "days": line["days"],
+                                "amounts": [{"amount": 1, "unit": "tablets"}] * 2, "start": line["from"], "tz": line["tz"], "was": line["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        counted(60)
+        self.assertEqual(self.part("robin", pid)["supply"], [])
+        counted(8)
+        (e,) = [e for e in self.c["robin"].get(base + "/supply").json()["estimates"] if e["low"]]
+        want = [{"med": "fictionamide", "name": "Fictionamide 10 mg tablet", "days_left": e["days_left"], "end": e["end"]}]
+        self.assertEqual((want[0]["days_left"], want[0]["end"]), (4, "2026-12-15"))
+        for who in ("robin", "kim"):
+            self.assertEqual(self.part(who, pid)["supply"], want, who)
+        log_dose(self.c["robin"], pid, "2026-12-11T03:00", amount=6, unit="tablets")
+        self.assertEqual(self.part("robin", pid)["supply"][0]["end"], "2026-12-13")
+        row = next(x for x in self.c["robin"].get(f"/api/profiles/{pid}/data").json()["supply"])
+        r = self.c["robin"].put(base + "/supply", headers=H, json={"med": "fictionamide", "off": True, "was": row["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.part("robin", pid)["supply"], [])
+        # weakened: the count made to fail, to show the rest still answers and the log keeps no health word
+        household.forget(pid)
+        with mock.patch.object(supply, "estimate", side_effect=ValueError("Fictionamide")), self.assertLogs("sanguity.household", "ERROR") as said:
+            got = self.part("robin", pid)
+        self.assertEqual((len(got["doses"]), got["supply"]), (2, []))
+        self.assertNotIn("Fictionamide", " ".join(r.getMessage() for r in said.records))
 
     def test_a_dose_logged_elsewhere_shows_next_time(self):
         pid = self.own()

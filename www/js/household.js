@@ -80,6 +80,15 @@ function hhNews(p) {
     el("a", {class: "btn small", href: hhLink(p, "#overview"), text: "See What's new", "aria-label": `See What's new for ${p.name}`}));
 }
 
+/* the medications running low on the profile, in the words of the Overview's line (supply.js supplyLineSays;
+   tests/test_household_page.py keeps them the same), a link to its Medications tab. null with none */
+function hhLowSays(lows) {
+  const days = e => e.days_left >= 1 ? `about ${e.days_left} ${e.days_left === 1 ? "day" : "days"}` : "counted to " + fmtD(dayTs(e.end));
+  const said = lows.slice(0, 3).map(e => `${e.name} (${days(e)})`), more = lows.length - said.length;
+  return "Running low by the count: " + (more ? `${said.join(", ")} and ${more} more` : said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`);
+}
+const hhLow = p => (p.supply || []).length ? el("p", {class: "hh-low"}, el("a", {href: hhLink(p, "#medications"), text: hhLowSays(p.supply)})) : null;
+
 /* (#1671) Waiting for you's line: how many things wait for this person on the profile (GET api/household's look, owners'
    and editors' alone: look.total), with a link to the list on Sources. null when nothing waits */
 function hhWaits(p) {
@@ -113,9 +122,9 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
     sheet: (m, preset) => hhSheet(p, m, preset), newDay: () => { toast(HH_NEW_DAY); hhLoad(); },
     saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key)});
   const news = [hhNews(p), hhWaits(p)].filter(Boolean);
-  const empty = !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
+  const low = hhLow(p), empty = !low && !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
   if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...news, L.msg); return sec; }
-  body.append(el("h3", {text: "Today's medication doses"}));
+  body.append(el("h3", {text: "Today's medication doses"}), ...[low].filter(Boolean));
   const made = [...hhDoses(p).map(x => ({key: x.med.key, button: !x.d, li: L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})})),
                 ...hhAsNeeded(p).map(x => ({key: x.med.key, button: true, li: L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d)))}))];
   doseAlso(made, Object.fromEntries(Object.entries(p.also || {}).map(([k, ds]) => [k, ds.map(hhLogged)])));
