@@ -539,8 +539,9 @@ updates on its own. **Check for new versions** must be on.
 
 It needs the optional **updater**, a small second container (`ghcr.io/sanguity/sanguity-updater`, built with each
 release). It's the only container given the Docker socket, which is root on this machine, so it's off unless you
-add it. It has no network and no ports, reads and writes only `DATA_DIR/updater`, and only ever updates this install
-to a newer release whose image digests that release's notes list. The app never gets the socket. To add it, put
+add it. It has no network and no ports, reads and writes only `DATA_DIR/updater`, and only installs images
+from Sanguity's own repository (`SANGUITY_IMAGE`) whose version is newer than the one running and isn't a prerelease. Sanguity
+tells it which, by the image digests the release's notes list. The app never gets the socket. To add it, put
 this line in `.env`, then run `docker compose up -d`:
 
 ```sh
