@@ -5,8 +5,9 @@ server/phone.py): the phone app keeps the key in the phone's secure storage and 
 - Key: the first handed over encrypts and every one opens; no key file is read or made. With none, or another one, the
   start stops (NoKey) with every file as it was, on an empty folder too. A key refused is never quoted. A server still
   reads its file.
-- Records: whether the folder holds any is told without the key, and data that can't be read counts as some. A database
-  from a newer version stops the start (Newer), unchanged.
+- Records: whether the folder holds any is told without the key, and data that can't be read counts as some. So does
+  what lies beside an empty or missing database, which no start replaces. A database from a newer version stops the
+  start (Newer), unchanged.
 - Update: an older database is copied before it's brought up to date, the copy whole or not there, gone after 30 days.
 
 Fictional data only.
@@ -200,7 +201,8 @@ class HandedOver(unittest.TestCase):
 
 
 def phone_holds(tmp):
-    with mock.patch.object(config, "DB_PATH", path(tmp)):   # weakened: only points the check at this test's folder
+    with (mock.patch.object(config, "DATA_DIR", tmp),   # weakened: only points the check at this test's folder
+          mock.patch.object(config, "DB_PATH", path(tmp))):   # weakened: as above
         return phone.holds_records()
 
 
@@ -241,6 +243,48 @@ class Records(unittest.TestCase):
             start(tmp, then=PROFILE + "; import os; os._exit(9)")
         self.assertTrue(os.path.getsize(path(tmp, "sanguity.db-wal")))
         self.assertTrue(phone_holds(tmp))
+
+    def lost(self, *kept):
+        """A folder that held a profile, its database now empty, with only the files kept beside it."""
+        tmp = folder("lost-")
+        with contextlib.suppress(AssertionError):   # (killed: it says nothing)
+            start(tmp, then=PROFILE + "; import os; os._exit(9)")
+        shutil.copy(path(tmp), path(tmp, "before-update.db"))
+        os.makedirs(path(tmp, "profiles/1"))
+        shutil.copy(path(tmp, "sanguity.db-wal"), path(tmp, "sanguity.db-journal"))
+        for name in ("sanguity.db-shm", "sanguity.db-wal", "sanguity.db-journal", "before-update.db"):
+            if name not in kept and os.path.exists(path(tmp, name)):
+                os.remove(path(tmp, name))
+        if "profiles" not in kept:
+            shutil.rmtree(path(tmp, "profiles/1"))
+        os.truncate(path(tmp), 0)
+        return tmp
+
+    def test_records_beside_an_empty_or_missing_database_are_held(self):   # and opening it would delete the log
+        for kept in ("sanguity.db-wal", "sanguity.db-journal", "before-update.db", "profiles"):
+            tmp = self.lost(kept)
+            for gone in (False, True):
+                if gone:
+                    os.remove(path(tmp))
+                before = mode.files(tmp)
+                self.assertTrue(phone_holds(tmp), (kept, gone))
+                self.assertEqual(mode.files(tmp), before, (kept, gone))
+        self.assertFalse(phone_holds(self.lost()))   # the empty file alone
+
+    def test_a_start_makes_no_new_database_over_them(self):
+        for kept in ("sanguity.db-wal", "before-update.db", "profiles"):
+            tmp = self.lost(kept)
+            for gone in (False, True):
+                if gone:
+                    os.remove(path(tmp))
+                before = mode.files(tmp)
+                said = start(tmp)
+                self.assertEqual((said["stopped"], said.get("words")), ("DatabaseError", phone.LOST_SAID), (kept, gone))
+                self.assertEqual(mode.files(tmp), before, (kept, gone))
+
+    def test_a_first_start_stopped_as_it_made_the_file_starts_again(self):   # phone mode's database has a journal only then
+        tmp = self.lost("sanguity.db-journal")
+        self.assertIsNone(start(tmp)["stopped"])
 
     def test_a_newer_database_is_refused_unchanged(self):
         tmp = folder("newer-")
@@ -335,6 +379,49 @@ class BeforeUpdate(unittest.TestCase):
             self.assertEqual((said["stopped"], said["errno"]), ("OSError", errno.ENOSPC))
             self.assertNotIn(tmp, said["words"])
             self.assertEqual(mode.files(tmp), before)
+
+
+    def test_the_copy_stays_however_old_with_no_database(self):
+        tmp = folder("aged-")
+        copy = path(tmp, "before-update.db")
+        older(tmp)
+        os.rename(path(tmp), copy)
+        os.utime(copy, (time.time() - 31 * 86400,) * 2)
+        for empty in (False, True):
+            if empty:
+                open(path(tmp), "w").close()
+            with (mock.patch.object(config, "DATA_DIR", tmp),   # weakened: only points the copy at this test's folder
+                  mock.patch.object(config, "DB_PATH", path(tmp))):   # weakened: as above
+                phone.copy_before_update()
+            self.assertEqual(names(copy), ["Olive"])
+
+    def test_a_copy_that_cant_be_read_just_now_stops_the_start(self):   # it's still the good one: never replaced for a lock
+        tmp = folder("locked-")
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        self.assertEqual(start(tmp, first=f"dbm.SCHEMA = dbm.SCHEMA[:{OLD + 1}] + ['CREATE broken;']")["stopped"], "OperationalError")
+        before = mode.files(tmp)
+        with opened(copy) as db:
+            db.execute("BEGIN EXCLUSIVE")
+            said = start(tmp, first="real = phone.sqlite3.connect\n"
+                                    "phone.sqlite3.connect = lambda *a, **k: real(*a, **{**k, 'timeout': 0})")
+            db.execute("ROLLBACK")
+        self.assertEqual((said["stopped"], said["words"]), ("OperationalError", "database is locked"))
+        self.assertEqual(mode.files(tmp), before)
+        self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+
+    def test_any_other_failure_of_the_copy_names_no_path(self):
+        tmp = folder("denied-")
+        older(tmp)
+        before = mode.files(tmp)
+        for call in ("open", "stat", "replace"):
+            said = start(tmp, first=f"import errno, os\nreal = os.{call}\n"
+                                    "def denied(p, *a, **k):\n    if 'before-update' in str(p):\n"
+                                    "        raise OSError(errno.EACCES, 'Permission denied', p)\n    return real(p, *a, **k)\n"
+                                    f"os.{call} = denied")
+            self.assertEqual((said["stopped"], said["errno"], said["words"]),
+                             ("PermissionError", errno.EACCES, f"[Errno {errno.EACCES}] Permission denied"), call)
+            self.assertEqual(mode.files(tmp), before, call)
 
 
 class Stop(unittest.TestCase):

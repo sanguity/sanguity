@@ -2357,7 +2357,9 @@ plain on purpose (`AtRest`).
 - **The key:** handed over by the app at each start (`crypto.keyring.hand_over`), which keeps it in the phone's secure
   storage: no key file is read or made. With none, or another one than the records', the start stops (`atrest.NoKey`)
   and never makes one up; keys refused aren't quoted. `phone.holds_records` tells the app, without the key, whether the
-  folder holds a profile, and counts a database it can't read as holding some, so no new key is made over records.
+  folder holds a profile, and counts a database it can't read as holding some, so no new key is made over records. So
+  does an empty or missing database with SQLite's log, the copy below or a profile's files beside it, and a start then
+  stops before it opens anything (`phone.check_install`).
 - **Updates:** a database a newer version wrote stops the start (`phone.Newer`), unchanged. An older one is copied to
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in

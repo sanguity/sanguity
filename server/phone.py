@@ -26,6 +26,7 @@ SESSION_SECONDS = 7200   # what a request's session says it has left: made anew 
 NOT_OWN_SAID = "Phone mode runs only on the phone app's own data. This folder has other accounts."
 BOTH_SAID = "Phone mode and demo mode can't both be on."
 SERVER_SAID = "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment."
+LOST_SAID = "The database is empty or missing, but records are beside it."
 COPY_DAYS = 30   # how long the copy made before an update stays
 log = logging.getLogger("sanguity")
 
@@ -75,16 +76,55 @@ def _own_or_stop(mode):
             raise SystemExit(NOT_OWN_SAID)
 
 
+@contextlib.contextmanager
+def _no_path():
+    """An OSError from inside, of the same errno, without the path in its words."""
+    try:
+        yield
+    except OSError as e:
+        code = e.errno or errno.EIO
+        raise OSError(code, os.strerror(code)) from None
+
+
+def _size(path):
+    """The file's size in bytes, 0 with none there. One that can't be asked about raises, never counts as none."""
+    try:
+        return os.stat(path).st_size
+    except (FileNotFoundError, NotADirectoryError):
+        return 0
+
+
+def _copy_path():
+    return os.path.join(config.DATA_DIR, "before-update.db")
+
+
+def _records_beside(*ends):
+    """Whether records may lie beside a database that's empty or missing: a file named as it is with one of ends (SQLite's
+    "-wal"), the copy made before an update, or anything under profiles/. Asked before the database is opened: SQLite
+    deletes the log of an empty one, even when only reading."""
+    if any(_size(config.DB_PATH + end) for end in ends) or _size(_copy_path()):
+        return True
+    try:
+        return bool(os.listdir(os.path.join(config.DATA_DIR, "profiles")))
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
 def check_install():
     """Stop the start (exit code 1) beside demo mode, on a newer version's database (Newer) or on data that isn't the
-    phone app's own (_not_own), before any schema step. The database is read without writing to it, but for one case: a
+    phone app's own (_not_own), before any schema step. With the database empty or missing and records beside it, SQLite's
+    DatabaseError (LOST_SAID), so none is made over them. The database is read without writing to it, but for one case: a
     process killed in the middle of a write can leave a journal, which SQLite undoes that write from before anything can
     be read, and only a connection that may write can. It's then opened so, and that undoing is all that's written. One
     that can't be read stops the start with SQLite's error."""
     if config.DEMO:
         raise SystemExit(BOTH_SAID)
-    if not os.path.exists(config.DB_PATH):
-        return
+    with _no_path():
+        if not _size(config.DB_PATH):
+            # not "-journal": phone mode's database has one only as its file is first made, before it holds anything
+            if _records_beside("-wal"):
+                raise sqlite3.DatabaseError(LOST_SAID)
+            return
     try:
         _own_or_stop("ro")
     except sqlite3.OperationalError as e:
@@ -94,15 +134,15 @@ def check_install():
 
 
 def holds_records():
-    """Whether the data folder has a profile, or a database that can't be read, which may: the phone app makes a new key
-    only where this says no. Needs no key, and writes nothing."""
+    """Whether the data folder has a profile, or may: a database that can't be read, or an empty or missing one with
+    records beside it (_records_beside). The phone app makes a new key only where this says no. Needs no key, and writes
+    nothing."""
     try:
-        os.stat(config.DB_PATH)
+        if not _size(config.DB_PATH):
+            return _records_beside("-wal", "-journal")
         with _opened("ro") as db:
             return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
                         and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
-    except (FileNotFoundError, NotADirectoryError):
-        return False
     except (OSError, sqlite3.Error):
         return True
 
@@ -119,33 +159,38 @@ def _version(db):
 
 def _unfinished(copy, live):
     """The version the update that copy was made before goes to (its application_id), if the database, at version live,
-    hasn't got there; else 0, as for no copy, one that can't be read and one that doesn't say."""
-    if not os.path.exists(copy):
+    hasn't got there; else 0, as for no copy, a damaged one and one that doesn't say. Any other error reading it is
+    raised: it may be a good one."""
+    if not _size(copy):
         return 0
     try:
         with _opened("rw", copy) as db:   # rw: a stop while its application_id was written is undone first
             to = db.execute("PRAGMA application_id").fetchone()[0]
             return to if _version(db) <= live < to else 0
-    except sqlite3.Error:
+    except sqlite3.DatabaseError as e:
+        if e.sqlite_errorcode & 0xff not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):   # the primary code
+            raise
         return 0
 
 
+@_no_path()
 def copy_before_update():
     """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
     age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
-    older than COPY_DAYS. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
-    copy, newest = os.path.join(config.DATA_DIR, "before-update.db"), len(dbm.SCHEMA)
+    older than COPY_DAYS, but not with no database there: it may be all that's left. Raises OSError (ENOSPC) with
+    no room for it, the database and the last copy as they were."""
+    copy, newest = _copy_path(), len(dbm.SCHEMA)
     part = copy + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
     _remove(*parts)   # a stop part-way left them; SQLite would play an old journal into the new copy
     live = 0   # none, or nothing in it yet
-    if os.path.exists(config.DB_PATH):
+    if _size(config.DB_PATH):
         with _opened("ro") as db:
             live = _version(db)
     going = _unfinished(copy, live)
     with contextlib.suppress(FileNotFoundError):
-        if not going and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
+        if live and not going and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
             _remove(copy)
     if not 0 < live < newest:
         return
@@ -165,8 +210,8 @@ def copy_before_update():
             crypto.replace_synced(f, part, copy)
     except (OSError, sqlite3.Error) as e:
         _remove(*parts)
-        if getattr(e, "errno", None) == errno.ENOSPC or getattr(e, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
-            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None   # without the path
+        if getattr(e, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None
         raise
 
 
