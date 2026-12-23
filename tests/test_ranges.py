@@ -1554,7 +1554,7 @@ class OverviewSaysTrue(unittest.TestCase):
           const L = %s; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]);
           SERIES.splice(0, SERIES.length, ...joinSeries(L)); const at = zParse("2026-12-14T08:00:00"), c = ovKeyLabs(at)[0], tiles = [];
           (function walk(x) { if (!x || typeof x !== "object") return; if (x.a.tile) tiles.push(x.a.tile); x.k.forEach(walk); })(c);
-          const flags = []; (function walk(x) { if (!x || typeof x !== "object") return; if (/ov-out-say|ov-row/.test(x.a.class || "")) flags.push(said(x)); else x.k.forEach(walk); })(c);
+          const flags = []; (function walk(x) { if (!x || typeof x !== "object") return; if (/ov-out-say|ov-row|ov-bare/.test(x.a.class || "")) flags.push(said(x)); else x.k.forEach(walk); })(c);
           return [flags, tiles, drawFinding(at, {upTo: ovTodayEnd()})]; })()"""
         k = json.dumps(keys)
         return page_js(js % (k, k, json.dumps(labs)), SAY_FILES, SAY_PAGE)
@@ -1679,6 +1679,30 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(words, "Hepatitis C RNA: Not detected, Dec 14, 2026 (before it: 1200000 IU/mL ▲ High, Jan 10, 2025)")
         find, rows, words = self.latest({**self.HCV, "txt": [["2024-12-14T08:00:00", "Not detected"]]}, self.NA)
         self.assertEqual((find, rows, words), ("1 of 2 labs is outside its reference range at its latest result.", "Hepatitis C RNA,Sodium".replace(",", ""), ""))
+
+    BARE = [{"name": n, "unit": u, "imp": 3, "pts": [["2026-12-14T08:00:00", v, None, None, "", str(v)]]} for n, u, v in (("Hemoglobin", "g/dL", 6.1), ("Potassium", "mmol/L", 7.4))]
+
+    def test_results_with_no_range_are_said_not_passed_as_within_one(self):
+        """Hemoglobin 6.1 with no range on its report isn't "Nothing is outside its reference range": how many came with none is said."""
+        flags, _, head = self.says(*self.BARE, keys=["Hemoglobin", "Potassium"])
+        self.assertEqual((flags, head), (["No latest result here has a reference range to be outside of."], "2 results from the Dec 14 draw, none with a reference range"))
+        self.assertEqual(self.latest(*self.BARE)[0], "None of the 2 labs has a reference range at its latest result.")
+        self.assertEqual(self.latest(self.BARE[0])[0], "The one lab has no reference range at its latest result.")
+        flags, _, head = self.says(*self.BARE, self.NA, keys=["Hemoglobin", "Potassium", "Sodium"])
+        self.assertEqual(flags, ["Nothing outside its reference range at its latest result; 2 of 3 came with no reference range."])
+        self.assertEqual(head, "Nothing from the Dec 14 draw is outside its reference range; 2 of 3 results came with no reference range")
+        self.assertEqual(self.latest(*self.BARE, self.NA)[0], "None of the 3 labs is outside its reference range at its latest result; 2 of 3 came with no reference range.")
+        high = {"name": "Calcium", "unit": "mg/dL", "imp": 3, "pts": [["2026-12-14T08:00:00", 11.8, 8.5, 10.5, "H", "11.8"]]}
+        flags, _, head = self.says(*self.BARE, high, keys=["Hemoglobin", "Potassium", "Calcium"])
+        self.assertEqual((flags[0], flags[-1]), ("Outside its reference range at its latest result (1):", "2 of 3 came with no reference range."))
+        self.assertEqual(head, "1 of 3 results from the Dec 14 draw is outside its reference range; 2 of 3 results came with no reference range")
+
+    def test_a_share_link_says_how_many_tests_came_with_no_range(self):
+        one = lambda n, lo, hi, f="": {"label": n, "results": [{"t": "2026-12-14T08:00:00", "value": "7", "lo": lo, "hi": hi, "flag": f}]}   # noqa: E731
+        find = lambda *r: self.share_find({"sections": [{"id": "results"}], "results": list(r)})[0]   # noqa: E731
+        self.assertEqual(find(one("A", None, None), one("B", None, None)), "2 tests, the latest drawn Dec 14, 2026; none has a reference range at its latest result. " + self.ONLY)
+        self.assertEqual(find(one("A", None, None), one("B", 1, 9)), "2 tests, the latest drawn Dec 14, 2026; none is outside its reference range or flagged on its report at its latest result; "
+                                                                     "1 of 2 came with no reference range. " + self.ONLY)
 
     ONLY = "This counts only the results on this page, each in the unit shown."
 

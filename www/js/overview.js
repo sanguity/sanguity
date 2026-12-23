@@ -170,7 +170,7 @@ function ovWords() {
 }
 /* a test's latest result where it's given in words (ovWords' words) after its last in numbers, else null: "Not detected"
    after an old High is its latest, wherever its latest is said */
-const ovWordsAfter = (s, words = ovWords()) => { const w = words.get(testOf(s)); return w && w.ts > ovNewest().get(testOf(s))?.pts.at(-1).ts ? w : null; };
+const ovWordsAfter = (s, words = ovWords(), newest = ovNewest()) => { const w = words.get(testOf(s)); return w && w.ts > newest.get(testOf(s))?.pts.at(-1).ts ? w : null; };
 /* the key labs' series: a pick is its test, so the newest of its units' (#1648), less a unit's own series picked beside
    it, which is a pick of its own; a pick of that alone, that one */
 function ovKeySeries(keys) {
@@ -228,12 +228,15 @@ function ovKeyLabs(lastDraw) {
   // a lab kept in two units is two series of one test (#438): its tile is the one with the latest result (#451)
   const newest = ovNewest(), shown = ovKeySeries(keyLabs), words = ovWords();
   const tally = new Map();
-  for (const s of shown) { const p = ovWordsAfter(s, words) ? null : ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
+  for (const s of shown) { const p = ovWordsAfter(s, words, newest) ? null : ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
   const since = [...tally].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] || null;   // the date most tiles compare with
   const out = [];
+  let looked = 0, bare = 0;   // the tests looked at here whose latest is a number, and those that came with no range
   for (const s of newest.values()) {   // a unit superseded by a later result in another isn't "its latest" (#438)
     const last = s.pts.at(-1), key = keyLabs.includes(s.name) || keyLabs.includes(testOf(s));
-    if (!last[4] || !(key || lastDraw && last.ts >= lastDraw - 14 * DAY)) continue;
+    if (!(key || lastDraw && last.ts >= lastDraw - 14 * DAY)) continue;
+    if (!ovWordsAfter(s, words, newest)) { looked++; if (!labHasRange(last)) bare++; }
+    if (!last[4]) continue;
     // its run of one flag, over the test's results in every unit (#1648: another unit's between two ends it)
     const run = SERIES.filter(x => !x.watch && testOf(x) === testOf(s)).flatMap(x => x.pts).filter(p => p.ts <= last.ts).sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
     let i = run.length - 1; while (i > 0 && run[i - 1][4] === last[4]) i--;
@@ -256,7 +259,9 @@ function ovKeyLabs(lastDraw) {
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
   const outSay = el("p", {class: "ov-out-say", text: out.length
     ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
-    : unsure.length ? `${NONE_IN_NUMBERS} is outside its reference range at its latest result; ${wordsNotJudged(unsureNames)}.` : "Nothing outside its reference range at its latest result."});
+    : (bare && bare === looked ? "No latest result here has a reference range to be outside of"
+      : `${unsure.length ? `${NONE_IN_NUMBERS} is` : "Nothing"} outside its reference range at its latest result${noRangeWords(bare, looked)}`)
+      + (unsure.length ? `; ${wordsNotJudged(unsureNames)}` : "") + "."});
   const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
     if (o.words) {   // (not a press: Labs charts numbers)
@@ -273,6 +278,7 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.old ? ", not repeated since" : "")})));
   }
   if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsureNames) + "."}));
+  if (out.length && bare) flags.append(el("p", {class: "hint ov-bare", text: noRangeWords(bare, looked).slice(2) + "."}));
   if (out.length > 14) flags.append(el("p", {class: "hint", text: `${out.length - 14} more in Labs.`}));
   flags.append(...present(ovLeftOut(out)));
   const groups = labGroups(shown);   // the series themselves, each looked up by itself (#438)
@@ -285,7 +291,7 @@ function ovKeyLabs(lastDraw) {
     el("div", {class: "lab-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "Trend in period", "Change"].map(t => el("span", {text: t})))];
   for (const g of groups) {
     if (groups.length > 1) parts.push(el("h3", {class: "ov-panel lab-panel", text: g.panel}));
-    parts.push(el("div", {class: "tiles lab-list"}, ...g.labs.map(s => labTile(s, since, lastDraw, ovWordsAfter(s, words)))));
+    parts.push(el("div", {class: "tiles lab-list"}, ...g.labs.map(s => labTile(s, since, lastDraw, ovWordsAfter(s, words, newest)))));
   }
   parts.push(el("p", {class: "range-note", text: RANGE_NOTE + (RANGES_USED ? RANGE_NOTE_SETTINGS : "")}));
   return [el("div", {class: "card ov-card", id: "ovKeyLabs"}, ...parts)];
