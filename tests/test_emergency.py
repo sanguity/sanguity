@@ -817,7 +817,7 @@ class Problems(unittest.TestCase):
         rows = [{**ALLERGY, "name": "Allergy: NKFA", "substance": "NKFA", "code": "429625007", "src": "Clinic A"},
                 {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "No known drug allergy", "src": "Clinic B"},
                 {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "no known drug allergy", "src": "Clinic B"}]
-        self.assertEqual(problems.allergies({"problems": rows}), ([], "No known food allergies; No known drug allergy", "Clinic A, Clinic B"))
+        self.assertEqual(problems.allergies({"problems": rows}), ([], "No known food allergies (as recorded by Clinic A); No known drug allergy", "Clinic B"))
         for code, words in (("716186003", "No known allergies"), ("409137002", "No known drug allergies"), ("428607008", "No known environmental allergies")):
             self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: None", "substance": "None", "code": code}]})[1], words)
         if shutil.which("node") or os.environ.get("CI"):
@@ -827,6 +827,21 @@ class Problems(unittest.TestCase):
             self.assertIn("allergies.length - allergies.filter(ovNoneKnown).length", js)
             line = next(x for x in js.splitlines() if x.startswith("const ovNoneKnown = "))
             self.assertEqual(page_js(f"{json.dumps([*rows, peanut])}.map(ovNoneKnown)", [], line.replace("const ", "var ", 1)), [True, True, True, False])
+
+    def test_none_known_one_line_for_each_kind(self):
+        """The general ones are one line with all their sources; no known food (drug, ...) allergies each its own, with its own."""
+        rec = lambda words, src, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src, **k}   # noqa: E731
+        said = lambda *rows: summary.allergy_none(dict(zip(("rows", "nka", "nka_src"), problems.allergies({"problems": list(rows)}))))   # noqa: E731
+        general = [rec("No Known Allergies", "Clinic A"), rec("NKA", "Clinic B"), rec("No known allergy", "Clinic C"), rec("No allergies", "Clinic A")]
+        self.assertEqual(said(*general), "No Known Allergies (as recorded by Clinic A, Clinic B, Clinic C)")
+        food, drug = rec("No known food allergies", "Clinic A"), rec("NKDA", "Clinic B")
+        self.assertEqual(said(food, drug, rec("No known drug allergies", "Clinic C")),
+                         "No known food allergies (as recorded by Clinic A); NKDA (as recorded by Clinic B, Clinic C)")
+        self.assertEqual(said({**food, "src": ""}, *general[:2]), "No known food allergies (as recorded); No Known Allergies (as recorded by Clinic A, Clinic B)")
+        self.assertEqual(said(rec("No known latex allergy", "Clinic A"), rec("No known allergies", "Clinic B")),
+                         "No known latex allergy (as recorded by Clinic A); No known allergies (as recorded by Clinic B)")
+        self.assertEqual(said(rec("No known food or drug allergies", "Clinic A"), food), "No known food or drug allergies (as recorded by Clinic A); No known food allergies (as recorded by Clinic A)")
+        self.assertEqual([w for w, _ in problems.none_known({"problems": [*general, food, drug]})], ["No Known Allergies", "No known food allergies", "NKDA"])
 
     def test_a_high_criticality_is_on_the_card(self):
         line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
