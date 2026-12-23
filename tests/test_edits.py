@@ -1215,6 +1215,25 @@ class Edits(unittest.TestCase):
         self.assertEqual(self._dated(pid)[0], {"Glucose": ["2025-01-10T08:00:00", "2025-01-11T08:00:00"], "Hemoglobin": ["2025-01-11T08:00:00"]},
                          "a day apart, as they were")
 
+    def test_a_merged_visit_takes_the_line_it_had_none_of(self):   # (what a share link says of who and where)
+        d = {"events": [{"id": 1, "t": "2026-05-20T10:00:00", "k": "visit", "title": "A", "sub": "", "key": "v:1"},
+                        {"id": 2, "t": "2026-05-20T10:00:00", "k": "visit", "title": "B", "sub": "Dr. Folded · Clinic F", "key": "v:2"},
+                        {"id": 3, "t": "2026-05-20T10:00:00", "k": "visit", "title": "C", "sub": "Dr. Other", "key": "v:3"},
+                        {"id": 4, "t": "2026-05-20T10:00:00", "k": "claim", "title": "D", "sub": "$120", "key": "v:4"},
+                        {"id": 5, "t": "2026-05-20T10:00:00", "k": "visit", "title": "E", "sub": "", "key": "v:5"}],
+             "details": {}, "labs": [], "costs": []}
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Merged visits (fictional)", owner_id=uid)
+            records.store(db, pid, d, "upload", "fhir")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        ids = {e["title"]: e["id"] for e in self._assembled(pid)["events"]}
+        for a, b in (("A", "B"), ("A", "C"), ("E", "D")):
+            self._draw(pid, "merge", event=ids[a], other=ids[b])
+        self.assertEqual({e["title"]: e["sub"] for e in self._assembled(pid)["events"]}, {"A": "Dr. Folded · Clinic F", "E": ""})
+
     def test_a_draws_date_that_cant_be_right_is_refused(self):
         pid, _ = self._seed_result_day_profile()
         e = next(e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab")
