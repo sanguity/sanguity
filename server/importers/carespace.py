@@ -180,6 +180,8 @@ def parse(files, org=None, tag=None):
     ccd_rel = next((root + c for c in CCDS if root + c in files), None)
     ccd = _ccd(files, ccd_rel) if ccd_rel else None
     warnings = []
+    if ccd is not None:
+        ccda.whose(ccd)
     said = _org(ccd) if ccd is not None else None   # (#968) the clinic as the export names it
     org = org or said
     if not org:

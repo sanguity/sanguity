@@ -370,6 +370,13 @@ def _person(el):
     return " ".join(p for p in parts if p) or _txt(n)
 
 
+def whose(root):
+    """Notes whose records a document says it holds (common.whose): its recordTarget's name and birth date."""
+    p = _f(root, "h:recordTarget/h:patientRole/h:patient")
+    born = _f(p, "h:birthTime") if p is not None else None
+    common.whose(_person(p) if p is not None else "", born.get("value") if born is not None else "")
+
+
 # ------------------------------------------------------------------ the importer
 
 class _Out:
@@ -901,6 +908,7 @@ def parse(files):
             del doc
 
     for doc in docs():
+        whose(doc.root)
         had = (len(out.events), len(out.problems))
         _visits(doc, out)
         _results(doc, out)

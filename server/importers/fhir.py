@@ -436,22 +436,26 @@ class Index:
         if r:
             if r.get("resourceType") == "Medication":
                 return text_of(r.get("code"))
-            n = r.get("name")
-            if isinstance(n, str):
-                return n
-            if isinstance(n, dict):
-                n = [n]
-            if isinstance(n, list) and n:
-                h = n[0]
-                if h.get("text"):
-                    return h["text"]
-                given = " ".join(h.get("given") or [])
-                pre = " ".join(h.get("prefix") or [])
-                fam = h.get("family") if isinstance(h.get("family"), str) else " ".join(h.get("family") or [])
-                full = " ".join(x for x in (pre, given, fam) if x)
-                if full:
-                    return full
+            if full := human(r.get("name")):
+                return full
         return ref.get("display") or ""
+
+
+def human(n):
+    """A resource's name: text, or the first of its HumanNames; "" without one."""
+    if isinstance(n, str):
+        return n
+    if isinstance(n, dict):
+        n = [n]
+    if isinstance(n, list) and n:
+        h = n[0]
+        if h.get("text"):
+            return h["text"]
+        given = " ".join(h.get("given") or [])
+        pre = " ".join(h.get("prefix") or [])
+        fam = h.get("family") if isinstance(h.get("family"), str) else " ".join(h.get("family") or [])
+        return " ".join(x for x in (pre, given, fam) if x)
+    return ""
 
 
 # ------------------------------------------------------------------ parse
@@ -1558,6 +1562,12 @@ def parse(files):
         kinds = Counter(r["resourceType"] for r, _ in resources)
         raise ValueError(" ".join(["This FHIR export has no records Sanguity can show yet (it holds "
                                    + ", ".join(f"{k} ({n})" for k, n in kinds.most_common()) + ").", *gone]))
+    # whose records they are: each Patient, else whom the records name as their subject
+    for p in patients:
+        common.whose(human(p.get("name")), p.get("birthDate"))
+    for r, _ in () if patients else resources:
+        if isinstance(r.get("subject"), dict):
+            common.whose(r["subject"].get("display"))
     return {"data": data, "warnings": warnings}
 
 

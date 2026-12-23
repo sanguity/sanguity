@@ -29,6 +29,28 @@ class NotRead(str):
         return self
 
 
+_whose = contextvars.ContextVar("whose", default=None)   # the list the people a parse meets are noted in, or None
+
+
+@contextlib.contextmanager
+def whose_heard():
+    """While an upload is parsed: the [(name, birth date)] its importer notes (whose)."""
+    out = []
+    at = _whose.set(out)
+    try:
+        yield out
+    finally:
+        _whose.reset(at)
+
+
+def whose(name="", born=""):
+    """An importer's note of whose records a file says it holds, as the file writes them: for the import's review alone
+    (_people.py), so it's in neither the records nor the warnings."""
+    out = _whose.get()
+    if out is not None and (name or born):
+        out.append((name, born))
+
+
 def withdrawn_said(results, reports=0):
     """The note on the results, and the reports with none, that a file marks cancelled or entered in error: [] or [one]."""
     parts = [f"{n} {what}{'s' if n != 1 else ''}" for n, what in ((results, "result"), (reports, "report")) if n]

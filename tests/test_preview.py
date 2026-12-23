@@ -25,7 +25,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, uploads   # noqa: E402
+from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, settings, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "tests"))
@@ -1410,6 +1410,39 @@ class Preview(unittest.TestCase):
         self.assertEqual((x["what"], x["unsure"], j["duplicates"]["older"]), ([["value", "6.2", "4.1"]], True, []))
         self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": [x["ref"]]}, headers=H)
         self.assertEqual(here(pid), [(6.2, "6.2")], "ticked: left as it is")
+
+    def test_the_review_says_whose_records_they_are_and_keeps_nothing_of_it(self):
+        """The name and birth date a file gives are in its review, beside the profile's where they aren't the same; once
+        it's saved or cancelled neither is in the job, its warnings, the import or the activity log. It stops nothing."""
+        pid = self.profile("Bob")
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                settings.put(db, "person.birthDate", "1950-01-01", pid=pid)
+        finally:
+            db.close()
+        with open(os.path.join(FIX, "fhir", "bundle", "patient-everything.json"), encoding="utf-8") as f:
+            sent = {"everything.json": f.read()}
+        for end in ("cancel", "save"):
+            j, _ = self.previewed(pid, sent)
+            self.assertEqual(j["people"], {"text": ["This upload says its records are of Robin Example, born Apr 2, 1980.",
+                                                    "This profile's birth date is another: Jan 1, 1950.", "This profile has another name: Bob (fictional)."],
+                                           "differs": True})
+            self.assertNotIn("Robin Example", json.dumps(j["warnings"]))
+            if end == "save":
+                self.assertEqual(self.save(pid, j)["state"], "done")
+            else:
+                self.assertEqual(self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+            self.assertIsNone(self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json().get("people"))
+            db = dbm.connect()
+            try:
+                left = [crypto.dec(x) for r in db.execute("SELECT summary, warnings FROM jobs WHERE id=?", (j["id"],)) for x in r if x]
+                left += [json.dumps(records._dec(r[0])) for r in db.execute("SELECT meta FROM imports WHERE profile_id=?", (pid,))]
+                left += [str(tuple(r)) for r in db.execute("SELECT * FROM activity WHERE profile_id=?", (pid,))]
+            finally:
+                db.close()
+            self.assertFalse([x for x in left if "Robin Example" in x or "1980-04-02" in x or "Apr 2, 1980" in x])
+            self.assertFalse(os.path.exists(jobs.preview_path(pid, j["id"])))
 
     def test_a_copy_only_with_its_own_row(self):   # #868
         """One rule for a result already here, an upload's and Type them in's alike (preview.find): kept as a copy only
