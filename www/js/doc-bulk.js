@@ -56,7 +56,7 @@ function docBulkBuild() {
     el("label", {}, el("span", {text: "From"}), fromIn), fromList, fromSave,
     el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => docBulkFromClose(true)}));
   fromSave.onclick = async () => {
-    // (empty takes From off) none of them has one: nothing to do; some have: asked first, as it can't be undone
+    // (empty takes From off) none of them has one: nothing to do; some have: asked first
     if (!fromIn.value.trim()) {
       const had = docRows().filter(r => docSel.has(r.doc) && r.from).length;
       if (!had) { docBulkFromClose(true); return; }
@@ -140,7 +140,7 @@ async function docBulkSend(change, said = n => `Changed ${docCount(n)}.`) {
   sayIn(u.msg, "");
   storeRecords(j.records);   // (as Details' save: the records in place; the list asked again, the selection kept)
   const n = Number.isInteger(j.changed) ? j.changed : docs.length, gone = Array.isArray(j.missing) ? j.missing.length : 0;
-  toast(said(n) + (gone ? ` ${docCount(gone)} chosen ${gone === 1 ? "is" : "are"} no longer in the records.` : ""));
+  docUndoToast(said(n) + (gone ? ` ${docCount(gone)} chosen ${gone === 1 ? "is" : "are"} no longer in the records.` : ""), j.undo, pid);
   docLoad();
   return true;
 }

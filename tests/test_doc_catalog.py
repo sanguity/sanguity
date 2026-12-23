@@ -5,7 +5,7 @@ slice); the catalogue's tags, the Key documents' move into it, and export and re
 
   python3 tests/test_doc_catalog.py
 """
-import contextlib, io, json, os, sqlite3, sys, tempfile, unittest, zipfile
+import base64, contextlib, io, json, os, sqlite3, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1634,6 +1634,68 @@ class BulkRoute(unittest.TestCase):
         self.assertEqual(self.doc_of(self.three[1])["kind"], "letter")
         mine = next(e for e in r.json()["records"]["events"] if e["id"] == ev["id"])
         self.assertEqual(mine["keyDoc"], {"kind": "dnr", "kept": "Fridge door"}, "still on the emergency card")
+
+    def rows(self):
+        return {r["key_hash"]: json.loads(crypto.dec(r["body"])) for r in db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=?", (self.pid,))}
+
+    def in_the_inbox(self):
+        """The first of the three in the Inbox, with what a person and a rule left; the others with nothing set"""
+        ev = next(e for e in json.loads(records.served(db, self.pid))["events"] if e.get("title") == "Bulk letter 1")
+        with dbm.transaction(db):
+            doccat.put(db, self.pid, edits.key_of(ev), {"kind": "other", "from": "Old (fictional)", "tags": [self.t2], "filed": False,
+                                                        "ruled": {"from": [7, "Old (fictional)"]}}, None)
+
+    def test_a_bulk_change_undone(self):
+        self.in_the_inbox()
+        before = self.rows()
+        for change in ({"filed": True}, {"kind": "letter"}, {"from": "Dr. Lin (fictional)"}, {"from": ""}, {"add_tags": [self.t1]}, {"remove_tags": [self.t2]}):
+            u = self.post("eddie", "/documents/bulk", {"docs": self.three, **change}).json()["undo"]
+            self.assertNotEqual(self.rows(), before)
+            db.execute("DELETE FROM activity WHERE profile_id=?", (self.pid,))
+            r = self.post("eddie", "/documents/bulk", {"undo": u})
+            self.assertEqual((r.status_code, r.json()["restored"], r.json()["kept"]), (200, 3, 0), change)
+            self.assertEqual(self.rows(), before, "as they were, back in the Inbox, what a rule set and rows with nothing in them too")
+            self.assertIs(next(e for e in r.json()["records"]["events"] if e["title"] == "Bulk letter 1")["doc"]["filed"], False)
+            self.assertEqual(self.logged(), [("documents", {"change": "bulk", "count": 3, "undo": True})])
+
+    def test_an_undo_keeps_what_changed_since(self):
+        self.in_the_inbox()
+        u = self.post("eddie", "/documents/bulk", {"docs": self.three, "filed": True}).json()["undo"]
+        self.post("robin", "/documents/bulk", {"docs": self.three[:1], "kind": "letter"})   # chosen since: back in the Inbox a rule could replace it
+        self.assertEqual([self.post("eddie", "/documents/bulk", {"undo": u}).json()[k] for k in ("restored", "kept")], [2, 1])
+        self.assertEqual({k: self.doc_of(self.three[0])[k] for k in ("kind", "filed")}, {"kind": "letter", "filed": True})
+        r = self.post("eddie", "/documents/bulk", {"docs": self.three[1:], "add_tags": [self.t1], "kind": "bill"})
+        self.assertEqual(self.c["eddie"].delete(f"/api/profiles/{self.pid}/doc-tags/{self.t1}", headers=H).status_code, 200)
+        self.assertEqual([self.post("eddie", "/documents/bulk", {"undo": r.json()["undo"]}).json()[k] for k in ("restored", "kept")], [2, 0], "a tag deleted since is no change")
+
+    def test_a_mark_filed_undone(self):
+        self.in_the_inbox()
+        before, url = self.rows(), f"/api/profiles/{self.pid}/documents/{self.three[0]}/details"
+        r = self.c["eddie"].put(url, json={"filed": True}, headers=H)
+        self.assertIs(self.doc_of(self.three[0])["filed"], True)
+        self.assertEqual(self.post("eddie", "/documents/bulk", {"undo": r.json()["undo"]}).json()["restored"], 1)
+        self.assertEqual(self.rows(), before)
+        self.assertNotIn("undo", self.c["eddie"].put(url, json={"note": "x"}, headers=H).json())
+
+    def test_only_its_own_undo(self):
+        u = self.post("eddie", "/documents/bulk", {"docs": self.three, "filed": True}).json()["undo"]
+        packed, mac = u.split(".")
+        theirs = doccat.change_undo(db, self.theirs, [])
+        self.assertIsNone(theirs)
+        with dbm.transaction(db):
+            foreign = packed + "." + doccat._change_mac(db, self.theirs, base64.urlsafe_b64decode(packed))   # another profile's
+        before = self.rows()
+        for bad in ("", ".", "x", packed, packed + ".", u[:-1] + ("0" if u[-1] != "0" else "1"), "\u00e9." + mac, "A" + packed[1:] + "." + mac if packed[0] != "A" else "B" + u[1:], foreign, None):
+            r = self.post("eddie", "/documents/bulk", {"undo": bad})
+            self.assertEqual((r.status_code, r.json().get("detail")), (400, "That Undo isn't the one this change gave, so nothing was changed."), bad)
+        self.assertEqual(self.post("eddie", "/documents/bulk", {"undo": u, "docs": self.three}).status_code, 400)
+        self.assertEqual(self.post("eddie", "/documents/bulk", {"undo": u, "kind": "bill"}).status_code, 400)
+        self.assertEqual(self.post("eddie", "/documents/bulk", {"undo": "x" * 48_001}).status_code, 422)
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.post(who, "/documents/bulk", {"undo": u}).status_code, want, who)
+        self.assertEqual(self.post("stan", "/documents/bulk", {"undo": u}, pid=self.theirs).status_code, 400)
+        self.assertEqual(self.rows(), before, "nothing written")
+        self.assertEqual(self.post("eddie", "/documents/bulk", {"undo": u}).json()["restored"], 3, "the genuine one still works")
 
     def test_logged_once(self):
         r = self.post("robin", "/documents/bulk", {"docs": self.three, "add_tags": [self.t1], "from": "Dr. Lin (fictional)"})

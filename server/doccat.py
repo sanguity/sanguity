@@ -804,7 +804,7 @@ def bulk(db, pid, docs, change, by):
     on, last, where missing; remove_tags taken off; kind; from (None or "" removes it); and filed, which every bulk
     sets. A Key document keeps its Kind and legal kind (a bulk Kind passes it by; its tags, From and filed still
     change), so a bulk re-kind never takes one off the emergency card. A document no longer listed (its import undone since the page loaded, or never the profile's) is counted in
-    "missing", its row never written. by: who. Returns {"changed": n, "missing": [those docs, as sent]}.
+    "missing", its row never written. by: who. Returns {"changed": n, "missing": [those docs, as sent], "undo": change_undo's}.
 
     Refused (CatalogError, in words, writing nothing; every row is worked out before one is written): Kind "key" (a
     Key document needs its legal kind, set one document at a time); more than BULK_MOST documents; a change that says
@@ -854,7 +854,77 @@ def bulk(db, pid, docs, change, by):
         made[h] = (key, _personal(clean(step, known, _unchosen(was, step)), step, add))
     for key, body in made.values():
         put(db, pid, key, body, by)
-    return {"changed": len(docs) - len(missing), "missing": missing}
+    return {"changed": len(docs) - len(missing), "missing": missing,
+            "undo": change_undo(db, pid, [(h, have.get(h) or {}, body) for h, (_, body) in made.items()])}
+
+
+# A change's Undo (Mark filed, and any change by the bulk bar). What undoes it is what each row held, which the page
+# hasn't (whether nothing was set, what a rule had), so the reply gives it, packed and signed as a deleted tag's is
+# (_undo_mac): an editor can't craft one that writes a row anything it never held.
+CHANGE_LABEL = b"sanguity documents undo\x00"
+CHANGE_FORGED = "That Undo isn't the one this change gave, so nothing was changed."
+CHANGE_UNDO_MOST = 48_000   # characters: the API takes bodies of at most 64 KB; one longer isn't given
+
+
+def _change_mac(db, pid, packed):
+    from . import atrest, security as sec
+    if sec._pepper is None:
+        atrest.load_pepper(db)
+    return sec.pepper_mac(CHANGE_LABEL + json.dumps([pid]).encode("ascii") + b"\x00" + packed).hex()
+
+
+def change_undo(db, pid, changed):
+    """The undo of rows just written, changed: [(key_hash, the body before ({}: no row), the body now)]: for each row that
+    changed its id and {key: [before, now]} (None: not there), packed (JSON, zlib, base64url), a dot, and its MAC. A row
+    going back to the Inbox names its Kind and From too, changed or not: there a rule may replace them, so one set since
+    keeps it filed. None when nothing changed or it would be longer than CHANGE_UNDO_MOST."""
+    ids = {r["key_hash"]: r["id"] for r in db.execute("SELECT id, key_hash FROM doc_catalog WHERE profile_id=?", (pid,))}
+    out = []
+    for h, was, now in changed:
+        keys = {k for k in {*was, *now} if was.get(k) != now.get(k)}
+        if keys and h in ids:
+            out.append([ids[h], {k: [was.get(k), now.get(k)] for k in sorted(keys | ({"kind", "from"} if was.get("filed") is False else set()))}])
+    if not out:
+        return None
+    packed = zlib.compress(json.dumps(out, separators=(",", ":")).encode("ascii"))
+    token = base64.urlsafe_b64encode(packed).decode("ascii") + "." + _change_mac(db, pid, packed)
+    return token if len(token) <= CHANGE_UNDO_MOST else None
+
+
+def undo_change(db, pid, token):
+    """A change undone, from change_undo's: each row still as the change left it, in what it changed, gets back what it
+    held (deleted when it held nothing); one changed in that since is left whole and counted kept; one gone is passed by.
+    A tag deleted since counts for nothing, and isn't put back. Returns {"restored", "kept"}. CatalogError(CHANGE_FORGED),
+    writing nothing, for one this install didn't give for this profile. Call inside a transaction."""
+    from . import records
+    packed, _, mac = token.partition(".") if isinstance(token, str) else ("", "", "")
+    try:
+        packed = base64.urlsafe_b64decode(packed.encode("ascii"))
+    except (ValueError, binascii.Error):   # not base64, or not ASCII: not one this install made
+        raise CatalogError(CHANGE_FORGED) from None
+    if not hmac.compare_digest(mac.encode("utf-8", "surrogatepass"), _change_mac(db, pid, packed).encode("ascii")):
+        raise CatalogError(CHANGE_FORGED)
+    known = {r[0] for r in db.execute("SELECT id FROM doc_tags WHERE profile_id=?", (pid,))}
+    real = lambda k, v: ([t for t in v or [] if t in known] or None) if k == "tags" else v   # noqa: E731
+    rows_ = dict(json.loads(zlib.decompress(packed)))
+    restored = kept = 0
+    for rid, body in _bodies(db, pid, rows_):
+        if any(real(k, body.get(k)) != real(k, now) for k, (_, now) in rows_[rid].items()):
+            kept += 1
+            continue
+        for k, (was, _) in rows_[rid].items():
+            if (v := real(k, was)) is None:
+                body.pop(k, None)
+            else:
+                body[k] = v
+        if body:
+            _rewrite(db, rid, body)
+        else:
+            db.execute("DELETE FROM doc_catalog WHERE id=?", (rid,))
+        restored += 1
+    if restored:
+        records._bump(db, pid)
+    return {"restored": restored, "kept": kept}
 
 
 # ---------------------------------------------------------------- several documents as one zip (documents 3's Task 8)

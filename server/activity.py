@@ -93,7 +93,8 @@ Profile events (profile_id set), readable by the profile's owners:
   documents     {"change": "add" | "delete" | "details" | "bulk" | "tag" | "link" | "unlink" | "rule", "count",
                 "import"?, "apply"?, "undo"?}:
                 documents added on the Documents page or one deleted (doc_add.py, documents 2, #1400); a document's
-                Details changed, or a key document marked or unmarked ("details"), several changed at once ("bulk"),
+                Details changed, or a key document marked or unmarked ("details"), several changed at once ("bulk"; "undo":
+                true, that or a Mark filed undone),
                 or the profile's document tags changed ("tag") (doccat.py, documents 3, #1401); a document linked to a
                 record or unlinked, "import" when the link was one the import made (routes_doccat.py, documents 3b,
                 #1766); the profile's document rules made, changed, moved or deleted ("rule"), one applied to its

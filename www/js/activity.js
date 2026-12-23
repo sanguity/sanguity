@@ -87,7 +87,7 @@ const WHAT = {
     : `${d.reconnect ? "signed in again to" : "connected"} ${d.source}` + (d.kinds ? ` (${d.kinds.join(", ")})` : ""),
   disconnect: d => d.ended ? `lost access to ${d.source} (the vendor ended it)` : `disconnected ${d.source}` + (d.removed ? `, removing ${d.removed} import${d.removed === 1 ? "" : "s"}` : ""),
   documents: d => d.change === "delete" ? "deleted a document" : d.change === "details" ? "changed a document's details"
-    : d.change === "bulk" ? `changed ${d.count} documents` : d.change === "tag" ? "changed the document tags"
+    : d.change === "bulk" ? (d.undo ? `undid a change to ${d.count} document${d.count === 1 ? "" : "s"}` : `changed ${d.count} documents`) : d.change === "tag" ? "changed the document tags"
     : d.change === "link" ? (d.import ? (d.count > 1 ? `showed ${d.count} documents' links to the record they came with again` : "showed a document's link to the record it came with again")
       : d.count > 1 ? `linked ${d.count} documents to a record` : "linked a document to a record")
     : d.change === "unlink" ? (d.import ? "unlinked a document from the record it came with" : "unlinked a document from a record")

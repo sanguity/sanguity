@@ -64,7 +64,7 @@ function docDetailsPart(e, d) {
   // stale(now): refused as someone changed the same fields since (409): what they hold now, before it's said
   const send = async (body, from, button, stale) => {
     if (button?.getAttribute("aria-disabled") === "true") return;
-    const free = drawerBusy(from), at = drawerNow();
+    const free = drawerBusy(from), at = drawerNow(), pid = PROFILE.id;
     if (!free) return;
     button?.setAttribute("aria-disabled", "true");
     sayIn(msg, "Saving…");
@@ -81,6 +81,7 @@ function docDetailsPart(e, d) {
     if (j?.records) free();   // (else the page again: left busy)
     // focus back on Edit once the drawer is drawn again (the Save or Mark filed pressed is gone with the redraw)
     afterEdit({event: e.id, focus: () => document.getElementById("docEdit")}, j, from, at);
+    if (button?.id === "docFile" && j?.undo) docUndoToast("Filed.", j.undo, pid);
     // Mark filed with words not saved in the form: the drawer isn't drawn again (drawerKeep), so its line says so here
     if (button?.id === "docFile" && button.isConnected) {
       button.previousElementSibling.textContent = "Filed";
