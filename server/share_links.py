@@ -471,10 +471,10 @@ def _build(db, link, today, section):
                 continue
             # (#1358) the strength typed in (an own entry's, or a change's to a record's listing), as the drawer shows
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
-            typed = _text((m.get("own") or m.get("change") or {}).get("strength"), 100)
-            known, more = medications.lead(spans), medications.beside(spans)
-            # another strength the records list as active beside it: a row of its own, each from its own first day
-            more = [s for s in more if not (scope["to"] and s["from"] > scope["to"]) and not (scope["from"] and s.get("until") and s["until"] < scope["from"])]
+            typed = _text(medications.typed_strength(m), 100)
+            known = medications.lead(spans)
+            # another strength current beside it: a row of its own, each from its own first day
+            more = [s for s in medications.beside(spans) if medications.runs(s, today) and not (scope["to"] and s["from"] > scope["to"])]
             alone = not more or bool(scope["to"] and known["from"] > scope["to"])
             mine = [(known, {"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
                              "instructions": _text(known.get("dose")),

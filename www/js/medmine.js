@@ -159,7 +159,7 @@ function mmTakingForm(m, stop) {
   const body = drawerHead("med", stop ? `Stopped taking ${m.name}` : `Started ${m.name} again`, stop ? "Its history is kept, and its schedule ends that day" : "The time before is kept");
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"});
-  const last = m.spans.at(-1), min = stop ? medLead(m).from : last.to || last.from;
+  const last = m.spans.at(-1), min = stop ? medStopFrom(m) : m.stop || last.to || last.from;
   const day = el("input", {type: "date", id: `mt-day-${uid}`, required: true, min, value: zToday() < min ? min : zToday()});
   const why = stop ? el("textarea", {id: `mt-why-${uid}`, rows: 3, maxlength: MM_MAX.reason}) : null;
   const back = () => openMedication(MEDS.find(x => x.key === m.key) || m);
