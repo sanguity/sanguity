@@ -139,9 +139,15 @@ const SIGNED_OUT = `Your sign-in has ended. ${SIGN_IN_AGAIN}, then try again: th
 async function signedOutAnswer(r) {
   if (r.status !== 401) return r;
   const j = await r.clone().json().catch(() => null);
-  return j?.detail !== "Not signed in." ? r
-    : new Response(JSON.stringify({...j, detail: SIGNED_OUT}), {status: 401, headers: {"Content-Type": "application/json"}});
+  if (j?.detail !== "Not signed in.") return r;
+  signInLost = true;
+  return new Response(JSON.stringify({...j, detail: SIGNED_OUT}), {status: 401, headers: {"Content-Type": "application/json"}});
 }
+/* from then on the next sign-in in this browser may be someone else's: before the next change is sent (and as the tab is
+   shown again, pwa.js SgIdle same()), who's signed in is asked. The page's own person: it's sent. Someone else: the page
+   leaves, and it isn't. send: sends the change, -> its answer */
+let signInLost = false;
+const asSelf = send => !signInLost || typeof SgIdle === "undefined" || !SgIdle ? send() : SgIdle.same().then(r => r || send());
 const signInWords = text => !String(text).includes(SIGNED_OUT) ? [text] : String(text).split(SIGN_IN_AGAIN)
   .flatMap((t, i) => i ? [el("a", {href: "login.html", target: "_blank", rel: "noopener", text: SIGN_IN_AGAIN}), t] : [t]);
 const DEMO_TOAST_MS = 10000;
@@ -154,8 +160,9 @@ function sgDemoSaid(words) {
 const api = (path, {reads = false, ...opts} = {}) => {
   const change = !!opts.method && opts.method !== "GET" && opts.method !== "HEAD";
   const once = change ? onceKey(path, opts) : {}, mine = once["X-Sanguity-Once"] ? ONCE : null;
-  const sent = fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
+  const send = () => fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
     headers: {...(change ? {"X-Sanguity": "1", "Content-Type": "application/json", ...once} : {}), ...opts.headers}});
+  const sent = change && path !== "logout" ? asSelf(send) : send();   // (signing out is anyone's to do)
   const got = change ? sent.then(signedOutAnswer) : sent;
   if (mine) got.then(() => { if (ONCE === mine) ONCE = null; }, () => {});   // answered: the same again is a create of its own
   if (change && !reads && !opts.headers?.["X-Sanguity-Background"]) sendingFrom(got);

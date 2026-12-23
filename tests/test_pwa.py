@@ -1367,6 +1367,63 @@ class SignInEnded(unittest.TestCase):
         with open(os.path.join(ROOT, "server", "main.py"), encoding="utf-8") as f:
             self.assertIn('HTTPException(401, "Not signed in.")', f.read(), "the words util.js knows it by")
 
+    # a page of a sign-in: util.js's part above, all of pwa.js, and the two callers with a request of their own. WHO is
+    # signed in in this browser (null: nobody; 0: the server isn't reached); show(): the tab shown again; focus(): its window
+    OPEN = AWAY_PAGE + r"""var WHO = 1, SENT = [], WENT = [], HEARD = {}, HID = [], KEPT = 1;
+      var hear = (t, f) => (HEARD[t] ??= []).push(f), fire = async (t, e = {}) => { for (const f of HEARD[t] || []) f(e); await turns(); };
+      var part = () => ({children: [], addEventListener() {}, contains: () => false, querySelectorAll: () => [], replaceChildren() { WENT.push("cleared"); }, dataset: {}});
+      var root = part(); Object.defineProperty(root, "hidden", {get: () => HID.at(-1) || false, set: v => HID.push(v)});
+      addEventListener = hear; scrollX = scrollY = 0; scrollTo = () => {}; navigator = {}; sgLeaving = false; HTMLIFrameElement = Event = class {}; dispatchEvent = () => true;
+      Object.assign(document, {currentScript: {src: "https://sanguity.example.test/js/pwa.js"}, documentElement: root, body: part(), addEventListener: hear});
+      Object.assign(location, {pathname: "/index.html", replace: u => WENT.push(String(u).split("/").at(-1))});
+      var bag = () => ({getItem: () => null, setItem() {}, removeItem() {}, length: 0}), localStorage = bag(), sessionStorage = bag();
+      var fetch = window.fetch = async (u, o = {}) => { SENT.push([o.method || "GET", String(u).replace("api/", ""), WHO]);
+        if (WHO === 0) throw new TypeError("Failed to fetch");
+        return new Response(JSON.stringify(!WHO ? {detail: "Not signed in."} : {user: {id: WHO}, session: {}, session_left: 1e6}), {status: WHO ? 200 : 401}); };
+      window.addEventListener = hear; window.caches = caches = {delete: async () => { KEPT = 0; }};
+      var show = () => fire("visibilitychange"), focus = () => fire("focus");
+      var save = (p = "profiles/1/journal") => api(p, {method: "POST", body: "{}"}).then(async r => r.ok || (await r.json()).detail, e => e.message);
+      """
+
+    def open_page(self, run):
+        def cut(name, a, b):
+            with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                src = f.read()
+            return src[src.index(a):src.index(b, src.index(a))]
+        with open(os.path.join(WWW, "js", "pwa.js"), encoding="utf-8") as f:
+            pwa = f.read().replace('"use strict";', "", 1)
+        code = self.OPEN.replace("var SgOffline = ", "var STUB = ").replace("sgSignedOut = () => {}, ", "") + cut("util.js", "const apiHeard = [];", "/* (#1206) one create") \
+            + "function onceKey() { return {}; } function sendingFrom() {} var ONCE = null;" + pwa \
+            + "var jobs = (() => { " + cut("import-jobs.js", "function call(path, opts) {", "async function detail(") + " return call; })();" \
+            + cut("scan-check.js", "async function post(job, body) {", "// -----")
+        r = subprocess.run(["node", "-e", code + "(async () => { await api('me'); await turns(); SENT = []; " + run + " })().then(v => console.log(JSON.stringify(v)));"],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+        return json.loads(r.stdout)
+
+    def test_someone_else_signed_in_after_a_refused_change_gets_a_page_of_their_own(self):
+        """The tab shown again, its window focused, or the next change sent, whichever way: who's signed in is asked first,
+        and for someone else the page leaves with what's on it, the change not sent"""
+        for back in ("await show();", "await focus();", "await save();", "await jobs('profiles/1/uploads', {method: 'POST'});", "await post({profile_id: 1, id: 2}, {});"):
+            with self.subTest(back):
+                self.assertEqual(self.open_page("WHO = null; await save(); WHO = 2; SENT = []; " + back + " await save(); return [WENT, [...new Set(SENT.map(String))]];"),
+                                 [["cleared", "login.html"], ["GET,me,2"]])
+        self.assertEqual(self.open_page("WHO = null; await show(); WHO = 2; SENT = []; await show(); await focus(); return [SENT, WENT];"), [[], []], "nothing refused: as before")
+        for lost in ("jobs('profiles/1/uploads', {method: 'POST'})", "post({profile_id: 1, id: 2}, {})"):   # refused there, noticed here
+            self.assertEqual(self.open_page("WHO = null; await " + lost + "; WHO = 2; await show(); return WENT;"), ["cleared", "login.html"], lost)
+
+    def test_the_same_person_signed_in_again_goes_on_where_they_were(self):
+        words = "Your sign-in has ended. Sign in again in a new tab, then try again: this page stays as it is."
+        out = self.open_page("WHO = null; const first = await save(), second = await save(); await show(); await focus(); const at = [WENT.length, root.hidden]; WHO = 1; SENT = [];"
+                             "const third = await save(); await save(); return [first, second, at, third, SENT, WENT];")
+        self.assertEqual(out, [words, words, [0, False], True, [["GET", "me", 1], ["POST", "profiles/1/journal", 1], ["POST", "profiles/1/journal", 1]], []])
+        self.assertEqual(self.open_page("WHO = null; await save(); WHO = 1; HID = []; SENT = []; await show(); await save(); return [HID, SENT.map(s => s[1]), WENT];"),
+                         [[True, False], ["me", "profiles/1/journal"], []], "out of sight only until the answer")
+
+    def test_a_change_isnt_sent_while_who_is_signed_in_cant_be_asked(self):
+        out = self.open_page("WHO = null; await save(); WHO = 0; SENT = []; const said = await save(); await show(); return [said, SENT.map(s => s[1]), WENT, root.hidden];")
+        self.assertEqual(out, ["Couldn't reach the server: check the connection and try again.", ["me", "me"], [], False])
+
     def test_no_page_leaves_for_the_sign_in_page_on_a_refused_change(self):
         """Each caller that goes to the sign-in page on a 401 is one that only reads, or does so for a read alone"""
         from pagejs import page_js

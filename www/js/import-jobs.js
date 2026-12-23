@@ -57,8 +57,9 @@
   function call(path, opts) {
     opts = opts || {};
     const write = opts.method && opts.method !== "GET";
-    return fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
-      headers: {...(write ? {"X-Sanguity": "1", "Content-Type": "application/json"} : {}), ...opts.headers}}).then(r => write ? signedOutAnswer(r) : r);
+    const send = () => fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
+      headers: {...(write ? {"X-Sanguity": "1", "Content-Type": "application/json"} : {}), ...opts.headers}});
+    return write ? asSelf(send).then(signedOutAnswer) : send();
   }
   async function detail(r) {
     const j = await r.json().catch(() => ({}));
