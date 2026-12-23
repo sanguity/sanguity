@@ -25066,6 +25066,8 @@ def words_flagged_1236_check(check, browser, base, cookies):
             bad += phone_fits(page, tab)
             serious += axe_check(page, tab)[0]
         check("…both fit 375 px, axe-core clean", not bad and not serious, (bad + serious)[:6])
+        with page.expect_response(lambda r: r.url.endswith("settings/user/latest.show") and r.request.method == "PUT"):
+            js("document.querySelector('#ltShow input[value=all]').click()")   # (the account's own choice, which the checks after this one would open on)
         page.set_viewport_size({"width": 1400, "height": 900})
         page.goto(base + f"/summary.html?profile={pid}")
         page.wait_for_selector("#prevBody h3", timeout=20000)
