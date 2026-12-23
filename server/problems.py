@@ -18,15 +18,47 @@ def _text(v):
     return " ".join(str(v or "").split())
 
 
-# how bad an allergy's recorded severity or criticality says it is (FHIR's words, and those people use for them); a word
-# that isn't a grade ("Unknown", "Unable to assess") is under them all
-_SEVERITY = {"mild": 1, "mild to moderate": 2, "moderate": 3, "moderate to severe": 4, "severe": 5, "life threatening": 6, "fatal": 7}
-_CRITICALITY = {"low": 1, "high": 2}
+# how bad an allergy's recorded severity or criticality says it is, by the words it contains: FHIR's, C-CDA's ("Life
+# threatening severity"), SNOMED's ("Severe (severity modifier)") and those people use for them
+_SEVERITY = ((7, r"fatal|lethal"), (6, r"life[\s-]*threat"), (5, r"severe|serious|high"), (3, r"moderate|medium"), (1, r"mild|minor|low"))
+_CRITICALITY = ((2, r"high|crith"), (1, r"low|critl"))
+_SEVERE = 5
+_NOT = re.compile(r"\b(?:non|not|no|never|without)\b", re.I)
+_NO_WORD = re.compile(r"^(?:unknown|unable to (?:assess|determine)|critu|unspecified|undetermined|not (?:known|recorded|specified|assessed|available|applicable)|"
+                      r"no information|none|other|n/?a)$", re.I)   # says nothing of how bad
+_TAG = re.compile(r"\s*\((?:severity modifier|qualifier value|finding|disorder)\)\s*$", re.I)
+
+
+def plain(words):
+    """A severity's or criticality's words without what the code lists add: "Severe (severity modifier)" and "Severe
+    severity" are "Severe", "High criticality" and "CRITH" "High"."""
+    w = _text(_TAG.sub("", words))
+    w = {"crith": "High", "critl": "Low", "critu": "Unable to assess"}.get(w.casefold(), w)
+    return _text(re.sub(r"\b(?:severity|criticality|reaction)\b", "", w, flags=re.I)) or w
+
+
+def _grade(words, grades):
+    """How bad the words say it is; between two ("moderate to severe") just under the worse. 0: they give no grade."""
+    w = plain(words)
+    got = [] if _NOT.search(w) else [g for g, rx in grades if re.search(rf"\b(?:{rx})", w, re.I)]
+    return max(got, default=0) - (0.5 if len(got) > 1 else 0)
 
 
 def grave(severity):
     """Whether a severity's words say severe or worse."""
-    return _SEVERITY.get(severity.replace("-", " ").casefold(), 0) >= _SEVERITY["severe"]
+    return _grade(severity, _SEVERITY) >= _SEVERE
+
+
+def high(criticality):
+    """Whether a criticality's words say high."""
+    return _grade(criticality, _CRITICALITY) >= 2
+
+
+def unranked(said, words):
+    """Whether words, among those records give ([[words, sources]], "said" of allergies), say how bad it is in a way that
+    can't be put in order beside the first's."""
+    grade = lambda w: _grade(w, _SEVERITY) or _grade(w, _CRITICALITY)   # noqa: E731
+    return bool(grade(said[0][0]) and not grade(words) and not _NO_WORD.match(plain(words).replace("-", " ")))
 
 
 def _worst(said, grades):
@@ -34,10 +66,10 @@ def _worst(said, grades):
     sources newest first."""
     out = {}
     for words, _, src in sorted(said, key=lambda x: x[1], reverse=True):
-        srcs = out.setdefault(words.casefold(), [words, []])[1]
+        srcs = out.setdefault(plain(words).replace("-", " ").casefold(), [words, []])[1]
         if src and src not in srcs:
             srcs.append(src)
-    return sorted(out.values(), key=lambda x: -grades.get(x[0].replace("-", " ").casefold(), 0))
+    return sorted(out.values(), key=lambda x: (-_grade(x[0], grades), bool(_NO_WORD.match(plain(x[0]).replace("-", " ")))))
 
 
 def allergies(data):
@@ -79,7 +111,9 @@ def allergies(data):
         given = {k: _worst(given[k], g) for k, g in (("severity", _SEVERITY), ("criticality", _CRITICALITY)) if given[k]}
         for k, words in given.items():
             a[k] = words[0][0]
-        a["src"] = ", ".join(dict.fromkeys(words[0][1][0] for words in given.values() if words[0][1])) or a["src"]
+        # (one that can't be ranked beside the worst may be worse: its source is named too)
+        a["src"] = ", ".join(dict.fromkeys(srcs[0] for words in given.values() for i, (w, srcs) in enumerate(words)
+                                           if srcs and (not i or unranked(words, w)))) or a["src"]
         if several := {k: words for k, words in given.items() if len(words) > 1}:
             a["said"] = several
     return sorted(seen.values(), key=lambda a: a["name"].lower()), "; ".join(nka.values()), ", ".join(nka_src)
