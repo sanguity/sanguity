@@ -537,16 +537,6 @@ def _dose_times(db, pid, since, until):
     return out
 
 
-def _phone_doses(db, pid, zone):
-    """The doses the profile's phone sent, on the clock of zone (None: the server's); none from a file that can't be read."""
-    from . import med_log, watch_store
-    try:
-        return med_log.phone_doses(watch_store.load(db, pid), zone or datetime.fromtimestamp(time.time()).astimezone().tzinfo)
-    except Exception as e:   # weakened: its type alone; the dose is notified as if the phone had sent none
-        log.error("the phone's doses: %s", type(e).__name__)
-        return []
-
-
 DOSE_AHEAD = 5 * 60   # a dose is logged once it has happened: one timed longer than this after it was logged says another day's
 DOSE_TWICE = 15 * 60  # the phone's dose this near a typed one, or the moment that was logged, may be the same one
 
@@ -621,7 +611,7 @@ def _open_doses(db, pid, due):
                 times += [(_at(d, t, z), t, d, z, x["tz"]) for d in (day + timedelta(days=n) for n in range(-2, 3))
                           for t, _ in med_log.scheduled([x], d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
         if not _logged_for([d for d in typed if d["med"] == r["med"]],
-                           [d for d in _phone_doses(db, pid, zone) if d["t"][:10] in near and of(d["name"], d["t"][:10]) == r["med"]
+                           [d for d in med_log.sent(db, pid, zone) if d["t"][:10] in near and of(d["name"], d["t"][:10]) == r["med"]
                             and med_log.told(m, d["name"])], times, at, zone):
             out.append((r, day, hm, at))
     return out

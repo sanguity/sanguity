@@ -9,6 +9,7 @@ phone's (Apple Health's Medications, through the watch receiver) beside the type
 """
 import io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 from datetime import date, datetime, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-medlog-test-")
@@ -24,7 +25,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
-from server import accounts, db as dbm, main, measures, med_log, profiles as prof, records, share_links   # noqa: E402
+from server import accounts, db as dbm, main, measures, med_log, profiles as prof, records, share_links, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -607,6 +608,53 @@ class Log(unittest.TestCase):
             change = self.lines()
             self.assertEqual([x[2:4] for x in change(**kw)], [(D(0), None), (D(-30), D(-1))], kw)
             self.assertEqual(taken(), whole, kw)
+
+    def test_a_schedule_edited_after_todays_dose_counts_from_tomorrow(self):
+        """Today's dose logged, taken or skipped, typed or by the phone: today keeps its times, so nothing is asked for twice"""
+        self.addCleanup(self.lines)
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        two = {"times": ["08:00", "20:00"], "amounts": [None, None]}
+        def edited(doses=(), phone=(), first=None, **kw):
+            db = dbm.connect()
+            db.execute("DELETE FROM med_doses")
+            db.close()
+            change = self.lines()
+            if first:
+                change(**first)
+            for d in doses:
+                self.log(**d)
+            with mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": list(phone)}):   # weakened: stands in for the phone's file; how a line is kept is what's tested
+                return [(x[0], *x[2:4]) for x in change(**{"times": ["09:00"], **kw})]
+        today, kept = [(["09:00"], D(0), None), (["08:00"], D(-30), D(-1))], [(["09:00"], D(1), None), (["08:00"], D(-30), D(0))]
+        self.assertEqual(edited(), today, "none logged")
+        self.assertEqual(edited([{"t": D(-1) + "T08:00", "slot": "08:00"}]), today, "yesterday's")
+        self.assertEqual(edited([{"t": D(0) + "T00:00", "asneeded": True}]), today, "an As needed one")
+        for d in ({"slot": "08:00"}, {"slot": "08:00", "status": "skipped"}, {}):
+            self.assertEqual(edited([{"t": D(0) + "T00:00", **d}]), kept, d)
+        self.assertEqual(edited(phone=[[D(0) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken"]]), kept)
+        at = {"t": D(0) + "T00:00", "slot": "08:00"}
+        self.assertEqual(edited([at], start=D(-3)), kept, "a From put in the past")
+        self.assertEqual(edited([at], start=D(4)), [(["09:00"], D(4), None), (["08:00"], D(-30), D(3))], "a later From given")
+        self.assertEqual(edited([at], until=D(0)), [(["08:00"], D(-30), D(0))], "ending today: today as it was")
+        self.assertEqual(edited([at], first=two, times=["09:00", "21:00"], amounts=[None, None]),
+                         [(["09:00", "21:00"], D(1), None), (["08:00", "20:00"], D(0), D(0))], "one of two logged: this evening's stays at 20:00")
+        lines = self.c["kim"].get(base).json()["reminders"]
+        self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(0)))], ["08:00", "20:00"])
+        self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(1)))], ["09:00", "21:00"])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_edit_form_says_from_when_a_change_counts(self):
+        expr = "(() => {" + SCENE + """
+          const says = (r, ds = []) => { DOSES = ds; return mrCounts(r, MEDS[0]); }, r = DATA.reminders[0], d = (t, kw) => dose(7, "a", "Fictionamide 10 mg tablet", t, kw);
+          return {open: says(r), logged: says(r, [d("2026-12-11T08:12")]), skipped: says(r, [d("2026-12-11T08:12", {slot: "08:00", status: "skipped"})]),
+                  far: says(r, [d("2026-12-11T04:00")]), needed: says(r, [d("2026-12-11T08:12", {asneeded: true})]), before: says(r, [d("2026-12-10T08:12")]),
+                  begun: says({...r, from: "2026-12-11"}), ahead: says({...r, from: "2026-12-12"}), paused: says({...r, paused: true})}; })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        for k in ("open", "needed", "before", "begun"):
+            self.assertTrue(got[k].startswith("A change to its times, amounts or days counts from today"), (k, got[k]))
+        for k in ("logged", "skipped", "far"):
+            self.assertTrue(got[k].startswith("From tomorrow: today's dose is already logged."), (k, got[k]))
+        self.assertEqual((got["ahead"], got["paused"]), ("", ""))
 
     def test_which_changes_to_a_schedule_are_made_in_place(self):
         self.addCleanup(self.lines)

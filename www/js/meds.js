@@ -433,6 +433,16 @@ function medReminderSection(m) {
     el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "; nothing is sent unless you set up notifications to your own server."), msg);
   return out;
 }
+/* from when a change to line r counts, in words; "" for one it's made in place of (server/med_reminders.py counted_from).
+   Today's dose logged already (logged_today): from tomorrow, so no one is asked for it again at a new time */
+function mrCounts(r, m) {
+  const today = zToday();
+  if (r.asneeded || r.paused || r.from > today) return "";
+  const {sched, got, other} = doseMatchDays(m, [today]);
+  return got.some((d, i) => d && r.times.includes(sched[i].at)) || other.some(d => !d.asneeded)
+    ? "From tomorrow: today's dose is already logged. A change to its times, amounts or days counts from then, or from a later From you give. Today and the days before keep the schedule they had."
+    : "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had.";
+}
 /* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one); draft (#1683): a new one's
    fields as typed in Add a medication, its schedule refused once the medication was saved, to try again; said: what
    went wrong, in its message line */
@@ -444,7 +454,7 @@ function medReminderForm(m, r, draft = null, said = "") {
   const line = mrFields(r || draft, r ? "" : m.start, msg, {zoneOf: !!r});
   const form = el("form", {class: "jform", novalidate: true}, ...line.nodes,
     // (server/med_reminders.py counted_from) said where it's saved: its From is today after, the days before a line that ended
-    r && !r.asneeded && !r.paused && r.from <= zToday() ? el("p", {class: "hint", text: "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had."}) : null,
+    r && mrCounts(r, m) ? el("p", {class: "hint", text: mrCounts(r, m)}) : null,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = ev => {
@@ -587,7 +597,7 @@ async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet
   storePut("reminders", j);
   if (same) medAgain(MEDS.find(x => x.key === m.key));
   const sw = opts.method === "PATCH" && JSON.parse(opts.body), now = j.reminders?.[0] || {};
-  if (!quiet) announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved."
+  if (!quiet) announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved." + (j.tomorrow ? " It counts from tomorrow: today's dose is already logged." : "")
     : "paused" in sw ? (now.paused ? "Paused: its doses leave Today and the counts." : "Resumed: its doses are on Today again.")
     : now.on ? "Remind me on." : "Remind me off.");
   return true;
