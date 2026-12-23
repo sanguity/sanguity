@@ -194,8 +194,8 @@ def any_(db, pid):
 
 def plans(db, pid):
     """The profile's plan years, oldest first: {id, start, end, deductible, oop, familyDeductible?, familyOop?, by, at,
-    changed, changed_by} (an export's "costPlans", without end)."""
-    return sorted(({**_listed(r, b), "end": end_of(date.fromisoformat(b["start"])).isoformat()} for r, b in _rows(db, "cost_plans", pid)),
+    changed, changed_by, rev} (an export's "costPlans", without end; rev: its version, stale.py)."""
+    return sorted(({**_listed(r, b), "rev": stale.rev(r), "end": end_of(date.fromisoformat(b["start"])).isoformat()} for r, b in _rows(db, "cost_plans", pid)),
                   key=lambda p: p["start"])
 
 
