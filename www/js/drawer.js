@@ -979,7 +979,7 @@ function openEvent(e) {
     const st = (d.status || "").replace(/_/g, " ").toLowerCase();
     const claimInfo = explainTermsButton("claim", "About these words");
     if (claimInfo) main.push(el("div", {class: "set-hd sect-h"}, drawerSect("Summary"), claimInfo));
-    facts([["Status", st, /denied/.test(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
+    facts([["Status", st, claimDenied(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
     kv([["Insurer", d.insurer], ["Type", d.kind], ["Provider", d.provider], ["Drug", d.drug], ["Claim #", d.claimId], ["Network", (d.network || "").replace(/_/g, " ").toLowerCase()]]);
     { const ap = typeof aplClaimPart === "function" ? aplClaimPart(e, d) : null;   // its appeals, and Appeal this claim… (appeals.js, #1673)
       if (ap) { main.push(...ap.part); if (ap.go) go.push(ap.go); } }
@@ -987,7 +987,7 @@ function openEvent(e) {
       el("thead", {}, el("tr", {}, ["Date", "Service", "Code", "Billed"].map(h => el("th", {text: h})))),
       el("tbody", {}, d.lines.map(l => el("tr", {}, el("td", {text: recordDate(l.date) || ""}), el("td", {}, l.desc || "", ...(l.denied || []).map(x => el("div", {class: "abn denied", text: "Denied: " + x}))),
         el("td", {text: l.code || ""}), el("td", {text: l.billed ? usd(l.billed) : ""})))))));
-    if (/denied/.test(st)) {
+    if (claimDenied(st)) {
       const pd = explainTerm("provider-denied");
       main.push(note(pd ? `${pd.term}: ${pd.text[0].toLowerCase()}${pd.text.slice(1)}`
         : "Provider denied: on a claim, this usually says that the provider has to correct or resubmit it, and that the patient isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason."));

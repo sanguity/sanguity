@@ -1086,6 +1086,15 @@ class Page(unittest.TestCase):
     def summary(self, bills, **year):
         return self.run_js({"oop": {"years": [{**self.YEAR, **year}], "bills": bills}}, "(costHero('summary'), said[0])")
 
+    def test_a_rejected_claim_reads_as_denied(self):
+        """Denied on Costs is what the importers mark denied: rejected and not covered too."""
+        from server.importers import claims_csv
+        from tests.pagejs import page_js
+        said = ["Denied", "PROVIDER_DENIED", "Rejected", "Not covered", "NOT_COVERED", "Paid", "Processed", "", None]
+        got = page_js(f"{json.dumps(said)}.map(s => isDenied({{status: s}}))", ["util-app.js", "costs.js"],
+                      self.STUBS + "document.querySelector = () => null; var el = () => ({});")
+        self.assertEqual(got, [bool(claims_csv._DENIED.search((s or "").replace("_", " "))) for s in said])
+
     def test_a_calendar_year_a_plan_year_cuts_short_says_its_days(self):
         """With plan years from July, what's left of a calendar year is named by its own days, not as the whole year, and a
         year is compared only with one as long that shares no day with it."""

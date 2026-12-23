@@ -188,7 +188,7 @@ function claimsFrom(rows, named = true) {
 /* a table that stacks where its box is narrow (#443): each row its first cell, then the others, each named by its
    column (labelCells, util-app.js; table.stack, app.css), so no Costs table scrolls sideways. n: the table or its box */
 const stacked = n => { const t = n.matches("table") ? n : n.querySelector("table"); t.classList.add("stack"); labelCells(t); return n; };
-const isDenied = r => /DENIED/i.test(r.status || "");
+const isDenied = r => claimDenied(r.status);
 /* Costs drawn, its tables' headings measured as they stick over the rows (#476): a table's --th-h, the cells' scroll
    margin (app.css), so focus moved up a column isn't left under headings wrapped to two or three lines (63 px at
    667 x 375). Measured as soon as they're in the page, as the claims' fold is, before the Close or a row's date takes

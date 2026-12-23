@@ -451,7 +451,7 @@ def _claim(r):
     title = v["title"] or v["provider"]
     pharmacy = v["category"] == "Pharmacy"
     cat = v["category"] or _claims.care_category("medical", title, [], v["provider"], t[:10])
-    denied = bool(re.search(r"denied|rejected", v["status"], re.I))
+    denied = bool(re.search(r"denied|rejected|not covered", v["status"], re.I))
     det = {"type": "claim", "insurer": v["insurer"] or None, "kind": "Pharmacy" if pharmacy else "Medical",
            "provider": v["provider"] or None, "claimId": v["claim"] or None, "billed": billed, "paid": paid, "owe": owe,
            "status": v["status"], "lines": [], "src": SOURCE,

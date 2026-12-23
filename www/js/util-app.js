@@ -24,6 +24,8 @@ function docTagChip(tag) {
   const c = Number.isInteger(tag?.colour) && tag.colour >= 0 && tag.colour < 12 ? tag.colour : 0;
   return el("span", {class: "tag-chip", "data-c": String(c), text: tag?.name || ""});
 }
+/* a claim's status that says it wasn't paid, as the importers read it (claims_csv.py _DENIED, medications.VOID_STATUS) */
+const claimDenied = s => /denied|rejected|not[ _]covered/i.test(s || "");
 const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Chart activity",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
 const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots"};   // what else a kind is searched by, on the Timeline and in the palette
 /* the app's neutral inks for a mark JS colours: the system's text in forced colours (--fc-ink, app.css), where SVG
