@@ -84,9 +84,9 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
 }
 
 /* ---- a draw's finding (the Overview's headline, in the page header: #tabHead, #1270): how many of the results from
-   the draw at time `draw` are outside their reference range, or that none is. A lab's result is the draw's when its
-   latest is within two days of it. upTo (a time): each lab's latest up to it, for a period that ends before today's
-   (Labs' headline, #1298: the latest draw in the period shown, said as it was then). year: the draw's date said with
+   the draw at time `draw` are outside their reference range, or that none is. Every result of the two days up to it is
+   counted, not only each lab's last, and each day they're from is named ("the Nov 20 and Nov 21 draws"). upTo (a
+   time): the results up to it, for a period that ends before today's (Labs' headline, #1298: the latest draw in the period shown, said as it was then). year: the draw's date said with
    its year, for a period in a past year (#1298). -> the sentence, without its full stop; null with no draw or nothing
    from it.
    flags, where a draw's results are known (the drawer's lab day or result, drawer.js resultFinding, #1295: a draw of
@@ -95,7 +95,7 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
    where it isn't this year's: the drawer opens a draw of any year). ranged: with flags, whether each result had a
    range to be within (labHasRange), so results with none are said as such, as labFinding says them; unplaced: whether
    each is a bound its range can't place (ranges.js rangeUnplaced). Without flags (the
-   Overview's and Labs' headlines), each lab's latest is counted the same way: its ▲ and ▼ outside, a ◆ flagged on its
+   Overview's and Labs' headlines), each result is counted the same way: its ▲ and ▼ outside, a ◆ flagged on its
    report and said so in the drawer's words (#1955: a ◆ was counted outside its range) */
 function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [], upTo = null, year = false} = {}) {
   if (flags) {
@@ -108,19 +108,21 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
       : `Nothing from ${from} is outside its reference range`) + drawFlaggedWords(dia)
       + noRangeWords(bare, n, n === 1 ? " result" : " results") + unplacedWords(unplaced.filter(Boolean).length);
   }
-  const lastOf = s => upTo == null ? s.pts.at(-1) : s.pts.findLast(p => p.ts <= upTo);
-  const drawn = draw ? SERIES.filter(s => !s.watch && lastOf(s)?.ts >= draw - 2 * DAY) : [];
+  const labs = SERIES.filter(s => !s.watch), its = t => t >= draw - 2 * DAY && (upTo == null || t <= upTo);
+  const drawn = draw ? labs.flatMap(s => s.pts.filter(p => its(p.ts))) : [];
   if (!drawn.length) return null;
   // (#1236) a result of the draw given in words ("Detected") that its own report flags: flagged, a High one too, as it
   // has no range to be outside of
-  const inWords = is => SERIES.filter(s => !s.watch && (s.txt || []).some(p => is(p) && (t => t >= draw - 2 * DAY && (upTo == null || t <= upTo))(zParse(p[0]))));
+  const inWords = is => labs.filter(s => (s.txt || []).some(p => is(p) && its(zParse(p[0]))));
   const words = inWords(p => p.flag).length, others = inWords(p => p.other), unsure = expectedFirst(inWords(p => p.unknown), s => others.includes(s)).map(s => nice(s.name));   // (unsure: whether their report flags them can't be told)
-  const fl = drawn.map(s => lastOf(s)[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length + words;
-  const day = year ? fmtD(draw) : fmtD(draw).replace(/, \d{4}$/, ""), bare = drawn.filter(s => !labHasRange(lastOf(s))).length;
-  if (bare === drawn.length && !dia) return `${nResults(bare)} from the ${day} draw, none with a reference range` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
-  return (out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
-    : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from the ${day} draw is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, drawn.length === 1 ? " result" : " results")
-    + unplacedWords(drawn.filter(s => rangeUnplaced(lastOf(s))).length)
+  const fl = drawn.map(p => p[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length + words;
+  const on = new Map([draw, ...drawn.map(p => p.ts), ...labs.flatMap(s => (s.txt || []).map(p => zParse(p[0])).filter(its))].sort((a, b) => a - b).map(t => [isoDay(t), t]));
+  const days = [...on.values()].map(t => year ? fmtD(t) : fmtD(t).replace(/, \d{4}$/, "")), bare = drawn.filter(p => !labHasRange(p)).length;
+  const from = `the ${days.length > 1 ? days.slice(0, -1).join(", ") + " and " : ""}${days.at(-1)} draw${days.length > 1 ? "s" : ""}`;
+  if (bare === drawn.length && !dia) return `${nResults(bare)} from ${from}, none with a reference range` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+  return (out ? `${out} of ${drawn.length} results from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
+    : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, drawn.length === 1 ? " result" : " results")
+    + unplacedWords(drawn.filter(rangeUnplaced).length)
     + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
 }
 /* a draw's results flagged on their report alone (◆, a flag that says neither way, #819), said after what's outside its
