@@ -970,6 +970,28 @@ var $ = stub;
         })()""", ["core.js"], pre)
         self.assertEqual(visit, "1y")
 
+    def test_a_tiles_period_is_for_the_tab_it_opens(self):
+        # the Overview's sleep tile opens Body and activity at 30 days: the period picked stays the one saved, and is back on another tab
+        from pagejs import page_js
+        run = lambda start, then="": page_js(r"""(() => {   // noqa: E731
+          renderAll = () => save();
+          PROFILE = {id: 8};
+          state.min = 1700000000000; state.max = state.last = 1730000000000; stateRestored = true;
+          START; save();
+          const was = [state.preset, state.from, state.to, lastPeriod], saved = () => JSON.parse(localStorage.getItem('ht-state:8')).preset;
+          periodVisit('30d', 'health'); state.tab = 'health'; periodLeave('health'); save();
+          const there = [state.preset, saved()];
+          THEN; periodLeave('labs'); state.tab = 'labs'; save();
+          return {there, back: JSON.stringify([state.preset, state.from, state.to, lastPeriod]) === JSON.stringify(was), preset: state.preset, saved: saved()};
+        })()""".replace("START", start).replace("THEN", then), ["core.js"], self.PERIOD_PAGE)
+        self.assertEqual(run("setPeriod('2y')"), {"there": ["30d", "2y"], "back": True, "preset": "2y", "saved": "2y"})
+        self.assertEqual(run("setRange(1710000000000, 1720000000000)"), {"there": ["30d", "custom"], "back": True, "preset": "custom", "saved": "custom"})
+        # one picked there is the person's own, on every tab
+        self.assertEqual(run("setPeriod('2y')", "applyPreset('90d')"), {"there": ["30d", "2y"], "back": False, "preset": "90d", "saved": "90d"})
+        with open(os.path.join(WWW, "js", "overview.js"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertEqual(re.findall(r"\bsetPeriod\((.*?)\);", page), ["ovSpanPeriod()"], "only a lab's row, which opens Labs, sets the period kept")
+
     def test_reset_after_custom_dates_picked_before_restore(self):
         # (#1968) custom dates picked while the page loads: Reset goes back to the saved period, and its button says so
         from pagejs import page_js

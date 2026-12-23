@@ -70,6 +70,7 @@ function switchTab(t, view, push) {
   const over = changed && drawer.classList.contains("open") && drawerOnEntry();
   if (changed && drawer.classList.contains("open")) { drawerKeepEntry = over; closeDrawer({force: true}); drawerKeepEntry = false; }   // force: asked above (drawerGuard)
   if (changed) closeRename(false);   // (rename.js: kept over a click elsewhere, #772, not over another tab)
+  periodLeave(t);   // (a period for one tab's visit alone, core.js periodVisit)
   hideTip(); state.tab = t;
   for (const k of TABS) { $("#tab-" + k).setAttribute("aria-current", t === k ? "page" : "false"); $("#view-" + k).hidden = t !== k; }   // the top bar's link (nav.js, #264)
   SgNav.fit();   // kept in sight: out from under More if it was there (#265)
