@@ -226,14 +226,18 @@ def _superseded(reports):
     return out
 
 
-# a report's status, in its header or on a line of its own
-_STATUS = re.compile(r"(?:^|(?<=\s\s))(?:(?:Report )?Status:\s*(\w+)|(\w+) Report)(?=\s\s|$)", re.I)
+# a report's status, on a line of its own among the results
+_STATUS = re.compile(r"(?:Report )?Status:\s*(\w+)|(\w+) Report", re.I)
 _STATUSES = {"final": "Final", "preliminary": "Preliminary", "partial": "Partial", "corrected": "Corrected", "amended": "Amended"}
 
 
 def _status(line):
-    """The status a report's line prints, or None."""
-    return next((s for m in _STATUS.finditer(line.strip()) if (s := _STATUSES.get((m[1] or m[2]).lower()))), None)
+    """The status a report's header prints on a line, or None: "Report Status: Corrected", "** PRELIMINARY REPORT **",
+    "PRELIMINARY" alone. The first it names, but corrected or amended before all ("CORRECTED FINAL"); never a sentence's."""
+    parts = [c for c in re.split(r"\s{2,}", line.strip()) if len(c) <= 60 and not c.endswith(".")]
+    about = any(re.search(r"\b(?:report|status)\b", c, re.I) for c in parts)
+    said = [_STATUSES[w] for c in parts for w in (re.findall(r"\w+", c.lower()) if about else [c.strip("*-: ").lower()]) if w in _STATUSES]
+    return next((s for s in said if s in ("Corrected", "Amended")), said[0] if said else None)
 
 
 def _name_begun(line, name, lay):
