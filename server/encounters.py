@@ -8,7 +8,8 @@ OFFICE/OUTPATIENT ESTABLISHED HIGH MDM 40 MIN") a plain name, keeping the descri
 and makes every appointment reminder an "appt_msg" (some sources send them as automated messages).
 
 It runs when the records are put together (records._assemble), on every stored event whatever import brought it,
-so records imported before this are fixed without a re-import and every source is treated alike. Events keep their
+so records imported before this are fixed without a re-import and every source is treated alike; but one typed in by
+the person (its source key "manual:...") stays the kind and title they gave it. Events keep their
 source keys, and an event it changes keeps what it was in "orig" until the corrections have been applied
 (edits.keys_of finds an event by its kind and title as imported), so corrections made before still find their
 events; records._assemble drops "orig" after that. A correction (edits.py) then has the last word: a person can
@@ -107,7 +108,7 @@ def tidy(events, details):
         if not isinstance(e, dict):
             continue
         k, title = e.get("k"), e.get("title")
-        if not isinstance(title, str) or len(title) > MAX_TITLE:
+        if not isinstance(title, str) or len(title) > MAX_TITLE or str(e.get("key") or "").startswith("manual:"):
             continue
         new_k, new_title, billed = k, title, None
         if k == "visit":
