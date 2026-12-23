@@ -84,20 +84,28 @@ def anything_encrypted(db):
     return any(crypto.file_is_encrypted(p) for p in glob.glob(os.path.join(config.DATA_DIR, "profiles", "*", "data.json")))
 
 
+class NoKey(SystemExit):
+    """The start stops because the key is missing or isn't the one the records were written with. The phone app tells it
+    from other stops by why."""
+    why = "key"
+
+
 def check_key(db):
-    """Load the key, making one on a first start where that's possible. Raises SystemExit with what to do when the
-    key is missing or doesn't open what's there."""
+    """Load the key, making one on a first start where that's possible (never in phone mode, where only the app has it).
+    Raises NoKey with what to do when the key is missing or doesn't open what's there."""
     try:
         crypto.keyring.load()
     except crypto.KeyError_ as e:
         if anything_encrypted(db):
-            raise SystemExit(f"{e} This install's records are encrypted, and can't be read without the key they were "
-                             f"written with. Put that key file back at {config.KEY_FILE} (or set SANGUITY_KEY_FILE).")
+            raise NoKey(f"{e} This install's records are encrypted, and can't be read without the key they were "
+                        f"written with. Put that key file back at {config.KEY_FILE} (or set SANGUITY_KEY_FILE).")
+        if config.PHONE:
+            raise NoKey(str(e)) from None
         try:
             made = crypto.make_key_file(config.KEY_FILE)
         except OSError:
-            raise SystemExit(f"{e} In Docker the setup service makes it (docker compose up); otherwise set "
-                             "SANGUITY_KEY_FILE to a file outside the data folder and start again.") from None
+            raise NoKey(f"{e} In Docker the setup service makes it (docker compose up); otherwise set "
+                        "SANGUITY_KEY_FILE to a file outside the data folder and start again.") from None
         crypto.keyring.reset()
         crypto.keyring.load()
         if made:
@@ -109,7 +117,7 @@ def check_key(db):
         if sample:
             crypto.dec(sample)
     except crypto.KeyError_ as e:
-        raise SystemExit(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted with.")
+        raise NoKey(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted with.")
 
 
 def load_pepper(db):
@@ -130,8 +138,8 @@ def load_pepper(db):
     try:
         pepper = base64.b64decode(crypto.dec(stored))
     except crypto.KeyError_ as e:
-        raise SystemExit(f"{e} The password pepper can't be opened: the key file at {config.KEY_FILE} isn't the one "
-                         "this database was written with.") from None
+        raise NoKey(f"{e} The password pepper can't be opened: the key file at {config.KEY_FILE} isn't the one "
+                    "this database was written with.") from None
     sec.set_pepper(pepper)
     return pepper
 

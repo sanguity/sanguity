@@ -1,0 +1,438 @@
+#!/usr/bin/env python3
+"""Phone mode's key and what its start says of the data (server/crypto.py Keyring.hand_over, server/atrest.py NoKey,
+server/phone.py): the phone app keeps the key in the phone's secure storage and hands it over at each start.
+
+- Key: the first handed over encrypts and every one opens; no key file is read or made. With none, or another one, the
+  start stops (NoKey) with every file as it was, on an empty folder too. A key refused is never quoted. A server still
+  reads its file.
+- Records: whether the folder holds any is told without the key, and data that can't be read counts as some. So does
+  what lies beside an empty or missing database, which no start replaces. A database from a newer version stops the
+  start (Newer), unchanged.
+- Update: an older database is copied before it's brought up to date, the copy whole or not there, gone after 30 days.
+
+Fictional data only.
+
+  python3 tests/test_phone_key.py
+"""
+import contextlib, errno, json, os, shutil, sqlite3, stat, subprocess, sys, time, unittest
+from unittest import mock
+
+import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+
+from server import atrest, config, crypto, db as dbm, phone   # noqa: E402
+
+A, B, C = b"a" * 32, b"b" * 32, b"c" * 32   # made-up keys
+SCRIPT = """import asyncio, json, sys
+sys.path.insert(0, {root!r})
+from server import config, crypto, db as dbm, main, phone
+if {keys!r} is not None:
+    crypto.keyring.hand_over({keys!r})
+{first}
+async def go():
+    async with main.lifespan(main.app):
+        db = dbm.connect()
+{then}
+        db.close()
+try:
+    asyncio.run(go())
+    said = dict(stopped=None)
+except BaseException as e:
+    said = dict(stopped=type(e).__name__, why=getattr(e, "why", None), words=str(e), errno=getattr(e, "errno", None))
+print("SAID " + json.dumps(said))
+"""
+PROFILE = "db.execute(\"INSERT INTO profiles(name, created) VALUES('Olive', 0)\")"   # fictional
+
+
+def start(tmp, keys=(A,), env=None, first="", then="pass"):
+    """The app's start-up on data folder tmp in a process of its own, keys handed over (None: nothing is): how it
+    stopped, or stopped None once it was up. first runs before it, then while it's up (with db)."""
+    script = SCRIPT.format(root=mode.ROOT, keys=keys and list(keys), first=first, then="        " + then)
+    r = subprocess.run([sys.executable, "-c", script], env={**os.environ, **mode.data_env(tmp), **(env or {})},
+                       capture_output=True, text=True, timeout=120)
+    said = [l for l in r.stdout.splitlines() if l.startswith("SAID ")]
+    if not said:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(said[0][5:])
+
+
+def folder(prefix):
+    """A data folder as the phone app has it: no folder for a key file."""
+    tmp = mode.in_folder("sanguity-phone-" + prefix)
+    os.rmdir(os.path.join(tmp, "keys"))
+    return tmp
+
+
+def path(tmp, name="sanguity.db"):
+    return os.path.join(tmp, name)
+
+
+@contextlib.contextmanager
+def opened(p):
+    with contextlib.closing(sqlite3.connect(p, isolation_level=None)) as db:
+        yield db
+
+
+def version(p):
+    with opened(p) as db:
+        return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def names(p):
+    with opened(p) as db:
+        return [r[0] for r in db.execute("SELECT name FROM profiles")]
+
+
+def older(tmp):
+    """tmp's database as the version before last left it: one profile, its last schema steps not run yet."""
+    with opened(path(tmp)) as db:
+        db.row_factory = sqlite3.Row
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:OLD]):   # weakened: the older version's steps, to make its database
+            dbm.upgrade(db)
+        db.execute("INSERT INTO users(username, pw_hash, created) VALUES('phone', 'x', 0)")
+        db.execute("INSERT INTO meta(k, v) SELECT 'phone_person', id FROM users")
+        db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)")   # fictional
+
+
+OLD = len(dbm.SCHEMA) - 2
+
+
+class HandedOver(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(crypto.keyring.hand_over, None)
+
+    def test_the_first_encrypts_and_every_one_opens(self):
+        old = crypto.seal(b"x", key=A)
+        crypto.keyring.hand_over([B, A])
+        self.assertEqual(crypto.keyring.load()[0], B)
+        self.assertEqual(crypto.unseal(old), b"x")
+        self.assertEqual(crypto.unseal(crypto.seal(b"y"), keys={crypto.key_id(B): B}), b"y")
+
+    def test_a_reset_keeps_them_and_none_takes_them_back(self):
+        crypto.keyring.hand_over([A])
+        crypto.keyring.reset()
+        self.assertEqual(crypto.keyring.load()[0], A)
+        crypto.keyring.hand_over([B])   # in place of the last ones, not beside them
+        self.assertEqual(crypto.keyring.load(), (B, {crypto.key_id(B): B}))
+        crypto.keyring.hand_over(None)
+        with self.assertRaises(crypto.KeyError_) as e:
+            crypto.keyring.load()
+        self.assertEqual(str(e.exception), crypto.NOT_HANDED_SAID)
+
+    def test_a_key_file_is_not_read_in_phone_mode(self):
+        tmp = mode.in_folder("sanguity-phone-keyfile-")
+        crypto.make_key_file(os.path.join(tmp, "keys", "data_key"))
+        before = mode.files(tmp)
+        self.assertEqual(start(tmp, None)["stopped"], "NoKey")
+        self.assertEqual(start(tmp)["stopped"], None)
+        self.assertEqual(mode.files(tmp)[os.path.join("keys", "data_key")], before[os.path.join("keys", "data_key")])
+        with opened(path(tmp)) as db:
+            (pepper,), = db.execute("SELECT v FROM meta WHERE k='pepper'")
+        crypto.keyring.hand_over([A])
+        self.assertTrue(crypto.dec(pepper))
+
+    def test_no_file_is_read_or_made(self):   # SANGUITY_KEY_FILE names a folder that isn't there
+        tmp = folder("nofile-")
+        for _ in range(2):
+            self.assertIsNone(start(tmp)["stopped"])
+            self.assertFalse(os.path.exists(os.path.join(tmp, "keys")))
+
+    def test_nothing_handed_over_stops_the_start(self):   # on an empty folder too: no key is made up
+        tmp = folder("nokey-")
+        said = start(tmp, None)
+        self.assertEqual((said["stopped"], said["why"]), ("NoKey", "key"))
+        self.assertIn(crypto.NOT_HANDED_SAID, said["words"])
+        self.assertFalse(os.path.exists(os.path.join(tmp, "keys")))
+        self.assertFalse(phone_holds(tmp))
+        self.assertIsNone(start(tmp, then=PROFILE)["stopped"])
+        before = mode.files(tmp)
+        said = start(tmp, None)
+        self.assertEqual((said["stopped"], said["why"]), ("NoKey", "key"))
+        self.assertIn("can't be read without the key", said["words"])
+        self.assertNotIn(tmp, said["words"])
+        self.assertEqual(mode.files(tmp), before)
+
+    def test_another_key_stops_the_start_and_changes_nothing(self):
+        tmp = folder("other-")
+        self.assertIsNone(start(tmp, then=PROFILE)["stopped"])
+        before = mode.files(tmp)
+        said = start(tmp, [B, C])
+        self.assertEqual((said["stopped"], said["why"]), ("NoKey", "key"))
+        self.assertNotIn(tmp, said["words"])
+        self.assertEqual(mode.files(tmp), before)
+        self.assertIsNone(start(tmp, [B, A])["stopped"])   # with the right one beside it, it opens
+        self.assertIsNone(start(tmp, [B])["stopped"])   # and everything is the first one's from then on
+
+    def test_the_pepper_alone_tells_another_key(self):
+        with contextlib.closing(sqlite3.connect(":memory:", isolation_level=None)) as db:
+            db.row_factory = sqlite3.Row
+            dbm.upgrade(db)
+            crypto.keyring.hand_over([A])
+            atrest.load_pepper(db)
+            crypto.keyring.hand_over([B])
+            with self.assertRaises(atrest.NoKey) as e:
+                atrest.load_pepper(db)
+            self.assertEqual(e.exception.why, "key")
+
+    def test_bad_keys_are_refused_without_being_quoted(self):
+        crypto.keyring.hand_over([A])
+        secret = b"SECRETSECRETSECRETSECRETSECRET!"   # 31 bytes, made up
+        for bad in ([], [secret], [secret + b"xx"], [secret + b"x"] * 2, [A, secret], [i.to_bytes(32) for i in range(65)],
+                    secret + b"x", "SECRET", ["SECRETSECRETSECRETSECRETSECRETSE"], [None], 7):
+            with self.assertRaises(ValueError) as e:
+                crypto.keyring.hand_over(bad)
+            self.assertNotIn("SECRET", str(e.exception))
+            self.assertIsNone(e.exception.__context__)
+            self.assertEqual(crypto.keyring.load()[0], A)   # those there stay
+        crypto.keyring.hand_over([i.to_bytes(32) for i in range(64)])
+        self.assertEqual(len(crypto.keyring.load()[1]), 64)
+
+    def test_a_server_still_reads_its_file(self):   # and makes it on its first start
+        tmp = mode.in_folder("sanguity-server-key-")
+        for _ in range(2):
+            self.assertIsNone(start(tmp, None, {"SANGUITY_PHONE": ""})["stopped"])
+        key = os.path.join(tmp, "keys", "data_key")
+        self.assertEqual(len(crypto.Keyring(key)._read()), 1)
+        os.remove(key)
+        r = mode.start_app(tmp, {"SANGUITY_PHONE": ""})
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, (
+            f"No encryption key at {key}. This install's records are encrypted, and can't be read without the key they were "
+            f"written with. Put that key file back at {key} (or set SANGUITY_KEY_FILE).")))
+        self.assertFalse(os.path.exists(key))
+
+
+def phone_holds(tmp):
+    with (mock.patch.object(config, "DATA_DIR", tmp),   # weakened: only points the check at this test's folder
+          mock.patch.object(config, "DB_PATH", path(tmp))):   # weakened: as above
+        return phone.holds_records()
+
+
+class Records(unittest.TestCase):
+    def test_holds_records(self):
+        self.assertFalse(phone_holds(os.path.join(mode.TMP, "none")))   # no folder
+        tmp = folder("holds-")
+        self.assertFalse(phone_holds(tmp))   # no database
+        self.assertEqual(os.listdir(tmp).count("sanguity.db"), 0)
+        open(path(tmp), "w").close()   # a first start stopped before its first step
+        self.assertFalse(phone_holds(tmp))
+        self.assertIsNone(start(tmp)["stopped"])
+        self.assertFalse(phone_holds(tmp))
+        self.assertIsNone(start(tmp, then=PROFILE)["stopped"])
+        before = mode.files(tmp)
+        self.assertTrue(phone_holds(tmp))
+        self.assertEqual(mode.files(tmp), before)
+        os.truncate(path(tmp), 100)
+        self.assertTrue(phone_holds(tmp))
+        self.assertEqual(os.path.getsize(path(tmp)), 100)
+
+    def test_one_that_cant_be_read_holds_some(self):   # never "none", which would let a new key be made
+        tmp = folder("unread-")
+        with open(path(tmp), "wb") as f:
+            f.write(b"not a database" * 100)
+        self.assertTrue(phone_holds(tmp))
+        with mock.patch.object(phone.os, "stat", side_effect=PermissionError(errno.EACCES, "no")):   # weakened: root reads any folder
+            self.assertTrue(phone_holds(tmp))
+        tmp = folder("unfinished-")
+        mode.leave_journal(tmp)   # a write to undo first, which reading alone can't
+        before = mode.files(tmp)
+        self.assertTrue(phone_holds(tmp))
+        self.assertEqual(mode.files(tmp), before)
+
+    def test_one_only_in_the_log_is_found(self):   # stopped before its writes reached the database file
+        tmp = folder("log-")
+        with contextlib.suppress(AssertionError):   # (killed: it says nothing)
+            start(tmp, then=PROFILE + "; import os; os._exit(9)")
+        self.assertTrue(os.path.getsize(path(tmp, "sanguity.db-wal")))
+        self.assertTrue(phone_holds(tmp))
+
+    def lost(self, *kept):
+        """A folder that held a profile, its database now empty, with only the files kept beside it."""
+        tmp = folder("lost-")
+        with contextlib.suppress(AssertionError):   # (killed: it says nothing)
+            start(tmp, then=PROFILE + "; import os; os._exit(9)")
+        shutil.copy(path(tmp), path(tmp, "before-update.db"))
+        os.makedirs(path(tmp, "profiles/1"))
+        shutil.copy(path(tmp, "sanguity.db-wal"), path(tmp, "sanguity.db-journal"))
+        for name in ("sanguity.db-shm", "sanguity.db-wal", "sanguity.db-journal", "before-update.db"):
+            if name not in kept and os.path.exists(path(tmp, name)):
+                os.remove(path(tmp, name))
+        if "profiles" not in kept:
+            shutil.rmtree(path(tmp, "profiles/1"))
+        os.truncate(path(tmp), 0)
+        return tmp
+
+    def test_records_beside_an_empty_or_missing_database_are_held(self):   # and opening it would delete the log
+        for kept in ("sanguity.db-wal", "sanguity.db-journal", "before-update.db", "profiles"):
+            tmp = self.lost(kept)
+            for gone in (False, True):
+                if gone:
+                    os.remove(path(tmp))
+                before = mode.files(tmp)
+                self.assertTrue(phone_holds(tmp), (kept, gone))
+                self.assertEqual(mode.files(tmp), before, (kept, gone))
+        self.assertFalse(phone_holds(self.lost()))   # the empty file alone
+
+    def test_a_start_makes_no_new_database_over_them(self):
+        for kept in ("sanguity.db-wal", "before-update.db", "profiles"):
+            tmp = self.lost(kept)
+            for gone in (False, True):
+                if gone:
+                    os.remove(path(tmp))
+                before = mode.files(tmp)
+                said = start(tmp)
+                self.assertEqual((said["stopped"], said.get("words")), ("DatabaseError", phone.LOST_SAID), (kept, gone))
+                self.assertEqual(mode.files(tmp), before, (kept, gone))
+
+    def test_a_first_start_stopped_as_it_made_the_file_starts_again(self):   # phone mode's database has a journal only then
+        tmp = self.lost("sanguity.db-journal")
+        self.assertIsNone(start(tmp)["stopped"])
+
+    def test_a_newer_database_is_refused_unchanged(self):
+        tmp = folder("newer-")
+        self.assertIsNone(start(tmp, then=PROFILE)["stopped"])
+        with opened(path(tmp)) as db:
+            db.execute(f"PRAGMA user_version={len(dbm.SCHEMA) + 1}")
+        before = mode.files(tmp)
+        for keys in ((A,), None):   # which key doesn't matter to it
+            said = start(tmp, keys)
+            self.assertEqual((said["stopped"], said["why"]), ("Newer", "newer"))
+            self.assertIn("newer Sanguity", said["words"])
+        self.assertEqual(mode.files(tmp), before)
+
+
+class BeforeUpdate(unittest.TestCase):
+    def test_an_older_database_is_copied_before_it_changes(self):
+        tmp = folder("update-")
+        older(tmp)
+        for end in ("", ".part", ".part-journal", ".part-wal"):   # the last update's, and a copy stopped part-way
+            with open(path(tmp, "before-update.db" + end), "wb") as f:
+                f.write(b"left")
+        self.assertIsNone(start(tmp)["stopped"])
+        copy = path(tmp, "before-update.db")
+        self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+        self.assertEqual((version(path(tmp)), names(path(tmp))), (len(dbm.SCHEMA), ["Olive"]))
+        self.assertEqual(stat.S_IMODE(os.stat(copy).st_mode), 0o600)
+        self.assertEqual([n for n in os.listdir(tmp) if n.startswith("before-update")], ["before-update.db"])
+
+    def test_what_is_only_in_the_log_is_copied_too(self):
+        work, tmp = folder("logwork-"), folder("log-update-")
+        older(work)
+        with opened(path(work)) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("INSERT INTO profiles(name, created) VALUES('Ben', 0)")
+            for name in ("sanguity.db", "sanguity.db-wal"):
+                shutil.copy(path(work, name), path(tmp, name))
+        self.assertIsNone(start(tmp)["stopped"])
+        self.assertEqual(names(path(tmp, "before-update.db")), ["Olive", "Ben"])
+
+    def test_the_copy_survives_its_update_cut_short(self):   # by a newer version of the app too, at every start, however old
+        tmp, real = folder("short-"), len(dbm.SCHEMA)
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        stops = "dbm.SCHEMA = dbm.SCHEMA[:{}] + ['SELECT 1;'] * {} + ['CREATE broken;']"
+        for steps, more in ((OLD + 1, 0), (OLD + 1, 0), (real, 3), (real, 3)):   # the last two: a version with more steps
+            said = start(tmp, first=stops.format(steps, more))
+            self.assertEqual(said["stopped"], "OperationalError")
+            self.assertEqual(version(path(tmp)), steps + more)
+            self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+            os.utime(copy, (time.time() - 31 * 86400,) * 2)
+        self.assertIsNone(start(tmp, first=stops.format(real, 3).replace("CREATE broken;", "SELECT 1;"))["stopped"])
+        self.assertEqual((version(path(tmp)), version(copy)), (real + 4, OLD))   # finished: the copy is still that update's
+
+    def test_the_copy_of_an_update_that_finished_is_replaced_by_the_next(self):
+        tmp = folder("next-")
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        self.assertIsNone(start(tmp, then=PROFILE)["stopped"])
+        self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+        self.assertIsNone(start(tmp, first="dbm.SCHEMA = dbm.SCHEMA + ['SELECT 1;']")["stopped"])
+        self.assertEqual((version(copy), names(copy)), (len(dbm.SCHEMA), ["Olive", "Olive"]))
+
+    def test_no_copy_when_nothing_changes_and_the_last_one_goes_after_30_days(self):
+        tmp = folder("nocopy-")
+        copy = path(tmp, "before-update.db")
+        for _ in range(2):   # the first makes the database, the second finds it up to date
+            self.assertIsNone(start(tmp)["stopped"])
+            self.assertFalse(os.path.exists(copy))
+        for days, stays in ((29, True), (31, False)):
+            with open(copy, "wb") as f:
+                f.write(b"the last update's")
+            os.utime(copy, (time.time() - days * 86400,) * 2)
+            self.assertIsNone(start(tmp)["stopped"])
+            self.assertEqual(os.path.exists(copy), stays, days)
+
+    def test_no_room_for_the_copy_stops_the_start_with_the_database_as_it_was(self):
+        tmp = folder("full-")
+        older(tmp)
+        with open(path(tmp, "before-update.db"), "wb") as f:
+            f.write(b"the last update's")
+        before = mode.files(tmp)
+        # SQLite's own "full", from a limit on the copy's pages; then the file that can't even be made
+        full = ("real = phone.sqlite3.connect\n"
+                "def small(p, *a, **k):\n    db = real(p, *a, **k)\n"
+                "    if 'before-update' in str(p):\n        db.execute('PRAGMA max_page_count=3')\n    return db\n"
+                "phone.sqlite3.connect = small")
+        unmade = ("import errno, os\nreal = os.open\n"
+                  "def no_room(p, *a, **k):\n    if 'before-update' in str(p):\n"
+                  "        raise OSError(errno.ENOSPC, 'No space left on device', p)\n    return real(p, *a, **k)\nos.open = no_room")
+        for first in (full, unmade):
+            said = start(tmp, first=first)
+            self.assertEqual((said["stopped"], said["errno"]), ("OSError", errno.ENOSPC))
+            self.assertNotIn(tmp, said["words"])
+            self.assertEqual(mode.files(tmp), before)
+
+
+    def test_the_copy_stays_however_old_with_no_database(self):
+        tmp = folder("aged-")
+        copy = path(tmp, "before-update.db")
+        older(tmp)
+        os.rename(path(tmp), copy)
+        os.utime(copy, (time.time() - 31 * 86400,) * 2)
+        for empty in (False, True):
+            if empty:
+                open(path(tmp), "w").close()
+            with (mock.patch.object(config, "DATA_DIR", tmp),   # weakened: only points the copy at this test's folder
+                  mock.patch.object(config, "DB_PATH", path(tmp))):   # weakened: as above
+                phone.copy_before_update()
+            self.assertEqual(names(copy), ["Olive"])
+
+    def test_a_copy_that_cant_be_read_just_now_stops_the_start(self):   # it's still the good one: never replaced for a lock
+        tmp = folder("locked-")
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        self.assertEqual(start(tmp, first=f"dbm.SCHEMA = dbm.SCHEMA[:{OLD + 1}] + ['CREATE broken;']")["stopped"], "OperationalError")
+        before = mode.files(tmp)
+        with opened(copy) as db:
+            db.execute("BEGIN EXCLUSIVE")
+            said = start(tmp, first="real = phone.sqlite3.connect\n"
+                                    "phone.sqlite3.connect = lambda *a, **k: real(*a, **{**k, 'timeout': 0})")
+            db.execute("ROLLBACK")
+        self.assertEqual((said["stopped"], said["words"]), ("OperationalError", "database is locked"))
+        self.assertEqual(mode.files(tmp), before)
+        self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+
+    def test_any_other_failure_of_the_copy_names_no_path(self):
+        tmp = folder("denied-")
+        older(tmp)
+        before = mode.files(tmp)
+        for call in ("open", "stat", "replace"):
+            said = start(tmp, first=f"import errno, os\nreal = os.{call}\n"
+                                    "def denied(p, *a, **k):\n    if 'before-update' in str(p):\n"
+                                    "        raise OSError(errno.EACCES, 'Permission denied', p)\n    return real(p, *a, **k)\n"
+                                    f"os.{call} = denied")
+            self.assertEqual((said["stopped"], said["errno"], said["words"]),
+                             ("PermissionError", errno.EACCES, f"[Errno {errno.EACCES}] Permission denied"), call)
+            self.assertEqual(mode.files(tmp), before, call)
+
+
+class Stop(unittest.TestCase):
+    def test_a_stop_keeps_its_kind_and_names_no_path(self):
+        for kind, why in ((atrest.NoKey, "key"), (phone.Newer, "newer"), (SystemExit, None)):
+            with self.assertRaises(SystemExit) as stop, phone._quiet():
+                raise kind(f"See {config.KEY_FILE} and {config.DATA_DIR}.")
+            e = stop.exception
+            self.assertEqual((type(e), getattr(e, "why", None)), (kind, why))
+            self.assertEqual((str(e), e.code), ("See the key file and the data folder.",) * 2)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

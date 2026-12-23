@@ -8,6 +8,7 @@
 - Person: made once, no admin, no fresh check; anything not as phone mode made it is a 500, never someone else.
 - Start: refused beside demo mode, on a folder with other accounts or a server's own that has none yet, and as python -m
   server, before anything is written. One stopped part-way starts again, a journal SQLite left to finish included.
+- The key is handed over, as the app does (tests/test_phone_key.py).
 - What a start prints, and says as it stops, holds no path.
 - Outside: every way out refuses before any lookup, and only the import worker runs.
 - The log holds no path, address or header of a refused request.
@@ -22,6 +23,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-phone-test-")
 os.environ["CONNECTED_SOURCES"] = "1"   # connected sources on, so their routes are here to be refused
+KEY = b"k" * 32   # made up, handed over as the app does
 FOLDERS = ("records", "keys", "backups", "watch-keys")
 
 
@@ -44,7 +46,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 from starlette.requests import Request   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
 
-from server import accounts, config, db as dbm, jobs, main, net, phone, route_policy as rp, security as sec   # noqa: E402
+from server import accounts, config, crypto, db as dbm, jobs, main, net, phone, route_policy as rp, security as sec   # noqa: E402
 import given   # noqa: E402  (a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -53,6 +55,7 @@ NOT_FOUND = {"detail": rp.NOT_FOUND_SAID}
 
 
 def setUpModule():
+    crypto.keyring.hand_over([KEY])
     client.__enter__()   # the app's own start, in phone mode
 
 
@@ -293,9 +296,10 @@ def in_folder(prefix):
     return tmp
 
 
-def start_app(tmp, env=None):
-    """The app's start-up (main.lifespan) in a process of its own on data folder tmp."""
-    script = (f"import asyncio, sys; sys.path.insert(0, {ROOT!r})\nfrom server import main\n"
+def start_app(tmp, env=None, key=KEY):
+    """The app's start-up (main.lifespan) in a process of its own on data folder tmp, key handed over in phone mode."""
+    script = (f"import asyncio, sys; sys.path.insert(0, {ROOT!r})\nfrom server import config, crypto, main\n"
+              f"if config.PHONE and {key!r}:\n    crypto.keyring.hand_over([{key!r}])\n"
               "async def go():\n    async with main.lifespan(main.app):\n        print('STARTED', flush=True)\n"
               "asyncio.run(go())\n")
     return subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), **(env or {})},
@@ -391,7 +395,8 @@ class Start(unittest.TestCase):   # each in a process of its own, with a data fo
 
     def test_a_kill_with_writes_in_the_log_starts_again(self):   # what the last start wrote is still in the -wal
         tmp, script = in_folder("sanguity-phone-kill-"), (
-            f"import asyncio, os, sys; sys.path.insert(0, {ROOT!r})\nfrom server import main\n"
+            f"import asyncio, os, sys; sys.path.insert(0, {ROOT!r})\nfrom server import crypto, main\n"
+            f"crypto.keyring.hand_over([{KEY!r}])\n"
             "async def go():\n    async with main.lifespan(main.app):\n        db = main.dbm.connect()\n"
             "        main.dbm.meta_set(db, 'last', '1')\n        os._exit(9)\nasyncio.run(go())\n")
         r = subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp)}, capture_output=True, timeout=120)
@@ -438,8 +443,7 @@ class Start(unittest.TestCase):   # each in a process of its own, with a data fo
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             self.assertEqual(r.stdout, "STARTED\n")   # the test's own line, printed once it's up
             self.assertNotIn(tmp, r.stderr)
-        os.remove(os.path.join(tmp, "keys", "data_key"))   # a start that stops, whose words name the key file
-        r = start_app(tmp)
+        r = start_app(tmp, key=None)   # a start that stops, whose words name the key file
         self.assertEqual(r.returncode, 1)
         self.assertIn("can't be read without the key", r.stderr)
         self.assertNotIn(tmp, r.stdout + r.stderr)
