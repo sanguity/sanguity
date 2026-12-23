@@ -463,12 +463,40 @@ def unlisted(data, hidden):
             labs[i] = {**s, "unlisted": marks}
 
 
+# words a report prints where a range would be that expect no result of their own
+_NO_EXPECTED = re.compile(r"see\b|not estab|not applicable|none given|n a$|na$")
+# one expected value written two ways
+_SAME_WORDS = {"neg": "negative", "pos": "positive", "none seen": "none", "non reactive": "nonreactive"}
+
+
+def _folded_words(text):
+    """Words as compared: case, spacing and punctuation folded ("+" kept: "1+")."""
+    w = " ".join(re.sub(r"[^\w+]+", " ", str(text).casefold()).split())
+    return _SAME_WORDS.get(w, w)
+
+
+def other_words(row):
+    """Whether a report's row with a result in words and no flag prints other words as its range: none of the values it
+    lists ("Yellow, Straw", "Negative (<1.0)") is the result's. Not for a range in numbers ("0-5 /HPF", "<1:40") or one
+    beside a titer ("1:20"), one that expects nothing ("See note", "Not Estab."), or a row its report marks normal ("N",
+    as an older import stored it)."""
+    value, rng = str(row[1]).strip(), row[3].strip() if len(row) > 3 and isinstance(row[3], str) else ""
+    if len(row) > 4 and common.flag_word(row[4]) in ("n", "normal", "no", "false"):
+        return False
+    if not re.match(r"[^\W\d_]", rng) or common.range_text(rng) != (None, None, "") or _NO_EXPECTED.match(_folded_words(rng)) \
+            or (re.match(r"[<>]?\s*\d+\s*:\s*\d", value) and re.search(r"\d", rng)):
+        return False
+    parts = [rng, *re.split(r"[,;/|()\[\]]|\s-\s|[–—]|\b(?:or|to)\b", rng, flags=re.I)]
+    return _folded_words(value) not in {_folded_words(p) for p in parts}
+
+
 def word_flags(data, hidden=None):
     """(#1236) The results given in words ("Detected": a series' txt, which has only their time and words) that their own
     report flags, marked in their series: "txtFlags": {index: {"flag": "H", "L" or "A" (ranges.read_flag), "range": its
     report's as printed, and "rangeUnknown": 1 where whose range it is can't be told, "" then}}, or {"unknown": 1} for one
     whose own report's row can't be told, so that no page says it isn't flagged; one its report prints without a flag has no
-    mark. The rows are those of a lab event (one hidden by hand among them: hidden, as unlisted()'s: its flags still stand
+    mark, unless the range printed beside it is other words than the result's (other_words: "Detected" beside "Not
+    detected"): that one is {"unknown": 1} too, never judged and never left to read as normal. The rows are those of a lab event (one hidden by hand among them: hidden, as unlisted()'s: its flags still stand
     in summaries, as a number's do), or of a procedure's or a study's own. A result's are those in its import, with its
     words and its test's name, as charted or as saved (units.SAVED_AS).
 
@@ -512,14 +540,15 @@ def word_flags(data, hidden=None):
         return " ".join(row[3].split())[:200] if len(row) > 3 and isinstance(row[3], str) else ""
 
     def first(rs):
-        """What the first of one result's rows with a flag says of it, or None."""
-        return next(({"flag": said(r[3]), "range": range_(r[3])} for r in rs if said(r[3])), None)
+        """What the first of one result's rows with a flag says of it, else unknown where one expects other words, else None."""
+        return next(({"flag": said(r[3]), "range": range_(r[3])} for r in rs if said(r[3])),
+                    unknown if any(other_words(r[3]) for r in rs) else None)
 
     def agreed(rs):
         """What several results' rows say of each, where whose is whose can't be told."""
         flags, rngs = {said(r[3]) for r in rs}, {range_(r[3]) for r in rs}
         if not all(flags):
-            return unknown if any(flags) else None
+            return unknown if any(flags) or any(other_words(r[3]) for r in rs) else None
         if len(flags) == len(rngs) == 1:
             return {"flag": min(flags), "range": min(rngs)}
         return {"flag": min(flags) if len(flags) == 1 else "A", "range": "", **({"rangeUnknown": 1} if any(rngs) else {})}
