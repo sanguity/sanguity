@@ -1278,12 +1278,182 @@ class Edits(unittest.TestCase):
         self.assertEqual(shown(), ["2025-09-15T07:00:00", "2025-10-01T08:00:00", "2025-10-01T22:00:00"])
         self.assertEqual(crossmatch.lab_faults(self._assembled(pid)), [])
 
-    def test_a_draws_results_stay_as_far_from_it_across_offsets(self):
-        """A file whose times are UTC's: the draw took the time typed, its results that time in UTC, hours or a day away."""
+    def _zone(self, zone):
+        self.robin.put("/api/settings/user/dates.timeZone", json={"value": zone}, headers=H).raise_for_status()
+        self.addCleanup(lambda: self.robin.delete("/api/settings/user/dates.timeZone", headers=H))
+
+    def _file(self, *files):
+        """A profile with an import for each file ([(time, title, test, value[, the result's own time])], a lab day for each
+        day written) -> (its id, [{title: event id, day: its lab day's id}] of each)."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Reports (fictional)", owner_id=uid)
+            for f, reports in enumerate(files):
+                d, days = {"events": [], "details": {}, "labs": [], "costs": []}, {}
+                for n, (t, title, test, value, *own) in enumerate(reports):
+                    d["events"].append({"id": n, "t": t, "k": "labitem", "title": title, "sub": "", "key": f"{f}:i:{n}"})
+                    d["details"][str(n)] = {"type": "result", "order": title, "rows": [[test, value, "mg/dL", "", ""]]}
+                    d["labs"].append({"name": test, "unit": "mg/dL", "key": f"{f}:s:{n}", "n": 1, "pts": [[*(own or [t]), float(value), None, None, "", value, "lab"]]})
+                    days.setdefault(t[:10], []).append((t, n))
+                for n, (day, xs) in enumerate(days.items(), 100):
+                    d["events"].append({"id": n, "t": min(xs)[0], "k": "lab", "title": "x", "sub": "", "key": f"{f}:d:{day}"})
+                    d["details"][str(n)] = {"type": "labday", "ids": [i for _, i in xs]}
+                records.store(db, pid, d, "upload", ("csv-labs", "fhir")[f])
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        got = {}
+        for e in self._assembled(pid)["events"]:
+            got.setdefault(e["imp"], {})[e["title"] if e["k"] == "labitem" else e["t"][:10]] = e["id"]
+        return pid, [got[i] for i in sorted(got)]
+
+    def _times(self, pid):
+        """({(import, test): [its results' times]}, {lab day: (its time, [its reports])}) of a profile's records."""
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        got, title = {}, {e["id"]: (e["t"], e["title"]) for e in data["events"]}
+        for s in data["labs"]:
+            got.setdefault((s["imp"], s["name"]), []).extend(p[0] for p in s["pts"])
+        imps = sorted({i for i, _ in got})
+        return ({(imps.index(i), name): ts for (i, name), ts in got.items()},
+                sorted((e["t"], *sorted(title[i][1] for i in data["details"][str(e["id"])]["ids"])) for e in data["events"] if e["k"] == "lab"))
+
+    TWO = [("2025-11-20T08:00:00", "One", "Glucose", "95"), ("2025-11-20T09:00:00", "Two", "Potassium", "4")]
+
+    def test_hiding_a_report_or_its_draw_never_moves_a_result(self):
+        """A report with no date of its own goes as far as its draw does from the day it was imported with, one dated on
+        its own off that day stays there, whichever is hidden: before the dates, between or after them, and shown again."""
+        date = lambda e, t: ("date", e, t)   # noqa: E731
+        for name, one, two, dates in (
+                ("Two on Nov 15, then the draw on Sep 15", "2025-09-15T08:00:00", "2025-11-15T09:00:00", [date("Two", "2025-11-15T09:00"), date("2025-11-20", "2025-09-15T08:00")]),
+                ("Two on Sep 15, then the draw on Oct 1", "2025-10-01T08:00:00", "2025-09-15T09:00:00", [date("Two", "2025-09-15T09:00"), date("2025-11-20", "2025-10-01T08:00")]),
+                ("Two on Oct 1, then the draw on Nov 15", "2025-11-15T08:00:00", "2025-10-01T09:00:00", [date("Two", "2025-10-01T09:00"), date("2025-11-20", "2025-11-15T08:00")]),
+                ("the draw on Nov 15, then Two on Oct 1", "2025-11-15T08:00:00", "2025-10-01T09:00:00", [date("2025-11-20", "2025-11-15T08:00"), date("Two", "2025-10-01T09:00")]),
+                ("each, then the draw", "2025-09-15T08:00:00", "2025-10-01T09:00:00", [date("One", "2025-11-01T08:00"), date("Two", "2025-10-01T09:00"), date("One", "2025-10-05T08:00"), date("2025-11-20", "2025-09-15T08:00")]),
+                ("both on Oct 1, then the draw", "2025-09-15T08:00:00", "2025-09-15T09:00:00", [date("One", "2025-10-01T08:00"), date("Two", "2025-10-01T09:00"), date("2025-11-20", "2025-09-15T08:00")])):
+            want = {(0, "Glucose"): [one], (0, "Potassium"): [two]}
+            for hide in ("One", "Two", "2025-11-20"):
+                for at in range(len(dates) + 1):
+                    with self.subTest(name, hide=hide, at=at):
+                        pid, (ids,) = self._file(self.TWO)
+                        for n, (_, e, t) in enumerate(dates):
+                            if n == at:
+                                eid = self._draw(pid, "hide", event=ids[hide])["id"]
+                            self._draw(pid, event=ids[e], t=t)
+                        if at == len(dates):
+                            eid = self._draw(pid, "hide", event=ids[hide])["id"]
+                        self.assertEqual(self._times(pid)[0], want)
+                        self._undo(pid, "edits", eid)
+                        self.assertEqual(self._times(pid)[0], want, "shown again")
+
+    def test_a_draw_hidden_leaves_a_report_that_had_left_it(self):
+        pid, (ids,) = self._file(self.TWO)
+        self._draw(pid, event=ids["Two"], t="2025-11-15T09:00")
+        hide = self._draw(pid, "hide", event=ids["2025-11-20"])["id"]
+        self.assertEqual(self._times(pid)[1], [("2025-11-15T09:00:00", "Two")])
+        # one hidden before fixed dates moved results keeps hidden what it hid
+        db = dbm.connect()
+        with dbm.transaction(db):
+            v = edits._dec(db.execute("SELECT value FROM edits WHERE id=?", (hide,)).fetchone()[0])
+            db.execute("UPDATE edits SET value=? WHERE id=?", (edits._enc({k: x for k, x in v.items() if k != "only"}), hide))
+            records._bump(db, pid)
+        db.close()
+        self.assertEqual(self._times(pid)[1], [])
+        self._undo(pid, "edits", hide)
+        # and one that left once the draw was hidden (its own fix made again) goes with it
+        self._draw(pid, "hide", event=ids["2025-11-20"])
+        self._draw(pid, event=ids["Two"], t="2025-11-14T09:00")
+        self.assertEqual(self._times(pid)[1], [])
+
+    def test_a_draw_left_with_hidden_reports_alone_goes(self):
+        pid, (ids,) = self._file(self.TWO)
+        self._draw(pid, "hide", event=ids["One"])
+        self._draw(pid, event=ids["Two"], t="2025-09-15T09:00")
+        self._draw(pid, event=ids["2025-11-20"], t="2025-10-01T08:00")
+        self.assertEqual(self._times(pid)[1], [("2025-09-15T09:00:00", "Two")])
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"imp": next(iter(self._assembled(pid)["labs"]))["imp"], "test": "Potassium",
+                                                                           "unit": "mg/dL", "t": "2025-09-15T09:00:00", "value": "4", "day": "2025-11-20"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self._times(pid), ({(0, "Glucose"): ["2025-10-01T08:00:00"], (0, "Potassium"): ["2025-11-20T09:00:00"]}, [("2025-11-20T09:00:00", "Two")]))
+
+    def test_hiding_merged_draws_never_moves_a_result(self):
+        pid, (a, b) = self._file(self.TWO[:1], [("2025-11-20T08:00:00", "Other", "Sodium", "140")])
+        self._draw(pid, "merge", event=a["2025-11-20"], other=b["2025-11-20"])
+        self._draw(pid, event=a["2025-11-20"], t="2025-09-15T08:00")
+        want = {(0, "Glucose"): ["2025-09-15T08:00:00"], (1, "Sodium"): ["2025-09-15T08:00:00"]}
+        self.assertEqual(self._times(pid), (want, [("2025-09-15T08:00:00", "One", "Other")]))
+        self._draw(pid, "hide", event=a["2025-11-20"])   # (the one merged in is on its own again, as with no date fixed)
+        self.assertEqual(self._times(pid), (want, [("2025-09-15T08:00:00", "Other")]))
+
+    def test_a_copy_hidden_after_a_date_was_fixed_stays_where_it_was(self):
+        """Hiding says its results stay in Labs: only one hidden before is taken as the one whose date was fixed."""
+        glucose = [("2025-11-20T08:00:00", "One", "Glucose", "95")]
+        a, b = (0, "Glucose"), (1, "Glucose")
+        for first in ("hide", "date"):
+            pid, (x, y) = self._file(glucose, glucose)
+            hide = lambda pid=pid, y=y: self._draw(pid, "hide", event=y["2025-11-20"])["id"]   # noqa: E731
+            eid = hide() if first == "hide" else None
+            self._draw(pid, event=x["2025-11-20"], t="2025-09-15T08:00")
+            eid = eid or hide()
+            both = {a: ["2025-09-15T08:00:00"], b: ["2025-11-20T08:00:00"]}
+            self.assertEqual(self._times(pid)[0], both if first == "date" else {a: both[a]})
+            self._undo(pid, "edits", eid)
+            self.assertEqual(self._times(pid)[0], both, "shown again, at its own time")
+
+    def test_a_draws_results_go_with_it_by_the_clock_as_seen(self):
+        """A file whose times are UTC's, seen in Chicago (Sep 15 2 am; Nov 20 2 am and 4 pm): the draw took the time typed,
+        its results that time in UTC, hours or a day away."""
+        self._zone("America/Chicago")
         pid, ids, _ = self._file_two_draws(zone="+00:00")
-        self._draw(pid, event=ids["draw"], t="2025-10-01T19:00")
+        self._draw(pid, event=ids["draw"], t="2025-10-01T02:00")
         got = self._dated(pid)[0]["Glucose"]
-        self.assertEqual(got, ["2025-09-15T07:00:00+00:00", "2025-10-01T19:00:00", "2025-10-02T09:00:00"], "14 hours apart, as they were")
+        self.assertEqual(got, ["2025-09-15T07:00:00+00:00", "2025-10-01T02:00:00", "2025-10-01T16:00:00"])
+        self._draw(pid, event=ids["draw"], t="2025-10-01T19:00")   # its clock too: the other keeps its own, on the day typed
+        self.assertEqual(self._dated(pid)[0]["Glucose"][1:], ["2025-10-01T16:00:00", "2025-10-01T19:00:00"])
+
+    def test_times_with_an_offset_and_times_without_one_are_read_on_one_clock(self):
+        """A spreadsheet's times have no offset, a portal's are UTC's: 20:00Z is 2 pm in Chicago, 02:00Z 8 pm the evening
+        before. Merged, one of them went to 8 pm, or stayed on the old day."""
+        self._zone("America/Chicago")
+        for plain, utc, to in (("2025-11-20T14:00:00", "2025-11-20T20:00:00+00:00", "2025-09-15T14:00:00"),
+                               ("2025-11-20T20:00:00", "2025-11-21T02:00:00+00:00", "2025-09-15T20:00:00")):
+            for into in (0, 1):
+                with self.subTest(utc, into=into):
+                    pid, ids = self._file([(plain, "A", "Glucose", "95")], [(utc, "B", "Sodium", "140")])
+                    draw = [next(i for k, i in x.items() if k.startswith("2025")) for x in ids]
+                    self._draw(pid, "merge", event=draw[into], other=draw[1 - into])
+                    self._draw(pid, event=draw[into], t=to[:16])
+                    self.assertEqual(self._times(pid), ({(0, "Glucose"): [to], (1, "Sodium"): [to]}, [(to, "A", "B")]))
+        # merged, but the morning after: another day, which stays
+        pid, ids = self._file([("2025-11-20T20:00:00", "A", "Glucose", "95")], [("2025-11-21T13:00:00Z", "B", "Sodium", "140")])
+        self._draw(pid, "merge", event=ids[0]["2025-11-20"], other=ids[1]["2025-11-21"])
+        self._draw(pid, event=ids[0]["2025-11-20"], t="2025-09-15T20:00")
+        self.assertEqual(self._times(pid)[0], {(0, "Glucose"): ["2025-09-15T20:00:00"], (1, "Sodium"): ["2025-11-21T13:00:00Z"]})
+        # a draw with no time of its own (noon), its result's in UTC
+        pid, (ids,) = self._file([("2025-11-20T12:00:00", "A", "Glucose", "95", "2025-11-20T20:00:00+00:00")])
+        self._draw(pid, event=ids["2025-11-20"], t="2025-09-15T12:00")
+        self.assertEqual(self._times(pid)[0], {(0, "Glucose"): ["2025-09-15T14:00:00"]})
+
+    def test_a_reports_clock_fixed_keeps_it_on_its_draw_in_utc_too(self):
+        self._zone("America/Chicago")
+        evening = [("2025-11-21T02:00:00+00:00", "One", "Glucose", "95"), ("2025-11-21T02:00:00+00:00", "Two", "Potassium", "4")]   # Nov 20, 8 pm
+        pid, (ids,) = self._file(evening)
+        self._draw(pid, event=ids["One"], t="2025-11-20T20:15")
+        self.assertEqual(self._times(pid)[1], [("2025-11-21T02:00:00+00:00", "One", "Two")])
+        self._draw(pid, event=ids["2025-11-21"], t="2025-09-15T20:00")
+        self.assertEqual(self._times(pid), ({(0, "Glucose"): ["2025-09-15T20:15:00"], (0, "Potassium"): ["2025-09-15T20:00:00"]},
+                                            [("2025-09-15T20:00:00", "One", "Two")]))
+        # the zone is kept with the date: another set since changes nothing
+        self._zone("Asia/Tokyo")
+        self.assertEqual(self._times(pid)[1], [("2025-09-15T20:00:00", "One", "Two")])
+        self.assertNotIn("Chicago", json.dumps(self._assembled(pid)))
+        self._zone("America/Chicago")
+        # the evening before, less than a day away: its own, and it stays there
+        pid, (ids,) = self._file(evening)
+        self._draw(pid, event=ids["One"], t="2025-11-19T21:00")
+        self._draw(pid, event=ids["2025-11-21"], t="2025-09-15T20:00")
+        self.assertEqual(self._times(pid), ({(0, "Glucose"): ["2025-11-19T21:00:00"], (0, "Potassium"): ["2025-09-15T20:00:00"]},
+                                            [("2025-09-15T20:00:00", "Two"), ("2025-11-19T21:00:00", "One")]))
 
     def test_a_draws_date_fixed_with_odd_records_still_loads(self):
         """A lab day that lists nothing, or times that read as none: the report goes where it's sent, or the edit is

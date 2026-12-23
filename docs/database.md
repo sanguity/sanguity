@@ -799,7 +799,8 @@ imports; a rule's `target` is the HMAC of `"rule:"` and a hash of the source, ki
 Edits made at once to similar entries share a `batch` id in their sealed `value`, and are undone together. Since #937 an
 edit of a lab event or a lab day also keeps, in its `value`, what it held (`holds`, and a merge's `other_holds`: its
 rows' records, else their tests), as every import's lab event of a day shares the day's key; it finds only the one
-holding them. An edit from before keeps finding every event with its key.
+holding them. An edit from before keeps finding every event with its key. A lab event's or a lab day's new date
+also keeps the time zone it was typed in (`tz`), and a lab day's hide that it hides only the lab events on it then (`only`).
 
 Until schema version 31 one key outside the registry lived here too: `summary.questions`, a profile's draft of
 questions for the visit summary (#48), shared by everyone the profile was shared with. Each person kept their own in
