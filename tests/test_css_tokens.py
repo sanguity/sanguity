@@ -1346,6 +1346,13 @@ class CssTokens(unittest.TestCase):
         picked = by_sel[".doc-list>li:has(>.doc-pick)>.doc-suggest"]
         self.assertIn("padding-left:calc(var(--sp-1) + var(--sp-5) + var(--sp-1) + var(--sp-2) + var(--fs-3) + var(--sp-3))", picked)
 
+    def test_add_shows_in_forced_colours(self):
+        """Add in the sidebar is filled with the bar's ink, which forced colours make the text's own: there its ground is
+        a button's, so its + and caret show."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            forced = [body for at, sel, body in layered_rules(f.read()) if "forced-colors" in str(at) and "#addMenuBtn:is(" in sel]
+        self.assertEqual([("background:ButtonFace" in b, "color:ButtonText" in b) for b in forced], [(True, True)])
+
     def test_a_share_links_history_heads_sit_over_their_values(self):
         """On a share link's Lab results only the list's own last heading (Results) is at the right, not the last one of
         a test's history, a table inside it."""
