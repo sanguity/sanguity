@@ -339,16 +339,16 @@ function ovHomeLine(lastDraw) {
   if (!lastDraw) return null;
   if (G === undefined) G = gData();
   const V = hVitals(), end = ovTodayEnd(), at = r => r.t ?? r[0], said = [];
-  for (const [id, name, rows, value] of [["#h-bp", "blood pressure", V.bp.home, r => bpText(r) + " mmHg"], ["#h-temp", "body temperature", V.temp.home, r => `${r.v[0].toFixed(1)} ${V.temp.unit}`],
-    ["#h-oxygen", "blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]) + "%"], ["#h-glucose", "blood glucose by meter", G ? G.meter : [], r => `${G.fmt(r[1])} ${G.unit}`]]) {
+  for (const [name, rows, value] of [["blood pressure", V.bp.home, r => bpText(r) + " mmHg"], ["body temperature", V.temp.home, r => `${r.v[0].toFixed(1)} ${V.temp.unit}`],
+    ["blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]) + "%"], ["blood glucose by meter", G ? G.meter : [], r => `${G.fmt(r[1])} ${G.unit}`]]) {
     const r = rows.findLast(x => at(x) < end);
-    if (r && at(r) > lastDraw) said.push([id, `${name} ${value(r)} on ${fmtD(at(r))}`]);
+    if (r && at(r) > lastDraw) said.push(`${name} ${value(r)} on ${fmtD(at(r))}`);
   }
   if (!said.length) return null;
-  return el("p", {class: "hint", id: "ovHome"}, ...keepDates(`Newest home reading${said.length === 1 ? "" : "s"}: ${said.map(x => x[1]).join("; ")}.`),
+  return el("p", {class: "hint", id: "ovHome"}, ...keepDates(`Newest home reading${said.length === 1 ? "" : "s"}: ${said.join("; ")}.`),
     ...(shownTabs().includes("health") ? [" ", el("a", {href: "#health", text: "See Body and activity", onclick: ev => {
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return;
-      ev.preventDefault(); tabThen("health", () => openVital(said[0][0])); }})] : []));
+      ev.preventDefault(); pickTab("health"); }})] : []));
 }
 
 /* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): 6 months to All, or since the
