@@ -443,6 +443,8 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - Urinalysis counts such as "10-20 /HPF" are read from Quest and Labcorp PDFs.
 - A scanned lab report added under Upload files says how to have it read: add it as a document, then Read lab results
   from this….
+- Deleting a profile now asks you to confirm it's you (password, a code or a passkey), after its name is typed.
+- `server.manage import` asks before it replaces a profile's records or its own settings (`--yes` in a script).
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -933,6 +935,67 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Weights and temperatures are read by their unit: a CareSpace temperature in Celsius is no longer charted as
   Fahrenheit, nor a weight in "kgs" or ounces as pounds. A weight in a unit Sanguity doesn't know is left out, and the
   notes say so.
+- Fix date on a lab draw or a report moves its results too: Labs, the visit summary, share links, visit prep and the
+  lab day's PDF say the date the Timeline does. Dates you fixed before this update move their results as well. A draw
+  already on that day stays as it is, a report you dated on its own stays there, hiding or showing a draw or report
+  never changes a date, and Undo puts everything back.
+- Putting one lab result on another day no longer moves the other results of its report or draw, and a draw no longer
+  stays on the Timeline with nothing in it.
+- Merge with… no longer hides a document without saying so: it's refused when one of the two documents couldn't be
+  shown, unless they're the same file. Records merged before stay merged; each says that its other document isn't
+  shown, and Undo brings it back.
+- Hiding a lab draw leaves a report you'd moved to another day on the Timeline. Draws hidden before this version keep
+  hidden what they hid.
+- Visit prep says so when a result's fixed date was changed since it was added, rather than that it's no longer in the
+  records.
+- A visit you typed in stays a visit, whatever its title ("Results review", "Lab follow-up"), and one moved back to
+  Visit no longer says it wasn't one.
+- Two brothers with no name in the records stay two in Family history and the visit summary when anything tells them
+  apart, and the newest record says whether a relative is living.
+- A share link that ends on a date shows each medication as it was that day (name, dose, strength, status), in the
+  medication log too, and no later stop, hospital stay's end or target. Its page says the day the medications are as
+  on. A change you typed in since is still shown, and the form and the link's page say so.
+- A share link shows a one-day visit's date once, instead of "Feb 14, 2026 – Feb 14, 2026".
+- A change to a profile's settings asks for the editor's role again at the moment it's saved, as every other change
+  does, and a create sent twice is answered with the first's reply only while the person still has the access it was
+  made with.
+- An uploaded file with a value of the wrong kind (a list where text belongs) is refused at the review, naming the
+  field, and a file saved earlier with such a value no longer stops the profile's pages from loading.
+- Invisible control and direction characters are left out of a new account's username, as they are of a profile's
+  name; the name as it was typed still signs in. Accounts there already keep theirs.
+- An allergy's reaction saved as one text is shown on the Overview and the emergency card.
+- The records page says when your settings, watch data or cycle tracking couldn't be loaded, with Try again. Without
+  your settings, results your reports flag are still said to be out of range, and that there may be more.
+- The records page says it's loading, and opens without waiting more than 2 seconds for what's new or the
+  explanations.
+- Records kept on a device open while the server is off or restarting behind a proxy, and stay open until it's back;
+  they go as soon as the server says the sign-in has ended.
+- Household, Settings, the profile's page, Sources, Getting started and Help say when Sanguity can't be reached,
+  instead of staying blank.
+- When your sign-in has ended, saving says so on every page, with a link to sign in again in a new tab, and with no
+  connection it says so in plain words. What you typed stays, and Save works again after.
+- When someone signs in, a page left open first makes sure it's still you before it saves or is shown again. If
+  someone else has signed in, the page closes with what was typed.
+- A page left open while Sanguity was updated offers to load again.
+- What's new and an import's card link readings taken at home to Body and activity, where they are. Data from an
+  iPhone is no longer said to come from Health Connect.
+- Body and activity no longer prints "null" above the workouts when no workout rule is set.
+- Signing out also takes the names of labs you switched to a table out of the browser.
+- An address ending in a stray % opens its page.
+- A restore cut off part-way (a power cut, a kill) is noticed: Sanguity doesn't start on what is left, says where your
+  data is, and running the restore again, or `restore --put-back`, brings it back. That folder is never deleted
+  meanwhile.
+- Backups and off-site copies go on after the server's clock was ahead for a while: ones dated in the future don't
+  count as the newest, and Backups says so.
+- A full disk, or a save that waited too long for another, is said in words instead of "Internal Server Error".
+- Backups says which folder it couldn't read when a backup fails on that, and how many files a backup lacks because
+  they're gone from the data folder. An export's README.txt counts them too.
+- Check a backup shows the backup's own time, the same as the list, and why it has no phone and watch data. A backup
+  with a damaged manifest, or a database that isn't the version it says, is refused in words before anything changes.
+- The watch receiver, stopped while it puts a restored backup's data back, goes on at its next start.
+- Several starts or commands at once on an older version's database no longer stop on an error.
+- The command line says in words what is in its way: no room, a missing path, a number that isn't one, an unreadable
+  key file. Off-site recovery says when the key envelope is damaged, instead of that the words are wrong.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
