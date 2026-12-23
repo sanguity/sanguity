@@ -852,18 +852,26 @@ def _check_key(archive):
 
 def foreign_objects(con, version):
     """Names of what the database has that a fresh one at that schema version lacks or has with other words: tables,
-    indexes, triggers and views Sanguity doesn't make, and triggers and views of its names whose text differs. Such an
-    object would run or answer inside the restored data. SQLite's statistics tables (sqlite_stat1 and 4, left by ANALYZE)
-    don't count."""
+    indexes, triggers and views Sanguity doesn't make, triggers and views of its names whose text differs, and columns that
+    fill themselves (a default, a computed column) in another way. Such an object would run or answer inside the restored
+    data. SQLite's statistics tables (sqlite_stat1 and 4, left by ANALYZE) don't count."""
     fresh = sqlite3.connect(":memory:")
     try:
         for sql in dbm.SCHEMA[:version]:
             fresh.executescript(sql)
         known = {(t, n, _body(t, q)) for t, n, q in fresh.execute("SELECT type, name, sql FROM sqlite_master")}
+        filled = _filled(fresh)
     finally:
         fresh.close()
-    return sorted(f"{t} {n}" for t, n, q in con.execute("SELECT type, name, sql FROM sqlite_master")
-                  if (t, n, _body(t, q)) not in known and (t, n) not in (("table", "sqlite_stat1"), ("table", "sqlite_stat4")))
+    out = {f"{t} {n}" for t, n, q in con.execute("SELECT type, name, sql FROM sqlite_master")
+           if (t, n, _body(t, q)) not in known and (t, n) not in (("table", "sqlite_stat1"), ("table", "sqlite_stat4"))}
+    return sorted(out | {f"column {t}.{c}" for t, c, *_ in _filled(con) - filled if f"table {t}" not in out})
+
+
+def _filled(con):
+    """The columns that fill themselves: {(table, column, its default as written or None, 0 or which kind of computed)}."""
+    return {tuple(r) for r in con.execute("""SELECT m.name, x.name, x.dflt_value, x.hidden FROM sqlite_master m,
+                                             pragma_table_xinfo(m.name) x WHERE m.type='table' AND (x.dflt_value IS NOT NULL OR x.hidden)""")}
 
 
 def _body(kind, sql):
@@ -878,6 +886,66 @@ def _refuse_foreign(con, version):
         raise BackupError("The backup's database has something Sanguity never makes in it (" + ", ".join(extra[:5])
                           + ("" if len(extra) <= 5 else f", and {len(extra) - 5} more")
                           + "): it was changed after it was made. Don't restore it; restore another backup.")
+
+
+_FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}")   # as the app names a file it stores: no folder in it
+_SLOT = re.compile(r"[0-9]{0,19}")   # watch_keys._slot_for's
+
+
+def misnamed(con):
+    """What in the database names a stored file by something other than a file's name, in words: a journal photo, an insurance
+    card's photo, an upload's file, the folder a phone's data comes in (a number, or "" for the receiver's own). Every row
+    is asked whatever its state, as that can change; a value this install's key doesn't open is passed over, as
+    named_files does."""
+    from . import watch_keys
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    out = set()
+
+    def rows(table, column, where="1"):   # none for a table an older version doesn't have
+        return [r[0] for r in con.execute(f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL AND {where}")] if table in have else []
+
+    def opened(what, values):
+        for v in values:
+            try:
+                yield json.loads(crypto.dec(v))
+            except (crypto.KeyError_, ValueError, TypeError):
+                continue
+            except RecursionError:   # nested far deeper than the app writes one
+                out.add(what)
+
+    def ask(what, names, form=_FILE_NAME):
+        if not all(isinstance(n, str) and form.fullmatch(n) for n in names):
+            out.add(what)
+    was, con.text_factory = con.text_factory, lambda b: b.decode("utf-8", "surrogateescape")   # (else text that isn't UTF-8 raises)
+    try:
+        ask("a journal photo", rows("journal_photos", "file"))
+        ask("an insurance card's photo", rows("insurance_plans", "front") + rows("insurance_plans", "back"))
+        ask("an uploaded file", rows("upload_files", "file"))
+        for entries in opened("an uploaded file", rows("uploads", "manifest")):
+            ask("an uploaded file", [e["f"] for e in entries if isinstance(e, dict) and "f" in e] if isinstance(entries, list) else [])
+        for v in opened("a phone's folder", rows("settings", "sealed", f"key='{watch_keys.KEY}'")):
+            ask("a phone's folder", [v["slot"]] if isinstance(v, dict) and "slot" in v else [], _SLOT)
+    finally:
+        con.text_factory = was
+    return sorted(out)
+
+
+MISNAMED = "The backup's database names a file in a way Sanguity never does ({}): it was changed after it was made."
+
+
+def _refuse_misnamed(con):
+    """Refuse a database with a name misnamed finds. The indexes of the tables it reads are made again first, so what's asked
+    is what the tables hold; not every index, as one damaged elsewhere doesn't stop a restore."""
+    try:
+        for table in ("journal_photos", "insurance_plans", "upload_files", "uploads", "settings"):
+            con.execute(f"REINDEX main.{table}")
+        wrong = misnamed(con)
+    except sqlite3.DatabaseError as e:
+        if (getattr(e, "sqlite_errorcode", 0) or 0) & 0xff not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_CONSTRAINT):   # (no room, say)
+            raise
+        raise BackupError("The backup's database is damaged. Nothing was replaced. Restore another backup.") from None
+    if wrong:
+        raise BackupError(MISNAMED.format(", ".join(wrong)) + " Nothing was replaced. Don't restore it; restore another backup.")
 
 
 CHANGED_WHILE_RESTORING = "{name} changed while the backup was being restored. Don't restore it; restore another backup."
@@ -1573,6 +1641,7 @@ def restore(archive, rollback=False, unsealed=False):
             raise BackupError(str(e.code)) from None
         else:
             _refuse_foreign(con, len(dbm.SCHEMA))
+            _refuse_misnamed(con)
         finally:
             con.close()
         run = _rollback_run(ready, os.path.basename(archive), live) if rollback else None   # (#1598) before anything is moved
@@ -1918,6 +1987,8 @@ def check(archive, progress=None):
                 if extra:
                     return bad("The backup's database has something Sanguity never makes in it (" + ", ".join(extra[:5])
                                + "): it was changed after it was made.")
+                if wrong := misnamed(con):
+                    return bad(MISNAMED.format(", ".join(wrong)))
                 got = _tables(con)
                 named = named_files(con)   # (#592)
                 pepper = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone() if "meta" in got else None
