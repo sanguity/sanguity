@@ -1616,6 +1616,35 @@ class Plain(unittest.TestCase):
         out = self.pc.parse(self.write(head + "2026-02-03,Patient contribution (fictional),20.00\n"), choose={"all": False, "words": ["contribution"]})
         self.assertEqual([p["amount"] for p in self.pays(out)], [20.0], "chosen by its words")
 
+    def test_a_deposit_beside_other_rows(self):
+        """Whether a deposit is a payment, money put into an account or a payee's money coming back, by the rows beside it;
+        where they don't settle it, it counts as any other row does, and the review says so."""
+        hand, bank, cols = "Date,Paid to,Amount,Memo\n", "Date,Description,Amount,Category\n", "Date,Description,Debit,Credit,Memo\n"
+        care = "2026-02-03,Lakeside Clinic (fictional),-40.00,\n2026-03-03,Corner Pharmacy (fictional),-20.00,\n"
+        cared = "2026-02-03,Lakeside Clinic (fictional),40.00,,\n2026-03-03,Lakeside Clinic (fictional),40.00,,\n"
+        dated = lambda *rows: "".join(f"2026-0{n}-01,{r}\n" for n, r in enumerate(rows, 1))   # noqa: E731
+        put = [f"Example Bank,150.00,{{}}\n2026-0{n}-28,Example Bank,-3.00,Fee" for n in range(1, 7)]
+        put_cols = [f"Example Bank,,150.00,Deposit\n2026-0{n}-28,Example Bank,3.00,,Fee" for n in range(1, 7)]
+        surgery, said = "Bayview Surgery (fictional)", "Counted {} as money paid back"
+        for what, text, want, line in (
+                ("return visits", hand + dated(f"{surgery},500.00,Surgery deposit", "Lakeside Clinic (fictional),40.00,Return visit", "Lakeside Clinic (fictional),30.00,Return visit"), 570.0, None),
+                ("to be reimbursed", hand + dated(f"{surgery},500.00,Deposit", "Lakeside Clinic (fictional),45.00,to be reimbursed by HSA"), 545.0, None),
+                ("a refund written negative", hand + dated(f"{surgery},500.00,Deposit", "Harbor Rental (fictional),-20.00,Refund"), 480.0, None),
+                ("two deposits and a correction", hand + dated(f"{surgery},500.00,Deposit", "Harbor Rental (fictional),300.00,Deposit", f"{surgery},-20.00,overcharged"), 780.0, None),
+                *((f"reimbursements from an HSA, {w}", bank + dated(*[f"Example Bank,150.00,{w}"] * 6, "Lakeside Clinic (fictional),-40.00,Reimbursement", "Corner Pharmacy (fictional),-40.00,Reimbursement"), 80.0, "Left out 6 rows")
+                  for w in ("Contribution", "Payroll contribution", "Deposit")),
+                ("a monthly fee", bank + dated(*[x.format("Deposit") for x in put]) + care, 78.0, "Left out 6 rows"),
+                ("a monthly fee, nobody else paid", bank + dated(*[x.format("Contribution") for x in put]), 18.0, "Left out 6 rows"),
+                ("a monthly fee, in columns", cols + dated(*put_cols) + cared, 98.0, "Left out 6 rows"),
+                ("back in two parts", bank + dated(f"{surgery} deposit,-500.00,", f"{surgery} deposit,300.00,", f"{surgery} deposit,200.00,") + care, 60.0, said.format("2 deposits")),
+                ("back in two parts, in columns", cols + dated(f"{surgery} deposit,500.00,,", f"{surgery} deposit,,300.00,", f"{surgery} deposit,,200.00,") + cared, 80.0, said.format("2 deposits")),
+                ("back, paid the year before", bank + dated(f"{surgery},-300.00,Balance", f"{surgery},500.00,Deposit") + care, -140.0, said.format("1 deposit"))):
+            with self.subTest(what):
+                out = self.pc.parse(self.write(text))
+                self.assertEqual(round(sum(p["amount"] for p in self.pays(out)), 2), want)
+                lines = [w for w in out["warnings"] if w.startswith(("Left out", "Counted"))]
+                self.assertEqual([w[:len(line or "")] for w in lines], [line] if line else [], out["warnings"])
+
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})
         self.assertEqual((self.pays(out), out["choice"]["kept"], out["choice"]["read"]), ([], 0, 5))

@@ -38,7 +38,8 @@ refund is counted as a negative payment.
   columns, or the sign of the file's other rows, say it's money in (an HSA's employer contributions), and a contribution
   taken back, is neither a payment nor a refund: left out with a warning, and never counted towards the file's sign. An
   employer contribution is one wherever the row says so; a patient contribution is a payment; a deposit from someone the
-  file pays as well is their money coming back, a refund.
+  file pays as well is their money coming back, a refund, and the review says so; several that add up to more than they
+  were paid are money put in.
   By its amount alone, a deposit is one only where the row names an HSA, FSA, payroll, an employer or a direct deposit, or
   says no more than Deposit (a deposit for a crown is a payment). With Every row is care unticked, a row chosen is kept.
 parse returns the reading of each file read by its amounts with both signs in "signs": {file: {"out": "negative" or
@@ -211,7 +212,7 @@ def _resolve(header, mapping):
 _STATUS = {"status", "payment status", "transaction status"}
 _BOOKKEEPING = {"cleared", "reconciled", "category group", "split amount"}   # Actual Budget's own: they change no payment
 _NOT_MADE = re.compile(r"\b(?:declined|failed|cancell?ed|voided|rejected)\b", re.I)   # no money left
-_BACK = re.compile(r"refund|reimburs|\breturn", re.I)
+_BACK, _REFUND = re.compile(r"refund|reimburs|\breturn", re.I), re.compile(r"refund|\breturn", re.I)
 _REFUND_WORDS = re.compile(r"refund|return|reimburs|revers|credit", re.I)
 _CONTRIBUTION, _DEPOSIT = re.compile(r"\bcontribution", re.I), re.compile(r"\bdeposit", re.I)
 _PATIENTS = re.compile(r"\bpatient(?:['\u2019]s|s)?[ -]{1,3}contribution", re.I)   # what a patient pays: a payment
@@ -226,13 +227,15 @@ def _payee_key(payee):
 
 
 def _came_back(rows):
-    """The payees whose deposits in a file are their money coming back, from (payee, texts, whether it's money in): those the
-    file has money out to as well, at least as many times (an account's bank that took a fee isn't one)."""
-    into, out = collections.Counter(), collections.Counter()
-    for payee, texts, money_in in rows:
-        if (money_in or not _CONTRIBUTION.search(" ".join(texts))) and not (money_in and _FUNDS.search(" ".join(texts))):
-            (into if money_in else out)[_payee_key(payee)] += 1
-    return {p for p, n in into.items() if p and n <= out[p]}
+    """The payees whose deposits in a file are their money coming back, from (payee, texts, whether it's money in, amount):
+    those the file also has money out to, where the deposit is the only one or they add up to no more than that (a bank that
+    took fees from the account it was paid into isn't one). And whether nobody else is paid, so that the file's sign says
+    nothing of its deposits."""
+    into, out = {}, {}   # payee: its amounts
+    for payee, texts, money_in, amount in rows:
+        if not (_FUNDS if money_in else _CONTRIBUTION).search(" ".join(texts)):
+            (into if money_in else out).setdefault(_payee_key(payee), []).append(abs(amount))
+    return {p for p, a in into.items() if p and p in out and (len(a) == 1 or sum(a) <= sum(out[p]) + 0.005)}, out.keys() <= into.keys()
 
 
 _DEBIT = {"debit", "dr", "withdrawal", "payment", "purchase", "sale", "charge", "out", "outflow"}
@@ -307,7 +310,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     # (#1956) keys from the text as kept, long numbers masked; olds: the key the 0.3 reader gave the row (from the text as
     # read), kept as "before" where it differs, so a file uploaded before is still found as here (preview.find)
     payments, signs = [], {}
-    put_in = 0   # the rows left out as contributions or deposits
+    put_in = paid_back = 0   # the rows left out as contributions or deposits; the deposits counted as refunds
     seen, twice = set(), 0   # the keys of the files read so far; the rows a later file repeats
     # (finance 7) what the review offers, over every row read whatever is chosen; a row of zero is no payment
     total, days, texts, counts, grouped, zero, anything = 0, [], [], collections.Counter(), False, 0, False
@@ -376,20 +379,19 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         flip = False
         # money in, to an account care is paid from: a row its columns say is money in, or written positive; or a
         # contribution taken back, written negative. A positive row's memo and category say so too where the file's other
-        # rows have money out as negative (minus)
+        # rows have money out as negative (minus); a refund written negative says it's positive there
         chosen = money_out.get(rel) if isinstance(money_out, dict) else money_out
         texts_of = lambda r: (r[1], r[11], r[4], r[5])   # noqa: E731
         rest = [(r[8], " ".join((r[4], r[1], r[5]))) for r in read if abs(r[8] or 0) >= 0.005 and not _put_in(texts_of(r), True)]
-        minus = _out_sign([-x if _BACK.search(t) else x for x, t in rest], [t for _, t in rest], chosen)[0] == "negative"
         money_in = lambda r: r[2] < 0 if r[7] else r[2] > 0   # noqa: E731
-        came_back = _came_back((r[1], texts_of(r), money_in(r)) for r in read if r[2])
+        came_back, alone = _came_back((r[1], texts_of(r), money_in(r), r[2]) for r in read if r[2])
+        back = lambda r: money_in(r) and _payee_key(r[1]) in came_back and not _FUNDS.search(_PATIENTS.sub(" ", " ".join(texts_of(r))))   # noqa: E731
+        minus = (chosen or not alone) and _out_sign([abs(x) if _REFUND.search(t) else x for x, t in rest], [t for _, t in rest], chosen)[0] == "negative"
 
         def added(r):
             if not money_in(r):
                 return not r[7] and r[2] < 0 and bool(_CONTRIBUTION.search(_PATIENTS.sub(" ", r[1])) or _EMPLOYERS.search(f"{r[4]} {r[5]}"))
-            if _payee_key(r[1]) in came_back and not _FUNDS.search(_PATIENTS.sub(" ", " ".join(texts_of(r)))):
-                return False
-            return _put_in(texts_of(r), r[7] or minus)
+            return not back(r) and _put_in(texts_of(r), r[7] or minus)
         if not all(r[7] for r in read):
             every = [r for r in read if abs(r[8] or 0) >= 0.005 and not added(r)]
             loose = [r for r in read if not r[7] and abs(r[2]) >= 0.005 and not added(r)]
@@ -446,6 +448,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if every_row and added(r):
                 put_in += 1
                 continue
+            paid_back += every_row and amount < 0 and back(r) and _put_in(texts_of(r), True)
             p = {"d": d, "payee": pay.clean(payee, pay.PAYEE_MAX), "group": group_of(group, memo, payee),
                  "amount": amount, "account": pay.clean(account, pay.ACCOUNT_MAX), "memo": pay.clean(memo, pay.MEMO_MAX),
                  "est": False, "key": key}
@@ -465,6 +468,9 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         warn.add(Check(f"Left out {put_in} row{'s' if put_in != 1 else ''} that say{'s' if put_in == 1 else ''} contribution or deposit, as money "
                        "put into an HSA or another account, or taken back from it, isn't a payment for care. If one is a payment, choose Change, untick "
                        "Every row is care and choose its words."))
+    if paid_back:
+        warn.add(Check(f"Counted {paid_back} deposit{'s' if paid_back != 1 else ''} as money paid back, as the file also has money paid to the same payee. "
+                       f"Check {'them' if paid_back != 1 else 'it'}: money put into an account isn't a refund."))
     payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
     lists = [pay.offer("categories", "Categories", counts)] if grouped and counts else []
     applied = {**{k: choose[k] for k in ("categories", "words") if k in choose}, pay.ALL: every_row}
