@@ -308,7 +308,7 @@ GUIDES = {
                      "URL), copy the client ID and secret, and use this sandbox FHIR base with Blue Button's synthetic "
                      "beneficiaries.", "paste": ["sandbox"]},
             {"title": "Wait for the plan's review, if it has one",
-             "text": "Many plans approve an app before it works with real members, and some take only organisations. "
+             "text": "Many plans approve an app before it works with real members, and some take only organizations. "
                      "Meanwhile, add the plan below with Waiting for the vendor's review ticked, so people know it's "
                      "coming and upload their plan's export instead."},
         ],
