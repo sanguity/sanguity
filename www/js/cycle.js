@@ -29,7 +29,8 @@ async function cycleLoad() {
   if (ask !== cycleAsked || !c || !c.on) return;
   const used = new Set();
   for (const s of c.spans || []) {
-    const e = {id: cycleId(s, used), k: "cycle", t: s.from + "T00:00:00", end: s.to + "T23:59:59", title: s.title, sub: s.text, cy: {...s, kind: "span"}};
+    const e = {id: cycleId(s, used), k: "cycle", t: s.from + "T00:00:00", end: (s.periods || [s]).map(p => p.to).sort().at(-1) + "T23:59:59", title: s.title,
+      sub: s.periods ? s.text.replace(/\b\d{4}-\d\d-\d\d\b/g, cycleDay) : s.text, cy: {...s, kind: "span"}};
     e.ts = zParse(e.t); e.te = zParse(e.end); CYCLE.push(e);
   }
   for (const m of c.marks || []) {
@@ -110,14 +111,17 @@ function cycleControls() {
 
 /* ---------------------------------------------------------------- the drawer */
 const cycleDay = d => fmtD(dayTs(d));
-const cycleWhen = e => e.cy.kind === "span" ? (e.cy.from === e.cy.to ? cycleDay(e.cy.from) : `${cycleDay(e.cy.from)} – ${cycleDay(e.cy.to)}`) : cycleDay(e.cy.day);
+const cycleDays = s => s.from === s.to ? cycleDay(s.from) : `${cycleDay(s.from)} – ${cycleDay(s.to)}`;
+/* a period two apps logged with different dates (s.periods): each app's own, never one made from both */
+const cycleApp = p => (p.app || "A phone app") + (p.source ? ` (${p.source})` : "");
+const cycleWhen = e => e.cy.kind !== "span" ? cycleDay(e.cy.day) : e.cy.periods ? listOf(e.cy.periods.map(p => `${cycleDays(p)} in ${cycleApp(p)}`)) : cycleDays(e.cy);
 function openCycle(e) {
   if (drawerHeld(openCycle, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const s = e.cy;
   state.selEv = e.id;
-  const body = drawerHead("cycle", e.title, `Cycle tracking · ${cycleWhen(e)}`), kv = rows => drawerFacts(rows) || "";   // drawer.js: the days are in its head (#270)
+  const body = drawerHead("cycle", e.title, s.periods ? "Cycle tracking" : `Cycle tracking · ${cycleWhen(e)}`), kv = rows => drawerFacts(rows) || "";   // drawer.js: the days are in its head (#270)
   if (s.kind === "span") {
-    body.append(kv([["Recorded as", s.logged ? "A period, logged as one" : "Flow, day by day"],
+    body.append(s.periods ? kv([["Recorded as", "A period, logged in each app with its own dates"], ...s.periods.map(p => [cycleApp(p), cycleDays(p)])]) : kv([["Recorded as", s.logged ? "A period, logged as one" : "Flow, day by day"],
       ["From the app", s.app], ["Source", s.source]]));
     if (s.flow && s.flow.length) body.append(el("div", {class: "sect", text: "Flow recorded"}),
       scrollBox({class: "tablewrap", "aria-label": "Flow recorded, day by day", style: {maxHeight: "none"}}, el("table", {class: "data"},
@@ -127,7 +131,7 @@ function openCycle(e) {
     body.append(kv([["Day", cycleDay(s.day)], ["Record", {ovulation: "Ovulation test", mucus: "Cervical mucus", spotting: "Spotting"}[s.kind]],
       [s.kind === "ovulation" ? "Result" : "Appearance", s.value], ["Sensation", s.kind === "mucus" ? s.detail : ""], ["From the app", s.app], ["Source", s.source]]));
   }
-  body.append(el("p", {class: "hint", text: "As the phone app recorded it. Sanguity doesn't predict periods or fertile days, and this isn't medical advice."}),
+  body.append(el("p", {class: "hint", text: (s.periods ? "Each app's dates are as it recorded them, shown together because they overlap." : "As the phone app recorded it.") + " Sanguity doesn't predict periods or fertile days, and this isn't medical advice."}),
     el("p", {class: "hint"}, el("a", {href: `sources.html?profile=${PROFILE.id}#phone`, text: "Cycle tracking settings"}), ": who sees this, and deleting it."));
   showDrawer();
   renderTimeline();

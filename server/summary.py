@@ -855,7 +855,8 @@ def build(db, pid, uid, profile_name, opts):
     extra = []
     for sid, lbl, fn in EXTRA:
         if sid in wanted:
-            extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
+            with dated(out):
+                extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
     out["extra"] = extra
     if any(map(from_settings, out.get("out_of_range") or [])) or any(map(uses_settings, out.get("trends") or [])):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
