@@ -1654,6 +1654,59 @@ class SayTrue(unittest.TestCase):
         self.assertIn("so not in Then, Now or Change: Magnesium (1 result), Sodium (1 result).", text)   # (Magnesium: a key lab)
         self.assertIn("Dated ahead of today: Calcium (1 result), Chloride (1 result), Potassium (1 result).", text)
 
+    def test_a_csvs_expected_words_with_a_hyphen(self):   # fix round 2: end to end
+        from server.importers import csv_labs
+        path = os.path.join(TMP, "hyphen.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("Date,Test,Value,Unit,Range\n2026-12-01,SARS-CoV-2 RNA,Detected,,Not-Detected\n")
+        _, text = self.build(self.profile({"events": [self.VISIT]}, csv_labs.parse({"hyphen.csv": path})["data"]))
+        self.assertIn("Given in words, not judged here: SARS-CoV-2 RNA: Detected.", text)
+        self.assertNotIn("No results since then are outside the reference range on their own report. Made", text)
+
+    def test_a_copy_with_no_range_doesnt_hide_the_other_copys_expected_words(self):   # fix round 2
+        one = lambda rng, flag="": self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", rng))   # noqa: E731
+        flagged = self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", ""))
+        flagged["details"]["2"]["rows"][0][4] = "A"
+        for turn in (1, -1):
+            pid = self.profile(*(one("Negative"), one(""))[::turn])
+            s, _ = self.build(pid)
+            self.assertEqual(s.get("not_judged_said"), "Given in words, not judged here: Nitrite: Positive.", turn)
+            pid = self.profile(*(one("Negative"), flagged)[::turn])
+            s, _ = self.build(pid)
+            self.assertEqual(([r["flag"] for r in s["out_of_range"]], s.get("not_judged")), (["Flagged"], None), turn)
+
+    def test_each_mismatch_since_is_said(self):   # fix round 2: only the newest was
+        t = lambda d, v: ("Nitrite", f"2026-{d}T08:00:00", v, "Negative")   # noqa: E731
+        two = [t("11-20", "Positive"), t("12-05", "Trace")]
+        s, _ = self.build(self.profile(self.reports(*two)))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive on Nov 20, 2026, Trace on Dec 5, 2026.")
+        five = [t(f"12-0{n}", f"Positive {n}") for n in range(1, 6)]
+        s, _ = self.build(self.profile(self.reports(*five)))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive 3 on Dec 3, 2026, "
+                         "Positive 4 on Dec 4, 2026, Positive 5 on Dec 5, 2026 and 2 more.")
+
+    def test_a_later_number_says_the_mismatchs_day(self):   # fix round 2
+        data = self.reports(("HCV RNA", "2026-12-01T08:00:00", "Detected", "Not detected"))
+        data["labs"].append({"name": "HCV RNA", "unit": "IU/mL", "panel": "", "pts": [["2026-12-08T08:00:00", 15, None, None, ""]]})
+        s, _ = self.build(self.profile(data))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: HCV RNA: Detected on Dec 1, 2026.")
+
+    def test_long_words_are_cut_at_200(self):   # fix round 2
+        culture = "No Salmonella, Shigella or Campylobacter isolated. Many Clostridioides difficile isolated; toxin B gene detected."
+        for words, said in ((culture, culture), ("x" * 250, "x" * 199 + "…")):
+            s, _ = self.build(self.profile(self.reports(("Stool culture", "2026-12-01T08:00:00", words, "No growth"))))
+            self.assertEqual(s["not_expected"][0][1][-1][0], said)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, as test_share_links' (in CI a missing node fails)
+    def test_the_pages_copies_keep_the_expected_words(self):   # fix round 2
+        from pagejs import page_js
+        series = lambda imp, mark: f"{{name: 'Nitrite', unit: '', imp: {imp}, pts: [], txt: [['2026-12-01', 'Positive']], txtFlags: {mark}}}"   # noqa: E731
+        other, none, flag = "{0: {unknown: 1, other: 1}}", "{}", "{0: {flag: 'A'}}"
+        said = "joinSeries([%s, %s])[0].txt.map(p => [p.flag, p.unknown, p.other])"
+        for a, b, want in ((other, none, [["", True, True]] * 2), (none, other, [["", True, True]] * 2),
+                           (other, flag, [["", False, False], ["A", False, False]]), (none, none, [["", False, False]] * 2)):
+            self.assertEqual(page_js(said % (series(1, a), series(2, b)), ["same.js"]), want, (a, b))
+
     def test_a_result_in_words_its_report_flags_is_listed(self):
         pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
         s, text = self.build(pid)
