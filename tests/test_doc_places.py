@@ -306,6 +306,12 @@ class SecurityReviewTests(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class ReleaseInstallCommands(unittest.TestCase):
+    def test_no_command_names_a_file_the_install_steps_dont_leave(self):
+        """The README saves compose.release.yaml as compose.yaml, so `-f compose.release.yaml` finds nothing."""
+        self.assertNotIn("-f compose.release.yaml", read("README.md"))
+
+
 class HelpsPromises(unittest.TestCase):
     """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
     def safe(self):
