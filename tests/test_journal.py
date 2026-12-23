@@ -900,6 +900,21 @@ class Journal(unittest.TestCase):
         self.assertTrue({"spot.rename", "spot.merge", "spot.untag"} <= set(acts), acts)
         self.assertNotIn("forearm", json.dumps(log))
 
+    def test_a_delete_from_a_page_read_before_is_refused(self):
+        """A delete carries the entry's version as the page read it: one changed since is kept, and said so"""
+        jid = self.add(kind="note", t="2026-11-20T09:00", note="Before")["id"]
+        entry = lambda: {e["id"]: e for e in self.robin.get(self.url()).json()["entries"]}.get(jid)   # noqa: E731
+        was = entry()["rev"]
+        r = self.robin.put(self.url(f"/{jid}"), json={"kind": "note", "t": "2026-11-20T09:00", "note": "Before, and what was added", "was": was}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.lee.delete(self.url(f"/{jid}?was={was}"), headers=H)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("isn't deleted", r.json()["detail"])
+        self.assertEqual(entry()["note"], "Before, and what was added")
+        r = self.lee.delete(self.url(f"/{jid}?was={entry()['rev']}"), headers=H)
+        self.assertEqual((r.status_code, entry()), (200, None), r.text)
+        self.assertEqual(self.lee.delete(self.url(f"/{jid}?was={was}"), headers=H).status_code, 404, "gone already")
+
     def test_a_page_read_before_never_deletes_a_photo_added_since(self):   # #1206
         """A change carries the entry's version as the page read it (was); one from a page read before a photo was added,
         a spot named or the words changed elsewhere is refused (409) and deletes nothing, photo, file or spot"""
@@ -1120,6 +1135,17 @@ class Form(unittest.TestCase):
           NOW = {json.dumps({**now, "title": "Migraine", "rev": "c"})}; form().fire("submit"); await settle(); await SAID[1].on.click[0](); await settle();
           return [field("title").value, field("note").value, !!button("Use the saved one")];""")
         self.assertEqual(got, ["Migraine", "Worse after lunch", True])
+
+    def test_delete_of_an_entry_changed_since_offers_it_again(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        got = self.page(f"""const CALLS = [], OPENED = []; let DEL = null; NOW = {json.dumps(now)}; ask = async () => true; state = {{}}; jbOutline = () => node("svg", {{}}, []); PROFILE.role = "owner";
+          recDocsPart = () => null; present = (...a) => a.flat(9).filter(Boolean); renderTimeline = () => {{}}; byId.set(-5, {{id: -5}}); openEvent = e => OPENED.push(e.id);
+          drawerMenu = items => {{ DEL = items.find(x => x.text === "Delete").run; }};
+          api = async (p, o) => {{ CALLS.push([o?.method || "GET", p]); return o ? {{ok: false, status: 409, json: async () => ({{detail: "Changed since."}})}} : {{ok: true, status: 200, json: async () => ({{entries: NOW ? [NOW] : []}})}}; }};
+          openJournal({{id: -5, k: "journal", ts: 0, j: {json.dumps({**self.WAS, "at": 0})}}}); await DEL(); await settle(); const first = SAID;
+          await first[1].on.click[0](); const opened = [...OPENED]; NOW = null; await first[1].on.click[0]();
+          return [CALLS[0], first[0], first[1].textContent, opened, SAID];""")
+        self.assertEqual(got, [["DELETE", "profiles/1/journal/5?was=a"], "Changed since. ", "Load it again", [-5], "This entry was deleted already."])
 
     def test_loaded_again_with_another_kind_loses_nothing_typed(self):
         now = {"id": 5, "kind": "note", "t": "2026-05-01T09:00", "title": "Headache", "severity": None, "note": "Original note", "med": None, "rev": "b"}

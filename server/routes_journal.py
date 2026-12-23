@@ -17,8 +17,8 @@ The symptom groups themselves are the setting journal.groups (PUT .../settings/j
   POST   /api/profiles/{pid}/journal/spots/{sid}/merge          {into}: its photos become spot into's; it goes
   DELETE /api/profiles/{pid}/journal/spots/photos/{photo_id}    take a photo off its spot
 
-A change (PUT .../journal/{jid}) carries the entry's version as the page read it ("was", its "rev"), and is refused
-(409) when the entry was changed since (#1206): a stale page's save never deletes a photo or untags a spot added since.
+A change (PUT .../journal/{jid}), and a delete (DELETE .../journal/{jid}?was=), carries the entry's version as the page
+read it ("was", its "rev"), and is refused (409) when the entry was changed since (#1206): a stale page's save never deletes a photo or untags a spot added since.
 
 Each change's reply carries what it changed (#271), so the records page updates in place instead of loading the records
 again: "journal", the entries added or changed, as the records list them; "removed", the ids of those deleted. Its
@@ -51,6 +51,8 @@ class Entry(BaseModel):
 
 CHANGED = ("This entry was changed since this page read it, in another tab or by someone else (a photo added, perhaps). "
            "Load it again to see it as it's saved now; what you typed here is kept.")
+CHANGED_KEPT = ("This entry was changed since this page read it, in another tab or by someone else, so it isn't deleted. "
+                "Load it again to see it as it's saved now.")
 
 
 class Group(BaseModel):
@@ -194,9 +196,12 @@ def change_entry(pid: int, jid: int, body: Entry, request: Request, response: Re
 
 
 @router.delete("/api/profiles/{pid}/journal/{jid}")
-def remove_entry(pid: int, jid: int, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
+def remove_entry(pid: int, jid: int, request: Request, response: Response, was: Optional[str] = None, s=Depends(user), db=Depends(get_db)):
+    read, was = was, None   # (its version as the page read it: ?was=)
     need(db, s, pid, "editor")
     with dbm.transaction(db):
+        if (now := journal.current(db, pid, jid)) is not None:   # (no such entry of this profile's: 404 below)
+            stale.same(read, now, CHANGED_KEPT)
         was = journal.remove(db, pid, jid)
         if was is None:
             raise HTTPException(404, "No such journal entry.")
