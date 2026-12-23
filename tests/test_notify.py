@@ -913,12 +913,16 @@ class Notify(unittest.TestCase):
         self.opt_in("kim", "doses", ago=3 * 86400)
         self.line(times=("08:00",))
         m = {**med_reminders.current(db, self.pid)[self.med], "key": "own:aa11aa11", "name": "Calmora"}
+        m["spans"] = [{**x, "title": "Calmora 5 mg"} for x in m["spans"]]
         db.execute("UPDATE med_reminders SET body=?", (med_reminders._enc({**med_reminders.listing(db, self.pid)[0], "med": m["key"]}),))
         self.phone((D(0) + "T07:52:00Z", "Calmora 5 mg tablet", "taken", 1, "tablet", "Apple Health"))
         # weakened: stands in for a medication typed in; whose dose the phone's is, is what's tested
         with mock.patch.object(med_reminders, "current", return_value={m["key"]: m}):
             self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 0)
             self.assertEqual(notify.due_doses(db, now=self.at("08:01", day=TODAY + timedelta(days=1))), 1)
+            db.execute("DELETE FROM notify_sent")
+            self.phone((D(0) + "T07:52:00Z", "Calmora 20 mg tablet", "taken", 1, "tablet", "Apple Health"))
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "another strength than the one scheduled")
 
     def test_a_dose_logged_before_its_notification_goes_drops_it(self):
         self.set_server()

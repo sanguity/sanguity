@@ -621,7 +621,8 @@ def _open_doses(db, pid, due):
                 times += [(_at(d, t, z), t, d, z, x["tz"]) for d in (day + timedelta(days=n) for n in range(-2, 3))
                           for t, _ in med_log.scheduled([x], d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
         if not _logged_for([d for d in typed if d["med"] == r["med"]],
-                           [d for d in _phone_doses(db, pid, zone) if d["t"][:10] in near and of(d["name"]) == r["med"]], times, at, zone):
+                           [d for d in _phone_doses(db, pid, zone) if d["t"][:10] in near and of(d["name"], d["t"][:10]) == r["med"]
+                            and med_log.told(m, d["name"])], times, at, zone):
             out.append((r, day, hm, at))
     return out
 

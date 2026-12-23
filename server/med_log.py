@@ -138,7 +138,7 @@ def phone_on(db, pid, med, day, zone):
             return []
         of = phone_med(json.loads(records.served(db, pid) or "{}").get("medications"))
         out = [{"id": -int(datetime.strptime(x["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=zone).timestamp() // 60), "t": x["t"],
-                "status": x["status"], "by": None, "app": x["app"][:60]} for x in sent if of(x["name"]) == med]
+                "status": x["status"], "by": None, "app": x["app"][:60]} for x in sent if of(x["name"], day) == med]
     except Exception as e:   # weakened: its type alone; the dose is logged as if the phone had sent none
         log.error("the phone's doses: %s", type(e).__name__)
         return []
@@ -252,26 +252,51 @@ def phone_doses(watch, tz=None):
     return out
 
 
+_THOUSAND = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
+_STRENGTH = re.compile(r"(\d+(?:[.,]\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])", re.I)
+_MCG = {"g": 1e6, "mg": 1e3, "mcg": 1, "µg": 1, "μg": 1, "ug": 1}
+
+
+def strengths(text):
+    """The strengths a medication's name or title says, one written two ways alike ("1 mg", "1000 mcg"): a set of (number, unit)."""
+    out = set()
+    for n, unit in _STRENGTH.findall(_THOUSAND.sub("", str(text or ""))):
+        n, unit = float(n.replace(",", ".")), unit.lower()
+        out.add((round(n * _MCG[unit], 6), "mcg") if unit in _MCG else (n, unit.rstrip("s")))
+    return out
+
+
+def told(m, name):
+    """Whether a phone's dose of that name is of medication m's strength (your own's is a field of its own, in its span's
+    title): 2 the same, 0 another, 1 when either doesn't say."""
+    spans = m.get("spans") or [{}]
+    mine, said = strengths(m.get("name")) | strengths(spans[-1].get("title")), strengths(name)
+    return 1 if not mine or not said else 2 if mine == said else 0 if not mine & said else 1
+
+
 def phone_med(meds):
-    """name -> the key of the profile's medication a phone's dose of that name is of. meds: the profile's as the page lists
-    them (medications.history's, your own among them: each with its key, name and spans). A medication of the records is
-    kept by its name's key (medications.med_key), your own by a key of its own, so it's found by its name: of those the
-    name fits, a current one before a past one, then the records' own, then the one named exactly so. Two of your own
-    it fits alike (two strengths typed in, the phone naming neither): neither, as which it was isn't known."""
+    """(name, day) -> the key of the profile's medication a phone's dose of that name on that day ("YYYY-MM-DD"; None:
+    now) is of. meds: the profile's as the page lists them (medications.history's, your own among them: each with its
+    key, name and spans). A medication of the records is kept by its name's key (medications.med_key), your own by a key
+    of its own, so it's found by its name: of those the name fits, one taken on that day before one that wasn't, then the
+    records' own, then by the strength said, then a current one, then the one named exactly so. Two of your own it fits
+    alike (the phone naming neither's strength): neither, as which it was isn't known."""
     from . import medications
-    fits = {}
+    fits, keys = {}, {}
     for m in meds or ():
         if isinstance(m, dict) and m.get("key"):
             for k in {m["key"], medications.med_key(m.get("name"))}:
                 fits.setdefault(k, []).append(m)
     plain = lambda t: " ".join(str(t or "").lower().split())   # noqa: E731
 
-    def key(name):
-        k = medications.med_key(name)
+    def key(name, day=None):
+        k = keys[name] if name in keys else keys.setdefault(name, medications.med_key(name))
 
         def rank(m):
-            spans = m.get("spans") or []
-            return bool(spans and spans[-1].get("open")), m["key"] == k, plain(m.get("name")) == plain(name)
+            spans = [s for s in m.get("spans") or [] if isinstance(s, dict)]
+            now = bool(spans and spans[-1].get("open"))
+            taken = now if day is None else any((s.get("from") or "") <= day and (s.get("open") or day <= (s.get("to") or "")) for s in spans)
+            return taken, m["key"] == k, told(m, name), now, plain(m.get("name")) == plain(name)
         best = sorted(fits.get(k) or [], key=rank, reverse=True)
         return k if not best or len(best) > 1 and rank(best[0]) == rank(best[1]) else best[0]["key"]
     return key

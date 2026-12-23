@@ -17,14 +17,26 @@
 "use strict";
 let DOSES = [];   // typed and the phone's, oldest first: {id (typed) | null, key, name, t, ts, status, note, slot, amount, unit, phone, app, dose}
 
-/* name -> the key of the medication a phone's dose of that name is of (server/med_log.phone_med): the records' by its
-   name's key, your own, whose key is its own, by its name; a current one before a past one, then the records' own, then
-   the one named exactly so; two it fits alike, neither, as which it was isn't known */
+/* the strengths a medication's name or title says, one written two ways alike ("1 mg", "1000 mcg") (server/med_log.strengths) */
+const DOSE_MCG = {g: 1e6, mg: 1e3, mcg: 1, "µg": 1, "μg": 1, ug: 1};
+function doseStrengths(text) {
+  return new Set([...String(text || "").replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").matchAll(/(\d+(?:[.,]\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])/gi)].map(([, n, u]) => {
+    n = +n.replace(",", "."); u = u.toLowerCase();
+    return DOSE_MCG[u] ? +(n * DOSE_MCG[u]).toFixed(6) + " mcg" : n + " " + u.replace(/s$/, "");
+  }));
+}
+/* (name, day "YYYY-MM-DD") -> the key of the medication a phone's dose of that name, that day, is of (server/med_log.phone_med):
+   the records' by its name's key, your own, whose key is its own, by its name; one taken that day before one that wasn't,
+   then the records' own, then by the strength said, then a current one, then the one named exactly so; two it fits
+   alike, neither, as which it was isn't known */
 function phoneMed(meds) {
   const fits = new Map(), plain = t => String(t || "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
   for (const m of meds) for (const k of new Set([m.key, medKeyOf(m.name)])) fits.set(k, [...(fits.get(k) || []), m]);
-  return name => {
-    const k = medKeyOf(name), rank = m => 4 * !!m.spans?.at(-1)?.open + 2 * (m.key === k) + (plain(m.name) === plain(name));
+  const told = (m, name) => { const mine = new Set([...doseStrengths(m.name), ...doseStrengths(m.spans?.at(-1)?.title)]), said = doseStrengths(name), both = [...mine].filter(x => said.has(x)).length;
+    return !mine.size || !said.size ? 1 : both === mine.size && both === said.size ? 2 : both ? 1 : 0; };
+  return (name, day) => {
+    const k = medKeyOf(name), rank = m => 32 * !!m.spans?.some(s => (s.from || "") <= day && (s.open || day <= (s.to || ""))) + 16 * (m.key === k) + 4 * told(m, name)
+      + 2 * !!m.spans?.at(-1)?.open + (plain(m.name) === plain(name));
     const best = [...(fits.get(k) || [])].sort((a, b) => rank(b) - rank(a));
     return !best.length || best.length > 1 && rank(best[0]) === rank(best[1]) ? k : best[0].key;
   };
@@ -35,7 +47,7 @@ function medLogLoad() {
     .map(d => ({...d, key: d.med, ts: zParse(d.t), phone: false}));
   const sent = (typeof WATCH === "object" && WATCH && Array.isArray(WATCH.med_doses) ? WATCH.med_doses : [])
     .filter(r => Array.isArray(r) && (r[2] === "taken" || r[2] === "skipped") && r[1] && isFinite(zParse(String(r[0]))))
-    .map(r => ({id: null, key: of(r[1]), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
+    .map(r => ({id: null, key: of(r[1], isoDay(zParse(String(r[0])))), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
       dose: typeof r[3] === "number" ? `${r[3]} ${r[4] || ""}`.trim() : "", phone: true, app: r[5] || "phone"}));
   DOSES = [...typed, ...sent].filter(d => isFinite(d.ts)).sort((a, b) => a.ts - b.ts);
   medLogControls();

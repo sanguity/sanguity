@@ -414,7 +414,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None, d
         lead = settings.effective(db, pid, None)[LEAD_SETTING][0]
     lines, doses = data.get("reminders") or [], data.get("doses") or []
     out, of = {}, med_log.phone_med(meds)
-    phoned = [(of(d.get("name")), d) for d in phone_doses if isinstance(d, dict)]
+    phoned = [(of(d.get("name"), str(d.get("t") or "")[:10] or None), d) for d in phone_doses if isinstance(d, dict)]
     for m in meds:
         if not isinstance(m, dict) or not m.get("key"):
             continue

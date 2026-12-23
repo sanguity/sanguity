@@ -164,7 +164,7 @@ def _meds(db, pid, rev, held=None):
     for m in data.get("medications") or []:
         if isinstance(m, dict) and m.get("key"):
             out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"), "ended": m.get("ended"),
-                             "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")),
+                             "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")), "title": x.get("title") or "",
                                         **{k: x[k] for k in ("still", "until") if k in x}}
                                        for x in m.get("spans") or [] if isinstance(x, dict)],
                              "gaps": medications.gaps(m)}
@@ -276,7 +276,7 @@ def part(db, p, day, zone, held=None):
     if dg is None:
         raise LookupError("no such profile")
     of = med_log.phone_med([{**m, "key": k} for k, m in dg["meds"].items()])
-    phone = [{"id": None, "med": of(d["name"]), "t": d["t"], "status": d["status"], "slot": None,
+    phone = [{"id": None, "med": of(d["name"], d["t"][:10]), "t": d["t"], "status": d["status"], "slot": None,
               "asneeded": False, "app": d["app"], "dose": d["dose"]}
              for d in med_log.phone_doses({"med_doses": dg["phone"]}, zone or clock.now().astimezone().tzinfo)]
     mine = getattr(zone, "key", None) or ""
