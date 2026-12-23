@@ -327,6 +327,31 @@ class ExpectedWords(unittest.TestCase):
             with self.subTest(value=value, rng=rng):
                 self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
 
+    DASHES = ("-", "\u2010", "\u2011", "\u2013", "\u2014")
+
+    def test_a_dash_after_not_or_none_makes_one_phrase(self):   # fix round 2: "Not-Detected" listed "Detected"
+        for dash in self.DASHES:
+            for value, rng in (("Detected", "Not{}Detected"), ("Detected", "None{}Detected"), ("Reactive", "Not{}Reactive"),
+                               ("Reactive", "Non{}Reactive"), ("Seen", "None{}seen"), ("Positive", "Low{}positive"),
+                               ("Clear", "Not{}clear")):
+                with self.subTest(value=value, rng=rng.format(dash)):
+                    self.assertEqual(self.marks(value, rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
+            for value, rng in (("Few", "None{}Few"), ("Yellow", "Colorless{}Yellow"), ("Not detected", "Not{}Detected"),
+                               ("Amber", "Straw{}Yellow{}Amber"), ("Trace", "Negative{}Trace"), ("2+", "1+{}2+")):
+                with self.subTest(value=value, rng=rng.format(dash, dash)):
+                    self.assertIsNone(self.marks(value, rng.format(dash, dash)))
+
+    def test_titers_beside_expected_words(self):   # fix round 2
+        for value, rng in (("1:640", "Normal"), ("1:640", "Undetected"), ("1:640", "No antibody detected"), ("1:160", "Negative at 1:40"),
+                           ("1:160", "Negative titer <1:40"), ("1:160", "Not reactive"), ("1:160", "Not present <1:40"),
+                           ("Positive", "Undetected <1:40 Gram stain")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+        for value, rng in (("Not detected", "Undetected"), ("Not present", "Negative"), ("Not reactive", "Non-Reactive"),
+                           ("1:160", "Titer <1:40"), ("1:160", "See note")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
     def test_a_rows_flag_still_says_what_it_says(self):
         self.assertEqual(self.marks("Detected", "Not detected", "A"), {"0": {"flag": "A", "range": "Not detected"}})
         for flag in ("N", "Normal"):   # (as an older import stored it: its report said normal)

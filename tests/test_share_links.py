@@ -581,6 +581,21 @@ class ShareLinks(unittest.TestCase):
         self.assertEqual(got["notJudged"], ["Nitrite", "Aardvark culture"])
         self.assertFalse([w for s in got["results"] for w in s["texts"] if "other" in w or "unknown" in w])
 
+    def test_a_copy_with_no_range_doesnt_hide_the_expected_words(self):
+        """Fix round 2: a result imported twice, once with no range, was named by no share link."""
+        db = dbm.connect()
+        t = D(-10) + "T08:00:00"
+        for turn in (1, -1):
+            pid = prof.create_profile(db, f"Twice {turn} (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                for rng in ("Negative", "")[::turn]:
+                    records.store(db, pid, {"events": [{"id": 1, "t": t, "k": "labitem", "title": "Nitrite", "sub": "", "hidden": 1}],
+                                            "details": {"1": {"type": "result", "name": "Nitrite", "rows": [["Nitrite", "Positive", "", rng, ""]]}},
+                                            "costs": [], "labs": [{"name": "Nitrite", "unit": "", "panel": "", "pts": [], "txt": [[t, "Positive"]]}]}, "upload", fmt="csv")
+            token, _ = self.make(pid=pid, sections=["results"])
+            self.assertEqual(self.view(token).json().get("notJudged"), ["Nitrite"], turn)
+        db.close()
+
     def test_a_stored_series_of_odd_shapes(self):
         """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name
         or reported name given as a list): every share link with Lab results answered its holder 500. It opens, each
