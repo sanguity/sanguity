@@ -365,12 +365,17 @@ def turned_on(r, med, day):
     return r if not ended or _turned_on(r, ended) else {**r, "resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]}
 
 
-def on_today(m, lines, started):
+def on_today(m, lines, started, iso, zone=None):
     """Those of lines (medication m's schedule, its paused ones left out) that Today and Household list the doses of
-    (meds.js mrToday): all of a current medication that has started; of one its source only no longer lists, the timed
-    ones with Remind me on, as the person set them and their reminders go out until they end them (notify._open_doses);
-    of any other, none. m: with "unlisted" (medications.unlisted, of the listing it's known by)."""
-    return list(lines) if started else [r for r in lines if r.get("on") and not r.get("asneeded")] if m.get("unlisted") else []
+    on a day (iso; meds.js mrToday): all of a current medication that has started; of one its source only no longer lists,
+    or on its last day, the timed ones with Remind me on, as their reminders go out (notify._open_doses), but none once
+    Stopped taking is pressed that day (stopped_at); of any other, none. m: with "unlisted" (medications.unlisted, of the
+    listing it's known by); zone: the clock of a line that says none."""
+    if started:
+        return list(lines)
+    if not (m.get("unlisted") or m.get("stop") == iso):
+        return []
+    return [r for r in lines if r.get("on") and not r.get("asneeded") and stopped_at(m, _zone(r.get("tz")) or zone) is None]
 
 
 def off(r, iso):

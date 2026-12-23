@@ -274,7 +274,7 @@ async function doseSend(path, opts, msg, after) {
   announce(opts.method === "DELETE" ? "Dose removed from the log." : "Dose logged.");
 }
 /* ---------------------------------------------------------------- today's doses: the Medications tab's and the Overview's
-   For each current medication, and one no longer listed with a dose to remind of (meds.js mrToday): a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
+   For each current medication, and one no longer listed, or on its last day, with a dose to remind of (meds.js mrToday): a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
    days have today, between from and its end), two at one time two, each with its amount, logged one by one; a row
    As needed when its schedule has that line (Log a dose, with its usual amount); else one row when it has no schedule
    ("Any time"). Each logged dose of today beside the scheduled one it is (doseMatch: logged against its time, or the
