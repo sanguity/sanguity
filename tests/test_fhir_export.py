@@ -10,7 +10,7 @@ activity log and streaming. Fictional data only.
 
   python3 tests/test_fhir_export.py
 """
-import io, json, logging, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile
+import io, json, logging, os, re, shutil, subprocess, sys, tempfile, time, unittest, urllib.parse, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-fhir-export-test-")
@@ -280,6 +280,30 @@ class FhirExport(unittest.TestCase):
         letter = next(v for k, v in got["details"].items() if v.get("ext") == "html" and "letters/" in v["url"])
         with open(files[letter["url"]], encoding="utf-8") as f:
             self.assertIn("Six cycles", f.read())
+
+    def test_a_documents_file_has_a_name_that_opens(self):
+        """A document's file is named by its date and title, with its extension, however it's kept on the server (a file
+        added on a page is kept under a name with none); an HTML record keeps its own name, with its extension"""
+        from server import pdfdoc
+        robin, p, pdf = self.login("robin"), "/api/profiles/1", pdfdoc.Document(title="A fictional bill")
+        pdf.page().text(50, 740, "A fictional bill", size=12)
+        up = robin.post(p + "/uploads", headers=H).json()["id"]
+        robin.put(f"{p}/uploads/{up}/files", params={"path": "scan.pdf"}, content=pdf.output(), headers=H)
+        robin.post(f"{p}/uploads/{up}/finish", headers=H)
+        r = robin.post(p + "/documents/add", json={"upload": up, "files": ["scan.pdf"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        doc = r.json()["added"][0]["doc"]
+        try:
+            bundle, names, _ = self.bundle(self.export())
+        finally:
+            self.assertEqual(robin.delete(f"{p}/documents/{doc}", headers=H).status_code, 200)
+        mine = [n for n in names if n.startswith(f"documents/{doc}/")]
+        self.assertEqual(len(mine), 1)
+        self.assertRegex(mine[0], r"/\d{4}-\d{2}-\d{2} scan\.pdf$")
+        own = [n for n in names if n.startswith("documents/") and n.count("/") == 2]
+        self.assertEqual([n for n in own if not re.search(r"\.(pdf|html?|jpe?g|png|css|webp|txt)$", n.lower())], [])
+        urls = [c["attachment"]["url"] for x in bundle["entry"] if x["resource"]["resourceType"] == "DocumentReference" for c in x["resource"]["content"]]
+        self.assertIn(urllib.parse.quote(mine[0]), urls)
 
     def test_fixtures_round_trip(self):
         """Every FHIR importer fixture: uploaded into a profile of its own, exported, uploaded into another: the same."""

@@ -1007,9 +1007,13 @@ def _documents(b, p, data):
             if not doc or not os.path.isfile(doc[0]):
                 b.leave("documents whose file is no longer on the server")
                 continue
-            path = f"documents/{m.group(1)}/{os.path.basename(doc[0])}"
-            b.files[path] = ("doc", m.group(1), doc)
             ext = (d.get("ext") or doc[1] or "").lower()
+            # its date and title, as Export everything names it; an HTML record its stored name (its pages link beside it)
+            name = (p.get("names") or {}).get(m.group(1)) or os.path.basename(doc[0])
+            if doc[1] and not name.lower().endswith(f".{doc[1].lower()}"):   # kept here under a name with no extension
+                name += f".{doc[1]}"
+            path = f"documents/{m.group(1)}/{name}"
+            b.files[path] = ("doc", m.group(1), doc)
             frag = d["url"].split("#", 1)[1] if "#" in d["url"] else ""   # a page in it (#page=2), as the link had it
             att = {"contentType": CTYPE.get(ext), "url": urllib.parse.quote(path) + (f"#{frag}" if frag else ""), "title": e.get("title")}
         else:
