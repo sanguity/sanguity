@@ -1164,7 +1164,8 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   too; it's made on request and nothing of it is kept, though the profile's activity log says who made one, for
   which day (never a lab's name or a value).
 - **Delete profile:** an owner can delete a profile and everything in it under **Profile → Rename or delete**, after
-  typing its name and confirming it's them (their password, a code or a passkey), the watch receiver's copy of its phone data included; the original exports and older backups are
+  typing its name and confirming it's them (their password, a code or a passkey, or signing in again at the sign-in
+  provider where only that may be used), the watch receiver's copy of its phone data included; the original exports and older backups are
   left alone.
 - **Activity log:** each profile's owners can see who opened its records and documents, and who shared, renamed or
   changed it, and when (**Profile → Sharing → Activity**); admins see account changes (**Settings → Install → Logs and activity**). Entries are kept for a year, or
