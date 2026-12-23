@@ -494,7 +494,7 @@ def _build(db, link, today, section):
         for s in summary.each(summary._series(rdata, day=day)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
             pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
-                    "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
+                    "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"critical": True} if p.get("critical") else {}), **({"edge": p["edge"]} if p["edge"] else {}),
                     **({"reported": _text(p["reported"], 120)} if p.get("reported") else {}),   # (#1540: shown in another unit)
                     **({"ahead": True} if p["d"] > today else {})}   # dated ahead of its maker's today: never a latest
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)

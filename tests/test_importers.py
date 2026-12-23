@@ -536,6 +536,14 @@ class Common(unittest.TestCase):
         self.assertEqual([f("A", 15, 15, 60, "<"), f("A", 5, None, 5, "", "<"), f("A", 5, None, 5), f("A", 5, None, 5, "", "")],
                          ["L", "H", "A", "A"])
 
+    def test_a_critical_high_or_low_is_kept_as_one(self):
+        """A result its spreadsheet or PDF report flags critically high or low ("HH", "Critical High", "Panic low") is kept as
+        "HH" or "LL", so a page can say the lab's own word and the FHIR export write it; every other flag as report_flag reads it."""
+        f = lambda p, v=16: common.kept_flag(p, v, 11, 15)   # noqa: E731
+        self.assertEqual([f(p) for p in ("HH", "Critical High", "Panic-high", "LL", "Critical low", ["N", "HH"])], ["HH", "HH", "HH", "LL", "LL", "HH"])
+        self.assertEqual([f(p) for p in ("H", "High", "Critical", "AA", "A", "", "N", "L")], ["H", "H", "H", "H", "H", "H", "H", "L"])
+        self.assertEqual([common.report_flag(k, 16, 11, 15) for k in ("HH", "LL")], ["H", "L"], "read as High or Low everywhere")
+
     def test_a_flag_said_yes_and_as_hl7(self):
         """#835: the one rule reads a yes in a flag column ("Y", "Yes", "True") as a flag that says no way, and a no
         ("N", "No", "False") as one that says neither; and flag_code gives a printed flag's HL7 interpretation code, as

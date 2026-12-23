@@ -1735,6 +1735,21 @@ class OverviewSaysTrue(unittest.TestCase):
             flags, _, _ = self.says({"name": "Magnesium", "unit": "mg/dL", "imp": 3, "pts": pts}, keys=["Magnesium"])
             self.assertIn("1.0 mg/dL ▼ Low", flags[1:] and flags[1])
 
+    def test_a_result_its_lab_calls_critical_says_so(self):
+        """A flag kept as "HH" is High everywhere, and the lab's own word is beside it."""
+        lab = {"name": "Potassium", "unit": "mmol/L", "imp": 3, "pts": [["2026-12-14T06:00:00", 6.9, 3.5, 5.1, "HH", "6.9"]]}
+        got = page_js("""(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-17T12:00:00Z"); CFG.overview.keyLabs = ["Potassium"]; labGroups = xs => [{panel: "", labs: xs}];
+          labLedgerCells = (s, p) => ({val: el("b", {text: p[5]}), spark: null, trendWords: "", pos: null}); labTile = (t => (...a) => TILE = t(...a))(labTile); var TILE;
+          const L = [%s, %s]; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]);
+          applyRangeOverrides(L, {}); applyRangeOverrides(L, {}); SERIES.splice(0, SERIES.length, ...joinSeries(L));
+          return [SERIES.length, SERIES[0].pts.map(p => [p[4], p.crit]), said(ovKeyLabs(zParse("2026-12-14T06:00:00"))[0]), said(TILE)]; })()"""
+                      % (json.dumps({**lab, "pts": [[*lab["pts"][0][:4], "H", "6.9"]], "imp": 2}), json.dumps(lab)), SAY_FILES, SAY_PAGE)
+        self.assertEqual(got[:2], [1, [["H", True]]], "a copy imported before the word was kept is the same result")
+        self.assertIn("High on Dec 14, 2026, critical on its report", got[2])
+        self.assertIn("critical on its report", got[3])
+        find = self.share_find({"sections": [{"id": "results"}], "results": [{"label": "Potassium", "results": [{"t": "2026-12-14T08:00:00", "value": "6.9", "flag": "High", "critical": True}]}]})
+        self.assertEqual(find[1], "Potassium ▲ High, critical on its report.")
+
     def test_a_share_link_says_how_many_tests_came_with_no_range(self):
         one = lambda n, lo, hi, f="": {"label": n, "results": [{"t": "2026-12-14T08:00:00", "value": "7", "lo": lo, "hi": hi, "flag": f}]}   # noqa: E731
         find = lambda *r: self.share_find({"sections": [{"id": "results"}], "results": list(r)})[0]   # noqa: E731

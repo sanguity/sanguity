@@ -101,7 +101,7 @@ function ltRow({s, pts, last}, id, newIn) {
   const vals = last.map((p, i) => { const f = FLAG_OF(p[4]), v = cells[i].val;
     v.insertBefore(document.createTextNode(" "), v.lastChild);
     return el("span", {class: "lt-v" + (f ? " out" : "")}, i ? el("span", {class: "vh", text: "; "}) : null, v,
-      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null); });
+      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null, p.crit ? el("span", {class: "lt-crit"}, el("span", {class: "vh", text: ", "}), CRITICAL_SAID) : null); });
   const origs = cells.map(c => c.orig).filter(Boolean);
   // at its charts' own address (#1026); opened in a new tab or window (the browser's), the lab is among those charted there
   const elsewhere = () => { state.sel.add(s.name); save(); };

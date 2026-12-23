@@ -48,7 +48,7 @@ function joinSeries(labs) {
     const at = new Map(), pts = s.watch ? s.pts : s.pts.filter(p => {   // at: the points kept at a time
       const there = at.get(p.ts), was = there?.find(q => isCopy(q, p));
       if (!there) at.set(p.ts, [p]); else if (!was) there.push(p);
-      if (was) { (was.also ||= []).push(p.imp); if (p.off) (was.off ||= []).push(p.imp); }
+      if (was) { was.crit ||= p.crit; (was.also ||= []).push(p.imp); if (p.off) (was.off ||= []).push(p.imp); }
       return !was;
     });
     if (s.imps.length > 1 || pts.length < s.pts.length) { s.pts = pts; s.n = pts.length; }

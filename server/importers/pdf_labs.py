@@ -24,7 +24,7 @@ import collections, hashlib, json, os, re, subprocess, sys
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, report_flag, value_number
+from .common import canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, kept_flag, value_number
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -403,7 +403,7 @@ def _build(reports, warnings, document=True, scan=None):
             # the point's flag by the one rule (common.report_flag, #817): H or L as printed; a printed "A", "Abnormal"
             # or "Critical" by the range, else kept "A"; none printed, the range's. The row keeps the flag as printed
             rows.append({**r, "rep": rep, "x": x, "lo": lo, "hi": hi, "edge": edge,
-                         "dir": report_flag(r["flag"], x, lo, hi, comparator(r["value"]), edge)})
+                         "dir": kept_flag(r["flag"], x, lo, hi, comparator(r["value"]), edge)})
     if dupes:
         warnings.append(f"Left out {dupes} result{'s' if dupes != 1 else ''} that appeared twice (same test, time and value).")
     kept = {"value": lambda n: f"{n} value{'s' if n != 1 else ''} couldn't be read as a number, so {'they were' if n != 1 else 'it was'} "

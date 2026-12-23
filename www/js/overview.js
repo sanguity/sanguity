@@ -191,6 +191,7 @@ function labTile(s, since, lastDraw, said = null) {   // said: its latest where 
   // "21 Mar 2026" kept its year in the change column, past its edge); a year-month-day date whole
   const day = t => lastDraw && zdate(t).getFullYear() === zdate(lastDraw).getFullYear() ? fmtD(t).replace(/,? \d{4}$/, "") : fmtD(t);
   // "as of" (a value older than the latest draw) under the value, on a line of its own (#389, #338)
+  if (!said && last.crit) c.val.append(el("span", {class: "asof"}, CRITICAL_SAID));
   if (at < (lastDraw || 0) - 2 * DAY) c.val.append(el("span", {class: "asof"}, ...keepDates(`as of ${day(at)}`)));
   // a nickname's name in the records and "Against a range from settings": the name's and the status's tips, said in
   // the tile's name for screen readers, and the tile's own tip, shown when it has focus (#358). The user's rename
@@ -275,7 +276,7 @@ function ovKeyLabs(lastDraw) {
     flags.append(el("div", {class: "ov-row", ...pressable(() => goSeries(o.s.name))},
       el("span", {class: "n", text: nice(o.s.name)}), el("span", {class: "v"}, `${o.last[5] || fmtNum(o.last[1])} ${o.s.unit} `, el("span", {class: "st " + st.cls, text: st.text}), ucOrig(o.s, o.last) ? el("span", {class: "orig", text: " reported " + ucOrig(o.s, o.last)}) : null),
       el("span", {class: "r", text: refText(o.last)}),
-      el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.old ? ", not repeated since" : "")})));
+      el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.last.crit ? `, ${o.streak > 1 ? "the latest " : ""}${CRITICAL_SAID}` : "") + (o.old ? ", not repeated since" : "")})));
   }
   if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsureNames) + "."}));
   if (out.length && bare + vague) flags.append(el("p", {class: "hint ov-bare", text: (noRangeWords(bare, looked) + unplacedWords(vague)).slice(2) + "."}));

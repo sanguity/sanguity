@@ -161,6 +161,9 @@ class Reports(Base):
         self.assertEqual({r[0]: r[4] for r in rows_of(out).values()}, {"RDW": "A", "MCH": "A", "FIBRINOGEN": "AA", "MPV": "", "UREA NITROGEN (BUN)": "H"},
                          "the rows keep the flags as printed")
         pdf_labs._cache.clear()
+        crit = self.pdf("quest2.pdf", gen.quest([("FLAGS PANEL (FICTIONAL)", None), ("RDW", "19.1", "HH", "11.0-15.0", "%")]))
+        self.assertEqual(self.run_files(**{"quest2.pdf": crit})["data"]["labs"][0]["pts"][0][4], "HH", "critically high kept on the point")
+        pdf_labs._cache.clear()
         lab = self.pdf("labcorp.pdf", gen.labcorp([("Flags Panel (Fictional)", None), ("Neutrophils", "58", "Abnormal", "%", "40-74"),
                                                    ("Basophils", "3", "Abnormal", "%", "0-2"), ("Eosinophils", "2", "Critical", "%", "Not Estab.")]))
         labs = {s["name"]: s["pts"][0][1:5] for s in self.run_files(**{"labcorp.pdf": lab})["data"]["labs"]}
