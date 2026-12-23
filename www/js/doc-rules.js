@@ -26,6 +26,8 @@ let DR_P = null, DR_OPEN = null, DR_AT = 0;   // the profile drawn; the form ope
 
 async function drCall(path, method = "GET", body) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
+  // (#1400) a change refused because the sign-in ended: said, the page kept with what's typed; a read has nothing to keep
+  if (r.status === 401 && method !== "GET") throw Object.assign(new Error("Your sign-in has ended."), {status: 401});
   if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
@@ -83,7 +85,11 @@ async function drDraw(p, focus) {
   // a change: made, the card drawn again as it is now, and only then said (what's said is what's shown)
   const act = async (f, run) => {
     let err = null;
-    try { await run(); } catch (e) { err = e.message; }
+    try { await run(); } catch (e) {
+      // (#1400) not drawn again: that would read the rules, and leave the page
+      if (e.status === 401) { if (here()) sayIn(msg, signedOutSaid("try again."), true); else signedOutToast(); return false; }
+      err = e.message;
+    }
     if (here()) await drDraw(p, f);
     if (err) say(err, true);
     return !err;
@@ -204,7 +210,8 @@ async function drSave() {
   try { got = await drCall(was ? `profiles/${p.id}/doc-rules/${was.id}` : `profiles/${p.id}/doc-rules`, was ? "PUT" : "POST", send); }
   catch (e) {
     sending(false);
-    if (PID === p.id && DR_P === p && f.isConnected) { sayIn(msg, e.message, true); if (had?.isConnected) had.focus(); }
+    const why = e.status === 401 ? signedOutSaid("press Save rule again: what you typed is still here.") : e.message;   // (#1400)
+    if (PID === p.id && DR_P === p && f.isConnected) { sayIn(msg, why, true); if (had?.isConnected) had.focus(); }
     else toast(`${p.name}: ${e.message}`);
     return false;
   }
@@ -247,11 +254,12 @@ async function drApply(p, r, btn) {
   if (btn.getAttribute("aria-disabled") === "true") return;
   const msg = $("#docrulesMsg"), here = () => PID === p.id;
   const say = (text, bad) => { if (here()) sayIn(msg, text, bad); else toast(`${p.name}: ${text}`); };
+  const refused = e => say(e.status === 401 && here() ? signedOutSaid("try again.") : e.message, true);   // (#1400)
   const busy = on => { for (const a of ["aria-disabled", "aria-busy"]) if (on) btn.setAttribute(a, "true"); else btn.removeAttribute(a); };
   const run = async dry => {
     busy(true);
     try { return await drCall(`profiles/${p.id}/doc-rules/${r.id}/apply`, "POST", dry ? {dry, titles: true} : {dry}); }
-    catch (e) { say(e.message, true); return null; }
+    catch (e) { refused(e); return null; }
     finally { busy(false); }
   };
   const d = await run(true);
@@ -269,7 +277,7 @@ async function drApply(p, r, btn) {
   toast((here() ? "" : `${p.name}: `) + text, got.changed && got.undo ? {action: "Undo", timeout: 10000, onAction: async () => {
     let u;
     try { u = await drCall(`profiles/${p.id}/doc-rules/${r.id}/undo`, "POST", {undo: got.undo}); }
-    catch (e) { say(e.message, true); return false; }   // (the toast stays, its Undo to try again)
+    catch (e) { refused(e); return false; }   // (the toast stays, its Undo to try again)
     say(drUndone(u));
   }} : {});
 }

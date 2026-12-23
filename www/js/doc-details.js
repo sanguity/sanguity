@@ -70,7 +70,13 @@ function docDetailsPart(e, d) {
     let r, j;
     try { r = await api(`profiles/${PROFILE.id}/documents/${encodeURIComponent(id)}/details`, {method: "PUT", body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
     catch (err) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-    if (!r.ok) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
+    if (!r.ok) {
+      free(); button?.removeAttribute("aria-disabled");
+      const why = r.status === 401 ? signedOutSaid(button?.id === "docFile" ? "try again." : "press Save again: what you typed is still here.")   // (#1400)
+        : typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+      sayIn(msg, why, true);
+      return;
+    }
     if (j?.records) free();   // (else the page again: left busy)
     // focus back on Edit once the drawer is drawn again (the Save or Mark filed pressed is gone with the redraw)
     afterEdit({event: e.id, focus: () => document.getElementById("docEdit")}, j, from, at);
@@ -144,7 +150,11 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
     try {
       const r = await api(`profiles/${pid}/doc-tags`, {method: "POST", body: JSON.stringify({name: newName.value, colour})});
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.tag) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't add the tag (${r.status}).`, true); newName.focus(); return; }
+      if (!r.ok || !j.tag) {
+        const why = r.status === 401 ? signedOutSaid("press Add again: what you typed is still here.")
+          : typeof j.detail === "string" ? j.detail : `Couldn't add the tag (${r.status}).`;
+        sayIn(msg, why, true); newName.focus(); return;
+      }
       if (PROFILE?.id !== pid || !form.isConnected) return;
       // kept here until the next save's records bring it (a Cancel leaves it made, as it is on the server)
       if (!(DATA.docTags || []).some(t => t.id === j.tag.id)) DATA.docTags = [...(DATA.docTags || []), j.tag];
