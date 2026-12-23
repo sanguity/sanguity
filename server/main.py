@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
@@ -408,12 +409,25 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     return route_policy.demo_answer(route_policy.READ_ONLY)
 
 
+@app.exception_handler(RequestValidationError)
+async def not_as_asked(request: Request, exc: RequestValidationError):
+    """FastAPI's own 422, saying which field and what it should be, without what was sent (its "input" and
+    "ctx" are left out). Text that can't be saved, a value's or a field's name, is unsavable_text's 400."""
+    errors = exc.errors()
+    if any(e["type"] == "string_unicode" or any(isinstance(x, str) and not sec.valid_utf8(x) for x in e["loc"]) for e in errors):
+        return JSONResponse({"detail": UNSAVABLE}, status_code=400)
+    return JSONResponse({"detail": [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in errors]}, status_code=422)
+
+
+UNSAVABLE = "The text has a character that can't be saved."
+
+
 @app.exception_handler(UnicodeEncodeError)
 async def unsavable_text(request: Request, exc: UnicodeEncodeError):
     """(#1561) Text with a lone surrogate (from JSON "\\ud800") can't be stored as UTF-8: 400, not 500."""
     if "surrogates not allowed" not in str(exc):
         raise exc
-    return JSONResponse({"detail": "The text has a character that can't be saved."}, status_code=400)
+    return JSONResponse({"detail": UNSAVABLE}, status_code=400)
 
 
 async def _body_refused(request: Request) -> Optional[Response]:
