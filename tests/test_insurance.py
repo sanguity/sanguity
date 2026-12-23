@@ -506,5 +506,22 @@ class Insurance(unittest.TestCase):
             db.close()
 
 
+class Dial(unittest.TestCase):
+    def test_a_number_with_letters_or_an_extension_dials_right(self):
+        """The link a card's phone number is, on the Insurance page and at the desk: letters as their keys, an extension
+        after a pause, words and a second number left out."""
+        from tests.pagejs import page_js
+        want = {"1-800-555-0137": "18005550137", "(800) 555-0100": "8005550100", "+1 800 555 0100": "+18005550100", "1-800-MEDICARE": "180063342273",
+                "(800) 555-0100 x12": "8005550100,12", "800-555-0100 ext. 12": "8005550100,12", "800-555-0100x12": "8005550100,12",
+                "800-555-0100 Extension 4": "8005550100,4", "1-800-555-CARE": "18005552273", "555-0100 (TTY 711)": "5550100", "800-555-0100 TTY 711": "8005550100",
+                "Toll free 800-555-0100": "8005550100", "1-800-MEDICARE (1-800-633-4227)": "180063342273", "800-555-0100 / 800-555-0199": "8005550100",
+                "800-555-0100,,3#": "8005550100,,3#", "711": "711", "": ""}
+        got = page_js(f"{json.dumps(list(want))}.map(telHref)", ["util-app.js"], "document.querySelector = () => null; var el = () => ({});")
+        self.assertEqual(dict(zip(want, got)), {k: "tel:" + v for k, v in want.items()})
+        for f in ("insurance.js", "ins-desk.js"):
+            with open(os.path.join(ROOT, "www", "js", f), encoding="utf-8") as fh:
+                self.assertIn("href: telHref(ph.number)", fh.read(), f)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
