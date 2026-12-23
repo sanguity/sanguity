@@ -17,11 +17,12 @@
 "use strict";
 let DOSES = [];   // typed and the phone's, oldest first: {id (typed) | null, key, name, t, ts, status, note, slot, amount, unit, phone, app, dose}
 
-/* the strengths a medication's name or title says, one written two ways alike ("1 mg", "1000 mcg") (server/med_log.strengths) */
+/* the strengths a medication's name or title says, one written two ways alike ("1 mg", "1000 mcg") (server/med_log.strengths),
+   each number read by the page's one reader (ranges.js valueRead): "2,5" is 2.5, and of "5/325" and "5-325" the last */
 const DOSE_MCG = {g: 1e6, mg: 1e3, mcg: 1, "µg": 1, "μg": 1, ug: 1};
 function doseStrengths(text) {
-  return new Set([...String(text || "").replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").matchAll(/(\d+(?:[.,]\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])/gi)].map(([, n, u]) => {
-    n = +n.replace(",", "."); u = u.toLowerCase();
+  return new Set([...String(text || "").replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").matchAll(/(\d+(?:(?![%'])\p{Po}\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])/giu)].map(([, t, u]) => {
+    const n = (valueRead(t) || valueRead(t.split(/\D/).at(-1))).x; u = u.toLowerCase();
     return DOSE_MCG[u] ? +(n * DOSE_MCG[u]).toFixed(6) + " mcg" : n + " " + u.replace(/s$/, "");
   }));
 }
