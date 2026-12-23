@@ -781,12 +781,60 @@ class Unread(_Files, unittest.TestCase):
         with mock.patch.object(mod, "_pages", side_effect=AssertionError("extracted")):
             self.assertEqual(reg.unread(files, mod), ([], []))
 
-    def test_no_advice_against_the_importers_own_note(self):   # 13
-        other = b"Date,Thing,Number\n2026-01-02,Example,4\n"
-        j = read(fresh(), {"labs.csv": LAB_CSV, "other.csv": other})
-        self.assertEqual(j["importer"], "csv", j)
-        self.assertTrue([w for w in j["warnings"] if "other.csv" in w], j["warnings"])
+    def folder(self, at, files):
+        return {f"{at}/{n}": b for n, b in files.items()}
+
+    def test_dropped_export_folders_are_named_each_by_its_own_folder(self):
+        clinics = {**self.folder("clinicA", self.EPIC), **self.folder("clinicB", self.EPIC)}
+        apple = self.zip_of({"apple_health_export/export.xml": self.APPLE})
+        self.assertEqual(self.unread_of({"apple.zip": apple, **clinics}), ["clinicA", "clinicB"])
+        got = self.unread_of({"Records/export.xml": self.APPLE, **self.folder("Records", clinics)})
+        self.assertEqual(got, ["Records/clinicA", "Records/clinicB"])
+        self.assertEqual(self.unread_of(self.folder("Epic", self.EPIC)), [])
+        self.assertEqual(self.unread_of({"apple.zip": apple, **self.folder("Epic", self.EPIC)}), ["Epic"])
+
+    def test_a_file_or_export_deep_in_a_dropped_folder(self):
+        got = self.unread_of({"My records/summary.xml": self.CCD, "My records/UHC/claims.json": self.CLAIMS,
+                              **self.folder("My records/Sanguity export", EMPTY_EXPORT)})
+        self.assertEqual(got, ["My records/Sanguity export", "My records/UHC/claims.json"])
+
+    def test_a_spreadsheet_the_reader_could_not_take_is_said_once_and_not_as_read(self):
+        pid = fresh()
+        files = {"labs.csv": LAB_CSV, "b.csv": b"When,Who,How much\n2026-01-02,Example Clinic,4\n"}
+        j = read(pid, files)
+        self.assertEqual((j["importer"], j.get("unread")), ("csv", ["b.csv"]), j)
+        self.assertEqual([w for w in j["warnings"] if "b.csv" in w], j["check"])
+        self.assertEqual(len(j["check"]), 1, j["check"])
+        save(pid, j)
+        e = history.entries(db, pid)[0]
+        self.assertEqual((e["files"], e["not_read"]), (["labs.csv"], ["b.csv"]))
+        self.assertEqual(read(pid, files)["unread"], ["b.csv"])
+
+    def test_pdfs_past_those_looked_at_are_said_unchecked(self):
+        pdfs = {"a1.pdf": LETTER, "a2.pdf": LETTER, "a3.pdf": LETTER, "z.pdf": QUEST}
+        j = read(fresh(), {"s.xml": self.CCD, "labs.zip": self.zip_of(pdfs)})
+        self.assertTrue(j.get("unchecked"), j)
+        self.assertIn("weren't checked", j["check"][-1])
+
+    def test_a_zip_inside_a_zip_is_said_without_a_promise(self):
+        inner = self.zip_of({"scan.dcm": b"x"})
+        j = read(fresh(), {"all.zip": self.zip_of({"summary.xml": self.CCD, "images.zip": inner})})
+        self.assertEqual(j["check"][-1:], ["images.zip is a zip inside a zip, so it wasn't opened: add it by itself "
+                                           "if it holds records."], j["warnings"])
+        j = read(fresh(), {"export.zip": self.zip_of({"apple_health_export/export.xml": self.APPLE,
+                                                      "apple_health_export/images.zip": inner})})
         self.assertNotIn("unread", j)
+
+    def test_ordinary_folders_are_not_said_unchecked(self):
+        other = {f"Health/{i:03}{ext}": b"x" for i in range(100) for ext in (".jpg", ".mov", ".docx", ".xsl")}
+        j = read(fresh(), {"Health/summary.xml": self.CCD, **other})
+        self.assertEqual((j.get("unread"), j.get("unchecked")), (None, None), j)
+
+    def test_history_masks_long_numbers_of_what_was_not_read(self):
+        pid = fresh()
+        j = read(pid, {"summary.xml": self.CCD, "labs-1234567890123.csv": LAB_CSV})
+        save(pid, j)
+        self.assertEqual(history.entries(db, pid)[0]["not_read"], ["labs-…0123.csv"])
 
     def test_an_upload_made_before_zips_were_noted(self):
         pid = fresh()

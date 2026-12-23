@@ -33339,7 +33339,8 @@ def main():
             check("Export everything offers FHIR R4: chosen, it lists what to include, all ticked, and what a bundle has no place for",
                   js("!document.getElementById('exportParts').hidden && [...document.querySelectorAll('input[name=exportPart]')].every(x => x.checked)")
                   and "the journal, settings" in page.inner_text("#exportNotMapped") and page.inner_text("#exportLink") == "Export as FHIR"
-                  and href() == "api/profiles/1/export?format=fhir", [href(), page.inner_text("#exportLink")])
+                  and href() == "api/profiles/1/export?format=fhir" and page.is_hidden("#exportNotByUpload"),
+                  [href(), page.inner_text("#exportLink")])
             page.uncheck("input[name=exportPart][value=claims]")
             page.check("#exportCycle")
             check("…unticking one names the others in the link, and the cycle tick goes with it",
@@ -33375,7 +33376,8 @@ def main():
             check("…it fits at 375 px, and axe-core finds nothing serious at 1400 and 375 px in light and dark", not fx_bad and not fx_axe, (fx_bad + fx_axe)[:6])
             page.check("input[name=exportFormat][value=sanguity]")
             check("…and Sanguity's own again: the list goes, the link is the plain export", js("document.getElementById('exportParts').hidden")
-                  and href() == "api/profiles/1/export" and page.inner_text("#exportLink") == "Export everything", href())
+                  and href() == "api/profiles/1/export" and page.inner_text("#exportLink") == "Export everything"
+                  and page.is_visible("#exportNotByUpload"), href())
             # (#589) what a move brings back and what it doesn't; an owner's export has the activity log, and the records
             # as imported with their corrections beside them
             about589 = " ".join(js("[...document.querySelectorAll('.about-words')].map(w => w.textContent).join(' ')").split())
