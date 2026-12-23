@@ -337,10 +337,15 @@ class ShareLinks(unittest.TestCase):
             self.assertEqual([(x.get("strength"), x["instructions"]) for x in m], [want])
 
     def test_a_stay_that_ended_after_the_links_last_day_shows_no_later_day(self):
-        pid = self.records_of("Stays (fictional)", SOURCES_DATA)
+        told = [{"id": 90, "t": D(-30) + "T00:00:00", "end": D(-28) + "T23:59:00", "k": "stay", "title": "Told from results",
+                 "sub": f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"}]   # (a source with no admissions, importers/common.py)
+        pid = self.records_of("Stays (fictional)", {**SOURCES_DATA, "events": SOURCES_DATA["events"] + told})
         view = lambda to: {v["title"]: (v["t"], v["end"], v["sub"]) for v in
                            self.view(self.make(pid=pid, sections=["visits"], to=to)[0]).json()["visits"]}
+        self.assertEqual(view(D(-29))["Told from results"], (D(-30), None, "Ward 7"))
+        self.assertEqual(view(D(-28))["Told from results"], (D(-30) + "T00:00:00", D(-28) + "T23:59:00", f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"))
         self.assertEqual(view(D(-14)), {"Hospital stay · Fictional General": (D(-15), None, "Ward 5"),
+                                        "Told from results": (D(-30) + "T00:00:00", D(-28) + "T23:59:00", f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"),
                                         "Hospital stay": (D(-50) + "T00:00:00", D(-48) + "T23:59:00", f"Admitted {D(-50)} · last inpatient result {D(-48)}")})
         self.assertEqual(view(D(-49)), {"Hospital stay": (D(-50), None, f"Admitted {D(-50)}")})
         self.assertEqual(view(D(-12))["Hospital stay · Fictional General"],

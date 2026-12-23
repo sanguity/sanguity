@@ -403,7 +403,7 @@ def _text(v, n=500):
     return " ".join(bidi.strip(str(v or "")).split())[:n]   # (#1747) shown as typed, whatever was stored
 
 
-_LATER = re.compile(r"\d+ nights?|last inpatient result .*|transferred to .*", re.I)
+_LATER = re.compile(r"\d+ nights?|last inpatient result .*|inpatient results .*|transferred to .*", re.I)
 
 
 def _stay_then(e, end, to):
