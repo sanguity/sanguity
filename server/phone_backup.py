@@ -18,7 +18,7 @@ a backup is never called saved on a guess. The next backup clears FOLDER first, 
 
 Nothing here logs or answers a word, a key, a name or a path, but for the words themselves in make_phrase and phrase.
 """
-import datetime, errno, hashlib, json, logging, os, shutil, sqlite3, tempfile, threading
+import contextlib, datetime, errno, hashlib, json, logging, os, shutil, sqlite3, tempfile, threading
 
 from . import backup, clock, config, crypto, db as dbm, offsite, uploads
 
@@ -32,6 +32,7 @@ NEED_PHRASE_SAID = "Make your recovery phrase first."
 KEPT_SAID = "You already have a recovery phrase."
 BUSY_SAID = "A backup is already being made."
 NO_ROOM_SAID = "There isn't enough space on this phone. This needs about {need} free, and there's {free}."
+FULL_SAID = "There isn't enough space on this phone. Free some space and try again."
 NOT_WHOLE_SAID = "The backup didn't come out right, so it wasn't saved. Try again."
 log = logging.getLogger("sanguity")
 
@@ -49,9 +50,13 @@ class Refused(Exception):
 
 
 class NoRoom(Refused):
-    """Too little space: need and free in bytes."""
+    """Too little space: need and free in bytes, None for one that isn't known. They're said only where they show it: a
+    phone that filled up can have room again by the time it's looked at."""
     def __init__(self, need, free):
-        super().__init__(507, NO_ROOM_SAID.format(need=uploads._size(need), free=uploads._size(free)))
+        said = FULL_SAID
+        if need is not None and free is not None and free < need and uploads._size(free) != uploads._size(need):
+            said = NO_ROOM_SAID.format(need=uploads._size(need), free=uploads._size(free))
+        super().__init__(507, said)
 
 
 # ---------------------------------------------------------------- the recovery phrase
@@ -135,7 +140,8 @@ def _folder():
 
 
 def _clear():
-    shutil.rmtree(_folder(), ignore_errors=True)
+    with contextlib.suppress(FileNotFoundError):   # no temporary folder can be written to
+        shutil.rmtree(_folder(), ignore_errors=True)
 
 
 def _needed():
@@ -146,13 +152,29 @@ def _needed():
 
 
 def _free():
-    return shutil.disk_usage(tempfile.gettempdir()).free
+    try:
+        folder = tempfile.gettempdir()
+    except FileNotFoundError:   # none can be written to, as on a full phone: the records' own folder says whether it is
+        folder = config.DATA_DIR
+    return shutil.disk_usage(folder).free
 
 
 def _is_full(e):
     """Whether e says the disk is full, from a file or from SQLite."""
     return (isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT)
             or isinstance(e, sqlite3.Error) and (getattr(e, "sqlite_errorcode", None) or 0) & 0xff == sqlite3.SQLITE_FULL)
+
+
+def _why(e, need):
+    """The refusal for e, which stopped a backup, asked while what it made is still there: once that's cleared, the free
+    space says nothing of why."""
+    if _is_full(e):
+        free = None
+        with contextlib.suppress(OSError):
+            free = _free()
+        return NoRoom(need, free)
+    log.error("the phone's backup failed: %s", type(e).__name__)   # its words may hold a path
+    return Refused(500, NOT_WHOLE_SAID)
 
 
 class _First:
@@ -216,22 +238,20 @@ def make(db):
     try:
         with _lock:   # done() clears the folder only while one is offered, so never under this one
             _offered = None
-        _clear()
-        now = clock.now()
+        need, now, whole = None, clock.now(), False
         at, name = int(now.timestamp()), f"Sanguity-backup-{now:%Y-%m-%d}.sanguity"
         try:
+            _clear()
             need, free = _needed(), _free()
             if free < need:
                 raise NoRoom(need, free)
             revs = _write(db, entropy, at, name)
-        except BaseException as e:
-            _clear()
-            if isinstance(e, Refused) or not isinstance(e, Exception):
-                raise
-            if _is_full(e):
-                raise NoRoom(need, _free()) from None
-            log.error("the phone's backup failed: %s", type(e).__name__)   # its words may hold a path
-            raise Refused(500, NOT_WHOLE_SAID) from None
+            whole = True
+        except (OSError, sqlite3.Error, ValueError, MemoryError, backup.BackupError, crypto.KeyError_, offsite.Refused) as e:
+            raise _why(e, need) from None
+        finally:
+            if not whole:
+                _clear()
         with _lock:
             _offered = {"name": name, "at": at, "revs": revs}
         return {"name": name}

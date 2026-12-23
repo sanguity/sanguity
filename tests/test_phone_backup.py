@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_backup.py
 """
-import contextlib, datetime, errno, io, json, logging, os, shutil, sqlite3, stat, struct, subprocess, sys, tarfile, tempfile, threading, unittest, zlib
+import contextlib, datetime, errno, io, json, logging, os, re, shutil, sqlite3, stat, struct, subprocess, sys, tarfile, tempfile, threading, unittest, zlib
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -297,8 +297,10 @@ class Making(Case):
     def test_a_full_phone_at_any_step_leaves_nothing_behind(self):
         self.fill()
         self.keep_phrase()
-        for obj, name, nth in ((tarfile.TarFile, "addfile", 3), (crypto.StreamWriter, "_emit", 1), (crypto, "replace_synced", 1),
-                               (crypto, "replace_synced", 2), (crypto, "replace_synced", 3), (os, "makedirs", 1)):
+        # told: whether anything made is still there as it's told. If not, there's room again, and no figures are given
+        for obj, name, nth, told in ((os, "makedirs", 1, False), (tarfile.TarFile, "addfile", 3, False),
+                                     (crypto, "replace_synced", 1, False), (crypto.StreamWriter, "_emit", 1, True),
+                                     (crypto, "replace_synced", 2, True), (crypto, "replace_synced", 3, True)):
             real, calls = getattr(obj, name), []
 
             def full(*a, **kw):
@@ -306,12 +308,48 @@ class Making(Case):
                 if len(calls) == nth:
                     raise OSError(errno.ENOSPC, "No space left on device", config.DB_PATH)
                 return real(*a, **kw)
-            with self.subTest(step=(name, nth)), mock.patch.object(obj, name, full):
+
+            def usage(p):   # full once it has failed, for as long as what was made is there
+                return SPACE._replace(free=100 * 2**10 if len(calls) >= nth and left() else 2**40)
+            with self.subTest(step=(name, nth)), mock.patch.object(obj, name, full), mock.patch.object(shutil, "disk_usage", usage):
                 r = inside("POST", WAS)
                 self.assertEqual(r.status_code, 507)
-                self.assertRegex(r.json()["detail"], r"^There isn't enough space on this phone\. This needs about \S+ \w+ free, and there's \S+ \w+\.$")
+                if not told:
+                    self.assertEqual(r.json()["detail"], phone_backup.FULL_SAID)
+                else:
+                    need, free = self.figures(r.json()["detail"])
+                    self.assertLess(free, need)
+                    self.assertEqual(free, 100 * 2**10)
                 self.assertEqual(left(), [])
         self.make()
+
+    def figures(self, said):
+        """The two sizes, in bytes, of NO_ROOM_SAID's words."""
+        m = re.fullmatch(r"There isn't enough space on this phone\. This needs about (\S+) (\w+) free, and there's (\S+) (\w+)\.", said)
+        self.assertIsNotNone(m, said)
+        unit = {"bytes": 1, "KB": 2**10, "MB": 2**20, "GB": 2**30}
+        return float(m[1]) * unit[m[2]], float(m[3]) * unit[m[4]]
+
+    def test_the_words_never_say_there_is_as_much_as_it_needs(self):
+        mb = 2**20
+        self.assertEqual(self.figures(phone_backup.NoRoom(900 * mb, 300 * mb).said), (900 * mb, 300 * mb))
+        for need, free in ((mb, 2 * mb), (mb, mb), (900 * mb, 900 * mb - 1), (None, mb), (mb, None)):   # the third reads the same
+            self.assertEqual(phone_backup.NoRoom(need, free).said, phone_backup.FULL_SAID, (need, free))
+
+    def test_with_no_temporary_folder_to_write_to(self):   # as on a full phone, where Python finds none it can use
+        self.fill()
+        self.keep_phrase()
+        none = FileNotFoundError(errno.ENOENT, f"No usable temporary directory found in ['{mode.TMP}']")
+        for free, status in ((0, 507), (2**40, 500)):
+            with mock.patch.object(tempfile, "gettempdir", side_effect=none), \
+                    mock.patch.object(shutil, "disk_usage", lambda p: SPACE._replace(free=free)):
+                r = inside("POST", WAS)
+            self.assertEqual(r.status_code, status)
+            if status == 507:
+                self.assertEqual(self.figures(r.json()["detail"])[1], 0)
+            else:
+                self.assertEqual(r.json(), {"detail": phone_backup.NOT_WHOLE_SAID})
+        self.make()   # not still "being made"
 
     def test_a_database_copy_that_fills_the_phone_is_told_as_that(self):   # SQLite's own error, a real one
         self.keep_phrase()
@@ -321,8 +359,7 @@ class Making(Case):
                 db.execute("PRAGMA max_page_count=1")
                 db.execute("CREATE TABLE t(x)")
         with mock.patch.object(backup, "_snapshot", full):
-            self.assertEqual(inside("POST", WAS).status_code, 507)
-        self.assertEqual(left(), [])
+            self.refused(507, phone_backup.FULL_SAID)   # this computer has room
 
     def test_the_finished_file_is_read_back_before_its_offered(self):
         self.fill()
