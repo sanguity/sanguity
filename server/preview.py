@@ -498,17 +498,18 @@ def named(data, keys):
                 x["key"] = keys[(path, x["key"])]
 
 
-def _same_source(key, sent, here, base=None, sent_d=None, here_d=None):
+def _same_source(key, sent, here, base=None, sent_d=None, here_d=None, saved=None):
     """(#955) Whether a record here and the upload's under its key are one record of one source: a FHIR resource's
     plain id ("fhir:<type>/<id>", which another portal's resource can have too) on the same server (its VER's, else the
     server of the connection that pulled the one here: base), never where one's is unknown; where neither's is known (an
-    iPhone's Health Records name none), only with the same name and date too (_alike); a claim of the same insurer. Two portals' exports with the same plain ids put clinic B's medication and problem in place of hospital
-    A's. (#968) Any other record whose VER says its source both here and in the upload (a C-CDA's custodian, a
+    iPhone's Health Records name none), only with the same name and date too (_alike) and from what is known to be
+    newer (_tells; saved: when the one here was); a claim of the same insurer. Two portals' exports with the same plain
+    ids put clinic B's medication and problem in place of hospital A's. (#968) Any other record whose VER says its source both here and in the upload (a C-CDA's custodian, a
     CareSpace export's clinic), the same one; where either doesn't, its importer (the key's prefix), as before."""
     if PLAIN_FHIR.match(str(key).split("#", 1)[0]):
         srv = lambda x: common.stable_source((x.get(VER) or {}).get("server"))   # (#1022) its stable part
         a, b = _server(srv(sent)), _server(srv(here) or base)
-        if a != b or not a and not _alike(sent, here):
+        if a != b or not a and not (_alike(sent, here) and _tells(sent, here, saved)):
             return False
     elif (a := _source(sent)) and (b := _source(here)) and a != b:
         return False
@@ -649,6 +650,21 @@ def _versioned(x, own):
     return {**x, VER: {**v, "of": own}} if own and not v.get("of") else x
 
 
+def _tells(sent, here, saved):
+    """Whether the upload's version of a record that no server names is known to be the newer: by their lastUpdated, or
+    by the dates of what they came in (VER "of") where both are of one kind, an export's own time (dated()) or the
+    latest day it held; else an export made after the import that saved the record here (saved: its time). A record
+    saved before an export's own time was kept has only the latest day it held, which an older export's own time can
+    follow: where it can't be told, the record here stays as it is, never Stopped or Resolved back to Active."""
+    a, b = sent.get(VER) or {}, here.get(VER) or {}
+    if a.get("at") and b.get("at"):
+        return _before(b["at"], a["at"])
+    x, y = str(a.get("of") or ""), str(b.get("of") or "")
+    if x and y and (len(x) > 10) == (len(y) > 10):
+        return _before(y, x)
+    return len(x) > 10 and bool(saved) and _before(datetime.fromtimestamp(saved, timezone.utc).isoformat(), x)
+
+
 def dated(data, day):
     """The records of an upload that says when it was made (an Apple Health export's ExportDate) say so (VER "of"), in
     place: two exports whose latest record is the same are told apart (_older). Where day is None, as they were."""
@@ -715,6 +731,7 @@ def _changed(db, pid, data, dups):
     keyed = {i: k for i, k in keyed.items() if i not in apart and first[k] == i}
     bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i JOIN connections c ON c.id = i.connection_id
                                                WHERE i.profile_id=?""", (pid,))}   # (a connection's records: its server)
+    made = dict(db.execute("SELECT id, at FROM imports WHERE profile_id=?", (pid,)).fetchall())   # when each was saved
     hashes = records.key_hashes(db, keyed.values())
     here = collections.defaultdict(list)
     for h in records._chunks(sorted(set(hashes.values()))):
@@ -727,7 +744,7 @@ def _changed(db, pid, data, dups):
         for r in here.get(hashes[k]) or []:
             old_b, old_d = records._dec(r["body"]) or {}, records._dec(r["detail"])
             old_c = records._dec(r["cost"]) if r["cost"] is not None else None
-            if not _same_source(k, body, old_b, bases.get(r["import_id"]), details.get(i), old_d) or _older(body, old_b):
+            if not _same_source(k, body, old_b, bases.get(r["import_id"]), details.get(i), old_d, made.get(r["import_id"])) or _older(body, old_b):
                 continue
             b, d = _kept(old_b, body, FLAGS), _kept(old_d, details.get(i))
             c = _kept(old_c, {**costs[i], "id": r["id"]}) if i in costs else old_c   # a Costs row the new one lacks stays
@@ -748,7 +765,7 @@ def _changed(db, pid, data, dups):
                 continue
             sent = _versioned(x, own)
             for target, old, base in have.get((path, x.get("key"))) or []:
-                if not _same_source(x["key"], sent, old, base) or _older(sent, old):
+                if not _same_source(x["key"], sent, old, base, saved=made.get(target)) or _older(sent, old):
                     continue
                 now = _kept(old, sent)
                 if _canon(_bare(old)) != _canon(_bare(now)):

@@ -1117,6 +1117,39 @@ class Preview(unittest.TestCase):
                 j, _ = self.previewed(pid, later(**other))
                 self.assertEqual(j["duplicates"]["changed"]["kinds"], {"problem": 1}, "the medicine isn't the one here")
 
+    def test_an_older_apple_health_export_never_puts_back_a_record_saved_before_exports_were_dated(self):
+        """A record saved before its export's own date was kept has only the latest day that export held, before any
+        export's date: June's export, added after August's, offered to turn Stopped and Resolved back to Active. Where it
+        can't be told which is newer, the record stays as it is; an export made since the record was saved is newer."""
+        first = folder_files(os.path.join(FIX, "apple-health", "health-records"))
+        med, cond, xml = (next(k for k in first if k.endswith(n)) for n in ("MedicationRequest-FICT4.json", "Condition-FICT3.json", "/export.xml"))
+
+        def made(over, day=None):
+            m, c = json.loads(first[med]), json.loads(first[cond])
+            m["status"], c["clinicalStatus"] = ("stopped", "resolved") if over else ("active", "active")
+            files = {**first, med: json.dumps(m), cond: json.dumps(c)}
+            return {**files, xml: first[xml].replace(b'"2025-06-02 ', b'"%s ' % day.encode())} if day else {k: v for k, v in files.items() if k != xml}
+        now = time.time()
+        soon, months = (time.strftime("%Y-%m-%d", time.gmtime(now + d * 86400)) for d in (2, 90))
+
+        def then(name, saved, *later, undated=True):
+            """saved, as before exports were dated, then each of later: how many changes each offers, then what's here."""
+            pid, n = self.profile(name), []
+            with mock.patch.object(preview, "dated", (lambda data, day: None) if undated else preview.dated):
+                self.save(pid, self.previewed(pid, saved)[0])
+            for files in later:
+                j, _ = self.previewed(pid, files)
+                n.append(j["duplicates"]["changed"]["n"])
+                if n[-1]:
+                    self.save(pid, j)
+            d = assembled(pid)
+            return n, [m["spans"][-1]["status"] for m in d["medications"]] + [p["status"] for p in d["problems"] if p["type"] != "Allergy"]
+        over, on = ["Stopped", "Resolved"], ["Active", "Active"]
+        self.assertEqual(then("Stopped, then an older export", made(True, "2025-08-20"), made(False, "2025-06-02")), ([0], over))
+        self.assertEqual(then("Neither says when it was made", made(True), made(False), undated=False), ([0], over))
+        self.assertEqual(then("Active, then one made since", made(False, "2025-06-02"), made(True, soon), made(False, "2025-06-02")), ([2, 0], over))
+        self.assertEqual(then("Started again", made(True, "2025-08-20"), made(False, months), undated=False), ([2], on))
+
     def test_a_visits_file_by_itself_and_its_mychart_export_are_one_of_each(self):
         """The visit record a person added by itself, the only way to get these before, then the whole MyChart export
         (and the other way round): its medicines, problems, allergies, vaccines and family history were there twice,
