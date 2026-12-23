@@ -190,6 +190,8 @@ def register(db, u, state, credential, name):
         v = webauthn.verify_registration_response(credential=credential, expected_challenge=c["challenge"],
                                                   expected_rp_id=c["rp_id"], expected_origin=c["origin"],
                                                   require_user_verification=True)
+    except RecursionError:   # (an attestation can hold JSON of its own)
+        raise PasskeyError("The passkey couldn't be checked.") from None
     except (WebAuthnException, ValueError, KeyError, TypeError) as e:
         msg = str(e) if sec.valid_utf8(str(e)) else ""
         raise PasskeyError(f"The passkey couldn't be checked ({msg})." if msg else "The passkey couldn't be checked.") from None
