@@ -1184,7 +1184,7 @@ var location = {search: "", hash: "", pathname: "/", replace(u) { HAD.went = u; 
 var SgNav = {TABS: ["overview", "health"], profiles: () => 1, layout: () => ({order: ["overview", "health"], hidden: new Set()}), fit() {}, synced() {}};
 var CFG = {visitWorkouts: []}, DATA = null, WATCH = null, EV = [], MEDS = [], PROFILE = null, ME = null, RANGES_LOST = false, RANGES_USED = 0, OFFLINE = {on: false};
 var state = {tab: "overview", preset: "2y", sel: new Set(["Hemoglobin"]), from: 0, to: 1}, TAB_ALIAS = {}, LABS_VIEWS = [];
-document.getElementById = () => null;
+document.getElementById = id => NODES.find(n => n.attrs.id === id && !n.gone) || null; document.querySelector = () => null; document.querySelectorAll = () => [];
 var applySettings = s => { HAD.settings = s; }, applyTheme = () => { THEMED++; }, renderOverview = () => { DREW++; };
 var drawerHolds = () => false, drawerStale = () => false, catsKept = null, sgConnected = () => false, present = (...k) => k.flat().filter(x => x != null);
 var keepFocus = f => f(), sgEarlyEnd = () => {}, drawer = {classList: {contains: () => false}}, medCostsArrive = () => null;
@@ -1242,6 +1242,24 @@ class RecordsPageStart(unittest.TestCase):
         out = records_page({}, "ckCalendar = () => el('svg'); return hWorkouts([{t: 5 * 864e5, name: 'run', min: 40}], 0, 9 * 864e5, 'over 9 days').map(n => n === null ? null : n.tag)", ["health.js"])
         self.assertTrue(out)
         self.assertNotIn(None, out)
+
+    def test_watch_data_or_cycle_not_loaded_isnt_none(self):
+        watch = "The watch data couldn't be loaded, so readings from a phone, watch or scale are missing here. Try again"
+        cycle = "Cycle tracking, where it's on, couldn't be loaded. Try again"
+        empty = "emptyState = (what, next) => ({what, next: next && [next.text, next.href || null]}); $ = () => ({childNodes: [], classList: ANY, replaceChildren() {}, append(x) { EMPTY ||= x; }}); var EMPTY = null; try { renderHealth(); } catch (e) {}"
+        files = ["health.js", "cycle.js", "app.js"]
+        for answer, says, card in (({"watch": 500}, [watch], ["The watch data couldn't be loaded.", ["Try again", None]]), ({"watch": 0}, [watch], None),
+                                   ({"cycle": 502}, [cycle], None), ({"cycle": 404}, [], None),   # (the demo's)
+                                   ({"watch": 204}, [], ["Steps, sleep, heart rate and weight from a phone, watch or smart scale appear here once a phone sends them.",
+                                                         ["Connect a phone", "sources.html?profile=1#phone"]])):
+            with self.subTest(answer):
+                out = records_page(answer, "const said = %s; canEdit = () => true; %s return [said, EMPTY && [EMPTY.what, EMPTY.next]]" % (self.MISS, empty), files)
+                self.assertEqual(out[0], says)
+                if card:
+                    self.assertEqual(out[1], card)
+        # read again (an import saved): there now, no longer said
+        out = records_page({"watch": [500, 500, 200]}, "ANSWER.watch = 200; await recordsAgain(DATA); await turns(); return %s" % self.MISS, files)
+        self.assertEqual(out, [])
 
 
 if __name__ == "__main__":

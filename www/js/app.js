@@ -270,11 +270,9 @@ function recordsFirst(data) {
 let againLast = Promise.resolve();
 function recordsAgain(data) {
   return againLast = againLast.catch(() => {}).then(async () => {
-    try {
-      const w = await api(`profiles/${PROFILE.id}/watch`);
-      if (w.status === 200) WATCH = await w.json(); else if (w.status === 204) WATCH = null;
-    } catch (e) {}
+    await watchLoad();
     await cycleLoad();
+    missedSay();
     storeRecords(data);
   });
 }
@@ -334,10 +332,24 @@ async function settingsLoad() {
     return true;
   } catch (e) { console.warn("settings not loaded:", e.message); return false; }
 }
+/* the watch data, optional: a phone's, watch's or scale's (204: none now, #526); not loaded is said, never as none.
+   Offline, the kept copy's answer is all there is */
+async function watchLoad() {
+  let ok = false;
+  try {
+    const w = await api(`profiles/${PROFILE.id}/watch`);
+    if (w.status === 200) WATCH = await w.json(); else if (w.status === 204) WATCH = null;
+    ok = w.ok;
+  } catch (e) {}
+  missed("watch", !ok && !OFFLINE.on);
+}
 /* parts of this page that couldn't be loaded, each said in one line at the top with a Try again, so what's missing
    isn't taken for what the records say. In here while it's missing: a key of MISSED_SAYS */
 const MISSED = new Set();
-const MISSED_SAYS = {settings: "Your settings couldn't be loaded, so your own ranges, milestones, names and units aren't used."};
+const MISSED_SAYS = {settings: "Your settings couldn't be loaded, so your own ranges, milestones, names and units aren't used.",
+  watch: "The watch data couldn't be loaded, so readings from a phone, watch or scale are missing here.",
+  cycle: "Cycle tracking, where it's on, couldn't be loaded."};
+const missed = (part, is) => { if (is) MISSED.add(part); else MISSED.delete(part); };
 function missedSay() {
   let p = document.getElementById("missedSay");
   if (!MISSED.size) { p?.remove(); return; }
@@ -415,11 +427,7 @@ async function recordsDraw(data) {
   const seen = ltSeenLoad();   // what's new to this account on Latest (core.js, #1259), alongside the rest
   const news = newsLoad();   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
   const workouts = hAsk(data);   // the visits the workout rules count (health-data.js, #1468), so Body is drawn once, with them
-  // optional: watch data from the Health Connect receiver
-  try {
-    const w = await api(`profiles/${PROFILE.id}/watch`);
-    if (w.status === 200) WATCH = await w.json(); else if (w.status === 204) WATCH = null;   // (none now: #526)
-  } catch (e) {}
+  await watchLoad();
   await datesReady();   // before any time is read: one without an offset is this person's wall-clock time
   storeRecords(data);   // the records, the watch's joined to them, ready to draw (store.js, #271)
   if (RANGES_USED) for (const n of document.querySelectorAll(".range-note")) n.textContent += RANGE_NOTE_SETTINGS;

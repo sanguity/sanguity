@@ -358,7 +358,7 @@ function renderHealth() {
   // a card's heading row, under its section's: its title (its tile focuses it, #455) and Chart | Table (#60)
   const head = (title, key) => el("div", {class: "list-hd"}, el("h3", {tabindex: -1, text: title}), el("span", {class: "spacer"}), viewSeg(key, title, renderHealth));
   if (!WATCH) {   // #199: what would be here, and where it comes from (its owners and editors set the phone up)
-    box.append(emptyState("Steps, sleep, heart rate and weight from a phone, watch or smart scale appear here once a phone sends them.",
+    box.append(MISSED.has("watch") ? emptyState("The watch data couldn't be loaded.", {text: "Try again", onclick: () => location.reload()}) : emptyState("Steps, sleep, heart rate and weight from a phone, watch or smart scale appear here once a phone sends them.",
       canEdit() ? {href: `sources.html?profile=${PROFILE.id}#phone`, text: "Connect a phone"} : null));
     const S = hSections(box);
     growthCard(S.body, head);   // a child's growth from the records (#196)
