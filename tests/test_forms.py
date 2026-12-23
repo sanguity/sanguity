@@ -183,7 +183,7 @@ class Install(unittest.TestCase):
     FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "admin.js"]
 
     def run_js(self, expr, me):
-        pre = (DOM_PAGE + page_html("settings.html") + f"var ME = {json.dumps(me)}, SET_NAV = {{again() {{}}}}, call = async () => LISTED, LISTED = [], say = () => {{}}, plural = (n, w) => n + w;"
+        pre = (DOM_PAGE + page_html("settings.html") + f"var ME = {json.dumps(me)}, SET_NAV = {{again() {{}}}}, call = async () => LISTED, LISTED = [], say = () => {{}}, cancelReauth = () => {{}}, plural = (n, w) => n + w;"
                "for (const s of document.querySelectorAll('.card')) s.hidden = false;")
         return page_js(f"(async () => {{ {expr} }})()", self.FILES, pre)
 
