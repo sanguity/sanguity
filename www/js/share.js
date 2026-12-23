@@ -400,11 +400,14 @@ function shFind(d) {
     const lastT = Math.max(...(past.length ? past : labs.map(latest)).map(p => zParse(String(p.t).slice(0, 19)))), lastDay = isoDay(lastT);
     const unsure = d.notJudged || [];   // (#1236: the tests whose latest is in words that may be flagged on their report or not)
     // what it counts, the same words on every link (#1648: a test may have results in a unit the link doesn't show)
-    const more = (unsure.length ? `; ${wordsNotJudged(unsure)}.` : ".") + " This counts only the results on this page, each in the unit shown.";
+    // (each result sent with its range's limits, null for none)
+    const bare = labs.filter(s => !inWords(s) && latest(s).lo === null && latest(s).hi === null && !latest(s).flag).length;
+    const more = (bare < labs.length ? noRangeWords(bare, labs.length) : "") + (unsure.length ? `; ${wordsNotJudged(unsure)}.` : ".") + " This counts only the results on this page, each in the unit shown.";
     const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => inWords(s) ? "Flagged" : latest(s).flag);
     const tests = `${labs.length.toLocaleString("en-US")} test${labs.length === 1 ? "" : "s"}`;
     out.push(el("p", {class: "share-find"}, ...keepDates(`${tests}, the latest drawn ${fmtD(lastT)}; ` + (k
       ? `${k} ${k === 1 ? "is" : "are"} ${flaggedWords(flags, k === 1 ? "its" : "their")} at ${k === 1 ? "its" : "their"} latest result${more}`
+      : bare === labs.length ? `none has a reference range at its latest result${more}`
       : `${unsure.length ? "no result given in numbers" : "none"} is ${FLAGGED_FORMS.its.join("")} at its latest result${more}`))));
     const said = flagged.slice(0, 3).map(s => { const p = latest(s), day = String(p.t).slice(0, 10);
       return [el("b", {text: s.label}), ` ${flagWord(p.flag)}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });

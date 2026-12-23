@@ -218,7 +218,7 @@ function renderLatest() {
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
   const unsure = expectedFirst([...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)], x => (x.words || x.last).other).map(x => nice(x.s.name));
-  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure);
+  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure, rows.filter(r => !r.last.some(labHasRange)).length);
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
   ltSaid = says.filter(x => typeof x === "string" && !/^\s*·?\s*$/.test(x)).join("").trim(); ltN = n;

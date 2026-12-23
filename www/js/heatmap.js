@@ -76,7 +76,8 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const allPts = state.labQ ? all.map(hmDays) : cellPts, allN = state.labQ ? allPts.map(outOf) : outN;
   const hmOdd = m => [...m.values()].every(ps => ps.every(p => !hmLevel(p)));   // ◆ alone: no cell above or below its range (its level, not a flag's letter, #845)
   const outL = allN.filter(n => n).length, oddL = allPts.filter((m, i) => allN[i] && hmOdd(m)).length;
-  const find = allPts.some(m => m.size) ? labsOutWords(all.length, outL - oddL, oddL, k => k ? "on at least one draw day" : "on any draw day") : null;
+  const find = allPts.some(m => m.size) ? labsOutWords(all.length, outL - oddL, oddL, k => k ? "on at least one draw day" : "on any draw day", false, [],
+    allPts.filter(m => m.size && ![...m.values()].some(ps => ps.some(labHasRange))).length) : null;
   $("#hmFind").textContent = find ? find + "." : "";
   $("#hmFind").hidden = !find;
   $("#hmBack")?.remove();

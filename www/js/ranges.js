@@ -239,4 +239,7 @@ function flaggedCount(flags, more = 0, verb = false) {
   const n = flags.length + more, one = n === 1;
   return `${n.toLocaleString("en-US")} ${one ? "result" : "results"}${verb ? (one ? " is" : " are") : ""} ${flaggedWords(more ? [...flags, "Flagged"] : flags, one ? "its" : "their")}`;
 }
+/* how many of n results (or labs, each its latest) came with no reference range, after a sentence of what's outside one:
+   "; 2 of 3 results came with no reference range", "" for none, so no sentence passes them as within one */
+const noRangeWords = (bare, n, what = "") => bare ? `; ${bare.toLocaleString("en-US")} of ${n.toLocaleString("en-US")}${what} came with no reference range` : "";
 const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
