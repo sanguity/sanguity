@@ -1516,6 +1516,13 @@ class PickedByTest(unittest.TestCase):
                    details={"1": {"type": "result", "name": "Rh", "rows": [["Rh Factor", "Positive", "", "", ""]]}})
         self.assertNotIn("notJudged", view(), "its latest's own report has no flag")
 
+    def test_a_result_flagged_critical_is_sent_as_critical(self):
+        pid = self.profile()
+        t, u = D(-5) + "T08:00:00", D(-6) + "T08:00:00"
+        self.store(pid, [{"name": "Potassium", "unit": "mmol/L", "pts": [[t, 6.9, 3.5, 5.1, "HH", "6.9"], [u, 5.6, 3.5, 5.1, "H", "5.6"]], "txt": []}])
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (self.link(pid, []),)).fetchone()
+        self.assertEqual([(p["flag"], p.get("critical")) for p in share_links.build(self.db, r)["results"][0]["results"]], [("High", True), ("High", None)])
+
     def test_words_their_report_flags_are_sent_with_the_flag(self):
         pid = self.profile()
         t, n = D(-5) + "T08:00:00", "C. difficile toxin"

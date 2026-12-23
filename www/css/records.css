@@ -172,7 +172,7 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .lt-row>.v{grid-area:val;text-align:right}
 .lt-v{display:block}
 .lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
-.lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
+.lt-row>.v>.lt-day,.lt-v>.lt-crit{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
 .lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
 .lt-row>.lt-pos{grid-area:pos;display:grid;gap:var(--sp-1)}
 .lt-row>.c{grid-area:chg;text-align:right;font-size:var(--fs-2);color:var(--ink2);font-variant-numeric:tabular-nums}

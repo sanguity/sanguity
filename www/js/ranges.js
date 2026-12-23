@@ -124,6 +124,10 @@ const rangeEdge = p => String(p[7] || "");
 const FLAG_WAY = Object.fromEntries([["H", "h,hh,hu,>,hi,high,a h,a>,above,above high normal,critical high,panic high,significantly high,off scale high"],
   ["L", "l,ll,lu,<,lo,low,a<,below,below low normal,critical low,panic low,significantly low,off scale low"]].flatMap(([f, ws]) => ws.split(",").map(w => [w, f])));
 const FLAG_NO_WAY = new Set("a,aa,abn,abnormal,critical,critical abnormal,panic,alert,y,yes,true".split(","));
+/* the flags that say critical (common.py's _FLAG_CRITICAL): read as High, Low or Flagged as any other, the lab's own word
+   kept beside it (a point's p.crit, applyRangeOverrides), said as CRITICAL_SAID */
+const FLAG_CRITICAL = new Set("hh,critical high,panic high,ll,critical low,panic low,aa,critical,critical abnormal,panic".split(","));
+const flagCritical = f => FLAG_CRITICAL.has(flagWordOf(f)), CRITICAL_SAID = "critical on its report";
 const flagWordOf = f => String(f ?? "").toLowerCase().replace(/[^0-9a-z<>]+/g, " ").trim();
 const readFlag = (f, v, lo, hi, c = "", e = "") => { const w = flagWordOf(f);
   return FLAG_WAY[w] || (typeof v === "number" && isFinite(v) ? rangeFlag(v, lo, hi, c, e) : "") || (FLAG_NO_WAY.has(w) ? "A" : ""); };
@@ -138,6 +142,7 @@ function applyRangeOverrides(series, cfg) {
     if (s.watch) continue;
     for (const p of s.pts) {
       const v = typeof p[1] === "number" && isFinite(p[1]) ? p[1] : null;
+      p.crit ||= flagCritical(p[4]);
       p[4] = readFlag(p[4], v, p[2], p[3], rangeCmp(p[5]), rangeEdge(p));
       if (v == null || p[4] || p[2] != null || p[3] != null) continue;
       const r = rangeRowFor(cfg, s.unitAsk?.test ?? s.name, s.unit, String(p[0] || "").slice(0, 10));   // (#1648) by its test, a chart named for its unit too

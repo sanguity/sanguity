@@ -158,7 +158,7 @@ const SH_DRAW = {
    and how many there are. Still a table, for a screen reader and for print. A test's name opens its history under it:
    a chart of them (#302) over a table, newest first;
    Open every history opens them all (to print them). A flag is said in words beside ▲/▼, never in red alone. */
-const shFlag = f => f ? el("span", {class: "share-flag", text: flagWord(f)}) : "";   // (ranges.js, #845)
+const shFlag = (f, crit = false) => f ? el("span", {class: "share-flag", text: flagWord(f) + (crit ? `, ${CRITICAL_SAID}` : "")}) : "";   // (ranges.js, #845)
 /* a test's results, newest first as the server sends them, as the kit's points, oldest first, each with its value as
    its report gives it ("<5" too) where a lab's point keeps it (p[5], lab-ledger.js) */
 const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0, 19)), p.v, p.lo, p.hi, p.flag, p.edge), {p, 5: p.value || String(p.v ?? "")},
@@ -210,7 +210,7 @@ function shLatest(list) {
       // a result's flag beside its value, under it where there's no room (#523: at 320 px "◆ Abnormal" in a column of
       // its own put the history 23 px past its box)
       shTable(["Date", "Result", "Reference range"], s.results.map(p => [shAhead(p, days.size < s.results.length ? shWhen(p.t, p.offset) : shDay(p.t)),
-        el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag)] : [p.value]),   // (#1540: what was reported, beside it)
+        el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag, p.critical)] : [p.value]),   // (#1540: what was reported, beside it)
           p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
         `${s.label}${unitAfter(s.label, s.unit)}: every result`)));   // (#1695: its unit once)
     hists.push([open, hist]);
@@ -225,7 +225,7 @@ function shLatest(list) {
     c.spark.classList.add("share-spark");
     return [el("tr", {class: now.flag ? "out" : null},
       el("th", {scope: "row"}, open, last.range && !said ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
-      el("td", {class: "share-last"}, c.val, now.flag ? [" ", shFlag(now.flag)] : null, el("span", {class: "share-when", text: shDay(now.t)}),
+      el("td", {class: "share-last"}, c.val, now.flag ? [" ", shFlag(now.flag, now.critical)] : null, el("span", {class: "share-when", text: shDay(now.t)}),
         ahead ? el("span", {class: "share-when", text: past.length ? `${ahead.toLocaleString("en-US")} dated ahead of today` : "dated ahead of today"}) : null),
       el("td", {class: "share-pos"}, said ? null : c.pos, el("span", {class: "vh", text: said ? "given in words" : c.posBare})),
       el("td", {class: "share-tr"}, c.spark, el("span", {class: "vh", text: c.trendWords})),   // (#1532) the drawn strip and sparkline, said
@@ -411,7 +411,7 @@ function shFind(d) {
       : bare === labs.length ? `none has a reference range at its latest result${more}`
       : `${unsure.length ? "no result given in numbers" : "none"} is ${FLAGGED_FORMS.its.join("")} at its latest result${more}`))));
     const said = flagged.slice(0, 3).map(s => { const p = latest(s), day = String(p.t).slice(0, 10);
-      return [el("b", {text: s.label}), ` ${flagWord(p.flag)}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });
+      return [el("b", {text: s.label}), ` ${flagWord(p.flag)}${p.critical ? `, ${CRITICAL_SAID}` : ""}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });
     if (said.length) lead.push(...said.flatMap((x, i) => [i ? (i === said.length - 1 && k <= 3 ? " and " : ", ") : "", ...x]),
       k > 3 ? `, and ${k - 3} more in Lab results.` : ".");
   }

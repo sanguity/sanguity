@@ -272,7 +272,8 @@ def _pt(p):
     p = list(p) + [None] * (8 - len(p)) if isinstance(p, (list, tuple)) else [None] * 8
     v, lo, hi, text, edge = _num(p[1]), _num(p[2]), _num(p[3]), str(p[5] or "").strip(), str(p[7] or "")
     text = _apart(text, v)
-    return {"t": p[0], "d": _day(p[0]), "v": v, "lo": lo, "hi": hi, "flag": ranges.read_flag(p[4], v, lo, hi, text, edge),
+    crit = {"critical": True} if ranges.common.flag_code(p[4]) in ("HH", "LL", "AA") else {}   # its lab's own word, beside its flag (a share link's page)
+    return {"t": p[0], "d": _day(p[0]), "v": v, "lo": lo, "hi": hi, "flag": ranges.read_flag(p[4], v, lo, hi, text, edge), **crit,
             "text": text, "rs": "report", "edge": edge}
 
 
@@ -425,6 +426,8 @@ def _series(data, rcfg=None, day=_day):
                 kept.append(p)
             else:   # the same result again (crossmatch.copies made its copies one): once, from both sources
                 k["src"] += p["src"]
+                if p.get("critical"):
+                    k["critical"] = True
                 k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util-app.js labDraws)
         pts = [{**(p if p.pop("judged") else _judged(p, test, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
                for p in kept for test in [p.pop("test")]]   # (#1648) a range set in Settings is its test's

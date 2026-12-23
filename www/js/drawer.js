@@ -596,7 +596,7 @@ function resultTable(d, ev, resDayBox = null) {
         el("td", {class: "rng"}, range ? el("span", {class: "rng-t", text: range}) : null,
           copied || own && words ? el("small", {class: "orig", text: copied ? "(from the other copy's report)" : "(settings range)"}) : null,
           c ? c.pos : null, c ? c.spark : null),
-        el("td", {class: out ? "abn" : ""}, ...flagNodes(f)));   // the mark and the word (#60); "What is this test?" (#163)
+        el("td", {class: out ? "abn" : ""}, ...flagNodes(f), (p ? p.crit : flagCritical(d.rows[i][4])) ? el("small", {class: "orig", text: CRITICAL_SAID}) : null));   // the mark and the word (#60); "What is this test?" (#163)
     }))));
 }
 /* #41: a converted row's value and range as reported (units.js), on its own line under the value, or its result's as

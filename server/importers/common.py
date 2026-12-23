@@ -340,6 +340,15 @@ def report_flag(printed, v, lo, hi, cmp="", edge=""):
     return way or range_flag(v, lo, hi, cmp, edge) or ("A" if any(w in _FLAG_NO_WAY for w in words) else "")
 
 
+def kept_flag(printed, v, lo, hi, cmp="", edge=""):
+    """report_flag's flag as a spreadsheet's and a PDF report's importer stores it: "HH" or "LL" where the report itself says
+    critically high or low ("HH", "Critical high", "Panic low"), so the lab's own word isn't lost; else as report_flag
+    gives it. Every reading of a stored flag goes through report_flag, to which "HH" is "H" (ranges.read_flag)."""
+    flag = report_flag(printed, v, lo, hi, cmp, edge)
+    codes = [flag_code(p) for p in (printed if isinstance(printed, (list, tuple)) else [printed])]
+    return flag * 2 if flag and flag * 2 in codes and flag != "A" else flag
+
+
 _INTERPRETATION_TEXT = {"pos": "Positive", "det": "Detected"}   # HL7 ObservationInterpretation codes (#842)
 
 

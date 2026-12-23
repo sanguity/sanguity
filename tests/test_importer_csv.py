@@ -606,6 +606,12 @@ class Layouts(Written):
         r, _ = csv_labs.read_row(lambda k: typed.get(k, ""))
         self.assertEqual(r["flag"], "A", "a typed result's too")
 
+    def test_a_critical_flag_is_kept_on_the_result_and_its_row(self):
+        f = self.write("c.csv", "Date,Test,Value,Unit,Range,Flag\n2025-01-01,RDW,19.0,%,11.0-15.0,Critical High\n2025-01-01,MCH,12.0,pg,27.0-33.0,LL\n")
+        d = csv_labs.parse(f)["data"]
+        self.assertEqual({s["name"]: s["pts"][0][4] for s in d["labs"]}, {"RDW": "HH", "MCH": "LL"})
+        self.assertEqual({r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e["rows"]}, {"RDW": "HH", "MCH": "LL"})
+
     def test_a_yes_in_an_abnormal_column_is_a_flag(self):
         """#835: an "Abnormal" or "Out of range" column that answers yes or no ("Y", "Yes", "True"; "N", "No") is read
         by the one rule: a yes is a flag that says no way, placed by the range where it can be, else kept "A"; a no says

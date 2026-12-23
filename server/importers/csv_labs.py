@@ -35,8 +35,8 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, Check, NUMBER, NotRead, canonical_lab, comparator, flag_known, flag_word, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
-                     range_part, range_text, report_flag, series_name)
+from .common import (BOUNDS, Check, NUMBER, NotRead, canonical_lab, comparator, flag_known, flag_word, kept_flag, lab_day_sub, lab_day_title, loinc_of,
+                     number_text, range_edge, range_part, range_text, report_flag, series_name)
 
 NAME = "csv"
 LABEL = "Lab results spreadsheet (CSV)"
@@ -1225,7 +1225,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
     edge = range_edge(bare, lo, hi, decimal_comma)   # "<" for "<5": 5 is outside it (#780)
     flag = report_flag(flag_text, x, lo, hi, cmp, edge)   # the one rule (#817): "A" in range kept, "Abnormal" past it placed
     return {"t": t, "test": test, "x": x, "cmp": cmp if x is not None else "", "reported": reported, "unit": unit, "range": printed,
-            "lo": lo, "hi": hi, "edge": edge, "flag": flag, "panel": get("panel"), "lab": get("lab"), "loinc": get("loinc"),
+            "lo": lo, "hi": hi, "edge": edge, "flag": flag, "kept": kept_flag(flag_text, x, lo, hi, cmp, edge), "panel": get("panel"), "lab": get("lab"), "loinc": get("loinc"),
             "unread": unread}, None
 
 
@@ -1330,7 +1330,7 @@ def build(results, source=SOURCE, sub="Imported spreadsheet"):
         for r in rs:
             order = r["panel"] or r["test"]
             det = {"type": "result", "order": order, "name": r["test"], "collected": _display(r["t"]),
-                   "lab": r["lab"] or None, "dx": [], "rows": [[r["test"], r["reported"], r["unit"], r["range"], r["flag"]]],
+                   "lab": r["lab"] or None, "dx": [], "rows": [[r["test"], r["reported"], r["unit"], r["range"], r["kept"]]],
                    "report": [], "comments": [], "src": source}
             line = " · ".join(x for x in [r["panel"] if r["panel"] != r["test"] else "", r["lab"]] if x) or sub
             ids.append(add(r["t"], "labitem", r["test"], line, det, key=_key(r), abn=int(bool(r["flag"])), hidden=1))
@@ -1345,7 +1345,7 @@ def build(results, source=SOURCE, sub="Imported spreadsheet"):
             continue
         name = names[(*_test(r), _unit_key(r["unit"]))]
         s = series.setdefault(name, {"unit": r["unit"], "pts": [], "txt": []})
-        s["pts"].append([r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], source] + ([r["edge"]] if r.get("edge") else []))
+        s["pts"].append([r["t"], r["x"], r["lo"], r["hi"], r["kept"], r["reported"], source] + ([r["edge"]] if r.get("edge") else []))
         panels[name][r["panel"]] += 1
     for r in results:   # text results go with the test's main series, or one of their own
         if r["x"] is not None:
