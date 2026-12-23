@@ -557,8 +557,7 @@ function ovSteps() {
   const words = `Steps a day, ${fmtD(a + DAY)} to ${fmtD(b)}: ${hi} of ${days.size} days at 8,000 or more`;
   return [el("h3", {class: "ov-steps-h", text: head}),
     ckCalendar(days, a + DAY, b, {level: v => v < 4000 ? 1 : v < 8000 ? 2 : 3, tip: (t, v) => [el("b", {text: fmtD(t)}), el("br"), `${fmt(v)} steps`], label: words + ".", h: 150}),
-    el("div", {class: "ov-cal-key", "aria-hidden": "true"}, el("i", {class: "l0"}), "No data", " · Fewer", ...[1, 2, 3].map(i => el("i", {class: "l" + i})), "More",   // no data isn't the scale's low end
-      el("span", {class: "hint", text: "under 4,000 · 4,000–8,000 · 8,000 or more"}))];
+    el("div", {class: "ov-cal-key", "aria-hidden": "true"}, el("i", {class: "l0"}), "No data", ...["under 4,000", "4,000–8,000", "8,000 or more"].map((t, i) => el("span", {}, el("i", {class: "l" + (i + 1)}), t)))];   // each colour's steps beside it
 }
 
 /* a record's row (the Recent list's, the immunizations'): its kind's icon in its lane's colour, as on the Timeline (#354) */

@@ -2744,6 +2744,7 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 svg.ck-cal{display:block;width:100%}
 svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .ov-cal-key{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1);font-size:var(--fs-1);color:var(--muted);margin-top:var(--sp-2)}
+.ov-cal-key>span:not(.hint){display:inline-flex;align-items:center;gap:var(--sp-1);white-space:nowrap}
 .ov-cal-key i{width:11px;height:11px;border-radius:2px;display:inline-block}
 .ov-cal-key .l0{background:var(--grid)}.ov-cal-key .l1{background:var(--seq3)}.ov-cal-key .l2{background:var(--seq2)}.ov-cal-key .l3{background:var(--seq1)}
 .ov-cal-key .hint{margin:0 0 0 var(--sp-2)}
