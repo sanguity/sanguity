@@ -20,18 +20,20 @@
    the day it starts, after today (the Current row says "Starts", medStarts); never back across a gap */
 function medSince(m) {
   const s = m.spans, today = zToday();
-  let i = s.findLastIndex(x => !(x.from > today) && (medRuns(x, today) || x.to == null || !(x.to < today)));
+  let i = s.findLastIndex(x => !(x.from > today) && medRuns(x, today));
+  if (i < 0) i = s.findLastIndex(x => !(x.from > today) && (x.to == null || !(x.to < today)));
   if (i < 0) { const next = s.find(x => x.from > today); return (next || s.at(-1)).ts; }
-  while (i > 0 && (s[i - 1].te == null || s[i - 1].te >= s[i].ts - DAY)) i--;
-  return s[i].ts;
+  // (one taken beside others runs to its own end, not to the next one's day)
+  const end = x => x.until ? dayTs(x.until) : x.still ? Infinity : x.te ?? Infinity;
+  return s.slice(0, i).reduceRight((ts, x) => end(x) >= ts - DAY ? x.ts : ts, s[i].ts);
 }
 // "Since Mar 4, 2026" for one being taken, "Starts Jan 3, 2027" for one that starts after today
 const medStarts = m => `${mrStarted(m) ? "Since" : "Starts"} ${fmtD(medSince(m))}`;
 const medLastFill = m => medKept(m).reduce((a, f) => !a || f.ts > a.ts ? f : a, null);   // (refill 1) never a void claim
-/* a Past row's dates: its last listing's, else its fills' (refill 1: those not void), else none */
+/* a Past row's dates: the end of the listing it's known by (medLead), else its fills' (refill 1: those not void), else none */
 function medPastWhen(m) {
-  const s = m.spans.findLast(x => x.stopped && x.to === m.stop) || m.spans.at(-1), kept = medKept(m);
-  if (s) return [`${fmtD(m.spans[0].ts)} – ${s.te != null && s.to !== s.from ? fmtD(s.te) : "listed as " + (s.status || "stopped").toLowerCase()}`,
+  const s = medLead(m), kept = medKept(m), end = s && (s.until || s.to);
+  if (s) return [`${fmtD(m.spans[0].ts)} – ${end && end !== s.from ? fmtD(dayTs(end)) : "listed as " + (s.status || "stopped").toLowerCase()}`,
     ...(s.reason ? [` · Why it stopped: ${s.reason}`] : [])];   // (#1161) in the person's own words
   return kept.length ? [`pharmacy fills, ${fmtD(kept[0].ts)} – ${fmtD(medLastFill(m).ts)}`] : ["no pharmacy fill in the records"];
 }

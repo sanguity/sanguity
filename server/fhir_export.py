@@ -805,7 +805,7 @@ def _med_status(s):
 def _med_said(s):
     """(#1091) a listing's details as the medications the page shows say its span (medications.py: your changes made)."""
     return {"instructions": s.get("dose"), "status": _med_status(s), "prescriber": s.get("prescriber"),
-            "end": s.get("to") if s.get("stopped") else None, "reason": s.get("reason") if s.get("stopped") else None}
+            "end": s.get("until") or (s.get("to") if s.get("stopped") else None), "reason": s.get("reason") if s.get("stopped") else None}
 
 
 def _med_moved(m):

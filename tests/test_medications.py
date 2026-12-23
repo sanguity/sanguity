@@ -1135,6 +1135,83 @@ class InTheRecords(unittest.TestCase):
             profiles.delete_profile(db, pid)
         db.close()
 
+    def test_a_stop_is_the_day_of_the_listing_its_known_by(self):
+        """A later listing the records have as on hold or completed, with an end still to come, neither puts off the day a
+        medication stops (on a share link, Medications, its schedule and the calendar feed) nor counts as a time it was taken."""
+        import datetime as dt
+        from server import clock, crypto, household, med_log, med_reminders, profiles, share_links
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        made = []
+
+        def of(*rows):   # its address, and what's said of it: (the share link's until, Medications' words, the days it gives a dose, the feed's last)
+            pid = profiles.create_profile(db, f"A stop's day {len(made)} (fictional)", owner_id=uid)
+            made.append(pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            p = f"/api/profiles/{pid}"
+            self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["08:00"], "days": every, "start": iso(-9)})
+
+            def said():
+                link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                        "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                (row,) = share_links._build(db, link, iso(0), None)["medications"]
+                m, lines = med_reminders.current(db, pid)["fictorin"], med_reminders.listing(db, pid)
+                self.assertEqual((row["name"], row["instructions"], m["stop"]), ("Fictorin 5 mg tablet", "1 daily", row["until"]))
+                days = [n for n in range(-9, 50) if med_log.scheduled(lines, today + dt.timedelta(days=n), m["stop"], medications.gaps(m), m["start"], m.get("ended"))]
+                feed = " ".join(x for e in med_reminders.feed_events(db, pid, True, today)[0] for x in e["lines"])
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    page = page_js(f"DATA.medications = {json.dumps([m])}, DATA.reminders = {json.dumps(lines)}, medsLoad(), {json.dumps([iso(n) for n in range(-9, 50)])}.flatMap((d, i) => mrDoses(MEDS[0], d).length ? [i - 9] : [])",
+                                   ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                    self.assertEqual(page, days)
+                    where = page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), (m => [medPastWhen(m).join('').split(' – ')[1], medSince(m) === dayTs(m.spans.findLast(s => s.open)?.from || m.spans[0].from), mrStarted(m)])(MEDS[0])",
+                                    ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});")
+                    self.assertEqual(where[1:], [True, household.started(household._meds(db, pid, None)["fictorin"], iso(0))])
+                    if m["stop"]:
+                        d = dt.date.fromisoformat(m["stop"])
+                        self.assertEqual(where[0].split(" · ")[0], f"{d:%b} {d.day}, {d.year}")
+                return row["until"], days, feed
+            return p, said
+        five = med("a", iso(-100), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for status in ("On hold", "Completed"):
+            other = med("b", iso(-60), "Fictorin 2 mg tablet", instructions="2 daily", status=status, end=iso(40))
+            for n in (0, 3):
+                p, said = of(five, other)
+                self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(n), "reason": "why"}).status_code, 200)
+                until, days, feed = said()
+                self.assertEqual((until, days), (iso(n), list(range(-9, n + 1))))
+                self.assertNotIn(iso(40).replace("-", "")[:6], feed)
+            # stopped, then started again: the days between aren't days it was taken
+            p, said = of(five, other)
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(-6)}).status_code, 200)
+            self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-2)}).status_code, 200)
+            self.assertEqual(said()[:2], (None, [n for n in range(-9, 50) if n not in range(-5, -2)]))
+            # nothing pressed: ended by the records, that day; then started again
+            p, said = of((five[0], {**five[1], "end": iso(-20)}), other)
+            self.assertEqual(said()[0], iso(-20))
+            self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-2)}).status_code, 200)
+            self.assertEqual(said()[0], None)
+            m = self.c.get(p + "/data").json()["medications"][0]
+            self.assertEqual(medications.gaps(m), [(iso(-19), iso(-3))])
+        # the FHIR export has the end the records give, not the next listing's day, of one whose words the person changed
+        from server import fhir_export
+        (m,) = medications.history(records_of((five[0], {**five[1], "end": iso(20)}), med("b", iso(-60), "Fictorin 2 mg tablet", status="Completed")))
+        medications.apply(m, {"id": 1, "key": "fictorin", "own": False, "dose": "as I take it"})
+        self.assertEqual([(s["dose"], fhir_export._med_said(s)["end"]) for s in m["spans"]], [("as I take it", iso(20)), ("", iso(-60))])
+        # "Since" is from the first day of one that's taken still, whatever stopped after it
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            (m,) = medications.history(records_of(five, med("b", iso(-60), "Fictorin 1 mg tablet", status="Stopped"), med("c", iso(-30), "Fictorin 2 mg tablet", status="On hold", end=iso(40))))
+            (k,) = medications.history(records_of(five, med("b", iso(-60), "Fictorin 1 mg tablet", status="Stopped"), med("c", iso(-30), "Fictorin 2 mg tablet", status="Active")))
+            self.assertEqual(page_js(f"DATA.medications = {json.dumps([m, k])}, medsLoad(), MEDS.map(m => medSince(m) === dayTs({json.dumps(iso(-100))}))", ["dates.js", "meds.js", "medications.js"],
+                                     "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"), [True, True])
+        for pid in made:
+            profiles.delete_profile(db, pid)
+        db.close()
+
     def test_a_planned_stop_makes_none_on_hold_current(self):
         """Started again, then a later record of another strength on hold (or completed, or stopped): a stop planned leaves
         what's taken as it is until then, the one on hold in none of the places."""
