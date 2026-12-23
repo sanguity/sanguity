@@ -178,7 +178,7 @@ docker compose up -d --build && python3 tests/docker_smoke.py --code <setup code
 
 A new test file needs adding to the compile step and as its own step in `check.yml`, except importer tests
 (`tests/test_importer_<name>.py`), which CI finds by themselves. The tests job runs in three shards at once: mark
-the step `if: matrix.shard == N` with the shard whose run is shortest (each takes about 5-8 minutes; the job's
+the step `if: matrix.shard == N` with the shard whose run is shortest (each takes about 10-16 minutes; the job's
 comment says what's in each). `tests/test_ci_changes.py` fails on a test step with no shard.
 
 ## Where things live
@@ -449,6 +449,9 @@ while any fragment is left, as it would be missing from the release's notes.
     the release's `store-files-X.Y.Z.tar.gz`.
   - **TrueNAS:** their Renovate proposes the new version by itself; if it hasn't within two days, open an issue there.
   - **Unraid:** nothing: its template runs `:latest`, and Unraid offers the update itself.
+- **A prerelease** (`vX.Y.Z-rc.1`) is tagged on `main` too, after the same fold for X.Y.Z. A fix found after it goes to `dev`
+  as any other; then its fragment's words are moved by hand into the `## [X.Y.Z]` section (`fold` won't write a section
+  that's there, and the release fails while a fragment is left), and `dev` is merged into `main` again before the next tag.
 - **The first real run of the new release steps is `v0.4.0-rc.1`** (the owner's decision): the updater image's push,
   the attestations and the digests line in the notes have only been checked by `check.yml`'s dry run and by tests
   that read `release.yml` until then. Watch that run, and make the updater's package public after it.
