@@ -67,12 +67,12 @@ async function fresh(action, box = $("#reauth"), what = "") {
    what: the action being confirmed (#1583), shown in bold and announced; seq: fresh()'s turn token */
 async function confirmIdentity(box = $("#reauth"), what = "", seq = null) {
   if (seq === null) { cancelReauth(); seq = REAUTH_SEQ; }
-  const [pk, app] = await Promise.all([passkeysWork() && call("me/passkeys?origin=" + encodeURIComponent(location.origin))
+  const [passkey, app] = await Promise.all([passkeysWork() && call("me/passkeys?origin=" + encodeURIComponent(location.origin))
     .then(st => !st.problem && st.passkeys.some(k => k.here), () => false), call("me/2fa").then(st => st.on, () => true)]);
   if (seq !== REAUTH_SEQ) throw supersededReauth();
   // (#1109's review) with Sign in with OIDC only on, no password: a code, a passkey, or signing in again at the provider
   const only = ME.sign_in_provider?.only ? ME.sign_in_provider.label : null;
-  const ways = [!only && "your password", app && "a code from your authenticator app", pk && "a passkey", only && `signing in again with ${only}`].filter(Boolean);
+  const ways = [!only && "your password", app && "a code from your authenticator app", passkey && "a passkey", only && `signing in again with ${only}`].filter(Boolean);
   return new Promise((resolve, reject) => {
     if (seq !== REAUTH_SEQ) return reject(supersededReauth());
     let settled = false;
@@ -127,7 +127,7 @@ async function confirmIdentity(box = $("#reauth"), what = "", seq = null) {
         try { await call("me/reauth", "POST", {secret: secret.value}); done(true); } catch (e) { if (!settled) failed(e); } }},
         ...(!only ? [pwField(secret, {name: app ? "password or code" : "password"}).box, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})]
           : app ? [secret, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})] : []),
-        pk ? el("button", {class: "btn small", type: "button", text: "Use a passkey", onclick: viaPasskey}) : null,
+        passkey ? el("button", {class: "btn small", type: "button", text: "Use a passkey", onclick: viaPasskey}) : null,
         only ? el("button", {class: "btn small", type: "button", text: `Sign in again with ${only}`, onclick: viaProvider}) : null,
         el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => done(false)})),
       msg);
