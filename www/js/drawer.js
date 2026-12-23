@@ -958,7 +958,7 @@ function openEvent(e) {
     go.push(goBtn("Zoom timeline to this stay", () => drawerGuard(() => { setRange(e.ts - 3*DAY, e.te + 3*DAY); closeDrawer(); })),
       goBtn("Labs during this stay", () => drawerGuard(() => { setRange(e.ts - 3*DAY, e.te + 3*DAY); pickTab("labs"); closeDrawer(); })));   // (asked first, words typed: drawer.js)
   } else if (d.type === "exercise") {
-    facts([["Activity", d.kind], ["Duration", d.minutes + " min"], ["From", "Watch via Health Connect"]]);
+    facts([["Activity", d.kind], ["Duration", d.minutes + " min"], ["From", "A phone or watch"]]);
     kv([["Started", fmtDT(e.ts)], ["Ended", fmtDT(e.te)]]);
     if (d.hr) main.push(drawerSect("Heart rate"), workoutZones(d.hr));   // and its zones (#197, health-data.js)
     go.push(goBtn("Body and activity around this day", () => tabThen("health", () => openHealth(e.ts - 14*DAY, e.ts + 14*DAY))));   // (#1321: Body's scripts first)

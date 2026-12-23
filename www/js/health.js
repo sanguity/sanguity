@@ -446,7 +446,7 @@ function renderHealth() {
     stIn != null ? `steps averaging ${n0(stIn)} a day` : null].filter(Boolean).slice(0, 2);
   const headline = heads.length ? `${heads[0][0].toUpperCase() + heads[0].slice(1)} ${per}${heads[1] ? "; " + heads[1] : ""}.`
     : b < H.first || a > H.last ? `No readings from the phone, watch or scale ${per}.` : null;   // (blood pressure or glucose alone: the tab's name, each card its own)
-  tabHead(headline, ...keepDates(`Watch and smart scale via Health Connect${watchSynced() ? " · last sync " + fmtDT(watchSynced()) : ""}`));
+  tabHead(headline, ...keepDates(`From a phone, watch or smart scale${watchSynced() ? " · last sync " + fmtDT(watchSynced()) : ""}`));
 
   // a measure in --measure, a second beside it in --series-2 (#1265: not ink), a visit's hollow: never a kind of record's colour (#301); the
   // steps' average in --measure over their pale tint, as a sparkline's trend over its readings, not --ink (#1264)
