@@ -239,10 +239,11 @@ def _status(line):
 def _name_begun(line, name, lay):
     """Whether a line alone in its row, not read, may be the start of the test name printed under it ("NON HDL" over
     "CHOLESTEROL"), so the name read is only its end: it ends in a comma, dash or slash, the two together are a listed
-    lab, or both are in capitals, as a name is; never a comment ("Verified by repeat analysis.", "SEE NOTE")."""
+    lab, or both are in capitals, as a name is, and the name read isn't a listed lab by itself; never a comment
+    ("Verified by repeat analysis.", "SEE NOTE", "SLIGHT HEMOLYSIS" over "POTASSIUM")."""
     if len(line) > 60 or line.lower() in pdf_layouts.NOT_VALUES or not lay.PANEL.fullmatch(line) or line.endswith("."):
         return False
-    return line.endswith((",", "-", "/")) or canonical_lab(f"{line} {name}") is not None or line.isupper() and name.isupper()
+    return line.endswith((",", "-", "/")) or canonical_lab(f"{line} {name}") is not None or line.isupper() and name.isupper() and canonical_lab(name) is None
 
 
 def _read_report(rel, pages, lay, at=None, seen=None, heading=None, owns=None):
