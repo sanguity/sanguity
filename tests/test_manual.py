@@ -911,7 +911,9 @@ class AttachedFiles(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.ctx = client().__enter__()
+        # weakened: only the app's thread that reads documents isn't started: it would read what these tests count and look at
+        with mock.patch.object(ocr, "start"):
+            cls.ctx = client().__enter__()
         cls.db = dbm.connect()
         password = "maple ferry quiet lantern"   # an account of its own: Manual makes the others
         cls.uid = accounts.create(cls.db, "attach", password=password)[0]
