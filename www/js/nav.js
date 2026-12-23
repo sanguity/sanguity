@@ -164,7 +164,7 @@ function phoneSheet(title, ...kids) {
   const id = "sheet" + (phoneSheet.n = (phoneSheet.n || 0) + 1);
   const d = el("dialog", {class: "sheet", "aria-labelledby": id},
     el("div", {class: "sheet-hd", "data-grab": ""}, el("h2", {id, text: title}),
-      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", onclick: () => d.close()}, icon("x"))), ...kids);
+      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", onclick: () => d.sgDismiss ? d.sgDismiss() : d.close()}, icon("x"))), ...kids);
   document.body.append(d);
   return d;
 }
