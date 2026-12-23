@@ -23,7 +23,7 @@ import re
 
 from . import csv_labs as _csv
 from ._claims import Claims, hkey, nice_drug
-from .common import MAX_MONEY, Check, number_text, too_much_money
+from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
 
 NAME = "claims-csv"
 LABEL = "Insurance claims spreadsheet (EOB CSV)"
@@ -118,7 +118,7 @@ def _header(lines):
 def reads(files):
     """(importers.unread) The spreadsheets parse() reads: those whose column names it knows."""
     return {rel for rel, path in _csv._candidates(files)
-            if (h := _header(_csv._read_text(path, limit=16384).split("\n"))) and all(f in h[3] for f in REQUIRED)}
+            if (h := _header(_csv.head_lines(path))) and all(f in h[3] for f in REQUIRED)}
 
 
 def detect(files):
@@ -224,15 +224,15 @@ def parse(files, mapping=None, insurer=None):
         try:
             rows, cols = _rows(rel, path, mapping)
         except ValueError as e:
-            errors.append(str(e))
+            errors.append((rel, str(e)))
             continue
         found.append((rel, rows, cols))
     if not found:
         if errors:
-            raise ValueError(errors[0] if len(errors) == 1 else " ".join(errors))
+            raise ValueError(" ".join(e for _, e in errors))
         raise ValueError("The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from.")
-    for e in errors:
-        warn.add(f"Not read: {e}")
+    for rel, e in errors:
+        warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
     claims = collections.OrderedDict()   # claim number (or row) -> rows, in file order
     for rel, rows, cols in found:

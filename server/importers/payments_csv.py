@@ -56,7 +56,7 @@ from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from . import _payments as pay
 from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
-from .common import MAX_MONEY, Check, too_much_money
+from .common import MAX_MONEY, Check, NotRead, too_much_money
 
 NAME = "payments-csv"
 LABEL = "Payments spreadsheet (CSV)"
@@ -135,7 +135,7 @@ def _header(lines):
 def reads(files):
     """(importers.unread) The spreadsheets parse() reads: those whose column names it knows."""
     return {rel for rel, path in _csv._candidates(files)
-            if (h := _header(_csv._read_text(path, limit=16384).split("\n"))) and all(f in h[3] for f in REQUIRED)}
+            if (h := _header(_csv.head_lines(path))) and all(f in h[3] for f in REQUIRED)}
 
 
 def detect(files):
@@ -246,15 +246,15 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         try:
             rows, cols = _rows(rel, path, mapping)
         except ValueError as e:
-            errors.append(str(e))
+            errors.append((rel, str(e)))
             continue
         found.append((rel, rows, cols))
     if not found:
         if errors:
-            raise ValueError(errors[0] if len(errors) == 1 else " ".join(errors))
+            raise ValueError(" ".join(e for _, e in errors))
         raise ValueError("The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from.")
-    for e in errors:
-        warn.add(f"Not read: {e}")
+    for rel, e in errors:
+        warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
     # (#1956) keys from the text as kept, long numbers masked; olds: the key the 0.3 reader gave the row (from the text as
     # read), kept as "before" where it differs, so a file uploaded before is still found as here (preview.find)

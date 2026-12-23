@@ -57,7 +57,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
-from .common import MAX_MONEY, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-qif"
 LABEL = "QIF"
@@ -307,7 +307,7 @@ def _files(files):
     for rel in sorted(files):
         path = files[rel]
         if not _header(_first(path)):
-            warn.add(NOT_QIF.format(rel=rel))
+            warn.add(NotRead(NOT_QIF.format(rel=rel), rel))
             continue
         if os.path.getsize(path) > _csv.MAX_BYTES:
             raise ValueError(TOO_BIG.format(rel=rel))

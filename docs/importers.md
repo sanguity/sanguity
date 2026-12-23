@@ -44,7 +44,11 @@ beside them. An upload is read by one importer; what was chosen (a zip, a loose 
 it read nothing of, and that some importer would read by itself, is named to the person (`importers.unread`). Without
 `reads`, a thing is this format's when `detect` finds it to be. An importer whose `parse` takes files its `detect`
 scores 0, or reads only one file of its kind, needs it. `exports(files) -> {root: set}` (optional): each export of this
-format at any depth, with its own files (`common.under`); each is one thing where a folder was dropped.
+format at any depth, with its own files (`common.under`); each is one thing where a folder was dropped. A thing whose own
+importer would refuse it (its `reads` of the thing alone is empty: a claims spreadsheet without a column it needs) is
+named without the advice to add it by itself. A `parse` that leaves out one of several files warns with
+`common.NotRead(text, file, why=True)`, `why` where the text says what the file lacks: it's shown open beside the
+file's name, or dropped where the file only needs to be added by itself.
 
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and

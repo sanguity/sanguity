@@ -19,6 +19,16 @@ class Check(str):
     was read (#1383: dates that could be read either way)."""
 
 
+class NotRead(str):
+    """A warning that an importer didn't read one of the upload's files. file: its path; why: it says what the file lacks
+    (the columns to name), so it's worth keeping when the file is named as not read too (importers._notes)."""
+
+    def __new__(cls, text, file, why=False):
+        self = super().__new__(cls, text)
+        self.file, self.why = file, why
+        return self
+
+
 def under(files, roots, held):
     """{root: its files} for the exports in an upload (importers.unread): each file with the nearest of roots ("" or
     "x/y/") it sits under, where held(its path below it). One pass over the files."""

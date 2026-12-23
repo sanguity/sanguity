@@ -34,7 +34,7 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, Check, NUMBER, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
+from .common import (BOUNDS, Check, NUMBER, NotRead, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
                      range_part, range_text, report_flag, series_name)
 
 NAME = "csv"
@@ -274,8 +274,15 @@ def _candidates(files):
 # ------------------------------------------------------------------ detect
 def reads(files):
     """(importers.unread) The spreadsheets parse() reads: those whose column names it knows."""
-    return {rel for rel, path in _candidates(files)
-            if (h := _header(_read_text(path, limit=HEAD_BYTES).split("\n"))) and all(f in h.cols for f in REQUIRED)}
+    return {rel for rel, path in _candidates(files) if (h := _header(head_lines(path))) and all(f in h.cols for f in REQUIRED)}
+
+
+def head_lines(path):
+    """The lines detect() looks at; none of a file that can't be read as text, which parse() leaves out."""
+    try:
+        return _head(path).split("\n")
+    except (OSError, UnicodeError):
+        return []
 
 
 def detect(files):
@@ -891,15 +898,15 @@ def parse(files, mapping=None, header_rows=None):
         try:
             read = _rows(rel, path, file_map, per_file and file_map is not None, (header_rows or {}).get(rel))
         except ValueError as e:
-            errors.append(str(e))
+            errors.append((rel, str(e)))
             continue
         found.append((rel, *read))
     if not found:
         if errors:
-            raise ValueError(errors[0] if len(errors) == 1 else " ".join(errors))
+            raise ValueError(" ".join(e for _, e in errors))
         raise ValueError("The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from.")
-    for e in errors:
-        warn.add(f"Not read: {e}")
+    for rel, e in errors:
+        warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
     results = []   # dicts per row, across files
     for rel, rows, cols, header, above, inside in found:
