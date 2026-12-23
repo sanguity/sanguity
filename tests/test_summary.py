@@ -128,7 +128,7 @@ COND = {"type": "Diagnosis"}
 PROBLEMS = {"built": day(0), "source": "fictional", "events": [], "details": {}, "costs": [], "upcoming": [],
             "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "n": 1, "txt": [], "pts": [[day(-5), 250, 20, 200, "H", "250"]]}],
             "problems": [
-                {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Maple Street Clinic"},
+                {**COND, "name": "Hodgkin lymphoma", "status": "In remission", "date": "2015-04-02", "src": "Maple Street Clinic"},
                 {**COND, "name": "hodgkin lymphoma", "status": "In remission", "date": "2019-06-01", "src": "Riverside Oncology"},
                 {**COND, "name": "Hypothyroidism", "status": "Active", "date": "2018", "src": "Maple Street Clinic"},
                 {**COND, "name": "Psoriasis", "status": "", "src": "Maple Street Clinic"},
