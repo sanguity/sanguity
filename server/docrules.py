@@ -30,9 +30,9 @@ class RuleError(doccat.CatalogError):
 
 
 def tokens(s):
-    """The words of s, lower case (casefolded), whole words of letters and digits: whitespace and punctuation between
-    them folded away. [] for what isn't text."""
-    return _WORD.findall(s.casefold()) if isinstance(s, str) else []
+    """The words of s, lower case (casefolded), accents off (documents.unaccented), whole words of letters and digits:
+    whitespace and punctuation between them folded away. [] for what isn't text."""
+    return _WORD.findall(documents.unaccented(s.casefold())) if isinstance(s, str) else []
 
 
 def prepared(name, text):
