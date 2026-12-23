@@ -273,6 +273,17 @@ class Files(unittest.TestCase):
             kept = updates.check(db)
         self.assertEqual(kept["problem"], "The answer couldn't be read: it is nested more than 100 levels deep, so it wasn't read.")
 
+    def test_a_line_nested_too_deeply_is_told_apart_from_one_that_isnt_json(self):
+        from server.importers import fhir
+        path = os.path.join(TMP, "mixed.ndjson")
+        deep = '{"resourceType":"Patient","id":"2","x":%s}\n' % nested(150)
+        with open(path, "w") as f:
+            f.write('{"resourceType":"Patient","id":"1"}\n' + deep + "{cut short\n" + deep)
+        warnings = []
+        self.assertEqual([r["id"] for r, _ in fhir._load({"mixed.ndjson": path}, warnings)], ["1"])
+        self.assertEqual(warnings, ["mixed.ndjson: skipped 1 line that weren't valid JSON.",
+                                    "mixed.ndjson: skipped 2 lines nested more than 100 levels deep."])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
