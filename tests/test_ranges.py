@@ -1757,6 +1757,24 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(find(one("A", None, None), one("B", 1, 9)), "2 tests, the latest drawn Dec 14, 2026; none is outside its reference range or flagged on its report at its latest result; "
                                                                      "1 of 2 came with no reference range. " + self.ONLY)
 
+    def weight(self, milestone):
+        """[the weight tile's change line, its sparkline's first and last days, Body and activity's words]: 200 lb in May 2025, 170 in Jan 2026, 180 on Dec 10."""
+        pts = [["2025-05-02T08:00:00", 200], ["2025-12-01T08:00:00", 172], ["2026-01-05T08:00:00", 170], ["2026-12-10T08:00:00", 180]]
+        return page_js("""(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-17T12:00:00Z"); var drawn, words;
+          primaryMs = () => (%s); rolling = pts => pts; ckSpark = (pts, o) => { drawn = [...[pts[0], pts.at(-1)].map(p => isoDay(p.ts)), isoDay(o.trend[0][0])]; return null; };
+          aboutWords = t => { words = t; return null; }; WATCH = null; homeTiles = ovSteps = () => []; el = (o => (...a) => Object.assign(o(...a), {querySelector: () => null}))(el);
+          SERIES.splice(0, 9, {key: "weight", name: "Weight", unit: "lb", watch: true, pts: %s.map(([t, v]) => Object.assign([t, v], {ts: zParse(t)}))});
+          const c = ovReadings()[0]; return [said(c), drawn, words]; })()""" % (json.dumps(milestone), json.dumps(pts)), SAY_FILES, "var WATCH, rolling, lcLabel = s => s.toLowerCase();" + SAY_PAGE)
+
+    def test_the_weight_tiles_line_starts_where_its_number_does(self):
+        text, drawn, words = self.weight({"date": "2025-05-10", "label": "Diagnosis"})
+        self.assertIn("\u2193 20.0 lb since diagnosis", text.replace("\u00a0", " "))
+        self.assertEqual(drawn, ["2025-05-02", "2026-12-10", "2025-05-02"], "200 to 180: a line that falls, as its number says")
+        self.assertIn("since diagnosis for weight", words)
+        _, drawn, words = self.weight(None)
+        self.assertEqual(drawn, ["2026-01-05", "2026-12-10", "2026-01-05"])
+        self.assertIn("the last year for weight", words)
+
     ONLY = "This counts only the results on this page, each in the unit shown."
 
     def test_a_shared_pages_times_say_their_offset(self):

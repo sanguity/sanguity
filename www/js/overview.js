@@ -469,17 +469,18 @@ function watchTiles() {
       const at = pm ? s.pts.filter(p => Math.abs(p.ts - dx) < 75 * DAY).sort((a, b) => Math.abs(a.ts - dx) - Math.abs(b.ts - dx))[0] : null;
       const d = at && last !== at ? last[1] - at[1] : null;
       if (d != null) ovWeightSince = lcLabel(pm.label);
-      // the scale's readings left out (store.js weightsOut, #754) over the sparkline's year and after the latest kept,
+      const from = d != null ? Math.min(at.ts, last.ts) : last.ts - 365 * DAY + 1;   // the line from the weight the number compares with, else a year
+      // the scale's readings left out (store.js weightsOut, #754) over the sparkline's time and after the latest kept,
       // said as Body says them: a later one was the latest nowhere, and said nowhere (#783)
-      const gone = (s.out || []).filter(p => p.ts > last.ts - 365 * DAY).length;
+      const gone = (s.out || []).filter(p => p.ts >= from).length;
       out.push(el("button", {class: "tile", onclick: () => { if (pm) periodVisit(msKey(pm), "health"); pickTab("health"); }},
         el("span", {class: "lbl", text: "Weight"}),
         el("span", {class: "val"}, last[1].toFixed(1), el("small", {text: s.unit})),
         ucOrig(s, last) ? el("span", {class: "orig", text: "Reported " + ucOrig(s, last)}) : null,   // #41
         el("span", {class: "delta"}, keepDates((d != null ? `${chgWords(d, Math.abs(d).toFixed(1), " " + s.unit)} since ${lcLabel(pm.label)} · ${fmtD(last.ts)}` : fmtD(last.ts))
           + (gone ? ` · ${gone} scale reading${gone === 1 ? "" : "s"} left out` : ""))),
-        ckSpark(s.pts.filter(p => p.ts > last.ts - 365 * DAY), {band: false, color: "var(--measure)",   // faint each reading, bold the 7-day average, as the watch's
-          trend: rolling(s.pts.map(p => [p.ts, p[1]]), 7).filter(([t]) => t > last.ts - 365 * DAY)})));
+        ckSpark(s.pts.filter(p => p.ts >= from), {band: false, color: "var(--measure)",   // faint each reading, bold the 7-day average, as the watch's
+          trend: rolling(s.pts.map(p => [p.ts, p[1]]), 7).filter(([t]) => t >= from)})));
       continue;
     }
     // the 4 weeks before only with 4 weeks of history; "as of" its last day where the watch stopped syncing, as labTile's:
@@ -509,7 +510,7 @@ function ovReadings() {
   const key = watch.length ? "Faint line: each reading; bold line: 7-day average." : "";
   return [el("div", {class: "card ov-card", id: "ovReadings"},
     ovHead("Body and activity", hint || key ? el("p", {class: "hint", text: [hint ? capFirst(hint) + "." : "", key].filter(Boolean).join(" ")}) : null),
-    watch.length ? aboutWords("Sparklines show the last 30 days for the watch and the last year for weight: faint, each reading; bold, the 7-day average.") : null,
+    watch.length ? aboutWords(`Sparklines show the last 30 days for the watch and ${ovWeightSince ? `the time since ${ovWeightSince}` : "the last year"} for weight: faint, each reading; bold, the 7-day average.`) : null,
     watch.length || home.length ? el("div", {class: "tiles ov-read"}, ...watch, ...home) : null, ...steps)];
 }
 /* the watch's steps over the last year as a calendar (chartkit.js ckCalendar): a week a column, a day a row, darker
