@@ -2163,6 +2163,41 @@ class Backups(unittest.TestCase):
         self.assertNotIn("web/planted.conf", got["restored"])
         self.assertFalse(os.path.exists(os.path.join(folder, "web")))
 
+    def test_13e0_several_starts_upgrade_an_old_database_once(self):
+        """The app and commands begun at the same moment on an older version's database: one runs each step, the others go
+        on from it (they stopped on "duplicate column name"). A step that fails is rolled back whole."""
+        path = os.path.join(TMP, "old-13e0.db")
+        con = sqlite3.connect(path)
+        for sql in dbm.SCHEMA[:60]:
+            con.executescript(sql)
+        con.execute("PRAGMA user_version=60")
+        con.commit()
+        con.close()
+        code = ("import sys, time; from server import db\ntime.sleep(max(0, float(sys.argv[2]) - time.time()))\n"
+                "c = db.connect(); db.upgrade(c); print(c.execute('PRAGMA user_version').fetchone()[0])")
+        folder = os.path.join(TMP, "old-13e0")
+        os.makedirs(folder)
+        shutil.copy(path, os.path.join(folder, "sanguity.db"))
+        at = str(time.time() + 1.5)
+        runs = [subprocess.Popen([sys.executable, "-c", code, "x", at], cwd=ROOT, env={**os.environ, "SANGUITY_DATA": folder},
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(6)]
+        for p in runs:
+            out, err = p.communicate(timeout=60)
+            self.assertEqual((p.returncode, out.strip()), (0, str(len(dbm.SCHEMA))), err[-600:])
+        fresh, got = sqlite3.connect(":memory:"), sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        for sql in dbm.SCHEMA:
+            fresh.executescript(sql)
+        schema = lambda c: sorted(map(tuple, c.execute("SELECT type, name, sql FROM sqlite_master")))
+        self.assertEqual(schema(got), schema(fresh), "every step as it is written, its triggers and all")
+        got.close()
+        con = sqlite3.connect(path, isolation_level=None)
+        self.addCleanup(con.close)
+        before = schema(con)
+        with mock.patch.object(dbm, "SCHEMA", [*dbm.SCHEMA[:60], "CREATE TABLE zq7(a); INSERT INTO zq7 VALUES(1); SELECT nothing FROM nowhere;"]), \
+                self.assertRaises(sqlite3.OperationalError):
+            dbm.upgrade(con)
+        self.assertEqual((schema(con), con.execute("PRAGMA user_version").fetchone()[0]), (before, 60))
+
     def test_13e_an_older_app_stops_on_a_newer_database(self):   # #1215.6
         folder = os.path.join(TMP, "newer-1215")
         os.makedirs(folder)
