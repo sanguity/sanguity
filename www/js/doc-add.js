@@ -353,6 +353,7 @@ async function docScanPage(file, n) {
    the page's body) on the first document added's row, as a Delete puts it on the list (documents.js docFocusFirst) */
 async function docAddDone(pid, {added, skipped, linked}, focus = false, link = null) {
   const n = added.length;
+  docsFoundAgain();   // (what's searched for may be in it: util-app.js)
   if (typeof SgSources !== "undefined") return SgSources.docsAdded(pid, added, focus);   // on Sources: said there, with the way to them (#1862)
   if (link && typeof recDocsAdded === "function") return recDocsAdded(pid, {added, skipped, linked}, link);   // (documents 3b) back to the record's drawer
   toast(!n ? "Nothing added: every file is already here." : n === 1 ? `Added ${added[0].title}.` : `Added ${n} documents.`);

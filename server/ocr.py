@@ -945,6 +945,13 @@ def snippet(text, q, width=120):
     return ("…" if start > 0 else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
+def still_reading(db, pid):
+    """Whether the text of one of profile pid's documents is still to be read, so a search may find more later."""
+    return available() and db.execute(f"""SELECT 1 FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+        WHERE d.profile_id=? AND d.ext IN ({_TYPES_SQL}) AND (t.state IS NULL OR (t.state = 'reading' AND t.tries < ?)) LIMIT 1""",
+                                      (pid, *TYPES, TRIES)).fetchone() is not None
+
+
 def words_found(db, pid, q):
     """The Documents page's search of the texts, each of q's words on its own: {"events", as search gives them, "words":
     {document id: those of q's words its text has}, "snippets": {document id: snippet(its text, q; else, where the words

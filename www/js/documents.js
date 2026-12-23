@@ -39,10 +39,10 @@ const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would 
 const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set(), linked: new Set()},
   key: false, shown: DOC_PAGE, picked: new Set(), pid: null};   // pid: the profile its tags and Froms are of (documents 5)
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
-let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", hit: () => undefined};   // the text search's last answer
+let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", gen: 0, hit: () => undefined};   // the text search's last answer (gen: util-app.js DOCS_GEN)
 let docUI = null;
 let docNext = null;   // (docWaitAsk) the list just asked for, put in place with the records it came with
-storeOn(["events"], () => { docList = docNext && docNext.pid === PROFILE?.id ? docNext : null; });   // the records changed (an edit, an import): asked again as the tab is drawn
+storeOn(["events"], () => { docsFoundAgain(); docList = docNext && docNext.pid === PROFILE?.id ? docNext : null; });   // the records changed (an edit, an import): asked again as the tab is drawn
 
 const docCount = n => `${n} document${n === 1 ? "" : "s"}`;
 const docWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -170,6 +170,8 @@ function docSpot() {
 }
 function docApply(next, data, was) {
   const spot = docSpot();
+  docsFoundAgain();   // (a text read since may have what was searched for)
+  docTextSearch();
   if (data) {
     docReadRev = `${next.pid}:${next.rev}`;
     docNext = next;
@@ -302,14 +304,14 @@ function docMatch(all, st, hit) {
 /* the text search: from 3 letters, 300 ms after the last key; its answer kept only for the query and profile it was asked for */
 function docTextSearch() {
   clearTimeout(docTimer);
-  const q = docState.q.trim(), pid = PROFILE && PROFILE.id, seq = ++docSeq;
-  if (q.length < 3 || pid == null) { docFound = {pid, q, hit: () => undefined}; return; }
+  const q = docState.q.trim(), pid = PROFILE && PROFILE.id, seq = ++docSeq, gen = DOCS_GEN;
+  if (q.length < 3 || pid == null) { docFound = {pid, q, gen: DOCS_GEN, hit: () => undefined}; return; }
   docTimer = setTimeout(() => {
     api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify({q, snippets: true})})
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(j => {
         if (seq !== docSeq || docState.q.trim() !== q || !PROFILE || PROFILE.id !== pid) return;   // a late answer: another query or profile
-        docFound = {pid, q, hit: docTextHits(j)};
+        docFound = {pid, q, gen, hit: docTextHits(j)};
         if (state.tab === "documents") keepFocus(docDraw);
       }, () => {});
   }, 300);
@@ -389,7 +391,7 @@ function renderDocuments() {
   docUI.rules.href = `sharing.html?profile=${PROFILE.id}#docrules`;
   if (box.firstChild !== docUI.wrap || box.childNodes.length > 1) box.replaceChildren(docUI.wrap);
   docPlace();
-  if (docFound.pid !== (PROFILE && PROFILE.id)) docTextSearch();   // another profile: its own text search
+  if (docFound.pid !== (PROFILE && PROFILE.id) || docFound.gen !== DOCS_GEN) docTextSearch();   // another profile, or the records changed: its own text search
   docLoad();
   docDraw();
   docWaitWatch();

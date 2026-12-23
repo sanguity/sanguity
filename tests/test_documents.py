@@ -198,6 +198,28 @@ class SearchWords(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class FoundAgain(unittest.TestCase):
+    """www/js/util-app.js docsFound, with core.js's and palette.js's copies: a search of the documents' text is asked again
+    once the records changed, a text was read, or, while one is still being read, a few seconds later"""
+
+    def test_asked_again(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        src = lambda f: open(os.path.join(ROOT, "www", "js", f), encoding="utf-8").read()   # noqa: E731, SIM115
+        util = re.search(r"^const DOCS_FOUND = .*?^}$(?:\n^function docsFoundAgain.*?$)?", src("util-app.js"), re.M | re.S).group(0)
+        core = re.search(r"^const DOC_HITS = .*?^}$", src("core.js"), re.M | re.S).group(0)
+        pal = re.search(r"^  const TEXT = .*?^  }$", src("palette.js"), re.M | re.S).group(0)
+        docs = re.search(r"^storeOn\(\[\"events\"\].*?$", src("documents.js"), re.M).group(0)
+        got = page_js("""(async () => {
+          const settle = async () => { for (let i = 0; i < 50; i++) await null; }, look = async () => { docHits("denial"); textHits("denial"); await settle(); return [ASKED, [...docHits("denial")], [...textHits("denial")]]; };
+          const out = [await look(), await look()];
+          ANSWER = {events: [4], reading: true}; CHANGED(); out.push(await look(), await look()); TIMERS.splice(0).forEach(f => f()); ANSWER = {events: [4, 5]}; out.push(await look()); return [out, TIMERS.length]; })()""", [],
+                      """var PROFILE = {id: 1}, ASKED = 0, ANSWER = {events: []}, TIMERS = [], state = {q: ""}, renderAll = () => {}, docList = null, docNext = null, CHANGED = null, storeOn = (p, f) => { CHANGED = f; },
+                      setTimeout = f => TIMERS.push(f), pid = () => 1, dlg = {}, input = {value: ""}, api = async () => { ASKED++; const j = ANSWER; return {ok: true, json: async () => j}; };\n""" + "\n".join((util, core, pal, docs)))
+        self.assertEqual(got, [[[1, [], []], [1, [], []], [2, [4], [4]], [2, [4], [4]], [3, [4, 5], [4, 5]]], 0])
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class DetailsForm(unittest.TestCase):
     """www/js/doc-details.js: what a document's Details form sends, and what it says when it's refused"""
 
@@ -431,6 +453,18 @@ class Listing(unittest.TestCase):
         self.assertIn(WORD, got["snippets"][self.docs["scan.png"]].lower())
         self.assertEqual(self.opened(), before, "a search, and its snippets, open no document")
         self.assertEqual(self.c["lee"].post(url, json={"q": WORD, "snippets": True}, headers=H).status_code, 404)
+        # one still to be read: the page asks again later
+        dbx = dbm.connect()
+        try:
+            state = lambda st: dbx.execute("UPDATE document_text SET state=?, tries=1 WHERE doc_id=?", (st, self.docs["scan.png"]))   # noqa: E731
+            state("reading")
+            try:
+                with mock.patch.object(ocr, "available", return_value=True):
+                    self.assertEqual(self.c["kim"].post(url, json={"q": WORD}, headers=H).json(), {"events": [], "reading": True})
+            finally:
+                state("found")
+        finally:
+            dbx.close()
         # the words anywhere in it, in any order; one it hasn't is left to the title, tags, From and notes (the page's)
         got = self.c["kim"].post(url, json={"q": f"nowhereword {WORD}", "snippets": True}, headers=H).json()
         self.assertEqual((got["events"], got["words"]), ([], {self.docs["scan.png"]: [WORD]}))
