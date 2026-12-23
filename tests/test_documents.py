@@ -473,7 +473,7 @@ class Listing(unittest.TestCase):
             state = lambda st: dbx.execute("UPDATE document_text SET state=?, tries=1 WHERE doc_id=?", (st, self.docs["scan.png"]))   # noqa: E731
             state("reading")
             try:
-                with mock.patch.object(ocr, "available", return_value=True):
+                with mock.patch.object(ocr, "available", return_value=True):   # weakened: that text recognition is installed; nothing is read here
                     self.assertEqual(self.c["kim"].post(url, json={"q": WORD}, headers=H).json(), {"events": [], "reading": True})
             finally:
                 state("found")
