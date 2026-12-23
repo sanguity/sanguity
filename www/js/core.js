@@ -344,7 +344,7 @@ barOrSheet();
 function phoneBar() {
   const pick = $(".period-pick"), filters = $(".filters"), v = $(`#view-${state.tab}`);
   const bar = PHONE.matches && v && !v.hidden && (v.querySelector(".chart-bar") || state.tab === "timeline" && $("#tabHd .tl-head")),   // (the Timeline's, in the page header: #696, #1292)
-    to = bar && !bar.closest("[hidden]") ? bar : filters;
+    to = bar && !recordless() && !bar.closest("[hidden]") ? bar : filters;
   if (pick && pick.parentNode !== to) to.prepend(pick);
   const reset = $("#periodReset"), after = PHONE.matches ? pick : $("#dates"), strip = $("#strip");
   if (reset && after && reset.previousElementSibling !== after) after.after(reset);

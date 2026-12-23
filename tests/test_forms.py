@@ -5,7 +5,7 @@ both scrolled into sight; it goes as the field is typed in, and the next send's 
 
   python3 tests/test_forms.py
 """
-import json, os, sys, unittest
+import json, os, re, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -196,6 +196,17 @@ var ON = {}; document.addEventListener = (t, f) => { (ON[t] ||= []).push(f); }; 
         rule = css[css.index(".jform .toggle:has(>input:not(:checked))::before{"):].split("}")[0]
         self.assertIn("border:1px solid currentColor", rule)
         self.assertIn('content:""', rule)
+
+
+class PeriodBar(unittest.TestCase):
+    def test_none_over_a_profile_with_no_records(self):
+        with open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = "\n".join(re.search(p, src, re.S).group(0) for p in (r"function periodBar\(.*?\n}", r"const recordless = .*?;"))
+        got = page_js("""[["labs", 0], ["costs", 0], ["medications", 0], ["health", 0], ["labs", 1], ["overview", 1]].map(([t, n]) => {
+            state.tab = t; DATA.events = Array(n).fill({}); periodBar(); return bar.style.display; })""", [],
+                      "var bar = {style: {}}, state = {}, booted = false, MEDS = [], WATCH = null, $ = () => bar; DATA = {imports: {}, events: [], labs: []};" + code)
+        self.assertEqual(got, ["none"] * 4 + ["", "none"])
 
 
 class Install(unittest.TestCase):
