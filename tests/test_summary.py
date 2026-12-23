@@ -1190,6 +1190,32 @@ class Summary(unittest.TestCase):
         self.assertEqual([summary.allergy_level({"severity": s, "criticality": c}) for s, c in (("", ""), ("Mild", ""), ("", "High"))],
                          ["", "Mild", "Criticality: High"], "never a dangling label")
 
+    def labs_profile(self, name, *labs):
+        db = dbm.connect()
+        pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**PROBLEMS, "problems": [], "labs": [{"unit": "", "src": "Lab", **x} for x in labs]}, "upload", fmt="fhir")
+        db.close()
+        return pid
+
+    def test_ranges_are_printed_with_their_own_digits(self):
+        """A range's limits as the report gives them, not rounded: a value a little outside one never sits beside a range that
+        holds it. A small change isn't "+0"."""
+        pid = self.labs_profile("Digits (fictional)", *({"name": n, "pts": [[day(-40), a, lo, hi, None], [day(-3), b, lo, hi, None]]} for n, a, b, lo, hi in (
+            ("BCR-ABL1", 0.0032, 0.0041, None, 0.0032), ("Osmolality", 280, 299.6, 275.5, 299.5), ("Specific gravity", 1.01, 1.003, 1.005, 1.03),
+            ("TSH", 1.5, 3.745, 0.358, 3.74), ("Sodium", 140, 150, 135.0, 145.0))))
+        s = self.preview_of(pid, sections=["out_of_range", "trends"], since=d(-30), labs=["BCR-ABL1"])
+        want = {"BCR-ABL1": "≤ 0.0032", "Osmolality": "275.5–299.5", "Specific gravity": "1.005–1.03", "TSH": "0.358–3.74", "Sodium": "135–145"}
+        self.assertEqual({r["name"]: r["range"] for r in s["out_of_range"]}, want)
+        self.assertEqual({r["name"]: r["value"] for r in s["out_of_range"] if r["name"] in ("BCR-ABL1", "Sodium")}, {"BCR-ABL1": "0.0041", "Sodium": "150"})
+        (t,) = s["trends"]
+        self.assertEqual((t["then"]["value"], t["now"]["range"], t["change"]), ("0.0032", "≤ 0.0032", "+0.0009"))
+        text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", headers=H,
+                                            json=self.opts(appointment=None, sections=["out_of_range", "trends"], since=d(-30), labs=["BCR-ABL1"])).content)[1]
+        for x in ("275.5–299.5", "1.005–1.03", "0.358–3.74", "<= 0.0032 on report"):
+            self.assertIn(x, text)
+        self.assertEqual([summary.fmt_num(v) for v in (0, 0.0, 0.0041, -0.0009, 0.00001234, 0.01, 0.126, 5)], ["0", "0", "0.0041", "-0.0009", "0.000012", "0.01", "0.13", "5"])
+
     def test_conditions_capped_and_never_dropped_silently(self):   # #1373
         rows = [{**COND, "name": f"Fictional condition {i:02d}", "status": "Resolved", "src": "Maple Street Clinic"} for i in range(1, 17)]
         pid = self.problems_profile("Many PDF (fictional)", rows)

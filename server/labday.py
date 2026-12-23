@@ -18,18 +18,12 @@ import datetime
 
 from . import pdfdoc, ranges, records, settings, summary, units
 from .importers import common
-from .summary import INK, MARGIN, MUTED, fmt_date, out_of_range, value_text
+from .summary import INK, MARGIN, MUTED, fmt_date, out_of_range, stored, value_text
 
 SPANS = [("6m", "6 months", 6), ("1y", "1 year", 12), ("2y", "2 years", 24), ("5y", "5 years", 60), ("all", "Everything", None)]
 DEFAULT_SPAN = "2y"
 MAX_CHARTS, MAX_MORE = 100, summary.MAX_PICKED
 CHART_H, CHART_COLS = 88, 2
-
-
-def stored(v):
-    """A range's limit as it's stored (what the drawer and Labs print, ranges.js rangeWords): "0.699", not fmt_num's
-    "0.7", so a value of 0.699 never sits beside a range that seems to leave it out."""
-    return f"{v:.10g}"
 
 
 class LabDayError(ValueError):
