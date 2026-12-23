@@ -392,10 +392,11 @@ def _profile(db, pid, docs):
             except edits.EditError:
                 continue
             plan.append((d, key, x))
-        names = []
+        names, person = [], ""
         if any(d["by_hand"] and d["id"] in found for d, _, _ in plan):
             page = records.page(db, pid)
             names = docsuggest.names_of(json.loads(page[0])) if page else []
+            person = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
         today = clock.today()
         with dbm.transaction(db):
             wrote = False
@@ -407,7 +408,7 @@ def _profile(db, pid, docs):
                 text = _text(db, d["id"]) if d["id"] in found else None   # one at a time, never the batch's together
                 out, _ = run(rules, body, prepared(x.get("title") or "", text), known)
                 if d["by_hand"] and text is not None and out.get("filed") is False and "suggest" not in out:
-                    got = docsuggest.suggest(text, names, today, {"title": x.get("title"), "date": x.get("t"), "from": out.get("from")})
+                    got = docsuggest.suggest(text, names, today, {"title": x.get("title"), "date": x.get("t"), "from": out.get("from")}, person)
                     if got:
                         out["suggest"] = got
                 if out != body:
