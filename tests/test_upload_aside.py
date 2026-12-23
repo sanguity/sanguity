@@ -865,7 +865,7 @@ class Unread(_Files, unittest.TestCase):
         self.assertNotIn("Not read", j["message"])
 
     def test_a_claims_spreadsheet_that_lacks_a_column_beside_one_that_is_read(self):
-        missing = "Not read in this import: b.csv. Something Sanguity needs from it, such as a column, is missing."
+        missing = "Not read in this import: b.csv. Something about it, such as a missing column, keeps Sanguity from reading it."
         for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (self.PAY, "payments-csv"), (LAB_CSV, "csv")):
             pid = fresh()
             files = {"good.csv": good, "b.csv": self.SHORT}
@@ -887,22 +887,48 @@ class Unread(_Files, unittest.TestCase):
     def test_no_advice_that_cant_work(self):
         j = read(fresh(), {"summary.xml": self.CCD, "b.csv": self.SHORT})
         self.assertEqual(j["unread"], ["b.csv"])
-        self.assertEqual(j["check"][-1], "Not read in this import: b.csv. Something Sanguity needs from it, such as a "
-                                         "column, is missing.")
+        self.assertEqual(j["check"][-1], "Not read in this import: b.csv. Something about it, such as a missing column, "
+                                         "keeps Sanguity from reading it.")
         j = read(fresh(), {"summary.xml": self.CCD, "a.csv": LAB_CSV, "b.csv": self.SHORT, "c.csv": self.SHORT})
         self.assertEqual(j["check"][-1], "Not read in this import: a.csv. Sanguity reads one kind of file at a time: add it "
-                         "again by itself. Also not read: b.csv, c.csv. Something Sanguity needs from them, such as a "
-                         "column, is missing.")
+                         "again by itself. Also not read: b.csv, c.csv. Something about them, such as a missing "
+                         "column, keeps Sanguity from reading them.")
 
     def test_a_note_that_says_which_columns_to_name_is_kept(self):
         for good, words in ((self.PAY, "Name the columns Date, Paid to and Amount"), (self.CLAIMS_CSV, "Name the columns with")):
             j = read(fresh(), {"good.csv": good, "b.csv": self.OTHER})
-            self.assertEqual(len(j["check"]), 2, j["check"])
-            self.assertIn(words, j["check"][0])
-            self.assertIn("Not read in this import: b.csv. Sanguity reads one kind of file at a time: add it again by itself.",
-                          j["check"][1])
+            self.assertEqual(j["check"], ["Not read in this import: b.csv. Sanguity reads one kind of file at a time: add it "
+                                          "again by itself."])   # one way to go in the open, the columns to name in the notes
+            self.assertEqual(len([w for w in j["warnings"] if w.startswith("Not read: b.csv ") and words in w]), 1, j["warnings"])
         j = read(fresh(), {"good.csv": self.CLAIMS_CSV, "labs.csv": LAB_CSV})   # read alone as it is: nothing to name
         self.assertFalse([w for w in j["warnings"] if w.startswith("Not read: ")], j["warnings"])
+
+    def test_many_spreadsheets_not_read_are_a_few_open_lines(self):
+        for good, bad, end in ((LAB_CSV, self.OTHER, "add them again by themselves."),
+                               (self.CLAIMS_CSV, self.SHORT, "keeps Sanguity from reading them.")):
+            j = read(fresh(), {"good.csv": good, **{f"n{i:02}.csv": bad for i in range(30)}})
+            self.assertEqual(j["unread"], [f"n{i:02}.csv" for i in range(30)])
+            self.assertEqual(len(j["check"]), 6, j["check"])
+            self.assertTrue(j["check"][0].startswith("Not read: n00.csv has no column for"), j["check"][0])
+            self.assertTrue(j["check"][5].startswith("Not read in this import: n05.csv, n06.csv, n07.csv, n08.csv, n09.csv "
+                                                     "and 20 more. "), j["check"][5])
+            self.assertTrue(j["check"][5].endswith(end), j["check"][5])
+            self.assertEqual(len([w for w in j["warnings"] if w.startswith("Not read: n")]), 30)   # the rest in the notes
+
+    def test_a_spreadsheet_left_out_for_what_it_holds_is_not_read(self):
+        big = b"9" * 140_000   # more than the csv module reads of one cell
+        for good, head, importer in ((LAB_CSV, b"Date,Test,Result\n2026-01-02,Glucose,", "csv"),
+                                     (self.CLAIMS_CSV, b"Date,Provider,Billed,Plan Paid,You Owe\n2026-01-02,A,1,1,", "claims-csv"),
+                                     (self.PAY, b"Date,Paid to,Amount\n2026-01-02,A,", "payments-csv")):
+            pid = fresh()
+            files = {"good.csv": good, "b.csv": head + big + b"\n"}
+            j = read(pid, files)
+            self.assertEqual((j["importer"], j.get("unread")), (importer, ["b.csv"]), j["warnings"])
+            self.assertEqual(len(j["check"]), 1, j["check"])   # the note says why; no advice, as alone it's refused too
+            self.assertTrue(j["check"][0].startswith("Not read: b.csv couldn't be read as a spreadsheet"), j["check"])
+            save(pid, j)
+            e = history.entries(db, pid)[0]
+            self.assertEqual((e["files"], e["not_read"]), (["good.csv"], ["b.csv"]))
 
     def test_the_only_zip_in_a_dropped_folder_is_the_upload(self):
         inside = self.zip_of({**self.EPIC, "Tables/labs.csv": LAB_CSV})
