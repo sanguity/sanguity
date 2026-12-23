@@ -269,7 +269,7 @@ async function drApply(p, r, btn) {
   const titles = Array.isArray(d.titles) ? d.titles : [], more = w.docs - titles.length;
   const named = titles.length ? el("ul", {class: "dr-named"}, ...titles.map(t => el("li", {text: t})),
     more > 0 ? el("li", {text: `and ${more.toLocaleString("en-US")} more`}) : null) : null;
-  if (!await ask({title: `Apply “${r.label}” to existing documents?`, message: [drWould(w) + " What someone set by hand stays as it is.", named], action: "Apply"})) return;
+  if (!await ask({title: `Apply “${r.label}” to existing documents?`, message: drWould(w) + " What someone set by hand stays as it is.", extra: named, action: "Apply"})) return;
   const got = await run(false);
   if (!got) return;
   const text = `Changed ${drDocs(got.changed)}.`;

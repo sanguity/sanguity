@@ -327,18 +327,19 @@ function sayIn(m, text, bad = false, {repeat = true, say = true} = {}) {
    for the action, false otherwise, and
    focus goes back to whatever had it (the button that opened it). Use: if (!await ask({...})) return;
    A plain notice isn't asked: it goes in the page's message line beside what it's about (sayIn, above). */
-function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, need = null, cls = "", shows = false} = {}) {   // cls: the dialog's own class too
+function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, need = null, cls = "", shows = false, extra = null} = {}) {   // cls: the dialog's own class too; extra: a node after the message, read with it
   if (!shows && typeof cancelReauth === "function") cancelReauth();   // (#1583) another action starts: any pending fresh check closes
   const opener = document.activeElement, id = "sgAsk" + (ask.n = (ask.n || 0) + 1);
   return new Promise(resolve => {
     const no = cancel == null ? null : el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});   // (none: only told, #1733)
     const yes = el("button", {class: "btn " + (danger ? "danger" : "primary"), type: "submit", value: "yes", text: action, disabled: (need && !need()) || null});
     if (need && field) field.addEventListener("input", () => { yes.disabled = !need(); });   // (#1697) its action off till the field has what it needs
-    const box = el("dialog", {class: "sg-ask" + (cls ? " " + cls : ""), role: danger ? "alertdialog" : null, "aria-labelledby": id + "t", "aria-describedby": id + "m"},
+    const box = el("dialog", {class: "sg-ask" + (cls ? " " + cls : ""), role: danger ? "alertdialog" : null, "aria-labelledby": id + "t", "aria-describedby": id + "m" + (extra ? " " + id + "x" : "")},
       el("form", {method: "dialog"},
         el("h2", {id: id + "t", text: title}),
         el("div", {class: "sg-ask-msg", id: id + "m"}, ...[].concat(message).filter(m => m != null && m !== "")
           .map(m => typeof m === "string" ? el("p", {text: m}) : m)),
+        extra && el("div", {id: id + "x"}, extra),
         el("div", {class: "sg-ask-acts"}, no, yes)));
     box.addEventListener("close", () => {
       liveFollow();   // the status line back out first (below)

@@ -25188,7 +25188,7 @@ def doc_rule_words_1401_check(check, browser, base, cookies):
         page.wait_for_selector(f"#docrulesBody [data-docrule='{rid}'] [data-act=a]", timeout=20000)
         page.click(f"#docrulesBody [data-docrule='{rid}'] [data-act=a]")
         page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
-        got = js("(d => [d.querySelector('.sg-ask-msg p').textContent, [...d.querySelectorAll('.sg-ask-msg li')].map(li => li.textContent)])"
+        got = js("(d => [d.querySelector('.sg-ask-msg p').textContent, [...d.querySelectorAll('.dr-named li')].map(li => li.textContent)])"
                  "(document.querySelector('dialog.sg-ask[open]'))")
         fits = []
         page.set_viewport_size({"width": 320, "height": 700})
