@@ -2006,6 +2006,20 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got[0], "2 tests, the latest drawn Dec 14, 2026; 1 is outside its reference range or flagged on its report at its latest result. " + self.ONLY)
         self.assertIn("C. difficile toxin ▲ High", got[1])
 
+    def drawn(self, file, *fns):
+        """Functions of a page script, for one that can't be loaded whole here."""
+        with open(os.path.join(ROOT, "www", "js", file), encoding="utf-8") as f:
+            src = f.read()
+        return "\n".join(re.search(rf"^function {n}\(.*?^}}", src, re.S | re.M).group() for n in fns)
+
+    def test_a_range_off_a_charts_scale_is_still_said(self):
+        """Cholesterol 231 to 260, range up to 200, on an axis from 228: the range's words stand at the plot's foot; at its top where it's above."""
+        got = page_js("""(() => { var ckK = () => 1, said = []; %s
+          const at = (st, lo, hi) => { const g = [], y = v => 100 - (v - lo) / (hi - lo) * 100; ckRefAt(g, "words", st, y, 100, 200, 0, 100, []); return g.map(t => t.a.y); };
+          return [at({hi: 200}, 228, 262), at({lo: 60}, 30, 50), at({hi: 200}, 150, 262)]; })()""" % self.drawn("chartkit.js", "ckRefAt"), SAY_FILES, SAY_PAGE)
+        self.assertEqual(got[:2], [[96], [12]])
+        self.assertEqual(len(got[2]), 1, "on its scale, as before")
+
 
 class Words(unittest.TestCase):
     def test_labs_call_the_days_shown_a_period(self):

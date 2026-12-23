@@ -240,9 +240,10 @@ function ckBandLabels(g, steps, x, y, L, R, T, B, at) {
 }
 /* a band's words from x0 to x1 at the first of those places clear of every point and of the labels placed already
    (taken: their boxes, never overlapped), else of the other words and places alts ([words, x0, x1] each) the first
-   with such a place, else at the first place; none where there's no place */
+   with such a place, else at the first place; none where there's no place. A one-sided range wholly off the plot (values
+   all past its limit) is said at the plot's edge nearest it, with no band drawn */
 function ckRefAt(g, words, st, y, x0, x1, T, B, pts, taken = [], alts = []) {
-  const k = ckK(), hi = st.hi != null ? Math.max(T, y(st.hi)) : T, lo = st.lo != null ? Math.min(B, y(st.lo)) : B;
+  const k = ckK(), on = v => Math.max(T, Math.min(B, y(v))), hi = st.hi != null ? on(st.hi) : T, lo = st.lo != null ? on(st.lo) : B;
   const inside = lo - hi >= 16 * k ? (st.hi != null ? [hi + 12 * k, lo - 4] : [lo - 4, hi + 12 * k]) : [];   // by its printed edge first
   const spots = (x0, x1) => {   // [the first place clear of the points, the first place] from x0 to x1
     const at = [...inside, hi - 4, lo + 12 * k].filter(yb => yb - 10 * k >= T && yb + 2 <= B   // baselines, 10 px of text over each
