@@ -750,6 +750,7 @@ def _save(db, j):
             if held.get(k):
                 summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
+        summary["held_by"] = preview.held_by(db, pid, data, dups)   # whose they are, for those imports' Undo to say
         if same:
             summary["linked"] = len(same)
         who_id = j["confirmed_by"] or j["created_by"]

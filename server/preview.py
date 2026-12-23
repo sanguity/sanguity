@@ -1052,6 +1052,30 @@ def keep(data, dups, refs):
     return dups
 
 
+def held_by(db, pid, data, dups):
+    """{import id: [results, other records]}: the imports whose records here are why some of data's are left out as
+    duplicates. An import of data goes on needing them: undoing one takes them although data's file had them too, which
+    Import history's Undo says (history.entries)."""
+    out = collections.defaultdict(lambda: [0, 0])
+    changed = (dups.get("changed") or {}).get("events") or ()
+    kinds = {e["key"]: str(e.get("k")) for e in data.get("events") or [] if isinstance(e, dict) and isinstance(e.get("key"), str)
+             and str(e.get("id")) in dups["events"] and str(e.get("id")) not in changed and not e.get("hidden")}
+    for e in records.events_with_keys(db, pid, [k for k, kind in kinds.items() if kind not in ("lab", "labitem")]):
+        out[e["imp"]][1] += 1
+    labs = {i: s for i, s in enumerate(data.get("labs") or []) if isinstance(s, dict) and (dups["points"].get(i) or dups["txt"].get(i))}
+    hashes = records.key_hashes(db, [s.get("key") for s in labs.values()])
+    known = records.known_series(db, pid, hashes.values())
+    of = {sid: h for h, sids in known.items() for sid in sids}
+    here = collections.defaultdict(set)   # (its series' key, a result) -> the imports with it
+    for _, sid, imp, _, q in records.series_results(db, pid, of):
+        here[(of[sid], _point(q))].add(imp)
+    for i, s in labs.items():
+        for n in dups["points"].get(i, ()):
+            for imp in here.get((hashes.get(s.get("key")), _point(s["pts"][n])), ()):
+                out[imp][0] += 1
+    return {imp: n for imp, n in out.items() if imp is not None}
+
+
 def trim(data, dups):
     """A copy of data without the duplicates: a labitem kept for some of its rows only (#887, find()'s "rows") with
     those, its abn their flagged rows, and a lab day kept with less than it had said for what it holds (#889,
