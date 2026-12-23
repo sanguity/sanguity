@@ -319,6 +319,11 @@ class Edges(unittest.TestCase):
         self.assertNotIn("Temperature", [s["name"] for s in out["data"]["labs"]])
         self.assertEqual(out["warnings"], ["2 readings in a unit Sanguity doesn't know were left out: temperature (K), weight (firkins)."])
 
+    def test_the_same_value_twice_in_a_day_is_two_points(self):
+        rows = [{"observationDateTz": "2026-03-02T19:00:00-06:00"}, {"observationDateTz": "2026-03-02T19:00:00-06:00"}]
+        hb = series(self.edited(rows=rows)["data"], "Hemoglobin")   # 08:30's 11.2 again at 19:00, there twice
+        self.assertEqual([p[:2] for p in hb["pts"]], [["2026-03-02T08:30:00-06:00", 11.2], ["2026-03-02T19:00:00-06:00", 11.2], ["2026-04-01T07:45:00-05:00", 12.4]])
+
     def test_allergies_and_vaccines_are_read_or_named(self):
         """They were dropped without a word: read where the section has entries, as a C-CDA's are; one that is only a
         table to read, and any other section, is named with how many rows it has."""

@@ -605,7 +605,8 @@ def _export(out, files, root, parts, org=None, tag=None):
 
 def _fold_external(out):
     """build.py's last steps on the series: "... (External)" series fold into their canonical one (same units only),
-    and same-day duplicates across sources go (the export's own result wins: it sorts first)."""
+    and a source's copy of another's result that day goes (the export's own wins: it sorts first). One source's same
+    value at two times of a day is two results."""
     for ext, canon in list(ext_alias().items()) + [(n, n[:-len(" (External)")]) for n in list(out.labs)
                                                    if n.endswith(" (External)") and n not in ext_alias()]:
         if ext in out.labs and canon in out.labs:
@@ -617,11 +618,12 @@ def _fold_external(out):
                 del out.labs[ext]
     for s in out.labs.values():
         when = 16 if s.get("vital") else 10   # vitals: the same reading at the same minute (two the same day are two)
-        seen, keep = set(), []
-        for p in sorted(s["pts"], key=lambda p: (p[0][:when], (p[6] if len(p) > 6 else "") or "")):
-            k = (p[0][:when], round(p[1], 4))
-            if k not in seen:
-                seen.add(k)
+        seen, keep = {}, []   # {(day, value): (whose it is, {its times})}
+        src = lambda p: (p[6] if len(p) > 6 else "") or ""   # noqa: E731
+        for p in sorted(s["pts"], key=lambda p: (p[0][:when], src(p) == "EXT", src(p))):
+            whose, times = seen.setdefault((p[0][:when], round(p[1], 4)), (src(p), set()))
+            if not times or whose == src(p) != "EXT" and p[0][:16] not in times:
+                times.add(p[0][:16])
                 keep.append(p)
         s["pts"] = keep
 
