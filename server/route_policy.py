@@ -376,6 +376,11 @@ PHONE_REFUSED = "phone-unmarked"   # never in MODES: everything refused
 PHONE: dict[Route, Verdict] = {
     ("GET", "/api/me"): ALLOW,
     ("POST", "/api/profiles"): ALLOW,
+    # the recovery phrase and the backup file (phone_backup.py)
+    ("GET", "/api/phone/backup"): ALLOW, ("POST", "/api/phone/backup"): ALLOW,
+    ("POST", "/api/phone/backup/done"): ALLOW,
+    ("GET", "/api/phone/backup/phrase"): ALLOW, ("POST", "/api/phone/backup/phrase"): ALLOW,
+    ("POST", "/api/phone/backup/phrase/confirm"): ALLOW,
 }
 
 
