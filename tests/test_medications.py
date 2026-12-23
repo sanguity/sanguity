@@ -1135,6 +1135,32 @@ class InTheRecords(unittest.TestCase):
             profiles.delete_profile(db, pid)
         db.close()
 
+    def test_a_planned_stop_makes_none_on_hold_current(self):
+        """Started again, then a later record of another strength on hold (or completed, or stopped): a stop planned leaves
+        what's taken as it is until then, the one on hold in none of the places."""
+        import datetime as dt
+        from server import clock, profiles, summary
+        iso = lambda n: (clock.today() + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        for status in ("On hold", "Completed", "Stopped"):
+            pid = profiles.create_profile(db, "Held beside (fictional)", owner_id=uid)
+            p = f"/api/profiles/{pid}"
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(med("a", iso(-100), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")), "connection:9", fmt="fhir")
+            for what, n in (("stopped", -10), ("again", -5)):
+                self.assertEqual(self.c.post(p + f"/medications/{what}", headers=H, json={"key": "fictorin", "day": iso(n)}).status_code, 200)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(med("b", iso(-1), "Fictorin 10 mg tablet", instructions="2 daily", status=status)), "connection:9", fmt="fhir")
+            current = lambda n=0: [(x["name"], x["instructions"]) for x in summary._medications(self.c.get(p + "/data").json(), iso(n))]   # noqa: E731
+            self.assertEqual(current(), [("Fictorin 5 mg tablet", "1 daily")])
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(3)}).status_code, 200)
+            (m,) = self.c.get(p + "/data").json()["medications"]
+            self.assertEqual((current(), current(3), m["name"], m["stop"]), ([("Fictorin 5 mg tablet", "1 daily")], [], "Fictorin 5 mg tablet", iso(3)), status)
+            self.assertEqual([s["title"] for s in m["spans"] if medications.runs(s, iso(0))], ["Fictorin 5 mg tablet"])
+            profiles.delete_profile(db, pid)
+        db.close()
+
     def test_strengths_listed_together_say_when_and_that_it_isnt_known(self):
         """Where the records list more than one strength as current, each has the day its record is from, the newest first,
         and a sentence says the records don't say whether one replaced another: on the summary (its PDF too), the emergency

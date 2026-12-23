@@ -441,7 +441,8 @@ def _ended(spans):
 
 
 def _end(s, day, reason="", given=True):
-    """Span s stopped by the person, on day (given), or on no day they gave."""
+    """Span s stopped by the person, on day (given), or on no day they gave: current until then only if it was."""
+    given = given and bool(till(s))
     s.pop("still", None)
     s.pop("until", None)
     s.update(to=max(day, s["from"]), open=False, stopped=True, status="Stopped", **({"reason": reason} if reason else {}))
