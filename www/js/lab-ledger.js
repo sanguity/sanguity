@@ -29,16 +29,18 @@ function labPosStrip(p, out) {
   return svg;
 }
 /* a result's place in its range said for a screen reader, for the strip drawn aria-hidden (#1532): "within its range, 150
-   to 400", "above its range, 150 to 400", "below …", "flagged on its report", "no reference range". The range is the
+   to 400", "above its range, 150 to 400", "below …", "flagged on its report" (as high or low, where it says so of a value its own
+   range doesn't put there), "no reference range". The range is the
    result's own (converted with its value where the series was, #1656), a range from settings said so (#752) */
 function labRangeWords(p, only = null) {
   const lo = p[2], hi = p[3], edge = String(p[7] || ""),
     range = lo != null && hi != null ? `${lo} to ${hi}` : hi != null ? `${edge.includes("<") ? "under" : "up to"} ${hi}` : lo != null ? `${edge.includes(">") ? "over" : "at least"} ${lo}` : "",
     src = range && p.rs === "settings" ? ` (${RANGE_FROM_SETTINGS})` : "", f = FLAG_OF(p[4]);
   if (only === "figures") return range ? `range ${range}${src}` : "";   // where the status is said beside it already
-  if (only === "bare") return f && f.way ? `${f.way > 0 ? "above" : "below"} its range` : f ? "flagged on its report" : rangeUnplaced(p) ? "may be in or out of its range" : range ? "within its range" : "no reference range";   // where the range is shown beside it
-  if (f && f.way) return `${f.way > 0 ? "above" : "below"} its range${range ? ", " + range + src : ""}`;
-  if (f) return "flagged on its report" + (range ? ", range " + range + src : "");
+  const past = f && f.way && FLAG_OF(rangeFlag(p[1], lo, hi, rangeCmp(p[5]), edge))?.way === f.way, reported = f && "flagged on its report" + (f.way ? ` as ${f.way > 0 ? "high" : "low"}` : "");
+  if (only === "bare") return past ? `${f.way > 0 ? "above" : "below"} its range` : f ? reported : rangeUnplaced(p) ? "may be in or out of its range" : range ? "within its range" : "no reference range";   // where the range is shown beside it
+  if (past) return `${f.way > 0 ? "above" : "below"} its range${range ? ", " + range + src : ""}`;
+  if (f) return reported + (range ? ", range " + range + src : "");
   return rangeUnplaced(p) ? `may be in or out of its range, ${range}${src}` : range ? `within its range, ${range}${src}` : "no reference range";
 }
 /* a series' trend over the results pts (its sparkline, aria-hidden) said for a screen reader (#1532): "trend in the

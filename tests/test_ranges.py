@@ -1778,6 +1778,13 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertIsNone(self.home_line(None))
         self.assertEqual(self.home_line(bp(("2026-12-23T09:00:00", 185, 121)), tabs=())[1], [], "no way to a tab that isn't shown")
 
+    def test_a_flag_its_own_range_doesnt_explain_is_said_as_the_labs(self):
+        # calcium 9.0 in 8.5 to 10.5, High on its report; past its range; with no range; a bound its range can't place
+        got = page_js("""[[9, 8.5, 10.5, "H", "9.0"], [11, 8.5, 10.5, "H", "11"], [8, 8.5, 10.5, "L", "8"], [9, null, null, "L", "9"], [50, null, 14, "H", "<50"]]
+          .map(([v, lo, hi, f, t]) => ["", v, lo, hi, f, t]).map(p => [labRangeWords(p, "bare"), labRangeWords(p)])""", SAY_FILES, SAY_PAGE)
+        self.assertEqual(got, [["flagged on its report as high", "flagged on its report as high, range 8.5 to 10.5"], ["above its range", "above its range, 8.5 to 10.5"], ["below its range", "below its range, 8.5 to 10.5"],
+                               ["flagged on its report as low"] * 2, ["flagged on its report as high", "flagged on its report as high, range up to 14"]])
+
     def test_a_lab_day_offers_a_new_date_once(self):
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
             drawer = f.read()
