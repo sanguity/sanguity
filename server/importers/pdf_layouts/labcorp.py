@@ -12,7 +12,7 @@ flag, units and reference may be empty; the last cell is the performing lab's nu
 """
 import re
 
-from . import is_range, is_unit, is_value
+from . import is_field_value, is_range, is_unit, is_value
 
 NAME = "labcorp"
 LABEL = "Labcorp"
@@ -45,8 +45,6 @@ def row(cells):
     if len(cells) < 3 or not _LAB_CODE.fullmatch(cells[-1]):
         return None
     name, value, rest = cells[0], cells[1], list(cells[2:-1])
-    if not is_value(value):
-        return None
     flag = rest.pop(0) if rest and _FLAG.fullmatch(rest[0]) else ""
     unit = rng = ""
     if len(rest) == 2:
@@ -61,5 +59,7 @@ def row(cells):
         else:
             return None
     elif rest:
+        return None
+    if not is_value(value) and not is_field_value(value, unit):
         return None
     return {"name": name, "value": value, "flag": flag, "unit": unit, "range": rng}
