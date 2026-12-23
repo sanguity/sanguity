@@ -1405,9 +1405,10 @@ class LocalAddress(unittest.TestCase):
     def test_the_form_says_what_may_still_come_from_after_the_last_day(self):
         from pagejs import page_js
         got = page_js("[slLater('2026-02-14'), slLater(null)].map(p => p && said(p))", ["share-links.js"], LOCAL_PAGE)
-        self.assertEqual(got, ["With a last day, a few details can still come from what was added after it: the group a test is listed under, "
-                               "a medication's status left blank, a claim's amounts, which of the scale's weights are left out as unlikely, "
-                               "and the name the phone gives a dose.", None])
+        self.assertEqual(got, ["With a last day, a few details can still come from what was added or changed after it: the group a test is listed under, "
+                               "a change typed in to a medication, its status left blank, how many doses were scheduled, the medication and strength a "
+                               "journal entry names, a claim's amounts, which of the scale's weights are left out as unlikely, and the name the phone "
+                               "gives a dose.", None])
         self.assertIn("slLater(c.to)", read("www", "js", "share-links.js"), "said with what a holder of the link sees")
 
     def test_no_note_beside_a_public_link(self):

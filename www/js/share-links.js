@@ -35,8 +35,9 @@ function slOther(others) {
   return `${labs.join("; ")} that this link doesn't show. To show them, make a new link.`;
 }
 /* on the form, for a link with a last day: what may still come from after it (server/share_links.py's "from, to") */
-const slLater = to => to ? el("p", {class: "muted", text: "With a last day, a few details can still come from what was added after it: the group a test is listed under, " +
-  "a medication's status left blank, a claim's amounts, which of the scale's weights are left out as unlikely, and the name the phone gives a dose."}) : null;
+const slLater = to => to ? el("p", {class: "muted", text: "With a last day, a few details can still come from what was added or changed after it: the group a test is listed under, " +
+  "a change typed in to a medication, its status left blank, how many doses were scheduled, the medication and strength a journal entry names, " +
+  "a claim's amounts, which of the scale's weights are left out as unlikely, and the name the phone gives a dose."}) : null;
 function slRange(from, to) {
   return from && to ? `dated ${fmtD(dayTs(from))} to ${fmtD(dayTs(to))}` : from ? `dated ${fmtD(dayTs(from))} or later`
     : to ? `dated up to ${fmtD(dayTs(to))}` : "of any date";
