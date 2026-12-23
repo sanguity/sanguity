@@ -205,7 +205,7 @@ class OneUnitTwoSpellings(unittest.TestCase):
         for spellings in (["10*3/uL", "10³/µL", "10^3/uL", "x10E3/uL", "K/µL", "K/uL", "Thou/uL", "10³/μL",
                            # per cubic millimetre is per µL: a basophil count in "tho/cmm" was a chart apart from "x10E3/uL"
                            "tho/cmm", "Thou/cmm", "THOUSAND/CMM", "K/cmm", "K/cumm", "K/cu mm", "10^3/mm3", "10*3/mm3", "10³/mm³"],
-                          ["10*6/uL", "x10E6/uL", "10⁶/µL", "M/uL", "mil/uL", "mil/cmm", "M/cmm", "10^6/mm3"], ["mm[Hg]", "mmHg"]):
+                          ["10*6/uL", "x10E6/uL", "10⁶/µL", "M/uL", "mil/uL", "mil/cmm", "M/cmm", "10^6/mm3", "Million/uL"], ["mm[Hg]", "mmHg"]):
             for f in (common.unit_norm, common.unit_key, lambda u: common.unit_for("Basophils Absolute", u)):
                 self.assertEqual(len({f(u) for u in spellings}), 1, (f.__name__, spellings, [f(u) for u in spellings]))
         self.assertNotEqual(common.unit_key("10*3/uL"), common.unit_key("10*6/uL"))
