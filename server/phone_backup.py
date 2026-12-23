@@ -228,8 +228,8 @@ def _open_file(f, entropy):
     size = f.seek(0, os.SEEK_END)
     f.seek(max(0, size - TAIL))
     tail, sealed = f.read(), head[:4] == crypto.STREAM
-    if tail[-len(MAGIC):] != MAGIC:
-        raise CannotRestore("file", DAMAGED_SAID if sealed else NOT_OURS_SAID)   # begins as one: cut short
+    if tail[-len(MAGIC):] != MAGIC:   # one that begins as a backup is cut short; an empty one is all a stopped save left
+        raise CannotRestore("file", DAMAGED_SAID if sealed or not size else NOT_OURS_SAID)
     length = int.from_bytes(tail[:4], "big")
     end = size - TAIL - length
     # the size of a chunk is the file's own word, and so much is read at once
@@ -381,6 +381,16 @@ def _room(need, there=0):
         raise NoRoom(need, free)
 
 
+def _from_newer(archive):
+    """Whether the archive's manifest says that a later version made it, by a higher format or schema than this one's: asked
+    before backup.verify, which would call whatever else is new in it damage. Nothing of the file is taken from this but the
+    answer. A manifest that can't be read raises, as damage does."""
+    with tarfile.open(archive, "r:gz") as tar:
+        manifest = json.load(tar.extractfile("manifest.json"))
+    return any(type(said) is int and said > ours for said, ours in ((manifest.get("format"), backup.FORMAT),
+                                                                   (manifest.get("schema"), len(dbm.SCHEMA))))
+
+
 def _unpack(pieces, size):
     """The archive in pieces, of a file of size bytes that the phrase opened, checked, and the records in it, and nothing else,
     written in RESTORING. The keys in use are the file's."""
@@ -389,11 +399,11 @@ def _unpack(pieces, size):
     with os.fdopen(os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
         for piece in pieces:
             out.write(piece)
-    manifest = backup.verify(archive)
-    if not backup.seal_state(manifest):
-        raise CannotRestore("file", DAMAGED_SAID)   # a phone's always has one
-    if manifest["schema"] > len(dbm.SCHEMA):
+    if _from_newer(archive):
         raise CannotRestore("newer", NEWER_SAID)
+    manifest = backup.verify(archive)
+    if not backup.seal_state(manifest) or any(type(manifest.get(k)) is not int for k in ("format", "schema")):
+        raise CannotRestore("file", DAMAGED_SAID)   # a phone's always has a seal
     with tarfile.open(archive, "r:gz") as tar:
         ours = [m for m in tar.getmembers() if m.name.split("/")[0] in ("sanguity.db", *backup.CONTENTS)]
         if any(m.name in backup.CONTENTS for m in ours):   # a file where a folder goes

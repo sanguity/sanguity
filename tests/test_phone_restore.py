@@ -561,6 +561,14 @@ out["heard"] = heard.getvalue()
 
         def shape(folder, manifest):
             return [("profiles/1/a", b""), ("profiles/1/a/b", b"")]
+
+        def later(folder=False, **values):   # None: left out of the manifest
+            def change(_, manifest):
+                manifest.update(values)
+                for k in [k for k, v in values.items() if v is None]:
+                    del manifest[k]
+                return [("newthing/x", b"later")] if folder else []
+            return change
         damaged, words = ("file", pb.DAMAGED_SAID), ("words", pb.WRONG_PHRASE_SAID)
         ours = ("file", pb.NOT_OURS_SAID)
         cases = [
@@ -568,7 +576,7 @@ out["heard"] = heard.getvalue()
             (FILE, "", ("words", "A recovery phrase is 10 words; that was 0.")),
             (FILE, " ".join([*WORDS[:2], "sanguity", *WORDS[3:]]), ("words", "Word 3 isn't one of the recovery words.")),
             (FILE, " ".join(THEIR_WORDS), words), (FILE, " ".join([WORDS[1], WORDS[0], *WORDS[2:]]), words),
-            (written(picture()), w, ours), (written(b""), w, ours), (written(b"x"), w, ours), (written(b"%PDF" * 9999), w, ours),
+            (written(picture()), w, ours), (written(b""), w, damaged), (written(b"x"), w, ours), (written(b"%PDF" * 9999), w, ours),
             *((written(whole[:size]), w, damaged) for size in (len(whole) - 1, len(whole) - 12, end, end // 2, 30, 19)),
             (written(whole[end // 2:]), w, damaged), (written(whole + b"\n"), w, damaged), (written(pb.MAGIC), w, damaged),
             # each part: the archive's head, chunk size and body, the envelope's mark, body and seal, its length, MAGIC
@@ -599,10 +607,25 @@ out["heard"] = heard.getvalue()
               for name in ("../data/out", "/tmp/out", "profiles/../../out", "out.txt", "data.replaced/x", "ready.json", "archive")),
             (put_together(lambda folder, m: m.update(schema=len(dbm.SCHEMA) + 1)), w, ("newer", pb.NEWER_SAID)),
             (put_together(in_database(f"PRAGMA user_version={len(dbm.SCHEMA) + 1}")), w, ("newer", pb.NEWER_SAID)),
-            (put_together(lambda folder, m: m.update(schema="x")), w, damaged),
+            # a later version's, whatever else is in it: told by its manifest's format or schema alone, before its contents are judged
+            *((put_together(later(**what)), w, ("newer", pb.NEWER_SAID)) for what in (
+                dict(format=backup.FORMAT + 1, folder=True), dict(format=backup.FORMAT + 1, schema=len(dbm.SCHEMA) + 1, folder=True),
+                dict(format=backup.FORMAT + 1), dict(schema=len(dbm.SCHEMA) + 1, folder=True), dict(format=backup.FORMAT + 1, schema=None))),
+            (put_together(later(format=backup.FORMAT + 1), sealed=False), w, ("newer", pb.NEWER_SAID)),
+            *((put_together(later(**what)), w, damaged) for what in (
+                dict(folder=True), dict(format=None), dict(schema=None), dict(format=0),
+                *({k: v} for k in ("format", "schema") for v in ("x", "99", True, [99], {"n": 99}, 99.5, float("inf"))))),
+            (put_together(lambda folder, m: [("manifest.json", b"{")]), w, damaged),
+            (put_together(lambda folder, m: [("manifest.json/x", b"")]), w, damaged),
         ]
         for (file, typed, want), got in zip(cases, self.tried(phone_like("refused", THEIRS), [c[:2] for c in cases])):
             self.assertEqual(got, ["CannotRestore", *want, None], (cases.index((file, typed, want)), typed == w))
+
+    def test_a_new_folder_in_a_backup_raises_the_format(self):
+        self.assertEqual((backup.FORMAT, backup.CONTENTS, backup.WATCH, backup.SERVER), (1, ("profiles", "build", "languages"), "watch", "server"),
+                         "What a backup may hold changed. Versions already on people's phones call a folder they don't know damage, unless "
+                         "the format is higher than theirs: then they say to update the app. So raise backup.FORMAT with it, have "
+                         "backup.verify go on reading the formats before it, and only then change what's pinned here.")
 
     def test_no_more_is_read_at_once_than_a_backup_has(self):   # whatever size the file gives for a part of it
         class Reads(io.BytesIO):
