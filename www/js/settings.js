@@ -26,7 +26,7 @@ async function call(path, method = "GET", body, opts = {}) {
   const j = r.status === 204 ? null : await r.json().catch(() => ({}));
   if (!r.ok) {
     const d = j?.detail;
-    throw Object.assign(new Error((typeof d === "string" && d) || (Array.isArray(d) ? "Please check the fields." : d && d.message) || r.status + " " + r.statusText),
+    throw Object.assign(new Error((typeof d === "string" && d) || (Array.isArray(d) ? "Please check the fields." : d && d.message) || noAnswer(r)),
       {status: r.status, detail: d, code: j?.code});
   }
   return j;
@@ -965,7 +965,7 @@ async function putSet(path, value, read) {
   if (read === null || typeof read !== "object") return call(path, "PUT", {value});
   const r = await saveWhole(path, value, read);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error((typeof j.detail === "string" && j.detail) || (Array.isArray(j.detail) ? "Please check the fields." : r.status + " " + r.statusText)), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error((typeof j.detail === "string" && j.detail) || (Array.isArray(j.detail) ? "Please check the fields." : noAnswer(r))), {status: r.status});
   return j;
 }
 /* “A”, “A” and “B”, “A”, “B” and “C” */

@@ -370,7 +370,7 @@ const loaded = (() => {
   try {
     const m = await api("me");
     if (m.status === 401) { const s = await api("setup").then(r => r.json()).catch(() => ({})); location.replace(s.needed ? "setup.html" : "login.html"); return; }
-    if (!m.ok) throw new Error(m.status + " " + m.statusText);
+    if (!m.ok) throw new Error(noAnswer(m));
     ME = await m.json();
     if (ME.user.must_change_pw) { location.replace("settings.html#password"); return; }
     if (ME.user.needs_two_factor) { location.replace("settings.html#twofa"); return; }
@@ -398,7 +398,7 @@ const loaded = (() => {
     explainLoad();   // a lab's explanation and its page (explain.js, #163, #1520), alongside the records
     const r = await api(`profiles/${PROFILE.id}/data`);
     if (r.status === 401) { location.replace("login.html"); return; }
-    if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || r.status + " " + r.statusText); }
+    if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || noAnswer(r)); }
     if (r.status === 204) {   // no records yet (#199): the getting-started guide, opened by itself the first time
       if (PROFILE.role === "owner" && !PROFILE.demo && ME.profiles.filter(p => !p.demo).length === 1) {   // your own profile, and your only one (the demo beside it doesn't count, #1101)
         const u = await api("settings/user").then(x => x.ok ? x.json() : {}).catch(() => ({}));
@@ -406,7 +406,7 @@ const loaded = (() => {
       }
       data = noRecords();   // its tabs, each empty (noRecords)
     } else {
-      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+      if (!r.ok) throw new Error(noAnswer(r));
       data = await r.json();
     }
     // asked once more; still not loaded, the defaults are used, said so, and nothing is called in range or saved over (RANGES_LOST)

@@ -23,7 +23,7 @@ const dropTarget = (() => {
     const r = await api(path, {method});
     if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   const size = n => n >= 2 ** 30 ? (n / 2 ** 30).toFixed(1) + " GB" : n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB"
@@ -63,7 +63,7 @@ const dropTarget = (() => {
         if (x.status === 401) return fail(new Error(SIGNED_OUT));
         if (x.status === 200) { moved(it, it.file.size); ok(); return; }
         let d; try { d = JSON.parse(x.responseText).detail; } catch (e) {}
-        fail(new Error(typeof d === "string" ? d : `${it.path}: ${x.status} ${x.statusText}`));
+        fail(new Error(typeof d === "string" ? d : `${it.path}: ${noAnswer(x)}`));
       };
       x.onerror = () => { xhrs.delete(x); fail(new Error(`${it.path} didn't reach the server (the connection dropped).`)); };
       x.onabort = () => { xhrs.delete(x); fail(new Error("stopped")); };

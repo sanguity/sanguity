@@ -885,7 +885,7 @@ const billFacts = b => b.claim == null ? (b.none ? "No claim for this bill yet, 
 async function billFile(file, service, provider) {   // the bill's file, saved as a document typed in: its import's id
   const pid = PROFILE.id, call = async (path, opts) => {
     const r = await api(`profiles/${pid}/${path}`, opts), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`);
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : noAnswer(r));
     return j;
   };
   const up = (await call("uploads", {method: "POST"})).id;
