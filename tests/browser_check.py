@@ -1162,6 +1162,8 @@ def sharing_port_links_check(browser, base, cookies, check):
         was = pg.evaluate("document.querySelector('#links .share-made .share-url')?.value || ''")
         pg.click("#links .share-form button:has-text('Make the link')")
         until(pg, f"(i => !!i && i.value !== {json.dumps(was)})(document.querySelector('#links .share-made .share-url'))")
+        # (the list is asked for again after the address is shown)
+        until(pg, f"[...document.querySelectorAll('#links .share-list tbody b')].some(b => b.textContent === {json.dumps(name)})")
         return pg.input_value("#links .share-made .share-url")
 
     try:
