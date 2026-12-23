@@ -9,7 +9,7 @@ with Add in the editor: the allergies with their reactions (or a record's own wo
 type from a lab result (blood_from_labs: LOINC 882-1 ABO and Rh group, or 883-9 ABO with 10331-7 Rh, or a series named
 so) and the one typed under About this person, the emergency contacts typed there, the current medications with their
 strength typed in and dose (summary._medications: Sanguity's own list, #1091), the current conditions (problems.conditions: active,
-recurrence, relapse or no status, the newest record's status), the care team (the
+recurrence, relapse or no status, where any record says so), the care team (the
 providers and clinics of the visits and appointments), the insurance plans (#1137, insurance.card_lines) and the key
 documents on file (#1135, keydocs.on_card); the birth date and the latest clinic weight for Personal details. A
 suggestion's key is its section and words hashed: a dose changed is a new suggestion. One already on the card (added
