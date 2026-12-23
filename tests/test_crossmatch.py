@@ -161,6 +161,16 @@ class Rule(unittest.TestCase):
         self.assertFalse(self.m(S("Hemoglobin", "g/dL"), P(t, 12.1), S("Hematocrit", "g/dL", imp=2), P(t, 12.1)))
         self.assertFalse(self.m(S("Hemoglobin", "g/dL"), P(t, 12.1), S("Hemoglobin", "g/dL"), P(t, 12.1)), "the same import")
 
+    def test_one_draw_written_on_two_days_is_offered(self):
+        """An evening draw one source writes in local time and the other in UTC, the day after: possibly the same, among
+        the records and in the review of an import, either way round."""
+        for a, b in (("2025-03-04T21:30:00-05:00", "2025-03-05T02:30:00+00:00"), ("2025-03-05T08:30:00+10:00", "2025-03-04T22:30:00Z")):
+            for x, y in ((a, b), (b, a)):
+                s, o = ({"name": "Hemoglobin", "unit": "g/dL", "key": k, "imp": i, "pts": [P(t, 12.1)]} for i, (k, t) in enumerate((("s", x), ("o", y)), 1))
+                self.assertEqual(cm.candidates([s, o]), [((0, 0), (1, 0))])
+        far = {"name": "Hemoglobin", "unit": "g/dL", "key": "o", "imp": 2, "pts": [P("2025-03-05T21:30:00-05:00", 12.1)]}
+        self.assertEqual(cm.candidates([{**far, "imp": 1, "pts": [P("2025-03-04T21:30:00-05:00", 12.1)]}, far]), [])
+
     def test_candidates_order_and_pairs(self):
         labs = [S("Hemoglobin", "g/dL", "718-7", imp=5) | {"pts": [P("2025-03-04T09:45:00", 12.1)]},
                 S("Hemoglobin", "g/L", "718-7", imp=3) | {"pts": [P("2025-03-04", 121), P("2025-04-01", 130)]},
