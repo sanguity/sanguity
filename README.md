@@ -237,6 +237,22 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose exec app python -m server.manage lab-names [--profile ID] [--names] [--json]` | Each lab name in the records with its units, LOINC codes, result count and the test Labs charts it as, then names that are likely one test, then the names not in Sanguity's list with the name Labs shows each by; names only (no values, dates or sources), read-only, safe while the app runs |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
+### Running a command on each kind of install
+
+The commands here start with `docker compose exec app python -m server.manage`, which is for Docker Compose, in the
+install's folder. On the others, put this in place of that, in a terminal on the server (with `sudo` if you aren't root):
+
+| Install | Instead of `docker compose exec app python -m server.manage` |
+|---|---|
+| Docker Compose | `docker compose exec app python -m server.manage`, as it is |
+| CasaOS | `docker exec -it sanguity-app python3 -m server.manage` |
+| TrueNAS (System → Shell) | `docker exec -it NAME python3 -m server.manage`, NAME the app container's, usually `ix-sanguity-app-1` (`docker ps` lists them) |
+| Unraid | `docker exec -it -u 99:100 Sanguity python3 -m server.manage` |
+| The all-in-one container, run by itself | `docker exec -it NAME python3 -m server.manage`, with the name you gave the container |
+
+So a locked-out admin on CasaOS runs `docker exec -it sanguity-app python3 -m server.manage reset-password NAME`.
+**Restoring** a backup needs the app stopped, so it has steps of its own ([Backup and restore](#backup-and-restore)).
+
 ### The server's settings
 
 Sanguity is configured the way Sonarr and Radarr are (#1158): **every server setting is changed in the app**, under
@@ -1384,6 +1400,27 @@ docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdat
   python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
 docker start Sanguity
 ```
+
+**Restoring on CasaOS:** stop Sanguity from its menu on the dashboard, then in a terminal on the server, as root, with the
+version the app runs in place of `X.Y.Z`:
+
+```sh
+docker run --rm -it -v /DATA/AppData/sanguity/data:/data -v /DATA/AppData/sanguity/key:/run/secrets/sanguity \
+  -v /DATA/AppData/sanguity/backups:/backups -v /DATA/AppData/sanguity/watch:/watch ghcr.io/sanguity/sanguity:X.Y.Z \
+  python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
+```
+
+Then start it from the same menu.
+
+**Restoring on TrueNAS:** the same command in System → Shell (with `sudo`), with the app's own folders in place of CasaOS's:
+the Data, Encryption Key, Backups and Watch Data storage. To see where those are, run this while the app is running (the
+name as in [Running a command](#running-a-command-on-each-kind-of-install)):
+
+```sh
+sudo docker inspect --format '{{range .Mounts}}{{.Destination}} is {{.Source}}{{println}}{{end}}' ix-sanguity-app-1
+```
+
+Then stop Sanguity under Apps, run the restore, and start it again.
 
 The image starts as root; a `server.manage` command run as root becomes the data folder's owner (`PUID:PGID`) first,
 and says so, so what it writes is the app's to open (#1538). On a new machine, start the container once before the
