@@ -38,7 +38,8 @@ The same money can arrive two of those ways, so annotate() works out, for every 
   counted   a claim share is counted only while no payment is matched to it: once one is, the payments are what
             was paid (a bill can be reduced, or paid in parts), so the share isn't added to them.
   hsa       "HSA", "FSA" or None: a mark, else what was typed, else read from what it was paid with (its
-            "account": "HSA", "Health savings", "FSA", "Flexible spending").
+            "account": "HSA", "Health savings", "FSA", "Flexible spending"), else the tag of the claim it paid (hsaFrom
+            "claim"): a share tagged before its payment came keeps its place in the HSA's or FSA's total.
   premium   a payment for insurance (its "For" says premium): never matched to a claim, and never out of pocket
 
 Out of pocket is one figure, defined here and nowhere else (#1163): what care cost you, the claims' shares counted
@@ -429,6 +430,8 @@ def annotate(db, pid, data, imps=()):
         p["claim"], p["match"] = cl["id"], how
         cl["by"].append(p["i"])
         cl["paid"] = round(cl["paid"] + p["_amt"], 2)
+        if p["hsa"] is None and p["hsaFrom"] != "marked" and cl["hsa"]:
+            p["hsa"], p["hsaFrom"] = cl["hsa"], "claim"
 
     # linked by a person first, then worked out
     for p in counted:
