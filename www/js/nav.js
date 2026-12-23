@@ -884,6 +884,26 @@ const SgNav = (() => {
       if (me?.update_ended && !locked) updateEnded(me.update_ended);   // (#1598)
     }).catch(() => {});
   });
+  /* a page left open while Sanguity was updated (a phone keeps the app open for days): its scripts are the old version's.
+     Once /api/me names another version than it first did, a line offers to load the page again; never by itself, as
+     something may be typed on it. Heard as anything asks, and asked as the page is shown again, 10 minutes after the last answer at most */
+  let ranVersion = null, versionAt = 0;
+  function versionHeard(me) {
+    const v = me && !me.offline && (me.version || me.label);
+    if (!v) return;
+    versionAt = Date.now();
+    ranVersion ??= v;
+    const main = document.querySelector("main");
+    if (v === ranVersion || !main || document.getElementById("newerBanner")) return;
+    main.prepend(el("p", {class: "sg-updating", id: "newerBanner", role: "status"}, "Sanguity was updated while this page was open. ",
+      el("button", {class: "btn small", type: "button", text: "Reload the page", onclick: () => location.reload()})));
+  }
+  apiHeard.push((path, opts, got) => { if (path === "me") got.then(r => r.ok ? r.clone().json() : null).then(versionHeard).catch(() => {}); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !versionAt || Date.now() - versionAt < 600000) return;
+    versionAt = Date.now();
+    fetch("api/healthz", {cache: "no-store"}).then(r => r.ok ? api("me", background()) : null).catch(() => {});   // (healthz first, as updatingBanner's; not use, #1063)
+  });
   /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" at the top of the page, with its release notes, until
      an admin dismisses it (the server keeps that) */
   function updated(u) {
