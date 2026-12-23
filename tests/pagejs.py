@@ -101,7 +101,7 @@ for (const [k, a] of [["id", "id"], ["className", "class"], ["type", "type"], ["
 for (const k of ["hidden", "disabled", "required", "open"]) Object.defineProperty(N.prototype, k, {get() { return k in this.attrs; }, set(v) { if (v) this.attrs[k] = ""; else delete this.attrs[k]; }});
 const fire = (x, type, more = {}) => { const ev = new Ev(type, more); x.dispatchEvent(ev); return ev; };
 const LISTENING = {}, addEventListener = (t, f) => { (LISTENING[t] ||= []).push(f); }, removeEventListener = () => {};
-document = Object.assign(document, {body: new N("body"), documentElement: new N("html"), activeElement: null, createElement: t => new N(t), createElementNS: (ns, t) => new N(t), createTextNode: t => new N(null, t),
+document = Object.assign(document, {title: "Settings · Sanguity", body: new N("body"), documentElement: new N("html"), activeElement: null, createElement: t => new N(t), createElementNS: (ns, t) => new N(t), createTextNode: t => new N(null, t),
   getElementById: id => document.body.all().find(x => x.id === id) || null, querySelector: s => document.body.querySelector(s), querySelectorAll: s => document.body.querySelectorAll(s)});
 document.activeElement = document.body;
 class Event_ { constructor(t) { return new Ev(t); } }

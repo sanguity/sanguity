@@ -64,7 +64,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   const NOTICES = ["restartBar", "secNotice", "codeNotice", "syncNotice", "backupNotice"].map(id => document.getElementById(id)), none = document.getElementById("noProfiles");
   // Install's parts with changes to save (the backups kept, the sync defaults' numbers: admin-backups.js, admin-sources.js);
   // (#1173) any of them, and the cards with none of their own, may hold settings that need a restart too (restart.js)
-  const ADM = {"gen-host": [hostSave, hostDiscard], "signin-rules": [genSecSave, genSecDiscard], "signin-provider": [signinSave, signinDiscard],
+  const ADM = {"gen-instance": [giNameSave, giNameDiscard], "gen-host": [hostSave, hostDiscard], "signin-rules": [genSecSave, genSecDiscard], "signin-provider": [signinSave, signinDiscard],
                logging: [genBkSave, genBkDiscard],   // Logs and activity's (General's before #1153): the days of activity kept (gen-backups.js)
                "gen-phone": [phoneSave, phoneDiscard], "gen-notify": [notifySave, notifyDiscard], backups: [bkKeepSave, bkKeepDiscard], "sec-sync": [syncSave, syncDiscard]};
   const adm = p => !!ADM[p.id] || !!RS_BOX[p.id];

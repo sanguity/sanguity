@@ -18,10 +18,11 @@ async function loadGenInstance(note) {
   giDraw(note);
 }
 function giDraw(note) {
+  const typed = $("#gen-instance").sgDirty?.own ? $("#giName").value : null;   // a name not saved yet, kept
   const back = $("#genInst").contains(document.activeElement) ? document.activeElement.id : null;
   const u = GI.updates, sel = (id, opts, now, label, onchange) => el("select", {id, "aria-label": label, onchange},
     ...opts.map(([v, l]) => el("option", {value: v, text: l, selected: v === now || null})));
-  const name = el("input", {id: "giName", maxlength: 40, value: GI.name, autocomplete: "off", "aria-describedby": "giNameH"});
+  const name = el("input", {id: "giName", maxlength: 40, value: typed ?? GI.name, autocomplete: "off", "aria-describedby": "giNameH", oninput: () => giNameMark()});
   const upd = el("input", {type: "checkbox", role: "switch", id: "giUpd", checked: u.on ? "" : null, "aria-labelledby": "giUpdLbl", "aria-describedby": "giUpdH giUpdSaid",
     onchange: () => giSwitch(upd)});
   const said = !u.on ? "" : u.newer ? null : u.problem ? `The last check didn't get through: ${u.problem}`
@@ -29,7 +30,7 @@ function giDraw(note) {
   const zones = (Intl.supportedValuesOf?.("timeZone") || []).map(z => [z, z.replace(/_/g, " ")]);
   const d = GI.defaults, unit = d.units || {};
   $("#genInst").replaceChildren(
-    setRow([el("label", {for: "giName", text: "Name of this server"}),
+    setRow([el("label", {for: "giName", text: "Name of this server"}), el("span", {class: "tag set-unsaved", text: "not saved"}),
       el("p", {class: "hint", id: "giNameH", text: "Shown in the browser's title and the top bar, to tell installs apart (Home, Test). Empty: none."})],
       el("div", {class: "form inline"}, name, el("button", {type: "button", class: "btn", text: "Save name", onclick: () => giName(name.value)}))),
     setRow([el("p", {class: "set-row-name", id: "giUpdLbl", text: "Check for new versions"}),
@@ -52,6 +53,7 @@ function giDraw(note) {
         el("label", {}, ({lab: "Lab tests", weight: "Weights", temperature: "Temperatures", height: "Heights"}[part] || part) + " ",
           sel("giUnit-" + part, Object.entries(choices), unit[part] || "reported", null,
             ev => giDefault("units", {...unit, [part]: ev.target.value}, ev.target)))))));
+  giNameMark();
   bkLastSay();   // (#1597) the last backup, once Backups' state is in (admin-backups.js)
   if (note) giMsg(note);
   if (back) document.getElementById(back)?.focus({preventScroll: true});
@@ -101,9 +103,29 @@ function giMarks(line) {
   if (at < line.length) out.push(line.slice(at));
   return out;
 }
+/* the name typed and not saved: marked, and counted by the group's bar (sidebar.js), which asks before it's left. Saved
+   by its own Save name or the bar's Save (msg: the bar's line), put back by Discard (settings-nav.js) */
+function giNameMark() {
+  const box = $("#giName"), d = box.value.trim() !== GI.name;
+  box.closest(".set-row").classList.toggle("set-changed", d);
+  cardDirty($("#gen-instance"), +d);
+}
+async function giNameSave(msg, had) {
+  await giName($("#giName").value);
+  sayIn(msg, $("#genInstMsg").textContent, $("#genInstMsg").classList.contains("bad"), {say: false});
+  if (had && !$("#gen-instance").sgDirty?.own) $("#giName").focus({preventScroll: true});
+}
+function giNameDiscard() {
+  if (!GI) return;
+  $("#giName").value = GI.name;
+  giNameMark();
+  giMsg("Changes discarded: back as saved.");
+  $("#giName").focus({preventScroll: true});
+}
 async function giName(value) {
   try {
     await giPut("settings/install/instance.name", value, "save the server's name");
+    cardDirty($("#gen-instance"), 0);   // (drawn again with what's saved)
     await loadGenInstance(value.trim() ? `This server is called “${value.trim()}”.` : "This server has no name now.");
     sgInstance(GI.name);   // the title and the top bar (util-app.js)
     toast($("#genInstMsg").textContent);
