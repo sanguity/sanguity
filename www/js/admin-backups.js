@@ -61,6 +61,7 @@ function drawBackups(st) {
       el("dt", {text: "Schedule"}), el("dd", {text: st.schedule === "off" ? "off" : `${st.schedule}, keeping the newest ${st.keep}` +
         (st.next ? `; next ${st.next <= now ? "now" : when(st.next)}` : "")}),
       el("dt", {text: "Phone and watch"}), el("dd", {id: "bkWatch", text: bkWatchSays(st.watch)})));
+  if (st.lacks) $("#bkStatus").append(el("p", {class: "msg", id: "bkLacks", text: `The newest backup doesn't have everything. ${st.lacks}`}));
   const ahead = st.backups.length - bkCounted(st);
   if (ahead) $("#bkStatus").append(el("p", {class: "msg", id: "bkAhead", text: `${plural(ahead, "backup")} in the folder ` +
     `${ahead === 1 ? "is" : "are"} dated ahead of this server's clock: the clock was wrong then, or it is now. ${ahead === 1 ? "It doesn't" : "They don't"} ` +
@@ -143,7 +144,7 @@ function finished(run) {
   if (!$(bkSayAt)) bkSayAt = "#bkNowMsg";   // (the update notice gone meanwhile)
   if (run.kind === "backup") {
     if (run.state === "done") say(bkSayAt, `Backed up: ${run.file}, ${bkSize(run.size)}` +
-      (run.result && run.result.removed && run.result.removed.length ? `. Removed ${plural(run.result.removed.length, "older backup")}.` : "."));
+      (run.result && run.result.removed && run.result.removed.length ? `. Removed ${plural(run.result.removed.length, "older backup")}.` : ".") + (run.message ? ` ${run.message}` : ""));
     else say(bkSayAt, `The backup failed: ${run.message}`, true);
     bkSayAt = "#bkNowMsg";
   } else drawResult(run);

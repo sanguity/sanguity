@@ -665,6 +665,50 @@ class Backups(unittest.TestCase):
         finally:
             backup_jobs.start()
 
+    def test_6c_a_file_that_cant_be_read(self):
+        """A backup that failed as a file of the records couldn't be read says so, with the folder it's in (its own name may
+        be a document's), not the backups folder."""
+        if os.geteuid() == 0:
+            self.skipTest("root reads any file")
+        path = os.path.join(DATA, "profiles", str(self.pid), "unreadable-6c")
+        with open(path, "w") as f:
+            f.write("fictional")
+        os.chmod(path, 0)
+        backup_jobs.stop()
+        db = dbm.connect()
+        try:
+            backup_jobs.run(backup_jobs.submit(db, "backup"))
+            said = backup_jobs.status(db)["runs"][0]
+            self.assertEqual((said["state"], said["message"]), ("failed", f"Couldn't read a file in {os.path.dirname(path)} "
+                                                                         "(Permission denied), so no backup was made."))
+        finally:
+            os.remove(path)
+            db.execute("DELETE FROM backup_runs WHERE message LIKE '%read a file in%'")
+            db.close()
+            backup_jobs.start()
+
+    def test_6d_a_backup_of_records_whose_files_are_gone(self):
+        """A backup whose records name files that are no longer in the data folder is made, and says how many: Back up now's
+        answer, and Backups while it's the newest."""
+        entry, file = self.photo_entry("Zq7 fictional photo gone")
+        os.rename(os.path.join(DATA, file), os.path.join(TMP, "gone-6d"))
+        backup_jobs.stop()
+        db = dbm.connect()
+        try:
+            backup_jobs.run(backup_jobs.submit(db, "backup"))
+            st = backup_jobs.status(db)
+            self.assertEqual(st["runs"][0]["state"], "done")
+            self.assertEqual(st["runs"][0]["message"], "Files that records name are no longer in the data folder, so they aren't in it: "
+                                                       "1 journal photo.")
+            self.assertEqual((st["lacks"], st["state"]), (st["runs"][0]["message"], "ok"))
+            os.rename(os.path.join(TMP, "gone-6d"), os.path.join(DATA, file))
+            backup_jobs.run(backup_jobs.submit(db, "backup"))
+            st = backup_jobs.status(db)
+            self.assertEqual((st["runs"][0]["message"], st["lacks"]), (None, None))
+        finally:
+            db.close()
+            backup_jobs.start()
+
     def test_6b_a_full_disk_and_a_busy_database_are_said(self):
         """A save, or opening the records (which is logged), while the disk is full or another save takes long: words and
         a fitting status, and the log names SQLite's reason, not what was being saved (it was a bare 500)."""
