@@ -2102,10 +2102,11 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .words-item>.words-more{margin-top:var(--sp-1)}
 .words-empty{display:grid;gap:var(--sp-2);justify-items:start}
 .words-empty>p{margin:0;color:var(--ink2)}
-.lt-says-row{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap;margin:0 0 var(--sp-2)}
-.lt-says-row>.hint{margin:0}
-.ov-out-hd{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap;margin:0 0 var(--sp-1)}
-.ov-out-hd>.ov-out-say{margin:0}
+.lt-says-row{display:flex;align-items:center;gap:var(--sp-1);margin:0 0 var(--sp-2)}
+.lt-says-row>.hint{margin:0;min-width:0}
+.ov-out-hd{display:flex;align-items:center;gap:var(--sp-1);margin:0 0 var(--sp-1)}
+.ov-out-hd>.ov-out-say{margin:0;min-width:0}
+:is(.lt-says-row,.ov-out-hd)>.ex-info{flex:none}   /* beside the words, however they wrap, never on a line of its own */
 /* a disclosure named for what's in it (#176, #280: "How undo works"), the same on every page */
 details.more{margin:0 0 var(--sp-2);color:var(--ink2);font-size:var(--fs-3)}   /* steps read while doing the task: 14 px, as instructions are */
 details.more>summary{cursor:pointer;width:fit-content;color:var(--ink2);border-radius:var(--r-sm);padding:1px 2px;margin-left:-2px}
