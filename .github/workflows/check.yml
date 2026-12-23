@@ -66,12 +66,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # shards 1-3 about 10-16 minutes each; shard 4 the performance budgets, about 10-17 on a full run
+    timeout-minutes: 25   # shards 1-3 about 10-17 minutes each; shard 4 about 6, with the performance budgets of a full run 16-22
     # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
     # connected sources, the import preview and phone mode's, 2 the importers, the slower import tests and off-site
-    # backups, 3 the rest, 4 on a full run the performance budgets (in shard 1 they took it past its 20 minutes; on other
-    # runs shard 4 only sets up). A step with no `if:` runs in every shard, so one added without it is run (four times),
-    # never left out.
+    # backups, 3 the rest, 4 the phone app's restore, and on a full run the performance budgets (in shard 1 they took it
+    # past its 20 minutes). A step with no `if:` runs in every shard, so one added without it is run (four times), never
+    # left out.
     strategy:
       fail-fast: false
       matrix:
@@ -227,7 +227,7 @@ jobs:
         run: python tests/test_phone_backup.py
 
       - name: "The phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path"
-        if: matrix.shard == 1
+        if: matrix.shard == 4
         run: python tests/test_phone_restore.py
 
       - name: "Demo mode's nightly reset (#1176): the demo made again for a new day in one transaction, nothing left over"
