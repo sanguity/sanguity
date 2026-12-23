@@ -692,12 +692,18 @@ def change_rev(db, pid, key):
     return next((stale.rev(r) for r, b in _rows(db, pid) if not b.get("own") and b.get("key") == key), stale.NONE)
 
 
+def _planned(status):
+    """Whether a stop to come given with this status is one until which it's taken: not where the status says it isn't
+    taken already (On hold, Completed)."""
+    return not _stopped(status) or status.lower() == "stopped"
+
+
 def _span(f, title):
     stopped = bool(f.get("stop")) or _stopped(f.get("status") or "")
     to = f.get("stop") or (f["start"] if stopped else None)
     return {"from": f["start"], "to": to, "open": to is None, "stopped": stopped, "dose": f.get("dose") or "",
             "title": title, "status": f.get("status") or "", "prescriber": f.get("prescriber") or None,
-            "sources": [], "ids": [], "rxnorm": None, **({"until": to} if f.get("stop") else {}),
+            "sources": [], "ids": [], "rxnorm": None, **({"until": to} if f.get("stop") and _planned(f.get("status") or "") else {}),
             **({"reason": f["reason"]} if stopped and f.get("reason") else {})}
 
 
@@ -749,9 +755,12 @@ def apply(m, row):
             more = [s for s in others(spans) if s is not at and s["from"] <= ch["stop"]]   # (stopped in every strength)
             at.update(to=max(ch["stop"], at["from"]), open=False, stopped=True)
             at.pop("still", None)
-            at["until"] = at["to"]
+            at.pop("until", None)
+            planned = _planned(at["status"] or "")
+            if planned:
+                at["until"] = at["to"]
             for s in more:
-                _end(s, ch["stop"], ch.get("reason"))
+                _end(s, ch["stop"], ch.get("reason"), given=planned)
         elif not stop and _stopped(ch.get("status") or ""):
             more = [s for s in others(spans) if s is not at]
             at.update(to=at["to"] or at["from"], open=False, stopped=True)

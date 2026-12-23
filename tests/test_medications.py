@@ -241,6 +241,23 @@ class Rules(unittest.TestCase):
         # stopped by one of the two only: the one that says it's taken
         self.assertEqual(current(a(), b(status="Stopped")), ["Lisinopril 10 mg tablet"])
 
+    def test_one_on_hold_isnt_taken_until_its_stop(self):
+        """On hold with a stop still to come is still on hold: not current anywhere, whether it's one's own entry, a listing
+        set to On hold with a stop, or one the records have on hold that is given one."""
+        from server import summary
+        now, ahead = "2026-11-29", "2026-12-08"
+        row = {"id": 1, "key": "methotrexate", "own": False}
+        def listed(status, *more):   # noqa: E306
+            return medications.history(records_of(med(1, "2026-01-05", "Methotrexate 2.5 mg", instructions="weekly", status=status), *more))[0]
+        for word in ("On hold", "held", "Suspended", "Completed"):
+            for m in (medications._own_med({"key": "own:0a1b2c3d", "name": "Methotrexate", "start": "2026-01-05", "stop": ahead, "status": word}),
+                      medications.apply(listed("Active"), {**row, "status": word, "stop": ahead}), medications.apply(listed(word), {**row, "stop": ahead}),
+                      medications.apply(listed("Active", med(2, "2026-03-05", "Methotrexate 10 mg", instructions="weekly", status="Active")), {**row, "status": word, "stop": ahead})):
+                self.assertEqual((medications.current(m, now), summary._medications({"medications": [m]}, now)), (False, []), (word, m["spans"]))
+        for word in ("Stopped", "Active", ""):   # a planned stop
+            m = medications.apply(listed("Active"), {**row, "status": word, "stop": ahead})
+            self.assertEqual((medications.current(m, now), len(summary._medications({"medications": [m]}, now))), (True, 1), word)
+
     def test_two_strengths_listed_as_active_are_both_current(self):
         """A listing the records give as active isn't ended by a later one of another strength: which it is, taken together
         or a dose changed, can't be told, so the summary and the card list both. One the records stopped, or one listed

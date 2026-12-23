@@ -596,7 +596,7 @@ def _medications(data, now):
             if (s.get("twin") and seen) or str(s.get("from") or "") > now or not _taken(s, now):
                 continue
             status = str(s.get("status") or "").strip().lower()
-            if status and status not in medications.ACTIVE and not (s.get("until") and status in medications.STOPPED):   # (a stop planned)
+            if status and status not in medications.ACTIVE and not (s.get("until") and status == "stopped"):   # (a stop planned)
                 continue
             # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
             # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
