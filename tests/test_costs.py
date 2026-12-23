@@ -1057,6 +1057,24 @@ class Page(unittest.TestCase):
     def summary(self, bills, **year):
         return self.run_js({"oop": {"years": [{**self.YEAR, **year}], "bills": bills}}, "(costHero('summary'), said[0])")
 
+    def test_a_calendar_year_a_plan_year_cuts_short_says_its_days(self):
+        """With plan years from July, what's left of a calendar year is named by its own days, not as the whole year, and a
+        year is compared only with one as long that shares no day with it."""
+        def y(start, end, plan=None):
+            return {**self.YEAR, "start": start, "end": end, "plan": plan}
+        plans = [{"id": 1, "start": "2025-07-01", "end": "2026-06-30"}, {"id": 2, "start": "2026-07-01", "end": "2027-06-30"}]
+        ys = [y("2026-07-01", "2027-06-30", 2), y("2025-07-01", "2026-06-30", 1), y("2025-01-01", "2025-12-31"), y("2024-01-01", "2024-12-31"), y("2023-01-01", "2023-12-31")]
+        data = {"oop": {"plans": plans, "years": ys}}
+        names, alike = self.run_js(data, "(ys => [ys.map(yearName), ys.slice(1).map((y, i) => yearsAlike(ys[i], y))])(DATA.oop.years)")
+        self.assertEqual(names[1:4], ["Plan year 2025-07-01 to 2026-06-30", "2025-01-01 to 2025-06-30, outside the plan years", "2024, calendar year"])
+        self.assertEqual(alike, [True, False, False, True])
+        self.assertEqual(self.run_js(data, "(summaryState.year = '2025-01-01', costHero('summary'), said[0])"),
+                         "No payment for care is recorded from 2025-01-01 to 2025-06-30; nothing is recorded as not yet paid.")
+        one = {"oop": {"plans": [{"id": 1, "start": "2025-01-01", "end": "2025-12-31"}, {"id": 2, "start": "2027-03-01", "end": "2028-02-29"}]}}
+        self.assertEqual(self.run_js(one, "[yearLeft({start: '2027-01-01', end: '2027-12-31'}), yearLeft({start: '2028-01-01', end: '2028-12-31'}), "
+                                          "yearsAlike({start: '2026-01-01', end: '2026-12-31', plan: null}, {start: '2025-01-01', end: '2025-12-31', plan: 1})]"),
+                         [[["2027-01-01", "2027-02-28"]], [["2028-03-01", "2028-12-31"]], True])
+
     def test_payments_and_bills_says_paid_and_unpaid_apart(self):
         """Its headline says what was paid, and what isn't yet, as the Summary's does: a denied claim's share nobody has paid
         is in no figure of what was paid, nor its tag in what an HSA paid."""

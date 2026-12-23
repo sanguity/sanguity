@@ -155,8 +155,8 @@ function costHero(view) {
   if (view === "summary") {
     const [, y] = summaryYears();
     if (!y) return tabHead();
-    const when = y.plan != null ? `the plan year from ${fmtD(dayTs(y.start))}` : y.start.slice(0, 4);
-    return tabHead((y.paid >= 0.5 ? `You paid ${usd(y.paid)} for care in ${when}` : `No payment for care is recorded in ${when}`)
+    const when = y.plan != null ? `in the plan year from ${fmtD(dayTs(y.start))}` : yearWhole(y) ? `in ${y.start.slice(0, 4)}` : `from ${yearSpans(y)}`;
+    return tabHead((y.paid >= 0.5 ? `You paid ${usd(y.paid)} for care ${when}` : `No payment for care is recorded ${when}`)
       + unpaidWords(y.notPaid, billsBeyond(d => inYear(y, d))));
   }
   if (view === "claims") {
@@ -748,7 +748,7 @@ function planCard(y) {
     // (#1163) no claim of the year says what went to the deductible: no meter at $0, the claims' silence said instead
     const none = y.claims.length > 0 && y.noSplit === y.claims.length;
     const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims don't say how much went to the deductible` : "";
-    part.append(el("h4", {class: "sub", text: p ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : plans.length ? `${y.start.slice(0, 4)}, outside the plan years typed in` : y.start.slice(0, 4)}));
+    part.append(el("h4", {class: "sub", text: p ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : !yearWhole(y) ? `${yearSpans(y)}, outside the plan years typed in` : y.start.slice(0, 4)}));
     if (p) {
       part.append(none ? planUnsaid("Deductible") : planMeter("Deductible", y.towardDeductible, p.deductible, split), planMeter("Out-of-pocket max", y.share, p.oop));
       if (p.familyDeductible != null) part.append(none ? planUnsaid("Family deductible") : planMeter("Family deductible", y.towardDeductible, p.familyDeductible, "this profile's claims only"));
@@ -788,7 +788,24 @@ function summaryYears() {
 /* a day in the Summary's year: a calendar year has only the days in no plan year typed in (costplan.years) */
 const inYear = (y, d) => d >= y.start && d <= y.end && (y.plan != null || !((DATA.oop || {}).plans || []).some(p => d >= p.start && d <= p.end));
 const inDates = d => state.preset === "all" || d >= isoDay(state.from) && d <= isoDay(state.to);   // the records bar's period
-const yearName = y => y.plan != null ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : `${y.start.slice(0, 4)}, calendar year`;
+/* the spans of a calendar year in no plan year typed in, [[first day, last day]]: the whole year, or what a plan year that
+   starts in another month leaves of it, whose claims and payments are all the year sums */
+function yearLeft(y) {
+  const next = (d, n) => isoDay(dayTs(d) + n * DAY), out = [];
+  let from = y.start;
+  for (const p of ((DATA.oop || {}).plans || []).filter(p => p.end >= y.start && p.start <= y.end).sort((a, b) => a.start.localeCompare(b.start))) {
+    if (p.start > from) out.push([from, next(p.start, -1)]);
+    if (p.end >= y.end) return out;
+    from = next(p.end, 1);
+  }
+  return [...out, [from, y.end]];
+}
+const yearWhole = y => y.plan != null || (s => s.length === 1 && s[0][0] === y.start && s[0][1] === y.end)(yearLeft(y));
+const yearSpans = y => listOf(yearLeft(y).map(([a, b]) => `${fmtD(dayTs(a))} to ${fmtD(dayTs(b))}`));
+/* years whose figures can be put side by side: both whole, so of one length, and neither a day of the other's (a plan
+   year from July beside a calendar year is six of its own months again) */
+const yearsAlike = (a, b) => yearWhole(a) && yearWhole(b) && b.end < a.start && (a.plan != null && b.plan != null || a.start.slice(5) === b.start.slice(5));
+const yearName = y => y.plan != null ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : yearWhole(y) ? `${y.start.slice(0, 4)}, calendar year` : `${yearSpans(y)}, outside the plan years`;
 /* the Summary's year, picked beside the views (#1301: it's the view's own period, not the records bar's) */
 function sumYearPick() {
   const [ys, y] = summaryYears();
@@ -809,20 +826,22 @@ function renderSummary(box) {
   // reaches back to its start. Worked out from the rows as the server sums them (costplan.years): the claims' share
   // and what insurance paid, and the payments for care
   const claims = DATA.costs || [], pays = carePays(), today = isoDay(Date.now()), upTo = y.end < today ? y.end : today;
-  const spark = (rows, val) => upTo < y.start ? null : costMonths(rows, y.start.slice(0, 7), upTo.slice(0, 7), val);
+  const left = y.plan != null ? [[y.start, y.end]] : yearLeft(y), last = left.length ? [left.at(-1)[1], upTo].sort()[0] : "";   // only its own days
+  const spark = (rows, val) => !left.length || last < left[0][0] ? null : costMonths(rows.filter(r => inYear(y, r.d || "")), left[0][0].slice(0, 7), last.slice(0, 7), val);
   const [ys] = summaryYears(), prev = ys[ys.indexOf(y) + 1], chg = {};
-  if (prev && upTo >= y.start) {
+  if (prev && upTo >= y.start && yearsAlike(y, prev)) {
     const going = y.end > today, pb = going ? [isoDay(dayTs(prev.start) + dayTs(upTo) - dayTs(y.start)), prev.end].sort()[0] : prev.end;
     const vs = (going ? "the same point in " : "") + (prev.plan != null ? "the plan year before" : prev.start.slice(0, 4));
     const one = (rows, val) => reachesBack(rows, prev.start) ? costChg(sumIn(rows, y.start, upTo, val), sumIn(rows, prev.start, pb, val), vs) : null;
     Object.assign(chg, {owe: one(claims, r => r.owe), paid: one(claims, r => r.paid), pay: one(pays, r => r.counted)});
   }
-  card.append(el("p", {class: "hint", text: `Claims and payments in the ${y.plan != null ? "plan" : "calendar"} year.`}),
+  card.append(el("p", {class: "hint", text: yearWhole(y) ? `Claims and payments in the ${y.plan != null ? "plan" : "calendar"} year.`
+    : `Claims and payments of ${y.start.slice(0, 4)} in no plan year typed in.`}),
     fourFigures([statTile("Your share of claims", usd(y.share), chg.owe || `from ${n(y.claimCount, "claim")}`, "sumShare", spark(claims, r => r.owe)),
       statTile("You paid for care", usd(y.paid), chg.pay || "payments recorded; premiums not included", "sumPaid", spark(pays, r => r.counted)),
       statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
       statTile("Insurance paid", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
-  { const apl = aplSumLine(DATA.appeals, DATA.costs, y, DATA.oop?.bills); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
+  { const apl = aplSumLine(DATA.appeals, claims.filter(r => inYear(y, r.d || "")), y, (DATA.oop?.bills || []).filter(b => inYear(y, b.service || ""))); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
   // the plan meters next, on a phone's first screen; then premiums, the HSA and the FSA, each a line of its own
   // (#1304) in two columns the year's figures and the plan meters in the main one, premiums, HSA and FSA beside them
   costGrid(box, [card, planCard(y)], el("div", {class: "card ov-card", id: "sumMore"}, costHead("Premiums, HSA and FSA"),
