@@ -45,6 +45,19 @@ APRIL = ("04/02/2025,Hemoglobin,13.8,g/dL,13.5 - 17.5,,CBC\n"
          "04/02/2025,Ferritin,85,ng/mL,30-400,,\n")
 
 
+def lab(oid, v, at=None, t="2026-03-05T09:00:00-05:00", name="Potassium", code="2823-3", **more):
+    """A made-up FHIR lab result; at: when its source last changed it."""
+    return {"resourceType": "Observation", "id": oid, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+            "code": {"coding": [{"system": "http://loinc.org", "code": code}], "text": name}, "effectiveDateTime": t,
+            "valueQuantity": {"value": v, "unit": "mmol/L"}, **({"meta": {"lastUpdated": at}} if at else {}), **more}
+
+
+def portal(*resources):
+    """A made-up portal's FHIR file of them."""
+    return {"portal.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [
+        {"fullUrl": f"https://portal.example/fhir/{r['resourceType']}/{r['id']}", "resource": r} for r in resources]})}
+
+
 def client():
     return TestClient(main.app, base_url="http://testserver")
 
@@ -1410,6 +1423,26 @@ class Preview(unittest.TestCase):
         self.assertEqual((x["what"], x["unsure"], j["duplicates"]["older"]), ([["value", "6.2", "4.1"]], True, []))
         self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": [x["ref"]]}, headers=H)
         self.assertEqual(here(pid), [(6.2, "6.2")], "ticked: left as it is")
+
+    def test_a_date_fixed_by_hand_stays_when_the_source_corrects_the_value(self):
+        """A result moved to another day by hand keeps that day when its source corrects its value, and when that import
+        is undone; undoing the fix afterwards works too."""
+        pid = self.profile("Date fixed, value corrected")
+        self.save(pid, self.previewed(pid, portal(lab("k", 4.1, "2026-03-05T20:00:00Z")))[0])
+        s = assembled(pid)["labs"][0]
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", headers=H, json={
+            "day": "2026-03-06", "imp": s["imp"], "test": s["name"], "unit": s["unit"], "t": s["pts"][0][0], "value": s["pts"][0][5]})
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        now = lambda: [(p[0][:10], p[1]) for s in assembled(pid)["labs"] for p in s["pts"]]   # noqa: E731
+        fixes = lambda: [e["found"] for e in assembled(pid)["edits"]]   # noqa: E731
+        self.assertEqual((now(), fixes()), ([("2026-03-06", 4.1)], [True]))
+        done = self.save(pid, self.previewed(pid, portal(lab("k", 4.9, "2026-04-05T12:00:00Z")))[0])
+        self.assertEqual((done["counts"].get("updated"), now(), fixes()), (1, [("2026-03-06", 4.9)], [True]))
+        r = self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H)
+        self.assertEqual((r.status_code, now(), fixes()), (200, [("2026-03-06", 4.1)], [True]), r.text)
+        self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/edits/{eid}", headers=H).status_code, 200)
+        self.assertEqual(now(), [("2026-03-05", 4.1)])
 
     def test_the_review_says_whose_records_they_are_and_keeps_nothing_of_it(self):
         """The name and birth date a file gives are in its review, beside the profile's where they aren't the same; once

@@ -1066,6 +1066,25 @@ def _put_result_day(db, pid, uid, key, value):
     return _insert(db, pid, uid, "result_day", key, value) if value["days"] or value.get("mins") else None
 
 
+def follow_result(db, rid, now):
+    """Before result rid is given what its source says of it now (now: its point), or gets back what it was: the person's
+    fix of its date, found by its value as reported, goes with it. Not where its time is another too: its source moved it."""
+    from . import crossmatch, records
+    r = db.execute("SELECT r.profile_id, r.body, s.body AS series FROM results r JOIN series s ON s.id = r.series_id WHERE r.id=?", (rid,)).fetchone()
+    was, s = (records._dec(r["body"]), records._dec(r["series"]) or {}) if r else (None, None)
+    if not (isinstance(was, list) and was and isinstance(now, list) and now) or str(was[0]) != str(now[0]):
+        return
+    old, new = crossmatch.point_key(s, was), crossmatch.point_key(s, now)
+    if old == new:
+        return
+    held = lambda key: db.execute("SELECT id, value FROM edits WHERE profile_id=? AND target=? AND action='result_day'",   # noqa: E731
+                                  (r["profile_id"], target_hash(key))).fetchone()
+    if (e := held(old)) and not held(new):
+        value = _dec(e["value"]) or {}
+        value["was"] = {**(value.get("was") or {}), "value": crossmatch._shown(now)}
+        db.execute("UPDATE edits SET target=?, target_key=?, value=? WHERE id=?", (target_hash(new), crypto.enc(new), _enc(value), e["id"]))
+
+
 def add_result_day_batch(db, pid, uid, items, day):
     """Record result_day edits for several results [(point_key, was) or (point_key, was, by), ...] at once under one
     batch id, each as add_result_day. Call inside a transaction. Returns the ids of the edits there are."""
