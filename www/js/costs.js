@@ -32,13 +32,21 @@ function costMonths(rows, a, b, val) {
    arithmetic only. back: the rows of that kind on file reach back to the earlier span's first month, so a change can
    be worked out; else null, and the tile keeps its own line */
 /* the bills lined up with a claim, by their date of service: what they ask beyond that claim's share (or what was paid of
-   it), which Not yet paid leaves out, counting the claim's share; so it's said beside it */
-const billsBeyond = has => ((DATA.oop || {}).bills || []).filter(b => b.claim != null && b.service && has(b.service))
-  .reduce((a, b) => a + Math.max(0, b.amount - Math.max(b.owe || 0, b.paid || 0)), 0);
+   it), which Not yet paid leaves out, counting the claim's share; so it's said beside it. Not one that is the full charge
+   (costplan.py lined_up: charge), nor the shares of other claims it may be for too (others), counted already */
+const billsBeyond = has => ((DATA.oop || {}).bills || []).filter(b => b.claim != null && !b.charge && b.service && has(b.service))
+  .reduce((a, b) => a + Math.max(0, b.amount - Math.max(b.owe || 0, b.paid || 0) - (b.others || 0)), 0);
+/* the claims of those days with several payments matched as parts that add up: how many payments, said beside Not yet paid */
+const partsIn = has => { const auto = new Set(((DATA.oop || {}).payments || []).filter(p => p.match === "auto").map(p => p.i)), day = new Map((DATA.costs || []).map(c => [c.id, c.d]));
+  return ((DATA.oop || {}).claims || []).filter(s => has(day.get(s.id) || "")).reduce((a, s) => (n => a + (n > 1 ? n : 0))((s.by || []).filter(i => auto.has(i)).length), 0); };
+/* of what's tagged HSA or FSA in those days, the claim shares no payment is matched to: "; $90 of it not yet paid", or "" */
+const tagUnpaid = (tag, has) => { const day = new Map((DATA.costs || []).map(c => [c.id, c.d]));
+  const v = ((DATA.oop || {}).claims || []).filter(s => s.hsa === tag && has(day.get(s.id) || "")).reduce((a, s) => a + (s.counted || 0), 0);
+  return v >= 0.5 ? `; ${usd(v)} of it not yet paid` : ""; };
 /* the end of the Summary's and Payments and bills' headline: what isn't yet paid, then those bills */
 const unpaidWords = (owed, beyond) => (owed >= 0.5 ? `; ${usd(owed)} is not yet paid` : beyond >= 0.5 ? "" : "; nothing is recorded as not yet paid")
   + (beyond >= 0.5 ? `${owed >= 0.5 ? ", and" : ";"} bills ask ${usd(beyond)} more than their claims' shares` : "") + ".";
-const unpaidSub = beyond => "claim shares and bills with no payment recorded" + (beyond >= 0.5 ? `; not the ${usd(beyond)} that bills ask beyond their claims' shares` : "");
+const unpaidSub = (beyond, parts) => "claim shares and bills with no payment recorded" + (parts ? `; ${parts} payments matched as parts` : "") + (beyond >= 0.5 ? `; not the ${usd(beyond)} that bills ask beyond their claims' shares` : "");
 const costChg = (cur, prev, vs) => `${chgWords(cur - prev, usd(Math.abs(cur - prev)))} vs ${vs}`;
 const reachesBack = (rows, day) => rows.some(r => r.d && r.d.slice(0, 7) <= day.slice(0, 7));
 const sumIn = (rows, a, b, val) => rows.reduce((t, r) => t + (r.d >= a && r.d <= b ? val(r) || 0 : 0), 0);
@@ -165,7 +173,7 @@ function costHero(view) {
     return tabHead((billed >= 0.5 ? `Insurance paid ${Math.round(paid / billed * 100)}% of ${usd(billed)} billed` : `Insurance paid ${usd(paid)}`)
       + `; your share was ${usd(owe)}.`, `${per} · ${rows.length.toLocaleString("en-US")} claim${rows.length === 1 ? "" : "s"}`);
   }
-  if (!oopRows().length) return tabHead();
+  if (!oopRows().length && billsBeyond(costInDates) < 0.5) return tabHead();
   // what was paid for care, the part of it tagged HSA or FSA, and what isn't yet paid, apart, as the Summary's says them
   const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.type === "pay" && r.hsa === t).reduce((a, r) => a + r.counted, 0);
   const from = [["HSA", tagged("HSA")], ["FSA", tagged("FSA")]].filter(([, v]) => v >= 0.5).map(([t, v], i) => `${usd(v)}${i ? "" : " of it"} from an ${t}`);
@@ -529,17 +537,17 @@ function renderPaid(box, claimRows) {
   const dups = rows.filter(r => r.dup != null).length, matched = pays.filter(r => r.claim).length;
   // the figures (#278): out of pocket and its two parts first (with no claims, the HSA's), the rest under More
   // figures; premiums on a tile of their own, never in out of pocket (#1163)
-  const hsaTile = tile("Paid with an HSA", usd(hsa), "tagged HSA", "oopHsa");
+  const hsaTile = tile("Paid with an HSA", usd(hsa), "tagged HSA" + tagUnpaid("HSA", costInDates), "oopHsa");
   const head = [tile("Total out of pocket", usd(o.total), `${usd(o.paid)} paid for care${shares.length || owed.length ? ` + ${usd(o.shares + o.bills)} not yet paid` : ""}; premiums not included`, "oopTotal"),
     tile("Paid for care", usd(o.paid), [forCare.length && n(forCare.length, "payment"), typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
     // (#1379) what's not yet paid, as the Summary counts it: claim shares and bills with no payment recorded
-    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(costInDates)), "oopOwed") : hsaTile];
+    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(costInDates), partsIn(costInDates)), "oopOwed") : hsaTile];
   const tiles = [];
   if (o.prem.length) tiles.push(tile("Premiums paid", usd(o.premiums), (o.prem.some(r => r.est) ? "includes estimated months; " : "") + "insurance premiums, apart from out of pocket", "oopPrem"));
   if (claims) tiles.push(tile("Payments matched to claims", matched.toLocaleString("en-US"), dups ? `${dups} that arrived twice, counted once` : "by amount, date and provider, or by hand"), hsaTile);
   else if (dups) tiles.push(tile("Counted once", dups.toLocaleString("en-US"), "payments that arrived twice"));
   if (!claims && owed.length) tiles.push(hsaTile);
-  tiles.push(tile("Paid with an FSA", usd(fsa), "tagged FSA", "oopFsa"));
+  tiles.push(tile("Paid with an FSA", usd(fsa), "tagged FSA" + tagUnpaid("FSA", costInDates), "oopFsa"));
   // HSA and FSA by year, under More figures too
   const years = new Map();
   for (const r of counted) if (r.hsa) {
@@ -840,14 +848,14 @@ function renderSummary(box) {
     : `Claims and payments of ${y.start.slice(0, 4)} in no plan year typed in.`}),
     fourFigures([statTile("Your share of claims", usd(y.share), chg.owe || `from ${n(y.claimCount, "claim")}`, "sumShare", spark(claims, r => r.owe)),
       statTile("You paid for care", usd(y.paid), chg.pay || "payments recorded; premiums not included", "sumPaid", spark(pays, r => r.counted)),
-      statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
+      statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d)), partsIn(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
       statTile("Insurance paid", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
   { const apl = aplSumLine(DATA.appeals, claims.filter(r => inYear(y, r.d || "")), y, (DATA.oop?.bills || []).filter(b => inYear(y, b.service || ""))); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
   // the plan meters next, on a phone's first screen; then premiums, the HSA and the FSA, each a line of its own
   // (#1304) in two columns the year's figures and the plan meters in the main one, premiums, HSA and FSA beside them
   costGrid(box, [card, planCard(y)], el("div", {class: "card ov-card", id: "sumMore"}, costHead("Premiums, HSA and FSA"),
     el("div", {class: "sum-lines", id: "sumLines"}, ...[["Premiums paid", y.premiums, "insurance premiums, apart from out of pocket"],
-      ["Paid with an HSA", y.hsa, "tagged HSA"], ["Paid with an FSA", y.fsa, "tagged FSA"]].map(([l, v, s]) =>
+      ["Paid with an HSA", y.hsa, "tagged HSA" + tagUnpaid("HSA", d => inYear(y, d))], ["Paid with an FSA", y.fsa, "tagged FSA" + tagUnpaid("FSA", d => inYear(y, d))]].map(([l, v, s]) =>
       el("div", {class: "ov-row still"}, el("span", {class: "n", text: l}), el("span", {class: "v", text: usd(v)}), el("span", {class: "s", text: s}))))));
 }
 /* four figures (#1163): in a row where a quarter is wide enough, else two by two, else one under another (.stats.four) */

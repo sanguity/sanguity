@@ -1193,6 +1193,22 @@ class Page(unittest.TestCase):
         data["oop"]["claims"][0]["counted"] = 0
         self.assertEqual(say(data)[0], "You paid $100 for care, $100 of it from an HSA; nothing is recorded as not yet paid.")
 
+    def test_what_isnt_beyond_a_share_and_what_isnt_paid_of_a_tag(self):
+        """A bill that is the full charge, or for other claims' shares too, says nothing beyond them; a denied claim's is said on
+        Payments and bills with nothing else there; a tag's figure says what of it isn't paid, and the tile the parts matched."""
+        b = {"id": 1, "claim": 7, "service": "2026-03-02", "amount": 1000, "owe": 250, "paid": 0}
+        for bill, want in (({**b, "charge": True}, 0), ({**b, "others": 700}, 50), ({**b, "others": 800}, 0), (b, 750)):
+            self.assertEqual(self.run_js({"oop": {"bills": [bill]}}, "billsBeyond(() => true)"), want)
+        self.assertEqual(self.run_js({"costs": [{"id": 7, "d": "2026-03-02"}], "oop": {"claims": [], "bills": [{**b, "owe": 0, "amount": 500}]}}, "(costHero('paid'), said[0])"),
+                         "No payment for care is recorded; bills ask $500 more than their claims' shares.")
+        data = {"costs": [{"id": 7, "d": "2026-03-02"}, {"id": 8, "d": "2025-03-02"}], "oop": {
+            "claims": [{"id": 7, "hsa": "FSA", "counted": 90, "by": []}, {"id": 8, "hsa": None, "counted": 0, "by": [0, 1]}],
+            "payments": [{"i": 0, "match": "auto"}, {"i": 1, "match": "auto"}]}}
+        self.assertEqual(self.run_js(data, "['HSA', 'FSA'].map(t => tagUnpaid(t, () => true)).concat(partsIn(d => d < '2026'), partsIn(d => d > '2026'), unpaidSub(0, 2))"),
+                         ["", "; $90 of it not yet paid", 2, 0, "claim shares and bills with no payment recorded; 2 payments matched as parts"])
+        data["oop"]["payments"][0]["match"] = "marked"
+        self.assertEqual(self.run_js(data, "partsIn(() => true)"), 0, "one by hand and one more aren't parts Sanguity put together")
+
     def test_a_bill_beyond_its_claims_share_is_said(self):
         """A denied claim's bill, or one for more than the plan says is owed, isn't in Not yet paid: said beside it, so the
         headline never says nothing is owed; one paid in full, or in another year, isn't."""
