@@ -813,12 +813,14 @@ class Notify(unittest.TestCase):
         self.assertEqual(notify.due_doses(db, now=self.at("20:20")), 0, "noticed too late (the server was stopped): none")
         self.assertEqual(notify.due_doses(db, now=self.at("08:05", day=TODAY + timedelta(days=1))), 1, "the next day's")
 
-    def logged(self, t, status="taken", slot=None, med=None):
-        """A dose logged of the medication (kim's), gone after the test."""
+    def logged(self, t, status="taken", slot=None, med=None, tz="", at=None):
+        """A dose logged of the medication (kim's), at its own time unless at (a moment) says when, gone after the test."""
         db = self.db()
         with dbm.transaction(db):
             did = med_log.add(db, self.pid, {"id": self.uid["kim"], "username": "kim"},
-                              {"med": med or self.med, "name": MED, "t": t, "status": status, "note": "", "slot": slot, "amount": None, "unit": ""})
+                              {"med": med or self.med, "name": MED, "t": t, "status": status, "note": "", "slot": slot, "amount": None, "unit": "", "tz": tz})
+            day = date.fromisoformat(t[:10])
+            db.execute("UPDATE med_doses SET created=? WHERE id=?", (int(at or self.at(t[11:], tz or "UTC", day)), did))
         self.addCleanup(self.db().execute, "DELETE FROM med_doses WHERE id=?", (did,))
         return did
 
@@ -855,6 +857,55 @@ class Notify(unittest.TestCase):
         self.line(times=("08:00",))
         self.logged(D(5) + "T07:50", slot="08:00")
         self.assertEqual(due(TODAY + timedelta(days=5)), 2, "two at 08:00, one logged")
+
+    def test_only_the_dose_surely_logged_is_held_back(self):
+        """A dose logged holds back the reminder of its own time alone, by the moments they are, whatever clock each was
+        written by; when it may be another's, the reminder goes out"""
+        from zoneinfo import ZoneInfo
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        ny, yesterday = "America/New_York", TODAY - timedelta(days=1)
+        def due(hm, tz="UTC", day=TODAY):
+            db.execute("DELETE FROM notify_sent")
+            return notify.due_doses(db, now=self.at(hm, tz, day) + 60)
+        def fresh(times, tz="UTC"):
+            db.execute("DELETE FROM med_reminders")
+            db.execute("DELETE FROM med_doses")
+            self.line(times=times, tz=tz)
+        fresh(("08:00", "14:00", "20:00"), ny)
+        moment = datetime.fromtimestamp(self.at("08:00", ny), ZoneInfo("Europe/London")).strftime("%Y-%m-%dT%H:%M")
+        self.logged(moment, tz="Europe/London")
+        self.assertEqual((due("08:00", ny), due("14:00", ny), due("20:00", ny)), (0, 1, 1), "given at 08:00 in New York, logged in London's time")
+        fresh(("20:00",), ny)
+        self.logged(D(0) + "T20:00", slot="20:00", tz=ny, at=self.at("20:05", ny, yesterday))
+        self.assertEqual(due("20:00", ny), 1, "pressed the evening before, already the next day in Sydney")
+        fresh(("20:00",), ny)
+        there = datetime.fromtimestamp(self.at("19:50", ny), ZoneInfo("Australia/Sydney")).strftime("%Y-%m-%dT%H:%M")
+        self.logged(there, slot="20:00", tz="Australia/Sydney")
+        self.assertEqual((due("20:00", ny), due("20:00", ny, yesterday)), (0, 1), "by its row, a little ahead")
+        fresh(("08:00", "20:00"))
+        self.logged(D(0) + "T06:30", "late")
+        self.assertEqual((due("08:00"), due("20:00")), (1, 1), "last night's, taken late")
+        self.logged(D(0) + "T09:00", "late")
+        self.assertEqual((due("08:00"), due("20:00")), (0, 1))
+        fresh(("08:00", "10:00", "12:00"))
+        self.logged(D(0) + "T08:00", slot="08:00")
+        self.phone((D(0) + "T08:03:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual((due("08:00"), due("10:00"), due("12:00")), (0, 1, 1), "tapped, and sent by the phone")
+        fresh(("08:00", "10:00"))
+        self.logged(D(0) + "T08:00", slot="08:00", at=self.at("09:40"))
+        self.phone((D(0) + "T09:39:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual(due("10:00"), 1, "taken at 09:39, said by hand to be the 08:00")
+        fresh(("08:00", "10:00"))
+        self.phone((D(0) + "T09:00:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual((due("08:00"), due("10:00")), (1, 1), "as near to both")
+        self.phone((D(0) + "T09:50:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual(due("10:00"), 0)
+        fresh(("08:00", "08:00"))
+        self.logged(D(0) + "T08:00", slot="08:00")
+        self.phone((D(0) + "T08:03:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual(due("08:00"), 1, "two at 08:00, one logged twice")
 
     def test_a_phones_dose_of_a_medication_typed_in_isnt_said_to_be_due(self):
         self.set_server()
