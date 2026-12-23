@@ -495,6 +495,25 @@ class PlanYears(unittest.TestCase):
         finally:
             db.close()
 
+    def test_9e2_an_exports_plan_year_that_overlaps_one_here(self):
+        """Two plan years never overlap, as typing one in is refused: one an export brings that overlaps one here (its
+        deductible changed since, say) is left out and counted, and the rest of the export is put back."""
+        from server import profiles as prof
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Overlaps (fictional)", owner_id=uid)
+            plan = lambda start, ded: {"start": start, "deductible": ded, "oop": 5000}   # noqa: E731
+            with dbm.transaction(db):
+                export.restore(db, pid, {"costPlans": [plan("2026-01-01", 1000)]}, lambda f: None, [])
+            with dbm.transaction(db):
+                n = export.restore(db, pid, {"costPlans": [plan("2026-07-01", 1500), plan("2026-01-01", 2000), plan("2026-01-01", 1000), plan("2027-01-01", 1000)]},
+                                   lambda f: None, [])
+            self.assertEqual((n["costPlans"], n["costPlansLeft"], n["here"]), (1, 2, 1))
+            self.assertEqual([(p["start"], p["deductible"]) for p in costplan.plans(db, pid)], [("2026-01-01", 1000), ("2027-01-01", 1000)])
+        finally:
+            db.close()
+
     def test_9f_an_amount_typed_with_a_comma(self):   # release 0.3.0 app user test, finding a2
         """Add a bill, Amount billed "12,50": the page took every comma out, so it was saved as $1,250.00, 100 times
         what was typed, with no question. Money typed on Costs is read as written, by the server (common.money_text),
