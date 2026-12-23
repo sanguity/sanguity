@@ -198,6 +198,31 @@ class Records(unittest.TestCase):
         self.assertEqual([(s["from"], s["to"]) for s in cycle.view(cycle.records(self.con))["spans"]],
                          [("2026-02-01", "2026-02-02"), ("2026-02-03", "2026-02-03")])
 
+    def test_a_day_logged_twice_keeps_its_flow(self):
+        flow = lambda day, v, app="Apple Health", src="A", **k: {"kind": "flow", "day": day, "value": v, "app": app, "source": src, **k}
+        says = lambda *rs: [s["flow"] for s in cycle.view(list(rs))["spans"]]
+        for a, b in (("Apple Health", "Apple Health"), ("Health Connect", "Apple Health"), ("Apple Health", "Health Connect")):
+            for x, y in (("none", "medium"), ("medium", "none")):   # "none" in one app takes no flow recorded in another away
+                self.assertEqual(says(flow("2026-12-01", x, a, "Alpha"), flow("2026-12-01", y, b, "Beta")), [[["2026-12-01", "medium"]]], (a, b, x, y))
+        for vs in (("light", "heavy"), ("heavy", "light"), ("unspecified", "heavy", "medium")):   # one app: the day's heaviest
+            self.assertEqual(says(*(flow("2026-12-01", v) for v in vs)), [[["2026-12-01", "heavy"]]], vs)
+        self.assertEqual(says(flow("2026-12-01", "medium"), flow("2026-12-02", "heavy"), flow("2026-12-02", "light", detail="start")),
+                         [[["2026-12-01", "medium"]], [["2026-12-02", "heavy"]]], "a cycle's start marked on either still starts a run")
+        self.assertEqual(says(flow("2026-12-01", "none"), flow("2026-12-01", "none", src="B")), [])
+
+    def test_one_period_logged_in_two_apps_is_one(self):
+        period = lambda a, b, src, app="Health Connect": {"kind": "period", "day": a, "end": b, "app": app, "source": src}
+        flow = {"kind": "flow", "day": "2026-12-06", "value": "light", "app": "Health Connect", "source": "B"}
+        spans = cycle.view([period("2026-12-01", "2026-12-05", "A"), period("2026-12-02", "2026-12-06", "B"), flow])["spans"]
+        self.assertEqual([(s["from"], s["to"], s["flow"]) for s in spans], [("2026-12-01", "2026-12-06", [["2026-12-06", "light"]])])
+        self.assertEqual(cycle.words(spans[0]), ("Period, 6 days", "Logged as a period in Health Connect, with different dates in two or more apps · flow light"))
+        self.assertIn("A and B", spans[0]["source"])
+        spans = cycle.view([period("2026-12-01", "2026-12-05", "A"), period("2026-12-01", "2026-12-06", "B", "Apple Health")])["spans"]
+        self.assertEqual([(s["from"], s["to"], s["app"]) for s in spans], [("2026-12-01", "2026-12-06", "Health Connect and Apple Health")])
+        for one in ([period("2026-12-01", "2026-12-05", "A"), period("2026-12-06", "2026-12-08", "B")],   # apart, or one app's own two: as logged
+                    [period("2026-12-01", "2026-12-05", "A"), period("2026-12-03", "2026-12-08", "A")]):
+            self.assertEqual([(s["from"], s["to"]) for s in cycle.view(one)["spans"]], [(r["day"], r["end"]) for r in one])
+
     def test_strip(self):
         p = ldc(deleted_records=[{"type": "menstruation_flow", "uuid": "x"}, {"type": "sleep", "uuid": "y"}])
         self.assertEqual(cycle.strip(p, False), 8, "every cycle list, sexual activity, basal temperature, the cycle deletion")
