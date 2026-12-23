@@ -12,6 +12,9 @@ Rows that share a claim number are one claim: their amounts are added up and eac
 claims become `claim` events and pharmacy rows `rx` events, each with a Costs row whose care category is found the
 way build.py finds it for UHC and BCBS claims (from the codes, else the descriptions and provider).
 
+A row the insurer marked voided or cancelled is left out and counted in a warning, unless the file takes its amounts back
+in a negative row of its own.
+
 Source keys: "claims-csv:<claim number>", or for a row without one "claims-csv:h:" + a hash of the date, provider,
 description and amounts. Two identical rows without a claim number are one claim listed twice: the second is left
 out with a warning. Several files in one upload that overlap: a row of a claim number that an earlier file has too, the
@@ -25,7 +28,7 @@ import io
 import re
 
 from . import csv_labs as _csv
-from ._claims import Claims, hkey, nice_drug
+from ._claims import Claims, hkey, negatives, nice_drug, voided, voided_left_out
 from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
 
 NAME = "claims-csv"
@@ -288,6 +291,16 @@ def parse(files, mapping=None, insurer=None):
             group = ("claim", row["insurer"], row["claim"]) if row["claim"] else ("row", rel, line)
             claims.setdefault(group, []).append((rel, row))
 
+    back = negatives((r["t"][:10], r["billed"], r["owe"]) for came in claims.values() for _, r in came)
+    gone = 0
+    for group in list(claims):
+        live = [(rel, r) for rel, r in claims[group] if not voided(r["status"], r["t"][:10], r["billed"], r["owe"], back)]
+        gone += len(claims[group]) - len(live)
+        claims[group] = live
+        if not live:
+            del claims[group]
+    if gone:
+        warn.add(voided_left_out(gone))
     again, mixed = 0, 0   # rows an earlier file of the upload has too; claim numbers whose rows differ between files
     for group, came in claims.items():
         kept, have = [], collections.Counter()   # a row's times so far: the most any one file has it

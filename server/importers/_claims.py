@@ -124,6 +124,24 @@ def claim_keys(name, pairs):
     return key
 
 
+VOIDED = re.compile(r"\W*(?:void(?:ed)?|cancell?ed)\b", re.I)
+
+
+def voided(status, day, billed, owe, taken_back):
+    """Whether a claim's (or a row's) status says the insurer voided or cancelled it, so its amounts aren't owed. Not one whose
+    amounts the file takes back itself: taken_back, the (day, billed, owe) of its negative rows, their signs turned."""
+    return bool(VOIDED.match(str(status or ""))) and (billed or 0) >= 0 and (owe or 0) >= 0 and (day, billed, owe) not in taken_back
+
+
+def negatives(rows):
+    """voided()'s taken_back, from every (day, billed, owe) of the file."""
+    return {(d, -(b or 0), -(o or 0)) for d, b, o in rows if (b or 0) < 0 or (o or 0) < 0}
+
+
+def voided_left_out(n):
+    return f"Left out {n} claim{'s' if n != 1 else ''} the insurer marked voided or cancelled."
+
+
 class Claims:
     """Collects claim and pharmacy events, their details and Costs rows the way build.py's add() and cost_row() do."""
 
@@ -131,7 +149,7 @@ class Claims:
         self.name = name
         self.events, self.details, self.costs, self.warnings = [], {}, [], []
         self._keys = set()
-        self.repeated = 0
+        self.repeated = self.voided = 0
 
     def key(self, *candidates):
         """The first candidate key not used yet; None (and the claim is left out) when every one is taken."""
@@ -174,6 +192,8 @@ class Claims:
     def result(self, skipped_no_date=0):
         if (big := sum(c.get(k) is None for c in self.costs for k in ("billed", "paid", "owe"))):
             self.warnings.append(too_large_left_out(big))
+        if self.voided:
+            self.warnings.append(voided_left_out(self.voided))
         if skipped_no_date:
             self.warnings.append(f"{skipped_no_date} claim{'s' if skipped_no_date != 1 else ''} had no service date and "
                                  f"{'were' if skipped_no_date != 1 else 'was'} left out.")
@@ -222,4 +242,4 @@ def head(path, n=64 * 1024):
         return f.read(n).decode("utf-8", "replace")
 
 
-__all__ = ["money", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "is_facility"]
+__all__ = ["money", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "is_facility"]

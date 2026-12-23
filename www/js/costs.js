@@ -377,8 +377,8 @@ function oopRows() {
   for (const s of shares) {
     const c = claimOf.get(s.id);
     if (!c || !s.counted) continue;
-    rows.push({type: "claim", d: c.d, who: c.prov || "", group: c.kind === "pharmacy" ? "Pharmacy" : "Medical bills", amount: s.owe, counted: s.counted,
-      src: "claim", hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
+    rows.push({type: "claim", d: c.d, who: c.prov || "", group: c.kind === "pharmacy" ? "Pharmacy" : "Medical bills", amount: s.counted, counted: s.counted,
+      src: "claim", back: s.owe - s.counted, hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
   }
   // (#1379) what's left of a bill with no claim, as the Summary's Not yet paid counts it (oop.py flows): owed, like a
   // claim's share with no payment, until the payments matched to it add up to it
@@ -395,7 +395,7 @@ function oopOf(rows) {
   return {care, prem, total: sum(care), premiums: sum(prem), paid: sum(care.filter(r => r.type === "pay")), shares: sum(care.filter(r => r.type === "claim")),
     bills: sum(care.filter(r => r.type === "bill"))};
 }
-const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; no payment recorded`
+const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; no payment recorded${r.back >= 0.005 ? `, less ${usd2(r.back)} the insurer took back` : ""}`
   : r.type === "bill" ? (r.paid ? `A bill you typed in; ${usd2(r.paid)} of ${usd2(r.amount)} paid` : "A bill you typed in; no payment recorded")
   : (OOP_SRC[r.src] || OOP_SRC.records) + (r.est ? " (estimated)" : "");
 const oopKey = r => r.type === "claim" ? "c" + r.id : r.type === "bill" ? "b" + r.id : "p" + r.i;
@@ -445,7 +445,7 @@ function oopEditor(r) {
   } else if (r.type === "bill") {   // (#1379) a bill with no claim, owed until its payments add up to it
     lines.push(`Where the number came from: the bill you typed in, ${usd2(r.amount)}${r.paid ? `, less ${usd2(r.paid)} paid in the payment${r.bill.payments.length === 1 ? "" : "s"} matched to it` : ""}. It's counted as not yet paid until the payments matched to it add up to it.`,
       "If you paid a different amount, change the bill's amount under Bills.");
-  } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. It's counted until a payment is matched to the claim.`);
+  } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. It's counted until a payment is matched to the claim.${r.back >= 0.005 ? ` ${usd2(r.back)} of the claim's ${usd2(r.amount + r.back)} isn't counted: another claim of that day takes it back.` : ""}`);
   for (const l of lines) box.append(el("p", {class: "hint", style: {margin: "2px 0"}, text: l}));
   const btns = el("div", {class: "btns my-2"});
   if (r.receipt != null && byId.get(r.receipt)) btns.append(el("button", {class: "btn", type: "button", text: "Open receipt", onclick: () => openEvent(byId.get(r.receipt))}));

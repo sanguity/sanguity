@@ -13,7 +13,7 @@ How claims link to visits: see `_claims`.
 import posixpath
 
 from .common import says_a_date, says_impossible_dates
-from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys, nice_drug
+from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys, negatives, voided, nice_drug
 
 NAME = "uhc"
 LABEL = "UnitedHealthcare claims (claims.json)"
@@ -66,6 +66,9 @@ def parse(files, insurer=None):
     det = _details(raw)
     out, no_date = Claims(NAME), 0
     claim_key = claim_keys(NAME, [(c.get("claimId"), (c.get("serviceDate") or "")[:10]) for c in raw["list"] if isinstance(c, dict)])
+    balance = lambda c: c.get("balance") or {}   # noqa: E731
+    back = negatives(((c.get("serviceDate") or "")[:10], money(balance(c).get("totalBilledAmount")), money(balance(c).get("patientResponsibility")))
+                     for c in raw["list"] if isinstance(c, dict))
     for c in raw["list"]:
         if not isinstance(c, dict):
             continue
@@ -74,6 +77,9 @@ def parse(files, insurer=None):
         status, date = c.get("claimStatus") or "", c.get("serviceDate")
         if not iso(date):   # none, or not on the calendar (#1360: said once, by the parse's own warning)
             no_date += not says_a_date(date)
+            continue
+        if voided(status, date[:10], billed, owe, back):
+            out.voided += 1
             continue
         cid = claim_key(c.get("claimId"), date[:10])
         key = out.key(cid, c.get("claimKey") and f"{NAME}:key:{c['claimKey']}",
@@ -110,6 +116,6 @@ def parse(files, insurer=None):
                     abn=1 if "DENIED" in status else None)
         out.cost(i, date, insurer, billed, paid, owe, status, "medical", out.category(title, lines, c.get("providerName"), date),
                  c.get("providerName"), title, ded=ded)
-    if not out.events and not no_date:
+    if not out.events and not no_date and not out.voided:
         raise ValueError(f"{rel} has no claims in it.")
     return out.result(no_date)
