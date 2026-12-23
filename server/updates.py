@@ -63,6 +63,13 @@ def _parts(v):
     return tuple(int(x or 0) for x in m.groups()) if m else None
 
 
+def _is_newer(latest, current):
+    """latest, a release's version, is newer than the one running: 0.4.0 is newer than its prerelease 0.4.0-rc.1."""
+    base, pre, _ = (current or "").partition("-")
+    a, b = _parts(latest), _parts(base)
+    return bool(a and b and (a > b or pre and a == b))
+
+
 def upgrade_notes(body):
     """(#1597) The release's Upgrade notes from its body, untrusted text from GitHub, as text: each section's, joined;
     without control or direction characters; at most NOTES_MOST bytes, cut at a line's end with "…" after. None
@@ -146,7 +153,7 @@ def _kept(db):
 def state(db):
     k = _kept(db)
     current = general.version()["version"]
-    newer = bool(on() and k.get("latest") and _parts(current) and _parts(k["latest"]) > _parts(current))
+    newer = bool(on() and _is_newer(k.get("latest"), current))
     return {"on": on(), "current": current, "latest": k.get("latest"), "url": k.get("url"), "newer": newer,
             "checked": k.get("checked"), "problem": k.get("problem"), "host": HOST,
             "notes": k.get("notes"), "releases": RELEASES_PAGE, "how": general.update_ways()}   # (#1597)
