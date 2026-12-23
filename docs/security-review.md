@@ -2347,8 +2347,8 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me` and `POST /api/profiles`, and no
-  page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
+- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and the six
+  below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
   a setup code waiting or any profile, as a server's install has before its first account (`phone.check_install`, before
@@ -2364,13 +2364,24 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
+- **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
+  `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, `GET` and `POST /api/phone/backup/phrase`, and
+  `POST /api/phone/backup/phrase/confirm`. Each asks for the session as any other; a write needs the app's header too.
+- **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
+  as an off-site copy is, then the keys to the records, sealed under the recovery phrase. So whoever has the file and the
+  ten words can read it all, and nobody can with only one of them. It's made in the app's temporary folder (mode 700,
+  the file 600), read back whole before it's offered, and deleted once the app says whether it was saved, or cleared by
+  the next one. While it's made, the archive is there too, its fields and files sealed as in the data folder.
+- **The recovery phrase:** 128 random bits, made once, kept sealed with the data key (`offsite.recovery`) after two of
+  its words are typed back; before that in memory only. The words are in two answers, the one that makes them and
+  `GET /api/phone/backup/phrase`, with no fresh check behind the second: the phone's own lock is in front of the app.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
-  (`phone.quiet_start`).
+  (`phone.quiet_start`). A backup that fails logs its error's kind alone.
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
-- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`.
+- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

@@ -4,7 +4,7 @@
 - Mark: only a caller in the same process, which marks its ASGI scope, is answered, as the one built-in person. Without
   the mark every route and page is refused, whatever the method, path, header or cookie, under a URL base too; a
   websocket is closed, marked or not. The mark means nothing while phone mode is off.
-- Routes: two routes answer (route_policy.PHONE), everything else is 404; a profile made is the person's own.
+- Routes: only a few answer (route_policy.PHONE), everything else is 404; a profile made is the person's own.
 - Person: made once, no admin, no fresh check; anything not as phone mode made it is a 500, never someone else.
 - Start: refused beside demo mode, on a folder with other accounts or a server's own that has none yet, and as python -m
   server, before anything is written. One stopped part-way starts again, a journal SQLite left to finish included.
@@ -184,7 +184,9 @@ class Mark(unittest.TestCase):
 class Routes(unittest.TestCase):
     def test_only_these_answer(self):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
-                         {("GET", "/api/me"), ("POST", "/api/profiles")})
+                         {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
+                          ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/phrase"),
+                          ("POST", "/api/phone/backup/phrase"), ("POST", "/api/phone/backup/phrase/confirm")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
