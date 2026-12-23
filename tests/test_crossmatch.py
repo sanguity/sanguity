@@ -336,6 +336,9 @@ class ExpectedWords(unittest.TestCase):
                                ("Clear", "Not{}clear")):
                 with self.subTest(value=value, rng=rng.format(dash)):
                     self.assertEqual(self.marks(value, rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
+            for rng in ("Not {} Detected", "None {} detected", "No {} Detected"):   # (with spaces round it too)
+                with self.subTest(rng=rng.format(dash)):
+                    self.assertEqual(self.marks("Detected", rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
             for value, rng in (("Few", "None{}Few"), ("Yellow", "Colorless{}Yellow"), ("Not detected", "Not{}Detected"),
                                ("Amber", "Straw{}Yellow{}Amber"), ("Trace", "Negative{}Trace"), ("2+", "1+{}2+")):
                 with self.subTest(value=value, rng=rng.format(dash, dash)):
