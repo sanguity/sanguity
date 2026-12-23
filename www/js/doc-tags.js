@@ -25,10 +25,10 @@ async function dtCall(path, method = "GET", body) {
 }
 const dtDocs = n => n === 1 ? "1 document" : `${n.toLocaleString("en-US")} documents`;
 
-/* the colour picker: a select of the twelve, "Colour 1" … "Colour 12" (the value the colour's number, 0-11) */
+/* the colour picker: a select of the twelve, "Color 1" … "Color 12" (the value the colour's number, 0-11) */
 function dtColourSelect(id, value) {
   return el("select", {id},
-    Array.from({length: DT_COLOURS}, (_, i) => el("option", {value: String(i), text: `Colour ${i + 1}`, selected: i === value || null})));
+    Array.from({length: DT_COLOURS}, (_, i) => el("option", {value: String(i), text: `Color ${i + 1}`, selected: i === value || null})));
 }
 
 async function drawDocTags(p, focus) {
@@ -71,7 +71,7 @@ async function drawDocTags(p, focus) {
       try { await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {colour: +colour.value}); }
       catch (e) { colour.value = String(t.colour); throw e; }   // (not saved: choosing it again sends it)
       say("Saved.");
-    }, "choose the colour again.");
+    }, "choose the color again.");
     let typed = t.name;   // a Rename refused with the card left as it is (#1400): the name typed is offered again
     const rename = btn("Rename", `Rename ${t.name}`, "r", async () => {
       const field = el("input", {type: "text", id: "dtRename", value: typed, maxlength: "60", autocomplete: "off", spellcheck: "false"});
@@ -101,7 +101,7 @@ async function drawDocTags(p, focus) {
       }});
     });
     return setRow([head, count], el("div", {class: "acts", onclick: () => { DT_AT = i; }}, rename,
-      el("label", {class: "vh", for: colour.id, text: `Colour of ${t.name}`}), colour, del),
+      el("label", {class: "vh", for: colour.id, text: `Color of ${t.name}`}), colour, del),
       {tag: "section", "aria-labelledby": hd, "data-doctag": t.id});
   };
 
@@ -125,7 +125,7 @@ async function drawDocTags(p, focus) {
       el("h3", {class: "sub", id: "docTagNewHd", text: "New tag"}),
       el("div", {class: "row"},
         el("label", {for: name.id, text: "Name"}), name,
-        el("label", {for: colour.id, text: "Colour"}), colour, preview,
+        el("label", {for: colour.id, text: "Color"}), colour, preview,
         el("button", {class: "btn primary", type: "submit", text: "Add"})));
   })();
 

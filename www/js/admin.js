@@ -26,7 +26,7 @@ async function loadNotice() {
       "from a device already signed in to the account: someone there may be guessing it. Resetting its password signs it out everywhere. " : "",
     n.addresses.length ? `From: ${list(n.addresses, "ip")}. ` : "",
     n.accounts.length ? `Accounts tried: ${list(n.accounts, "username")}. ` : "",
-    "Throttling slows guessing down; if you don't recognise this, check that the accounts tried have strong passwords " +
+    "Throttling slows guessing down; if you don't recognize this, check that the accounts tried have strong passwords " +
     "or two-factor sign-in, and look at the app's log (docker compose logs app) for details. ",
     el("button", {class: "btn small", type: "button", text: "Dismiss", onclick: async () => {
       cancelReauth();
