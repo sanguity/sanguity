@@ -1778,6 +1778,26 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertIsNone(self.home_line(None))
         self.assertEqual(self.home_line(bp(("2026-12-23T09:00:00", 185, 121)), tabs=())[1], [], "no way to a tab that isn't shown")
 
+    def test_todays_doses_come_first_wherever_the_page_is_stacked(self):
+        # the order in the page at each width, as records.css stacks it: the labs across the page under 1300 px, docked under 1900 px
+        got = page_js("""(() => { const out = {};
+          for (const [w, docked] of [[390], [768], [1024], [1299], [1300], [1400], [1400, true], [1899, true], [1900, true]]) {
+            for (const [q, m] of QUERIES) m.matches = w <= +q.match(/max-width:(\\d+)px/)[1];
+            document.documentElement.classList.contains = () => !!docked;
+            const g = {kids: [], contains: () => false, get firstElementChild() { return g.kids[0]; }, querySelector: s => g.kids.find(k => s.endsWith(k.n)),
+              put(t, i) { g.kids = g.kids.filter(k => k !== t); g.kids.splice(i, 0, t); }, prepend: t => g.put(t, 0)};
+            const kid = n => ({n, get nextElementSibling() { return g.kids[g.kids.indexOf(this) + 1]; }, after(t) { g.kids = g.kids.filter(k => k !== t); g.kids.splice(g.kids.indexOf(this) + 1, 0, t); }});
+            g.kids = ["top", "main", "next", "rec"].map(kid); document.getElementById = () => g; ovOrder();
+            out[w + (docked ? " docked" : "")] = g.kids.map(k => k.n).join(" ");
+          } return out; })()""", SAY_FILES, SAY_PAGE + " var QUERIES = []; matchMedia = q => { const m = {matches: false, addEventListener() {}}; QUERIES.push([q, m]); return m; };")
+        first, after = "top main next rec", "main next top rec"
+        self.assertEqual(got, {"390": first, "768": first, "1024": first, "1299": first, "1300": after, "1400": after, "1400 docked": first, "1899 docked": first, "1900 docked": after})
+        with open(os.path.join(ROOT, "www", "css", "records.css"), encoding="utf-8") as f:
+            css = f.read()
+        for width, sel in ((1299, ""), (1899, "html.sg-docked ")):
+            rules = re.search(r"@media \(max-width:%dpx\)\{[^\n]*\n  %s\.ov-grid\{.*?\n\}" % (width, re.escape(sel)), css, re.S).group()
+            self.assertIn(sel + ".ov-side-top{grid-column:1 / -1;grid-row:1}", rules, "drawn where it's read")
+
     def weight(self, milestone):
         """[the weight tile's change line, its sparkline's first and last days, Body and activity's words]: 200 lb in May 2025, 170 in Jan 2026, 180 on Dec 10."""
         pts = [["2025-05-02T08:00:00", 200], ["2025-12-01T08:00:00", 172], ["2026-01-05T08:00:00", 170], ["2026-12-10T08:00:00", 180]]

@@ -692,7 +692,7 @@ function renderOverview() {
   // (which would otherwise say nothing is outside its range)
   const noLabs = !SERIES.some(s => !s.watch && s.pts.length);
   // two columns where there's room (#ovGrid): the labs and readings on the left; on the right Up next, today's doses,
-  // then the follow-ups, one's own pinned views of Documents (doc-views.js), then the record. On a phone (one column, its tab bar) today's doses come first (#440); wider, the
+  // then the follow-ups, one's own pinned views of Documents (doc-views.js), then the record. On a phone, a tablet or a small window today's doses come first (#440); wider, the
   // page's order is the screen's: the labs, Up next, the doses, the record (ovOrder)
   const doses = ovToday(), up = ovUpcoming(), fu = fuCard();
   const today = doses ? el("div", {class: "ov-side ov-side-top"}, doses) : null;
@@ -707,15 +707,16 @@ function renderOverview() {
   ovOrder();
   if (typeof prepAfterRows === "function") prepAfterRows();   // (#1668, visit-prep 7) Up next's after rows, from the prep kept
 }
-// today's doses first in the page on a phone (#440), after Up next wider, so the order read by a keyboard or a screen
-// reader is the order drawn (WCAG 1.3.2, 2.4.3); moved again when the width crosses a phone's, focus in it kept there
+// today's doses first in the page on a phone (#440) and wherever the side column is under the labs (records.css .ov-grid:
+// a tablet, a small window, the drawer docked; they were four screens down), after Up next wider, so the order read by a keyboard or a screen
+// reader is the order drawn (WCAG 1.3.2, 2.4.3); moved again when the width crosses one of those, focus in it kept there
 // (#738: a dose's Taken focused, a phone turned, and moving its card took focus to the page), where it is on the screen
-const OV_PHONE = matchMedia("(max-width:700px)");
+const OV_PHONE = matchMedia("(max-width:700px)"), OV_STACK = matchMedia("(max-width:1299px)"), OV_STACK_DOCKED = matchMedia("(max-width:1899px)");
 function ovOrder() {
   const g = document.getElementById("ovGrid"), t = g && g.querySelector(":scope>.ov-side-top"), n = g && g.querySelector(":scope>.ov-side-next");
   if (!t || !n) return;
   const a = document.activeElement, had = a && a !== document.body && g.contains(a);
-  if (OV_PHONE.matches) { if (g.firstElementChild !== t) g.prepend(t); } else if (n.nextElementSibling !== t) n.after(t);
+  if (OV_STACK.matches || OV_STACK_DOCKED.matches && document.documentElement.classList.contains("sg-docked")) { if (g.firstElementChild !== t) g.prepend(t); } else if (n.nextElementSibling !== t) n.after(t);
   if (had && document.activeElement !== a && a.isConnected) a.focus({preventScroll: true});
 }
-OV_PHONE.addEventListener("change", ovOrder);
+for (const q of [OV_STACK, OV_STACK_DOCKED]) q.addEventListener("change", ovOrder);
