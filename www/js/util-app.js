@@ -43,8 +43,8 @@ function telHref(number) {
 }
 /* a claim's status that says it wasn't paid, as the importers read it (claims_csv.py _DENIED, medications.VOID_STATUS) */
 const claimDenied = s => /denied|rejected|not[ _]covered/i.test(s || "");
-const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Calls and chart notes",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
-const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots", contact: "chart activity reviews faxes telephone phone"};   // what else a kind is searched by, on the Timeline and in the palette
+const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Call or chart note",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
+const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots", contact: "calls chart activity notes reviews faxes telephone phone"};   // what else a kind is searched by, on the Timeline and in the palette
 /* the app's neutral inks for a mark JS colours: the system's text in forced colours (--fc-ink, app.css), where SVG
    keeps the app's, under 3:1 on the system's background with the app's theme opposite (#1053). Not --ink2 itself:
    the heatmap's marks keep the app's ink on cells in its colours. OTHER is the data's neutral grey (--other, #1265):
