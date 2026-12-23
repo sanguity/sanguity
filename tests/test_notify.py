@@ -29,7 +29,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, atrest, crypto, db as dbm, jobs, main, manage, med_log, med_reminders, med_supply, notify,   # noqa: E402
+from server import (accounts, activity, atrest, crypto, db as dbm, jobs, main, manage, med_log, med_reminders, med_supply, medications, notify,   # noqa: E402
                     profiles as prof, records, settings, supply, twofactor, uploads, watch_store)
 from tests import netguard   # noqa: E402
 from tests.fakentfy import FakeNtfy   # noqa: E402
@@ -904,6 +904,33 @@ class Notify(unittest.TestCase):
         with mock.patch.object(med_reminders, "current", return_value=stopped):
             self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 0)
         self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1)
+
+    def test_nothing_is_due_after_stopped_taking_was_pressed(self):
+        """Pressed at midday for today: the evening's tells no one, a morning's not yet sent goes; a stop given days ahead
+        keeps its last day's, also once its note was edited that day; Undo brings them back"""
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("11:50", "20:00"))
+        who = {"id": self.uid["kim"], "username": "kim"}
+        self.addCleanup(lambda: (db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,)), records._bump(db, self.pid)))
+        def stop(day, pressed):
+            db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+            with mock.patch.object(dbm, "now", return_value=int(pressed)), dbm.transaction(db):   # weakened: the moment it's pressed
+                return medications.mark_stopped(db, self.pid, who, self.med, day)
+        was = stop(D(0), self.at("12:00"))
+        self.assertEqual(notify.due_doses(db, now=self.at("20:01")), 0)
+        self.assertEqual(notify.due_doses(db, now=self.at("12:01")), 1, "11:50, before it was pressed")
+        with dbm.transaction(db):
+            medications.put_taking(db, self.pid, who, self.med, was)
+        self.assertEqual(notify.due_doses(db, now=self.at("20:01")), 1, "Undo")
+        db.execute("DELETE FROM notify_sent")
+        stop(D(0), self.at("12:00", day=TODAY - timedelta(days=4)))
+        listed = medications.record_listed(db, self.pid, self.med)
+        with dbm.transaction(db):
+            medications.set_change(db, self.pid, who, self.med, listed, fields={"stop": D(0), "status": "Stopped", "note": "With food (fictional)"})
+        self.assertEqual(notify.due_doses(db, now=self.at("20:01")), 1, "the last day of a course")
 
     def test_no_dose_is_due_between_the_times_it_was_taken(self):   # #1161
         self.set_server()
