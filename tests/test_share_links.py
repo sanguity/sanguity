@@ -25,7 +25,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
+from server import accounts, crypto, db as dbm, edits, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -196,6 +196,27 @@ class ShareLinks(unittest.TestCase):
                 self.view(r["path"].split("#", 1)[1])   # the same link, wherever it's opened
 
     # ---------------------------------------------------------------- what a link shows
+
+    def test_a_merged_visit_says_nothing_of_one_outside_the_dates(self):
+        """A visit with no clinician or clinic of its own shows those of the one merged into it, but on a link only where
+        that one's own day is in the link's dates; one merged into that one before, by its own day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Merged visits (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [
+                {"id": 1, "t": D(-5) + "T10:00:00", "k": "visit", "title": "Clinic visit", "sub": ""},
+                {"id": 2, "t": D(-4) + "T10:00:00", "k": "visit", "title": "Visit two", "sub": ""},
+                {"id": 3, "t": D(-2) + "T10:00:00", "k": "visit", "title": "Visit three", "sub": "Dr. OUTSIDE (fictional)"}],
+                "labs": [], "costs": [], "details": {}}, "dataset")
+        ids = {e["title"]: e["id"] for e in json.loads(records.served(db, pid))["events"]}
+        visits = lambda **dates: [(v["title"], v["sub"]) for v in self.view(self.make(pid=pid, **dates)[0]).json()["visits"]]   # noqa: E731
+        for a, b in (("Visit two", "Visit three"), ("Clinic visit", "Visit two")):
+            with dbm.transaction(db):
+                edits.add(db, pid, self.uid["robin"], "merge", ids[a], other_id=ids[b])
+        self.assertEqual(visits(), [("Clinic visit", "Dr. OUTSIDE (fictional)")])
+        self.assertEqual(visits(**{"from": D(-6), "to": D(-2)}), [("Clinic visit", "Dr. OUTSIDE (fictional)")])
+        self.assertEqual(visits(**{"from": D(-6), "to": D(-3)}), [("Clinic visit", "")], "its own day is after the link's dates")
 
     def test_only_the_chosen_sections_labs_and_range(self):
         token, link = self.make(label="Dr. Rivera", sections=["visits", "results", "procedures"], labs=["Hemoglobin"],
