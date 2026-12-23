@@ -14,7 +14,10 @@ way build.py finds it for UHC and BCBS claims (from the codes, else the descript
 
 Source keys: "claims-csv:<claim number>", or for a row without one "claims-csv:h:" + a hash of the date, provider,
 description and amounts. Two identical rows without a claim number are one claim listed twice: the second is left
-out with a warning. How claims link to visits: see `_claims`.
+out with a warning. Several files in one upload that overlap: a row of a claim number that an earlier file has too, the
+same in every column read, is read once and counted in a warning, as uploading the files one after the other would; rows
+of one claim number that differ between files are added up, and the review says to check them. How claims link to visits:
+see `_claims`.
 """
 import collections
 import csv
@@ -283,8 +286,27 @@ def parse(files, mapping=None, insurer=None):
                    "code": get(cells, "code"), "status": get(cells, "status"), "kind": get(cells, "kind"),
                    "insurer": get(cells, "insurer"), "claim": get(cells, "claim"), **amt}
             group = ("claim", row["insurer"], row["claim"]) if row["claim"] else ("row", rel, line)
-            claims.setdefault(group, []).append(row)
+            claims.setdefault(group, []).append((rel, row))
 
+    again, mixed = 0, 0   # rows an earlier file of the upload has too; claim numbers whose rows differ between files
+    for group, came in claims.items():
+        kept, have = [], collections.Counter()   # a row's times so far: the most any one file has it
+        for rel in dict.fromkeys(rel for rel, _ in came):
+            mine = collections.Counter()
+            for row in (r for f, r in came if f == rel):
+                same = tuple(row.items())
+                mine[same] += 1
+                if mine[same] > have[same]:
+                    kept.append((rel, row))
+            have |= mine
+        again += len(came) - len(kept)
+        mixed += len({rel for rel, _ in kept}) > 1
+        claims[group] = [row for _, row in kept]
+    if again:
+        warn.add(f"Left out {again} row{'s' if again != 1 else ''} that another file of this upload has too.")
+    if mixed:
+        warn.add(Check(f"{mixed} claim number{'s have' if mixed != 1 else ' has'} different rows in two files of this upload, and "
+                       "they were added up as lines of one claim. Check the amounts if one file corrects the other."))
     out = Claims(NAME)
     for group, rows in claims.items():
         _add(out, rows, insurer or INSURER)
