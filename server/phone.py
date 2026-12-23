@@ -65,6 +65,14 @@ def _opened(mode, path=None):
     return contextlib.closing(db)
 
 
+def _looked_at(path):
+    """The database at path, as _opened("ro"), leaving nothing beside it: reading one in WAL mode makes a log and its index
+    where there are none, and only a connection that may write takes them away again. With neither a log nor a journal there
+    it's whole in its file and nothing is writing to it, so SQLite is told that it can't change."""
+    alone = not any(os.path.lexists(path + end) for end in ("-wal", "-journal"))
+    return _opened("ro&immutable=1" if alone else "ro", path)
+
+
 def _own_or_stop(mode):
     """check_install's look at the database, opened in mode (_opened)."""
     with _opened(mode) as db:
@@ -180,7 +188,7 @@ def folder_holds():
 def _profile_in(path):
     """Whether the database at path has a profile, or may: one that can't be read counts as having one."""
     try:
-        with _opened("ro", path) as db:
+        with _looked_at(path) as db:
             return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
                         and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
     except (OSError, sqlite3.Error):
