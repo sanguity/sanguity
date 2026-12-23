@@ -207,9 +207,11 @@ def counted_from(was, r, today):
     kept from then on). was: the line before (get()'s); r: as changed (check()'s); today: a date. Its times, amounts or
     days changed, the days before keep what it gave, as a line of their own that ended, so what was scheduled then, the
     doses taken of those and the supply count stay as they were. The new line starts today, or on its From when that was
-    moved later (a change dated by the person). Changed in place: a line that began today or later, one paused or As
+    moved later (a change dated by the person). Changed in place: a line still to begin, or begun today, one paused or As
     needed (it gave nothing), and one given an until before the change."""
     start = was.get("from")
+    if start and start > today.isoformat():
+        return None, r
     if not start or was.get("paused") or was.get("asneeded") or _gives(was) == _gives(r):
         return None, r
     day = r["from"] if r["from"] > start else today.isoformat()
