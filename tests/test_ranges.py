@@ -1718,6 +1718,16 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(page_js("drawFinding(Date.parse('2026-12-14T08:00:00Z'), {flags: ['', ''], ranged: [true, true], unplaced: [true, false]})", ["dates.js", "ranges.js", "lab-ledger.js"],
                                  "var DAY = 864e5, SERIES = [];").split("; ")[1], tail[2:], "the drawer's")
 
+    def test_the_headline_counts_each_result_of_the_days_it_names(self):
+        """Two days running: every result of both is counted, an earlier one of a day too, and both days are named."""
+        lab = lambda n, *pts: {"name": n, "unit": "mmol/L", "imp": 3, "pts": [[f"2026-12-{t}:00:00", v, lo, hi, f, str(v)] for t, v, lo, hi, f in pts]}   # noqa: E731
+        k = lab("Potassium", ("13T06", 6.9, 3.5, 5.1, "H"), ("13T18", 4.6, 3.5, 5.1, ""))
+        self.assertEqual(self.says(k, self.NA)[2], "1 of 3 results from the Dec 13 and Dec 14 draws is outside its reference range")
+        self.assertEqual(self.says(lab("Potassium", ("14T06", 6.9, 3.5, 5.1, "H"), ("14T07", 4.6, 3.5, 5.1, "")), self.NA)[2], "1 of 3 results from the Dec 14 draw is outside its reference range")
+        self.assertEqual(self.says(lab("Potassium", ("12T09", 6.9, 3.5, 5.1, "H")), lab("Chloride", ("13T09", 104, 98, 107, "")), self.NA)[2],
+                         "1 of 3 results from the Dec 12, Dec 13 and Dec 14 draws is outside its reference range")
+        self.assertEqual(self.says(lab("Potassium", ("10T09", 6.9, 3.5, 5.1, "H")), self.NA)[2], "Nothing from the Dec 14 draw is outside its reference range")
+
     def test_a_share_link_says_how_many_tests_came_with_no_range(self):
         one = lambda n, lo, hi, f="": {"label": n, "results": [{"t": "2026-12-14T08:00:00", "value": "7", "lo": lo, "hi": hi, "flag": f}]}   # noqa: E731
         find = lambda *r: self.share_find({"sections": [{"id": "results"}], "results": list(r)})[0]   # noqa: E731
