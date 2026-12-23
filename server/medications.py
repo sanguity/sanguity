@@ -27,8 +27,9 @@ How listings become spans, as plainly as the records allow:
   - listings of the same medication on the same day with the same instructions are one (two sources saying it once)
   - each listing runs from its day to its own end date, or else to the next listing's day; the last one, without
     an end date and not stopped, is open (the records don't say it ended: the page draws it to today)
-  - a listing last on an earlier visit's list (common.LAST_LISTED) ends that day, not said to be stopped, unless a later one
-    follows; where the medication is still listed, that listing is its latest, whatever their days
+  - a listing last on an earlier visit's list (common.LAST_LISTED) goes on to that day, or to a later one's, and isn't said to be
+    stopped; it's never current and never ends another, whatever their days: the medication is known by one still listed,
+    where there is one (unlisted())
   - a listing that is stopped but gives no end date ends where it starts: the records say it stopped, not when
   - consecutive listings with the same instructions and title are one span (a medication listed again unchanged)
   - where the instructions or the title (the strength) differ from the span before, that's a dose change
@@ -368,15 +369,21 @@ def till(s):
     return s.get("until") or (_NO_END if s.get("open") or s.get("still") else "")
 
 
+def unlisted(s):
+    """Whether a span is one the records only stopped listing (common.LAST_LISTED): not current, and not said to be stopped."""
+    return bool(last_listed(s.get("status"))) and not s.get("stopped") and not till(s)
+
+
 def lead(spans):
     """The span a medication is known by, whose title is its name: the one marked "lead" (_known()), else its latest."""
     return next((s for s in spans if s.get("lead")), spans[-1])
 
 
 def _longest(spans):
-    """The latest of spans, or where that one stops, the one current the longest (of those alike the lead(), else the
-    latest)."""
-    return spans[-1] if not spans[-1]["stopped"] else max(reversed(spans), key=lambda s: (till(s) or s["from"], bool(s.get("lead"))))
+    """The latest of spans, or where that one stops or is no longer listed, the one current the longest (of those alike
+    the lead(), else the latest), one no longer listed by the day it was."""
+    return spans[-1] if not spans[-1]["stopped"] and not unlisted(spans[-1]) \
+        else max(reversed(spans), key=lambda s: (till(s) or s["to" if unlisted(s) else "from"], bool(s.get("lead"))))
 
 
 def beside(spans):
@@ -428,21 +435,24 @@ def typed_strength(m):
 
 def _stop(spans):
     """The day a medication stopped, or stops, or None while one of its spans has no end: that of the span it's known by
-    (lead()), the one current the longest, never the end another gives (one on hold)."""
-    if not spans or not spans[-1]["stopped"] or any(till(s) == _NO_END for s in spans):
+    (lead()), the one current the longest, never the end another gives (one on hold). None too where that one is only no
+    longer listed."""
+    if not spans or any(till(s) == _NO_END for s in spans):
         return None
     known = lead(spans)
-    return known.get("until") or known["to"]
+    return known.get("until") or known["to"] if known["stopped"] or till(known) else None
 
 
 def _ended(spans):
     """{"ended": the day} where the latest listing stopped while the medication is current by an earlier one ("still"), so
     that it has no stop then, or a later one; else {}. A schedule set before it ended that day, and stays so until someone
     turns it on (med_reminders.ends): the records don't say which of the two it was for."""
-    if not spans or not spans[-1]["stopped"]:
+    known = lead(spans) if spans else None
+    after = [s for s in itertools.dropwhile(lambda s: s is not known, spans) if s is not known and not unlisted(s)]
+    if not after or not after[-1]["stopped"]:
         return {}
     stop = _stop(spans)
-    return {"ended": spans[-1]["to"]} if stop is None or stop > spans[-1]["to"] else {}
+    return {"ended": after[-1]["to"]} if stop is None or stop > after[-1]["to"] else {}
 
 
 def _end(s, day, reason="", given=True):
@@ -456,9 +466,11 @@ def _end(s, day, reason="", given=True):
 
 
 def _lay_out(key, g):
-    listings = sorted(g["listings"], key=lambda x: (x["t"], str(x["id"])))
+    listings = sorted(g["listings"], key=lambda x: (x["t"], not last_listed(x["status"]), str(x["id"])))
     merged = []   # the same day, title and instructions from two sources: one listing
     for x in listings:
+        if x["end"] and x["end"] > (last_listed(x["status"]) or _NO_END):
+            x = {**x, "end": None}   # (its list since then hasn't got it, so an end after that isn't given any more)
         same = next((m for m in merged if m["t"] == x["t"] and m["dose"].lower() == x["dose"].lower()
                      and m["title"].lower() == x["title"].lower()), None)
         if same is None:
@@ -469,13 +481,10 @@ def _lay_out(key, g):
             same["sources"].append(x["source"])
         for k in ("end", "prescriber", "rxnorm"):
             same[k] = same[k] or x[k]
-        if x["status"] and (not same["status"] or _stopped(x["status"]) or last_listed(same["status"])):
-            same["status"] = x["status"]   # (one source's list without it never ends what another's says)
-
-    live = [i for i, x in enumerate(merged) if not (x["end"] or _stopped(x["status"]) or last_listed(x["status"]))]
-    if live:   # still listed: what was last listed earlier, though dated later, isn't where its history ends
-        gone = [x for x in merged[live[-1]:] if last_listed(x["status"])]
-        merged = merged[:live[-1]] + gone + [x for x in merged[live[-1]:] if not last_listed(x["status"])]
+        if last_listed(same["status"]):   # (one source's list without it never ends what another's says; of two, the later day)
+            same["status"] = max(same["status"], x["status"], key=lambda t: (last_listed(t) or "~")[:10])
+        elif x["status"] and not last_listed(x["status"]) and (not same["status"] or _stopped(x["status"])):
+            same["status"] = x["status"]
 
     # the listings one of a later day took over from: of the same strength, or stopped, with the same instructions word for word
     over, later, wait, halted = set(), _Near(), [], set()
@@ -483,6 +492,8 @@ def _lay_out(key, g):
         x, mine = merged[i], _strengths(merged[i]["title"])
         while wait and wait[0][0] > x["t"]:
             _, theirs, m = wait.pop(0)
+            if last_listed(m["status"]):   # (no longer listed: it took over from none)
+                continue
             later.add(theirs)
             if m["dose"] and _stopped(m["status"]):
                 halted.add(m["dose"].lower())
@@ -492,12 +503,12 @@ def _lay_out(key, g):
 
     spans, changes = [], []
     for i, x in enumerate(merged):
-        nxt = next((m["t"] for m in merged[i + 1:] if m["t"] > x["t"]), None)
         gone = last_listed(x["status"])
-        end = x["end"] if not (gone and x["end"] and x["end"] > gone) else None   # its list since then hasn't got it
+        nxt = next((m["t"] for m in merged[i + 1:] if m["t"] > x["t"] and (gone or not last_listed(m["status"]))), None)
+        end = x["end"]
         stopped = bool(end) or _stopped(x["status"])
-        to = end if end else x["t"] if stopped else nxt or gone
-        if to and nxt and to > nxt:
+        to = end if end else x["t"] if stopped else max(nxt or gone, gone) if gone and i not in over else nxt
+        if to and not (gone and not stopped) and nxt and to > nxt:
             to, stopped = nxt, False   # a later listing takes over from its day
         to = max(to, x["t"]) if to else None
         span = {"from": x["t"], "to": to, "open": to is None, "stopped": stopped,
@@ -509,6 +520,11 @@ def _lay_out(key, g):
         if stopped and x["end"] and not _stopped(x["status"]):
             span["until"] = to
         prev = spans[-1] if spans else None
+        if prev and gone and not last_listed(prev["status"]) and not prev["stopped"] and prev["dose"].lower() == span["dose"].lower() \
+                and prev["title"].lower() == span["title"].lower() and (prev["to"] is None or prev["to"] >= span["from"]):
+            prev["ids"] += span["ids"]   # the same words, still listed by another source: that one stands
+            prev["sources"] += [s for s in span["sources"] if s not in prev["sources"]]
+            continue
         if prev and prev["dose"].lower() == span["dose"].lower() and prev["title"].lower() == span["title"].lower() \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
             prev.update({"from": min(prev["from"], span["from"]), "to": span["to"], "open": span["open"], "stopped": span["stopped"], "status": span["status"] or prev["status"],
@@ -831,6 +847,11 @@ def listed(m):
             "status": last.get("status") or "", "prescriber": last.get("prescriber") or "", "note": "", "reason": ""}
 
 
+def _over(was):
+    """The day it's over by the records (was: listed()): its stop, or the day it was last listed; "" while it's listed."""
+    return was.get("stop") or last_listed(was.get("status")) or ""
+
+
 def differs(was, fields):
     """Of a change's fields, those that differ from what the records say (was: listed()): what's kept. A name or start
     taken away isn't a change: the records' stays."""
@@ -935,7 +956,7 @@ def apply(m, row):
         stop, title, known = ch["stop"] if "stop" in ch else was["stop"], last["title"], last
         if ch.get("stop"):
             more = [s for s in spans if s is not at and s["from"] <= ch["stop"] < (till(s) or ("" if s["stopped"] else s["to"]))]   # (stopped in every strength)
-            later = [s for s in spans if s["from"] > ch["stop"]]
+            later = [s for s in spans if s["from"] > ch["stop"] and not unlisted(s)]
             known = _longest(later) if later else at
             at.update(to=max(ch["stop"], at["from"]), open=False, stopped=True)
             at.pop("still", None)
@@ -974,7 +995,7 @@ def again(m, periods):
             s["to"] = max(m["stop"], s["from"])
     for a in periods:
         to = a.get("to") or None
-        inside = [s for s in spans if not s.get("again") and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
+        inside = [s for s in spans if not s.get("again") and not unlisted(s) and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
         for s in inside:
             if to and (s["to"] is None or s["to"] > to or till(s) > to or s is _longest(inside)):
                 _end(s, to, a.get("reason"))
@@ -986,7 +1007,7 @@ def again(m, periods):
                          "title": before.get("title") or m.get("name") or "", **({"said": before["said"]} if before.get("said") else {}), "status": "Stopped" if to else "",
                          "prescriber": before.get("prescriber"), "sources": [], "ids": [], "rxnorm": None, "again": True, **({"until": to} if to else {}),
                          **({"reason": a["reason"]} if to and a.get("reason") else {})})
-    _known(m, _longest(spans), title)
+    _known(m, _longest([s for s in spans if not unlisted(s)]), title)   # (your own words, before one the records stopped listing)
     return m
 
 
@@ -1108,7 +1129,7 @@ def set_change(db, pid, who, key, was, fields=None, hidden=None, again=None):
         elif "stop" in (before or {}) and not any(k in body for k in FIELDS):
             body.pop("again", None)
         if body.get("again") and (again is not None or body.get("stop") != (before or {}).get("stop")):
-            check_stop(body.get("stop", was.get("stop") or ""), body["again"])
+            check_stop(body.get("stop", _over(was)), body["again"])
     if hidden is not None:
         body.pop("hidden", None)
         body.update({"hidden": True} if hidden else {})
@@ -1269,9 +1290,9 @@ def started_again(db, pid, who, key, day):
     if not spans or m.get("stop") is None and current(m, clock.today().isoformat()):
         raise EntryError("It's listed as taken now." if spans else "It has no dates to start again from.")
     _day_given(day, "started again")
-    ended = m.get("stop") or spans[-1].get("to") or spans[-1]["from"]
+    ended = m.get("stop") or lead(spans).get("to") or lead(spans)["from"]
     if day < ended:
-        raise EntryError(f"It stopped on {ended}: give that day or a later one.")
+        raise EntryError(f"It {'stopped' if m.get('stop') else 'was last listed'} on {ended}: give that day or a later one.")
     eid, body = _entry(db, pid, key)
     if is_own(key) and eid is None:
         raise LookupError(key)
@@ -1301,7 +1322,7 @@ def put_taking(db, pid, who, key, was):
     if periods:
         body["again"] = periods
         # (#1531) after the stop they come with, or the records' where they come with none (own entries have their own)
-        check_stop(body["stop"] if "stop" in body else "" if is_own(key) else (record_listed(db, pid, key) or {}).get("stop") or "", periods)
+        check_stop(body["stop"] if "stop" in body else "" if is_own(key) else _over(record_listed(db, pid, key) or {}), periods)
     _keep(db, pid, who, key, eid, body)
 
 
