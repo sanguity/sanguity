@@ -1186,6 +1186,8 @@ class Page(unittest.TestCase):
         """A limit 40 cents away isn't reached, and money paid back beyond what was paid isn't "no payment recorded"."""
         self.assertEqual(self.run_js({}, "[[3000, 3000], [2999.6, 3000], [2900, 3000], [3000.2, 3000], [0, 0]].map(([g, o]) => toGo(g, o))"),
                          ["Reached", "$0.40 to go", "$100 to go", "Reached", "Reached"])
+        self.assertEqual(self.run_js({}, "[[2999.6, 3000], [2900, 3000], [3000, 3000]].map(([g, o]) => gotOf(g, o))"),
+                         ["$2999.60 of $3000", "$2900 of $3000", "$3000 of $3000"])   # (usd here writes no commas)
         def data(*amounts):
             return {"outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Pine Clinic", "amount": a} for a in amounts]},
                     "oop": {"payments": [{"i": i, "src": "typed"} for i in range(len(amounts))], "years": [{**self.YEAR, "paid": sum(amounts)}]}}

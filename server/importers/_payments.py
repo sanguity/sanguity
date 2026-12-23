@@ -33,6 +33,7 @@ ACCOUNT_MAX = 120
 FORMATS = ("firefly", "actual", "ofx", "qif", "csv")
 ALL = "all"         # (finance 7) a payments spreadsheet's switch: every row is care
 BEFORE = "before"   # (#1956) a payment's key as the 0.3 reader made it: found as already here by, never saved
+REREAD = "reread"   # {field: amount as an earlier release read it} of a record whose key holds it: such an amount here is corrected in place; never saved
 
 # Merchant category codes and words that name care, as the design lists them (§5.2).
 CARE_CODES = frozenset({"4119", "5047", "5122", "5912", "5975", "5976", "8011", "8021", "8031", "8041", "8042", "8043",

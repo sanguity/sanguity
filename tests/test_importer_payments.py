@@ -1520,6 +1520,8 @@ class Plain(unittest.TestCase):
         w = self.pc.parse(self.write(rows))["warnings"]
         self.assertEqual(w, [_claims.currency_said({"JPY", "EUR"})], "and Currency isn't named as not read")
         self.assertIn("in EUR and JPY", w[0])
+        w = self.pc.parse(self.write(rows.replace("JPY", "Japanese yen").replace("USD", "Not set")))["warnings"]
+        self.assertEqual((w[0].endswith("column not read: Currency."), w[1:]), (True, [_claims.currency_said({"EUR"})]), "in words, it's named")
         chosen = lambda word: self.pc.parse(self.write(rows), choose={"all": False, "words": [word]})["warnings"]   # noqa: E731
         self.assertEqual((chosen("lakeside"), chosen("pine")), ([_claims.currency_said({"JPY"})], []))
 
