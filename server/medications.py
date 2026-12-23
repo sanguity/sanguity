@@ -435,12 +435,16 @@ def typed_strength(m):
 
 def _stop(spans):
     """The day a medication stopped, or stops, or None while one of its spans has no end: that of the span it's known by
-    (lead()), the one current the longest, never the end another gives (one on hold). None too where that one is only no
+    (lead()), the one current the longest, never the end another gives (one on hold). One the records have as stopped
+    already, their end for it still to come: the day of the record that says so. None too where that one is only no
     longer listed."""
     if not spans or any(till(s) == _NO_END for s in spans):
         return None
     known = lead(spans)
-    return known.get("until") or known["to"] if known["stopped"] or till(known) else None
+    if till(known):
+        return known.get("until") or known["to"]
+    ahead = known["stopped"] and known["to"] > clock.today().isoformat()
+    return min(known["to"], listed_on(known)) if ahead else known["to"] if known["stopped"] else None
 
 
 def _ended(spans):
@@ -964,6 +968,8 @@ def apply(m, row):
             planned = _planned(at["status"] or "")
             if planned:
                 at["until"] = at["to"]
+            else:   # (the day the person gave stands: _stop)
+                at["seen"] = at["to"]
             for s in more:
                 _end(s, ch["stop"], ch.get("reason"), given=planned)
         elif _stopped(ch.get("status") or ""):   # marked stopped, whatever end the records give: in every strength

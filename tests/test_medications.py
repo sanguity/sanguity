@@ -7,6 +7,7 @@ correction applied; and the FHIR importer's prescriber, end date and RxNorm code
   python3 tests/test_medications.py
 """
 import json, os, shutil, sys, tempfile, unittest
+from datetime import timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-meds-test-")
@@ -1276,6 +1277,46 @@ class InTheRecords(unittest.TestCase):
         for pid in made:
             profiles.delete_profile(db, pid)
         db.close()
+
+    def scheduled_med(self, db, *rows):
+        """A new profile with these records of Fictorin and a dose of it at 08:00 every day, reminded: its id."""
+        from server import clock, med_reminders, profiles
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Scheduled (fictional)", owner_id=uid)
+        self.addCleanup(profiles.delete_profile, db, pid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            med_reminders.add(db, pid, {"id": uid, "username": "robin"}, {
+                "med": "fictorin", "name": "Fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS),
+                "from": (clock.today() - timedelta(days=60)).isoformat(), "until": None, "tz": "UTC", "asneeded": False, "dose": None}, True)
+        return pid
+
+    def doses_today(self, db, pid):
+        """(how many of its reminders go out today, how many doses Household lists, whether its calendar goes on)"""
+        from server import clock, household, med_reminders, notify
+        zone = med_reminders._zone("UTC")
+        at = notify._at(clock.today(), "08:00", zone)
+        return (len(notify._open_doses(db, pid, notify._dose_times(db, pid, at, at))),
+                len(household.part(db, {"id": pid, "name": "x", "role": "owner"}, clock.today(), zone)["doses"]),
+                bool(med_reminders.feed_events(db, pid, True, clock.today())[0]))
+
+    def test_one_the_records_stopped_has_no_doses_until_their_end(self):
+        """A medicine its records have as stopped, on hold or completed, their end for it still to come: it stopped by the
+        latest record, so its schedule, reminders and calendar give nothing after that. A stop day the person gave stands."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        old = med("a", iso(-90), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for status in ("Completed", "Stopped", "On hold"):
+            for rows, end, day in (((), 20, -10), ((old,), 20, -10), ((), -5, -5)):
+                with self.subTest(status=status, rows=len(rows), end=end):
+                    pid = self.scheduled_med(db, *rows, med("b", iso(-10), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(end)))
+                    (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+                    self.assertEqual((medications.current(m, iso(0)), m["stop"], self.doses_today(db, pid)), (False, iso(day), (0, 0, False)))
+            (m,) = medications.history(records_of(old))
+            medications.apply(m, {"id": 1, "key": "fictorin", "own": False, "status": status, "stop": iso(9)})
+            self.assertEqual(m["stop"], iso(9))
 
     def test_a_planned_stop_makes_none_on_hold_current(self):
         """Started again, then a later record of another strength on hold (or completed, or stopped): a stop planned leaves
