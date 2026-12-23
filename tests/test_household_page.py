@@ -170,6 +170,33 @@ class HouseholdSection(unittest.TestCase):
         self.assertEqual(got["link"], "Running low by the count: Calmora (about 4 days)")
         self.assertNotIn("Running low", got["none"])
 
+    def test_a_logged_dose_is_taken_back_on_its_row(self):
+        expr = "(async () => {" + BEN + """
+          const sent = [], asked = [];
+          let yes = false, reply = {ok: true, status: 200, json: async () => ({ok: true, removed: 7})};
+          ask = async o => { asked.push(o.message); return yes; };
+          api = async (path, o) => { sent.push([o.method, path]); return reply; };
+          let read = 0;
+          hhLoad = () => { read++; };
+          const s = hhSection(P, {day: "2026-12-11"}), all = [];
+          (function go(x) { if (x && typeof x === "object") { if (x.attrs && x.attrs.class === "btn small dose-undo") all.push(x.attrs["aria-label"]); (x.kids || []).forEach(go); } })(s);
+          const press = async () => { named(s, all[0]).attrs.onclick(); await tick(); };
+          await press();                    // Cancel: nothing sent
+          const none = sent.length;
+          yes = true;
+          await press();
+          const after = read;
+          reply = {ok: false, status: 404, json: async () => ({detail: "No such dose."})};
+          await press();
+          const has = x => !!find(hhSection(x, {day: "2026-12-11"}), y => y.attrs && y.attrs.class === "btn small dose-undo");
+          return {all, none, asked: asked[0], sent, after, read, viewer: has({...P, role: "viewer"})}; })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertEqual(got["all"], ["Undo: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, taken 8:12\u00a0AM",
+                                      "Undo: Ondamplex 4 mg tablet for Ben, taken 6:40\u00a0AM"])   # the phone's has none
+        self.assertEqual((got["none"], got["asked"]), (0, "Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, taken 8:12\u00a0AM."))
+        self.assertEqual(got["sent"], [["DELETE", "profiles/2/medications/doses/7"]] * 2)
+        self.assertEqual((got["after"], got["read"], got["viewer"]), (1, 1, False))
+
     def test_a_viewers_section_says_why_and_changes_nothing(self):
         expr = "(() => {" + BEN + """
           const s = hhSection({...P, role: "viewer"}, {day: "2026-12-11"});
