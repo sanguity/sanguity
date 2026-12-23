@@ -179,8 +179,12 @@ class Phrase(Case):
                 x.removeHandler(handler)
         said = heard.getvalue()
         self.assertIn("the phone's backup failed: OSError", said)
-        for secret in (*words, mode.TMP, NAME, mode.KEY.decode()):
-            self.assertNotRegex(said, rf"\b{secret}\b" if secret in words else secret)
+        for secret in (mode.TMP, NAME, mode.KEY.decode()):
+            self.assertNotIn(secret, said)
+        # the lines it's meant to say, whole, are left out: "backup" and "selector" are in the list the words are drawn from.
+        # Of the rest none of that list may be said, so a new line that has one fails each time, not only by chance
+        rest = re.sub(r"(?m)^(the phone's backup failed: OSError|Using selector: \w+)$", "", said).casefold()
+        self.assertEqual([w for w in {*words, *re.findall(r"[a-z]+", rest)} & {*offsite.words()} if re.search(rf"\b{w}\b", rest)], [])
         with database() as db:   # whole and part, as text and as what's kept
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             meta = "\n".join(r["v"] for r in db.execute("SELECT v FROM meta"))
