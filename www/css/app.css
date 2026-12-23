@@ -2924,6 +2924,7 @@ main>section[aria-busy="true"]>:not(.tab-wait){display:none}
 .med-scheds .cell-btn{text-align:left}
 .sup-rows .cell-btn,.sup-off-list .cell-btn{text-align:left}
 .sup-rows>li:last-child{border-bottom:0}
+.ov-row.sup-row:not(.ov-out>*)>.n{flex:1 1 9em}   /* the medication's name whole: its count goes under it where both don't fit */
 @media (max-width:640px),(pointer:coarse){ .apl-lines .cell-btn,.apl-fold>summary,.cost-show,.apl-show label.toggle{min-height:44px} }
 .ofs .ofs-list td.acts{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
 .ofs .ofs-warn p{margin:var(--sp-1) 0;font-size:var(--fs-3)}
