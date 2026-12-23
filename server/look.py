@@ -203,7 +203,7 @@ def same_claims(data, said=frozenset()):
     """Two Costs rows that may be one claim from two kinds of file (the module's docstring), one item per pair, oldest
     first, shaped as same_visits' items; said as its. At most PAIRS_MOST pairs, only pairs that are ones gone through."""
     events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")}
-    groups = collections.defaultdict(lambda: collections.defaultdict(list))   # (day, billed, owed, a word) -> {format: [(import, key, event)]}
+    groups = collections.defaultdict(lambda: collections.defaultdict(list))   # (day, billed, owed, a word) -> {(format, import): [(import, key, event)]}
     for c in data.get("costs") or []:
         e = events.get(c.get("id")) if isinstance(c, dict) else None
         if e is None or not isinstance(e.get("imp"), int) or isinstance(e["imp"], bool) or not _day(c.get("d")) or oop._money(c.get("billed")) <= 0:
@@ -212,14 +212,16 @@ def same_claims(data, said=frozenset()):
         if not isinstance(k, str) or "\x1e" in k:
             continue
         for w in oop.named(c.get("prov") or c.get("title")):
-            groups[(_day(c["d"]), oop._cents(oop._money(c["billed"])), oop._cents(oop._money(c.get("owe"))), w)][k.split(":")[0]].append((e["imp"], k, e))
+            groups[(_day(c["d"]), oop._cents(oop._money(c["billed"])), oop._cents(oop._money(c.get("owe"))), w)][(k.split(":")[0], e["imp"])].append((e["imp"], k, e))
     found = {}
     for by in groups.values():
-        for one, two in itertools.combinations(by.values(), 2):
-            for x, y in itertools.product(one, two):
+        for one, two in itertools.combinations(by, 2):
+            if one[0] == two[0] or one[1] == two[1]:   # one format, or one import: never gone through row by row
+                continue
+            for x, y in itertools.product(by[one], by[two]):
                 (ia, ka, a), (ib, kb, b) = sorted((x, y), key=lambda m: m[:2])
                 r = lookmarks.target("event", ka, kb)
-                if ia == ib or r in said or r in found:
+                if r in said or r in found:
                     continue
                 found[r] = {"ref": r, "kind": "visit", "k": a.get("k"), "title": a.get("title"), "t": a.get("t"),
                             "a": {"event": a.get("id"), "label": _label(data, ia)}, "b": {"event": b.get("id"), "label": _label(data, ib)}}
