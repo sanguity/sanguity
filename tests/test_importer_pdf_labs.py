@@ -176,8 +176,9 @@ class Whose(unittest.TestCase):
         from server.importers import common
 
         def heard(*pages):
-            with common.whose_heard() as whom, mock.patch.object(pdf_labs, "_lines", lambda p: p):
-                pdf_labs._whose(pages)
+            with common.whose_heard() as whom:
+                with mock.patch.object(pdf_labs, "_lines", lambda p: p):   # weakened: a page's lines, given here instead of drawn in a PDF
+                    pdf_labs._whose(pages)
             return whom
         self.assertEqual(heard(["Patient: ROE, ANN  DOB: 01/02/1950", "GLUCOSE 88"], ["Patient: ROE, BOB  DOB: 03/04/1960"]),
                          [("ROE, ANN", "1950-01-02"), ("ROE, BOB", "1960-03-04")])

@@ -288,6 +288,11 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   it's listed. An allergy recorded as resolved, inactive or refuted, which the Overview leaves out, is said to be on
   file, with its status. "Vaccine" finds immunizations, and "log out" finds Log out.
 - Password: a count toward the shortest password allowed as a new one is typed.
+- Import: the review says whose records a file holds, by the name and birth date in it, and says so when they aren't
+  this profile's or there is more than one person or name. It stops nothing, and isn't kept after the review.
+- Import: the review names records already here that a file marks as entered in error, cancelled or withdrawn. It
+  leaves them as they are.
+- Type records in: a payment may be a refund.
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -421,6 +426,23 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - The getting-started guide's last step is shorter: how a medication's supply is counted opens when it's wanted.
 - Documents: search finds words in any order, some in a document's title, tags, From or notes and some in its text.
 - Document rules and the Documents search match words with or without their accents ("resume" finds "résumé").
+- Overview: the newest readings taken at home are said when they're newer than the latest draw, and today's doses come
+  first on tablets and small windows too.
+- Overview, Labs and share links say how many results came with no reference range, and when a result given as a bound
+  may be in or out of its range. Key labs and Labs' Latest head the range column "Place in its range".
+- A lab day's drawer offers "Fix a result's date…" once, not beside every result.
+- Costs, Payments and bills: the headline says what you paid and what isn't yet paid apart, and what bills ask beyond
+  their claims' shares is said beside it. Denied includes claims the insurer rejected or didn't cover.
+- Waiting for you asks about a claim that came both in an insurer's own file and in a spreadsheet, so it can be merged
+  and counted once.
+- Urine, spinal fluid and other results that aren't blood have charts of their own ("Glucose (urine)") when a file has
+  no codes but its specimen, or a panel of nothing else, says so. Urine results added before stay on the chart they
+  are on; new ones start the new chart.
+- A PDF holding two lab reports can be added, each result with its own specimen number, doctor and date, and one
+  marked Preliminary, Partial, Corrected or Amended says so on its results.
+- Urinalysis counts such as "10-20 /HPF" are read from Quest and Labcorp PDFs.
+- A scanned lab report added under Upload files says how to have it read: add it as a document, then Read lab results
+  from this….
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -795,6 +817,56 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   the results are where a patient's column has more than one value.
 - C-CDA documents: a result such as "1,250", kept as text because its comma could be either kind, is named in the
   import's notes.
+- A newer result given in words is a test's latest on the Overview, Labs' Latest and share links. An older number is
+  no longer called its latest; where that number was flagged it is still said, with its value, flag and date.
+- The Overview's and Labs' headline counts every result of the days it names, and of two results of one test at the
+  same time the flagged one is read.
+- A result a spreadsheet or PDF report calls critically high or low says so beside its flag.
+- A lab day's drawer shows a result given in words with its own words and flag, where the same test also has a number
+  that day. A result flagged inside its range is read out as flagged on its report, and one result is no longer said
+  to have "stayed" in range. With one lab on file, Labs' Chart shows it.
+- Opening a tile or Open Costs on the Overview no longer changes the period on the other tabs, and the Weight tile's
+  line starts where its number's comparison does.
+- Import: lab results and reports their source marks as cancelled, withdrawn or entered in error are left out, and the
+  notes say how many.
+- Import: an older export no longer puts back a lab value a newer one corrected, where the files say when each was
+  changed or made. The review names each result it updates, old value and new, with a box to leave it as it is, and
+  says where nothing tells which is newer.
+- Import: where a FHIR result has several reference ranges, the one for the person's sex and age is used; where that
+  can't be told, none is, and the report's row says them all.
+- Import: a result or problem that is in one FHIR upload twice, as first sent and as corrected, is read once, the
+  newer. Two hospitals' records with the same number are both kept.
+- Import: a lab's note on a FHIR result is among its comments, and a dose given only in parts is said in words ("2.5
+  mg, by mouth, once a day"); the notes say when one couldn't be read. A panel's heading isn't counted as a result,
+  and a result with no value starts no trend.
+- Fix the date: a result moved to another day by hand stays there when its source corrects its value, and when that
+  import is undone.
+- Possibly the same result: one evening draw that a source writes in local time and another in UTC, a day later, is
+  offered.
+- Undo an import: the question says how many of its allergies, results, problems and other records a later import's
+  file had too, and that importing that file again brings them back.
+- Blood counts in cells/µL and in thousands (K/µL), or in units whose spelling Sanguity doesn't know, are no longer
+  offered as the same unit.
+- When an original and a corrected lab PDF are added together, the corrected value is kept, and the review says what
+  it replaced. It also names the pages on which no results table was read.
+- A test name printed on two lines in a lab PDF ("NON HDL" over "CHOLESTEROL") is no longer charted as the test its
+  second line names: both lines are named as left out. "NOT REPORTED", "DUPLICATE" and "SPECIMEN HEMOLYZED" are no
+  longer kept as results.
+- Claims and payments spreadsheets: the review names the columns it didn't read, and payments marked declined, failed
+  or cancelled are left out.
+- Costs: a claim that several files of one upload give is counted once, as the insurer's latest word has it, whatever
+  the files are called, and one voided and sent again under its own number counts. A claim voided after it was saved
+  is updated when a later file says so. Estimates and prior authorizations in an insurer's file aren't counted as
+  claims, and a claim the insurer reversed or voided no longer stays as not yet paid.
+- Costs: a share paid in instalments that add up to it, or by the amount of its bill, is counted once; two pharmacies
+  are no longer taken for one another; a share's HSA or FSA tag stays once its payment arrives.
+- Costs: a bill's Its claim offers the claims around the date you type and keeps the one you chose, what a plan year
+  leaves of a calendar year is named by its own days, and a plan year someone else changed is no longer saved over.
+- Payments spreadsheet: contributions and deposits into an HSA are left out, also where only the category or memo
+  names them, and no longer turn the payments into refunds; a deposit that was paid back is a refund.
+- Type records in: a second copay of the same day saved on purpose counts.
+- Appeals: one with no notice date says which date to add to see its file-by date.
+- Insurance card: phone numbers with letters or an extension dial the right number.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
@@ -864,6 +936,11 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A backup made by 0.3.7 or earlier has no seal: Check a backup says it can't tell whether it was changed, and a
   restore asks you to type yes.
 - This update can't be made with one click: update by hand, as the README's Updating says.
+- If you added an HSA's export with contributions, an insurer's file with estimates or prior authorizations, or
+  overlapping payments files in one upload before, undo that import, then add the file again: Costs counts them right
+  from then on.
+- A critically high or low flag in a spreadsheet or PDF report imported before is shown once that import is undone and
+  the file added again.
 
 ## [0.3.7] - 2026-12-12
 

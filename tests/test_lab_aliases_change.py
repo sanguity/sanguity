@@ -532,8 +532,9 @@ class AliasChange(unittest.TestCase):
         db = dbm.connect()
         try:
             db.execute("BEGIN IMMEDIATE")
-            with mock.patch.object(common, "specimen_said", lambda *a, **k: ""), mock.patch.object(csv_labs, "specimen_said", lambda *a: ""):
-                records.store(db, pid, parsed(*old), "upload", "csv")
+            with mock.patch.object(common, "specimen_said", lambda *a, **k: ""):   # weakened: records as a version before this one saved them
+                with mock.patch.object(csv_labs, "specimen_said", lambda *a: ""):   # weakened: the same
+                    records.store(db, pid, parsed(*old), "upload", "csv")
             before = {s["name"]: len(s["pts"]) for s in records.assemble(db, pid)["labs"]}
             self.assertEqual(before["Glucose, Blood"], 2)
 
@@ -593,7 +594,7 @@ class AliasChange(unittest.TestCase):
                 db = dbm.connect()
                 try:
                     db.execute("BEGIN IMMEDIATE")
-                    with mock.patch.object(common, "specimen_said", lambda *a, **k: ""):
+                    with mock.patch.object(common, "specimen_said", lambda *a, **k: ""):   # weakened: records as a version before this one saved them
                         records.store(db, pid, read(), "upload", fmt)
                     before = records.assemble(db, pid)
                     self.assertFalse([s["name"] for s in before["labs"] if "(urine)" in s["name"]])

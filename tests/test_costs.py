@@ -385,9 +385,10 @@ class Costs(unittest.TestCase):
                 "costs": costs, "outOfPocket": {"payments": [{"d": p[0], "payee": p[1], "amount": p[2], "group": "Medical bills", "key": f"p:{j}"}
                                                              for j, p in enumerate(pays)]}}
         kept = [{"id": j + 1, **costplan.check_bill(b)} for j, b in enumerate(bills)]
-        with mock.patch.object(oop, "marks", lambda db, pid: marks or {}), mock.patch.object(costplan, "plans", lambda db, pid: []), \
-                mock.patch.object(costplan, "bills", lambda db, pid: kept):
-            return oop.annotate(None, 1, data, [p[3] if len(p) > 3 else 1 for p in pays])["oop"]
+        with mock.patch.object(oop, "marks", lambda db, pid: marks or {}):   # weakened: what a person marked, given here instead of a database
+            with mock.patch.object(costplan, "plans", lambda db, pid: []):   # weakened: no plan year on file, instead of an empty database
+                with mock.patch.object(costplan, "bills", lambda db, pid: kept):   # weakened: the bills on file, checked by check_bill as saved ones are
+                    return oop.annotate(None, 1, data, [p[3] if len(p) > 3 else 1 for p in pays])["oop"]
 
     def test_5e_a_claims_tag_stays_once_its_paid(self):
         """A share tagged HSA counts toward the HSA's total before its payment is here and after; a payment a person said
@@ -1045,7 +1046,7 @@ class Crowded(unittest.TestCase):
                                  "import the same payments")
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 class ActivityWords(unittest.TestCase):
 
     def test_source_labels_alike_in_costs_oop_and_the_tax_csv(self):   # #1164
@@ -1112,7 +1113,7 @@ class ActivityWords(unittest.TestCase):
                                                 "cancelled an import at its preview"])
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 class Page(unittest.TestCase):
     """costs.js by itself in Node: what it says for these figures. Dollars whole, dates as YYYY-MM-DD."""
     STUBS = """var said = null, tabHead = (h, ...l) => { said = [h, ...l]; }, state = {preset: "all"}, summaryState = {year: null}, costState = {},
