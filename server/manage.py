@@ -751,7 +751,7 @@ def _update_end(db, yes):
 def run(argv):
     _as_data_owner()   # before anything (#1538)
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
-    if argv and argv[0] not in ("verify", "check", "restore", "version"):
+    if not argv or argv[0] not in ("verify", "check", "restore", "version"):
         backup.refuse_unfinished()   # no command on part of the data, nor on a new database in its place
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])

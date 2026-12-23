@@ -3951,6 +3951,36 @@ class Backups(unittest.TestCase):
         self.assertIn(key, run("restore", backup.create(os.path.join(TMP, "backups-21h")), "--yes", SANGUITY_KEY_FILE=key,
                                SANGUITY_DATA=os.path.join(TMP, "empty-21h")))
 
+    def test_21i_a_folder_made_again_after_a_stop(self):
+        """A restore stopped between moving build/ aside and noting it, and the setup container then made an empty build/:
+        going back gives today's, unasked. Where the folder can't be renamed (a disk or mount of its own: a move there
+        copies, then deletes), either may be the whole one: refused, neither touched. And no command, or none given, makes
+        a database meanwhile."""
+        folder = os.path.join(TMP, "killed-setup")
+        aside = os.path.join(folder, "before-restore-20260102-030405")
+        os.makedirs(os.path.join(aside, "build"))
+        with open(os.path.join(aside, "build", "data.json"), "w") as f:
+            f.write("today's")
+        os.makedirs(os.path.join(folder, "build"))   # docker/setup.py
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
+                mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
+            backup._note({"backup": "x", "aside": os.path.basename(aside), "existed": ["build"], "moved": []})
+            for argv in ([], ["list"]):
+                with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
+                    manage.run(argv)
+                self.assertIn("under way here, or was stopped", str(cm.exception.code), argv)
+                self.assertNotIn("sanguity.db", os.listdir(folder), argv)
+            with mock.patch.object(os, "rename", side_effect=OSError(errno.EXDEV, "Invalid cross-device link")), \
+                    self.assertRaises(backup.BackupError) as cm:
+                backup.put_back(backup.unfinished())
+            self.assertIn("The restore was stopped while build was being moved", str(cm.exception))
+            self.assertEqual((os.listdir(os.path.join(folder, "build")), os.listdir(os.path.join(aside, "build"))), ([], ["data.json"]))
+            with contextlib.redirect_stdout(io.StringIO()):
+                manage.run(["restore", "--put-back", "--yes"])
+        self.assertEqual(set(os.listdir(folder)) - {"app.lock"}, {"build"})
+        with open(os.path.join(folder, "build", "data.json")) as f:
+            self.assertEqual(f.read(), "today's")
+
     def test_9b_what_a_restore_replaced(self):
         """What a restore moved aside (it may hold a profile deleted since) is deleted RESTORE_KEEP after the restore,
         at start and now and then while the app runs, or by an admin's Delete now; only folders named as restore()
