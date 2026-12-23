@@ -384,7 +384,7 @@ function tlMore(n) {
   $("#tlMore")?.remove();
   while (L.at < L.days.length && L.n < n) {
     const d = L.days[L.at++], mon = d.key.slice(0, 7), z = zdate(d.ts);
-    if (mon !== L.mon) { L.mon = mon; frag.append(L.sec = el("section", {class: "tl-month"}, el("div", {class: "month", text: fmtMonth(d.ts)}))); }
+    if (mon !== L.mon) { L.mon = mon; frag.append(L.sec = el("section", {class: "tl-month"}, el("div", {class: "month", role: "heading", "aria-level": 4, text: fmtMonth(d.ts)}))); }
     const day = el("div", {class: "tl-day"}, el("span", {class: "dd", "aria-hidden": "true"}, el("b", {text: z.getDate()}), z.toLocaleDateString(undefined, {weekday: "short"})));
     for (const r of d.rows) day.append(...(Array.isArray(r) ? tlFold(r, d) : [tlRow(r)]));
     first ??= day.querySelector(".tl-row");

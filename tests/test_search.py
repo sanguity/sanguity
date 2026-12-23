@@ -187,5 +187,17 @@ class Body(unittest.TestCase):
         self.assertEqual([says("viewer", {"typed": True}), says("owner", {"home": True})], ["", ""])
 
 
+class Timeline(unittest.TestCase):
+    FILES = ["util.js", "dates.js", "util-app.js", "timeline.js"]
+
+    def test_each_month_is_a_heading(self):
+        got = page_js("""(() => { const day = k => ({key: k, ts: dayTs(k), rows: [{id: k, k: 'visit', title: 'Visit ' + k, ts: dayTs(k)}], n: 1});
+            tlList = {days: ['2026-12-05', '2026-12-01', '2026-11-20'].map(day), at: 0, n: 0, mon: '', sec: null}; tlMore(9);
+            return document.querySelectorAll('#list [role=heading]').map(h => [h.textContent, h.getAttribute('aria-level')]); })()""", self.FILES,
+                      DOM_PAGE + "for (const id of ['list', 'tl', 'tlView', 'sortSeg', 'tlWork']) { const l = new N('div'); l.id = id; document.body.append(l); }"
+                      "var state = {}, DATA = {}, SERIES = [], openFrom = () => {}, hideTip = () => {}; document.createDocumentFragment = () => new N('div');")
+        self.assertEqual(got, [["December 2026", "4"], ["November 2026", "4"]], "under the list's own heading, an h3")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
