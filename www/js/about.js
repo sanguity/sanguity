@@ -57,7 +57,8 @@ const fieldChanged = f => [...f.querySelectorAll("input, select")].some(i => i.t
 function aboutCount() {
   for (const part of [$("#about"), $("#targets")]) {
     let n = 0;
-    for (const f of part.querySelectorAll("[data-field]")) { const c = fieldChanged(f); f.classList.toggle("set-changed", c); n += c; }
+    for (const f of part.querySelectorAll("[data-field]")) { const c = fieldChanged(f); f.classList.toggle("set-changed", c); n += c;
+      const form = c && f.querySelector(".tgt-form"); if (form?.hidden) targetOpen(form); }   // (a target typed, drawn again: its fields in sight)
     if (n) part.setAttribute("data-dirty", n); else part.removeAttribute("data-dirty");
   }
 }

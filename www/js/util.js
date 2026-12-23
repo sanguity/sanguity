@@ -442,7 +442,10 @@ function openDialog(d, {as = "center", modal = true} = {}) {
    toast's Undo, it would show that toast under its own buttons, and Tab from them would land on it. */
 function liveFollow() {
   const modal = [...document.querySelectorAll("dialog:modal")].at(-1), home = modal || document.body;
-  for (const r of document.querySelectorAll(".sg-follow:not(#sgToasts)")) if (r.parentElement !== home) home.append(r);
+  for (const r of document.querySelectorAll(".sg-follow:not(#sgToasts)")) if (r.parentElement !== home) {
+    if (modal && r.id === "sgAlert") r.textContent = "";   // an error said before the dialog opened isn't part of it
+    home.append(r);
+  }
   const t = document.getElementById("sgToasts"), to = modal || document.querySelector("dialog:is(.sg-dlg-side,.sg-dlg-sheet)[open]") || document.body;
   if (!t || t.parentElement === to || modal?.matches(".sg-ask")) return;
   const had = t.contains(document.activeElement) ? document.activeElement : null;

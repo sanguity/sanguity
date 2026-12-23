@@ -791,7 +791,7 @@
   const CSV_REQUIRED = [["date", "the date"], ["test", "the test's name"], ["value", "the value"]];
   const joinAnd = xs => xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs.at(-1) : xs[0] || "";
   function typeInLink(pid, label) {
-    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}#manual`, text: label});
+    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}${document.getElementById("guideSteps") ? "&guide=records" : ""}#manual`, text: label});
     if (typeof SgSources !== "undefined" && SgSources.pid() === +pid) a.addEventListener("click", ev => {
       ev.preventDefault();
       SgSources.show("manual");

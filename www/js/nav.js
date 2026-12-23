@@ -331,7 +331,7 @@ const SgNav = (() => {
     sync();   // Add, by your role on it (#401)
     waitingFor(p);   // and what's waiting for you there (#283)
     canEditTabs(p);
-    hhLink.hidden = hhSep.hidden = known.filter(x => !x.demo).length < 2;
+    hhLink.hidden = hhSep.hidden = sideHh.hidden = moreHh.hidden = known.filter(x => !x.demo).length < 2;
     if (!p) return;
     tabsOf(p.id);   // its tabs, whenever the profile changes (#415)
     empty = new Set(Array.isArray(p.empty) ? p.empty : []);   // (#1103) its tabs with nothing in them, as GET me says (phoneSlots)
@@ -608,15 +608,19 @@ const SgNav = (() => {
      whole name its own and its tip (railTips) */
   const sideLink = (href, ico, text, menu = false) => el("a", {href, "aria-current": href.split(/[?#]/)[0] === page ? "page" : null,
     ...menu ? {class: "menu-item acct", role: "menuitem", tabindex: "-1"} : {}}, icon(sgIcon(ico)), el("span", {class: menu ? null : "tab-long", text}));
+  // Household first, only for an account on two or more profiles (draw, as the profile menu's)
+  const [sideHh, moreHh] = [false, true].map(m => sideLink("household.html", "household", "Household", m));
+  sideHh.hidden = moreHh.hidden = true;
   const MANAGE = [["sources.html", "sources", "Sources"], ["sharing.html", "sharing", "Profile"], ["settings.html#you", "settings", "Settings"]];
   const [sideSrc, sideProf, sideSet] = MANAGE.map(m => sideLink(...m)), [moreSrc, moreProf, moreSet] = MANAGE.map(m => sideLink(...m, true));
   sideProf.dataset.short = "Profile";
   const manage = el("nav", {class: "side-manage", "aria-labelledby": "sideManage"}, el("p", {class: "side-hd", id: "sideManage", text: "Manage"}),
-    sideSrc, sideProf, sideSet);
+    sideHh, sideSrc, sideProf, sideSet);
   tabs.after(manage);
-  const moreManage = group("Manage", moreSrc, moreProf, moreSet);
+  const moreManage = group("Manage", moreHh, moreSrc, moreProf, moreSet);
   more.list.append(moreManage);
   manageHere = moreManage.querySelector("[aria-current=page]");
+  if (manageHere === moreHh) manageHere = null;   // (Household isn't one of the three: its bar is as on any other page)
   /* (#1316) on the records page beside the sidebar or its rail, Add is in the page's top bar (index.html #pageAdd, at
      its right, after the Overview's period), not at the column's foot: one Add on the screen either way */
   const pageAdd = document.getElementById("pageAdd");
