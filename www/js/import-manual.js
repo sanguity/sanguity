@@ -385,8 +385,11 @@
       const HEALTH = ["home", "home_bp", "home_glucose", "home_temp", "home_spo2", "workout"], COSTS = ["payment", "claim"], OVERVIEW = ["problem", "upcoming"];
       const any = ks => ks.some(k => typed[k]), elsewhere = ["labs", "height", ...HEALTH, ...COSTS, ...OVERVIEW];
       const onHealth = any(HEALTH), onCosts = any(COSTS), onOverview = any(OVERVIEW), onTimeline = Object.keys(typed).some(k => !elsewhere.includes(k));
-      box.replaceChildren(); labs.hidden = false; addRow({date: rs.length ? valueOf(rs[rs.length - 1]).date : today()});
-      recs.saved(); keepBox.checked = false; $("#manKeepWrap").hidden = true;   // as on load
+      // one reading taken at home saved on its own: its form again, empty, for the next one, in place of the lab results
+      const kinds = recs.values().map(v => v.kind), again = !rs.length && kinds.length === 1 && kinds[0].startsWith("home") ? kinds[0] : null;
+      box.replaceChildren(); labs.hidden = !!again;
+      if (!again) addRow({date: rs.length ? valueOf(rs[rs.length - 1]).date : today()});
+      recs.saved(again); keepBox.checked = false; $("#manKeepWrap").hidden = true;   // as on load
       unitPicks.clear(); lastUnits = []; dupCount = 0; dirty = false; checking = false; lastCheckedBody = null;
       saving = false; ok = bad = okRecs = badRecs = 0;
       // a check of what was there before (a field's change event as Save was clicked, 350 ms) has nothing to say about

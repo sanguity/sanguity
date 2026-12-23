@@ -304,7 +304,7 @@
     busy: () => cards().some(c => c.dataset.sending),
     count: () => cards().length,
     onchange: f => { changed = f; },
-    saved() { cards().forEach(c => { c.dataset.saved = "1"; c.remove(); }); },
+    saved(again) { cards().forEach(c => { c.dataset.saved = "1"; c.remove(); }); if (again) add(again, false); },   // (again: that kind's form, new)
     reset() {   // another profile: what's typed stays, but a file was uploaded to the one before, so it's chosen again
       for (const c of cards()) {
         if (!c.dataset.upload && !c.dataset.sending) continue;
