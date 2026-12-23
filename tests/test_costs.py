@@ -348,6 +348,31 @@ class Costs(unittest.TestCase):
         self.assertEqual({c["id"]: c["counted"] for c in out["claims"]}, {1: 0.0, 2: 25.0})
         self.assertEqual(oop.words("Lakeside Clinic (fictional)"), {"lakeside"})
 
+    def alone(self, costs, pays, marks=None, bills=()):
+        """data["oop"] of these claims, payments [(day, payee, amount[, import])] and bills by themselves: no database."""
+        from unittest import mock
+        from server import costplan
+        data = {"events": [{"id": c["id"], "t": c["d"] + "T12:00:00", "k": "claim", "title": "Visit", "key": f"a:{c['id']}"} for c in costs],
+                "costs": costs, "outOfPocket": {"payments": [{"d": p[0], "payee": p[1], "amount": p[2], "group": "Medical bills", "key": f"p:{j}"}
+                                                             for j, p in enumerate(pays)]}}
+        kept = [{"id": j + 1, **costplan.check_bill(b)} for j, b in enumerate(bills)]
+        with mock.patch.object(oop, "marks", lambda db, pid: marks or {}), mock.patch.object(costplan, "plans", lambda db, pid: []), \
+                mock.patch.object(costplan, "bills", lambda db, pid: kept):
+            return oop.annotate(None, 1, data, [p[3] if len(p) > 3 else 1 for p in pays])["oop"]
+
+    def test_5e_a_claims_tag_stays_once_its_paid(self):
+        """A share tagged HSA counts toward the HSA's total before its payment is here and after; a payment a person said
+        is neither, or tagged otherwise, keeps what it says."""
+        costs = [{"id": 1, "d": "2026-01-10", "owe": 90.0, "prov": "Pine Ridge Clinic"}]
+        hsa = {"a:1": {"hsa": "HSA"}}
+        paid = [("2026-01-20", "Pine Ridge", 90.0)]
+        self.assertEqual(self.alone(costs, [], hsa)["years"][0]["hsa"], 90.0)
+        o = self.alone(costs, paid, hsa)
+        self.assertEqual((o["years"][0]["hsa"], o["payments"][0]["hsa"], o["payments"][0]["hsaFrom"]), (90.0, "HSA", "claim"))
+        for said, want in (("", (0.0, 0.0)), ("FSA", (0.0, 90.0))):
+            y = self.alone(costs, paid, {**hsa, "p:0": {"hsa": said}})["years"][0]
+            self.assertEqual((y["hsa"], y["fsa"]), want)
+
     def job(self, up):
         """An upload read into its preview, as the page's import does: the job's id and what it says."""
         r = self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/import", json={}, headers=H)
