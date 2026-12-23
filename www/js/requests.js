@@ -178,9 +178,11 @@ function rqForm(r) {
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); r ? openRequest(r.id) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   const shown = () => { own.hidden = inp.rule.value !== "other"; };
   inp.rule.onchange = shown; shown();
+  const refused = fieldBad(msg);   // (util-app.js: said under the field, which is marked)
   form.onsubmit = async ev => {
     ev.preventDefault();
-    const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
+    refused.clear();
+    const bad = refused.at;
     const v = k => inp[k].value.trim();
     if (!v("to")) return bad("Say who the request went to.", inp.to);
     if (v("rule") === "other" && !(+v("days") >= 1)) return bad("Give the number of days of your own rule.", inp.days);

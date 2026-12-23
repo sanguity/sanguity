@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""The drawer's own forms refusing what's missing (www/js: medmine.js, requests.js, followups.js, family.js), run in node
+over a small document (tests/pagejs.py DOM_PAGE): the reason is under the field it's about, which is marked and has focus,
+both scrolled into sight; it goes as the field is typed in, and the next send's words are by the button again.
+
+  python3 tests/test_forms.py
+"""
+import json, os, sys, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from tests.pagejs import DOM_PAGE, page_js   # noqa: E402
+
+FILES = ["util.js", "dates.js", "util-app.js", "medmine.js", "requests.js", "followups.js", "family.js"]
+PAGE = DOM_PAGE + r"""
+var DATA = {familyHistory: [], medications: []}, PROFILE = {id: 1, name: "Sam"}, MEDS = [], ME = {}, state = {}, SENT = [];
+var drawerHeld = () => false, drawerForget = () => {}, drawerNow = () => 1, drawerSaved = () => false, closeDrawer = () => {}, showDrawer = () => {}, drawerStill = null, canEdit = () => true;
+var BODY = new N("div"), drawer = new N("aside"); drawer.setAttribute("class", "open"); document.body.append(BODY, drawer);
+{ const k = new N("span"); k.id = "dkey"; document.body.append(k); }
+var drawerHead = () => { BODY.replaceChildren(); return BODY; };
+var mrFields = () => ({nodes: [], from: {}, given: () => false, read: () => null, fromSet: () => true}), wordsBox = () => [() => ({})];
+var fetch = async (path, o) => { SENT.push(JSON.parse(o.body)); return {ok: false, status: 422, clone() { return this; }, json: async () => ({detail: "The server's reason."})}; };
+var drawerBusy = () => () => {}, staleSaid = () => {};
+"""
+SHOWN = r"""(() => { const m = BODY.querySelector(".edit-msg"), f = document.activeElement, was = m.previousElementSibling;
+  return {said: m.textContent, under: was === f, field: f.labels[0]?.textContent, invalid: f.getAttribute("aria-invalid"), described: (f.getAttribute("aria-describedby") || "").split(" ").includes(m.id) && !!m.id,
+    sight: IN_SIGHT.includes(m) && IN_SIGHT.includes(f.labels[0]), last: m.parentNode.tagName === "form" && !m.nextElementSibling}; })()"""
+
+
+def run(form, steps):
+    """The form opened, then each step (code), what's shown after each."""
+    body = "".join(f"{s}; for (let i = 0; i < 40; i++) await null; out.push({SHOWN});" for s in steps)
+    return page_js(f"(async () => {{ const out = [], field = t => BODY.querySelectorAll('label').find(l => l.textContent === t), input = t => document.getElementById(field(t).getAttribute('for')),"
+                   f" send = () => fire(BODY.querySelector('form'), 'submit'), type = (t, v) => {{ input(t).value = v; fire(input(t), 'input'); }}; {form}; {body} return [out, SENT]; }})()", FILES, PAGE)
+
+
+class Refused(unittest.TestCase):
+    def said_at(self, got, field, words):
+        self.assertEqual(got, {"said": words, "under": True, "field": field, "invalid": "true", "described": True, "sight": True, "last": False})
+
+    def test_add_a_medication(self):
+        (none, typed, day, sent), out = run("medEditForm(null)", ["send()", "type('Name', 'Fictizol')", "type('Started', ''); send()", "type('Started', '2026-01-05'); send()"])
+        self.said_at(none, "Name", "Give the medication's name.")
+        self.assertEqual([typed["said"], typed["invalid"], typed["described"], typed["last"]], ["", None, False, True], "gone once the field is typed in")
+        self.said_at(day, "Started", "Give the date it started.")
+        self.assertEqual([sent["said"], sent["last"], sent["invalid"]], ["The server's reason.", True, None], "the server's words by the button")
+        self.assertEqual([x["name"] for x in out], ["Fictizol"])
+
+    def test_the_other_forms(self):
+        for form, field, words in (("rqForm(null)", "Sent to", "Say who the request went to."), ("fuForm(null)", "What to do", "Say what the follow-up is."),
+                                   ("famEditForm(null)", "Relative", "Say who the relative is (mother, brother…).")):
+            (got,), out = run(form, ["send()"])
+            self.said_at(got, field, words)
+            self.assertEqual(out, [], form)
+
+    def test_the_day_it_stopped(self):
+        (got,), _ = run("mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
+        self.said_at(got, "The day it stopped", "Give the day.")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
