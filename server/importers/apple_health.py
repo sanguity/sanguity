@@ -423,7 +423,7 @@ def parse(files, cycle=False):
             warnings += ["Health Records: " + w for w in clinical["warnings"]]
     if not watch["metrics"] and not watch["exercise"] and not watch.get("ecg") and not watch.get("heights") \
             and not watch.get("cycle") and not data["events"] and not data["labs"]:
-        warnings.append("The export holds none of the data the Health tab shows (steps, heart rate, sleep, "
+        warnings.append("The export holds none of the data the Body and activity tab shows (steps, heart rate, sleep, "
                         "weight and body composition, workouts, ECGs)" + (", and no Health Records." if records else "."))
     return {"data": {**data, "watch": watch}, "warnings": warnings}
 
