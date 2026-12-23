@@ -62,7 +62,7 @@ One rule for a result already here (#868), an upload's, a sync's and Type them i
 import collections, functools, copy, json, re
 from datetime import datetime, timezone
 
-from . import crossmatch, oop, ranges, records
+from . import crossmatch, edits, oop, ranges, records
 from .importers import common
 from .importers._payments import BEFORE
 
@@ -1327,6 +1327,7 @@ def update(db, pid, iid, data, dups, rows=True):
             if old is None:
                 continue
             before.append([u["result"], records._dec(old["body"])])
+            edits.follow_result(db, u["result"], p)
             db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(p), u["result"]))
             sent = (details.get(u["at"][0]) or {}).get("rows") if rows and u["at"] else None
             if sent and u["at"][1] < len(sent) and isinstance(after, dict) and u["row"] < len(after.get("rows") or []):

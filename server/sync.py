@@ -77,7 +77,7 @@ it when its preview is saved.
 """
 import collections, contextlib, hashlib, io, json, logging, os, re, threading, urllib.parse
 
-from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, importers as registry, jobs, labmap, medications
+from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, edits, importers as registry, jobs, labmap, medications
 from . import notify, outside, preview, profiles as prof, records, sandbox, smart, updater, uploads
 from .importers import common
 
@@ -1642,6 +1642,7 @@ def _unapply(db, iid):
                     db.execute("UPDATE events SET cost=? WHERE id=?",
                                (None if prev["cost"] is None else records._enc(prev["cost"]), r["event_id"]))
                 for rid, body in prev.get("results") or []:   # results it updated in place (#869)
+                    edits.follow_result(db, rid, body)
                     db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
                 if prev.get("moved"):   # (#960) what its rename of a medication took along, back where it was
                     medications.back(db, db.execute("SELECT profile_id FROM imports WHERE id=?", (iid,)).fetchone()[0], prev["moved"])
@@ -1690,6 +1691,7 @@ def _unapply_out(db, iid):
                 row["body"] = records._enc(prev["body"])
                 row["detail"] = None if prev.get("detail") is None else records._enc(prev["detail"])
                 for rid, body in prev.get("results") or []:
+                    edits.follow_result(db, rid, body)
                     db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
                     for sid, s in series.items():
                         if rid in (s.get("rids") or []):
@@ -1755,6 +1757,7 @@ def _rows_back(db, r, prev):
             theirs.setdefault(rid, xid)
     for rid, body in mine_res.items():
         if rid not in theirs:
+            edits.follow_result(db, rid, body)
             db.execute("UPDATE results SET body=? WHERE id=?", (records._enc(body), rid))
     for xid, p in laters:   # what each later one says was there before: as this one found it, where it saw this one's
         d = p.get("detail")
