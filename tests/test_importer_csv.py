@@ -4,15 +4,16 @@ tests/fixtures/csv/ and a few written on the fly.
 
   python3 -m pytest tests/test_importer_csv.py
 """
-import os, shutil, sys, tempfile, unittest
+import json, os, re, shutil, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "csv")
-sys.path.insert(0, ROOT)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 from server.importers import csv_labs   # noqa: E402
 from server.importers.common import Check   # noqa: E402
+from pagejs import page_js   # noqa: E402
 
 
 def fixture(*names):
@@ -271,6 +272,19 @@ class Values(unittest.TestCase):
         self.assertIn("couldn't be read: us_comma.csv line 11 ('04/31/2025')", w)
         self.assertIn("no value: us_comma.csv line 12", w)
         self.assertIn("'yesterday'", " ".join(self.tab["warnings"]))
+
+    def test_the_review_shows_what_was_skipped(self):
+        """import-jobs.js opens the import's notes where one says something wasn't kept, not where they only say how it was read."""
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            page = f.read()
+        rx = re.search(r"const SAYS_LEFT_OUT = (/.+/i);", page).group(1)
+        self.assertRegex(page, r"open: [^,]*j\.warnings\.some\(w => SAYS_LEFT_OUT\.test\(w\)\)")
+        skipped = [w for w in self.us["warnings"] if w.startswith("Skipped")]
+        self.assertEqual(len(skipped), 3)
+        shown = skipped + ["a.xml: left out Aspirin: it has no start date.", "l.csv: 2 lines above the column names weren't read (lines 2, 3).",
+                           "l.csv: 1 line above the column names wasn't read (line 1).", "x.ndjson: skipped 2 lines that weren't valid JSON."]
+        folded = ["1 value isn't a number, so it was kept as a text result, not charted: l.csv line 2 ('Negative')."]
+        self.assertEqual(page_js(f"{json.dumps(shown + folded)}.map(w => {rx}.test(w))", []), [True] * len(shown) + [False] * len(folded))
 
 
 class Dates(Written):
