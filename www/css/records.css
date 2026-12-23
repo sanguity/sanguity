@@ -869,27 +869,27 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 
 /* ---- the Overview's layout (overview.js renderOverview): the headline (the page header's, above), then two columns
    where there's room, the labs and readings on the left (.ov-main); on the right Up next (.ov-side-next), today's
-   doses (.ov-side-top), then the follow-ups and the record (.ov-side-rec). Narrower, beside the rail, the labs across
-   the page, then Up next and the doses beside the record; on a phone one column, today's doses first (#440: ovOrder
-   puts them first in the page there, after Up next wider) */
+   doses (.ov-side-top), then the follow-ups and the record (.ov-side-rec). Narrower, beside the rail, today's doses
+   first and the labs under them, each across the page, then Up next beside the record; on a phone one column, today's
+   doses first (#440: ovOrder puts them first in the page in both, after Up next wider) */
 .ov-grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 var(--sp-5);align-items:start}
 .ov-main{grid-column:1;grid-row:1 / span 3}
 .ov-side-next{grid-column:2;grid-row:1}
 .ov-side-top{grid-column:2;grid-row:2}
 .ov-side-rec{grid-column:2;grid-row:3}
 @media (max-width:1299px){   /* the main column across the page where it hasn't the room beside the side one: narrower, Key labs' names broke letter by letter */
-  .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
-  .ov-main{grid-column:1 / -1;grid-row:1}
-  .ov-side-next{grid-column:1;grid-row:2}
-  .ov-side-top{grid-column:1;grid-row:3}
-  .ov-side-rec{grid-column:2;grid-row:2 / span 2}
+  .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}
+  .ov-side-top{grid-column:1 / -1;grid-row:1}
+  .ov-main{grid-column:1 / -1;grid-row:2}
+  .ov-side-next{grid-column:1;grid-row:3}
+  .ov-side-rec{grid-column:2;grid-row:3}
 }
 @media (max-width:1899px){   /* docked, the drawer takes up to 600 px more: so too until there's the room 1300 px has undocked */
-  html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
-  html.sg-docked .ov-main{grid-column:1 / -1;grid-row:1}
-  html.sg-docked .ov-side-next{grid-column:1;grid-row:2}
-  html.sg-docked .ov-side-top{grid-column:1;grid-row:3}
-  html.sg-docked .ov-side-rec{grid-column:2;grid-row:2 / span 2}
+  html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}
+  html.sg-docked .ov-side-top{grid-column:1 / -1;grid-row:1}
+  html.sg-docked .ov-main{grid-column:1 / -1;grid-row:2}
+  html.sg-docked .ov-side-next{grid-column:1;grid-row:3}
+  html.sg-docked .ov-side-rec{grid-column:2;grid-row:3}
 }
 @media (max-width:1299px){ html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none} html.sg-docked :is(.ov-main,.ov-side){grid-column:1;grid-row:auto} }
 @media (max-width:700px){   /* a phone: one column, in the page's order */
