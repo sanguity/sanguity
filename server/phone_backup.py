@@ -608,4 +608,6 @@ def opened():
     either stays: records added from now on must never be taken for a restore that hasn't opened."""
     if _unopened():
         _discard(REPLACED)
-        os.remove(os.path.join(config.DATA_DIR, READY))
+        mark = os.path.join(config.DATA_DIR, READY)
+        os.remove(mark)
+        crypto._sync_folder(mark)   # else a power cut could bring it back; one that can't be synced stops nothing

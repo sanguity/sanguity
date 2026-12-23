@@ -183,7 +183,7 @@ class Phrase(Case):
             self.assertNotIn(secret, said)
         # the lines it's meant to say, whole, are left out: "backup" and "selector" are in the list the words are drawn from.
         # Of the rest none of that list may be said, so a new line that has one fails each time, not only by chance
-        rest = re.sub(r"(?m)^(the phone's backup failed: OSError|Using selector: \w+)$", "", said).casefold()
+        rest = re.sub(r"(?m)^(the phone's backup failed: OSError|Using selector: \w+Selector)$", "", said).casefold()
         self.assertEqual([w for w in {*words, *re.findall(r"[a-z]+", rest)} & {*offsite.words()} if re.search(rf"\b{w}\b", rest)], [])
         with database() as db:   # whole and part, as text and as what's kept
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
