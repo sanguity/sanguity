@@ -2364,6 +2364,9 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
+- **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
+  database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
+  `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, `GET` and `POST /api/phone/backup/phrase`, and
   `POST /api/phone/backup/phrase/confirm`. Each asks for the session as any other; a write needs the app's header too.
@@ -2371,7 +2374,21 @@ plain on purpose (`AtRest`).
   as an off-site copy is, then the keys to the records, sealed under the recovery phrase. So whoever has the file and the
   ten words can read it all, and nobody can with only one of them. It's made in the app's temporary folder (mode 700,
   the file 600), read back whole before it's offered, and deleted once the app says whether it was saved, or cleared by
-  the next one. While it's made, the archive is there too, its fields and files sealed as in the data folder.
+  the next one or the next start. While it's made, the archive is there too, its fields and files sealed as in the data
+  folder.
+- **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere and the words as typed, with the
+  engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is decrypted, the
+  archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/` are written,
+  as plain files, into a new folder beside the data (mode 700). A database with a trigger or table the engine doesn't
+  make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
+  never made beside it, or that the file's keys don't open is refused. Too little room is said first. What's said names no
+  word, key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they
+  were.
+- **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
+  (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
+  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. A database the keys
+  don't open is cleared only when it has no profile and nothing beside it may be records
+  (`phone.may_hold`).
 - **The recovery phrase:** 128 random bits, made once, kept sealed with the data key (`offsite.recovery`) after two of
   its words are typed back; before that in memory only. The words are in two answers, the one that makes them and
   `GET /api/phone/backup/phrase`, with no fresh check behind the second: the phone's own lock is in front of the app.
@@ -2381,7 +2398,8 @@ plain on purpose (`AtRest`).
   (`phone.quiet_start`). A backup that fails logs its error's kind alone.
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
-- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`.
+- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
+  `tests/test_phone_restore.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

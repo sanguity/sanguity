@@ -13,10 +13,11 @@ first account. on_start makes them once; a start cut short before that leaves no
 The app hands the key over before each start (crypto.keyring.hand_over): with none, or another one than the records', the
 start stops with atrest.NoKey, and no key is ever made here. A database a newer version wrote stops it with Newer, and an
 older one is copied before the start brings it up to date (copy_before_update).
+The full paths kept in the database follow the data folder when it's elsewhere (follow_folder).
 What the start prints is for a server's log, and names its folders: quiet_start leaves it out.
 Nothing contacts the outside (net.py), and only the import worker runs (main.background_workers).
 """
-import contextlib, errno, functools, logging, os, secrets, sqlite3, sys, threading, time, urllib.parse
+import contextlib, errno, functools, json, logging, os, secrets, sqlite3, sys, threading, time, urllib.parse
 
 from . import accounts, config, crypto, db as dbm
 
@@ -27,6 +28,7 @@ NOT_OWN_SAID = "Phone mode runs only on the phone app's own data. This folder ha
 BOTH_SAID = "Phone mode and demo mode can't both be on."
 SERVER_SAID = "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment."
 LOST_SAID = "The database is empty or missing, but records are beside it."
+FOLDER_META = "phone_folder"   # the meta row holding the data folder's paths as of the last start (follow_folder), plain
 COPY_DAYS = 30   # how long the copy made before an update stays
 log = logging.getLogger("sanguity")
 
@@ -76,14 +78,17 @@ def _own_or_stop(mode):
             raise SystemExit(NOT_OWN_SAID)
 
 
-@contextlib.contextmanager
-def _no_path():
-    """An OSError from inside, of the same errno, without the path in its words."""
-    try:
-        yield
-    except OSError as e:
-        code = e.errno or errno.EIO
-        raise OSError(code, os.strerror(code)) from None
+def _no_path(do):
+    """do, its OSError raised as a new one of the same errno, with the path in neither its words nor an error behind it. So
+    not a with: that raises while the first is handled, and Python keeps it as the new one's __context__."""
+    @functools.wraps(do)
+    def run(*args, **kw):
+        try:
+            return do(*args, **kw)
+        except OSError as e:
+            code = e.errno or errno.EIO
+        raise OSError(code, os.strerror(code))
+    return run
 
 
 def _size(path):
@@ -102,12 +107,26 @@ def _records_beside(*ends):
     """Whether records may lie beside a database that's empty or missing: a file named as it is with one of ends (SQLite's
     "-wal"), the copy made before an update, or anything under profiles/. Asked before the database is opened: SQLite
     deletes the log of an empty one, even when only reading."""
-    if any(_size(config.DB_PATH + end) for end in ends) or _size(_copy_path()):
-        return True
+    return any(_size(config.DB_PATH + end) for end in ends) or bool(_size(_copy_path())) or _profile_files()
+
+
+def _profile_files():
+    """Whether anything is under profiles/."""
     try:
         return bool(os.listdir(os.path.join(config.DATA_DIR, "profiles")))
     except (FileNotFoundError, NotADirectoryError):
         return False
+
+
+@_no_path
+def _none_yet():
+    """Whether the database is empty or missing. With records beside it, SQLite's DatabaseError (LOST_SAID)."""
+    if _size(config.DB_PATH):
+        return False
+    # not "-journal": phone mode's database has one only as its file is first made, before it holds anything
+    if _records_beside("-wal"):
+        raise sqlite3.DatabaseError(LOST_SAID)
+    return True
 
 
 def check_install():
@@ -119,12 +138,8 @@ def check_install():
     that can't be read stops the start with SQLite's error."""
     if config.DEMO:
         raise SystemExit(BOTH_SAID)
-    with _no_path():
-        if not _size(config.DB_PATH):
-            # not "-journal": phone mode's database has one only as its file is first made, before it holds anything
-            if _records_beside("-wal"):
-                raise sqlite3.DatabaseError(LOST_SAID)
-            return
+    if _none_yet():
+        return
     try:
         _own_or_stop("ro")
     except sqlite3.OperationalError as e:
@@ -134,13 +149,38 @@ def check_install():
 
 
 def holds_records():
-    """Whether the data folder has a profile, or may: a database that can't be read, or an empty or missing one with
-    records beside it (_records_beside). The phone app makes a new key only where this says no. Needs no key, and writes
-    nothing."""
+    """Whether the phone has records, or may: in the data folder (may_hold), or data moved aside for a restore that hasn't
+    opened yet. The phone app makes a new key only where this says no. Needs no key, and writes nothing."""
+    from . import phone_backup
+    return may_hold() or os.path.lexists(phone_backup.REPLACED)
+
+
+def may_hold():
+    """Whether anything in the data folder may be someone's records, which are never cleared (phone_backup.before_start) nor
+    given a new key: folder_holds; or, beside a database with no profile, a copy made before an update that has one, or
+    may, or anything under profiles/. Not a copy with none: a new phone's first start, stopped part-way, leaves one once
+    the next goes on. Nor the database's log, which was read with it."""
+    try:
+        return folder_holds() or bool(_size(_copy_path())) and _profile_in(_copy_path()) or _profile_files()
+    except OSError:
+        return True
+
+
+def folder_holds():
+    """Whether the data folder's database has a profile, or may: one that can't be read, or an empty or missing one with
+    records beside it (_records_beside). What else lies beside one with no profile is may_hold's to ask."""
     try:
         if not _size(config.DB_PATH):
             return _records_beside("-wal", "-journal")
-        with _opened("ro") as db:
+    except OSError:
+        return True
+    return _profile_in(config.DB_PATH)
+
+
+def _profile_in(path):
+    """Whether the database at path has a profile, or may: one that can't be read counts as having one."""
+    try:
+        with _opened("ro", path) as db:
             return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
                         and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
     except (OSError, sqlite3.Error):
@@ -173,13 +213,13 @@ def _unfinished(copy, live):
         return 0
 
 
-@_no_path()
+@_no_path
 def copy_before_update():
     """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
     age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
-    older than COPY_DAYS, but not with no database there: it may be all that's left. Raises OSError (ENOSPC) with
-    no room for it, the database and the last copy as they were."""
+    older than COPY_DAYS, but not with no database there: it may be all that's left. One that can't be read stops only a
+    start with an update due. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
     copy, newest = _copy_path(), len(dbm.SCHEMA)
     part = copy + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
@@ -188,7 +228,12 @@ def copy_before_update():
     if _size(config.DB_PATH):
         with _opened("ro") as db:
             live = _version(db)
-    going = _unfinished(copy, live)
+    try:
+        going = _unfinished(copy, live)
+    except (OSError, sqlite3.Error):
+        if 0 < live < newest:
+            raise
+        return   # nothing to update: it's in nobody's way, and is left alone
     with contextlib.suppress(FileNotFoundError):
         if live and not going and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
             _remove(copy)
@@ -252,9 +297,53 @@ def quiet_start(lifespan):
     return run
 
 
+def _folder_paths():
+    """The data folder's real path, then the one it's set by where that's another, a link in it."""
+    return list(dict.fromkeys((os.path.realpath(config.DATA_DIR), os.path.abspath(config.DATA_DIR))))
+
+
+def _folders_noted(db):
+    """FOLDER_META's paths, [] with none or a value this didn't write (a restored file's may hold anything)."""
+    try:
+        was = json.loads(dbm.meta_get(db, FOLDER_META) or "[]")
+    except (ValueError, TypeError, RecursionError):   # TypeError: a number, from a column with no type
+        return []
+    fine = isinstance(was, list) and all(isinstance(p, str) and os.path.isabs(p) and p.strip(os.sep) for p in was)
+    return was if fine else []
+
+
+def _place_in(path, folders):
+    """path's place in the first of folders it's in; None if it's in none of them."""
+    for f in folders:
+        if isinstance(path, str) and path.startswith(f + os.sep):
+            rel = path[len(f) + 1:]
+            return None if ".." in rel.split(os.sep) else rel
+    return None
+
+
+def follow_folder(db):
+    """In phone mode, the full paths kept in the database made to follow the data folder: a new phone has it elsewhere, and
+    an iPhone at each update of the app. Those are documents.path (sealed, a real path) and profiles.watch_file (plain, by
+    the folder's set path). Called once the key opens, before anything looks for those files: one not found would be taken
+    for nobody's, and the start's clean-ups would delete it. A path outside the folder stays; without a note of where the
+    folder was (FOLDER_META), all do. The paths and the note change in one transaction."""
+    if not config.PHONE:
+        return
+    here, was = _folder_paths(), _folders_noted(db)
+    if was == here:
+        return
+    with dbm.transaction(db):
+        for table, col, folder, seal in (("documents", "path", here[0], crypto.enc), ("profiles", "watch_file", here[-1], str)):
+            for r in db.execute(f"SELECT id, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
+                if (rel := _place_in(crypto.dec(r[1]), was)) is not None:
+                    db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (seal(os.path.join(folder, rel)), r[0]))
+        dbm.meta_set(db, FOLDER_META, json.dumps(here))
+
+
 def on_start(db):
     """The lifespan's call: in phone mode, the built-in person made if they aren't there yet, their password random and
-    never kept or shown. Checked again in the same transaction that the data is nobody else's."""
+    never kept or shown. Checked again in the same transaction that the data is nobody else's. Last of all, with the
+    data open, what a restore replaced is deleted (phone_backup.opened)."""
     if not config.PHONE:
         return
     with dbm.transaction(db):
@@ -262,6 +351,8 @@ def on_start(db):
             raise SystemExit(NOT_OWN_SAID)
         if not db.execute("SELECT 1 FROM users").fetchone():
             dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
+    from . import phone_backup
+    phone_backup.opened()
 
 
 def session(db):
