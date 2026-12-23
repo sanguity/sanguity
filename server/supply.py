@@ -170,7 +170,7 @@ def use_on(lines, day, m, unit, gaps=None):
     unit (norm_unit's); None when any of that day's doses has no amount or another unit (Ruling 3). gaps:
     medications.gaps(m), when the caller has it already."""
     total = 0.0
-    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start")):
+    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start"), m.get("ended")):
         n = (a or {}).get("amount")
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf or norm_unit((a or {}).get("unit")) != unit:
             return None

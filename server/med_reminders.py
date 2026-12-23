@@ -169,6 +169,11 @@ def get(db, pid, rid):
     return {**json.loads(crypto.dec(r["body"])), "on": bool(r["remind"]), "paused": bool(r["paused"])} if r else None
 
 
+def body(db, pid, rid):
+    """A line's body alone, as kept, or None."""
+    return {k: v for k, v in was.items() if k not in ("on", "paused")} if (was := get(db, pid, rid)) else None
+
+
 def change(db, pid, rid, who, r=None, active=None, paused=None):
     """Replace a line with a checked one, turn its Remind me on or off, and/or pause or resume it. Returns what it
     was, or None."""
@@ -194,6 +199,7 @@ def remove(db, pid, rid):
     return was
 
 
+RESUMED_MAX = 50   # the times a line was turned on again that are kept
 REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
 
 
@@ -213,6 +219,7 @@ def listing(db, pid, ids=None):
                     "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
                     "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
                     "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
+                    **({"resumed": b["resumed"]} if b.get("resumed") else {}),
                     "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
                     "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
     return out
@@ -251,12 +258,32 @@ def _real(day):
 
 def ends(r, med):
     """(the last day a reminder runs, why: "until" | "stopped") or (None, None) while it has no end. med: its
-    medication from medications.history (its "stop": the day the records say it stopped)."""
-    stop = (med or {}).get("stop")
+    medication from medications.history (its "stop": the day the records say it stopped; "ended": the day they stopped
+    its latest listing, an earlier one active still, which ends a line until someone turns it on)."""
+    med = med or {}
+    ended = med.get("ended")
+    stop = min((d for d in (med.get("stop"), None if ended and _turned_on(r, ended) else ended) if d), default=None)
     until = r.get("until")
     if stop and (not until or stop < until):
         return stop, "stopped"
     return (until, "until") if until else (None, None)
+
+
+def _turned_on(r, ended):
+    return any(a >= ended for a, _ in r.get("resumed") or ())
+
+
+def turned_on(r, med, day):
+    """Line r (its body) as someone sets it or turns it on: one that ended with a listing of its medication (med's
+    "ended") runs again, from day ("resumed": [[the day it ended, the day it was turned on]], or None for a new line,
+    day None). r itself when there's nothing to turn on."""
+    ended = (med or {}).get("ended")
+    return r if not ended or _turned_on(r, ended) else {**r, "resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]}
+
+
+def off(r, iso):
+    """Whether a day is between the one a line ended and the one it was turned on again: it gives nothing."""
+    return any(b and a < iso < b for a, b in r.get("resumed") or ())
 
 
 # ---------------------------------------------------------------- iCalendar (RFC 5545): recurrence and VTIMEZONE
@@ -418,6 +445,8 @@ def feed_events(db, pid, full, today):
         begin = _real(begins(r, m))   # (#1412) not before its medication starts
         if begin is None or begin > calendar.LAST_DAY:   # restored from late 9999: never in the calendar
             continue
+        again = max((b for _, b in r.get("resumed") or () if b), default=None)   # turned on again: from that day
+        begin = max(begin, date.fromisoformat(again)) if again else begin
         last, _ = ends(r, m)
         last_day = date.fromisoformat(last) if last else None
         if last_day and last_day > calendar.LAST_DAY:   # (#1217) kept until 9999-12-31 before such dates were refused:
@@ -442,7 +471,7 @@ def feed_events(db, pid, full, today):
             for a, b in ps if not b or date.fromisoformat(b) >= today]
         for at, amounts in at_times.items():
             for first, until in windows:
-                lines = recurrence(r, at, until, zone, first or begin)
+                lines = recurrence(r, at, until, zone, max(first, begin) if first and again else first or begin)
                 if lines is None:
                     continue
                 amount = _feed_name(together(amounts))

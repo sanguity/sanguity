@@ -62,6 +62,10 @@ def _checked(db, pid, s, body, keep_med=None):
         raise HTTPException(400, str(x))
 
 
+def _today(db, s):
+    return settings.local_now(db, s["id"]).date().isoformat()
+
+
 def _log(db, s, pid, change, request, r=None):
     activity.log(db, "medication", s, pid, mr.log_detail(change, r), _client_ip(request))
 
@@ -75,7 +79,7 @@ def list_reminders(pid: int, s=Depends(user), db=Depends(get_db)):
 @router.post("/api/profiles/{pid}/medications/reminders", status_code=201)
 def add_reminder(pid: int, body: Reminder, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    r = _checked(db, pid, s, body)
+    r = mr.turned_on(_checked(db, pid, s, body), mr.current(db, pid).get(body.med), None)   # (a new line runs, whatever ended before)
     with dbm.transaction(db):
         rid = mr.add(db, pid, s, r, body.on)
         _log(db, s, pid, "reminder.add", request, r)
@@ -90,6 +94,9 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
     if was is None:
         raise HTTPException(404, "No such reminder.")
     r = _checked(db, pid, s, body, was.get("med"))
+    if r["med"] == was.get("med") and was.get("resumed"):
+        r["resumed"] = was["resumed"]
+    r = mr.turned_on(r, mr.current(db, pid).get(r["med"]), _today(db, s))
     with dbm.transaction(db):
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
         if mr.change(db, pid, rid, s, r, body.on) is None:
@@ -101,12 +108,16 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")
 def switch_reminder(pid: int, rid: int, body: Switch, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
-    """Turn a line's Remind me on or off, or pause or resume it: paused, it's kept to resume, giving no doses."""
+    """Turn a line's Remind me on or off, or pause or resume it: paused, it's kept to resume, giving no doses. Turning
+    on or resuming one that ended with a listing of its medication has it run again from today (med_reminders.turned_on)."""
     need(db, s, pid, "editor")
     if body.on is None and body.paused is None:
         raise HTTPException(400, "Say on or paused.")
+    meds = mr.current(db, pid) if body.on or body.paused is False else {}
     with dbm.transaction(db):
-        if mr.change(db, pid, rid, s, active=body.on, paused=body.paused) is None:
+        was = mr.body(db, pid, rid)
+        r = mr.turned_on(was, meds.get(was.get("med")), _today(db, s)) if was else None
+        if mr.change(db, pid, rid, s, r if r is not was else None, active=body.on, paused=body.paused) is None:
             raise HTTPException(404, "No such reminder.")
         if body.on is not None:
             _log(db, s, pid, "reminder.on" if body.on else "reminder.off", request)
