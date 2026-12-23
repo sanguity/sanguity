@@ -62,8 +62,8 @@
                                                         label only, never in the profile's log. Another account never
                                                         reads them: GET …/settings gives each its own (settings.of_profile)
 
-A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
-catalogue a document, however many records link to it.
+A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event, whose
+Title and Date are corrected; doccat.row_key, the catalogue's, one hidden or merged away included): one catalogue a document, however many records link to it.
 """
 import re
 from typing import Any, List, Literal, Optional
@@ -120,7 +120,7 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
     try:
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed since the first look
-            e = doccat.first_event(db, pid, doc)
+            e, key = doccat.first_event(db, pid, doc), doccat.row_key(db, pid, doc)
             ip = _client_ip(request)
             if title is not None:
                 edits.add(db, pid, s["id"], "rename", e["id"], title=title)
@@ -128,7 +128,7 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
             if date is not None:
                 edits.add(db, pid, s["id"], "date", e["id"], t=date + _clock(db, pid, e))
                 activity.log(db, "edit", s, pid, {"action": "date", "title": e.get("title")}, ip)
-            doccat.change(db, pid, edits.key_of(e), (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
+            doccat.change(db, pid, key, (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
             if not quiet:
                 activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, ip)
     except doccat.CatalogError as x:
@@ -332,7 +332,7 @@ def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(use
     try:
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock
-            key = edits.key_of(doccat.first_event(db, pid, doc))
+            key = doccat.row_key(db, pid, doc)
             ref = doccat.ref_of(db, pid, body.rec.model_dump())
             h = doccat.rec_hash(db, ref)
             made = h in _made_hashes(db, pid, doc)   # (review of Tasks 4-5) hidden or not: the listing drops a hidden one
@@ -353,7 +353,7 @@ def unlink_doc(pid: int, doc: str, rec_hash: str, request: Request, s=Depends(us
         doccat.check_rec_hash(rec_hash)   # (before the document's looked up: NO_LINK, as unlink says it)
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock
-            key = edits.key_of(doccat.first_event(db, pid, doc))
+            key = doccat.row_key(db, pid, doc)
             hid = doccat.unlink(db, pid, key, rec_hash, _made(db, pid, doc, rec_hash), s["id"])
             activity.log(db, "documents", s, pid, {"change": "unlink", "count": 1, **({"import": True} if hid else {})},
                          _client_ip(request))

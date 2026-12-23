@@ -30,7 +30,7 @@ class Mark(BaseModel):
 def _key(db, pid, eid):
     """(the event as imported, the key its document's mark is kept under, the records as assembled); 404 if it isn't this
     profile's. A record holding a file is marked through its document's catalogue row, the one Details writes: under
-    the key of the document's first record (doccat.first_event, the lowest id linking to it), so a mark made through
+    the key of the document's first record (doccat.row_key), so a mark made through
     any record holding the file is the same row on all of them. A record with no file: its own key."""
     try:
         e = edits._event(db, pid, eid)
@@ -41,7 +41,7 @@ def _key(db, pid, eid):
     m = documents.DOC_URL.search(d["url"]) if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) else None
     if m:
         try:
-            return e, edits.key_of(doccat.first_event(db, pid, m.group(1))), data
+            return e, doccat.row_key(db, pid, m.group(1)), data
         except doccat.CatalogError:
             pass   # (a file no record lists any more) the record's own key, as before
     return e, edits.key_of(e), data

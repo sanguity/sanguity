@@ -1213,11 +1213,11 @@ def _entry(db, pid):
                 _cache[pid] = _cache.pop(pid)   # most recently used last
                 return hit
         data = _assemble(db, pid)
-    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
+    entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "doc_keys": {},
              "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
     if data is not None:
         from . import doccat
-        made = {}
+        made, entry["doc_keys"] = {}, data.get(doccat.KEYS) or {}
         links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
         entry["doc_links"] = links
         entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
@@ -1272,6 +1272,12 @@ def document_events(db, pid, docs):
     """The ids of profile pid's records that link to any of the documents docs, in order (#1129, ocr.search)"""
     e = _entry(db, pid)
     return sorted({i for d in docs for i in (e["doc_events"].get(d, ()) if e else ())})
+
+
+def document_key(db, pid, doc):
+    """The key document doc of profile pid has its catalogue row and links under (doccat.row_key), or None"""
+    e = _entry(db, pid)
+    return e["doc_keys"].get(doc) if e else None
 
 
 def document_title(db, pid, doc):

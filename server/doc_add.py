@@ -403,14 +403,14 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
 
 def _already_linked(db, pid, docs, ref):
     """[(doc, its key, whether the import links it to the record of ref, hidden or not)] for each document of docs (ids,
-    the ones already here), from the records as listed (doccat.first_event, the listing's "made": the listing's links
+    the ones already here), from the records as listed (doccat.row_key, the listing's "made": the listing's links
     leave out an import's link a person hid)."""
     listed = (records.document_list(db, pid) or (None, {}))[1]
     h = doccat.rec_hash(db, ref)
     out = []
     for doc in dict.fromkeys(docs):
         try:
-            key = edits.key_of(doccat.first_event(db, pid, doc))
+            key = doccat.row_key(db, pid, doc)
         except doccat.CatalogError:   # listed by no record now: nothing to link it by
             continue
         out.append((doc, key, h in ((listed.get(doc) or {}).get("made") or ())))
