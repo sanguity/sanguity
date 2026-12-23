@@ -37,12 +37,13 @@ restore before that replaces it and leaves REPLACED, the person's own, as it is.
 
 Nothing here logs or answers a password, a key, a name or a path, but for the password itself in password.
 """
-import base64, contextlib, datetime, errno, hashlib, itertools, json, logging, os, secrets, shutil, sqlite3, sys, tarfile, tempfile
-import threading, unicodedata, zlib
+import base64, contextlib, datetime, errno, hashlib, itertools, json, logging, os, re, secrets, shutil, sqlite3, sys, tarfile
+import tempfile, threading, unicodedata, zlib
 
 from argon2 import exceptions as argon2_errors, low_level
 
-from . import atrest, backup, clock, config, crypto, db as dbm, offsite, phone, profiles, route_policy, security, uploads
+from . import (accounts, atrest, backup, clock, config, crypto, db as dbm, offsite, phone, profiles, route_policy, security,
+               uploads, watch_keys)
 
 MAGIC = b"SGPHONE2"   # its last character is the layout's version
 TAIL = 4 + len(MAGIC)   # bytes after the keys' part: its length, then MAGIC
@@ -503,10 +504,91 @@ def _unpack(pieces, size):
     os.remove(archive)
 
 
+_KINDS = {"TEXT": str, "INTEGER": (int, float), "BLOB": bytes}   # what a column of each type holds as Python reads it
+_PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}")   # a file's own name, never one that leads out of its folder
+
+
+def _rows_fit(db, version):
+    """Whether the tables hold what a database at that schema version does: its columns, and in each its own kind of value.
+    SQLite keeps bytes or a word where a number or text goes, and text no one can decode, all of which stop whatever reads
+    them. So every value is read, once."""
+    with contextlib.closing(sqlite3.connect(":memory:", isolation_level=None)) as fresh:
+        for sql in dbm.SCHEMA[:version]:
+            fresh.executescript(sql)
+        tables = {t: fresh.execute(f'PRAGMA table_info("{t}")').fetchall() for t, in fresh.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite~_%' ESCAPE '~'").fetchall()}
+    for table, columns in tables.items():
+        names = [name for _, name, *_ in columns]
+        if [r[1] for r in db.execute(f'PRAGMA table_info("{table}")')] != names:
+            return False
+        fits = [(_KINDS.get(kind, object), not needed) for _, _, kind, needed, _, _ in columns]
+        for row in db.execute("SELECT {} FROM {}".format(", ".join(f'"{n}"' for n in names), f'"{table}"')):
+            if not all(may_lack if v is None else isinstance(v, kind) for v, (kind, may_lack) in zip(row, fits)):
+                return False
+    return True
+
+
+def _plain(name):
+    return isinstance(name, str) and _PLAIN.fullmatch(name) is not None
+
+
+def _listed(e):
+    """Whether e is a file as an upload's list has it: its own name, its path in the upload, its size."""
+    return isinstance(e, dict) and _plain(e.get("f")) and isinstance(e.get("p"), str) and type(e.get("n")) is int
+
+
+def _files_inside(db):
+    """Whether every file a row names is in the folder it belongs in, as anyone can write a row. Nothing is passed over for its
+    state, as that can change, and a list of files the keys don't open stops the restore. A document's path they don't open
+    can't be followed anywhere, so it may stay."""
+    have = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+    def rows(table, columns):   # none for a table an older version doesn't have
+        return db.execute(f"SELECT {columns} FROM {table}") if table in have else ()
+    for table, column in (("journal_photos", "file"), ("upload_files", "file"), ("insurance_plans", "front"),
+                          ("insurance_plans", "back")):
+        if not all(name is None or _plain(name) for name, in rows(table, column)):
+            return False
+    for sealed, in rows("uploads", "manifest"):
+        files = json.loads(crypto.dec(sealed)) if sealed else []
+        if not isinstance(files, list) or not all(map(_listed, files)):
+            return False
+    folders = phone._folders_noted(db)
+
+    def own(path, pid):   # in the profile's folder, wherever that was: phone.follow_folder moves it from there
+        place = phone._place_in(path, folders)
+        return place is not None and place.startswith(f"profiles/{pid}/") and bool(backup._safe_name(place))
+    for pid, sealed in rows("documents", "profile_id, path"):
+        with contextlib.suppress(crypto.KeyError_, ValueError):
+            if not own(crypto.dec(sealed), pid):
+                return False
+    if not all(path is None or own(path, pid) for pid, path in rows("profiles", "id, watch_file")):
+        return False
+    for key, sealed in rows("settings", "key, sealed"):
+        if key != watch_keys.KEY or sealed is None:
+            continue
+        held = json.loads(crypto.dec(sealed))   # the folder a watch's own data comes in is named by its slot, a number or ""
+        if not isinstance(held, dict) or not isinstance(slot := held.get("slot"), str) or not re.fullmatch("[0-9]{0,19}", slot):
+            return False
+    return True
+
+
+def _screen_opens(db):
+    """Whether the first screen can be answered from the database (main.me), once it's the one in use: what that reads is read
+    here, which raises where the screen would. main.me itself would read the data still in use too. Nor may the person be
+    held at a step a phone has no screen for: a new password, a second factor, a sign-in provider."""
+    from . import main, oidc, settings   # main imports this module
+    s = phone.session(db)
+    main._profiles_for(db, s["id"])
+    settings.stored(db, "user", uid=s["id"])
+    return not (s["must_change_pw"] or accounts.two_factor_required(db) or oidc.configured(oidc.load(db))
+                or settings.stored(db, "install").get("offsite.kind", "off") != "off")
+
+
 def _make_ready(text, at):
-    """RESTORING's database, checked to be a phone's own and nothing more, made the one to open: brought up to date, with
-    no sign-in, the password that opened the file (text, None for none) in place of its own, and the backup itself as the
-    last one saved."""
+    """RESTORING's database, checked to be a phone's own and nothing more, to name no file outside its folder and to open on
+    the first screen, made the one to open: brought up to date, with no sign-in, the password that opened the file (text, None
+    for none) in place of its own, and the backup itself as the last one saved."""
     path = os.path.join(RESTORING, "sanguity.db")
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
@@ -514,11 +596,17 @@ def _make_ready(text, at):
             dbm._refuse_newer(db)
         except SystemExit:
             raise CannotRestore("newer", NEWER_SAID) from None
-        backup._refuse_foreign(db, phone._version(db))   # before a step runs: a trigger added to it would run too
+        version, newest = phone._version(db), len(dbm.SCHEMA)
+        backup._refuse_foreign(db, version)   # before a step runs: a trigger added to it would run too
+        if version < newest and not (_rows_fit(db, version) and _files_inside(db)):
+            raise CannotRestore("file", DAMAGED_SAID)
         dbm.upgrade(db)
-        backup._refuse_foreign(db, len(dbm.SCHEMA))
+        backup._refuse_foreign(db, newest)
+        if not (_rows_fit(db, newest) and _files_inside(db)):   # first, so what's asked next can count on it
+            raise CannotRestore("file", DAMAGED_SAID)
         person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone._person_id(db),)).fetchone()
-        if phone._not_own(db) or not person or not backup._pepper(db, "main"):   # or one the engine wouldn't open
+        if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
+                or not _screen_opens(db)):
             raise CannotRestore("file", DAMAGED_SAID)
         try:
             profiles.check_folders(db, RESTORING)   # as each start does, which would stop there every time

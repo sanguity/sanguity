@@ -5,6 +5,7 @@ another path (phone.follow_folder), as on a new phone and after each update on a
 - Restoring: everything comes back, with the file alone, or its password as either kind of phone types it, over a phone whose
   key is gone or whose database is lost too. A backup by an older version is brought up to date.
 - Refused: in exact words, for any file whoever made it, a full phone included; the data here stays byte for byte.
+  So is one whose rows name a file outside its folder, or that the first screen couldn't be answered from.
 - Kept: a backup whose keys open the person's own records here never takes their place, wherever a stop left them.
 - Before a start: which data the keys given are for, and what a stop left is cleared. Never records that may be someone's.
 - Stopped at any step: the next opening has the old data or the restored, whole.
@@ -35,7 +36,7 @@ THEIRS = os.path.join(TMP, "theirs")   # another phone, closed: what's on the on
 OLD = os.path.join(TMP, "old")   # that phone since, closed: copied, never used itself
 SCRIPT = """import asyncio, contextlib, io, json, os, shutil, sqlite3, sys
 sys.path.insert(0, {root!r})
-from server import config, crypto, db as dbm, doc_add, main, offsite, phone, phone_backup, profiles as prof, route_policy as rp, uploads, watch_store
+from server import config, crypto, db as dbm, doc_add, insurance, journal, journal_photos, main, offsite, phone, phone_backup, profiles as prof, route_policy as rp, uploads, watch_store
 {callers}
 inside, out = Inside(main.app), dict(stopped=None)
 @contextlib.contextmanager
@@ -88,16 +89,29 @@ with engine([{A!r}]) as db:
     with dbm.transaction(db):
         watch_store._write(watch_store.layer_path(pid), {{"metrics": [{{"key": "weight", "name": "Weight", "pts": [["2026-12-01", 70]]}}]}})
         watch_store.rebuild(db, pid)
-    doc = db.execute("SELECT profile_id, ext, import_id FROM documents LIMIT 1").fetchone()
-    db.execute("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES('elsewhere', ?, ?, ?, ?)",
-               (doc[0], crypto.enc("/elsewhere/data/note.txt"), doc[1], doc[2]))
-    db.execute("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES('beside', ?, ?, ?, ?)",
-               (doc[0], crypto.enc(os.path.realpath(config.DATA_DIR) + "-2/note.txt"), doc[1], doc[2]))
+    # and a file of each other kind: photos of a journal's entry and of one not saved yet, an insurance card's two sides, an
+    # upload still arriving, a language
+    who, png = phone.session(db), {picture()!r}
+    photos = [journal_photos.add(db, pid, who["id"], png)["id"] for _ in range(2)]
+    entry = dict(kind="note", t="2026-12-01", note="A made-up note", photos=[dict(id=photos[0], alt="")])
+    with dbm.transaction(db):
+        journal.add(db, pid, who, journal.check(db, pid, entry))
+        plan = insurance.add(db, pid, who, insurance.check(dict(name="A made-up plan")))
+        for side in insurance.SIDES:
+            insurance.set_photo(db, pid, plan, side, png, who)
+    uploads.add_file(db, pid, uploads.create(db, pid, who["id"]), "arriving/scan.png", io.BytesIO(png))
+    os.makedirs(os.path.join(config.DATA_DIR, "languages"), exist_ok=True)
+    with open(os.path.join(config.DATA_DIR, "languages", "xyz.traineddata"), "wb") as f:
+        f.write(b"a made-up language")
 """ + MAKE.format(PASSWORD) + """
     os.rename(os.path.join(phone_backup._folder(), out["name"]), os.path.join(os.environ["TMPDIR"], "locked"))
     phone_backup.drop_password(db)
     out["name"] = phone_backup.make(db)["name"]
 """ + "".join(f"    {line}\n" for line in DOCUMENTS.strip().splitlines())
+# meta made again with a column of no type for its values, which keeps a number as one
+NO_TYPE = ("ALTER TABLE meta RENAME TO old", "CREATE TABLE meta(k TEXT PRIMARY KEY, v)", "INSERT INTO meta SELECT * FROM old", "DROP TABLE old")
+
+
 def setUpModule():
     global FILE, LOCKED, OPEN, THEIR_FILE   # LOCKED: FILE's records, with PASSWORD. THEIR_FILE has THEIR_PASSWORD
     said = run(FIRST, FILL)
@@ -183,7 +197,7 @@ def contents(folder, keys, was=None):
         for root, _, names in os.walk(os.path.join(folder, top)):
             for n in names:
                 p = os.path.join(root, n)
-                out[os.path.relpath(p, folder)] = b"".join(crypto.iter_file(p, keys=ids))
+                out[os.path.relpath(p, folder)] = b"".join(crypto.iter_file(p, keys=ids)) if crypto.file_is_encrypted(p) else read(p)
     return out
 
 
@@ -272,6 +286,22 @@ def of_version(old, *sql):
     return change
 
 
+def on_first(sql, *values, plain=()):
+    """A change for put_together: sql run in its database, {p} the first profile and {folder} the data folder it was in, with
+    values sealed as the engine's own are, then plain ones as they are."""
+    def change(folder, manifest):
+        was = os.path.realpath(data(FIRST))
+        with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"), isolation_level=None)) as db:
+            (pid,), = db.execute("SELECT id FROM profiles")
+            fill = [v.replace("{p}", str(pid)).replace("{folder}", was) if isinstance(v, str) else v for v in (*values, *plain)]
+            db.execute(sql.replace("{p}", str(pid)), [crypto.enc(v) for v in fill[:len(values)]] + fill[len(values):])
+    return change
+
+
+def manifest_of(*entries):
+    return json.dumps([{"p": "x.txt", "n": 1, **e} for e in entries])
+
+
 def read(p):
     with open(p, "rb") as f:
         return f.read()
@@ -314,7 +344,20 @@ class Moved(Case):
         self.assertIsNone(run(home, opening([A]))["stopped"])
         old = os.path.realpath(data(FIRST))
         held = {k: v for k, v in contents(data(home), [A]).items() if old.encode() in (v if isinstance(v, bytes) else repr(v).encode())}
-        self.assertEqual({k: len([r for r in v if old in repr(r)]) for k, v in held.items()}, {"documents": 1})   # "beside", outside it
+        self.assertEqual({k: len([r for r in v if old in repr(r)]) for k, v in held.items()}, {})
+
+    def test_a_document_outside_the_folder_stays(self):
+        home = phone_like("outside")
+        paths = {"elsewhere": "/elsewhere/data/note.txt", "beside": os.path.realpath(data(FIRST)) + "-2/note.txt"}
+        with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"), isolation_level=None)) as db:
+            crypto.keyring.hand_over([A])
+            self.addCleanup(crypto.keyring.hand_over, None)
+            for name, path in paths.items():
+                db.execute("INSERT INTO documents(id, profile_id, path, ext, import_id) SELECT ?, profile_id, ?, ext, import_id "
+                           "FROM documents LIMIT 1", (name, crypto.enc(path)))
+            said = run(home, opening([A], DOCUMENTS))
+            self.assertEqual((said["stopped"], said["documents"]), (None, {**OPEN["documents"], "elsewhere": None, "beside": None}))
+            self.assertEqual({n: crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (n,)).fetchone()[0]) for n in paths}, paths)
 
     def test_a_folder_named_by_a_link_too(self):   # as an iPhone's /var, a link to /private/var
         real, home = phone_like("real/phone"), os.path.join(TMP, "link", "phone")
@@ -329,7 +372,9 @@ class Moved(Case):
     def test_with_no_note_of_the_folder_only_the_note_is_made(self):   # a database from before this
         home = phone_like("unnoted")
         with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"), isolation_level=None)) as db:
-            for value in (None, "not a list", '[7]', '["relative"]', '["/"]'):
+            for q in NO_TYPE:   # so a number stays one
+                db.execute(q)
+            for value in (None, "not a list", '[7]', '["relative"]', '["/"]', 7):
                 db.execute("DELETE FROM meta WHERE k='phone_folder'")
                 if value:
                     db.execute("INSERT INTO meta(k, v) VALUES('phone_folder', ?)", (value,))
@@ -461,12 +506,14 @@ with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
             self.assertEqual(db.execute("SELECT name FROM profiles").fetchall(), [("Olive",)])
 
-    def test_a_note_of_the_folder_that_is_a_number_counts_as_none(self):   # so the restored data still opens
-        file = put_together(in_database("ALTER TABLE meta RENAME TO old", "CREATE TABLE meta(k TEXT PRIMARY KEY, v)",
-                                        "INSERT INTO meta SELECT * FROM old", "DROP TABLE old",
-                                        "INSERT OR REPLACE INTO meta VALUES('phone_folder', 7)"))
-        home = phone_like("number", THEIRS)
-        self.assertIsNone(run(home, restoring(home, file, then=OPENED))["stopped"])
+    def test_a_file_of_every_kind_comes_back(self):   # so what's refused below isn't what a phone's own backup holds
+        home, before = phone_like("kinds", None), old_contents()
+        kinds = ("journal/", "insurance/", "uploads/", "imported/", "watch/")
+        self.assertEqual([k for k in kinds if not any(re.match(rf"profiles/\d+/{k}", n) for n in before)], [])
+        self.assertIn("languages/xyz.traineddata", before)
+        self.assertEqual([len(before[t]) for t in ("journal_photos", "insurance_plans", "upload_files")], [2, 1, 1])
+        self.assertEqual(run(home, restoring(home))["stopped"], None)
+        self.opened(home, [A], before, None)
 
     def test_a_file_that_cant_be_deleted_is_restored_all_the_same(self):
         home = phone_like("undeleted", THEIRS)
@@ -562,6 +609,8 @@ for file, password in {cases!r}:
     try:
         phone_backup.restore(incoming, password)
         out["said"].append("restored")
+        phone_backup._discard(phone_backup.RESTORING)
+        shutil.copy(file, incoming)
     except (phone_backup.CannotRestore, phone_backup.NoRoom, OSError) as e:
         out["said"].append([type(e).__name__, getattr(e, "why", None), getattr(e, "said", str(e)), getattr(e, "errno", None)])
         out.setdefault("behind", []).extend(chain(e))
@@ -572,7 +621,7 @@ out["heard"] = heard.getvalue()
 """, first)
         self.assertIsNone(said["stopped"], said)
         for secret in (TMP, "Quartz", "Marshlantern", *(typed for _, typed in cases if isinstance(typed, str) and len(typed) > 5)):
-            self.assertNotIn(secret, said["heard"] + repr(said["said"]) + repr(said["behind"]))
+            self.assertNotIn(secret, said["heard"] + repr(said["said"]) + repr(said.get("behind")))
         return said["said"]
 
     def test_what_is_said(self):
@@ -678,6 +727,72 @@ out["heard"] = heard.getvalue()
         for (file, typed, want), got in zip(cases, self.tried(phone_like("refused", THEIRS), [c[:2] for c in cases])):
             self.assertEqual(got, ["CannotRestore", *want, None], cases.index((file, typed, want)))
 
+    def damaged(self, home, changes):
+        """Each change makes a file that's refused as damaged."""
+        for n, got in enumerate(self.tried(phone_like(home, THEIRS), [(put_together(c), None) for c in changes])):
+            with self.subTest(n):
+                self.assertEqual(got, ["CannotRestore", "file", pb.DAMAGED_SAID, None])
+
+    def test_a_row_that_names_a_file_outside_its_folder(self):
+        photo = "INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES({p}, ?, 'png', 1, 0)"
+        ready = "INSERT INTO uploads(profile_id, created, state, files, bytes, manifest) VALUES({p}, 0, 'ready', 1, 1, ?)"
+        arriving = "INSERT INTO upload_files(upload_id, name, path, file, bytes) SELECT id, 'k', ?, ?, 1 FROM uploads WHERE state='receiving'"
+        document = "INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', {p}, ?, 'txt')"
+        slot = "INSERT INTO settings(key, profile_id, sealed, changed) VALUES('_watch.receiver', {p}, ?, 0)"
+        names = ("../../../sanguity.db", "/tmp/out", "a/b", "..", ".", "", "a\\b", "a\0b", ".hidden")
+        self.damaged("names", [
+            *(on_first(photo, plain=(n,)) for n in names),
+            *(on_first(ready, manifest_of({"f": "a" * 32}, {"f": n})) for n in names),
+            *(on_first(arriving, "x.txt", plain=(n,)) for n in names),
+            *(on_first(f"UPDATE insurance_plans SET {side}=?", plain=(n,)) for side in ("front", "back") for n in names[:3]),
+            # a list that isn't one, or can't be read; one of an upload that's gone
+            *(on_first(ready, m) for m in ("7", "{}", "[7]", "not JSON", "[" * 99999, manifest_of({}), manifest_of({"f": 7}),
+                                           manifest_of({"f": "a", "p": 7}), manifest_of({"f": "a", "n": "1"}))),
+            on_first(ready, plain=(crypto.FIELD + "AAAA",)),
+            on_first(ready.replace("'ready'", "'discarded'"), manifest_of({"f": names[0]})),
+            # a document that's nowhere in the folder, is the database, or is in no profile's, or another's
+            *(on_first(document, p) for p in ("/elsewhere/note.txt", "note.txt", "{folder}-2/profiles/{p}/note.txt", "{folder}/sanguity.db",
+                                              "{folder}/profiles/{p}/../../sanguity.db", "{folder}/build/note.txt",
+                                              "{folder}/profiles/{p}0/note.txt", "{folder}/profiles/{p}")),
+            on_first("UPDATE documents SET path=?", plain=("/elsewhere/note.txt",)),   # not sealed, as a database from before that is
+            in_database("DELETE FROM meta WHERE k='phone_folder'"),   # so where its documents were isn't known
+            *(on_first("UPDATE profiles SET watch_file=?", plain=(p,)) for p in ("/elsewhere/daily.json", "daily.json", "",
+                                                                                 "{folder}/profiles/{p}/../../daily.json")),
+            *(on_first(slot, json.dumps({"secret": "made up", "slot": x})) for x in ("../../out", "/tmp/out", 7, None, "\u00b2")),
+            # in one from an older version too, before it's brought up to date
+            of_version(67, "INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES(1, '../../x', 'png', 1, 0)"),
+        ])
+
+    def test_a_document_whose_path_cant_be_read_is_no_reason(self):   # no key opens it, so nothing is found by it
+        home = phone_like("unread", None)
+        file = put_together(on_first("INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', {p}, ?, 'txt')",
+                                     plain=(crypto.FIELD + "AAAA",)))
+        self.assertIsNone(run(home, restoring(home, file))["stopped"])
+
+    def test_a_row_the_first_screen_cant_show(self):   # it would never open again, and what was here is gone by then
+        def meta(k, v):
+            return on_first("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)", plain=(k, v))
+
+        def setting(key, value):
+            return on_first("INSERT INTO settings(key, user_id, value, changed) SELECT ?, id, ?, 0 FROM users", plain=(key, value))
+        self.damaged("screen", [
+            *(on_first(f"UPDATE {what}=?", plain=(v,)) for what in ("profiles SET name", "users SET username", "meta SET v")
+              for v in (b"Robin", b"\xff")),
+            in_database("UPDATE profiles SET name=CAST(x'ff' AS TEXT)"),   # text by its type, but no phone can read it
+            in_database("UPDATE profiles SET records_rev='many'"), in_database("UPDATE profiles SET records_rev=x'00'"),
+            in_database("ALTER TABLE profiles RENAME COLUMN records_rev TO other"),
+            in_database(*NO_TYPE, "INSERT OR REPLACE INTO meta VALUES('phone_folder', 7)"),
+            in_database("PRAGMA writable_schema=ON",
+                        "UPDATE sqlite_master SET sql=replace(sql, 'name TEXT NOT NULL', 'name TEXT') WHERE name='profiles'",
+                        "PRAGMA writable_schema=RESET", "UPDATE profiles SET name=NULL"),
+            *(meta("demo_profile", v) for v in ("\u00b2", "9" * 5000, "9" * 30)),
+            *(meta("oidc", v) for v in ("[]", "7", "[" * 99999, '{"issuer": 7, "client_id": 7}',
+                                        '{"issuer": "https://id.example.test", "client_id": "x"}')),
+            meta("require_2fa", "1"), in_database("UPDATE users SET must_change_pw=1"),
+            setting("household.start", "[" * 99999),
+            in_database("INSERT INTO settings(key, value, changed) VALUES('offsite.kind', '\"s3\"', 0)"),
+        ])
+
     def test_a_password_is_asked_for_before_the_slow_hash(self):   # and never for a file that isn't a whole one, or is another version's
         whole = read(LOCKED)
         with mock.patch.object(pb.low_level, "hash_secret_raw", side_effect=AssertionError("hashed")):   # weakened: proves it isn't run
@@ -742,7 +857,7 @@ out["heard"] = heard.getvalue()
         said = run(home, TREE + restoring(home, file, then="out['there'] = [n for n, _ in tree(phone_backup.RESTORING)]"))
         self.assertIsNone(said["stopped"], said)
         inside = sorted(os.path.relpath(os.path.join(r, n), data(OLD)) for r, _, names in os.walk(os.path.join(data(OLD), "profiles")) for n in names)
-        self.assertEqual(said["there"], sorted(["sanguity.db", "ready.json", "languages/x.traineddata", *inside]))
+        self.assertEqual(said["there"], sorted(["sanguity.db", "ready.json", "languages/x.traineddata", "languages/xyz.traineddata", *inside]))
 
     def test_a_full_phone(self):
         home, w = phone_like("full", THEIRS), None

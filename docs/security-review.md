@@ -2389,20 +2389,30 @@ plain on purpose (`AtRest`).
   without still opens without.
 - **Who made a file:** a file without a password doesn't show it. Anyone can make one that's whole and opens, with records
   of their choosing, and a restore takes those as they are: it checks that they're laid out as the engine's own, not that
-  they're true. A password shows only that whoever made the file knew it.
+  they're true. A password shows only that whoever made the file knew it. So whoever can write where a file without one is
+  kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
+  a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
+  ever get at the phone's data or an update's copy of it.
 - **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere, and the password as typed where
   the file has one, with the engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before
-  anything is decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/`
-  and `languages/` are written, as plain files, into a new folder beside the data (mode 700). A database with a trigger
-  or table the engine doesn't make, before or after it's brought up to date, with any account but the built-in one, with
-  files of a profile it never made beside it, or that the file's keys don't open is refused. A backup whose manifest
-  says a later version made it is refused as that, before its contents are judged; only that answer is taken from it.
-  Too little room is said first. What's said names no password, key or path; what's logged is an error's kind. A refused
-  file leaves the data here and the keys in use as they were, and a restore that waits is cleared only once the other
-  file's keys and the first piece of its archive have opened. Damage further in, or in what the archive holds, is found
-  after that: the waiting restore is gone then, and the data in use still isn't touched. The restored data keeps the
-  password that opened the file, or none, whatever its database says. If the file's keys open the records already here
-  (only the key was lost), nothing is unpacked and those stay, as they may be newer.
+  anything is decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and
+  `languages/` are written, as plain files, into a new folder beside the data (mode 700). A database with a trigger or
+  table the engine doesn't make, before or after it's brought up to date, with any account but the built-in one, with
+  files of a profile it never made beside it, or that the file's keys don't open is refused. So is one with a row that
+  names a file anywhere but in the folder it belongs in, whatever state the row is in (`phone_backup._files_inside`:
+  photos, insurance cards, uploads and their lists, documents, a profile's watch file and its slot). That's asked before
+  it's brought up to date and again after. So is one
+  the first screen couldn't be answered from, as the old records are gone by the time it's asked: a value that isn't of
+  its column's kind, a setting that can't be read, or an account held at a step a phone has no screen for
+  (`phone_backup._rows_fit`, `_screen_opens`). A backup whose manifest says a later version made it is refused as that,
+  before its contents are judged; only that answer is taken from it. Too little room is said first. What's said names no
+  password, key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they
+  were. It stays in the app's temporary folder, so another password can be tried, until the app removes it as the page is
+  left, or the next start clears it. A restore that waits is cleared only once the other file's keys and the first piece
+  of its archive have opened. Damage further in, or in what the archive holds, is found after that: the waiting restore is
+  gone then, and the data in use still isn't touched. The restored data keeps the password that opened the file, or none,
+  whatever its database says. If the file's keys open the records already here (only the key was lost), nothing is
+  unpacked and those stay, as they may be newer.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
   has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
