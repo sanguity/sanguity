@@ -103,6 +103,15 @@ const boundWords = (c, v) => BOUND_WORD[c] ? `${BOUND_WORD[c]} ${v}` : `${v}`;
    (rangeEdge): "<" where its high leaves its edge out, ">" its low (#780): 5 against "<5" is high, against "<=5" not */
 const rangeFlag = (v, lo, hi, c = "", e = "") => hi != null && c[0] !== "<" && (c === ">" || e.includes("<") ? v >= hi : v > hi) ? "H"
   : lo != null && c[0] !== ">" && (c === "<" || e.includes(">") ? v <= lo : v < lo) ? "L" : "";
+/* whether a result given as a bound can't be placed by its range (rangeFlag's "neither"): "<50" against a high of 14 may
+   be 12 or 30, ">60" against a low of 90 may be 70 or 100. "<5" against 0 to 14 is within it, as every value under 5 is
+   (a low of 0 is no limit to a value under a number); never one its report flags. p: a point */
+function rangeUnplaced(p) {
+  const v = p[1], lo = p[2] ?? null, hi = p[3] ?? null, c = rangeCmp(p[5]), e = rangeEdge(p);
+  if (!c || p[4] || lo == null && hi == null) return false;
+  return c[0] === "<" ? !!lo || hi != null && (v > hi || v === hi && c === "<=" && e.includes("<"))
+    : hi != null || v < lo || v === lo && c === ">=" && e.includes(">");
+}
 /* a point's edge (p[7], server/importers/common.py range_edge): "<" where its one-sided range was printed "<5", leaving
    5 out of it, ">" for ">60"; "" for one that keeps it ("<=5", ">=60") or a range of two limits (#780) */
 const rangeEdge = p => String(p[7] || "");
@@ -220,7 +229,7 @@ const flagSaysNeither = f => FLAG_OF(f)?.way === 0;
    (#257); title "Against a range from settings" for one judged against one (#44). -> {cls, text, icon, title} or null */
 function statusOf(p) {
   if (!p) return null;
-  const f = FLAG_OF(p[4]), st = f ? {cls: f.cls, text: flagWord(p[4])} : (p[2] != null || p[3] != null) ? {cls: "ok", text: "In range", icon: "check"} : null;
+  const f = FLAG_OF(p[4]), st = f ? {cls: f.cls, text: flagWord(p[4])} : (p[2] != null || p[3] != null) && !rangeUnplaced(p) ? {cls: "ok", text: "In range", icon: "check"} : null;
   if (st && p.rs === "settings") st.title = "Against a " + RANGE_FROM_SETTINGS;
   return st;
 }
@@ -242,4 +251,6 @@ function flaggedCount(flags, more = 0, verb = false) {
 /* how many of n results (or labs, each its latest) came with no reference range, after a sentence of what's outside one:
    "; 2 of 3 results came with no reference range", "" for none, so no sentence passes them as within one */
 const noRangeWords = (bare, n, what = "") => bare ? `; ${bare.toLocaleString("en-US")} of ${n.toLocaleString("en-US")}${what} came with no reference range` : "";
+/* and how many given as a bound their range can't place (rangeUnplaced) */
+const unplacedWords = k => k ? `; ${k.toLocaleString("en-US")} given only as above or below a number may be in or out of ${k === 1 ? "its" : "their"} range` : "";
 const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
