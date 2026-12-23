@@ -137,7 +137,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
   const from = `the ${days.length > 1 ? days.slice(0, -1).join(", ") + " and " : ""}${days.at(-1)} draw${days.length > 1 ? "s" : ""}`;
   const num = labs.some(s => (s.txt || []).some(p => its(zParse(p[0])))) ? " given in numbers" : "";   // (its results in words aren't in the count)
   if (bare === drawn.length && !dia) return `${nResults(bare)}${num} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
-  return (out ? `${out} of ${drawn.length} results from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
+  return (out ? `${out} of ${drawn.length} results${num} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
     : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, (drawn.length === 1 ? " result" : " results") + num)
     + unplacedWords(drawn.filter(rangeUnplaced).length) + before
     + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");

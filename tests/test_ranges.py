@@ -1854,6 +1854,12 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(self.says(*self.BARE, words)[2], "2 results given in numbers from the Dec 14 draw, none with a reference range")
         self.assertEqual(self.says(self.BARE[0], self.NA, words)[2], "Nothing from the Dec 14 draw is outside its reference range; 1 of 2 results given in numbers came with no reference range")
 
+    def test_a_headline_with_a_result_outside_says_its_count_is_of_numbers_too(self):
+        k = {"name": "Potassium", "unit": "mmol/L", "imp": 3, "pts": [["2026-12-14T08:00:00", 6.9, 3.5, 5.1, "H", "6.9"]]}
+        words = {**self.TOXIN, "txt": [["2026-12-14T08:00:00", "Not detected"]]}
+        self.assertEqual(self.says(k, self.NA, words)[2], "1 of 2 results given in numbers from the Dec 14 draw is outside its reference range")
+        self.assertEqual(self.says(k, self.NA)[2], "1 of 2 results from the Dec 14 draw is outside its reference range", "no words in the draw")
+
     def test_a_lab_days_row_in_words_keeps_its_words_and_flag(self):
         """A number and words of one test on one day: the words aren't shown as the number, nor with its flag."""
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
