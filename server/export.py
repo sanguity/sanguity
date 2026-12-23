@@ -939,10 +939,11 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
                 body[field] = old[body[field]]
     for table, name in (("med_doses", "doses"), ("med_reminders", "reminders")):
         kept = _made(db, table, pid)
-        lines = set(kept) if table == "med_reminders" else ()   # (a line edited keeps its earlier days as one more, made when it was: here with it)
+        # a line edited keeps its earlier days as one more of its medication, made when it was: here with it
+        lines = {(r["at"], r["by"] or "", r["med"]) for r in med_reminders.listing(db, pid)} if table == "med_reminders" else ()
         for x, body in got[name]:
             by, at, changed, changed_by = _who(x)
-            if _here(kept, at, by) or at is not None and (at, by or "") in lines:
+            if _here(kept, at, by) or at is not None and (at, by or "", body["med"]) in lines:
                 n["here"] += 1
                 continue
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
