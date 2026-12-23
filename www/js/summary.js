@@ -254,8 +254,12 @@ function sumFind(s, since, labels) {
   let find;
   if (none) find = [none];
   else if (!oor) find = [`A summary since ${since}`];
-  else if (!oor.length) find = [s.not_judged ? `${NONE_IN_NUMBERS} since ${since} is ${FLAGGED_FORMS.its.join("")}; ${wordsNotJudged(s.not_judged)}`
-    : `Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
+  else if (!oor.length && s.no_range && s.no_range[0] === s.no_range[1])   // (as the PDF: server/summary.py none_out)
+    find = [`${nOf(s.no_range[1], "result")}${s.not_judged ? " given in numbers" : ""} since ${since}, ${s.no_range[1] === 1 ? "with no" : "none with a"} reference range`
+      + (s.not_judged ? `; ${wordsNotJudged(s.not_judged)}` : "")];
+  else if (!oor.length) find = [(s.not_judged ? `${NONE_IN_NUMBERS} since ${since} is ${FLAGGED_FORMS.its.join("")}; ${wordsNotJudged(s.not_judged)}`
+    : `Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`)
+    + (s.no_range ? `; ${s.no_range[0].toLocaleString("en-US")} of ${nOf(s.no_range[1], "result")}${s.not_judged ? " given in numbers" : ""} came with no reference range` : "")];
   else {
     const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = sumFlags(oor);
     find = [el("span", {class: "sum-n-out", text: nOf(res, "result")}),

@@ -1198,6 +1198,25 @@ class Summary(unittest.TestCase):
         db.close()
         return pid
 
+    def test_results_with_no_range_are_said(self):
+        """With nothing out of range, how many of the results came with no range to be judged by, in the preview, its headline
+        and the PDF: results typed without one never read as within it."""
+        bare = [{"name": n, "pts": [[day(-3), v, None, None, None]]} for n, v in (("Hemoglobin", 6.1), ("Potassium", 7.4))]
+        ranged = {"name": "Sodium", "pts": [[day(-40), 140, None, None, None], [day(-3), 140, 135, 145, None]]}
+        for labs, note, find in ((bare, "2 results since then, none with a reference range.", "2 results since Sep 11, 2026, none with a reference range."),
+                                 (bare[:1], "1 result since then, with no reference range.", "1 result since Sep 11, 2026, with no reference range."),
+                                 ([*bare, ranged], "No results since then are outside the reference range on their own report. 2 of 3 results came with no reference range.",
+                                  "Nothing since Sep 11, 2026 is outside its reference range or flagged on its report; 2 of 3 results came with no reference range."),
+                                 ([ranged], "No results since then are outside the reference range on their own report.",
+                                  "Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.")):
+            pid = self.labs_profile("No range (fictional)", *labs)
+            s = self.preview_of(pid, sections=["out_of_range"], since=d(-30))
+            self.assertEqual(s["none_out"], note)
+            self.assertEqual(PreviewHeadline.find(self, s)[0], find)
+            text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", headers=H,
+                                                json=self.opts(appointment=None, sections=["out_of_range"], since=d(-30))).content)[1]
+            self.assertIn(note, " ".join(text.split()))
+
     def test_ranges_are_printed_with_their_own_digits(self):
         """A range's limits as the report gives them, not rounded: a value a little outside one never sits beside a range that
         holds it. A small change isn't "+0"."""
