@@ -25,6 +25,10 @@ The setup code is in the logs of `sanguity-app`, and in `/DATA/AppData/sanguity/
 In CasaOS, App Store → Custom Install → Import, paste `docker-compose.yml`, and install. CasaOS fills in the
 variables as it would for a store app.
 
+**Updating it:** the file names one version (`image: ghcr.io/sanguity/sanguity:X.Y.Z`), so **Check then update** only fetches
+that one again. Back up, then in the app's settings change the image's tag to the new version on each of the four
+services (setup, app, web and receiver), and save.
+
 Built-in HTTPS (Settings → Install → General → Host, a certificate and key in the data folder) is the app's own port
 8443, and the sharing port (Settings → Install → General → Sharing port, #1339) is 8444 (default host port 8732).
 Neither is published by default: uncomment the app's `ports:` lines in `docker-compose.yml` (or add the port in

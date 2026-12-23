@@ -486,11 +486,14 @@ later (`docker compose version`). Dependency updates are proposed weekly in this
 (`.github/dependabot.yml`) and reach `main` with each release. `main` is the latest release; to follow the next one
 as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
 
-**The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update.
+**The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update. Installed as a custom app, it stays on the
+version its YAML names: Edit it instead, and put the new version in place of the old in every image line.
 
 **Unraid:** back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.
 
-**CasaOS:** back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.
+**CasaOS:** back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update. Installed by importing
+its file, it stays on the version the file names: in the app's settings, change the image's tag to the new version on
+each of its four services instead.
 
 **The all-in-one container, run by itself:** back up, then pull the new image, and remove the container and run it
 again with the same docker run options:

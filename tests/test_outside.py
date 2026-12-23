@@ -1382,6 +1382,8 @@ class HowToUpdate(unittest.TestCase):
         self.assertEqual(list(general.UPDATE), ["release", "compose", "truenas", "unraid", "casaos", "allinone"])
         self.assertTrue(set(general.UPDATE) <= set(general.KINDS))
         self.assertIn("SANGUITY_VERSION", general.UPDATE["release"][1], "README's note: a version .env picks is changed too")
+        for kind in ("truenas", "casaos"):   # (neither store has it yet: what people run there names one version)
+            self.assertIn("stays on the version", general.UPDATE[kind][1], kind)
         for kind, (title, say, commands) in general.UPDATE.items():
             self.assertIn(f"**{title}:** {say}", flat, kind)
             for c in commands:
