@@ -190,13 +190,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(m["changes"]), 1)
 
     def test_one_strength_written_two_ways_is_one(self):
-        """RxNorm's spellings beside a clinic's (UNT and unit, MG/G or MG/ML and %), a count or a pack's size: one strength,
-        so one current listing; strengths that differ stay two."""
+        """RxNorm's spellings beside a clinic's (UNT and unit, MG/G or MG/ML and %), a count, or a pack's size only
+        one gives: one strength, so one current listing; strengths that differ stay two."""
         apart = lambda a, b: medications.apart(medications._strengths(a), medications._strengths(b))   # noqa: E731
         for a, b in (("Insulin glargine 100 UNT/ML Injectable Solution", "Insulin glargine 100 unit/mL"), ("Vitamin D3 1,000 IU", "Vitamin D3 1000 unit capsule"),
                      ("Mupirocin 20 MG/G Topical Ointment", "Mupirocin 2% ointment"), ("Hydrocortisone 10 MG/G Topical Cream", "Hydrocortisone 1% cream"),
                      ("Timolol 5 MG/ML Ophthalmic Solution", "Timolol 0.5% eye drops"), ("Metformin 500 mg (#60)", "Metformin 500 mg (#180)"),
-                     ("Heparin 5000 UNT/ML", "Heparin 5,000 units/mL"), ("Lispro 100 [IU]/mL", "Lispro 100 unit/mL"), ("Lispro 100 unit/mL 3 mL pen", "Lispro 100 unit/mL 10 mL vial"),
+                     ("Heparin 5000 UNT/ML", "Heparin 5,000 units/mL"), ("Lispro 100 [IU]/mL", "Lispro 100 unit/mL"), ("Lispro 100 unit/mL 3 mL pen", "Lispro 100 unit/mL"),
                      ("Tacrolimus 1mg capsule, 90 day supply", "Tacrolimus 1 mg capsule 30 ct"), ("Levothyroxine 0.05 MG", "Levothyroxine 50 mcg"),
                      ("Morphine 10 MG/ML", "Morphine 10 mg"), ("Lisinopril 10", "Lisinopril 10 mg tablet"), ("Lisinopril", "Lisinopril 10 mg")):
             self.assertEqual((apart(a, b), apart(b, a)), (False, False), (a, b))
@@ -209,6 +209,37 @@ class Rules(unittest.TestCase):
         data = records_of(med(1, "2026-01-05", "Insulin glargine 100 UNT/ML Injectable Solution", status="Active"), med(2, "2026-03-05", "Insulin glargine 100 unit/mL", status="Active"))
         data["medications"] = medications.history(data)
         self.assertEqual([x["since"] for x in summary._medications(data, "2026-11-29")], ["2026-03-05"])
+
+    def test_two_strengths_are_never_taken_for_one(self):
+        """However a title writes a strength, another is another: what can't be read makes two differ, as a strength left out
+        is worse than one listed twice. One strength in two ways that are read is one."""
+        apart = lambda a, b: medications.apart(medications._strengths(a), medications._strengths(b))   # noqa: E731
+        for a, b in (("Sinemet 25 mg-100 mg tablet", "Sinemet 25 mg-250 mg tablet"), ("Losartan-hydrochlorothiazide 100 mg-12.5 mg", "Losartan-hydrochlorothiazide 100 mg-25 mg"),
+                     ("Lisinopril-hydrochlorothiazide 20 mg-12.5 mg", "Lisinopril-hydrochlorothiazide 20 mg-25 mg"), ("Exforge HCT 5-160-12.5 mg", "Exforge HCT 5-160-25 mg"),
+                     ("Prednisone 2,5 mg", "Prednisone 25 mg"), ("Levothyroxine 12,5 mcg", "Levothyroxine 125 mcg"), ("Digoxin 0,125 mg", "Digoxin 125 mg"), ("Vitamin C 1.000 mg", "Vitamin C 1 mg"),
+                     ("Insulin glargine 100u/mL", "Insulin glargine 300u/mL"), ("Warfarin 5mgs", "Warfarin 1mgs"), ("Levothyroxine 100mcgs", "Levothyroxine 25mcgs"), ("Warfarin 5-mg tablet", "Warfarin 1-mg tablet"),
+                     ("Enoxaparin 100 mg/mL 0.4 mL syringe", "Enoxaparin 100 mg/mL 0.6 mL syringe"), ("Enoxaparin 40 mg/0.4 mL", "Enoxaparin 60 mg/0.6 mL"), ("Lispro 100 unit/mL 3 mL pen", "Lispro 100 unit/mL 10 mL vial"),
+                     ("Warfarin 2½ mg", "Warfarin 2 mg"), ("Warfarin 2 1/2 mg", "Warfarin 2 mg"), ("Warfarin ½ mg", "Warfarin 5 mg"), ("Morphine 20 mg/mL", "Morphine 20 mg/5 mL"),
+                     # the same numbers another way round, or one of them twice
+                     ("Perindopril arginine 5 mg/10 mg", "Perindopril arginine 10 mg/5 mg"), ("Vytorin 10-10 mg", "Vytorin 10-20 mg"), ("Lamotrigine 25mg/100mg starter", "Lamotrigine 100 mg"), ("Novolin 70/30 100 unit/mL", "Novolin 100 unit/mL"),
+                     # a unit that isn't known, and numbers that can't be told
+                     ("Thyroid 5 grains", "Thyroid 5 mg"), ("Thyroid 1 grain", "Thyroid 2 grain"), ("Penicillin 1.2 million units", "Penicillin 2.4 million units"), ("Heparin 1 000 units", "Heparin 2 000 units"),
+                     ("Fictorin 5\u338e", "Fictorin 1\u338e"), ("Fictorin 1e3 mg", "Fictorin 2e3 mg"), ("Fictorin 5 mg 2 widgets", "Fictorin 5 mg 3 widgets"), ("Fictorin 9" + "9" * 400, "Fictorin 8" + "9" * 400),
+                     ("Metoprolol 50 ER", "Metoprolol 100 ER"), ("Tylenol #3", "Tylenol #4")):
+            self.assertEqual((apart(a, b), apart(b, a)), (True, True), (a, b))
+        for a, b in (("hydrochlorothiazide 12.5 MG / lisinopril 10 MG Oral Tablet", "Lisinopril-hydrochlorothiazide 10-12.5 mg tablet"), ("Carbidopa-levodopa 25 mg-100 mg", "Carbidopa-levodopa 25-100 mg"), ("Amoxicillin 250 mg/5 mL", "Amoxicillin 250 mg per 5 mL"), ("Amoxicillin 250 mg/5 mL", "Amoxicillin 250 MG / 5 ML"),
+                     ("Ezetimibe 10 MG / simvastatin 10 MG", "Ezetimibe-simvastatin 10-10 mg"), ("Levothyroxine 50 mcg (0.05 mg)", "Levothyroxine 50 mcg"), ("Vitamin D3 25 mcg (1000 units)", "Vitamin D3 25 mcg"),
+                     ("Humalog Mix 75/25 100 unit/mL", "Humalog Mix 75/25 KwikPen"), ("Prednisone 5 mg 30 tablets", "Prednisone 5 mg"), ("Fictorin 5 widgets", "Fictorin 5 widgets")):
+            self.assertEqual((apart(a, b), apart(b, a)), (False, False), (a, b))
+        ways = [lambda n: f"Fictorin {n:g} mg tablet", lambda n: f"FICTORIN {n:g}MG TAB", lambda n: f"Fictorin {n:g}-mg", lambda n: f"Fictorin {n * 1000:.9g} mcg", lambda n: f"Fictorin {n * 1000:.9g}µg (#30)",
+                lambda n: f"Fictorin {n / 1000:.7f} g", lambda n: f"Fictorin ({n:g} milligrams) capsule", lambda n: f"Fictorin {n:g}".replace(".", ",") + " mgs", lambda n: f"Fictorin {n:g}", lambda n: f"Fictorin {n:g} MG/ML"]
+        for x in (0.25, 1, 2.5, 5, 12.5, 25, 125, 1500):
+            for y in (0.25, 1, 2.5, 5, 12.5, 25, 125, 1500):
+                for a in ways:
+                    for b in ways:
+                        self.assertEqual(apart(a(x), b(y)), x != y, (a(x), b(y)))
+        for title in ("9" * 200000, "½" * 200000, "5 mg/" * 40000, "1," * 100000, "a" * 200000):   # (read once through)
+            medications._strengths("Fictorin 1 mg " + title)
 
     def test_one_prescription_from_two_portals_is_listed_once(self):
         """The same strength listed from the same day by two sources, in each one's words, is one current medicine on the

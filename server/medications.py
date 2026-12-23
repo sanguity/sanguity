@@ -52,7 +52,7 @@ Nothing here judges a dose, a gap or an overlap; the page shows the spans and th
 fills are matched to a medication by the same key and never stretch or start a span. Hidden events (edits.py) are
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
-import functools, json, math, re
+import json, math, re
 
 from . import bidi, clock
 
@@ -103,17 +103,23 @@ def med_key(name):
     (amlodipine-benazepril for "Amlodipine 5 mg-benazepril 20 mg" and "Amlodipine-benazepril 5-20 mg": not
     Amlodipine's) (#1191)."""
     name = " ".join(str(name or "").split())
-    first, cut = _head(name)
-    if not first:
+    parts = _parts(name)[0]
+    if not parts:
         return name.lower()
-    parts = [" ".join(first)]
-    for seg in _AND.split(name[cut:])[1:]:
+    key = "-".join(sorted(parts)) if len(parts) > 1 else parts[0]
+    return re.sub(r"\b([a-z])-(\d)", r"\1\2", key)
+
+
+def _parts(name):
+    """The names in a medication's name, one for each ingredient, in its order ([] with none before the strength), and
+    where its strength or form begins."""
+    first, cut = _head(name)
+    parts = [" ".join(first)] if first else []
+    for seg in _AND.split(name[cut:])[1:] if first else ():
         w = _head(seg)[0]
         if any(not _FORM_WORD.match(x) for x in w):
             parts.append(" ".join(w))
-    parts = [p for x in parts for p in (x.split("-") if re.fullmatch(r"[a-z]{4,}-[a-z]{4,}", x) else [x])]
-    key = "-".join(sorted(parts)) if len(parts) > 1 else parts[0]
-    return re.sub(r"\b([a-z])-(\d)", r"\1\2", key)
+    return [p for x in parts for p in (x.split("-") if re.fullmatch(r"[a-z]{4,}-[a-z]{4,}", x) else [x])], cut
 
 
 def _old_key(name):
@@ -204,46 +210,107 @@ def _said(span):
     return " · ".join(x for x in (span["title"], span["dose"]) if x)
 
 
-# a strength in a title: a number with its unit ("0.5 mg", "5-20 mg", "250 MG/5ML"), not one that's part of a name
-_STRENGTH = re.compile(r"(?<![a-z\d.,-])(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s*[-/]\s*(\d[\d,]*(?:\.\d+)?))?\s*(mcg|µg|μg|ug|mg|g|ml|meq|(?:international\s+)?units?|unt|\[?iu\]?|%)?(?![a-z\d])", re.I)
-_PER_G = re.compile(r"\s*/\s*(?:g|gm|ml)\b", re.I)
-_IN_MG = {"mcg": 0.001, "µg": 0.001, "μg": 0.001, "ug": 0.001, "g": 1000}
+# a number in a title, and the word after it ("0.5 mg", "5-mg", "100u", "2½ mg"), or the "/" before it ("mg/5 mL")
+_DIGIT = r"[\d¼-¾⅐-⅞]"
+_NUMBER = re.compile(rf"((?:/|\bper\b)\s*)?([.,]?{_DIGIT}+(?:[.,]{_DIGIT}+)*)(?:\s*-?\s*(\[iu\]|%|international\s+units?|[^\W\d_]+))?")
+_PER_ONE = re.compile(r"\s*(?:/|per\b)\s*(ml|gm?)\b")
+_JOINED = re.compile(r"\s*[/+&,–—-]\s*")
+_UNITS = {w: (kind, times) for kind, times, words in (
+    ("mg", 1, "mg mgs milligram milligrams"), ("mg", 0.001, "mcg mcgs µg μg ug microgram micrograms"), ("mg", 1000, "g gm gms gram grams"),
+    ("unit", 1, "u unit units unt iu [iu] ui ie"), ("%", 1, "% percent"), ("meq", 1, "meq meqs"), ("mmol", 1, "mmol"),
+    ("ml", 1, "ml mls milliliter milliliters cc"), ("h", 1, "h hr hrs hour hours")) for w in words.split()}
+_STRENGTHS = {"mg", "unit", "%", "meq", "mmol", "", "?"}   # the kinds that are a strength ("ml", "h": a size or a time)
+# how many there are of it, not how strong: beside a strength it isn't one
+_COUNT = re.compile(rf"(?:{_FORM}|caplets?|ct|count|qty|days?|supply|doses?|packs?|pk|pkg|ea|each|refills?|(?:kwik|flex)?pens?|vials?|syringes?|"
+                    r"bottles?|patches|actuat\w*|puffs?|sprays?)$")
+
+
+def _number(text):
+    """A number as a title writes it, or None where it can't be told which it is ("2½", "1.000", "12.5.3")."""
+    if re.fullmatch(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?", text):
+        text = text.replace(",", "")
+    elif re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", text):
+        return None
+    try:
+        v = float(text.replace(",", "."))
+    except ValueError:
+        return None
+    return v if v < math.inf else None
 
 
 def _strengths(title):
-    """The strengths a title gives, {(number, unit)}: micrograms and grams as milligrams, RxNorm's UNT and IU as units,
-    and MG/G and MG/ML as the percentage too. Beside one with a unit, a lone number without one ("#60", "90 day supply")
-    and a pack's size ("3 mL pen") aren't strengths; two together ("75/25") are."""
-    out, more, text = set(), set(), title.lower()
-    for m in _STRENGTH.finditer(text):
-        unit = (m[3] or "").rstrip("s")
-        unit = "unit" if unit in ("unt", "iu", "[iu]") or unit.endswith("unit") else unit
-        pack = unit == "ml" and "/" not in text[max(m.start() - 2, 0):m.start()]
-        for n in m.group(1, 2):
-            if n:
-                v = float(n.replace(",", ""))
-                into = more if pack or not (unit or m[2]) else out
-                into.add((float(f"{v * _IN_MG[unit]:.6g}"), "mg") if unit in _IN_MG else (v, unit))
-                if unit == "mg" and _PER_G.match(text, m.end()):
-                    out.add((float(f"{v / 10:.6g}"), "%"))
-    return frozenset(out or more)
+    """The strengths a title gives, {kind: its numbers in order}: micrograms and grams as milligrams, RxNorm's UNT and IU
+    as units, MG/G and MG/ML as the percentage too ("%"), what it's in ("/ml"), a pack's size ("ml"), numbers with no unit
+    (""), and what can't be read, as it's written ("?"). A combination's are in the order of its ingredients' names. No
+    number is left out but those of the medication's own name (Vitamin B12: its key has them) and, beside a strength, a
+    count ("#60", "90 day supply")."""
+    text = title.lower()
+    names, cut = _parts(text)
+    text = _WORD.sub(" ", text[:cut]) + text[cut:]
+    out, counts, wait, last = {}, [], [], None   # wait: numbers before one with their unit ("5-20 mg")
+
+    def add(kind, *values):
+        out.setdefault(kind, []).extend(values)
+    for m in _NUMBER.finditer(text):
+        per, said, word = m.groups()
+        before = text[max(m.start() - 2, 0):m.start()]
+        if wait and not _JOINED.fullmatch(text, last.end(), m.start(2)):
+            add("", *wait)
+            wait = []
+        kind, times = _UNITS.get(word) or (("unit", 1) if word and word.startswith("international") else (None, 1))
+        v = _number(said)
+        v = f"{said} {word}" if v is None else float(f"{v * times:.6g}")
+        if not per and before[-1:].isalpha():   # part of a word that isn't in the name
+            counts.append(v) if before.strip() == "x" else add("?", f"{before}{said} {word}")
+        elif kind and per and last and last[3] and kind not in _STRENGTHS and not text[last.end():m.start()].strip():
+            add("/" + kind, v)
+            if out.get("mg") and kind == "ml" and not isinstance(v, str) and not isinstance(out["mg"][-1], str) and v:
+                add("%", float(f"{out['mg'][-1] / v / 10:.6g}"))
+        elif kind:
+            add(kind, *(float(f"{n * times:.6g}") if not isinstance(n, str) else f"{n} {word}" for n in wait), v)
+            wait = []
+            if (one := _PER_ONE.match(text, m.end())):
+                add("/" + one[1][:1].replace("m", "ml"), 1.0)
+                if kind == "mg" and not isinstance(v, str):
+                    add("%", float(f"{v / 10:.6g}"))
+        elif not word:
+            counts.append(v) if before.rstrip().endswith("#") else wait.append(v)
+        elif _COUNT.match(word):
+            add("", *wait, v) if wait else counts.append(v)
+            wait = []
+        else:
+            add("?", *(f"{n} {word}" for n in [*wait, v]))
+            wait = []
+        last = m
+    if wait:
+        add("", *wait)
+    if counts and not _STRENGTHS & out.keys():
+        add("", *counts)
+    order = sorted(range(len(names)), key=names.__getitem__)
+    return {k: tuple(v[i] for i in order) if len(v) == len(names) > 1 else tuple(v) for k, v in out.items()}
 
 
-@functools.lru_cache(maxsize=10000)
-def _bare(strengths):
-    """The numbers of strengths given with no unit, or None where one has a unit."""
-    return None if any(u for _, u in strengths) else frozenset(n for n, _ in strengths)
+def _alike(a, b):
+    """Whether two titles' numbers of one kind are the same, one of them said twice or not ("50 mcg (0.05 mg)")."""
+    return a == b or (tuple(dict.fromkeys(a)) == tuple(dict.fromkeys(b)) and len(a) != len(b) and min(len(a), len(b)) == len(set(a)))
 
 
 def apart(a, b):
-    """Whether two titles of one medication give different strengths (their _strengths(); one that gives none, or fewer,
-    isn't another; where one gives no unit, by their numbers)."""
-    if a <= b or b <= a:
+    """Whether two titles of one medication (their _strengths()) give different strengths. One that gives no number isn't
+    another. Else they're the same only where they share a kind of strength and every kind both give is the same, numbers
+    without a unit are ones the other gives, and what can't be read is in both: two listed as two is the smaller fault."""
+    if not a or not b or a == b:
         return False
-    if _bare(a) is None and _bare(b) is None:
+    if a.get("?") != b.get("?"):
         return True
-    a, b = {n for n, _ in a}, {n for n, _ in b}
-    return not (a <= b or b <= a)
+    shared = a.keys() & b.keys()
+    if any(not _alike(a[k], b[k]) for k in shared):
+        return True
+    for x, y in ((a, b), (b, a)):
+        if "" in x and "" not in y:
+            # (not the percentage worked out from "mg/mL", which the title doesn't say)
+            return not any(_alike(x[""], v) for k, v in y.items() if k in _STRENGTHS and not (k == "%" and y.keys() & {"/ml", "/g"}))
+    return not shared & _STRENGTHS
 
 
 def runs(s, day):
