@@ -329,9 +329,10 @@ _TYPED = re.compile(r"(manual:h:[0-9a-f]+)(?::\d+)?")
 
 def _again(a, b):
     """Whether two payments typed in are one saved again on purpose (manual_items.own_payment_keys: one key, then ":2"): two
-    payments, as the person who saved the second said."""
+    payments, as the person who saved the second said. One with a receipt and one without are the same payment, typed
+    in again to add its paper."""
     ka, kb = _TYPED.fullmatch(str(a["key"])), _TYPED.fullmatch(str(b["key"]))
-    return bool(ka and kb) and ka[1] == kb[1] and a["key"] != b["key"]
+    return bool(ka and kb) and ka[1] == kb[1] and a["key"] != b["key"] and (a["receipt"] is None) == (b["receipt"] is None)
 
 
 def _account_tag(account):
