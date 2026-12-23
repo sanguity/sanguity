@@ -595,9 +595,15 @@ def annotate(db, pid, data):
     for e, url in data.pop(edits.FILES, None) or []:   # one of the records hidden or merged away: the first as imported
         if (m := documents.DOC_URL.search(url)) and m.group(1) in of:
             kept.setdefault(m.group(1), e)
+    have = rows(db, pid)
+    if kept:   # but where only the record shown has a row or a link (an earlier version kept them under it): that one
+        said = {*have, *(r["doc_hash"] for r in link_rows(db, pid))}
+        marks = {id(e): edits.marked_keys(e) for doc, k in kept.items() for e in (k, of[doc])} if said else {}
+        its = _hashes(db, {k for ks in marks.values() for k in ks}) if said else {}
+        has = lambda e: any(its.get(k) in said for k in marks.get(id(e), ()))   # noqa: E731
+        kept = {doc: e for doc, e in kept.items() if has(e) or not has(of[doc])}
     of.update(kept)
     data[KEYS] = {doc: edits.key_of(e) for doc, e in of.items()}
-    have = rows(db, pid)
     tag_list = tags(db, pid)
     from . import docrules
     brief = docrules.brief(db, pid)   # (documents 4) the rules, by their labels

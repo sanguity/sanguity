@@ -1015,6 +1015,35 @@ class DetailsRoute(unittest.TestCase):
                 self.assertEqual({k: shown()["doc"][k] for k in ("kind", "note", "from")}, {"kind": "key", "note": "Meanwhile", "from": "Dr. Lin"})
                 self.assertTrue(linked())
 
+    def test_described_under_the_record_shown_while_the_first_was_hidden(self):
+        """Details, a key mark or a link an earlier version kept under the record still shown, its document's first record
+        hidden: they still show, and what's said of the document next is in that same row"""
+        for what in ("row", "link"):
+            with self.subTest(what):
+                pid, visit, letter_ = self.shared_file(f"under-{what}")
+                doc = documents.listing(db, pid)["docs"][0]["doc"]
+                url = f"/api/profiles/{pid}/documents/{doc}"
+                if what == "row":
+                    with dbm.transaction(db):
+                        doccat.put(db, pid, edits.key_of(letter_), {"kind": "key", "keyKind": "advance_directive", "kept": "Blue folder", "note": "Signed copy", "filed": True}, None)
+                else:
+                    self.c["robin"].post(f"/api/profiles/{pid}/followups", json={"text": "Ask about it"}, headers=H)
+                    fid = db.execute("SELECT id FROM followups WHERE profile_id=?", (pid,)).fetchone()["id"]
+                    self.assertEqual(self.c["robin"].post(f"{url}/links", json={"rec": {"type": "followup", "id": fid}}, headers=H).status_code, 201)
+                    with dbm.transaction(db):
+                        db.execute("UPDATE doc_links SET doc_hash=? WHERE profile_id=?", (doccat.key_hash(db, edits.key_of(letter_)), pid))
+                with dbm.transaction(db):
+                    edits.add(db, pid, ROBIN["id"], "hide", visit["id"])
+                    records._bump(db, pid)
+                shown = lambda: next(e for e in self.events(pid) if e["id"] == letter_["id"])   # noqa: E731
+                if what == "link":
+                    self.assertTrue(any(x["type"] == "followup" for x in documents.listing(db, pid)["docs"][0]["links"]))
+                    continue
+                self.assertEqual((shown()["doc"]["note"], shown().get("keyDoc")), ("Signed copy", {"kind": "advance_directive", "kept": "Blue folder"}))
+                self.assertEqual(self.put("robin", f"{url}/details", {"note": "Meanwhile"}).status_code, 200)
+                self.assertEqual((shown()["doc"]["note"], shown()["doc"]["kind"]), ("Meanwhile", "key"))
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (pid,)).fetchone()[0], 1)
+
     def test_a_key_mark_is_the_documents(self):   # (final review, Important 1) the ⋯ mark and Details' Kind one row
         pid, visit, letter_ = self.shared_file("key-shared")
         both = lambda: [self.served_id(e["id"], pid) for e in (visit, letter_)]
