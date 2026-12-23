@@ -226,6 +226,15 @@ def _superseded(reports):
     return out
 
 
+def _name_begun(line, name, lay):
+    """Whether a line alone in its row, not read, may be the start of the test name printed under it ("NON HDL" over
+    "CHOLESTEROL"), so the name read is only its end: it ends in a comma, dash or slash, the two together are a listed
+    lab, or both are in capitals, as a name is; never a comment ("Verified by repeat analysis.", "SEE NOTE")."""
+    if len(line) > 60 or line.lower() in pdf_layouts.NOT_VALUES or not lay.PANEL.fullmatch(line) or line.endswith("."):
+        return False
+    return line.endswith((",", "-", "/")) or canonical_lab(f"{line} {name}") is not None or line.isupper() and name.isupper()
+
+
 def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     """(results, meta, problems) for one report. problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
     "unreadable_pages": [n, ...]}.
@@ -244,7 +253,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
         if text is None:
             bad_pages.append(p)
             continue
-        in_table, header_indent, headed, dated = False, 0, False, False
+        in_table, header_indent, headed, dated, begun = False, 0, False, False, ""
         if not any(lay.HEADER.match(line) for line in _lines(text)):   # (True: it may hold results)
             untabled.append((p, not text.strip() or any(lay.row(re.split(r"\s{2,}", line.strip())) for line in _lines(text))))
         for n, line in enumerate(_lines(text), 1):
@@ -278,7 +287,10 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
             if lay.HEADER.match(line) or any(rx.search(line) for rx in getattr(lay, "IGNORE", [])):
                 continue
             cells = re.split(r"\s{2,}", stripped)
-            r = lay.row(cells)
+            r, over, begun = lay.row(cells), begun, ""
+            if r and over and _name_begun(over, r["name"], lay):
+                unmatched.append((p, n, stripped))
+                continue
             if r:
                 if not collected:
                     undated += 1
@@ -300,6 +312,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                     seen.append(("panel", p, n))
             else:
                 unmatched.append((p, n, stripped))
+                begun = stripped if len(cells) == 1 else ""
                 if seen is not None and indent <= header_indent + 1:
                     seen.append(("loose", p, n))
     return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages, "untabled": untabled}

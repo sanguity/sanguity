@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
-from server.importers import common, pdf_labs, pdf_layouts   # noqa: E402
+from server.importers import pdf_labs, pdf_layouts   # noqa: E402
 
 BASE = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
@@ -314,7 +314,13 @@ class NeverGuess(Base):
         said = [w for w in out["warnings"] if "results table" in w]
         self.assertEqual(said, ["r.pdf: pages 2 and 4: no results table was read on them, so any results there were left out. Check them in the PDF.",
                                 "r.pdf: page 3: no results table was read on it."])
-        self.assertEqual([isinstance(w, common.Check) for w in said], [True, False])
+        self.assertEqual([w in out["check"] for w in said], [True, False])
+
+    def test_a_name_on_two_lines_isnt_read_as_its_second(self):
+        out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([("LIPID PANEL", None), "NON HDL", ("CHOLESTEROL", "150", "H", "<130", "mg/dL"),
+                                                                       "Verified by repeat analysis.", ("TRIGLYCERIDES", "96", "", "<150", "mg/dL")]))})
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Triglycerides"])
+        self.assertIn('("NON HDL"), page 1 line 13 ("CHOLESTEROL 150 H <130 mg/dL AMD")', out["warnings"][0])
 
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
