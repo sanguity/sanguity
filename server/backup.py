@@ -1873,13 +1873,16 @@ def _restore(archive, rollback, unsealed):
         existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
         state = {"backup": os.path.basename(archive), "aside": os.path.basename(aside), "existed": existed, "moved": []}
         _note(state, watch=os.path.basename(watch) if watch and not staged else None)   # before the first move
-    except BaseException:
+    except BaseException as e:
         if watch:   # (#1089) the receiver's data staged for this restore, as below
             shutil.rmtree(watch, ignore_errors=True)
         shutil.rmtree(aside, ignore_errors=True)
         _put_earlier_back(earlier)
         if state:
             _over()
+        if isinstance(e, OSError) or getattr(e, "sqlite_errorcode", 0) & 0xff in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
+            raise BackupError(f"The restore couldn't be started ({getattr(e, 'strerror', None) or e}): nothing was changed. Free "
+                              "some space if the disk is full, then restore again.") from e
         raise
     # (#1055) today's files moved aside, the backup's extracted and its database put in place: one guarded step. On any
     # failure (the disk filling while profiles/ is extracted, say) what was extracted goes and today's files are put back

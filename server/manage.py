@@ -87,7 +87,7 @@
                                          minutes (30 once it applies or goes back), nor while a sign in the updater's
                                          folder can't be read or the folder isn't there (#1598)
 """
-import datetime, json, os, sys, time, zipfile
+import datetime, errno, json, os, sys, time, zipfile
 
 from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, notify, oidc, profiles as prof, records, security as sec, server_settings, settings, uploads, watch_store
 
@@ -412,7 +412,8 @@ def _config_set(db, name, text):
                     raw = text
             value = d.clean(list(raw) if isinstance(raw, tuple) else raw)
         except (ValueError, TypeError) as e:
-            sys.exit(f"Not saved: {e}")
+            # (Python's own words for a number that isn't one)
+            sys.exit(f"Not saved: {text!r} isn't a whole number." if str(e).startswith("invalid literal for int") else f"Not saved: {e}")
         old = settings.stored(db, "install").get(d.key, d.default)
         with dbm.transaction(db):
             settings.put(db, d.key, value)
@@ -526,13 +527,27 @@ def _offsite_run(db, offsite_jobs, what, name):
         print(r["message"])
 
 
+def _reading(e):
+    """Whether an OSError of a backup is of a file it reads (its data), not of the folder it writes to."""
+    return isinstance(e.filename, str) and any(d and e.filename.startswith(os.path.join(d, "profiles", ""))
+                                               for d in (config.DATA_DIR, config.WATCH_STORE))
+
+
 def _backup_command(cmd, args):
     """backup, verify, check and restore: these work on the files, so no database connection is held open meanwhile."""
     try:
         if cmd == "backup":
-            keep = int(args[args.index("--keep") + 1]) if "--keep" in args else None
+            try:
+                keep = int(args[args.index("--keep") + 1]) if "--keep" in args else None
+            except (ValueError, IndexError):
+                sys.exit("--keep takes a whole number: how many of the newest backups to keep.")
             dest = next((a for a in args if not a.startswith("--") and a != str(keep)), None)
-            path = backup.create(dest, keep)
+            try:
+                path = backup.create(dest, keep)
+            except OSError as e:
+                sys.exit(f"Couldn't make the backup in {dest or config.BACKUP_DIR} ({e.strerror or e}). Give a folder this user "
+                         "can write, with room for it." if not _reading(e) else f"Couldn't make the backup: {e.filename} couldn't "
+                         f"be read ({e.strerror}).")
             print(f"Backup written: {path}")
             if backup.verify(path).get("counts", 0) is None:   # (#959)
                 print(f"It was written without its row counts and its seal: the encryption key at {config.KEY_FILE} couldn't "
@@ -752,6 +767,13 @@ def run(argv):
         db.close()
 
 
+def _pid(text):
+    try:
+        return int(text)
+    except ValueError:
+        sys.exit(f"{text} isn't a profile's number: python -m server.manage list shows them.")
+
+
 def _ask_import(db, pid, yes):
     """Before import replaces a profile's records: what it has now, and a typed yes. Nothing asked of an empty one."""
     n, docs = (db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("events", "documents"))
@@ -817,16 +839,17 @@ def _command(db, argv):
         if oidc.only(db):   # (#1109)
             print("Note: Sign in with OIDC only is on, so passwords don't sign in: it works once `oidc-only off` turns that off.")
     elif cmd == "share" and len(args) == 3 and args[2] in main.RANK:
-        pid, u = int(args[0]), _user(db, args[1])
+        pid, u = _pid(args[0]), _user(db, args[1])
         share(db, pid, u, args[2])
         print(f"{u['username']} is now {args[2]} of profile {pid}.")
     elif cmd == "import" and len([a for a in args if a != "--yes"]) == 2 and not any(a.startswith("--") for a in args if a != "--yes"):
         yes, args = "--yes" in args, [a for a in args if a != "--yes"]
-        pid = int(args[0])
+        pid = _pid(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
-        if os.path.exists(args[1]):   # (a path that isn't there fails below, before anything is changed)
-            _ask_import(db, pid, yes)
+        if not os.path.exists(args[1]):
+            raise FileNotFoundError(errno.ENOENT, NOT_HERE, args[1])   # (main says it)
+        _ask_import(db, pid, yes)
         linked = db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0]
         db.execute("UPDATE profiles SET linked_build=0 WHERE id=?", (pid,))   # it now holds its own data...
         try:
@@ -845,7 +868,7 @@ def _command(db, argv):
         notify.imported(db, pid, records.imports(db, pid)[-1])   # (#1670, whats-new 4) its records arrived: new records, if wanted
         print(f"Imported {args[1]} into profile {pid} ({n} documents).")
     elif cmd == "import-apple-health" and len(args) == 2:
-        pid = int(args[0])
+        pid = _pid(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
         if not os.path.isfile(args[1]):
@@ -882,7 +905,7 @@ def _command(db, argv):
         pid = create_profile(db, args[0], u)
         print(f"Created profile {pid}, \"{bidi.strip(args[0]).strip()[:80]}\", owned by {u['username']}.")
     elif cmd == "link-build" and args:
-        pid = int(args[0])
+        pid = _pid(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
         failed = prof.link_build(db, pid)
@@ -952,5 +975,21 @@ def _command(db, argv):
         sys.exit(__doc__)
 
 
+NOT_HERE = ("no such file or folder here. In Docker the path is the container's: put the file in the backups folder and give "
+            "/backups/ and its name.")
+
+
+def command_line(argv):
+    """The command line: run, with what a file or the key file is in the way of said in words."""
+    try:
+        run(argv)
+    except crypto.KeyError_ as e:
+        sys.exit(str(e))
+    except OSError as e:
+        if e.filename is None:   # (nothing of the person's to name: a fault, or a full disk)
+            raise
+        sys.exit(f"{e.filename}: {e.strerror}" + ("" if e.strerror == NOT_HERE else "."))
+
+
 if __name__ == "__main__":
-    run(sys.argv[1:])
+    command_line(sys.argv[1:])
