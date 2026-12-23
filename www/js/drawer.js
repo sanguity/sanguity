@@ -742,14 +742,16 @@ function labDayPdf(e) {
     make.setAttribute("aria-disabled", "true"); sayIn(formMsg, "Making the PDF…");
     const charts = [...form.querySelectorAll("fieldset input:checked")].map(i => i.value);
     try {
-      const r = await api(`profiles/${PROFILE.id}/summary/lab-day`, {method: "POST", body: JSON.stringify({day, charts, more: added, span: span.value})});
+      const send = more => api(`profiles/${PROFILE.id}/summary/lab-day`, {method: "POST", body: JSON.stringify({day, charts, more: added, span: span.value, ...more})});
+      const r = await send();
       if (r.status === 401) { location.replace("login.html"); return; }
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "The PDF couldn't be made."); }
       const blob = await r.blob(), name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "lab-results.pdf";
+      const chars = await send({check: true}).then(c => c.ok ? c.json() : {}).then(pdfCharsSaid).catch(() => "");   // what it prints as "?"
       const url = URL.createObjectURL(blob), a = el("a", {href: url, download: name, hidden: true});
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      sayIn(formMsg, ""); close(`Downloaded ${name}.`);
+      sayIn(formMsg, ""); close(`Downloaded ${name}.` + (chars && " " + chars));
     } catch (err) { sayIn(formMsg, err.message, true); }
     finally { make.removeAttribute("aria-disabled"); }
   };

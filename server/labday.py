@@ -172,10 +172,12 @@ def render(s):
         p.text_right(W - MARGIN, lay.y + 4, f"Prepared {fmt_date(s['prepared'])}", 9, False, MUTED)
         p.text_right(W - MARGIN, lay.y - 8, "from the records in Sanguity", 9, False, MUTED)
         lay.y -= 20
+        pdfdoc.part("Name")
         p.text(MARGIN, lay.y, s["profile"], 13, True, INK)
         if s["born"]:
             p.text(MARGIN + pdfdoc.width(s["profile"], 13, True) + 8, lay.y, f"born {fmt_date(s['born'])}", 10, False, INK)
         lay.y -= 15
+        pdfdoc.part("Lab")
         for line in [f"Day: {day}", *(["Lab: " + "; ".join(s["lab"])] if s["lab"] else []),
                      *(["Ordered by: " + "; ".join(s["ordered"])] if s["ordered"] else [])]:
             for part in pdfdoc.wrap(line, 10, W - 2 * MARGIN):
@@ -197,6 +199,13 @@ def render(s):
                 lay.note(f"No results of {name} in this span.", 8.5, INK)
         summary.footer(doc)
         return doc.output()
+
+
+def unprintable(s):
+    """What its PDF's fonts can't show as it is, for the page to say (pdfdoc.said)."""
+    with pdfdoc.watched() as w:
+        render(s)
+    return pdfdoc.said(w)
 
 
 def filename(profile_name, day):

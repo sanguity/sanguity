@@ -1198,6 +1198,28 @@ class Summary(unittest.TestCase):
         db.close()
         return pid
 
+    def test_what_the_pdf_cannot_print_is_said(self):
+        """A name in a script the PDF's fonts lack prints as "?": the preview gives each such line, with its part and as it
+        prints, and the page says them; nothing to say, nothing said."""
+        peanut, name = "حساسية الفول السوداني", "Łukasz (fictional)"
+        pid = self.problems_profile(name, [{"type": "Allergy", "status": "Active", "name": "Allergy: " + peanut, "substance": peanut, "severity": "Severe", "src": "Clinic A"},
+                                           {**COND, "name": "Asthma ≥ mild", "status": "Active", "src": "Clinic A"}])
+        s = self.preview_of(pid, sections=["allergies", "conditions"])
+        self.assertEqual(s["pdfLines"], [{"part": "Name", "text": name, "prints": "?ukasz (fictional)"},
+                                         {"part": "Allergies", "text": peanut, "prints": pdfdoc.plain(peanut)}])
+        self.assertIn({"char": "Ł", "prints": "?"}, s["pdfChanged"])
+        self.assertNotIn("≥", [x["char"] for x in s["pdfChanged"]], "said the same way: not listed")
+        clean = self.preview()
+        self.assertEqual((clean["pdfChanged"], clean["pdfLines"], clean["pdfMore"]), ([], [], 0))
+        many = self.preview_of(self.problems_profile("Many (fictional)", [{**COND, "name": f"Болезнь {i:02d}", "status": "Active"} for i in range(30)]), sections=["conditions"])
+        self.assertEqual((len(many["pdfLines"]), many["pdfMore"]), (20, 10))
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            said = page_js(f"[{json.dumps(s)}, {json.dumps(clean)}, {json.dumps(many)}].map(pdfCharsSaid)", ["util-app.js"], "document.querySelector = () => null;")
+            self.assertIn(f"Allergies: “{peanut}” prints as “{pdfdoc.plain(peanut)}”", said[0])
+            self.assertEqual(said[1], "")
+            self.assertIn("and 10 more", said[2])
+
     def test_results_with_no_range_are_said(self):
         """With nothing out of range, how many of the results came with no range to be judged by, in the preview, its headline
         and the PDF: results typed without one never read as within it."""

@@ -381,6 +381,11 @@ function copyBtn(text, {what = "it", sel = null, copied = null} = {}) {   // cop
 /* a number as the pages write one: whole from 100, one place from 10, else two, trailing zeros dropped ("13.1", "0.04");
    in core.js before #1540, here so units.js has it on every page that loads it (Settings, Sharing, a share link's) */
 const fmtNum = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString();
+/* the characters a PDF's fonts show otherwise, and the lines they're in, said before it's printed (the emergency card's,
+   #1192, #1220; the visit summary's and a lab day's: server/pdfdoc.said); "" with none */
+const pdfCharsSaid = ({pdfChanged: ch = [], pdfLines: ls = [], pdfMore: more = 0}) => !ch.length ? "" : "The PDF's fonts can't show every character: "
+  + ch.map(x => `“${x.char}” prints as ${x.prints ? `“${x.prints}”` : "nothing"}`).join(", ") + "."
+  + (ls.length ? ` The line${ls.length === 1 ? "" : "s"} with them: ` + ls.map(x => `${x.part}: “${x.text}” prints as “${x.prints}”`).join("; ") + (more ? `; and ${more.toLocaleString("en-US")} more` : "") + "." : "");
 const keepDates = s => String(s).split(/((?<!\p{L})as of(?!\p{L})|(?:(?<![\d.])\d{4}-\d{2}-\d{2}(?![-\d])|(?<![\d.])\d{1,2}\.? \p{L}{2,}\.? \d{4}(?![-\d])|(?<!\p{L})\p{L}{2,}\.? \d{1,2}, \d{4}(?![-\d])),?)/u)
   .map((t, i) => i % 2 ? el("span", {class: "nw", text: t}) : t).filter(t => t !== "");
 /* a tile's change in words (#298, #623): "↑ 5.3 lb", "↓ 0.2", or "no change" where its size is written as nothing (m,

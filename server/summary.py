@@ -998,7 +998,8 @@ class _Layout:
     as many as it takes, most None). running: the line over every page after the first."""
     def __init__(self, doc, s, running=None, most=MAX_PAGES):
         self.doc, self.s, self.page, self.y = doc, s, None, 0
-        self.running, self.most = running or f"Visit summary · {s['profile']}", most
+        # (plain: the name is said at its first place alone, pdfdoc.watched)
+        self.running, self.most = pdfdoc.plain(running or f"Visit summary · {s['profile']}"), most
         self.left_out = {}
         self.new_page()
 
@@ -1018,6 +1019,7 @@ class _Layout:
 
     def heading(self, text, count=None):
         self.need(40)   # a heading with at least a row under it
+        pdfdoc.part(text)
         self.y -= 8
         self.page.text(MARGIN, self.y, text + (f" ({count:,})" if count is not None else ""), 12, True, INK)
         self.y -= 5
@@ -1296,10 +1298,15 @@ def _when(d):
 def render(s):
     """The summary object as a PDF: (bytes, {"pages", "fits", "left_out": {section: rows not shown}, "charts"}). The
     trends' charts (#302) only where everything fits with them: else it's made again without them (charts false), so
-    they never push the medications or the questions off the pages; the preview follows."""
+    they never push the medications or the questions off the pages; the preview follows. With them, what the PDF's fonts
+    can't show as it is (pdfdoc.said)."""
     with dated(s):
-        out = _render(s, True)
-        return out if out[1]["fits"] else _render(s, False)
+        for charts in (True, False):
+            with pdfdoc.watched() as w:
+                pdf, fit = _render(s, charts)
+            if fit["fits"]:
+                break
+        return pdf, {**fit, **pdfdoc.said(w)}
 
 
 def _render(s, charts):
@@ -1311,8 +1318,10 @@ def _render(s, charts):
     p.text_right(W - MARGIN, lay.y + 4, f"Prepared {fmt_date(s['prepared'])}", 9, False, MUTED)
     p.text_right(W - MARGIN, lay.y - 8, "from the records in Sanguity", 9, False, MUTED)
     lay.y -= 20
+    pdfdoc.part("Name")
     p.text(MARGIN, lay.y, s["profile"], 13, True, INK)
     lay.y -= 15
+    pdfdoc.part("Appointment")
     a = s.get("for")
     who = " · ".join(x for x in ((a or {}).get("who"), (a or {}).get("where")) if x)
     since = s["since"]
