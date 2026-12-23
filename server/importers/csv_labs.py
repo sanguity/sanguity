@@ -571,9 +571,14 @@ def _decimal_mark(number):
     return None if grouped else marks[0]
 
 
+def _bare_range(printed):
+    """A range without the brackets around all of it: "(0-4)", "[0-4]"."""
+    return printed[1:-1].strip() if re.fullmatch(r"\([^()\[\]]*\)|\[[^()\[\]]*\]", printed) else printed
+
+
 def _printed_numbers(cells, printed):
     """The numbers of a row as printed: the one each of its cells starts with, and its range's."""
-    return [m.group(2) for m in map(_VALUE_RE.match, cells) if m] + _NUMBERS.findall(range_part(printed)[0])
+    return [m.group(2) for m in map(_VALUE_RE.match, cells) if m] + _NUMBERS.findall(range_part(_bare_range(printed))[0])
 
 
 def _writes_decimal_commas(rows):
@@ -1064,7 +1069,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
     note is "" or the unreadable text, as " ('31/31/2025')". A result's "cmp" is its value's comparator where it's
     given as a bound ("<", "<=", ">", ">=": "=<5" is "<=" 5, common.comparator), as its flag is worked out (#875); its
     "unread" lists [(part, as printed)] of what's printed as a number but couldn't be read, kept as printed and said
-    ("value", "range": "0,500" where the file's commas group thousands, #859). Hand entry (routes_manual.py) reads rows with this too, so a typed result and the
+    ("value", "range": "0,500" where the file's commas group thousands, #859), or a range with a number that isn't read as one. Hand entry (routes_manual.py) reads rows with this too, so a typed result and the
     same result in a spreadsheet are one and the same."""
     test, raw_date, reported = get("test"), get("date"), get("value")
     if not test:
@@ -1094,8 +1099,9 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
     printed = get("range")   # kept as reported in the result row, even when unreadable
     # by the one parser of a range as text (common.range_text, #850: "=>60" was read as a high, "< OR = 5" and "less than
     # or equal to 5" not at all), with the file's decimal commas
-    lo, hi, _ = range_text(printed, decimal_comma)
-    if lo is None and hi is None and range_part(printed, decimal_comma)[0]:
+    bare = _bare_range(printed)
+    lo, hi, _ = range_text(bare, decimal_comma)
+    if lo is None and hi is None and range_part(bare, decimal_comma)[0]:
         unread.append(("range", printed))   # printed as a range, its numbers unread: "<0,500" in thousands
     if bounds:
         lo2 = number_text(get("low"), decimal_comma)
@@ -1103,9 +1109,11 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
         unread += [("range", get(f)) for f, v in (("low", lo2), ("high", hi2)) if v is None and re.search(r"\d", get(f))]
         lo, hi = (lo2 if lo2 is not None else lo), (hi2 if hi2 is not None else hi)
         if not printed:
-            printed = (f"{_fmt(lo)} - {_fmt(hi)}" if lo is not None and hi is not None else
-                       f">={_fmt(lo)}" if lo is not None else f"<={_fmt(hi)}" if hi is not None else "")
-    edge = range_edge(printed, lo, hi, decimal_comma)   # "<" for "<5": 5 is outside it (#780)
+            bare = printed = (f"{_fmt(lo)} - {_fmt(hi)}" if lo is not None and hi is not None else
+                              f">={_fmt(lo)}" if lo is not None else f"<={_fmt(hi)}" if hi is not None else "")
+    if lo is None and hi is None and re.search(r"\d", printed) and not any(part == "range" for part, _ in unread):
+        unread.append(("range", printed))   # "adult 0-4", "see note 2"
+    edge = range_edge(bare, lo, hi, decimal_comma)   # "<" for "<5": 5 is outside it (#780)
     flag = report_flag(flag_text, x, lo, hi, cmp, edge)   # the one rule (#817): "A" in range kept, "Abnormal" past it placed
     return {"t": t, "test": test, "x": x, "cmp": cmp if x is not None else "", "reported": reported, "unit": unit, "range": printed,
             "lo": lo, "hi": hi, "edge": edge, "flag": flag, "panel": get("panel"), "lab": get("lab"), "loinc": get("loinc"),
