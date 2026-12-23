@@ -71,6 +71,7 @@ const DOC_WAIT_FIRST = 1500, DOC_WAIT_MOST = 15000, DOC_WAIT_FOR = 5 * 60 * 1000
 let docWait = null;   // {pid, ids, since, delay, timer, busy, over}
 const docWaiting = () => docList?.docs && docList.pid === PROFILE?.id ? docList.docs.filter(d => d.reading).map(d => d.doc) : [];
 function docWaitWatch() {
+  if (!docList?.docs || docList.pid !== PROFILE?.id) return;   // (a list on its way: looked at once it's here, the time as it was)
   const ids = docWaiting();
   if (!ids.length || docWait && docWait.pid !== PROFILE.id) { clearTimeout(docWait?.timer); docWait = null; }
   if (ids.length) {
