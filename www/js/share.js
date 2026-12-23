@@ -402,7 +402,8 @@ function shFind(d) {
     // what it counts, the same words on every link (#1648: a test may have results in a unit the link doesn't show)
     // (each result sent with its range's limits, null for none)
     const bare = labs.filter(s => !inWords(s) && latest(s).lo === null && latest(s).hi === null && !latest(s).flag).length;
-    const more = (bare < labs.length ? noRangeWords(bare, labs.length) : "") + (unsure.length ? `; ${wordsNotJudged(unsure)}.` : ".") + " This counts only the results on this page, each in the unit shown.";
+    const vague = labs.map(s => inWords(s) || latest(s)).filter(p => p.value && rangeUnplaced([null, p.v, p.lo, p.hi, p.flag, p.value, null, p.edge])).length;
+    const more = (bare < labs.length ? noRangeWords(bare, labs.length) : "") + unplacedWords(vague) + (unsure.length ? `; ${wordsNotJudged(unsure)}.` : ".") + " This counts only the results on this page, each in the unit shown.";
     const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => inWords(s) ? "Flagged" : latest(s).flag);
     const tests = `${labs.length.toLocaleString("en-US")} test${labs.length === 1 ? "" : "s"}`;
     out.push(el("p", {class: "share-find"}, ...keepDates(`${tests}, the latest drawn ${fmtD(lastT)}; ` + (k

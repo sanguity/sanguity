@@ -1697,6 +1697,27 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual((flags[0], flags[-1]), ("Outside its reference range at its latest result (1):", "2 of 3 came with no reference range."))
         self.assertEqual(head, "1 of 3 results from the Dec 14 draw is outside its reference range; 2 of 3 results came with no reference range")
 
+    def test_a_bound_its_range_cant_place_isnt_said_to_be_within_it(self):
+        """"<50" against a high of 14 may be 12 or 30: neither outside its range nor within it, and said so; "<5" against 0 to 14 is within."""
+        cases = [("<50", 50, None, 14, ""), ("60", 60, 90, None, "L"), (">60", 60, 90, None, ""), ("<0.5", .5, .4, 4, ""), ("<5", 5, 0, 14, ""), ("<5", 5, None, 5, ""),
+                 (">60", 60, 60, None, ""), (">60", 60, 60, 120, ""), ("<=5", 5, None, 5, "<"), ("10", 10, None, 14, "")]
+        got = page_js("%s.map(([t, v, lo, hi, e]) => { const p = ['', v, lo, hi, '', t, null, e]; return [rangeUnplaced(p), labRangeWords(p), labRangeWords(p, 'bare'), statusOf(p)?.text ?? null]; })"
+                      % json.dumps([[t, v, lo, hi, e if e == "<" else ""] for t, v, lo, hi, e in cases]), ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, SERIES = [];")
+        self.assertEqual([g[0] for g in got], [True, False, True, True, False, False, False, True, True, False])
+        self.assertEqual(got[0], [True, "may be in or out of its range, up to 14", "may be in or out of its range", None])
+        self.assertEqual(got[4], [False, "within its range, 0 to 14", "within its range", "In range"])
+        trop = {"name": "Troponin T", "unit": "ng/L", "imp": 3, "pts": [["2026-12-14T08:00:00", 50, None, 14, "", "<50"]]}
+        tail = "; 1 given only as above or below a number may be in or out of its range"
+        flags, _, head = self.says(trop, self.NA, keys=["Troponin T", "Sodium"])
+        self.assertEqual((flags, head), (["Nothing outside its reference range at its latest result" + tail + "."], "Nothing from the Dec 14 draw is outside its reference range" + tail))
+        self.assertEqual(self.latest(trop, self.NA)[0], "None of the 2 labs is outside its reference range at its latest result" + tail + ".")
+        find = self.share_find({"sections": [{"id": "results"}], "results": [{"label": "Troponin T", "results": [{"t": "2026-12-14T08:00:00", "value": "<50", "v": 50, "lo": None, "hi": 14, "flag": ""}]}]})
+        self.assertEqual(find[0], "1 test, the latest drawn Dec 14, 2026; none is outside its reference range or flagged on its report at its latest result" + tail + ". " + self.ONLY)
+        self.assertEqual(page_js("(() => { const s = {name: 'Troponin T', unit: 'ng/L', pts: [1, 2].map(i => Object.assign([null, i * 25, null, 14, '', '<' + i * 25], {ts: i}))}; return labFinding(s, s.pts); })()", SAY_FILES, SAY_PAGE),
+                         "Troponin T: 2 of the 2 results in this period may be in or out of their range, given only as above or below a number", "the trend's")
+        self.assertEqual(page_js("drawFinding(Date.parse('2026-12-14T08:00:00Z'), {flags: ['', ''], ranged: [true, true], unplaced: [true, false]})", ["dates.js", "ranges.js", "lab-ledger.js"],
+                                 "var DAY = 864e5, SERIES = [];").split("; ")[1], tail[2:], "the drawer's")
+
     def test_a_share_link_says_how_many_tests_came_with_no_range(self):
         one = lambda n, lo, hi, f="": {"label": n, "results": [{"t": "2026-12-14T08:00:00", "value": "7", "lo": lo, "hi": hi, "flag": f}]}   # noqa: E731
         find = lambda *r: self.share_find({"sections": [{"id": "results"}], "results": list(r)})[0]   # noqa: E731

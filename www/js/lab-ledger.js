@@ -36,10 +36,10 @@ function labRangeWords(p, only = null) {
     range = lo != null && hi != null ? `${lo} to ${hi}` : hi != null ? `${edge.includes("<") ? "under" : "up to"} ${hi}` : lo != null ? `${edge.includes(">") ? "over" : "at least"} ${lo}` : "",
     src = range && p.rs === "settings" ? ` (${RANGE_FROM_SETTINGS})` : "", f = FLAG_OF(p[4]);
   if (only === "figures") return range ? `range ${range}${src}` : "";   // where the status is said beside it already
-  if (only === "bare") return f && f.way ? `${f.way > 0 ? "above" : "below"} its range` : f ? "flagged on its report" : range ? "within its range" : "no reference range";   // where the range is shown beside it
+  if (only === "bare") return f && f.way ? `${f.way > 0 ? "above" : "below"} its range` : f ? "flagged on its report" : rangeUnplaced(p) ? "may be in or out of its range" : range ? "within its range" : "no reference range";   // where the range is shown beside it
   if (f && f.way) return `${f.way > 0 ? "above" : "below"} its range${range ? ", " + range + src : ""}`;
   if (f) return "flagged on its report" + (range ? ", range " + range + src : "");
-  return range ? `within its range, ${range}${src}` : "no reference range";
+  return rangeUnplaced(p) ? `may be in or out of its range, ${range}${src}` : range ? `within its range, ${range}${src}` : "no reference range";
 }
 /* a series' trend over the results pts (its sparkline, aria-hidden) said for a screen reader (#1532): "trend in the
    period: from 12.1 to 13.4, 6 results" from its first and last figures, "one result in the period" for a lone one.
@@ -93,10 +93,11 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
    any day, not only the latest): each result's flag, "" for none; its ▲ and ▼ outside their range, a ◆ flagged on its
    report and said so (#819). of: what they're from, in words ("this panel"), for "the Apr 20 draw" (its year said
    where it isn't this year's: the drawer opens a draw of any year). ranged: with flags, whether each result had a
-   range to be within (labHasRange), so results with none are said as such, as labFinding says them. Without flags (the
+   range to be within (labHasRange), so results with none are said as such, as labFinding says them; unplaced: whether
+   each is a bound its range can't place (ranges.js rangeUnplaced). Without flags (the
    Overview's and Labs' headlines), each lab's latest is counted the same way: its ▲ and ▼ outside, a ◆ flagged on its
    report and said so in the drawer's words (#1955: a ◆ was counted outside its range) */
-function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null, year = false} = {}) {
+function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [], upTo = null, year = false} = {}) {
   if (flags) {
     const n = flags.length, out = flags.filter(flagOut).length, dia = flags.filter(flagSaysNeither).length;
     if (!n) return null;
@@ -105,7 +106,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null,
     if (bare === n && !dia) return `${nResults(n)} from ${from}, none with a reference range`;
     return (out ? `${out} of ${nResults(n)} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
       : `Nothing from ${from} is outside its reference range`) + drawFlaggedWords(dia)
-      + noRangeWords(bare, n, n === 1 ? " result" : " results");
+      + noRangeWords(bare, n, n === 1 ? " result" : " results") + unplacedWords(unplaced.filter(Boolean).length);
   }
   const lastOf = s => upTo == null ? s.pts.at(-1) : s.pts.findLast(p => p.ts <= upTo);
   const drawn = draw ? SERIES.filter(s => !s.watch && lastOf(s)?.ts >= draw - 2 * DAY) : [];
@@ -119,6 +120,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null,
   if (bare === drawn.length && !dia) return `${nResults(bare)} from the ${day} draw, none with a reference range` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   return (out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
     : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from the ${day} draw is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, drawn.length === 1 ? " result" : " results")
+    + unplacedWords(drawn.filter(s => rangeUnplaced(lastOf(s))).length)
     + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
 }
 /* a draw's results flagged on their report alone (◆, a flag that says neither way, #819), said after what's outside its
@@ -132,12 +134,12 @@ const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flag
    "3 of 12 labs are outside their reference range at their latest results", "None of the 12 labs is outside its
    reference range at its latest result". other (#1268, Key labs' count of those its list leaves out): the flagged ones
    alone, "2 other labs are outside their reference range at their latest results".
-   bare: how many of the n came with no range to be outside of, said too.
+   bare: how many of the n came with no range to be outside of, unplaced: how many are a bound theirs can't place, said too.
    -> the sentence, without its full stop; null for no labs */
-function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0) {   // unsure (#1236): the labs whose latest is in words that can't be told flagged or not
+function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0, unplaced = 0) {   // unsure (#1236): the labs whose latest is in words that can't be told flagged or not
   if (!n) return null;
   const k = out + odd, its = k === 1 ? "its" : "their";
-  const more = (bare < n ? noRangeWords(bare, n) : "") + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+  const more = (bare < n ? noRangeWords(bare, n) : "") + unplacedWords(unplaced) + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   if (!k && bare === n) return `${n === 1 ? "The one lab has no" : `None of the ${n.toLocaleString("en-US")} labs has a`} reference range ${when(0)}${more}`;
   if (!k && unsure.length) return `${NONE_IN_NUMBERS} is outside its reference range ${when(0)}${more}`;
   if (!k) return `${n === 1 ? "The one lab isn't" : `None of the ${n.toLocaleString("en-US")} labs is`} outside its reference range ${when(0)}${more}`;
@@ -153,7 +155,7 @@ function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0) {
    sentence, without its full stop */
 function labFinding(s, pts, upTo = Infinity) {
   const flagged = pts.filter(p => p[4]), last = s.pts.at(-1), lastOut = flagged.at(-1), back = lastOut && pts.find(p => p.ts > lastOut.ts);
-  const after = pts.filter(p => !lastOut || p.ts > lastOut.ts), bare = after.filter(p => !labHasRange(p)).length, name = nice(s.name);
+  const after = pts.filter(p => !lastOut || p.ts > lastOut.ts), bare = after.filter(p => !labHasRange(p)).length, vague = after.filter(rangeUnplaced).length, name = nice(s.name);
   const words = SERIES.filter(x => !x.watch && testOf(x) === testOf(s)).flatMap(x => x.txt || []).map(p => [zParse(p[0]), p[1]])
     .filter(([t]) => t > last.ts && t < upTo).sort((a, b) => a[0] - b[0]).at(-1);
   if (words) return (last[4] ? `${name} was ${FLAG_OF(last[4]).word} at ${last[5] || fmtNum(last[1])} ${s.unit} on ${fmtD(last.ts)}` : `${name}: ${nResults(pts.length)} given in numbers in this period`)
@@ -161,6 +163,7 @@ function labFinding(s, pts, upTo = Infinity) {
   return last[4] ? `${name} is ${FLAG_OF(last[4]).word} at ${last[5] || fmtNum(last[1])} ${s.unit}, as of ${fmtD(last.ts)}`
     : !pts.some(labHasRange) ? `${name}: ${nResults(pts.length)} in this period, none with a reference range`
     : bare ? `${name}: ${bare} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} came with no reference range`
+    : vague ? `${name}: ${vague} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} may be in or out of ${vague === 1 ? "its" : "their"} range, given only as above or below a number`
     : back ? `${name} has been within its reference range since ${zdate(back.ts).toLocaleDateString(undefined, {month: "long", year: "numeric"})}, after ${flagged.length} result${flagged.length === 1 ? "" : "s"} outside it in this period`
     : `${name} stayed within its reference range over this period`;
 }

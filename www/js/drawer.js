@@ -481,8 +481,8 @@ const rowsOut = (d, ev) => rowsFlags(d, ev).length;
    row's flag as its table marks it. In an Overview card's finding style (.ov-feat-find). ds: [details, event] each */
 function resultFinding(ds, at, of) {
   const rows = ds.flatMap(([d, ev]) => (d?.rows || []).map((row, i) => { const p = rowPoint(d, i, ev), f = rowFlag(d, i, ev, p);
-    return [f, p ? labHasRange(p.p) : !!f || !!String(row[3] ?? "").trim()]; }));   // a range: its result's, else its report's as printed
-  const said = drawFinding(at, {flags: rows.map(r => r[0]), of, ranged: rows.map(r => r[1])});
+    return [f, p ? labHasRange(p.p) : !!f || !!String(row[3] ?? "").trim(), !!p && rangeUnplaced(p.p)]; }));   // a range: its result's, else its report's as printed
+  const said = drawFinding(at, {flags: rows.map(r => r[0]), of, ranged: rows.map(r => r[1]), unplaced: rows.map(r => r[2])});
   return said ? el("p", {class: "ov-feat-find res-find", text: said + "."}) : null;
 }
 /* a report's range as printed, read by the page's one reader (ranges.js valueRead, #874): its two ends ("3.5 - 5.1",
