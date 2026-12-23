@@ -209,11 +209,11 @@ function ckBand(g, steps, x, y, L, R, T, B, dash = false) {
 /* the band's numbers at the right of the plot, in ink: words ("13.5–17.5 on report") for the step st at the right end,
    set right-aligned at R, inside the band under its top edge, else over its foot, else just outside it, whichever is
    the first clear of every point (pts: [px, py]) and of the labels placed already (taken), inside the plot, T to B; L
-   to R too, its first word alone where the words are wider (larger text, #622). Where none at the right is clear, the
+   to R too, one alone (its first word) where the words are wider (larger text, #622). Where none at the right is clear, the
    first clear at the plot's left, then its first word alone at the right or the left (#1074: over the curve at 200%
    text). Its offsets grow with the text (ckK). -> its box [x0, x1, baseline], or null */
-function ckBandLabel(g, words, st, y, R, T, B, pts, L = 0, taken = []) {
-  const w = t => labelW(t, "ck-ref"), one = words.split(" ")[0], x1 = R - 4;
+function ckBandLabel(g, words, st, y, R, T, B, pts, L = 0, taken = [], one = words.split(" ")[0]) {
+  const w = t => labelW(t, "ck-ref"), x1 = R - 4;
   if (x1 - w(words) < L) words = one;
   return ckRefAt(g, words, st, y, x1 - w(words), x1, T, B, pts, taken,
     [[words, L + 4, L + 4 + w(words)], [one, x1 - w(one), x1], [one, L + 4, L + 4 + w(one)]]);
