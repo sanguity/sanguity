@@ -232,7 +232,8 @@ _STATUSES = {"final": "Final", "preliminary": "Preliminary", "partial": "Partial
 _CHANGED = ("Corrected", "Amended")
 _IS = "(?:" + "|".join(_STATUSES) + ")"
 _REPORT = r"(?:lab(?:oratory)? )?report"
-_DATED = r"(?: issued| dated?)?:?(?: (?:#|no\.? )?\d[\d/.: -]*(?:[AP]M)?(?: ?[ECMP][SD]T)?)?"   # "03/16/2026", "Issued 03/16/2026", "#2"
+_DATED = (r"(?: issued| dated?)?:?(?: (?:#|no\.? )?\d{1,4}(?:[/.-]\d{1,4}){0,2}"   # "03/16/2026", "Issued 03/16/2026 10:30 AM EST", "#2"
+          r"(?:,? \d\d?:\d\d(?::\d\d)?)?(?: ?[AP]M)?(?: ?[ECMP][SD]T)?)?")
 # where a header says the report's own status: after "status", or as all a cell (they're parted by "|" here) says before a
 # comma, a dash or its end: "CORRECTED REPORT 03/16/2026", "PRELIMINARY - not all tests complete", "This report has been corrected"
 _SAYS_STATUS = re.compile(rf"(?:\breport |(?:^|\|)[*\-: ]*)status[ :|-]*({_IS}(?:[ ,/&(-]+{_IS})*)\b"
