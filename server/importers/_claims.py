@@ -17,11 +17,12 @@ that re-filing against the stays from every source it reads.
 """
 import collections
 import hashlib
+import itertools
 import json
 import re
 
 from . import common
-from .common import iso, number_text
+from .common import Check, NotRead, iso, number_text
 
 
 def money(x):
@@ -125,12 +126,21 @@ def claim_keys(name, pairs):
 
 
 VOIDED = re.compile(r"\W*(?:void(?:ed)?|cancell?ed)\b", re.I)
+PENDING = re.compile(r"\W*(?:pend(?:ing|ed)?|processing|in[ -]?(?:process|progress|review)|under review|received|submitted|open|not (?:yet )?processed)\b", re.I)
+DENIED = re.compile(r"denied|rejected|not covered", re.I)
+
+
+def stage(status):
+    """How far a claim's status says it is: 0 pending, 1 decided (or not said), 2 voided or cancelled. An insurer's word of a
+    later stage is its later word, whatever the files that say so are called."""
+    s = str(status or "").replace("_", " ")
+    return 2 if VOIDED.match(s) else 0 if PENDING.match(s) else 1
 
 
 def voided(status, day, billed, owe, taken_back):
     """Whether a claim's (or a row's) status says the insurer voided or cancelled it, so its amounts aren't owed. Not one whose
     amounts the file takes back itself: taken_back, the (day, billed, owe) of its negative rows, their signs turned."""
-    return bool(VOIDED.match(str(status or ""))) and (billed or 0) >= 0 and (owe or 0) >= 0 and (day, billed, owe) not in taken_back
+    return stage(status) == 2 and (billed or 0) >= 0 and (owe or 0) >= 0 and (day, billed, owe) not in taken_back
 
 
 def negatives(rows):
@@ -146,11 +156,89 @@ def voided_as_zero(n):
 class Claims:
     """Collects claim and pharmacy events, their details and Costs rows the way build.py's add() and cost_row() do."""
 
-    def __init__(self, name):
-        self.name = name
+    def __init__(self, name, unit=("entry", "entries")):
+        self.name, self.unit = name, unit   # unit: what one of a claim number's is called, one and more
         self.events, self.details, self.costs, self.warnings = [], {}, [], []
         self._keys = set()
         self.repeated = self.voided = 0
+        self.back, self.newest = set(), {}   # over()'s: the amounts the upload takes back, and each file's latest day
+        self.again = self.pending = self.partial = 0   # the rows settled() left out
+        self.differ = self.mixed = 0   # the claim numbers whose files don't agree
+
+    def over(self, rows):
+        """Every (file, row) of the upload, before settled() is asked of its claim numbers one by one."""
+        self.back = negatives((r["t"][:10], r["billed"], r["owe"]) for _, r in rows)
+        for rel, r in rows:
+            self.newest[rel] = max(self.newest.get(rel, ""), r["t"])
+
+    def dead(self, r):
+        """Whether a row counts as $0: voided(), of a row."""
+        return voided(r["status"], r["t"][:10], r["billed"], r["owe"], self.back)
+
+    def settled(self, came, whole=False):
+        """The rows that count of one claim number, from every file of an upload: came, [(file, row)], a row a dict with t,
+        status, billed, paid, owe, desc and code (and denied, where the file says it apart). No file's name nor the order of rows
+        matters:
+        1. A line that several files give at one stage counts once, as when the files are uploaded one after the other: the rows
+           of one file, chosen by what no row voids, then by how many times it has the line, how late its claims go, and the
+           higher share. A line is a day, service, code and amount billed; with whole, a row is a whole claim, told by its day.
+        2. The insurer's latest word counts: a voided row takes out the one it voids (the same line, each amount the same or now
+           0; one for one), and a pending row gives way to its line's decided or voided one.
+        3. A voided row beside others that count is left out. With no others, voided rows are what's given back, for the caller to
+           count as $0 (dead())."""
+        said = [f for f in ("desc", "code") if all(r[f] for _, r in came)]   # what tells its lines apart, besides the day
+        line = lambda r: (r["t"], *(" ".join(r[f].split()).lower() for f in said))   # noqa: E731
+        at = lambda r: (line(r), 0 if whole else r["billed"])   # noqa: E731
+        owed = lambda r: (r["billed"] or 0) >= 0 and (r["owe"] or 0) >= 0   # noqa: E731
+        amounts = lambda rows: collections.Counter((r["billed"], r["paid"], r["owe"], bool(r.get("denied") or DENIED.search(str(r["status"])))) for r in rows)   # noqa: E731
+        by_void = lambda r: ((line(r), b, o) for b, o in itertools.product((r["billed"], 0), (r["owe"], 0)))   # noqa: E731
+        voids = {(line(r), r["billed"], r["owe"]) for _, r in came if stage(r["status"]) == 2}
+        stands = lambda rows: not any(v in voids for r in rows for v in by_void(r))   # noqa: E731
+        given, differ = {}, False
+        for rel, r in came:
+            given.setdefault((stage(r["status"]), at(r)), {}).setdefault(rel, []).append(r)
+        kept = []   # (stage, the files that have its line, row)
+        for (how, _), by in given.items():
+            best = max(by, key=lambda f: (stands(by[f]), len(by[f]), self.newest[f], sum(r["owe"] or 0 for r in by[f]),
+                                          sorted(str(list(r.values())) for r in by[f])))   # (the last so that no file's name decides)
+            for rel, rows in by.items():
+                if rel != best and amounts(rows) <= amounts(by[best]):
+                    self.again += len(rows)
+                elif rel != best:
+                    differ = differ or how < 2 and stands(rows)
+            kept += [(how, by.keys(), r) for r in by[best]]
+        later = {(line(r), billed) for how, _, r in kept if how and owed(r) for billed in (at(r)[1], 0)}
+        for low in (0, 1):
+            voids = collections.Counter((line(r), r["billed"], r["owe"]) for how, _, r in kept if how == 2)
+            rest = []
+            for how, by, r in kept:
+                if how == low and owed(r):
+                    void = next((v for v in by_void(r) if voids[v] > 0), None)
+                    if void:
+                        voids[void] -= 1
+                    if void or not low and at(r) in later:
+                        self.pending += not low
+                        continue
+                rest.append((how, by, r))
+            kept = rest
+        live = [x for x in kept if not self.dead(x[2])]
+        if live:
+            self.partial += len(kept) - len(live)
+            kept = live
+        self.differ += differ
+        self.mixed += not set(kept[0][1]).intersection(*(by for _, by, _ in kept[1:]))
+        of = {id(r) for _, _, r in kept}
+        return [r for _, r in came if id(r) in of]
+
+    def latest(self, came):
+        """The claims that count of an insurer's own files: came, [(file, the claim's number or id, its row for settled(), the
+        claim)], given back as [claim] in the order they came in."""
+        rows, groups = [(rel, {"desc": "", "code": "", **r}) for rel, _, r, _ in came], {}
+        self.over(rows)
+        for (_, cid, _, _), x in zip(came, rows):
+            groups.setdefault((str(cid), x[1]["t"]), []).append(x)
+        of = {id(r) for x in groups.values() for r in self.settled(x, whole=True)}
+        return [claim for (_, _, _, claim), (_, r) in zip(came, rows) if id(r) in of]
 
     def key(self, *candidates):
         """The first candidate key not used yet; None (and the claim is left out) when every one is taken."""
@@ -190,11 +278,30 @@ class Claims:
     def category(self, title, lines, prov, date):
         return care_category("medical", title, lines, prov, date, self.events)
 
+    def left_out(self):
+        """What settled() left out or couldn't settle, and the claims counted as $0, as warnings."""
+        out, rows = [], lambda n: f"{n} {{}}{self.unit[n != 1]}"
+        if self.voided:
+            out.append(voided_as_zero(self.voided))
+        if self.partial:
+            out.append(Check(f"Left out {rows(self.partial).format('voided ')} of {'a claim that has' if self.partial == 1 else 'claims that have'} others: "
+                             f"check {'its' if self.partial == 1 else 'their'} amounts."))
+        if self.pending:
+            out.append(f"Left out {rows(self.pending).format('pending ')} that this upload also has as processed or voided.")
+        if self.again:
+            out.append(f"Left out {rows(self.again).format('')} that another file of this upload has too.")
+        if self.mixed:
+            out.append(Check(f"{self.mixed} claim number{'s have' if self.mixed != 1 else ' has'} different rows in two files of this upload, and "
+                             "they were added up as lines of one claim. Check the amounts if one file corrects the other."))
+        if self.differ:
+            out.append(Check(f"{self.differ} claim number{'s have' if self.differ != 1 else ' has'} other amounts in another file of this upload. "
+                             "Those kept are from the file with the latest claims, or the higher share where the files don't tell. Check them."))
+        return out
+
     def result(self, skipped_no_date=0):
         if (big := sum(c.get(k) is None for c in self.costs for k in ("billed", "paid", "owe"))):
             self.warnings.append(too_large_left_out(big))
-        if self.voided:
-            self.warnings.append(voided_as_zero(self.voided))
+        self.warnings += self.left_out()
         if skipped_no_date:
             self.warnings.append(f"{skipped_no_date} claim{'s' if skipped_no_date != 1 else ''} had no service date and "
                                  f"{'were' if skipped_no_date != 1 else 'was'} left out.")
@@ -225,11 +332,30 @@ def deductible(*places, keys=("deductible", "deductibleAmount", "appliedToDeduct
     return None
 
 
-def load_json(files, rel):
+def load_json(files, rel, spent=None):
     try:
-        return common.load_json(files[rel], rel)   # refused before it's read if it would take too much memory (#1186)
+        return common.load_json(files[rel], rel, spent)   # refused before it's read if it would take too much memory (#1186)
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{rel} isn't readable JSON ({e.__class__.__name__}).") from None
+
+
+def load_all(files, rels, right, wrong):
+    """([(file, its JSON)], notes of those not read) for an insurer's files of one upload, right(JSON) saying whether one is an
+    export of its. Raises ValueError, saying wrong of the file, when none can be read."""
+    out, errors, spent = [], [], [0]
+    for rel in rels:
+        try:
+            raw = load_json(files, rel, spent)
+            if not right(raw):
+                raise ValueError(f"{rel} {wrong}")
+            out.append((rel, raw))
+        except common.TooLarge:   # the whole upload's refusal
+            raise
+        except ValueError as e:
+            errors.append((rel, e))
+    if errors and not out:
+        raise errors[0][1]
+    return out, [NotRead(f"Not read: {e}", rel, why=True) for rel, e in errors]
 
 
 def json_candidates(files, preferred="claims.json"):
@@ -243,4 +369,4 @@ def head(path, n=64 * 1024):
         return f.read(n).decode("utf-8", "replace")
 
 
-__all__ = ["money", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "is_facility"]
+__all__ = ["money", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "stage", "is_facility"]

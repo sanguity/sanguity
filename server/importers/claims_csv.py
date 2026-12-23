@@ -12,15 +12,15 @@ Rows that share a claim number are one claim: their amounts are added up and eac
 claims become `claim` events and pharmacy rows `rx` events, each with a Costs row whose care category is found the
 way build.py finds it for UHC and BCBS claims (from the codes, else the descriptions and provider).
 
-A row the insurer marked voided or cancelled is left out and counted in a warning, unless the file takes its amounts back
-in a negative row of its own.
+One claim number in several states, in one file or in several of an upload, counts as the insurer's latest word has it, voided
+over processed over pending, whatever the files' names and order, and a line that several files give counts once, as uploading
+them one after the other would (_claims.Claims.settled). Different lines are added up, and the review says to check them. A claim the insurer marked voided
+or cancelled is kept with its status and counts as $0, so one saved before is updated; a voided row beside others that count is
+left out with a warning; neither where the file takes its amounts back in a negative row of its own.
 
 Source keys: "claims-csv:<claim number>", or for a row without one "claims-csv:h:" + a hash of the date, provider,
 description and amounts. Two identical rows without a claim number are one claim listed twice: the second is left
-out with a warning. Several files in one upload that overlap: a row of a claim number that an earlier file has too, the
-same in every column read, is read once and counted in a warning, as uploading the files one after the other would; rows
-of one claim number that differ between files are added up, and the review says to check them. How claims link to visits:
-see `_claims`.
+out with a warning. How claims link to visits: see `_claims`.
 """
 import collections
 import csv
@@ -28,7 +28,7 @@ import io
 import re
 
 from . import csv_labs as _csv
-from ._claims import Claims, hkey, negatives, nice_drug, voided, voided_as_zero
+from ._claims import DENIED as _DENIED, Claims, hkey, nice_drug, stage
 from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
 
 NAME = "claims-csv"
@@ -81,7 +81,6 @@ TEMPLATE = ("Date of service,Provider,Description,Code,Billed,Plan paid,You owe,
 
 _LOOKUP = {s: f for f, spellings in FIELDS.items() for s in spellings}
 _PHARMACY = re.compile(r"pharm|\brx\b|drug|prescription", re.I)
-_DENIED = re.compile(r"denied|rejected|not covered", re.I)
 
 
 def _field(header):
@@ -291,42 +290,22 @@ def parse(files, mapping=None, insurer=None):
             group = ("claim", row["insurer"], row["claim"]) if row["claim"] else ("row", rel, line)
             claims.setdefault(group, []).append((rel, row))
 
-    back = negatives((r["t"][:10], r["billed"], r["owe"]) for came in claims.values() for _, r in came)
-    gone, order = 0, {rel: n for n, (rel, _, _) in enumerate(found)}
-    for group, came in claims.items():
-        # a voided row beside the claim's others is left out, with the one it voids in an earlier file; a claim with no
-        # other is kept as voided, its amounts $0 (_add)
-        void = [(order[rel], r) for rel, r in came if voided(r["status"], r["t"][:10], r["billed"], r["owe"], back)]
-        if not void:
-            continue
-        gone += 1
-        same = lambda r, v: all(r[k] == v[k] for k in ("t", "billed", "owe"))   # noqa: E731
-        live = [(rel, r) for rel, r in came if not any(r is v or n > order[rel] and same(r, v) for n, v in void)]
-        claims[group] = live or [(rel, {**r, "void": True}) for rel, r in came if any(r is v for _, v in void)]
-    if gone:
-        warn.add(voided_as_zero(gone))
-    again, mixed = 0, 0   # rows an earlier file of the upload has too; claim numbers whose rows differ between files
-    for group, came in claims.items():
-        kept, have = [], collections.Counter()   # a row's times so far: the most any one file has it
-        for rel in dict.fromkeys(rel for rel, _ in came):
-            mine = collections.Counter()
-            for row in (r for f, r in came if f == rel):
-                same = tuple(row.items())
-                mine[same] += 1
-                if mine[same] > have[same]:
-                    kept.append((rel, row))
-            have |= mine
-        again += len(came) - len(kept)
-        mixed += len({rel for rel, _ in kept}) > 1
-        claims[group] = [row for _, row in kept]
-    if again:
-        warn.add(f"Left out {again} row{'s' if again != 1 else ''} that another file of this upload has too.")
-    if mixed:
-        warn.add(Check(f"{mixed} claim number{'s have' if mixed != 1 else ' has'} different rows in two files of this upload, and "
-                       "they were added up as lines of one claim. Check the amounts if one file corrects the other."))
-    out = Claims(NAME)
-    for group, rows in sorted(claims.items(), key=lambda g: "void" in g[1][0]):   # (one with no claim number, voided, never takes its live twin's key)
-        _add(out, rows, insurer or INSURER)
+    out = Claims(NAME, ("row", "rows"))
+    out.over([x for came in claims.values() for x in came])
+    dead, rows_of = out.dead, {group: out.settled(came) for group, came in claims.items()}
+    # a claim with no number goes by its content, and the first one added has it: the furthest along, but not a voided one
+    # whose own file has it again as it was
+    same = lambda r: tuple(r[k] for k in ("t", "provider", "desc", "code", "billed", "paid", "owe"))   # noqa: E731
+    twins = {(group[1], same(rows[0])) for group, rows in rows_of.items() if group[0] == "row" and not dead(rows[0])}
+
+    def turn(item):
+        group, rows = item
+        if group[0] == "claim":
+            return 3 if dead(rows[0]) else 1
+        return 3 if dead(rows[0]) and (group[1], same(rows[0])) in twins else 2 - stage(rows[0]["status"])
+
+    for group, rows in sorted(rows_of.items(), key=turn):
+        _add(out, rows, insurer or INSURER, dead(rows[0]))
     if out.repeated:
         warn.add(f"Left out {out.repeated} claim{'s' if out.repeated != 1 else ''} listed twice (same date, provider and amounts).")
         out.repeated = 0
@@ -338,7 +317,7 @@ def parse(files, mapping=None, insurer=None):
     return res
 
 
-def _add(out, rows, default_insurer):
+def _add(out, rows, default_insurer, void):
     first = rows[0]
     t = min(r["t"] for r in rows)
     date = t[:10]
@@ -346,7 +325,7 @@ def _add(out, rows, default_insurer):
     billed, paid, owe = (round(sum(r[f] for r in rows), 2) for f in ("billed", "paid", "owe"))
     was = (billed, paid, owe)   # its key without a claim number, the same once it's voided
     ded = round(sum(r["ded"] or 0.0 for r in rows), 2) if any(r["ded"] is not None for r in rows) else None
-    if first.get("void"):
+    if void:
         billed = paid = owe = 0.0
         ded = None if ded is None else 0.0
     insurer = first["insurer"] or default_insurer
@@ -360,6 +339,7 @@ def _add(out, rows, default_insurer):
         key = out.key(hkey(NAME, date, prov, first["desc"], first["code"], *was))
     if not key:
         return
+    out.voided += void
     pharmacy = any(_PHARMACY.search(r["kind"]) for r in rows) or "pharmacy" in [r["kind"].lower() for r in rows]
     if pharmacy:
         name = first["desc"]
