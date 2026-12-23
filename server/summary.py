@@ -458,11 +458,18 @@ def unknown(s, n):
     return isinstance(m, dict) and bool(m.get("unknown"))
 
 
+def expects_other(s, n):
+    """Whether the report of text result n of series s gives other words as its range and no flag (crossmatch.other_words)."""
+    marks = s.get("txtFlags")
+    m = marks.get(str(n)) if isinstance(marks, dict) else None
+    return isinstance(m, dict) and bool(m.get("other"))
+
+
 def flag_word(s, n):
     """{"flag": "High", "Low" or "Flagged"} of text result n of series s where its own report flags it, {"unknown": True}
-    where that can't be told, else {}."""
+    where that can't be told ("other": True too where its report expects other words), else {}."""
     f = out_of_range({"flag": text_flag(s, n)[0]})
-    return {"flag": f} if f else {"unknown": True} if unknown(s, n) else {}
+    return {"flag": f} if f else {"unknown": True, **({"other": True} if expects_other(s, n) else {})} if unknown(s, n) else {}
 
 
 def range_unknown(s, n):
@@ -484,16 +491,29 @@ def not_judged(names):
     return f"{', '.join(names[:3])}{more}: given in words, not judged here"
 
 
+def not_judged_said(names, expected):
+    """The summary's sentence for them, in its preview and PDF: every one whose report expects other words (expected:
+    [[label, its words, their day where a later result of the test is in other words, else None]]) by name with its
+    words, then the rest (names holds all, those first) as not_judged names them."""
+    if not expected:
+        return f"{not_judged(names)}."
+    said = [f"{label}: {text}" + (f" on {fmt_date(d)}" if d else "") for label, text, d in expected]
+    rest = names[len(expected):]
+    said += rest[:3] + ([f"and {len(rest) - 3:,} more"] if len(rest) > 3 else [])
+    return f"Given in words, not judged here: {'; '.join(said)}."
+
+
 def none_out(s):
-    """What the out-of-range list says with nothing in it: none are, but for the results in words that can't be told."""
-    names = s.get("not_judged")
-    return ("No results given in numbers since then are outside the reference range on their own report. " + not_judged(names) + "."
-            if names else "No results since then are outside the reference range on their own report.")
+    """What the out-of-range list says with nothing in it: none are, but for the results in words that can't be told, and
+    which tests have results dated ahead of today."""
+    said = ("No results given in numbers since then are outside the reference range on their own report. " + s["not_judged_said"]
+            if s.get("not_judged") else "No results since then are outside the reference range on their own report.")
+    return said + (f" {ahead_said(s['ahead'])}" if s.get("ahead") else "")
 
 
 def words(data, day=_day):
     """(#1236) The results given in words ("Detected", "No growth"), which _series leaves out (it reads numbers):
-    {name: [{"t", "d", "w", "text", "flag", "range", "unknown", "range_unknown", "src"}]}, each name's oldest first; one from two imports (the same
+    {name: [{"t", "d", "w", "text", "flag", "range", "unknown", "other", "range_unknown", "src"}]}, each name's oldest first; one from two imports (the same
     time and words) once, with the flag either report gives it. day: as _series'."""
     imports, by = data.get("imports") or {}, {}
     for s in data.get("labs") or []:
@@ -505,9 +525,10 @@ def words(data, day=_day):
             if not text or not _day(x[0]):
                 continue
             f, rng = text_flag(s, n)
-            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "unknown": True, "range_unknown": False, "srcs": {}})
+            p = by.setdefault(s["name"], {}).setdefault((str(x[0]), text), {"t": x[0], "d": day(x[0]), "w": _day(x[0]), "text": text, "flag": "", "range": "", "unknown": True, "other": False, "range_unknown": False, "srcs": {}})
             p["srcs"][src] = 1
             p["unknown"] = p["unknown"] and unknown(s, n)
+            p["other"] = p["other"] or expects_other(s, n)
             if f and not p["flag"]:
                 p["flag"], p["range"], p["range_unknown"] = f, rng, range_unknown(s, n)
     return {name: [{**p, "src": "; ".join(x for x in p.pop("srcs") if x)} for p in sorted(ps.values(), key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))]
@@ -604,10 +625,14 @@ def _counted(late):
     return [[label, len(x)] for label, x in sorted(late.items(), key=lambda x: x[0].lower())]
 
 
+def _tests_said(late):
+    """"Potassium (1 result), Sodium (2 results)": every test by name."""
+    return ", ".join(f"{name} ({n:,} result{'' if n == 1 else 's'})" for name, n in late)
+
+
 def ahead_said(late):
-    """"Potassium (1 result)", three tests by name and how many more."""
-    more = f" and {len(late) - 3:,} more" if len(late) > 3 else ""
-    return ", ".join(f"{name} ({n:,} result{'' if n == 1 else 's'})" for name, n in late[:3]) + more
+    """The sentence that names every test with results dated ahead of today (late: _counted)."""
+    return f"Dated ahead of today: {_tests_said(late)}."
 
 
 def build(db, pid, uid, profile_name, opts):
@@ -665,8 +690,8 @@ def build(db, pid, uid, profile_name, opts):
 
     out = {"profile": profile_name, "prepared": now, "date_format": date_format(db, uid), "for": upcoming[appt] if appt is not None else None,
            "since": {"date": since, "label": label}, "sections": wanted, "notice": NOTICE,
-           # (#1567) how many lab results since then, and in all: with none since, both files say so first
-           "results": {"since": sum(p["d"] > since for ps in [*(s["pts"] for s in each(series)), *said.values()] for p in ps),
+           # (#1567) how many lab results since then (up to today), and in all: with none since, both files say so first
+           "results": {"since": sum(since < p["d"] <= now for ps in [*(s["pts"] for s in each(series)), *said.values()] for p in ps),
                        "all": sum(len(s["pts"]) for s in each(series)) + sum(map(len, said.values()))}}
     out["left_out_conditions"] = len(every) - len(kept)   # (#1373) how many, never which: the log's
     if "allergies" in wanted:
@@ -677,10 +702,33 @@ def build(db, pid, uid, profile_name, opts):
         other = [c for c in kept if not c["active"]]
         out["conditions"] = {"current": [c for c in kept if c["active"]], "other": other[:MAX_OTHER_CONDITIONS],
                              "more": max(0, len(other) - MAX_OTHER_CONDITIONS), "unticked": len(every) - len(kept)}
+    if {"out_of_range", "trends"} & set(wanted):   # said under either's table, so nothing reads as if every result was looked at
+        ahead, names, expected = {}, [], []
+        for s in each(series):
+            _ahead(ahead, common.display_name(s["name"], nick, shown), s["pts"], now)
+        for name, ps in said.items():
+            label = common.display_name(name, nick, shown)
+            _ahead(ahead, label, ps, now)
+            if not any(p["unknown"] and p["d"] > since for p in ps):
+                continue
+            names.append(label)   # (#1236)
+            others = [p for p in ps if p["unknown"] and p["other"] and since < p["d"] <= now]
+            if others:   # its words, with their day where the test's latest words up to today are others
+                q, last = others[-1], _latest(ps, now)
+                expected.append([label, q["text"] if len(q["text"]) <= 60 else q["text"][:59] + "…",
+                                 None if (q["d"], q["text"]) == (last["d"], last["text"]) else q["d"]])
+        if ahead:
+            out["ahead"] = _counted(ahead)
+        if names:
+            expected.sort(key=lambda x: x[0].lower())
+            first = [x[0] for x in expected]
+            out["not_judged"] = first + sorted((n for n in names if n not in first), key=str.lower)
+            if expected:
+                out["not_expected"] = expected
+            with dated(out):
+                out["not_judged_said"] = not_judged_said(out["not_judged"], expected)
     if "out_of_range" in wanted:
-        if (names := [common.display_name(n, nick, shown) for n, ps in said.items() if any(p["unknown"] and p["d"] > since for p in ps)]):
-            out["not_judged"] = sorted(names, key=str.lower)   # (#1236: said, so nothing reads as if every result was looked at)
-        rows, late = [], {}   # late: by label, the flagged results dated ahead of today
+        rows = []
         for s in each(series):   # a lab in two units: each its own row (#781)
             name = s["name"]
             recent = [p for p in s["pts"] if p["d"] > since]
@@ -688,7 +736,6 @@ def build(db, pid, uid, profile_name, opts):
             if not flagged:
                 continue
             p = _latest(flagged, now)
-            _ahead(late, common.display_name(name, nick, shown), flagged, now)
             rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": value_text(p), "unit": s["unit"],
                          "flag": out_of_range(p), "range": range_text(p), "date": p["d"], "source": p["src"],
                          "out": len(flagged), "of": len(recent), "key": name in key_labs,
@@ -698,7 +745,6 @@ def build(db, pid, uid, profile_name, opts):
             flagged = [p for p in recent if p["flag"]]
             if flagged:
                 p = _latest(flagged, now)
-                _ahead(late, common.display_name(name, nick, shown), flagged, now)
                 rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": p["text"], "unit": "", "flag": out_of_range(p),
                              "range": p["range"], "date": p["d"], "source": p["src"], "out": len(flagged), "of": len(recent), "key": name in key_labs,
                              "words": True, **({"range_unknown": True} if p["range_unknown"] else {})})
@@ -706,8 +752,6 @@ def build(db, pid, uid, profile_name, opts):
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
         out["out_of_range"] = rows
-        if late:
-            out["out_of_range_ahead"] = _counted(late)
     if "trends" in wanted:
         rows, late = [], {}
         for name, s in ((n, s) for n in trend_names for s in [series[n], *series[n]["also"]]):   # each unit its row (#781)
@@ -767,7 +811,16 @@ def build(db, pid, uid, profile_name, opts):
     out["extra"] = extra
     if any(map(from_settings, out.get("out_of_range") or [])) or any(map(uses_settings, out.get("trends") or [])):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
-    out["notes"] = notes(out)
+    with dated(out):
+        out["notes"] = notes(out)
+        if "out_of_range" in out and not out["out_of_range"]:
+            out["none_out"] = none_out(out)
+        if not out["results"]["since"] and out.get("ahead") and {"out_of_range", "trends"} & set(wanted):
+            # (with no result up to today, a section with nothing in it is left out: its names are said up top then)
+            named = out.get("out_of_range") or ("out_of_range" not in out and out.get("trends"))
+            n = sum(x[1] for x in out["ahead"])
+            out["lead_ahead"] = (f"{n:,} result{' is' if n == 1 else 's are'} dated ahead of today." if named
+                                 else ahead_said(out["ahead"]))
     return out
 
 
@@ -844,8 +897,8 @@ def notes(s):
                                + "." + (FLAGGED_NOTE if any(map(ranges.says_neither, flags)) else "")
                                + (BOUND_NOTE if any(ranges.comparator(r["value"]) for r in oor if not r.get("words")) else "")
                                + (WORDS_NOTE if any(r.get("words") for r in oor) else "")
-                               + (f" {not_judged(s['not_judged'])}." if s.get("not_judged") else "")
-                               + (f" Dated ahead of today: {ahead_said(s['out_of_range_ahead'])}." if s.get("out_of_range_ahead") else ""))
+                               + (f" {s['not_judged_said']}" if s.get("not_judged") else "")
+                               + (f" {ahead_said(s['ahead'])}" if s.get("ahead") else ""))
     if tr:
         sets = any(map(uses_settings, tr))   # its Now's range, or its sparkline's and chart's band (#649)
         flagged = any(ranges.says_neither((r[k] or {}).get("flag")) for r in tr for k in ("then", "now"))
@@ -856,12 +909,20 @@ def notes(s):
                          + (" A Then judged against a range other than its row's (its Now's) gives it in its cell (“report "
                             "range” or “settings range” and its numbers)." if any((r["then"] or {}).get("own") for r in tr) else "")
                          + (BOUND_NOTE if any(p[2] and ranges.comparator(p[6]) for r in tr for p in r["spark"]) else "")
-                         + (" Change: not worked out from a value given as “<5” or “>90”." if any(r["change"] == NOT_WORKED_OUT for r in tr) else "")
-                         + (f" Dated ahead of today, so not in Then, Now or Change: {ahead_said(s['trends_ahead'])}." if s.get("trends_ahead") else ""))
+                         + (" Change: not worked out from a value given as “<5” or “>90”." if any(r["change"] == NOT_WORKED_OUT for r in tr) else ""))
         drawn = [r for r in tr if sum(1 for p in r["spark"] if p[1] is not None) > 1]   # (_charts': two results or more)
         if drawn:
             out["charts"] = ("Charts: the last result on or before that day and each since (with none since, the last few), the "
                              + band_note(drawn))
+    if "trends" in s:
+        late = s.get("trends_ahead") or []
+        more = [f"Dated ahead of today, so not in Then, Now or Change: {_tests_said(late)}."] if late else []
+        if "out_of_range" not in s:   # (said there otherwise: never twice)
+            more += [s["not_judged_said"]] if s.get("not_judged") else []
+            rest = [x for x in s.get("ahead") or [] if x[0] not in {y[0] for y in late}]
+            more += [ahead_said(rest)] if rest else []
+        if more:
+            out["trends"] = " ".join([*([out["trends"]] if "trends" in out else []), *more])
     return out
 
 
@@ -1225,6 +1286,9 @@ def _render(s, charts):
         lay.y -= 10
         p.text(MARGIN, lay.y, lead, 11, True, INK)
         lay.y -= 4
+        if s.get("lead_ahead"):
+            lay.y -= 10
+            lay.note(s["lead_ahead"], 9, INK)
 
     labels, said = dict(sections()), s.get("notes") or notes(s)
     for sid in s["sections"]:
@@ -1292,6 +1356,8 @@ def _render(s, charts):
                 lay.heading(f"Trends since {fmt_date(since['date'])}", len(rows))
                 if not rows:
                     lay.note("None of the key labs has results. Pick labs on the summary page, or set the key labs in Settings.")
+                    if said.get("trends"):
+                        lay.note(said["trends"], 7.5)
                     continue
                 lay.table(sid, TREND_COLS,
                           rows, lambda r: [r["label"] + units.unit_after(r["label"], units.said(r["unit"])),   # (#1695: once)

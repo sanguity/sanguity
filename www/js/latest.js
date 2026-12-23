@@ -165,7 +165,7 @@ function renderLatest() {
   // (#1236) a result given in words ("Negative", "No growth": a series' txt), listed under the rows for a test with no
   // result in numbers in the period: its latest, its words and day. For New, those an import since brought;
   // for the latest draw day, that day's (the day of words where no result in numbers is in the period)
-  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim(), f: FLAG_OF(x.flag), unknown: !!x.unknown, imp: x.imp})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
+  const said = s => (s.txt || []).map(x => ({ts: zParse(String(x[0])), v: String(x[1] ?? "").trim(), f: FLAG_OF(x.flag), unknown: !!x.unknown, other: !!x.other, imp: x.imp})).filter(w => w.v && w.ts >= state.from && w.ts <= state.to);
   if (show === "day" && !day) for (const s of SERIES) if (!s.watch) for (const w of said(s)) if (isoDay(w.ts) > day) day = isoDay(w.ts);
   const words = [];
   for (const s of SERIES) {
@@ -216,7 +216,7 @@ function renderLatest() {
   // the heading's hint (#1298): how many of the labs Show lists are outside their range at their latest, whatever the
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
-  const unsure = [...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)].map(x => nice(x.s.name));
+  const unsure = expectedFirst([...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)], x => (x.words || x.last).other).map(x => nice(x.s.name));
   const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure);
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
