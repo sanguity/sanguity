@@ -2386,9 +2386,10 @@ plain on purpose (`AtRest`).
   were.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
-  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. A database the keys
-  don't open is cleared only when it has no profile and nothing beside it may be records
-  (`phone.may_hold`).
+  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
+  then the app is told so (`phone_backup.restored_waiting`): it makes no new key, and offers another backup if this one
+  doesn't open. A database the keys don't open is cleared only when it has no profile and nothing beside it may be
+  records (`phone.may_hold`).
 - **The recovery phrase:** 128 random bits, made once, kept sealed with the data key (`offsite.recovery`) after two of
   its words are typed back; before that in memory only. The words are in two answers, the one that makes them and
   `GET /api/phone/backup/phrase`, with no fresh check behind the second: the phone's own lock is in front of the app.

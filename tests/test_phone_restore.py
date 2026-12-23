@@ -821,6 +821,47 @@ prof.delete_profile(db, pid)""") + "out['held'] = phone.holds_records()")
         self.assertIsNone(run(home, opening([A]))["stopped"])
         self.assertTrue(os.path.isdir(replaced))
 
+    def test_a_restore_is_told_of_until_its_data_has_opened(self):   # the app's way out: another backup, never a new key
+        says = "\nout.setdefault('restored', []).append(phone_backup.restored_waiting())"
+        fails = "import server.demo as d\ndef no(db):\n    raise OSError(5, 'no')\nd.on_start = no"
+        home, _, replaced = self.waiting("told-of")
+        said = run(home, says + f"\nphone_backup.before_start([{A!r}, {B!r}])" + says + "\ntry:\n"
+                   + "".join(f"    {line}\n" for line in opening([A, B]).splitlines())
+                   + "except OSError as e:\n    out['failed'] = e.errno" + says, fails)
+        self.assertEqual((said["stopped"], said.get("failed"), said["restored"]), (None, 5, [True] * 3), said)
+        for first in (fails, ""):   # the next process, and Try again there: it fails again, then it's only asked
+            body = says + (f"\nphone_backup.before_start([{A!r}, {B!r}])\n" + opening([A, B]) if first else "")
+            self.assertEqual(run(home, body, first)["restored"], [True])
+        self.same(contents(replaced, [B], os.path.realpath(data(THEIRS))), contents(data(THEIRS), [B]))
+        # another backup takes its place, and only once that has opened is the person's own data gone
+        said = run(home, restoring(home, THEIR_FILE, " ".join(THEIR_WORDS), "phone_backup.before_start(keys)" + says))
+        self.assertEqual((said["stopped"], said["restored"], beside(home)), (None, [True], ["data.replaced"]))
+        self.same(contents(replaced, [B], os.path.realpath(data(THEIRS))), contents(data(THEIRS), [B]))
+        said = run(home, opening([B], "names = [r[0] for r in db.execute('SELECT name FROM profiles')]\nout['names'] = names") + says)
+        self.assertEqual((said["stopped"], said["names"], said["restored"], beside(home)), (None, ["Olive Marsh"], [False], []))
+        self.assertEqual(run(home, says)["restored"], [False])
+        for name, source in (("never", THEIRS), ("never-new", None)):
+            self.assertEqual(run(phone_like(name, source), says + "\n" + opening([B]) + says)["restored"], [False] * 2)
+
+    def test_stopped_as_the_mark_goes_the_records_still_open(self):   # still told of: true, though they did open
+        first = ("import os\nreal = os.remove\ndef stop(p, *a, **k):\n    if str(p).endswith('data/ready.json'):\n        os._exit(9)\n"
+                 "    return real(p, *a, **k)\nos.remove = stop")
+        asks = "\nout['restored'], out['held'] = phone_backup.restored_waiting(), phone.holds_records()"
+        for again in (False, True):
+            home, _, replaced = self.waiting(f"mark-{again}")
+            self.assertIsNone(run(home, f"phone_backup.before_start([{A!r}, {B!r}])\n" + opening([A, B]), first, stops=True))
+            self.assertEqual(beside(home), [])
+            said = run(home, asks)
+            self.assertEqual((said["restored"], said["held"]), (True, True))
+            if again:   # another backup is brought back after all: the data that did open is kept beside it until that opens
+                said = run(home, restoring(home, THEIR_FILE, " ".join(THEIR_WORDS), "phone_backup.before_start(keys)"))
+                self.assertEqual((said["stopped"], beside(home)), (None, ["data.replaced"]))
+                self.same(contents(replaced, [A], os.path.realpath(data(home))), old_contents())
+            else:   # the next start opens it, and takes the mark away
+                self.assertIsNone(run(home, f"phone_backup.before_start([{A!r}, {B!r}])\n" + opening([A, B]))["stopped"])
+                self.assertIs(run(home, asks)["restored"], False)
+                self.same(contents(data(home), [A]), old_contents())
+
     def test_two_that_may_both_be_someones_are_both_kept(self):
         home, _, replaced = self.waiting("both")
         shutil.copytree(data(THEIRS), replaced)

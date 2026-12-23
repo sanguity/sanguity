@@ -26,7 +26,7 @@ In order: restore fills RESTORING and gives the app the backup's keys; the app k
 before_start, given them, renames the data folder to REPLACED and RESTORING to the data folder; the start opens it, and
 opened deletes REPLACED. Stopped before the keys are kept, the old ones open the old data, and RESTORING is cleared.
 Stopped after, the next before_start goes on from there. The data folder still holds READY until it has opened: a second
-restore before that replaces it and leaves REPLACED, the person's own, as it is.
+restore before that replaces it and leaves REPLACED, the person's own, as it is. Until then restored_waiting says so.
 
 Nothing here logs or answers a word, a key, a name or a path, but for the words themselves in make_phrase and phrase.
 """
@@ -509,8 +509,10 @@ def _key_of(folder):
 
 @phone._no_path
 def restored_waiting():
-    """Whether a restore is whole and waits for before_start to put it in place."""
-    return _key_of(RESTORING) is not None
+    """Whether a restore is whole and its data hasn't opened yet: it waits for before_start, or is in place and no start on
+    it has got as far as opened. While it's so the app makes no new key, and offers another backup if this one doesn't
+    open. Still true if the phone stopped opened before its last step; the next start that works ends it."""
+    return _key_of(RESTORING) is not None or _unopened()
 
 
 def _unopened():
