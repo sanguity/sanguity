@@ -312,6 +312,12 @@ class ReleaseInstallCommands(unittest.TestCase):
         self.assertNotIn("-f compose.release.yaml", read("README.md"))
 
 
+class Recovering(unittest.TestCase):
+    def test_the_first_page_links_the_steps(self):
+        self.assertIn("https://github.com/sanguity/sanguity#recovering-on-a-new-machine", read("www/setup.html"))
+        self.assertIn("\n#### Recovering on a new machine\n", read("README.md"))
+
+
 class HelpsPromises(unittest.TestCase):
     """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
     def safe(self):
