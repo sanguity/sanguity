@@ -25406,6 +25406,42 @@ def doc_signed_out_1400_check(check, browser, base, cookies):
     return errs
 
 
+def doc_rules_link_1401_check(check, browser, base, cookies):
+    """(#1401) The Documents page links to Document rules, for those who may edit them, at desktop and phone widths, on a
+    new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Yul 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    one = "(a => a.map(x => [x.textContent, x.getAttribute('href'), x.checkVisibility()]))([...document.querySelectorAll('#view-documents a[href$=\"#docrules\"]')])"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter linked 1401"], held)
+        want = [["Document rules", f"sharing.html?profile={pid}#docrules", True]]
+        wide = js(one)
+        found = []
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(300)
+        narrow = js(one)
+        high = js("document.querySelector('#view-documents a[href$=\"#docrules\"]')?.getBoundingClientRect().height")
+        found += phone_fits(page, "Documents with the link to Document rules, 320 px") + axe_check(page, "Documents with the link to Document rules")[0]
+        check("Documents links to Document rules, at 1400 and 320 px, 44 px tall on a phone (#1401)",
+              wide == want and narrow == want and (high or 0) >= 44 and not found, [wide, narrow, high, found])
+        viewer = js(f"(() => {{ const role = PROFILE.role; PROFILE.role = 'viewer'; renderAll(); const got = {one}; PROFILE.role = role; renderAll(); return got; }})()")
+        check("…a viewer, who can't edit rules, has no such link (#1401)", not any(v for _, _, v in viewer), viewer)
+        page.click("#view-documents a[href$='#docrules']")
+        page.wait_for_selector("#drNew", timeout=20000)
+        check("…and it opens Document rules (#1401)", True)
+    except Exception as e:
+        check("The link to Document rules from Documents (#1401) ran", False, stopped(e))
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -47513,6 +47549,8 @@ def main():
             check("…and no script fails while Documents reads a new document (#1401)", not errs_doc_reading_1401_check, errs_doc_reading_1401_check)
             errs_doc_signed_out_1400_check = doc_signed_out_1400_check(check, browser, base, page.context.cookies())
             check("…and no script fails once the sign-in has ended on Documents (#1400)", not errs_doc_signed_out_1400_check, errs_doc_signed_out_1400_check)
+            errs_doc_rules_link_1401_check = doc_rules_link_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in the link to Document rules (#1401)", not errs_doc_rules_link_1401_check, errs_doc_rules_link_1401_check)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
