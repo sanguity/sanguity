@@ -573,9 +573,10 @@ def _missing(db_path, files):
         con.close()
 
 
-def create(dest=None, keep=None, name=None, progress=None):
+def create(dest=None, keep=None, name=None, progress=None, lacks=None):
     """Write a backup into dest (default BACKUP_DIR) and return its path; with keep, delete all but the newest
-    keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far."""
+    keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far;
+    lacks: a dict given the files its database names that are gone from the data folder ({name: kind})."""
     dest = dest or config.BACKUP_DIR
     os.makedirs(dest, exist_ok=True)
     if not os.path.isfile(config.DB_PATH):
@@ -644,6 +645,8 @@ def create(dest=None, keep=None, name=None, progress=None):
                     if not gone and not missing:
                         break
                 if missing:   # still, after every try: missing from the live data too. Check a backup says so
+                    if lacks is not None:
+                        lacks.update(missing)
                     log.warning("backup %s: its database names %d file(s) that aren't in it", name, len(missing))
                 with open(copy, "rb") as f:
                     add("sanguity.db", f.read())
@@ -2053,6 +2056,12 @@ def _plural(n, one, many):
     return f"{n} {one if n == 1 else many}"
 
 
+def missing_words(names):
+    """How many of each kind there are in {name: kind} (named_files'), in words; "" for none."""
+    kinds = list(names.values())
+    return ", ".join(_plural(kinds.count(k), *MISSING_WORDS[k]) for k in MISSING_WORDS if k in kinds)
+
+
 FRIENDLY = {"users": "accounts", "profiles": "profiles", "events": "records", "results": "lab results",
             "documents": "documents", "imports": "imports"}   # the tables a check names in words
 
@@ -2250,13 +2259,9 @@ def check(archive, progress=None):
                         f"{expected.get(t, 0)} when the backup was made.")
         # 5. every file a row names is in it (#592): a journal photo, an upload's file, a document
         present = {os.path.relpath(os.path.join(root, n), work).replace(os.sep, "/") for root, _, names in os.walk(work) for n in names}
-        lost = {}
-        for n, kind in named.items():
-            if n not in present:
-                lost[kind] = lost.get(kind, 0) + 1
+        lost = missing_words({n: kind for n, kind in named.items() if n not in present})
         if lost:
-            bad("The backup's database names files that aren't in it: " +
-                ", ".join(_plural(lost[k], *MISSING_WORDS[k]) for k in MISSING_WORDS if k in lost) +
+            bad("The backup's database names files that aren't in it: " + lost +
                 ". They were missing when the backup was made: restored, the records they belong to would be without them.")
         _check_watch(work, manifest, out, bad)   # 6. the receiver's data (#227)
         out["now"] = _live_counts()

@@ -44,6 +44,7 @@ RETRY = 3600                                      # after a failed scheduled bac
 KEEP_DEFAULT, KEEP_MAX = 14, 365
 RUNS_KEPT = 100                                   # rows of backup_runs kept; older ones go
 INTERRUPTED = "Interrupted: the app stopped while this ran. Nothing was changed; start it again."
+LACKS = "Files that records name are no longer in the data folder, so they aren't in it: {what}."
 SWEEP_EVERY = 3600                                # between looks for what a restore replaced, past its time (#595)
 
 
@@ -215,11 +216,15 @@ def status(db, now=None):
     except OSError:
         free = None
     data = os.path.realpath(config.DATA_DIR)
-    return {"schedule": sched, "keep": keep, "keep_max": KEEP_MAX, "state": state, "warning": warning,
-            "late": state in ("late", "failed"), "newest": _newest(fs), "backups": fs,
+    # what the newest backup lacks, as its run said (LACKS): while it's the newest
+    newest = _newest(fs)
+    lacks = newest and db.execute("SELECT message FROM backup_runs WHERE kind='backup' AND state='done' AND file=? "
+                                  "ORDER BY id DESC LIMIT 1", (newest["name"],)).fetchone()
+    return {"lacks": lacks["message"] if lacks else None, "schedule": sched, "keep": keep, "keep_max": KEEP_MAX, "state": state, "warning": warning,
+            "late": state in ("late", "failed"), "newest": newest, "backups": fs,
             "total_size": sum(f["size"] for f in fs), "folder": config.BACKUP_DIR, "free": free,
             "inside_data": os.path.realpath(config.BACKUP_DIR).startswith(data + os.sep),
-            "next": due_at(db, _newest(fs), now), "running": _busy(db),
+            "next": due_at(db, newest, now), "running": _busy(db),
             "runs": [_row(r) for r in db.execute("SELECT * FROM backup_runs ORDER BY id DESC LIMIT 10")],
             "key_file": config.KEY_FILE, "watch": backup.watch_status(),   # what the next backup takes of the receiver's (#227)
             "replaced": backup.replaced(), "replaced_days": backup.KEEP_DAYS}   # (#595)
@@ -312,6 +317,11 @@ def _plain(e):
     if isinstance(e, backup.BackupError):
         return str(e)
     if isinstance(e, OSError):
+        for base in filter(None, (config.DATA_DIR, config.WATCH_STORE)):   # a file it reads: its folder alone, as its name
+            rel = os.path.relpath(e.filename, base) if isinstance(e.filename, str) else ".."   # may be a document's
+            if not rel.startswith("..") and not (e.filename + os.sep).startswith(os.path.join(config.BACKUP_DIR, "")):
+                return (f"Couldn't read a file in {os.path.join(base, *rel.split(os.sep)[:-1][:3])} ({e.strerror or e}), so no "
+                        "backup was made.")
         return f"Couldn't write to the backups folder {config.BACKUP_DIR} ({e.strerror or e})."
     return f"{e.__class__.__name__}: {e}"
 
@@ -326,7 +336,8 @@ def _backup(db, r, note):
         if r["origin"] == "update":   # (#1598) before the copy too: the backup's own database names it (restore --rollback)
             updater.named(db, name)
         say = _progress(db, rid)
-        path = backup.create(name=name, progress=lambda d, t: say("archiving", d, t))
+        lacks = {}
+        path = backup.create(name=name, progress=lambda d, t: say("archiving", d, t), lacks=lacks)
         size = os.path.getsize(path)
         sched, keep = schedule(db)
         removed = backup.prune(keep, spare={*updater.held(db), name}) if sched != "off" else []   # (#1598) never an open update's
@@ -338,8 +349,8 @@ def _backup(db, r, note):
         if not failing_before:   # once per spell of failures, not at every retry
             note("backup.fail", {"error": msg[:300]})
         return
-    db.execute("UPDATE backup_runs SET state='done', size=?, result=?, stage=NULL, finished=? WHERE id=?",
-               (size, json.dumps({"removed": removed}), dbm.now(), rid))
+    db.execute("UPDATE backup_runs SET state='done', size=?, message=?, result=?, stage=NULL, finished=? WHERE id=?",
+               (size, LACKS.format(what=backup.missing_words(lacks)) if lacks else None, json.dumps({"removed": removed}), dbm.now(), rid))
     note("backup.create", {"name": name, "size": size, **({"removed": len(removed)} if removed else {}),
                            **({"origin": "update"} if r["origin"] == "update" else {})})
     from . import offsite_jobs   # (#156) sent on off-site, if that's set up
