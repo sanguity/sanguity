@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The drawer's own forms refusing what's missing (www/js: medmine.js, requests.js, followups.js, family.js), run in node
+"""The app's forms: rows of a setting named, and the drawer's own forms refusing what's missing (www/js: medmine.js, requests.js, followups.js, family.js), run in node
 over a small document (tests/pagejs.py DOM_PAGE): the reason is under the field it's about, which is marked and has focus,
 both scrolled into sight; it goes as the field is typed in, and the next send's words are by the button again.
 
@@ -57,6 +57,19 @@ class Refused(unittest.TestCase):
     def test_the_day_it_stopped(self):
         (got,), _ = run("mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
         self.said_at(got, "The day it stopped", "Give the day.")
+
+
+class Rows(unittest.TestCase):
+    """A setting's rows (settings.js rowsEditor: lab names, workouts, milestones)."""
+    def test_each_row_is_named(self):
+        named = "[...document.querySelectorAll('[role=group]')].map(r => r.getAttribute('aria-label'))"
+        got = page_js(f"""(() => {{ const out = [], r = milestonesEditor([{{date: '2026-01-05', label: 'Surgery'}}, {{date: '2026-02-05', label: ''}}], () => {{}}, false);
+            document.body.append(r.node); out.push({named});
+            const name = document.querySelectorAll('[data-k=label]')[1]; name.value = 'Therapy'; fire(name, 'input'); out.push({named});
+            document.querySelector('[aria-label="Remove this row"]').click(); out.push({named});
+            document.querySelector('.set-add button').click(); out.push({named}); return out; }})()""",
+                      ["util.js", "dates.js", "util-app.js", "groups.js", "settings.js"], DOM_PAGE)
+        self.assertEqual(got, [["Row 1: Surgery", "Row 2"], ["Row 1: Surgery", "Row 2: Therapy"], ["Row 1: Therapy"], ["Row 1: Therapy", "Row 2"]])
 
 
 if __name__ == "__main__":
