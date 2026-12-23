@@ -168,11 +168,16 @@ def _export_file(files):
 
 
 def exports(files):
-    """(importers.unread) {folder: files} of each export: export.xml, the clinical document beside it, its folders."""
-    roots = {p[:p.rfind("/") + 1] for p in files
-             if p.rsplit("/", 1)[-1].lower() == "export.xml" and b"<HealthData" in _head(files[p])}
+    """(importers.unread) {folder: files} of each export: its export.xml (exportar.xml on a phone in Spanish), the
+    clinical document beside it (export_cda.xml, exportar_cda.xml), its folders."""
+    mains = {}   # folder: its export file, export.xml first as in _export_file
+    for p in sorted(files, key=lambda p: (p.rsplit("/", 1)[-1].lower() != "export.xml", p)):
+        root = p[:p.rfind("/") + 1]
+        if p.lower().endswith(".xml") and root not in mains and b"<HealthData" in _head(files[p]):
+            mains[root] = p[len(root):]
     held = ("electrocardiograms/", "workout-routes/", "clinical-records/")
-    return under(files, roots, lambda _, below: below.lower() in ("export.xml", "export_cda.xml") or below.startswith(held))
+    return under(files, mains, lambda root, below: below == mains[root] or below.startswith(held)
+                 or below.lower() == mains[root][:-4].lower() + "_cda.xml")
 
 
 def reads(files):
