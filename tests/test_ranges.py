@@ -1672,5 +1672,13 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertIn("C. difficile toxin ▲ High", got[1])
 
 
+class Words(unittest.TestCase):
+    def test_labs_call_the_days_shown_a_period(self):
+        """Labs' charts, heatmap and Compare say "in this period" of the days shown, "range" being a reference range there."""
+        for f in ("trends.js", "heatmap.js", "compare.js"):
+            with open(os.path.join(ROOT, "www", "js", f), encoding="utf-8") as fh:
+                self.assertNotIn("in this date range", fh.read(), f)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
