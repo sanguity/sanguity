@@ -5,7 +5,7 @@ the person's preferred units with conversions().
 Only conversions that are exact or fixed by definition, never an estimate:
 
   prefix    a change of metric prefix, a power of ten: 121 g/L is 12.1 g/dL, 5.0 mmol/L is 5000 umol/L, 10*9/L is
-            10*3/uL, 4150 cells/uL is 4.15 K/uL. Units are compared after common.unit_for, so "mEq/L" is "mmol/L" only for monovalent ions.
+            10*3/uL. Units are compared after common.unit_for, so "mEq/L" is "mmol/L" only for monovalent ions.
   molar     mass to amount of substance (mg/dL to mmol/L) only for a test named in TESTS with the molar mass of the
             one substance it measures: glucose, creatinine, calcium, magnesium, and urea nitrogen (BUN, measured as
             nitrogen: each urea has two nitrogen atoms, 2 x 14.007 g/mol). Tests whose factor rests on an assumed
@@ -44,8 +44,12 @@ _MASS = {"g": 0, "mg": -3, "ug": -6, "mcg": -6, "ng": -9, "pg": -12}
 _MOL = {"mol": 0, "mmol": -3, "umol": -6, "nmol": -9, "pmol": -12, "meq": -3, "eq": 0}   # meq kept apart from mmol
 _VOL = {"l": 0, "dl": -1, "ml": -3, "ul": -6, "fl": -15}
 _COUNTS = {"10*9/l": "k/ul", "x10e9/l": "k/ul", "10^9/l": "k/ul", "giga/l": "k/ul",
-           "10*12/l": "m/ul", "x10e12/l": "m/ul", "10^12/l": "m/ul", "tera/l": "m/ul", "million/ul": "m/ul"}   # (Quest's)
-_CELLS = {"": 0, "cell": 0, "cells": 0, "k": 3, "m": 6}   # a count per volume: "/uL", "cells/uL", "K/uL", "M/uL"
+           "10*12/l": "m/ul", "x10e12/l": "m/ul", "10^12/l": "m/ul", "tera/l": "m/ul"}
+# counts of cells per volume, only to tell which are one unit (may_alias): they're never converted or joined by themselves
+_CELLS = {"": 0, "cell": 0, "cells": 0, "#": 0, "k": 3, "thou": 3, "thousand": 3, "tsd": 3,
+          "m": 6, "mill": 6, "million": 6, "millions": 6, "mio": 6, "t": 12, "10*6": 6, "x10e6": 6, "10^6": 6}
+_CELLS_VOL = {**_VOL, "mcl": -6, "mm3": -6, "cmm": -6, "cumm": -6, "nl": -9, "pl": -12}
+_COUNTISH = re.compile(r"(?:x?\d[\d*^e.,]*|\W+|(?:cell|th|ts|mil|mio)[a-z]*)\Z")   # an amount that reads as a count, its size not known
 
 # canonical test (lab-aliases.json) -> (conventional unit, SI unit, molar mass in g/mol or None for a prefix change only)
 TESTS = {
@@ -84,8 +88,6 @@ def _scale(u):
     top, _, bottom = u.partition("/")
     if bottom not in _VOL:
         return None
-    if top in _CELLS and "/" in u:
-        return "count", _CELLS[top] - _VOL[bottom]
     for kind, table in (("mass", _MASS), ("mol", _MOL)):
         if top in table:
             dim = kind + (":eq" if top.endswith("eq") else "")
@@ -137,10 +139,23 @@ def _says(u):
     return {m.lastindex for m in _SAYS.finditer(str(u or "")[:200])}
 
 
+def _count(canon, u):
+    """What unit u says as a count of cells per volume: its power of ten per litre, "?" for another amount per
+    volume ("copies/mL", "g/L", which may be giga or grams), "count" for one that reads as a count, or None."""
+    top, slash, bottom = _unit(canon, u).partition("/")
+    if not slash or bottom not in _CELLS_VOL:
+        return None
+    return _CELLS[top] - _CELLS_VOL[bottom] if top in _CELLS else "count" if _COUNTISH.match(top[:50]) else "?"
+
+
 def may_alias(canon, ua, ub):
     """(#1648) Whether a person may say ua and ub are one unit written two ways (joined by a factor of 1): only where
     this table can't place both (_placed: "mg per dL" beside "mg/dL", never "mmol/L" beside "mg/dL"), never two a power of
-    ten apart, nor a percent beside a ratio of units (Owner question 6 (b)), nor a "log", FEU or DDU beside a unit without."""
+    ten apart, nor a percent beside a ratio of units (Owner question 6 (b)), nor a "log", FEU or DDU beside a unit without.
+    Two counts of cells per volume: only where both are known and are one ("cells/uL" beside "/uL")."""
+    ca, cb = _count(canon, ua), _count(canon, ub)
+    if ca is not None and cb is not None and (ca, cb) != ("?", "?"):
+        return ca == cb != "count"
     if (_placed(canon, ua) and _placed(canon, ub)) or _apart_by_ten(ua, ub) or _says(ua) != _says(ub):
         return False
     a, b = str(ua or "").strip(), str(ub or "").strip()
