@@ -111,6 +111,9 @@ function shDated(t, end, offset = "") {
 }
 // a stay's kind before its title, unless the title starts with it (#514: "Hospital stay: Hospital stay · Northfield…")
 const shKindOf = v => { const k = v.kind !== "visit" && SH_KIND[v.kind]; return k && !String(v.title || "").toLowerCase().startsWith(k.toLowerCase()) ? k + ": " : ""; };
+/* over Medications on a link with a last day: each is as it was then, so "Active" isn't read as now. Said on every such
+   link, whether or not anything changed since */
+const shAsOn = (id, to) => id === "medications" && to ? el("p", {class: "hint"}, keepDates(`As on ${shDay(to)}`)) : null;
 const SH_DRAW = {
   visits: shList("visits", ["Date", "What", "Details"], v => [shDated(v.t, v.end, v.offset), shKindOf(v) + v.title, v.sub],
     "No visits or stays in this range.", "visits and stays", "share-dated"),
@@ -466,7 +469,7 @@ async function shLoad() {
   // #161: the journal's photos are shown with their entries, not as a section of their own
   const secs = d.sections.filter(s => s.id !== "journal_photos");
   $("#shareBody").replaceChildren(...secs.map(s => el("section", {class: "card", id: "share-" + s.id},
-    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}),
+    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}), shAsOn(s.id, d.to),
     SH_DRAW[s.id] ? SH_DRAW[s.id](d[s.id] || []) : shBlock(d[s.id] || {}, s.id))));   // a measure's block (#225)
   shBar(secs);
   shSpy();
