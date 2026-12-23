@@ -1258,6 +1258,25 @@ class Log(unittest.TestCase):
                 self.assertEqual([(s["from"], s["to"]) for s in m["spans"]][::2], [(D(-60), D(-40)), (D(-20), D(3))])
                 self.assertEqual(len([x for x in emergency.suggestions(db, pid, self.uid["robin"]) if x["section"] == "medications"]), 2 * there)
 
+    def test_one_no_longer_listed_with_an_earlier_time_is_in_the_calendar(self):
+        """Another strength, or the same one, that ended, then one its source only no longer lists: reminded, on Household and on Today,
+        and in the calendar feed, with no end."""
+        from server import med_reminders
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for mg in (2, 5):
+            with self.subTest(mg=mg):
+                pid = prof.create_profile(db, "Listed twice (fictional)", owner_id=self.uid["robin"])
+                with dbm.transaction(db):
+                    records.store(db, pid, {"events": [{"id": "a", "t": D(-60), "k": "med", "title": f"Fictorin {mg} mg tablet"}, {"id": "b", "t": D(-10), "k": "med", "title": "Fictorin 5 mg tablet"}],
+                                            "details": {"a": {"type": "med", "instructions": "1 daily", "status": "Completed", "end": D(-30)},
+                                                        "b": {"type": "med", "instructions": "2 daily", "status": "Last on a visit's list " + D(-5)}}}, "upload")
+                self.scheduled(db, pid, "fictorin")
+                got = self.places(db, pid)
+                self.assertEqual(got, [["Fictorin"]] * len(got))
+                (event,) = med_reminders.feed_events(db, pid, True, date.fromisoformat(D(0)))[0]
+                self.assertNotIn("UNTIL", " ".join(event["lines"]))
+
     def test_a_medicine_on_hold_keeps_its_schedule_and_stop_day(self):
         """On hold with a stop day to come: nothing of it today, and the page says so of its schedule; its status taken away, its doses are back, to that day."""
         db = dbm.connect()

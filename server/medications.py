@@ -1177,7 +1177,8 @@ def _shift(day, n):
 def periods(m):
     """(#1161) The times medication m (history()'s, with_entries()') was taken, as [(from, to or None while it's
     taken)]: its spans run together, a new one where a span that stopped is followed by one starting after it (Started
-    again, or records that list it again after it ended)."""
+    again, or records that list it again after it ended). The last of one only no longer listed (unlisted()) has no end:
+    its schedule goes on."""
     out = []
     for s in m.get("spans") or []:
         a = s.get("from")
@@ -1188,6 +1189,8 @@ def periods(m):
             out[-1][1] = None if b is None or out[-1][1] is None else max(out[-1][1], b)
         else:
             out.append([a, b])
+    if out and unlisted(lead(m["spans"])):
+        out[-1][1] = None
     return [tuple(x) for x in out]
 
 
