@@ -631,9 +631,14 @@ def _ended(x, det, by="9999"):
     return _line((det or x).get("status")) not in ("", "active") or "" < str((det or {}).get("end") or "") <= by
 
 
+def _same(x, det):
+    """What a renewal, a new entry with an id and a day of its own, has the same as the one before."""
+    return "same", _line(x["title"]), _line(det.get("instructions"))
+
+
 def _newest_meds(out):
     """{organisation: (its newest visit whose list names a medicine still taken, what is on that list or on one that may
-    be as new: the names _names gives)}: a medicine on neither isn't on the newest list. Without an organisation where
+    be as new: the names _names gives, and for the note its ("same", title, directions) and ("title still", title))}: a medicine on neither isn't on the newest list. Without an organisation where
     one of those lists can't be read, so it can't be told."""
     lists, newest = collections.defaultdict(list), {}
     for v in out.lists:
@@ -644,7 +649,12 @@ def _newest_meds(out):
         if last and all(v["meds"] is not None for v in since):
             on = set().union(*(v["undated"] for v in since))
             for kind, x, det in (i for v in since for i in v["items"]):
-                if kind == "events" and x["k"] == "med" and not _ended(x, det):
+                if kind != "events" or x["k"] != "med":
+                    continue
+                on.add(_same(x, det))
+                if not _ended(x, det, last["day"] + "T99"):
+                    on.add(("title still", _line(x["title"])))
+                if not _ended(x, det):
                     rid, whole, _ = _names(out, org, kind, x, det)
                     on |= {("id", rid), ("whole", whole)}
             newest[org] = last, on - {("id", None)}
@@ -657,7 +667,7 @@ def _add_lists(out):
     visit without a date, two at one time), the one that says it ended. A medicine a list had and the newest visit's
     list since hasn't is neither stopped nor current as far as the records say: its status says when it was last
     listed (common.LAST_LISTED). Where that isn't sure it stays current: to leave out one still taken is the worse error."""
-    newest, seen, gone = _newest_meds(out), _Seen(), {}
+    newest, seen, gone, other = _newest_meds(out), _Seen(), {}, {}
     order = sorted(range(len(out.lists)), key=lambda n: out.lists[n]["at"], reverse=True)
     for _, same in itertools.groupby(order, key=lambda n: out.lists[n]["at"]):
         same = sorted(same)
@@ -683,7 +693,9 @@ def _add_lists(out):
                 x = {**x, "sub": " · ".join(s for s in (det.get("instructions"), det["status"]) if s)}
                 what = ", ".join(s for s in (x["title"], det.get("instructions")) if s)
                 what = what if len(what) <= 150 else what[:149] + "…"
-                gone.setdefault(last["day"], []).append(f"{what} (last on {v['day']})")
+                if _same(x, det) not in on:   # (one renewed is on the list, so the note doesn't name it)
+                    note = other if ("title still", _line(x["title"])) in on else gone
+                    note.setdefault(last["day"], set()).add(f"{what} (last on {v['day']})")
                 if ":h:" in x["key"]:   # a key of what it says, so not the listing's own: that's new if it's listed again
                     x["key"] += ":last"
             if kind == "events":
@@ -691,13 +703,15 @@ def _add_lists(out):
             else:
                 key = out.unique(x["key"], kind, *whole, x.get("status"))
                 (out.problems if kind == "problems" else out.family).append({**x, "key": key})
+    some = lambda meds: "; ".join(sorted(meds)[:20]) + (f"; and {len(meds) - 20} more" if len(meds) > 20 else "")   # noqa: E731
     said = []
     for day, meds in sorted(gone.items()):
-        meds, one = sorted(set(meds)), len(set(meds)) == 1
+        one = len(meds) == 1
         said.append(f"Left out of the current medicines, as the newest visit's list ({day}) doesn't have {'it' if one else 'them'}: "
-                    f"{'; '.join(meds[:20])}{f'; and {len(meds) - 20} more' if len(meds) > 20 else ''}. "
+                    f"{some(meds)}. "
                     f"The records don't say whether {'it was' if one else 'they were'} stopped. "
                     f"If {'it' if one else 'one'}'s still taken, add it under Medications.")
+    said += [f"Listed with other directions on the newest visit's list ({day}): {some(meds)}." for day, meds in sorted(other.items())]
     undated = sorted(out.undated - {x["title"] for v in out.lists for kind, x, _ in v["items"] if kind == "events"})
     if undated:
         said.append(ccda.undated_said("The visit records", undated))

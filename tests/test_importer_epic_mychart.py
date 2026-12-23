@@ -451,6 +451,35 @@ class Parse(Tmp):
         done = V.visit(None, V.meds(aspirin, V.med("Apixaban 5 mg", "20260308", st="completed", i="m7")))
         self.assertEqual(self.lists(stay, done)[0][("Apixaban 5 mg", "")], "Completed")
 
+    def test_a_medicine_renewed_or_with_new_directions_isnt_said_to_be_left_out(self):
+        """A renewal is a new entry, with an id and a day of its own: the note said the newest list hasn't got the
+        medicine, and to add it, which put it on the card twice."""
+        aspirin = V.med("Aspirin 81 mg", "20250110", i="m2")
+        old = lambda sig="1 daily": V.med("Warfarin 5 mg tablet", "20250110", sig, i="m1")   # noqa: E731
+        new = lambda sig="1 daily", **k: V.med("Warfarin 5 mg tablet", "20260601", sig, i="m9", **k)   # noqa: E731
+        march, day = V.visit("20260314", V.meds(aspirin, old())), "20260614"
+        left = lambda said: [w for w in said if w.startswith(("Left out of the current", "Listed with other"))]   # noqa: E731
+        for why, visits in (("renewed", (march, V.visit(day, V.meds(aspirin, new())))),
+                            ("renewed until a day to come", (march, V.visit(day, V.meds(aspirin, new(end="20261231"))))),
+                            ("renewed, and ended since", (march, V.visit(day, V.meds(aspirin, new(st="completed"))))),
+                            ("renewed on a summary made since", (march, V.visit(day, V.meds(aspirin)), V.visit(None, V.meds(aspirin, new())))),
+                            ("renewed, its directions spaced otherwise", (march, V.visit(day, V.meds(aspirin, new("1  Daily")))))):
+            with self.subTest(why):
+                self.assertEqual(left(self.with_records(*visits)["warnings"]), [])
+        other = "Listed with other directions on the newest visit's list (2026-06-14): Warfarin 5 mg tablet, 1 daily (last on 2026-03-14)."
+        for sig, k in (("half daily", {}), ("", {}), ("half daily", {"end": "20261231"})):
+            with self.subTest(sig=sig, **k):
+                meds, _, _, _, said = self.lists(march, V.visit(day, V.meds(aspirin, new(sig, **k))))
+                self.assertEqual((left(said), meds[("Warfarin 5 mg tablet", sig)]), ([other], "Active"))
+        # one of two schedules dropped is said, and one really gone still in a sentence of its own
+        both = V.visit("20260314", V.meds(aspirin, old(), V.med("Warfarin 5 mg tablet", "20250110", "2 on Sundays", i="m3")))
+        self.assertEqual(left(self.lists(both, V.visit(day, V.meds(old("2 on Sundays").replace("m1", "m3"))))[4]),
+                         ["Left out of the current medicines, as the newest visit's list (2026-06-14) doesn't have it: Aspirin 81 mg (last on 2026-03-14). "
+                          "The records don't say whether it was stopped. If it's still taken, add it under Medications.", other])
+        # other directions that ended aren't what is taken now: it isn't on the card, so the note says what to do
+        said = left(self.lists(march, V.visit(day, V.meds(aspirin, new("half daily", st="completed"))))[4])
+        self.assertEqual([w[:7] for w in said], ["Left ou"])
+
     def test_a_list_of_ended_courses_alone_ends_nothing(self):
         """June's list was one completed course: everything else was left off the card."""
         march = V.visit("20260314", V.meds(V.med("Warfarin 5 mg", "20250110", i="m1"), V.med("Aspirin 81 mg", "20250110", i="m2")))
