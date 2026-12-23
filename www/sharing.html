@@ -361,7 +361,9 @@
     <!-- the format, and with FHIR what goes in it (#205, sharing.js), as setting rows (#286); the part names are
          fhir_export.PARTS' keys -->
     <div class="set-row">
-      <div class="set-row-lbl"><p class="set-row-name" id="exportFormatLbl">Format</p></div>
+      <div class="set-row-lbl"><p class="set-row-name" id="exportFormatLbl">Format</p>
+        <p class="hint" id="exportNotByUpload">Settings (milestones and the like, and the emergency card), watch and phone data
+          and home readings come back only with the command in the zip's README.txt, not by an upload.</p></div>
       <div class="set-row-ctl"><fieldset class="exp-opts" id="exportFormat" aria-labelledby="exportFormatLbl">
         <label class="check"><input type="radio" name="exportFormat" value="sanguity" checked> Sanguity's own: everything,
           to keep or to load into another Sanguity</label>

@@ -30,6 +30,12 @@ def _find(files):
     return None, ""
 
 
+def reads(files):
+    """(importers.unread) The one claims.json read."""
+    rel = _find(files)[0]
+    return {rel} if rel else set()
+
+
 def detect(files):
     rel, h = _find(files)
     if not rel:

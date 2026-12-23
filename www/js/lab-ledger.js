@@ -113,7 +113,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null,
   // (#1236) a result of the draw given in words ("Detected") that its own report flags: flagged, a High one too, as it
   // has no range to be outside of
   const inWords = is => SERIES.filter(s => !s.watch && (s.txt || []).some(p => is(p) && (t => t >= draw - 2 * DAY && (upTo == null || t <= upTo))(zParse(p[0]))));
-  const words = inWords(p => p.flag).length, unsure = inWords(p => p.unknown).map(s => nice(s.name));   // (unsure: whether their report flags them can't be told)
+  const words = inWords(p => p.flag).length, others = inWords(p => p.other), unsure = expectedFirst(inWords(p => p.unknown), s => others.includes(s)).map(s => nice(s.name));   // (unsure: whether their report flags them can't be told)
   const fl = drawn.map(s => lastOf(s)[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length + words;
   const day = year ? fmtD(draw) : fmtD(draw).replace(/, \d{4}$/, "");
   return (out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`

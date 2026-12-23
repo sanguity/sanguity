@@ -34,6 +34,7 @@ MAX_PAGES = 40                 # ... and a few pages
 MAX_PAGE_CHARS = 200_000       # text kept per page
 TIMEOUT = 30                   # seconds to read one PDF
 DETECT_TIMEOUT = 10            # seconds to read page 1 when detecting
+DETECT_PDFS = 3                # ... and how many PDFs are looked at
 MEMORY = 768 * 1024 * 1024     # address-space limit of the reading process, where the system has one
 JUNK = re.compile(r"(?:^|/)(?:__MACOSX/|\.[^/]*$|Thumbs\.db$|desktop\.ini$)", re.I)
 
@@ -161,13 +162,18 @@ def _layout_for(lines):
 
 
 # ------------------------------------------------------------------ detect
+def reads(files):
+    """(importers.unread) Every PDF, in an upload of PDFs alone: parse() reads each, or says why not."""
+    return {rel for rel, _ in _pdfs(files) or []}
+
+
 def detect(files):
     """0.9 for an upload of PDFs whose first page a layout recognises; 0.3 for any other upload of PDFs only, so an
     unrecognised or scanned report gets this importer's explanation rather than "nothing matched"; 0 otherwise."""
     pdfs = _pdfs(files)
     if not pdfs or not all(_is_pdf(p) for _, p in pdfs):
         return 0.0
-    for rel, path in pdfs[:3]:
+    for rel, path in pdfs[:DETECT_PDFS]:
         try:
             pages = _pages(rel, path, read=1, timeout=DETECT_TIMEOUT)
         except ValueError:

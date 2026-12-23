@@ -1162,6 +1162,8 @@ def sharing_port_links_check(browser, base, cookies, check):
         was = pg.evaluate("document.querySelector('#links .share-made .share-url')?.value || ''")
         pg.click("#links .share-form button:has-text('Make the link')")
         until(pg, f"(i => !!i && i.value !== {json.dumps(was)})(document.querySelector('#links .share-made .share-url'))")
+        # (the list is asked for again after the address is shown)
+        until(pg, f"[...document.querySelectorAll('#links .share-list tbody b')].some(b => b.textContent === {json.dumps(name)})")
         return pg.input_value("#links .share-made .share-url")
 
     try:
@@ -9999,9 +10001,15 @@ def payments_settings_check(browser, base, cookies, check):
         check("…CSV words: add lab and remove dental by keyboard, focus returns to the word box",
               chips_add == [["clinic", "dental", "lab"], True] and chips_rm == [["clinic", "lab"], True], [chips_add, chips_rm])
 
+        def saved_and_back():
+            # a save ends by drawing its section again and putting focus on the section's heading, a moment after it stops
+            # being dirty: a key pressed in between goes to the heading (an Undo's Enter did, on a slow run)
+            pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty') && document.activeElement?.id === 'sec-costs-hd'",
+                                 timeout=10000)
+
         # 6. Save via group bar
         pg.click("#setBar button:text-is('Save')")
-        pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty')", timeout=10000)
+        saved_and_back()
         saved = api(f"profiles/{pid}/settings")[1]["costs"]["paymentChoices"]
         check("…Save keeps typed word optometr, updated Firefly III, and untouched OFX labels",
               saved == {"csv": {"words": ["clinic", "lab", "optometr"]},
@@ -10023,7 +10031,7 @@ def payments_settings_check(browser, base, cookies, check):
         pg.locator(f"{ROW} button[aria-label='Forget what counts as care in OFX or QFX files']").focus()
         pg.keyboard.press("Enter")
         pg.click("#setBar button:text-is('Save')")
-        pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty')", timeout=10000)
+        saved_and_back()
         after_forget = api(f"profiles/{pid}/settings")[1]["costs"]["paymentChoices"]
         check("…Forget removes the line, offers Undo with focus, Undo puts it back; Save forgets OFX",
               s7a == [False, "OFX or QFX: forgotten. The next file of this kind asks again. Undo", "Undo"]
@@ -24861,7 +24869,7 @@ def unit_review_check(check, browser, base, cookies):
     ).encode()
     try:
         page.goto(base + "/sources.html#upload")
-        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.wait_for_selector("#importer", state="visible", timeout=15000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
         lab_r = lambda n, u, k, pts, code=None: {"name": n, "unit": u, "loinc": code, "panel": "", "key": k, "n": len(pts), "txt": [],
                                                  "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
@@ -24875,7 +24883,7 @@ def unit_review_check(check, browser, base, cookies):
         finally:
             db.close()
         page.goto(base + f"/sources.html?profile={pid}#upload")
-        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.wait_for_selector("#importer", state="visible", timeout=15000)
         page.set_input_files("#pickFiles", files=[{"name": "labs-b.csv", "mimeType": "text/csv", "buffer": csv_b}])
         page.wait_for_function(f"/^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
         review_r = js(f"""(c => {{
@@ -24949,7 +24957,7 @@ def unit_review_check(check, browser, base, cookies):
         # Undo forgets both answers; re-upload asks again
         undone_r = js(f"fetch('api/profiles/{pid}/imports/{iid}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
         page.goto(base + f"/sources.html?profile={pid}#upload")
-        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.wait_for_selector("#importer", state="visible", timeout=15000)
         n_before = js("document.querySelectorAll('.import-job').length")
         page.set_input_files("#pickFiles", files=[{"name": "labs-b.csv", "mimeType": "text/csv", "buffer": csv_b}])
         page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n_before} && /^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
@@ -25009,6 +25017,70 @@ def unit_review_check(check, browser, base, cookies):
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
                 check("…(needs-a-look 5) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def share_dated_ahead_check(check, browser, base, cookies):
+    """A release app test (a4): on a share link a result dated ahead of today (a year typed wrong) stood first under its
+    test as its latest, unmarked. The latest is the newest up to today; one ahead is marked "dated ahead of today" in the
+    row and its history, and among the results in words. Returns script errors."""
+    from server import db as dbm_w, profiles as prof_w, records as rec_w
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    page, errs = ctx.new_page(), []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        db = dbm_w.connect()
+        try:
+            pid = prof_w.create_profile(db, "Dated ahead (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+            with dbm_w.transaction(db):
+                rec_w.store(db, pid, {"costs": [], "events": [{"id": 1, "t": "2026-12-01T08:00:00", "k": "labitem", "title": "Urine nitrite", "sub": "", "hidden": 1},
+                                                       {"id": 2, "t": "2026-12-01T08:00:00", "k": "lab", "title": "1 lab result", "sub": ""}],
+                    "details": {"1": {"type": "result", "name": "Urine nitrite", "rows": [["Urine nitrite", "Positive", "", "Negative", ""]]},
+                                "2": {"type": "labday", "ids": [1]}}, "labs": [
+                    {"name": "Urine nitrite", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [["2026-12-01T08:00:00", "Positive"]]},
+                    *({"name": n, "unit": "", "panel": "", "n": 0, "pts": [], "txt": [["2026-12-01T08:00:00", "Growth"]]}   # (no report row: can't be told either)
+                      for n in ("Aaa culture", "Bbb culture", "Ccc culture")),
+                    {"name": "Potassium", "unit": "mmol/L", "panel": "", "n": 3, "txt": [["2031-05-02T08:00:00", "Hemolyzed"]],
+                     "pts": [["2026-10-01T08:00:00", 4.1, 3.5, 5.1, "", "4.1"], ["2026-11-20T08:00:00", 5.6, 3.5, 5.1, "H", "5.6"],
+                             ["2031-05-01T08:00:00", 4.4, 3.5, 5.1, "", "4.4"]]}]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovOut')", timeout=20000)
+        over = page.evaluate("document.querySelector('#ovOut').textContent")
+        page.evaluate("pickTab('labs')")
+        page.click("#labsView button[data-view=latest]")
+        latest = page.evaluate("document.querySelector('#ltFind').textContent")
+        check("…the Overview's and Latest's sentence for results in words names the one its report expects otherwise among its three (app test a5)",
+              "Urine nitrite" in over and "Urine nitrite" in latest and " more: given in words, not judged here" in latest, [over, latest])
+        page.goto(base + f"/summary.html?profile={pid}")
+        page.wait_for_selector("#prevBody h3", timeout=20000)
+        said = page.evaluate("document.querySelector('#prevBody').textContent.replace(/\\s+/g, ' ')")
+        check("…the visit summary's preview names the result in words its report expects otherwise, with its words, and what's dated ahead (app test a4, a5)",
+              "Given in words, not judged here: Urine nitrite: Positive" in said and "Dated ahead of today" in said, said[:1500])
+        made = page.evaluate("""async p => (await (await fetch(`api/profiles/${p}/links`, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({sections: ['results'], hours: 1})})).json()).path""", pid)
+        page.goto("about:blank")
+        page.goto(base + "/" + made)
+        page.wait_for_selector("#share-results", timeout=15000)
+        text = "s => [...document.querySelectorAll(s)].map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')"
+        got = [page.evaluate(text, s) for s in ("#shareHead .share-find", "#share-results .share-last", "#share-results .share-hist tbody tr",
+                                                "#share-results .share-cq tbody tr")]   # (the results in words)
+        check("On a share link a result dated ahead of today isn't a test's latest: the one up to today is, and each one ahead is marked (app test a4)",
+              "Urine nitrite, " in got[0] and "5.6" in got[1] and "4.4" not in got[1] and "1 dated ahead of today" in got[1] and "1 is outside its reference range" in got[0]
+              and "2031 dated ahead of today" in got[2] and got[2].count("dated ahead of today") == 1 and "2031 dated ahead of today" in got[3], got)
+        page.click("#share-results .share-open")
+        chart = [page.evaluate(text, "#share-results .share-chart"),
+                 page.evaluate("[...document.querySelectorAll('#share-results .share-chart [aria-label]')].map(e => e.getAttribute('aria-label')).join(' | ')")]
+        check("…its history's chart draws the results up to today and says how many dated ahead it doesn't (app test a4)",
+              "1 result dated ahead of today isn't drawn." in chart[0] and "2 results" in chart[1] and "2031" not in chart[1], chart)
+        page.set_viewport_size({"width": 375, "height": 800})
+        page.wait_for_timeout(300)
+        bad, serious = phone_fits(page, "share link, dated ahead"), axe_check(page, "share link, dated ahead")[0]
+        check("…it fits 375 px, axe-core clean (app test a4)", not bad and not serious, (bad + serious)[:6])
+    finally:
         ctx.close()
     return errs
 
@@ -25239,6 +25311,487 @@ def manual_unit_check(check, browser, base, cookies):
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
                 check("…(needs-a-look 6) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def doc_rule_words_1401_check(check, browser, base, cookies):
+    """(#1401) A rule's form says what “Any of these words” does with more than one word, in the words typed; Apply to
+    existing documents names the documents it would change (ten, then how many more), on a new profile of the owner's
+    (deleted after). Returns script errors."""
+    errs, name, held = [], "Uma 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        titles = [f"harbor paper {i:02d}" for i in range(1, 13)]
+        pid = docs1401_profile(page, base, name, titles, held)
+        page.wait_for_timeout(2500)   # (their own background run done: there's no rule yet)
+        page.goto(base + f"/sharing.html?profile={pid}#docrules")
+        page.wait_for_selector("#drNew", timeout=20000)
+        page.click("#drNew")
+        page.wait_for_selector("#drWords", timeout=5000)
+        said = "[(x => x && [x.getAttribute('role'), x.textContent, x.checkVisibility() && x.textContent !== ''])(document.getElementById('drAny'))]"
+
+        def says():
+            return js(said)[0]
+        page.fill("#drWords", "Harbor")
+        one = says()
+        page.fill("#drWords", "Harbor Lantern Health Plan")
+        many = says()
+        heard = "(document.getElementById('sgStatus')?.textContent || '').includes('any one of these')"
+        early = js(heard)
+        page.wait_for_function(heard, timeout=5000)
+        check("…shown at once, and announced only after a pause in typing (#1401)", many[1] != "" and early is False, [many, early])
+        check("a rule's form, Has “Any of these words” and more than one word typed: said at once, politely, in the words typed (#1401)",
+              one == [None, "", False] and many == [None, "Matches a document with any one of these: Harbor, Lantern, Health, "
+                                                        "Plan. For the whole name, choose This phrase.", True], [one, many])
+        page.select_option("#drMatch", "phrase")
+        phrase = says()
+        page.select_option("#drMatch", "all")
+        alls = says()
+        page.select_option("#drMatch", "any")
+        back = says()
+        found = []
+        for w in (320, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(200)
+            found += phone_fits(page, f"Document rules' form saying what Any does, {w} px") if w == 320 else axe_check(page, "Document rules' form saying what Any does")[0]
+        check("…gone for This phrase and All of these words, back for Any; it fits 320 px and axe finds nothing serious (#1401)",
+              phrase == [None, "", False] and alls == [None, "", False] and back == many and not found, [phrase, alls, back, found])
+        page.click("#drForm button:text-is('Cancel')")
+        rid = js(f"""api('profiles/{pid}/doc-rules', {{method: 'POST', body: JSON.stringify({{words: 'harbor', field: 'name', kind: 'bill'}})}})
+            .then(r => r.json()).then(j => j.rules[0].id)""")
+        page.reload()
+        page.wait_for_selector(f"#docrulesBody [data-docrule='{rid}'] [data-act=a]", timeout=20000)
+        page.click(f"#docrulesBody [data-docrule='{rid}'] [data-act=a]")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        got = js("(d => [d.querySelector('.sg-ask-msg p').textContent, [...d.querySelectorAll('.dr-named li')].map(li => li.textContent)])"
+                 "(document.querySelector('dialog.sg-ask[open]'))")
+        fits = []
+        page.set_viewport_size({"width": 320, "height": 700})
+        page.wait_for_timeout(200)
+        fits += phone_fits(page, "Apply's question naming documents, 320 px")
+        fits += axe_check(page, "Apply's question naming documents")[0]
+        items = got[1]
+        check("…Apply to existing documents… names what it would change before it's confirmed: ten titles, then “and 2 more” (#1401)",
+              got[0].startswith("It would set the Kind of 12 documents.") and len(items) == 11 and items[-1] == "and 2 more"
+              and set(items[:10]) <= set(titles) and len(set(items[:10])) == 10 and not fits, [got, fits])
+        page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+    except Exception as e:
+        check("What a rule matches, said before it's saved and applied (#1401) ran", False, stopped(e))
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_reading_1401_check(check, browser, base, cookies):
+    """(#1401) While a document is still to be read, the Documents page says so and then updates its list, counts and
+    open panel by itself, keeping focus, typing and an open edit; it asks only while one is waiting and the page is
+    shown. The list's answer is held at “still being read” by the check, what a Document rule sets is put by it, on a
+    new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Wes 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    hold, asked = {"on": False}, []
+    hdr = {"X-Sanguity": "1", "Content-Type": "application/json"}
+
+    def listing(route):
+        got = route.fetch()
+        j = got.json()
+        asked.append(route.request.headers.get("x-sanguity-background"))
+        for d in j["docs"]:
+            d["reading"] = hold["on"]
+        route.fulfill(response=got, json=j)
+    said = "(document.getElementById('docReading')?.textContent || '')"
+    row = "document.querySelector('#docList .doc-row')"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter reading 1401"], held)
+        doc = js("docRows()[0].doc")
+        page.wait_for_timeout(2500)
+        page.route(f"**/api/profiles/{pid}/documents", listing)
+
+        def rules_set(kind, who):
+            r = page.request.put(f"{base}/api/profiles/{pid}/documents/{doc}/details", headers=hdr, data=json.dumps({"kind": kind, "from": who}))
+            assert r.ok, r.status
+
+        def begin():
+            hold["on"] = True
+            del asked[:]
+            js("() => { docList = null; docLoad(); }")
+            page.wait_for_function(f"{said}.includes('Reading its text…')", timeout=10000)
+
+        begin()
+        page.fill("#docQ", "letter")
+        page.focus("#docList .doc-pick")
+        rules_set("insurance", "Harbor Lantern (fictional)")
+        hold["on"] = False
+        page.wait_for_function(f"{row}.textContent.includes('Insurance') && {said} === ''", timeout=20000)
+        got = js("[document.activeElement === document.querySelector('#docList .doc-pick'), document.getElementById('docQ').value, "
+                 "[...document.querySelectorAll('#docFacets .doc-facet legend')].map(x => x.textContent).includes('From')]")
+        check("a document still to be read: the page says “Reading its text…”, then shows what was set, with its facets, by itself, "
+              "focus on the row's box and the search's words kept (#1401)", got == [True, "letter", True], got)
+        n = len(asked)
+        page.wait_for_timeout(8000)
+        check("…asked in the background while waiting, and no more once nothing is (#1401)",
+              len(asked) == n and asked[1:] and all(b == "1" for b in asked[1:]), [n, len(asked), asked])
+
+        # ---- the panel open, then an edit open in it
+        page.click("#docList .doc-row")
+        page.wait_for_selector("#drawer.open #docCat", timeout=15000)
+        begin()
+        page.focus("#docEdit")
+        rules_set("referral", "Cedar Clinic (fictional)")
+        hold["on"] = False
+        page.wait_for_function(f"Object.fromEntries({DOCS1401_DL}).Kind === 'Referral'", timeout=20000)
+        got = js("[drawer.classList.contains('open'), document.activeElement.id]")
+        check("…the open panel says what's set, still open, focus where it was (#1401)", got == [True, "docEdit"], got)
+        begin()
+        page.click("#docEdit")
+        page.fill("#docNote", "Kept in the blue folder (fictional)")
+        rules_set("report", "Cedar Clinic (fictional)")
+        hold["on"] = False
+        page.wait_for_function(f"{row}.textContent.includes('Report')", timeout=20000)
+        page.wait_for_timeout(1500)
+        got = js("[document.getElementById('docNote')?.value, document.activeElement.id]")
+        check("…an edit open in it is left as it is, its words and focus kept (#1401)",
+              got == ["Kept in the blue folder (fictional)", "docNote"], got)
+        page.locator("#docCatForm button:text-is('Cancel'):visible").click()
+        page.wait_for_function(f"Object.fromEntries({DOCS1401_DL}).Kind === 'Report'", timeout=20000)
+        check("…and drawn again once the edit is closed (#1401)", True)
+
+        # ---- hidden: not asked; shown again: asked
+        js("closeDrawer()")
+        begin()
+        js("() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_timeout(500)
+        n = len(asked)
+        page.wait_for_timeout(5000)
+        hidden = len(asked) - n
+        js("() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_timeout(5000)
+        check("…not asked while the page is hidden, asked again once shown (#1401)", hidden == 0 and len(asked) > n, [hidden, len(asked) - n])
+        js("() => { docWait.spent = 1e9; }")
+        page.wait_for_function(f"{said}.includes('Reload the page later')", timeout=30000)
+        n = len(asked)
+        page.wait_for_timeout(8000)
+        check("…after a bounded time it stops asking and says to reload later (#1401)", len(asked) == n, [n, len(asked)])
+    except Exception as e:
+        check("Documents shows what the background read did (#1401) ran", False, stopped(e))
+    finally:
+        page.unroute_all(behavior="ignoreErrors")
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_signed_out_1400_check(check, browser, base, cookies):
+    """(#1400) The sign-in ended (its cookie taken away) while something is chosen or typed: each action says what to do,
+    with a link that opens the sign-in in a new tab, and keeps what's there; signed in again, it goes through. On a new
+    profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Xan 1400 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    mine = [c for c in cookies if c["name"] == "sg_session"]
+    ctx.add_cookies(mine)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    link = "(x => x && [x.getAttribute('href'), x.target, x.textContent])"
+
+    def said(box):
+        page.wait_for_function(f"(document.querySelector('{box}')?.textContent || '').includes('sign-in has ended')", timeout=10000)
+        return js(f"[document.querySelector('{box}').textContent, {link}(document.querySelector('{box} a'))]")
+    go = ["login.html", "_blank", "Sign in again in a new tab"]
+    want = lambda rest: [f"Your sign-in has ended. Sign in again in a new tab, then {rest}", go]   # noqa: E731
+    try:
+        pid = docs1401_profile(page, base, name, ["letter signed 1400"], held)
+        page.click("#docAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.set_input_files("#docAddPick", files=[{"name": "later 1400.pdf", "mimeType": "application/pdf", "buffer": pdf1400("A later fictional letter")}])
+        ctx.clear_cookies()
+        page.click("#docAddGo")
+        got = said("#docAddMsg")
+        kept = js("[docAddUI.files.map(f => f.name), location.pathname.endsWith('login.html')]")
+        fits = []
+        page.set_viewport_size({"width": 320, "height": 700})
+        page.wait_for_timeout(200)
+        fits += phone_fits(page, "Add documents, the sign-in ended, 320 px") + axe_check(page, "Add documents, the sign-in ended")[0]
+        page.set_viewport_size({"width": 1400, "height": 900})
+        guard = js("(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()")
+        check("Add documents with the sign-in ended: it says what to do, with a link opening the sign-in in a new tab, the files "
+              "still chosen, and leaving the page asks first (#1400)",
+              got == want("press Add again: the files are still here.") and kept == [["later 1400.pdf"], False] and guard and not fits,
+              [got, kept, guard, fits])
+        ctx.add_cookies(mine)
+        page.click("#docAddGo")
+        page.wait_for_function("!docAddUI && docRows().length === 2", timeout=30000)
+        check("…signed in again, Add adds them (#1400)", True)
+
+        page.locator("#docList .doc-pick").first.check()
+        ctx.clear_cookies()
+        page.click("#docBulkFile")
+        bulk = said(".doc-bulk-msg")
+        ctx.add_cookies(mine)
+        page.click("#docBulkClear")
+        ctx.clear_cookies()
+        page.locator("#docList .doc-file").first.click()
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes('sign-in has ended')", timeout=10000)
+        ctx.add_cookies(mine)
+        page.locator("#docList .doc-row").first.click()
+        page.wait_for_selector("#drawer.open #docEdit", timeout=15000)
+        page.click("#docEdit")
+        page.fill("#docNote", "Fictional note kept")
+        ctx.clear_cookies()
+        page.click("#docCatForm button:text-is('Save')")
+        details = said("#docCat .edit-msg")
+        typed = js("document.getElementById('docNote').value")
+        check("…the bulk bar, a row's Mark filed and a document's Details say the same, the note typed still there (#1400)",
+              bulk == want("try again.") and details == want("press Save again: what you typed is still here.") and typed == "Fictional note kept",
+              [bulk, details, typed])
+        ctx.add_cookies(mine)
+        page.locator("#docCatForm button:text-is('Cancel'):visible").click()
+
+        for card, new, field, button in (("docrules", "#drNew", "#drWords", "#drForm button:text-is('Save rule')"),
+                                         ("doctags", None, "#docTagName", "#doctagsBody form button:text-is('Add')")):
+            page.goto(base + f"/sharing.html?profile={pid}#{card}")
+            page.wait_for_selector(new or field, timeout=20000)
+            if new:
+                page.click(new)
+                page.fill("#drFrom", "Fictional Sender")
+            page.fill(field, "harbor")
+            ctx.clear_cookies()
+            page.click(button)
+            got = said(f"#{card}Msg")
+            kept = js(f"[document.querySelector('{field}')?.value, location.pathname.endsWith('sharing.html')]")
+            check(f"…{card}: its Save says what to do, what's typed kept, the page not left (#1400)",
+                  got[1] == go and got[0].startswith("Your sign-in has ended. ") and kept == ["harbor", True], [got, kept])
+            ctx.add_cookies(mine)
+            page.click("#setBar button:text-is('Discard')") if new else page.fill(field, "")
+
+        r = page.request.post(f"{base}/api/profiles/{pid}/doc-tags", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
+                              data=json.dumps({"name": "Teeth (fictional)", "colour": 2}))
+        tag = r.json()["tag"]["id"]
+        page.reload()
+        page.wait_for_selector(f"#dtColour{tag}", timeout=20000)
+        ctx.clear_cookies()
+        page.select_option(f"#dtColour{tag}", "5")
+        said("#doctagsMsg")
+        colour = js(f"document.getElementById('dtColour{tag}').value")
+        page.click("#doctagsBody [data-act=r]")
+        page.fill("#dtRename", "Molars (fictional)")
+        page.click("dialog.sg-ask[open] button:text-is('Rename')")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask[open]') && document.getElementById('doctagsMsg').textContent.includes('Rename again')", timeout=10000)
+        page.click("#doctagsBody [data-act=r]")
+        again = js("document.getElementById('dtRename').value")
+        page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+        ctx.add_cookies(mine)
+        check("…a tag's colour refused goes back to the saved one, so choosing it again sends it, and a refused Rename offers the typed name again (#1400)",
+              colour == "2" and again == "Molars (fictional)", [colour, again])
+    except Exception as e:
+        check("What the Documents actions say once the sign-in has ended (#1400) ran", False, stopped(e))
+    finally:
+        ctx.add_cookies(mine)
+        if held.get("pid"):
+            page.goto(base + "/sources.html")
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_rules_link_1401_check(check, browser, base, cookies):
+    """(#1401) The Documents page links to Document rules, for those who may edit them, at desktop and phone widths, on a
+    new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Yul 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    one = "(a => a.map(x => [x.textContent, x.getAttribute('href'), x.checkVisibility()]))([...document.querySelectorAll('#view-documents a[href$=\"#docrules\"]')])"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter linked 1401"], held)
+        want = [["Document rules", f"sharing.html?profile={pid}#docrules", True]]
+        wide = js(one)
+        found = []
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(300)
+        narrow = js(one)
+        high = js("document.querySelector('#view-documents a[href$=\"#docrules\"]')?.getBoundingClientRect().height")
+        found += phone_fits(page, "Documents with the link to Document rules, 320 px") + axe_check(page, "Documents with the link to Document rules")[0]
+        check("Documents links to Document rules, at 1400 and 320 px, 44 px tall on a phone (#1401)",
+              wide == want and narrow == want and (high or 0) >= 44 and not found, [wide, narrow, high, found])
+        viewer = js(f"(() => {{ const role = PROFILE.role; PROFILE.role = 'viewer'; renderAll(); const got = {one}; PROFILE.role = role; renderAll(); return got; }})()")
+        check("…a viewer, who can't edit rules, has no such link (#1401)", not any(v for _, _, v in viewer), viewer)
+        page.click("#view-documents a[href$='#docrules']")
+        page.wait_for_selector("#drNew", timeout=20000)
+        check("…and it opens Document rules (#1401)", True)
+    except Exception as e:
+        check("The link to Document rules from Documents (#1401) ran", False, stopped(e))
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_waiting_1401_check(check, browser, base, cookies):
+    """(#1401) The wait for a document still to be read: time away doesn't use up its limit and it asks once on return;
+    words being typed in the facets and an open "Text in this PDF" are left as they are; a refused list ends it; the
+    count stays right. The list's and the text's answers are the check's, on a new profile of the owner's (deleted
+    after). Returns script errors."""
+    errs, name, held = [], "Zed 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    hdr = {"X-Sanguity": "1", "Content-Type": "application/json"}
+    waiting, asked, texts, state = set(), [], [], {"status": 200, "text": "waiting"}
+
+    def listing(route):
+        asked.append(1)
+        if state["status"] != 200:
+            return route.fulfill(status=state["status"], content_type="application/json", body='{"detail": "fictional"}')
+        got = route.fetch()
+        j = got.json()
+        for d in j["docs"]:
+            d["reading"] = d["doc"] in waiting
+            d["text"] = "waiting" if d["doc"] in waiting else "found"
+        route.fulfill(response=got, json=j)
+
+    def text(route):
+        texts.append(route.request.headers.get("x-sanguity-background"))
+        body = {"state": state["text"]}
+        if state["text"] == "found":
+            body.update(source="layer", text="Fictional words", pages=1, read=1, capped=None, max_pages=50, max_minutes=10)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    said = "(document.getElementById('docReading')?.textContent || '')"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter one 1401", "letter two 1401", "letter six 1401"], held)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        one = docs["letter one 1401"]
+        page.wait_for_timeout(2500)
+        page.route(f"**/api/profiles/{pid}/documents", listing)
+        page.route(f"**/api/profiles/{pid}/document-text/*", text)
+
+        def begin(*ids):
+            waiting.clear()
+            waiting.update(ids or [one])
+            state.update(status=200)
+            js("() => { closeDrawer(); clearTimeout(docWait?.timer); docWait = null; docList = null; docLoad(); }")
+            page.wait_for_function(f"{said}.startsWith('Reading')", timeout=10000)
+
+        def rules_set(kind):
+            r = page.request.put(f"{base}/api/profiles/{pid}/documents/{one}/details", headers=hdr, data=json.dumps({"kind": kind}))
+            assert r.ok, r.status
+        row = f"document.querySelector('#docList .doc-row[data-doc=\"{one}\"]')"
+        hide = "h => { if (h) Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); else delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }"
+        later = "() => { window.now1401 ||= Date.now.bind(Date); const n = window.now1401; Date.now = () => n() + 600000; }"
+        back = "() => { Date.now = window.now1401; }"
+        for how, away, come in (("hidden", lambda: js(hide, True), lambda: js(hide, False)),
+                                ("another tab shown", lambda: js("switchTab('timeline')"), lambda: js("switchTab('documents')"))):
+            begin()
+            away()
+            page.wait_for_timeout(2500)   # (past the wait already planned)
+            js(later)
+            waiting.clear()
+            n = len(asked)
+            come()
+            try:
+                page.wait_for_function(f"{said} === ''", timeout=10000)
+            except Exception:
+                pass
+            got = [js(said), len(asked) > n]
+            js(back)
+            check(f"…ten minutes with the page {how}: asked once on return, and a document read by then isn't called unread (#1401)",
+                  got == ["", True], got)
+
+        begin()
+        page.click("#dvSaveOpen")
+        page.click("#dvName")
+        page.keyboard.type("Den")
+        rules_set("insurance")
+        waiting.clear()
+        page.wait_for_function(f"{row}.textContent.includes('Insurance')", timeout=20000)
+        page.keyboard.type("tal")
+        got = js("[document.getElementById('dvName').value, document.activeElement.id]")
+        check("…a name being typed for a saved view keeps its caret as the facets are drawn again (#1401)", got == ["Dental", "dvName"], got)
+        page.click("#dvCancel")
+
+        begin(*docs.values())
+        three = [js(said), js("document.getElementById('docReading').getAttribute('role')")]
+        waiting.discard(docs["letter six 1401"])
+        waiting.discard(docs["letter two 1401"])
+        try:
+            page.wait_for_function(f"{said} === 'Reading its text…'", timeout=15000)
+        except Exception:
+            pass
+        got = three + [js(said)]
+        check("…the count of documents being read stays right on screen, without each count announced (#1401)",
+              got == ["Reading the text of 3 documents…", None, "Reading its text…"], got)
+
+        state["text"] = "found"
+        begin()
+        page.click(f"#docList .doc-row[data-doc='{one}']")
+        page.wait_for_selector("#drawer.open .doc-text summary", timeout=15000)
+        page.click("#drawer .doc-text summary")
+        waiting.clear()
+        page.wait_for_function(f"{said} === ''", timeout=20000)
+        page.wait_for_timeout(800)
+        got = js("[!!document.querySelector('#drawer .doc-text details')?.open, document.activeElement === document.querySelector('#drawer .doc-text summary')]")
+        check("…an open “Text in this PDF” already showing the words stays open, focus kept (#1401)", got == [True, True], got)
+
+        state["text"] = "waiting"
+        del texts[:]
+        begin()
+        page.click(f"#docList .doc-row[data-doc='{one}']")
+        page.wait_for_selector("#drawer.open .doc-text .hint, #drawer.open .doc-text p", timeout=15000)
+        state["text"] = "found"
+        waiting.clear()
+        page.wait_for_selector("#drawer.open .doc-text summary", timeout=20000)
+        check("…the panel's text, asked again by the page itself, is asked in the background (#1401)", texts == [None, "1"], texts)
+
+        # ---- the list asked while another tab is shown (a record's drawer asks it too): announced once Documents is shown
+        js("switchTab('labs')")
+        page.wait_for_timeout(1500)
+        js("""() => { window.said1401 = []; new MutationObserver(() => { const t = document.getElementById('sgStatus').textContent;
+            if (t.includes('Reading its text…')) said1401.push(t); }).observe(document.getElementById('sgStatus'), {childList: true}); }""")
+        waiting.clear()
+        waiting.add(one)
+        state.update(status=200)
+        js("() => { closeDrawer(); clearTimeout(docWait?.timer); docWait = null; docList = null; docLoad(); }")
+        page.wait_for_timeout(2500)
+        away = js("said1401.length")
+        js("switchTab('documents')")
+        page.wait_for_timeout(1000)
+        shown = js("said1401.length")
+        js("switchTab('labs')")
+        js("switchTab('documents')")
+        page.wait_for_timeout(1000)
+        got = [away, shown, js("said1401.length")]
+        check("…not announced with another tab shown, announced once when Documents is next shown (#1401)", got == [0, 1, 1], got)
+
+        for status in (401, 403, 404):
+            begin()
+            state["status"] = status
+            n = len(asked)
+            page.wait_for_timeout(7000)
+            got = [len(asked) - n, js(said)]
+            check(f"…a list answered {status} is not asked again, and “Reading its text…” goes (#1401)", got == [1, ""], got)
+    except Exception as e:
+        check("The wait for a document being read (#1401) ran", False, stopped(e))
+    finally:
+        page.unroute_all(behavior="ignoreErrors")
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
         ctx.close()
     return errs
 
@@ -32793,6 +33346,7 @@ def main():
                   js("!document.getElementById('exportParts').hidden && [...document.querySelectorAll('input[name=exportPart]')].every(x => x.checked)")
                   and "the journal, settings" in page.inner_text("#exportNotMapped") and page.inner_text("#exportLink") == "Export as FHIR"
                   and href() == "api/profiles/1/export?format=fhir", [href(), page.inner_text("#exportLink")])
+            check("…and doesn't say what an upload of Sanguity's own export leaves behind", page.is_hidden("#exportNotByUpload"))
             page.uncheck("input[name=exportPart][value=claims]")
             page.check("#exportCycle")
             check("…unticking one names the others in the link, and the cycle tick goes with it",
@@ -32829,6 +33383,7 @@ def main():
             page.check("input[name=exportFormat][value=sanguity]")
             check("…and Sanguity's own again: the list goes, the link is the plain export", js("document.getElementById('exportParts').hidden")
                   and href() == "api/profiles/1/export" and page.inner_text("#exportLink") == "Export everything", href())
+            check("…and it says what an upload of it leaves behind", page.is_visible("#exportNotByUpload"))
             # (#589) what a move brings back and what it doesn't; an owner's export has the activity log, and the records
             # as imported with their corrections beside them
             about589 = " ".join(js("[...document.querySelectorAll('.about-words')].map(w => w.textContent).join(' ')").split())
@@ -43434,7 +43989,7 @@ def main():
             # without a question, leaving B
             def pick512(name, row):
                 js("SgSources.show('upload')")
-                page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+                page.wait_for_selector("#importer", state="visible", timeout=10000)
                 n = js("document.querySelectorAll('#importer .import-job').length")
                 page.set_input_files("#pickFiles", files=[{"name": name, "mimeType": "text/csv",
                                                            "buffer": f"Date,Test,Result,Units,Reference Range\n2026-11-17,{row}\n".encode()}])
@@ -43510,7 +44065,7 @@ def main():
             # (#548) Upload files with focus on Choose files: an upload holding nothing is cancelled by the server, and that
             # is said (it was said only "Sending… Starting the import…"), focus left where it was
             js("SgSources.show('upload')")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer", state="visible", timeout=10000)
             js("window._said548 = []; for (const id of ['sgStatus', 'sgAlert']) new MutationObserver(() => { const t = document.getElementById(id).textContent; "
                "if (t) window._said548.push(t); }).observe(document.getElementById(id), {childList: true, characterData: true, subtree: true})")
             page.focus("#pickFiles")
@@ -43616,7 +44171,7 @@ def main():
             page.set_viewport_size({"width": 375, "height": 800})
             page.goto(base + f"/sources.html?profile={epid504}#upload")
             page.reload()   # (the same page: only its hash changed; loaded again, in the new format)
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer", state="visible", timeout=10000)
             for n522, row522 in enumerate(("14.4,g/dL", "144,g/L")):
                 page.set_input_files("#pickFiles", files=[{"name": f"same-{n522}.csv", "mimeType": "text/csv",
                     "buffer": f"Date,Time,Test,Result,Units,Reference Range\n2026-10-17,08:31,Hemoglobin,{row522},13.5 - 17.5\n".encode()}])
@@ -44930,7 +45485,7 @@ def main():
             pidL = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Waiting look (fictional)'})}).then(r => r.json()).then(j => j.id)")
             pidE = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Nothing waiting (fictional)'})}).then(r => r.json()).then(j => j.id)")
             page.goto(base + f"/sources.html?profile={pidL}#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer", state="visible", timeout=10000)
 
             def add_look(name, body):
                 n = js("document.querySelectorAll('#importer .import-job').length")
@@ -45192,10 +45747,10 @@ def main():
             # the drawer, its Merge with… open and the other chosen; axe on that; Escape asking nothing; Save; and the
             # other record gone, no form
             page.goto(base + "/sources.html#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer", state="visible", timeout=10000)
             pidV = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Visit twice (fictional)'})}).then(r => r.json()).then(j => j.id)")
             page.goto(base + f"/sources.html?profile={pidV}#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer", state="visible", timeout=10000)
             for x_v in ("a", "b"):
                 bundle_v = {"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
                     "resourceType": "Encounter", "id": f"look3-{x_v}", "status": "finished", "class": {"code": "AMB"},
@@ -45355,7 +45910,7 @@ def main():
             # Undo; Keep apart, Your answers and Ask again; a stale answer; 375 px; axe in light and dark; Add's count
             from server import db as dbm1648, records as rec1648
             page.goto(base + "/sources.html#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer", state="visible", timeout=10000)
             pidU = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Unit look (fictional)'})}).then(r => r.json()).then(j => j.id)")
             lab_u = lambda name, unit, key, pts, code=None: {"name": name, "unit": unit, "loinc": code, "panel": "", "key": key, "n": len(pts), "txt": [],
                                                              "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
@@ -45543,6 +46098,8 @@ def main():
             check("…and no script fails in typing in's unit question (needs-a-look 6, #1648)", not errs1648m, errs1648m)
             errs1236 = words_flagged_1236_check(check, browser, base, page.context.cookies())
             check("…and no script fails where a flagged result in words is said (#1236)", not errs1236, errs1236)
+            errsA4 = share_dated_ahead_check(check, browser, base, page.context.cookies())
+            check("…and no script fails on a share link with a result dated ahead (app test a4)", not errsA4, errsA4)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one
@@ -47346,6 +47903,16 @@ def main():
             check("…and no script fails in a document's panel after a change (#1402)", not errs1402p, errs1402p)
             errs1398 = doc_list_again_1398_check(check, browser, base, page.context.cookies())
             check("…and no script fails when the list of documents couldn't be read (#1398)", not errs1398, errs1398)
+            errs_doc_rule_words_1401_check = doc_rule_words_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in what a rule's form and Apply say (#1401)", not errs_doc_rule_words_1401_check, errs_doc_rule_words_1401_check)
+            errs_doc_reading_1401_check = doc_reading_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails while Documents reads a new document (#1401)", not errs_doc_reading_1401_check, errs_doc_reading_1401_check)
+            errs_doc_signed_out_1400_check = doc_signed_out_1400_check(check, browser, base, page.context.cookies())
+            check("…and no script fails once the sign-in has ended on Documents (#1400)", not errs_doc_signed_out_1400_check, errs_doc_signed_out_1400_check)
+            errs_doc_rules_link_1401_check = doc_rules_link_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in the link to Document rules (#1401)", not errs_doc_rules_link_1401_check, errs_doc_rules_link_1401_check)
+            errs1401w = doc_waiting_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails while waiting for a document to be read (#1401)", not errs1401w, errs1401w)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
@@ -61602,11 +62169,16 @@ def main():
             fp.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             steps_js = "[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent.replace(/^\\d/, '').replace(' (done)', ''))"
             done_js = "[...document.querySelectorAll('#guideSteps li.done')].map(li => (li.querySelector('.guide-n svg.i-check') ? '✓' : '') + li.textContent)"
+            for _ in range(50):   # the guide tells the server it was shown as it opens: that can arrive after its steps are drawn
+                if guide_is() == "shown":
+                    break
+                fp.wait_for_timeout(100)
+            first290 = [fp.evaluate(steps_js), fp.evaluate(done_js), fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))"),
+                        fp.is_visible("#skipGuide"), guide_is()]
             check("first run: setup signs in and the guide opens by itself on the new, empty profile, past whose records it holds (asked in setup, "
                   "never twice: that step done) at the first records (#290)",
-                  fp.evaluate(steps_js) == ["Whose records", "First records", "Phone (optional)", "Sign-in", "Backups", "Overview"] and fp.evaluate(done_js) == ["✓Whose records (done)"]
-                  and fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))") == ["Robin"]
-                  and fp.is_visible("#skipGuide") and guide_is() == "shown", [fp.evaluate(steps_js), fp.evaluate(done_js)])
+                  first290 == [["Whose records", "First records", "Phone (optional)", "Sign-in", "Backups", "Overview"], ["✓Whose records (done)"], ["Robin"], True, "shown"],
+                  first290)
             # the guide opens by itself once (a first user's feedback, 2026-12-06): seen, the records page's own address
             # (the logo, a bookmark: no tab chosen) is the records page, never sent back to the guide again and again
             fp.goto(fbase + "/?profile=1")

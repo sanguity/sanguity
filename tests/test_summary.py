@@ -1556,6 +1556,157 @@ class SayTrue(unittest.TestCase):
                 "details": {"1": {"type": "result", "name": name, "rows": [[name, value, "", rng, flag]]}},
                 "labs": [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value]]}]}
 
+    def test_a_result_dated_ahead_is_never_now(self):   # release app test a4: a year typed wrong was the trend's "Now"
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-10-01", 4.1, 3.5, 5.1, ""], ["2026-11-20", 5.6, 3.5, 5.1, "H"],
+                                                                          ["2099-05-01", 4.4, 3.5, 5.1, ""]]}
+        pid = self.profile({"events": [self.VISIT], "labs": [k]})
+        s, text = self.build(pid, labs=["Potassium"])
+        r = s["trends"][0]
+        self.assertEqual((r["then"]["value"], r["now"]["value"], r["change"], r["since"]), ("4.1", "5.6", "+1.5", 1))
+        self.assertEqual([p[0] for p in r["spark"]], ["2026-10-01", "2026-11-20"])
+        said = "Dated ahead of today, so not in Then, Now or Change: Potassium (1 result)."
+        self.assertIn(said, s["notes"]["trends"])
+        self.assertIn(said, text)
+        self.assertNotIn("May 1, 2099", text)
+
+    def test_a_flagged_result_dated_ahead_isnt_the_rows_latest(self):
+        na = {"name": "Sodium", "unit": "mmol/L", "panel": "", "pts": [["2099-05-01", 160, 135, 145, "H"]]}
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-11-20", 5.6, 3.5, 5.1, "H"], ["2099-05-01", 6.4, 3.5, 5.1, "H"]]}
+        pid = self.profile({"events": [self.VISIT], "labs": [k, na]})
+        s, text = self.build(pid, labs=["Potassium", "Sodium"])
+        rows = {r["name"]: (r["value"], r["date"], r["out"]) for r in s["out_of_range"]}
+        self.assertEqual(rows, {"Potassium": ("5.6", "2026-11-20", 2), "Sodium": ("160", "2099-05-01", 1)})
+        said = "Dated ahead of today: Potassium (1 result), Sodium (1 result)."
+        self.assertIn(said, s["notes"]["out_of_range"])
+        self.assertIn(said, text)
+        na_row = next(r for r in s["trends"] if r["name"] == "Sodium")   # all of it ahead: no Then, Now or line
+        self.assertEqual((na_row["then"], na_row["now"], na_row["since"], na_row["spark"]), (None, None, 0, []))
+
+    def test_a_result_in_words_dated_ahead_is_never_now(self):
+        w = self.words("Detected", "A", name="Urine nitrite", t="2099-05-01T08:00:00")
+        w["labs"][0]["pts"] = [["2026-11-20", 1, None, None, ""]]
+        pid = self.profile({"events": [self.VISIT]}, w)
+        s, text = self.build(pid, labs=["Urine nitrite"])
+        r = s["trends"][0]
+        self.assertEqual((r["now"]["value"], r["since"]), ("1", 1))
+        self.assertIn("Urine nitrite (1 result)", s["notes"]["trends"])
+        self.assertIn("Dated ahead of today: Urine nitrite (1 result).", s["notes"]["out_of_range"])
+
+    def test_a_result_in_words_beside_another_expected_value_is_named(self):   # release app test a5
+        for name, value, rng in (("SARS-CoV-2 RNA", "Detected", "Not detected"), ("Urine nitrite", "Positive", "Negative")):
+            pid = self.profile({"events": [self.VISIT]}, self.words(value, "", name=name, rng=rng))
+            s, text = self.build(pid)
+            self.assertEqual((s["out_of_range"], s.get("not_judged")), ([], [name]))
+            self.assertIn(f"Given in words, not judged here: {name}: {value}.", text)
+        pid = self.profile({"events": [self.VISIT]}, self.words("Yellow", "", name="Urine color", rng="Yellow, Straw"))
+        s, text = self.build(pid)
+        self.assertIsNone(s.get("not_judged"))
+        self.assertNotIn("judged here", text)
+
+    def reports(self, *tests, **extra):
+        """Results in words with no flag, each [(name, time, words, its report's range)], as one import's records."""
+        events = [{"id": n, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1} for n, (name, t, _, _) in enumerate(tests, 2)]
+        details = {str(n): {"type": "result", "name": name, "rows": [[name, value, "", rng, ""]]} for n, (name, _, value, rng) in enumerate(tests, 2)}
+        labs = [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value] for x, t, value, _ in tests if x == name]}
+                for name in dict.fromkeys(t[0] for t in tests)]
+        return {"events": [self.VISIT, *events], "details": details, "labs": labs, **extra}
+
+    URINE = (("Bacteria", "Many", "None seen"), ("Clarity", "Cloudy", "Clear"), ("Leukocyte esterase", "Large", "Negative"),
+             ("Nitrite", "Positive", "Negative"), ("Protein", "Trace", "Negative"))
+
+    def test_every_mismatch_is_named_with_its_words(self):   # fix round: three names cut "Nitrite" from the PDF
+        d = "2026-12-01T08:00:00"
+        pid = self.profile(self.reports(*((n, d, v, r) for n, v, r in self.URINE)))
+        for sections in (("out_of_range",), ("trends",), ("out_of_range", "trends")):
+            s, text = self.build(pid, sections=sections)
+            said = "Given in words, not judged here: " + "; ".join(f"{n}: {v}" for n, v, _ in self.URINE) + "."
+            self.assertEqual(s["not_judged_said"], said, sections)
+            self.assertEqual(text.count(said), 1, (sections, text))
+
+    def test_a_mismatch_later_followed_says_its_day(self):
+        pid = self.profile(self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", "Negative"),
+                                        ("Nitrite", "2026-12-05T08:00:00", "Negative", "Negative")))
+        s, _ = self.build(pid)
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive on Dec 1, 2026.")
+
+    def test_the_only_result_dated_ahead_doesnt_read_as_clean(self):   # fix round
+        for flag, sections in (("", ("out_of_range",)), ("", ("out_of_range", "trends")), ("H", ("out_of_range",))):
+            pid = self.profile({"events": [self.VISIT], "labs": [{"name": "Sodium", "unit": "mmol/L", "panel": "",
+                                                                  "pts": [["2099-05-01", 160, 135, 145, flag]]}]})
+            s, text = self.build(pid, sections=sections)
+            self.assertEqual(s["results"]["since"], 0, (flag, sections))
+            self.assertIn("No results since Nov 12, 2026.", text)
+            self.assertNotIn("No results since then are outside", text)
+            self.assertIn("Dated ahead of today: Sodium (1 result).", text, (flag, sections))
+            self.assertIn("dated ahead of today", s["lead_ahead"].lower())
+
+    def test_every_test_dated_ahead_is_named(self):   # fix round: not three, and one that isn't a trend or flagged
+        names = ["Calcium", "Chloride", "Magnesium", "Potassium", "Sodium"]
+        labs = [{"name": n, "unit": "mmol/L", "panel": "", "pts": [["2026-12-01", 1, None, None, ""], ["2099-05-01", 2, None, None, ""]]} for n in names]
+        pid = self.profile({"events": [self.VISIT], "labs": labs})
+        said = "Dated ahead of today: " + ", ".join(f"{n} (1 result)" for n in names) + "."
+        s, text = self.build(pid, sections=("out_of_range",))
+        self.assertIn(said, text)
+        s, text = self.build(pid, sections=("trends",))   # (a key lab among them is a trend: said with those, the rest after)
+        for n in names:
+            self.assertEqual(text.count(f"{n} (1 result)"), 1, n)
+        s, text = self.build(pid, sections=("trends",), labs=["Sodium"])
+        self.assertIn("so not in Then, Now or Change: Magnesium (1 result), Sodium (1 result).", text)   # (Magnesium: a key lab)
+        self.assertIn("Dated ahead of today: Calcium (1 result), Chloride (1 result), Potassium (1 result).", text)
+
+    def test_a_csvs_expected_words_with_a_hyphen(self):   # fix round 2: end to end
+        from server.importers import csv_labs
+        path = os.path.join(TMP, "hyphen.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("Date,Test,Value,Unit,Range\n2026-12-01,SARS-CoV-2 RNA,Detected,,Not-Detected\n")
+        _, text = self.build(self.profile({"events": [self.VISIT]}, csv_labs.parse({"hyphen.csv": path})["data"]))
+        self.assertIn("Given in words, not judged here: SARS-CoV-2 RNA: Detected.", text)
+        self.assertNotIn("No results since then are outside the reference range on their own report. Made", text)
+
+    def test_a_copy_with_no_range_doesnt_hide_the_other_copys_expected_words(self):   # fix round 2
+        one = lambda rng, flag="": self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", rng))   # noqa: E731
+        flagged = self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", ""))
+        flagged["details"]["2"]["rows"][0][4] = "A"
+        for turn in (1, -1):
+            pid = self.profile(*(one("Negative"), one(""))[::turn])
+            s, _ = self.build(pid)
+            self.assertEqual(s.get("not_judged_said"), "Given in words, not judged here: Nitrite: Positive.", turn)
+            pid = self.profile(*(one("Negative"), flagged)[::turn])
+            s, _ = self.build(pid)
+            self.assertEqual(([r["flag"] for r in s["out_of_range"]], s.get("not_judged")), (["Flagged"], None), turn)
+
+    def test_each_mismatch_since_is_said(self):   # fix round 2: only the newest was
+        t = lambda d, v: ("Nitrite", f"2026-{d}T08:00:00", v, "Negative")   # noqa: E731
+        two = [t("11-20", "Positive"), t("12-05", "Trace")]
+        s, _ = self.build(self.profile(self.reports(*two)))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive on Nov 20, 2026, Trace on Dec 5, 2026.")
+        five = [t(f"12-0{n}", f"Positive {n}") for n in range(1, 6)]
+        s, _ = self.build(self.profile(self.reports(*five)))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive 3 on Dec 3, 2026, "
+                         "Positive 4 on Dec 4, 2026, Positive 5 on Dec 5, 2026 and 2 more.")
+
+    def test_a_later_number_says_the_mismatchs_day(self):   # fix round 2
+        data = self.reports(("HCV RNA", "2026-12-01T08:00:00", "Detected", "Not detected"))
+        data["labs"].append({"name": "HCV RNA", "unit": "IU/mL", "panel": "", "pts": [["2026-12-08T08:00:00", 15, None, None, ""]]})
+        s, _ = self.build(self.profile(data))
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: HCV RNA: Detected on Dec 1, 2026.")
+
+    def test_long_words_are_cut_at_200(self):   # fix round 2
+        culture = "No Salmonella, Shigella or Campylobacter isolated. Many Clostridioides difficile isolated; toxin B gene detected."
+        for words, said in ((culture, culture), ("x" * 250, "x" * 199 + "…")):
+            s, _ = self.build(self.profile(self.reports(("Stool culture", "2026-12-01T08:00:00", words, "No growth"))))
+            self.assertEqual(s["not_expected"][0][1][-1][0], said)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, as test_share_links' (in CI a missing node fails)
+    def test_the_pages_copies_keep_the_expected_words(self):   # fix round 2
+        from pagejs import page_js
+        series = lambda imp, mark: f"{{name: 'Nitrite', unit: '', imp: {imp}, pts: [], txt: [['2026-12-01', 'Positive']], txtFlags: {mark}}}"   # noqa: E731
+        other, none, flag = "{0: {unknown: 1, other: 1}}", "{}", "{0: {flag: 'A'}}"
+        said = "joinSeries([%s, %s])[0].txt.map(p => [p.flag, p.unknown, p.other])"
+        for a, b, want in ((other, none, [["", True, True]] * 2), (none, other, [["", True, True]] * 2),
+                           (other, flag, [["", False, False], ["A", False, False]]), (none, none, [["", False, False]] * 2)):
+            self.assertEqual(page_js(said % (series(1, a), series(2, b)), ["same.js"]), want, (a, b))
+
     def test_a_result_in_words_its_report_flags_is_listed(self):
         pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
         s, text = self.build(pid)
@@ -1712,6 +1863,8 @@ class SayTrue(unittest.TestCase):
                 ("reported at the next one's time", [(bc, "14T08", "14T10", ""), (bc, "14T10", "14T12", "A")], {8: unknown, 10: unknown}),
                 ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
                 ("each at its report's time", [(bc, "14T08", "14T08", "", "Reactive"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
+                ("the same, the first beside other words than it expects", [(bc, "14T08", "14T08", "", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
+                 {8: {**unknown, "other": 1}, 10: {"flag": "A", "range": "No growth"}}),
                 ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
                  {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
                 ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),

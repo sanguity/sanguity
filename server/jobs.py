@@ -284,6 +284,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
     return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
                        "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
                        **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                       **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
                        **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
                        **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
                        **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
@@ -311,7 +312,9 @@ def _import(db, j, options=None):
             cands = aside_candidates(files) if _sets_aside(db, j, options) else []
             if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
                 scan, kept = _scan(mod, files)
-            mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
+            offered = cands if set(cands) != set(files) else []   # (never the whole upload: below)
+            mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan,
+                                                     uploads.zip_names(db, pid, upload_id), offered)
             if extra.get("columns"):   # (#1383) unrecognised lab spreadsheet: wait in preview for column matching
                 report = {"columns": extra["columns"], "new": False, "counts": {}, "stamp": _stamp(db, pid)}
                 with preview_lock(jid):
@@ -328,6 +331,17 @@ def _import(db, j, options=None):
             if set(unread) == set(files):   # (pre-flight F7) never the whole upload: its review would hold nothing
                 unread = []
             made, copied = _copy_aside(db, j, unread)
+            # (#1671) what was chosen and not read, named at the review (open) and wherever the job's end is told
+            gone = read_in | set(copied)
+            missed = [x for x in extra.pop("unread", []) if not set(x[1]) <= gone]
+            unchecked = any(p not in gone for p in extra.pop("unchecked", []))
+            if missed or unchecked:
+                extra.update(unread=[x[0] for x in missed], unread_how=[x[2] for x in missed], unchecked=unchecked,
+                             unread_files=sorted({p for x in missed for p in x[1]}))
+                # (one whose importer's own note says it all isn't said again)
+                if said := registry.unread_said([(n, how) for n, _, how, told in missed if not told], unchecked):
+                    warnings.append(said)
+                    extra["check"] = [*extra.get("check", []), said]
             names = sorted(set(files) - set(copied))   # the preview's "paths": never a file taken out
         pictures = {}
         if kept and extra.get("scan"):   # (#1672) each value's place on the page, and the pages' pictures, kept in the worker
@@ -358,7 +372,7 @@ def _import(db, j, options=None):
                 own = _prep_own(db, pid, upload_id, mod.NAME) if own_file else None
                 with dbm.transaction(db):   # the job cancelled and its files set aside, at once
                     dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
-                    if _cancelled(db, pid, jid, who, None, "running", NOTHING):
+                    if _cancelled(db, pid, jid, who, None, "running", _with_unread(NOTHING, extra)):
                         if own and own[1] and (told := _restore_own(db, pid, upload_id, own[0], own[2])):
                             _keep_own(db, jid, told)
                         _set_aside(db, pid, jid, upload_id, made, copied)
@@ -378,7 +392,7 @@ def _import(db, j, options=None):
             report = _report(db, pid, mod.NAME, data, watch, labs, units)
             if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -424,6 +438,14 @@ NOT_FINITE = ("These files hold a number too large to keep or not a number at al
 NOTHING = "Nothing in this upload could be imported, so it was removed."   # a job cancelled holding nothing (#542)
 NOTHING_NEW = "Nothing new to add, so the upload was removed."   # a save of what's all here by now (#547)
 ALL_HERE = "Nothing new to add: it's all in the profile already."   # ...whose upload another job uses
+
+
+def _with_unread(message, held):
+    """(#1671) A job's ending message, what it didn't read named after it (held: a read's extra, or its preview)."""
+    if not (held.get("unread") or held.get("unchecked")):
+        return message
+    things = list(zip(held.get("unread") or [], held.get("unread_how") or []))
+    return f"{message} {registry.unread_said(things, held.get('unchecked'))}"
 
 
 def _first_pull(db, jid):
@@ -631,7 +653,7 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check") if old.get(k)},   # (#1672, #1383)
+        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units)}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
@@ -719,6 +741,9 @@ def _save(db, j):
 
         summary = summarise(new)
         summary["counts"]["documents"] = 0
+        for k in ("unread", "unread_how", "unread_files", "unchecked"):   # (#1671) for Import history and the saved card
+            if held.get(k):
+                summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
         if same:
             summary["linked"] = len(same)
@@ -736,7 +761,8 @@ def _save(db, j):
         if isinstance(watch, dict) and watch.get("cycle") and not cycle_tracking.is_on(db, pid):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
             if _holds_nothing({"data": data, "watch": watch}) and not _first_pull(db, jid):
-                cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running", NOTHING)
+                cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running",
+                                       _with_unread(NOTHING, held))
         if not cancelled:
             # watch data: what the profile has already is counted as skipped (#497); all of it there, it isn't saved again
             fresh, here, new_watch = _watch_split(db, pid, watch) if watch else ({}, {}, None)
@@ -765,10 +791,10 @@ def _save(db, j):
             # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
             if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
-                cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW,
-                                       links_dropped=summary.get("links_dropped", 0))
+                cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
+                                       _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
-                    db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(ALL_HERE), jid))
+                    db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(_with_unread(ALL_HERE, held)), jid))
                 if cancelled and summary.get("prepOwn"):
                     _keep_own(db, jid, summary["prepOwn"])
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
@@ -784,6 +810,9 @@ def _save(db, j):
                 # (finance 6) a long number in a payments file's name kept as its last four, as in its rows (#1956):
                 # Import history shows it to viewers
                 summary["files"] = sorted(_payments.masked_filename(n) for n in names)
+                for k in ("unread", "unread_files"):
+                    if summary.get(k):
+                        summary[k] = [_payments.masked_filename(n) for n in summary[k]]
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
@@ -1979,7 +2008,7 @@ def _check_sniffed(raw, files):
     return out
 
 
-def _read(db, jid, name, files, pid=None, options=None, scan=None):
+def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, offered=()):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
     row's and line's state (_scan_states, #1672), its shape and its rows covering every result checked again here
@@ -2008,7 +2037,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
         if opt_cols else None   # (#1383) every file with the header row its columns were matched in
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
                             _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
-                            saved_maps or None, csv_columns, match_again, csv_rows,
+                            saved_maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
@@ -2084,6 +2113,10 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
              "reported": reported_as, "read_warnings": read_warnings,
              "csv_columns": opt_cols or None, "csv_map_used": map_used,
+             "unread": [tuple(x) for x in out.get("unread") or [] if isinstance(x, list) and len(x) == 4
+                        and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
+                        and isinstance(x[2], str)],
+             "unchecked": [p for p in out.get("unchecked") or [] if p in files],
              "check": [w for w in out.get("check") or [] if w in warnings]}   # (#1383) warnings the review shows open
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
@@ -2159,6 +2192,9 @@ def describe(r, stamp=None, uid=None, aside=None):
         out["stale"] = False if summary.get("columns") else summary.get("stamp") != stamp
     if summary.get("cycle") and uid is not None and uid == (r["confirmed_by"] or r["created_by"]):
         out["cycle"] = summary["cycle"]
+    for k in ("unread", "unchecked"):   # (#1671) what was chosen and not read
+        if summary.get(k):
+            out[k] = summary[k]
     for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]

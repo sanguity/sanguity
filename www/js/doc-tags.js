@@ -16,6 +16,8 @@ let DT_P = null, DT_AT = 0;   // the profile drawn; where the row acted on was
 
 async function dtCall(path, method = "GET", body) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
+  // (#1400) a change refused because the sign-in ended: said, the page kept with what's typed; a read has nothing to keep
+  if (r.status === 401 && method !== "GET") throw Object.assign(new Error("Your sign-in has ended."), {status: 401});
   if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
@@ -45,9 +47,13 @@ async function drawDocTags(p, focus) {
   const here = () => PID === p.id, again = f => here() ? drawDocTags(p, f) : null, theirs = () => here() ? "" : `${p.name}: `;
   const say = (text, bad) => { if (here()) sayIn(msg, text, bad); else toast(theirs() + text); };
   // a change: made, the list drawn again as it is now, and only then said (what's said is what's shown)
-  const act = async (f, run) => {
+  const act = async (f, run, redo = "try again.") => {
     let got, err = null;
-    try { got = await run(); } catch (e) { err = e.message; }
+    try { got = await run(); } catch (e) {
+      // (#1400) not drawn again: that would read the tags, and leave the page with what's typed
+      if (e.status === 401) { if (here()) sayIn(msg, signedOutSaid(redo), true); else signedOutToast(); return null; }
+      err = e.message;
+    }
     await again(f);
     if (err) say(err, true);
     return err ? null : got;
@@ -62,18 +68,21 @@ async function drawDocTags(p, focus) {
     const colour = dtColourSelect("dtColour" + t.id, t.colour);
     colour.dataset.act = "c";
     colour.onchange = () => act(t.id + "c", async () => {
-      await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {colour: +colour.value});
+      try { await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {colour: +colour.value}); }
+      catch (e) { colour.value = String(t.colour); throw e; }   // (not saved: choosing it again sends it)
       say("Saved.");
-    });
+    }, "choose the colour again.");
+    let typed = t.name;   // a Rename refused with the card left as it is (#1400): the name typed is offered again
     const rename = btn("Rename", `Rename ${t.name}`, "r", async () => {
-      const field = el("input", {type: "text", id: "dtRename", value: t.name, maxlength: "60", autocomplete: "off", spellcheck: "false"});
+      const field = el("input", {type: "text", id: "dtRename", value: typed, maxlength: "60", autocomplete: "off", spellcheck: "false"});
       const yes = await ask({title: `Rename ${t.name}`, action: "Rename", field,
         message: [el("label", {for: field.id, text: "Name"}), field]});
+      typed = yes ? field.value : t.name;
       if (!yes || field.value === t.name) return;
       await act(t.id + "r", async () => {
         await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {name: field.value});
         say("Saved.");
-      });
+      }, "press Rename again: what you typed is still there.");
     });
     const del = btn("Delete", `Delete ${t.name}`, "d", async () => {
       const n = +t.count || 0;
@@ -111,7 +120,7 @@ async function drawDocTags(p, focus) {
       await act("new", async () => {
         await dtCall(`profiles/${p.id}/doc-tags`, "POST", {name: want, colour: +colour.value});
         say("Saved.");
-      });
+      }, "press Add again: what you typed is still here.");
     }},
       el("h3", {class: "sub", id: "docTagNewHd", text: "New tag"}),
       el("div", {class: "row"},

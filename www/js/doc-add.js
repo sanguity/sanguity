@@ -140,7 +140,12 @@ function docAddOpen(files = [], {link = null} = {}) {
   go.addEventListener("click", () => docAddGo(false));
   skip.addEventListener("click", () => docAddGo(true));
   cancel.addEventListener("click", () => d.close());
+  // (#1400) leaving the page asks first while files are chosen or pages scanned (the browser's own "Leave site?"), so a
+  // sign-in that ended doesn't take the page away with them (pwa.js SgIdle)
+  const leaving = ev => { if (!sgLeaving && (ui.files.length || ui.scan.pages.length)) { ev.preventDefault(); ev.returnValue = ""; } };
+  addEventListener("beforeunload", leaving);
   d.addEventListener("close", () => {
+    removeEventListener("beforeunload", leaving);
     if (ui.kept) api(`profiles/${docAddPid()}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {});   // the server's copy, Skip not taken
     ui.kept = null;
     PHONE.removeEventListener("change", phone);
@@ -242,7 +247,9 @@ async function docAddRun(ui, files, {one = false, title = null, skipping = false
       const picked = new Map((e.upload?.names || []).map((n, i) => [n, files[i]?.name]));   // the upload's names to the files'
       ui.msg.replaceChildren(...e.known.map(k => el("p", {text: docAddKnown(k, picked.get(k.file) || k.file)})));
       ui.skip.hidden = !(!one && e.known.length < files.length);   // some file is new
-    } else ui.msg.replaceChildren(el("p", {text: e.detail || e.message}));
+    } else ui.msg.replaceChildren(e.status === 401   // (#1400) the files stay chosen: sent once signed in again
+      ? el("p", {}, ...signedOutSaid(scan ? "press Done again: the pages are still here." : "press Add again: the files are still here."))
+      : el("p", {text: e.detail || e.message}));
     ui.msg.focus();
     return;
   } finally {

@@ -495,7 +495,8 @@ def _build(db, link, today, section):
             name = s["name"]
             pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
                     "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
-                    **({"reported": _text(p["reported"], 120)} if p.get("reported") else {})}   # (#1540: shown in another unit)
+                    **({"reported": _text(p["reported"], 120)} if p.get("reported") else {}),   # (#1540: shown in another unit)
+                    **({"ahead": True} if p["d"] > today else {})}   # dated ahead of its maker's today: never a latest
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
             if pts:
                 labs.append({"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""),
@@ -510,9 +511,10 @@ def _build(db, link, today, section):
                 continue
             for n, x in enumerate(s.get("txt") or []):
                 if isinstance(x, list) and len(x) >= 2 and _in(day(x[0]), scope) and _text(x[1]):
-                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n)})   # (its own report's flag)
+                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n),   # (its own report's flag)
+                                                          **({"ahead": True} if day(x[0]) > today else {})})
         for name, said in words.items():
-            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
+            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "other" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)
             if lab is None:
                 lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",
@@ -521,10 +523,10 @@ def _build(db, link, today, section):
             # (#1236) a test whose latest is in words that may be flagged on their report or not: named, for the page's headline
             last = next((w for w in said if w["t"][:10] <= today), None)
             if last and last.get("unknown") and not any(last["t"] < p["t"] and p["t"][:10] <= today for p in lab["results"]):
-                unsure.append(lab["label"])
-            lab["texts"] = [{k: v for k, v in w.items() if k != "unknown"} for w in said]
+                unsure.append((not last.get("other"), lab["label"].lower(), lab["label"]))   # (those expecting other words first)
+            lab["texts"] = [{k: v for k, v in w.items() if k not in ("unknown", "other")} for w in said]
         if unsure:
-            out["notJudged"] = sorted(unsure, key=str.lower)
+            out["notJudged"] = [x[2] for x in sorted(unsure)]
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]

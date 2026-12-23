@@ -153,7 +153,10 @@ async function docLinkSend(doc, method, {rec, h, pid = PROFILE?.id} = {}, reopen
     let r, j;
     try { r = await api(path, {method, body: method === "POST" ? JSON.stringify({rec}) : undefined}); j = await r.json().catch(() => ({})); }
     catch (err) { say("Couldn't reach the server: " + err.message); return null; }
-    if (r.status === 401) { location.replace("login.html"); return null; }
+    if (r.status === 401) {   // (#1400) the drawer and what was picked stay
+      if (reopen?.msg?.isConnected) sayIn(reopen.msg, signedOutSaid("try again."), true); else signedOutToast();
+      return null;
+    }
     if (!r.ok) { say(typeof j.detail === "string" ? j.detail : `Couldn't change the link (${r.status}).`); return null; }
     if (PROFILE?.id !== pid) return j;   // another profile shown since: its records aren't these
     if (!j.records) { location.reload(); return null; }

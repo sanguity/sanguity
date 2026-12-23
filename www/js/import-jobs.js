@@ -159,7 +159,7 @@
   const countItems = c => counted(c).map(x => node("li", {text: plural(x.n, x.words) + (x.k === "results" ? forTests(x.n, c.series) : "")}));
   const rangeText = r => r ? (r.from === r.to ? ` from ${day(r.from)}` : ` from ${day(r.from)} to ${day(r.to)}`) : "";
   // (#1432) open when one says records were left out (an importer's "left out …"), so it's seen beside the counts
-  const notes = j => (j.warnings || []).length ? node("details", {open: j.warnings.some(w => /\bleft out\b/.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
+  const notes = j => (j.warnings || []).length ? node("details", {open: !!(j.unread || j.unchecked) || j.warnings.some(w => /\bleft out\b/.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
                                                  node("ul", {}, j.warnings.map(w => node("li", {text: w})))) : null;
   // (#1383) in a review, those marked to be looked at before Add stand open (j.check: dates read either way); the rest stay notes
   const reviewNotes = j => { const open = new Set(j.check || []), all = j.warnings || [];
@@ -1071,10 +1071,10 @@
           node("h3", {class: "imp-title", text: headline(j)}),   // (#1307: what it brings; the format and its dates under it, then the split it draws)
           node("p", {class: "imp-from"}, keepDates([j.label || j.importer, range].filter(Boolean).join(" · "))),
           node("p", {class: "hint", text: j.new ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot.`
-            : sgNothing(j) ? "Nothing in this upload is left to add to this profile. Cancel it to remove the upload."
+            : sgNothing(j) ? `Nothing ${j.unread || j.unchecked ? "that was read" : "in this upload"} is left to add to this profile. Cancel it to remove the upload.`
             : typeof SgScanCheck !== "undefined" && j.scan && !still && SgScanCheck.out(j) ? "Every value was left out: nothing to add. Cancel to remove it."
             : still ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot, once every value below is checked.`
-            : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
+            : `Everything ${j.unread || j.unchecked ? "that was read" : "in this upload"} is in this profile already. Tick a duplicate to add it again anyway, or cancel.`}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map

@@ -352,6 +352,11 @@ const chgWords = (d, m, u = "") => +String(m).replace(/[^\d.]/g, "") === 0 ? "no
    the server doesn't count it as use (main.py _session), and idle sign-out ends a sign-in left open on a page that
    polls. Every poll and background refresh asks with these: api(path, background()), or background(opts) */
 const background = (opts = {}) => ({...opts, headers: {"X-Sanguity-Background": "1", ...opts.headers}});
+/* (#1400) an action refused because the sign-in has ended, with something chosen or typed still on the page: what to do
+   next (again), the sign-in opened in a new tab so nothing here is lost; signedOutToast, where there's no line for it */
+const signedOutSaid = again => ["Your sign-in has ended. ", el("a", {href: "login.html", target: "_blank", rel: "noopener", text: "Sign in again in a new tab"}), `, then ${again}`];
+const signedOutToast = () => toast("Your sign-in has ended. Sign in again in a new tab, then try again.",
+  {action: "Sign in", onAction: () => { window.open("login.html", "_blank", "noopener"); }});
 /* (demo mode) a hint, per browser, that this install is a read-only demo: nav.js sets it each time /api/me answers, for what runs
    before or apart from that answer (the dates, the theme). It never grants anything: the server decides every refusal */
 function sgDemo() { try { return localStorage.getItem("sg-demo") === "1"; } catch { return false; } }

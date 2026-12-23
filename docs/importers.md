@@ -39,6 +39,18 @@ whole choice is remembered. A file is read with only those keys of the remembere
 written. QIF remembers its categories and its words, never a file ticked as all care or how its dates read; the
 payments spreadsheet its categories and words, never "Every row is care".
 
+`reads(files) -> set` (optional, #1671): the paths `parse` reads of the upload, plus, for an export, what it leaves
+beside them. An upload is read by one importer; what was chosen (a zip, a loose file, a dropped export's folder) that
+it read nothing of, and that some importer would read by itself, is named to the person (`importers.unread`). Without
+`reads`, a thing is this format's when `detect` finds it to be. An importer whose `parse` takes files its `detect`
+scores 0, or reads only one file of its kind, needs it. `exports(files) -> {root: set}` (optional): each export of this
+format at any depth, with its own files (`common.under`); each is one thing where a folder was dropped. A thing whose own
+importer would refuse it (its `reads` of the thing alone is empty: a claims spreadsheet without a column it needs) is
+named without the advice to add it by itself. A `parse` that leaves out one of several files warns with
+`common.NotRead(text, file, why=True)`, `why` where the text says why: the file then counts as not read, whatever `reads`
+says. The first five such notes are shown open where the file is this format's or can't be read by itself either;
+the others are among the closed notes, or dropped where the file only needs to be added by itself.
+
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
 its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone
@@ -659,5 +671,5 @@ the same shape as an importer's output and undone the same way, with the uploads
 
 | Route | |
 |---|---|
-| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files`, `counts`, `range`, `state` (active, undone), `can_undo`, `note`. |
+| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files` (and `not_read`, the upload's files not read, when there are any), `counts`, `range`, `state` (active, undone), `can_undo`, `note`. |
 | `POST /api/profiles/{pid}/imports/{id}/undo` | Owners and editors. A setup build import is refused (409): the next rebuild would bring it back. A command-line import is undone, but what it replaced can't come back. `?at=` (optional, the entry's `at`): another import with that id is refused (404), as is one undone already (#512; ids are never used again since schema version 37). |

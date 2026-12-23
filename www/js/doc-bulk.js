@@ -133,6 +133,7 @@ async function docBulkSend(change, said = n => `Changed ${docCount(n)}.`) {
     j = await r.json().catch(() => ({}));
   } catch (err) { sayIn(u.msg, "Couldn't reach the server: " + err.message, true); return false; }
   finally { docBulkBusy = false; u.bar.removeAttribute("aria-busy"); }
+  if (r.status === 401) { sayIn(u.msg, signedOutSaid("try again."), true); return false; }
   if (!r.ok) { sayIn(u.msg, typeof j.detail === "string" ? j.detail : `Couldn't change them (${r.status}).`, true); return false; }
   if (PROFILE?.id !== pid) return true;   // another profile since: its page is drawn already
   if (!j?.records) { location.reload(); return true; }

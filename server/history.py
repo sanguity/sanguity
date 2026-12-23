@@ -136,7 +136,12 @@ def _entry(db, pid, imp):
     else:
         by = BY.get(origin, activity.COMMAND_LINE)
     names = _names(db, pid, job["upload_id"], summary) if job else []
-    names = _shown(imp["format"], names)
+    # (#1671) what was in the upload but not read is never listed as what came in. A payments file's saved names are
+    # masked, and the upload's, when another job still holds it, aren't: compared masked
+    key = _payments.masked_filename if str(imp["format"]).startswith("payments-") else str
+    missed = {key(n) for n in summary.get("unread_files") or []}
+    not_read = sorted(_payments.masked_filename(n) for n in summary.get("unread") or [])   # long numbers always
+    names = _shown(imp["format"], [n for n in names if key(n) not in missed])
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
@@ -150,6 +155,7 @@ def _entry(db, pid, imp):
             "label": (note or {}).get("label") or label(imp["format"], origin), "removal": bool(note and note.get("removed")),
             "by": by, "job": job["id"] if job else None, "upload": job["upload_id"] if job else None,
             "files": names[:FILES_SHOWN], "file_count": len(names),
+            **({"not_read": not_read[:FILES_SHOWN], "not_read_count": len(not_read)} if not_read else {}),
             "counts": summary.get("counts") or _counts(db, iid, origin == "manual"), "range": summary.get("range"),
             "watch": watch_store.has_import(pid, iid), "lab_matches": labmap.forgettable(db, iid),   # (#500)
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)

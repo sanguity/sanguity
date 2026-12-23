@@ -651,11 +651,11 @@ const note = text => el("p", {class: "hint dnote", text});
    closed, under its own name, never as the document's data; or a line saying why there's none. Filled in once the
    server says (GET document-text), in the place kept for it */
 const TEXT_TYPES = new Set(["pdf", "png", "jpg", "jpeg", "gif", "tif", "tiff", "webp", "bmp"]);
-function docText(d, onState = null) {
+function docText(d, onState = null, opts = {}) {
   const doc = /\/documents\/([^/#?]+)/.exec(d.url)?.[1];
   if (!doc || !TEXT_TYPES.has(d.ext) || !PROFILE) return null;
   const box = el("div", {class: "doc-text"});
-  api(`profiles/${PROFILE.id}/document-text/${doc}`).then(r => r.ok ? r.json() : null).then(t => {
+  api(`profiles/${PROFILE.id}/document-text/${doc}`, opts).then(r => r.ok ? r.json() : null).then(t => {
     if (t) onState?.(t.state);   // (the Read lab results button: not offered for a picture when there's no text recognition)
     if (!t || !box.isConnected) return;
     const of = `${t.read} of its ${t.pages ?? `more than ${t.max_pages}`} pages`, part = t.capped === "pages" ? `Only the first ${of} were read.`

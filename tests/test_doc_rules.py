@@ -693,6 +693,62 @@ class Suggesting(unittest.TestCase):
         self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment", NAMES), "Crown appointment", "a letterhead's name is who it's from")
         self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment"), "DR. AVERY LIN")
 
+    def test_the_persons_own_name_is_never_the_title(self):
+        me = "Dana Rivera"
+        for line in ("Dana Rivera", "DANA Q. RIVERA", "Rivera, Dana", "Rivera, Dana Q", "Patient: Dana Rivera",
+                     "Patient name: RIVERA, DANA", "Member name: Dana Rivera", "Re: Dana Rivera", "Dear Dana,",
+                     "Dear Ms. Rivera:"):
+            self.assertEqual(docsuggest.title(line + "\nCrown appointment", person=me), "Crown appointment", line)
+        for line in ("Dana Rivera visit summary", "Rivera Dental Care", "Dear patient", "Re: crown appointment"):
+            self.assertEqual(docsuggest.title(line, person=me), line)
+        self.assertEqual(docsuggest.title("Dana Rivera"), "Dana Rivera", "no name known")
+        self.assertEqual(docsuggest.suggest("Patient: Dana Rivera\nCrown appointment", [], T, {}, me), {"title": "Crown appointment"})
+
+    def test_the_name_as_letters_and_forms_write_it_is_never_the_title(self):
+        def t(text, me="Dana Rivera"):
+            return docsuggest.title(text + "\nCrown appointment", person=me)
+        for line in ("Dana Marie Rivera", "RIVERA, DANA MARIE", "Patient: Dana Marie Rivera", "Dana Anne Marie Rivera",
+                     "To: Dana Rivera", "Attn: Dana Rivera", "Re: Patient Dana Rivera", "Patient's name: Dana Rivera",
+                     "Patient\u2019s name: Dana Rivera", "Name of patient: Dana Rivera", "Subscriber: Dana Rivera",
+                     "Subscriber (name): Dana Rivera", "Insured: Dana Rivera", "Regarding: Dana Rivera",
+                     "Dear Mr. and Mrs. Rivera,", "Patient: Dana Rivera Age: 44", "Patient: Dana Rivera Sex: F",
+                     "Member name:", "Patient's name:", "Name of patient:", "Member name:\n\nDana Rivera"):
+            self.assertEqual(t(line), "Crown appointment", line)
+        for me, line in (("Jos\u00e9 N\u00fa\u00f1ez", "Jose Nunez"), ("Jose Nunez", "Patient: Jos\u00e9 N\u00fa\u00f1ez"),
+                         ("Jos\u00e9 N\u00fa\u00f1ez", "Jose\u0301 Nu\u0301n\u0303ez"),
+                         ("Dana", "Patient: Rivera, Dana"), ("Dana", "Member name:\nRivera, Dana"),
+                         ("Dana Rivera (me)", "Dana Marie Rivera")):
+            self.assertEqual(t(line, me), "Crown appointment", (me, line))
+        for line in ("Dana Rivera visit summary", "Rivera Dental Care", "Rivera Dana Dental Care", "Patient instructions",
+                     "Member ID card", "To do before surgery", "Dear patient", "Re: crown appointment",
+                     "Dana Rivera Age Related Changes", "Insured amounts explained"):
+            self.assertEqual(docsuggest.title(line, person="Dana Rivera"), line)
+        self.assertEqual(docsuggest.title("Welcome, Dana", person="Dana"), "Welcome, Dana", "no label: not known to be a surname")
+
+    def test_a_salutations_comma_fields_and_longer_names(self):
+        def t(line, me="Dana Rivera"):
+            return docsuggest.title(line + "\nCrown appointment", person=me)
+        for me, line in (("Dana Rivera", "Dear Dana Marie Rivera,"), ("Dana Rivera", "Dana Marie Rivera,"),
+                         ("Dana Rivera", "Patient: Dana Rivera Sex: F"), ("Dana Rivera", "Member Age: 44"),
+                         ("Dana", "Patient: Dana Rivera"), ("Dana", "Dear Dana Rivera,"), ("Dana", "Member name:\nDana Q Rivera"),
+                         ("Dana Rivera Jr", "Dana Marie Rivera"), ("Dr. Dana Rivera", "Dana Marie Rivera"),
+                         ("Dana Garcia Lopez", "GARCIA LOPEZ, DANA MARIE"), ("Dana Rivera-Lopez", "Rivera-Lopez, Dana Marie"),
+                         ("Dana Rivera", "Guarantor: Dana Rivera"), ("Dana Rivera", "Account holder: Dana Rivera"),
+                         ("Dana Rivera", "Guarantor name:")):
+            self.assertEqual(t(line, me), "Crown appointment", (me, line))
+        for me, line in (("Dana Rivera", "Patient age 5-11 vaccine consent form"), ("Dana Rivera", "Member ID 1234 replacement card"),
+                         ("Dana Rivera", "Patient ID: how to find it"), ("Dana Rivera", "Patient sex: how we use it"),
+                         ("Dana Rivera", "Rivera Dental Care"), ("Dana Rivera", "Rivera & Rivera, MD"), ("Hope", "Hope Medical Center"),
+                         ("Ann Pap", "Pap test result"), ("Ann Barr", "Epstein Barr virus"), ("Dana", "Dear patient, welcome"),
+                         ("Dana Rivera", "Account holder responsibilities")):
+            self.assertEqual(docsuggest.title(line, person=me), line)
+
+    def test_an_insurers_letter_is_titled_by_its_subject_not_its_addressee(self):
+        letter = "\n".join(("Harbor Lantern Health Plan", "PO Box 4410", "Springfield, IL 62704", "", "Dana Marie Rivera",
+                            "18 Juniper Court", "Springfield, IL 62704", "", "Dear Dana Marie Rivera,",
+                            "Your coverage summary for next year"))
+        self.assertEqual(docsuggest.title(letter, ["Harbor Lantern Health Plan"], "Dana Rivera"), "Your coverage summary for next year")
+
     def test_what_the_document_has_already_is_left_out(self):
         text = "Crown appointment\nSeen 10/26/2026 by Dr. Lin"
         self.assertEqual(docsuggest.suggest(text, NAMES, T, {"title": "crown appointment", "date": "2026-10-26", "from": ""}),
@@ -938,6 +994,20 @@ class Runs(RunCase):
         self.assertEqual([self.served(a["event"])["doc"]["kind"] for a in added], ["insurance", "other", "insurance"])
 
 
+class Reading(RunCase):
+    """The Documents list says which documents are still to be read (the page asks again while any is)."""
+    name = "Robin, reading (fictional)"
+
+    def test_the_list_says_which_are_still_to_be_read(self):
+        got = self.add("reading.pdf", "A fictional letter still to be read")
+
+        def reading():
+            return {d["doc"]: d["reading"] for d in documents.listing(db, self.pid)["docs"]}[got["doc"]]
+        self.assertIs(reading(), True)
+        docrules.step(db)
+        self.assertIs(reading(), False)
+
+
 class Suggestions(RunCase):
     """A document added on Documents, in the Inbox, whose text was found gets a date, From and title suggested, kept in
     its row and served only there; nothing is used until Use these (a Details save, which files it); Not these puts them
@@ -964,6 +1034,12 @@ class Suggestions(RunCase):
         doc = self.served(got["event"])["doc"]
         self.assertEqual(doc["suggest"], {"date": "2026-10-26", "from": "Dr. Avery Lin", "title": "Crown appointment"})
         self.assertEqual(self.run_state(got["doc"]), 2)
+
+    def test_the_profiles_name_is_never_the_suggested_title(self):
+        got = self.add("own-name.pdf", "A fictional letter with a name on top")
+        self.found(got["doc"], "Member name: Suggestions, Robin\nCrown appointment")
+        docrules.step(db)
+        self.assertEqual(self.served(got["event"])["doc"]["suggest"]["title"], "Crown appointment")
 
     def test_no_suggestion_is_used_without_use_these(self):
         got = self.added("Unused (fictional).pdf")
@@ -1170,6 +1246,16 @@ class Applying(RouteCase):
                     db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["eddie"], self.pid))
                     db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (UID["eddie"], self.pid))
                 self.assertEqual((r.status_code, count()), (want, before), (role, method, url, r.text[:120]))
+
+    def test_dry_names_the_first_ten_documents_when_asked(self):
+        r = self.call("eddie", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual(got["would"], {"docs": 12, "tags": 12, "kind": 10, "from": 12})
+        self.assertEqual(len(got["titles"]), 10, "a bounded list")
+        self.assertLessEqual(set(got["titles"]), {f"Paper {i}" for i in range(1, 13)})
+        self.assertNotIn("titles", self.apply(True).json(), "only when asked for")
+        self.assertEqual(self.call("vera", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True}).status_code, 403)
 
     def test_dry_counts_and_writes_nothing(self):
         before, logged = self.bodies(), len(self.logged())

@@ -22,18 +22,26 @@ function joinSeries(labs) {
   // never leaves its test's chart (#471's typed-in creatinine was a chart of its own, hidden behind the clinic's)
   const form = new Map(labs.filter(s => s.uk != null).map(s => [s.unit || "", s.uk]));
   const out = [], by = new Map();
+  const copied = new Map();   // (#1236) a result in words brought twice, by its test, time and words: its copies' points
   for (const s of labs) {
     s.pts.forEach((p, n) => { p.imp = s.imp; p.same = (s.same && s.same[n]) || null; p.also = null; p.apart = s.apart?.[n] ?? null;
       p.rangeFrom = s.rangeFrom?.[n] ?? null;   // (#834: the import whose copy's report gave its range, drawer.js resultTable)
       p.editedDay = s.editedDay?.[n] || null;   // (needs-a-look 8, #1671: result_day edit applied)
       p.off = s.unlisted?.[n] ? [s.imp] : null; });   // (#950: the imports whose copy's reports were hidden by hand, util-app.js labDraws)
     (s.txt || []).forEach((p, n) => { p.editedDay = s.editedDay?.["t" + n] || null;
-      p.flag = s.txtFlags?.[n]?.flag || ""; p.range = s.txtFlags?.[n]?.range || ""; p.unknown = !!s.txtFlags?.[n]?.unknown;
-      p.imp = s.imp; });   // (#1236: a result in words, as its own report flags it)
+      p.flag = s.txtFlags?.[n]?.flag || ""; p.range = s.txtFlags?.[n]?.range || ""; p.unknown = !!s.txtFlags?.[n]?.unknown; p.other = !!s.txtFlags?.[n]?.other;
+      p.imp = s.imp;   // (#1236: a result in words, as its own report flags it)
+      const k = [s.name, p[0], String(p[1] ?? "").trim().replace(/\s+/g, " ")].join("\u001f");
+      (copied.get(k) || copied.set(k, []).get(k)).push(p); });
     const k = s.name + "\u001f" + (s.uk ?? form.get(s.unit || "") ?? s.unit ?? "");
     const have = by.get(k);
     if (!have) { const c = {...s, imps: [s.imp]}; by.set(k, c); out.push(c); continue; }
     have.pts = have.pts.concat(s.pts); have.txt = (have.txt || []).concat(s.txt || []); have.imps.push(s.imp);
+  }
+  // as summary.words reads copies: where one's report flags it, none is unknown; else where one's expects other words, each
+  for (const ps of copied.values()) {
+    const flagged = ps.some(p => p.flag), other = !flagged && ps.some(p => p.other);
+    if (flagged || other) for (const p of ps) p.unknown = p.other = other;
   }
   for (const s of out) {
     if (s.imps.length > 1) s.pts.sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);

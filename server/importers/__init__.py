@@ -25,7 +25,7 @@ every time the same source data is parsed and unique within one parse's output.
 
 Standard library only here, so build.py can import common.py through this package.
 """
-import collections, importlib, logging, math, os, pkgutil, re, sys
+import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
 
 log = logging.getLogger("sanguity.importers")
 
@@ -279,6 +279,184 @@ def check(out, files=None, imports=False):
     return p
 
 
+# ------------------------------------------------------------------ what was chosen and not read (#1671)
+# An upload is read by one importer. What the person chose (a zip, a loose file, a dropped export's folder) and that
+# importer read nothing of is named, when some importer would read it by itself, so it can be added again by itself.
+
+_BESIDE = ("thumbs.db", "desktop.ini")   # (and a name starting with a dot) what a computer leaves beside files
+# what no importer reads, by its name: skipped before anything is counted, so an ordinary folder isn't said unchecked
+_NEVER = (".jpg", ".jpeg", ".png", ".gif", ".heic", ".tif", ".tiff", ".bmp", ".webp", ".mp4", ".mov", ".avi", ".mp3",
+          ".wav", ".m4a", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".xsl", ".xslt", ".css",
+          ".js", ".gpx", ".dcm", ".htm", ".html", ".rtf")
+PROBE_MAX = 300   # things not read that are tried against every importer, at most; past it, said not to be checked
+PDF_PROBE_MAX = 5   # ...and those of PDFs alone, each read in a process of its own
+SAID_UNREAD = 5   # names in the warning, the rest counted; and importers' own notes shown open beside it
+# what becomes of a thing not read when it's added by itself: read, read once its columns are matched (#1383), refused by
+# the importer that takes it (a claims spreadsheet without a column it needs), or not known, being a zip inside a zip
+ALONE, COLUMNS, UNFIT, ZIP = "alone", "columns", "unfit", "zip"
+
+
+def _beside(rel):
+    name = rel.rsplit("/", 1)[-1].lower()
+    return name.startswith(".") or name in _BESIDE
+
+
+def _items(files, mod, zips, mods):
+    """What was chosen, as [(name, the folder it was in, {rel: path})]: each export's own files (an importer's
+    exports(), one by one; Sanguity's first, which holds other formats' uploads), then each zip and each other file.
+    zips: {rel: the zip it was unpacked from}; a zip with no folder in its name, or that is the whole upload, was
+    chosen itself, and is one thing whatever it holds, while one found in a dropped folder is part of the export around
+    it."""
+    whole = len(zips) == len(files) and len(set(zips.values())) == 1
+    chosen = {r for r, z in zips.items() if whole or "/" not in z}
+    pool = {r: p for r, p in files.items() if r not in chosen and not _beside(r)}
+    items = []
+    for m in sorted((m for m in mods if hasattr(m, "exports")), key=lambda m: (not hasattr(m, "own"), m is not mod, m.NAME)):
+        for root, held in m.exports(pool).items():
+            # an export found inside a dropped folder's zip is that zip's, which is what can be added again
+            held = {r for r in held if r not in zips or zips[r].startswith(root)}
+            if not held:
+                continue
+            items.append((root.rstrip("/") or min(held, key=lambda r: (r.count("/"), r)), root, {r: pool[r] for r in held}))
+            for r in held:
+                del pool[r]
+    zipped, loose = {}, []
+    for rel, path in files.items():
+        if rel in chosen or rel in pool and rel in zips:
+            zipped.setdefault(zips[rel], {})[rel] = path
+        elif rel in pool:
+            loose.append((rel, rel[:rel.rfind("/") + 1], {rel: path}))
+    items += [(z, z[:-4] + "/", held) for z, held in zipped.items()]
+    # a zip left inside a zip is loose here too, for unread() to say
+    return [x for x in items + loose if not all(r.lower().endswith(_NEVER) for r in x[2])]
+
+
+def _alone(at, its):
+    """A thing's files as they'd be uploaded by themselves: without the folder it was in."""
+    return {r[len(at):] if at and r.startswith(at) else r: p for r, p in its.items()}
+
+
+def _hit(alone, mods, pdf):
+    """(the importer that would take a thing uploaded by itself, what becomes of it there: ALONE, COLUMNS or UNFIT), or
+    (None, None)."""
+    from . import csv_labs
+    # a PDF only when a lab report's layout is recognised: any PDF scores low, to be told why it can't be read
+    s, m = scores(alone, mods)[0]
+    if s >= (0.9 if pdf else THRESHOLD):
+        return m, ALONE if not hasattr(m, "reads") or m.reads(alone) else UNFIT
+    if all(r.lower().endswith((".csv", ".tsv")) for r in alone) and csv_labs.sniff(alone):
+        return get("csv"), COLUMNS
+    return None, None
+
+
+def unread(files, mod, zips=None, done=(), offered=(), refused=()):
+    """([(name, its paths, how, told)] not read, by name, paths not checked): what was chosen that `mod` read nothing of
+    and that some importer would take by itself. how: ALONE, COLUMNS, UNFIT or ZIP; told: `mod` is the importer that would
+    take it, and says itself what the file lacks. A thing is read when mod.reads(files) names a file of it, or, for an
+    importer without reads(), when mod.detect finds it to be its kind; an upload of one thing is never said to be another
+    kind of file. done: files read some other way (a spreadsheet's matched columns); offered: those offered as documents
+    already (jobs.aside_candidates); refused: those parse() left out with a note of why (common.NotRead), though reads()
+    or done named them. A zip left inside a zip, which nothing opens, is told apart, but not one in an export
+    that was read."""
+    if getattr(mod, "READS_SCAN", False):
+        return [], []
+    from . import pdf_labs
+    mods, offered = importers(), set(offered)
+    reads = getattr(mod, "reads", None)
+    ours = set(done) | (set(reads(files)) if reads else set())
+    refused = ours & set(refused)
+    ours -= refused
+    out, left, unchecked, probes, pdfs = [], [], [], 0, 0
+
+    def zips_in(its):
+        out.extend((r.rsplit("/", 1)[-1], [r], ZIP, False) for r in its
+                   if r.lower().endswith(".zip") and r not in ours and r not in offered and len(files) > 1)
+
+    items = _items(files, mod, zips or {}, mods)
+    for name, at, its in items:
+        if set(its) <= offered:
+            continue
+        alone = _alone(at, its)
+        if len(items) == 1 or any(r in ours for r in its) or not reads and scores(alone, [mod])[0][0] >= THRESHOLD:
+            if any(r.lower().endswith(".zip") for r in its) and not (hasattr(mod, "exports") and mod.exports(its)):
+                zips_in(its)
+        elif set(its) <= refused:
+            out.append((name, sorted(its), UNFIT, True))
+        else:
+            left.append((name, its, alone))
+    # plain text last: what a cap leaves unchecked is then the least likely to be records
+    left.sort(key=lambda x: (all(r.lower().endswith(".txt") for r in x[1]), x[0]))
+    for name, its, alone in left:
+        if all(r.lower().endswith(".zip") for r in its):
+            zips_in(its)
+            continue
+        pdf = all(r.lower().endswith(".pdf") for r in its)
+        if (pdfs >= PDF_PROBE_MAX) if pdf else (probes >= PROBE_MAX):
+            unchecked += its
+            continue
+        pdfs, probes = pdfs + pdf, probes + (not pdf)
+        hit, how = _hit(alone, mods, pdf)
+        if hit is mod and refused & set(its):
+            how = UNFIT
+        if hit is not None:
+            out.append((name, sorted(its), how, hit is mod and how != ALONE))
+        elif pdf and len(its) > pdf_labs.DETECT_PDFS:   # not all of them were looked at
+            unchecked += its
+        else:
+            zips_in(its)
+    return sorted(out), sorted(unchecked)
+
+
+def unread_said(things, unchecked=False):
+    """The warning naming what unread() found, with what to do. things: [(name, how)]."""
+    from .csv_labs import _file
+
+    def listed(names):
+        more = len(names) - SAID_UNREAD
+        return ", ".join(_file(n) for n in names[:SAID_UNREAD]) + (f" and {more:,} more" if more > 0 else "")
+
+    names, unfit, inner = ([n for n, how in things if how in hows] for hows in ((ALONE, COLUMNS), (UNFIT,), (ZIP,)))
+    out = []
+    if names:
+        said = listed(names)
+        if unchecked:
+            said += (", and" if len(names) > SAID_UNREAD else " and") + " other files that weren't checked"
+        one = len(names) == 1 and not unchecked
+        out.append(f"Not read in this import: {said}. Sanguity reads one kind of file at a time: add "
+                   f"{'it again by itself' if one else 'them again by themselves'}.")
+    elif unchecked:
+        out.append("Some files weren't checked, so some may not have been read. Sanguity reads one kind of file at a "
+                   "time: add any you're missing again by themselves.")
+    if unfit:
+        it = "it" if len(unfit) == 1 else "them"
+        out.append(f"{'Also not read' if names else 'Not read in this import'}: {listed(unfit)}. Something "
+                   f"about {it}, such as a missing column, keeps Sanguity from reading {it}.")
+    if inner:
+        one = len(inner) == 1
+        out.append(f"{listed(inner)} {'is a zip' if one else 'are zips'} inside a zip, so {'it wasn' if one else 'they weren'}'t "
+                   f"opened: add {'it by itself if it holds' if one else 'them by themselves if they hold'} records.")
+    return " ".join(out)
+
+
+def _notes(mod, things, warnings):
+    """(things, the warnings to keep, those of them to show open) with an importer's own notes of files it didn't read
+    (common.NotRead) put with what unread() found, so nothing is said twice. A note that says what the file lacks is
+    kept, unless the file is read as it is when added by itself, or it's the lab spreadsheet importer's of a file another
+    importer would take: it offers to match its columns, which that file wouldn't get. The first SAID_UNREAD are shown
+    open where the note says it all (told): the importer that left it is the one that would take the file, or none can
+    read it as it is. The others stay among the closed notes, their files named by unread_said()."""
+    of, kept, shown, noted = {r: x for x in things for r in x[1]}, [], [], set()
+    for w in warnings:
+        thing = of.get(getattr(w, "file", None))
+        if thing and (thing[2] == ALONE or not w.why or mod.NAME == "csv" and not thing[3]):
+            continue
+        kept.append(w)
+        if thing and (thing[3] or thing[2] == UNFIT) and len(shown) < SAID_UNREAD:
+            shown.append(w)
+            noted.add(thing[0])
+    return [(n, its, how, n in noted) for n, its, how, _ in things], kept, shown
+
+
 # ------------------------------------------------------------------ read in a child process (server.sandbox, #1186)
 
 CHOSE_NOTHING = "it returned payments before anything was chosen"
@@ -303,7 +481,7 @@ def _match_csv_maps(sniffed, csv_maps):
 
 
 def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None,
-         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None):
+         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None, zips=None, offered=()):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
@@ -384,7 +562,14 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
             kw.update(choose=picked, hints=list(hints or []))
             if getattr(mod, "ACCOUNT_LOOKUPS", False):
                 kw["account_key"] = account_key
-        out = mod.parse(files, **kw)
+        try:
+            out = mod.parse(files, **kw)
+        except ValueError as e:   # (#1671) a failed read names the others too
+            missed, unchecked = unread(files, mod, zips, csv_columns or (), offered)
+            said = unread_said([(n, how) for n, _, how, told in missed if not told], bool(unchecked))
+            if not said:
+                raise
+            raise ValueError(f"{e} {said}") from None
     scanned = getattr(mod, "READS_SCAN", False)
     if scanned and not _scan_ok(out.get("scan") if isinstance(out, dict) else None):
         return {"importer": mod.NAME, "problems": [SCAN_SHAPE]}
@@ -395,9 +580,13 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
         return {"importer": mod.NAME, "problems": problems[:5]}
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
+    refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
+    missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
+    missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
-            "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
-            "check": [str(w) for w in out.get("warnings") or [] if isinstance(w, Check)],
+            "unread": [list(x) for x in missed], "unchecked": unchecked,
+            "warnings": [str(w) for w in notes], "signs": signs or None,
+            "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
             "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
             **({"scan": out["scan"]} if scanned else {}),

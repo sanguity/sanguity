@@ -463,12 +463,76 @@ def unlisted(data, hidden):
             labs[i] = {**s, "unlisted": marks}
 
 
+# words a report prints where a range would be that expect no result of their own
+_NO_EXPECTED = re.compile(r"see\b|not estab|not applicable|none given|n a$|na$")
+# the plain negatives are one value, a whole value or a whole listed one alone, never part of a longer phrase
+_SAME_WORDS = {**dict.fromkeys(("neg", "not detected", "none detected", "none seen", "none", "absent", "nonreactive",
+                               "not reactive", "undetected", "not present"), "negative"),
+               "pos": "positive"}
+_RANGE_UNIT = re.compile(r" (?:[a-zµμ]{0,6}/(?:[dmµμu]?l|[hl]pf)|%)$", re.I)   # "Negative mg/dL": its unit (spaces folded)
+_DASHES = "-\u2010\u2011\u2013\u2014"
+_RANGE_LIST = re.compile(rf"[,;/|()\[\]]|\s[{_DASHES}]\s|\b(?:or|to)\b", re.I)
+_DASH = re.compile(rf"[{_DASHES}]")
+# after "not", "no" or "none ... detected/seen" a dash, spaced or not, is inside one phrase
+_PHRASE = re.compile(rf"\b(not?|none(?=\s*[{_DASHES}]\s*(?:detected|seen)\b))\s*[{_DASHES}]\s*(?=\w)", re.I)
+# what a range lists either side of a dash with no space ("None-Few", "Colorless-Yellow"), folded: any other such dash is
+# inside one phrase ("Not-Detected", "Low-positive")
+_ALONE = {"negative", "trace", "rare", "occasional", "few", "moderate", "many", "small", "large", "1+", "2+", "3+", "4+",
+          "colorless", "colourless", "straw", "yellow", "light yellow", "pale yellow", "dark yellow", "amber", "orange",
+          "red", "brown", "green", "pink", "clear", "cloudy", "hazy", "turbid", "slightly hazy", "slightly cloudy"}
+_TITER = re.compile(r"[<>]?\s*\d+\s*:\s*\d")
+# what a titer's range says beside its words: "at", "titer" and its numbers ("<1:40"), with spaces folded
+_TITER_REST = re.compile(rf"\b(?:at|titer|titre)\b|[<>=≤≥]? ?{common.NUMBER}(?: ?: ?{common.NUMBER})*", re.I)
+_NON = re.compile(rf"\bnon[{_DASHES}\s]+(?=\w)", re.I)   # "Non-Reactive" is one word
+
+
+def _folded_words(text):
+    """Words as compared: case, spacing and punctuation folded ("+" kept: "1+"), a trailing "after 5 days" aside."""
+    w = " ".join(re.sub(r"[^\w+]+", " ", _NON.sub("non", str(text)).casefold()).split())
+    w = re.sub(r" (?:after|at) \d+ (?:days?|hours?|hrs?|weeks?)$", "", w)
+    return _SAME_WORDS.get(w, w)
+
+
+def _listed(rng):
+    """A range in words and each value it lists, folded; a dash with no space divides two only where each side is a
+    value by itself (_ALONE)."""
+    said = {_folded_words(rng)}
+    for part in _RANGE_LIST.split(_PHRASE.sub(r"\1 ", _NON.sub("non", rng))):
+        sides = [_folded_words(x) for x in _DASH.split(part)]
+        said.update(sides if all(x in _ALONE for x in sides) else [_folded_words(_DASH.sub(" ", part))])
+    return said - {""}
+
+
+def other_words(row):
+    """Whether a report's row with a result in words and no flag prints other words as its range: none of the values it
+    lists ("Yellow, Straw", "[Negative]", "None-Few") is the result's. A titer ("1:160") beside a range with numbers
+    only where its words hold a plain negative ("Negative at 1:40"; not "Titer <1:40"). Not for a range in numbers ("0-5 /HPF", "<1:40"), one that expects nothing ("See note", "Not
+    Estab."), or a row its report marks normal ("N", as an older import stored it)."""
+    # spaces folded, so each pattern below meets one at a time (never a long run retried from each of its spaces)
+    value, rng = str(row[1]).strip(), " ".join(row[3].split()) if len(row) > 3 and isinstance(row[3], str) else ""
+    if len(row) > 4 and common.flag_word(row[4]) in ("n", "normal", "no", "false"):
+        return False
+    unit = " ".join(str(row[2] or "").split()) if len(row) > 2 else ""
+    if unit and rng.lower().endswith(" " + unit.lower()):
+        rng = rng[:-len(unit)].rstrip()
+    rng = re.sub(r"^[^\w<>=≤≥]+", "", _RANGE_UNIT.sub("", rng))   # ("*Not detected", "[Negative]")
+    if _TITER.match(value):
+        if value.startswith("<") and value.replace(" ", "") in rng.replace(" ", ""):
+            return False
+        if re.search(r"\d", rng):
+            return "negative" in _listed(_TITER_REST.sub(",", rng))
+    if not re.match(r"[^\W\d_]", rng) or common.range_text(rng) != (None, None, "") or _NO_EXPECTED.match(_folded_words(rng)):
+        return False
+    return _folded_words(value) not in _listed(rng)
+
+
 def word_flags(data, hidden=None):
     """(#1236) The results given in words ("Detected": a series' txt, which has only their time and words) that their own
     report flags, marked in their series: "txtFlags": {index: {"flag": "H", "L" or "A" (ranges.read_flag), "range": its
     report's as printed, and "rangeUnknown": 1 where whose range it is can't be told, "" then}}, or {"unknown": 1} for one
     whose own report's row can't be told, so that no page says it isn't flagged; one its report prints without a flag has no
-    mark. The rows are those of a lab event (one hidden by hand among them: hidden, as unlisted()'s: its flags still stand
+    mark, unless the range printed beside it is other words than the result's (other_words: "Detected" beside "Not
+    detected"): that one is {"unknown": 1, "other": 1}, never judged and never left to read as normal. The rows are those of a lab event (one hidden by hand among them: hidden, as unlisted()'s: its flags still stand
     in summaries, as a number's do), or of a procedure's or a study's own. A result's are those in its import, with its
     words and its test's name, as charted or as saved (units.SAVED_AS).
 
@@ -507,19 +571,21 @@ def word_flags(data, hidden=None):
             if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], str) and p[1].strip():
                 texts[(labs[i].get("imp"), fold(p[1]))].append((i, n, str(p[0])))
     marks, unknown, count = collections.defaultdict(dict), {"unknown": 1}, collections.Counter
+    other = {"unknown": 1, "other": 1}   # its report expects other words
 
     def range_(row):
         return " ".join(row[3].split())[:200] if len(row) > 3 and isinstance(row[3], str) else ""
 
     def first(rs):
-        """What the first of one result's rows with a flag says of it, or None."""
-        return next(({"flag": said(r[3]), "range": range_(r[3])} for r in rs if said(r[3])), None)
+        """What the first of one result's rows with a flag says of it, else unknown where one expects other words, else None."""
+        return next(({"flag": said(r[3]), "range": range_(r[3])} for r in rs if said(r[3])),
+                    other if any(other_words(r[3]) for r in rs) else None)
 
     def agreed(rs):
         """What several results' rows say of each, where whose is whose can't be told."""
         flags, rngs = {said(r[3]) for r in rs}, {range_(r[3]) for r in rs}
         if not all(flags):
-            return unknown if any(flags) else None
+            return unknown if any(flags) else other if any(other_words(r[3]) for r in rs) else None
         if len(flags) == len(rngs) == 1:
             return {"flag": min(flags), "range": min(rngs)}
         return {"flag": min(flags) if len(flags) == 1 else "A", "range": "", **({"rangeUnknown": 1} if any(rngs) else {})}
@@ -561,7 +627,7 @@ def word_flags(data, hidden=None):
                 continue
             m = agreed(named[g]) if len(named[g]) >= len(drawn) else unknown
             rest = [r for r in named[g] if r[1] not in of]
-            if m != unknown and len(rest) == len(away):
+            if "unknown" not in (m or {}) and len(rest) == len(away):
                 need.subtract(_day(x[2]) for x in away)
                 there.subtract(r[1] for r in rest)
             else:

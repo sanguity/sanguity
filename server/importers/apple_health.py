@@ -61,7 +61,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 from . import fhir
-from .common import not_finite_left_out
+from .common import not_finite_left_out, under
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
@@ -165,6 +165,28 @@ def _export_file(files):
         if p.lower().endswith(".xml") and b"<HealthData" in _head(files[p]):
             return files[p]
     return None
+
+
+def exports(files):
+    """(importers.unread) {folder: files} of each export: its export.xml (exportar.xml on a phone in Spanish), the
+    clinical document beside it (export_cda.xml, exportar_cda.xml), its folders."""
+    mains = {}   # folder: its export file, export.xml first as in _export_file
+    for p in sorted(files, key=lambda p: (p.rsplit("/", 1)[-1].lower() != "export.xml", p)):
+        root = p[:p.rfind("/") + 1]
+        if p.lower().endswith(".xml") and root not in mains and b"<HealthData" in _head(files[p]):
+            mains[root] = p[len(root):]
+    held = ("electrocardiograms/", "workout-routes/", "clinical-records/")
+    return under(files, mains, lambda root, below: below == mains[root] or below.startswith(held)
+                 or below.lower() == mains[root][:-4].lower() + "_cda.xml")
+
+
+def reads(files):
+    """(importers.unread) parse() reads one export.xml (_export_file), and its export is left beside it."""
+    path = _export_file(files)
+    rel = next((r for r, p in files.items() if p == path), None)
+    if rel is None:
+        return set()
+    return {rel} | exports(files).get(rel[:rel.rfind("/") + 1], set())
 
 
 def _head(path, n=HEAD_BYTES):

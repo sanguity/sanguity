@@ -13,7 +13,7 @@ their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
-from .common import NOT_FINITE, finite_json, load_json
+from .common import Check, NOT_FINITE, finite_json, load_json, under
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -61,6 +61,26 @@ def own(files):
     from .. import export
     base = posixpath.dirname(rel) + "/" if posixpath.dirname(rel) else ""
     return {p for p in files if p.startswith(base) and export.ALLOWED.match(p[len(base):])}
+
+
+def exports(files):
+    """(importers.unread) {folder: files} of each Export everything, by the names one gives its files, at any depth; one
+    inside another's (an upload it holds) is that one's."""
+    from .. import export
+    roots = set()
+    for rel in sorted((p for p in files if posixpath.basename(p) == "data.json"), key=lambda p: p.count("/")):
+        base = rel[:rel.rfind("/") + 1]
+        parts = base.split("/")[:-1]
+        if any("".join(x + "/" for x in parts[:i]) in roots for i in range(len(parts))) or not _exported(files, rel):
+            continue
+        roots.add(base)
+    return under(files, roots, lambda _, below: bool(export.ALLOWED.match(below)))
+
+
+def reads(files):
+    """(importers.unread) data.json, and the files of its export."""
+    rel = _data_file(files)
+    return {rel} | own(files) if rel else set()
 
 
 def detect(files):
@@ -176,8 +196,8 @@ def parse(files):
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
     if _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
-        warnings.append(f"This export's {out} aren't added by an upload. The command in the export's README.txt brings them "
-                        "back; keep the zip until then.")
+        warnings.append(Check(f"This export's {out} aren't added by an upload. The command in the export's README.txt "
+                              "brings them back; keep the zip until then."))
     if missing:
         warnings.append(f"{missing} document{'s are' if missing != 1 else ' is'} linked in {rel} but not in the upload; "
                         "the records are kept without them.")

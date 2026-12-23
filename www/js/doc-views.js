@@ -58,7 +58,8 @@ async function docViewStore(views, said, {quiet = false, was = CFG.documents.vie
     if (r.status === 409) now = await api(`profiles/${pid}/settings`).then(x => x.ok ? x.json() : null).catch(() => null);
     if (PROFILE?.id === pid) {   // (another profile since: its page is its own, nothing of this one said there)
       if (now) applySettings(now);
-      if (!r.ok) docViewSaid = {text: typeof j.detail === "string" ? j.detail : `Couldn't save the views (${r.status}).`, bad: true};
+      if (r.status === 401) docViewSaid = {text: signedOutSaid("try again."), bad: true};   // (#1400)
+      else if (!r.ok) docViewSaid = {text: typeof j.detail === "string" ? j.detail : `Couldn't save the views (${r.status}).`, bad: true};
       else { CFG.documents.views = Array.isArray(j.views) ? j.views : views; docViewSaid = {text: said, bad: false, quiet}; }
     }
     ok = r.ok;

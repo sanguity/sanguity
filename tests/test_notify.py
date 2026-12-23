@@ -84,6 +84,14 @@ def _ready():
     return db
 
 
+def words_of(post):
+    """A post's body and headers, lower case, but the token and the fake server's port: any free one, which may hold a
+    word's digits (40187)."""
+    heads = {k.lower(): v for k, v in post["headers"].items() if k.lower() != "authorization"}
+    heads["host"] = re.sub(r":\d+\Z", "", heads["host"])
+    return (post["body"] + " " + " ".join(f"{k}: {v}" for k, v in heads.items())).lower()
+
+
 class Notify(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -963,7 +971,7 @@ class Notify(unittest.TestCase):
         self.assertGreaterEqual(len(self.ntfy.posts), 3)
         for p in posts:
             self.assertIn(p["body"], allowed)
-            said = (p["body"] + " " + " ".join(f"{k}: {v}" for k, v in p["headers"].items() if k.lower() != "authorization")).lower()
+            said = words_of(p)
             for w in RECORD_WORDS:
                 self.assertNotIn(w, said)
         for k in notify.TEXTS:
@@ -1492,7 +1500,7 @@ class Refills(unittest.TestCase):
         self.assertGreaterEqual(len(posts), 3)
         for p in posts:
             self.assertIn(p["body"], allowed)
-            said = (p["body"] + " " + " ".join(f"{k}: {v}" for k, v in p["headers"].items() if k.lower() != "authorization")).lower()
+            said = words_of(p)
             self.assertFalse([w for w in REFILL_WORDS if re.search(rf"\b{re.escape(w)}\b", said)])
 
 

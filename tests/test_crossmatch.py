@@ -284,6 +284,83 @@ class ManyCopies(unittest.TestCase):
         self.assertGreater(found, 300)
 
 
+class ExpectedWords(unittest.TestCase):
+    """(release app test a5) A row with no flag whose report prints other words than the result's as its range: it can't
+    be told, so nothing reads as if it had been found normal. Never judged."""
+
+    def marks(self, value, rng, flag=""):
+        data = {"events": [{"id": 1, "t": "2026-11-30T08:00:00", "k": "labitem", "title": "Fictional", "imp": 1}],
+                "details": {"1": {"type": "result", "name": "Fictional", "rows": [["Fictional", value, "", rng, flag]]}},
+                "labs": [{"name": "Fictional", "imp": 1, "pts": [], "txt": [["2026-11-30T08:00:00", value]]}]}
+        cm.word_flags(data)
+        return data["labs"][0].get("txtFlags")
+
+    def test_other_words_cant_be_told(self):
+        for value, rng in (("Detected", "Not detected"), ("Positive", "Negative"), ("Cloudy", "Clear"), ("Amber", "Yellow, Straw"),
+                           ("Trace", "Negative"), ("Positive", "Negative (<1.0)"), ("Reactive", "Non-Reactive")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+
+    def test_the_expected_words_or_no_words_stay_as_they_are(self):
+        for value, rng in (("Yellow", "Yellow"), ("CLEAR", "Clear"), ("Negative.", "NEGATIVE"), ("None seen", "None"),
+                           ("None", "None seen"), ("Neg", "Negative"), ("Non Reactive", "Non-Reactive"), ("Straw", "Yellow, Straw"),
+                           ("Straw", "Straw to Yellow"), ("Clear", "Clear or Slightly hazy"), ("Negative", "Negative/Trace"),
+                           ("Yellow/Straw", "Yellow/Straw"), ("Negative", "Negative (<1.0)"), ("Positive", ""),
+                           ("None seen", "0-5 /HPF"), ("1:160", "<1:40"), ("Negative", "< 1.00 Index"), ("Few", "1:40"),
+                           ("1:20", "Titer <1:40"), ("A", "See note"), ("A", "Not Estab."), ("A", "Not established"), ("A", "N/A")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_agreeing_words_arent_named(self):   # fix round
+        for value, rng in (("No growth after 5 days", "No growth"), ("Negative", "Negative mg/dL"), ("Not detected", "Negative"),
+                           ("None detected", "Not detected"), ("Absent", "None seen"), ("Nonreactive", "Negative"), ("Few", "None-Few"),
+                           ("Yellow", "Colorless-Yellow"), ("Non-Reactive", "Non-Reactive"), ("Nonreactive", "Non Reactive"),
+                           ("Negative", "[Negative]"), ("Not detected", "(Not detected)"), ("Not detected", "*Not detected"),
+                           ("Negative", '"Negative"'), ("<1:40", "Negative <1:40"), ("1:160", "Titer <1:40")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_brackets_symbols_and_titers_are_read(self):   # fix round
+        for value, rng in (("Positive", "[Negative]"), ("Detected", "(Not detected)"), ("Detected", "*Not detected"),
+                           ("Positive", '"Negative"'), ("1:160", "Negative <1:40"), ("1:160", "Negative"), ("1:80", "<1:40 (Negative)"),
+                           ("Reactive", "Non-Reactive"), ("Positive", "Gram negative rods not detected"), ("Moderate", "None-Few")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+
+    DASHES = ("-", "\u2010", "\u2011", "\u2013", "\u2014")
+
+    def test_a_dash_after_not_or_none_makes_one_phrase(self):   # fix round 2: "Not-Detected" listed "Detected"
+        for dash in self.DASHES:
+            for value, rng in (("Detected", "Not{}Detected"), ("Detected", "None{}Detected"), ("Reactive", "Not{}Reactive"),
+                               ("Reactive", "Non{}Reactive"), ("Seen", "None{}seen"), ("Positive", "Low{}positive"),
+                               ("Clear", "Not{}clear")):
+                with self.subTest(value=value, rng=rng.format(dash)):
+                    self.assertEqual(self.marks(value, rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
+            for rng in ("Not {} Detected", "None {} detected", "No {} Detected"):   # (with spaces round it too)
+                with self.subTest(rng=rng.format(dash)):
+                    self.assertEqual(self.marks("Detected", rng.format(dash)), {"0": {"unknown": 1, "other": 1}})
+            for value, rng in (("Few", "None{}Few"), ("Yellow", "Colorless{}Yellow"), ("Not detected", "Not{}Detected"),
+                               ("Amber", "Straw{}Yellow{}Amber"), ("Trace", "Negative{}Trace"), ("2+", "1+{}2+")):
+                with self.subTest(value=value, rng=rng.format(dash, dash)):
+                    self.assertIsNone(self.marks(value, rng.format(dash, dash)))
+
+    def test_titers_beside_expected_words(self):   # fix round 2
+        for value, rng in (("1:640", "Normal"), ("1:640", "Undetected"), ("1:640", "No antibody detected"), ("1:160", "Negative at 1:40"),
+                           ("1:160", "Negative titer <1:40"), ("1:160", "Not reactive"), ("1:160", "Not present <1:40"),
+                           ("Positive", "Undetected <1:40 Gram stain")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
+        for value, rng in (("Not detected", "Undetected"), ("Not present", "Negative"), ("Not reactive", "Non-Reactive"),
+                           ("1:160", "Titer <1:40"), ("1:160", "See note")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_a_rows_flag_still_says_what_it_says(self):
+        self.assertEqual(self.marks("Detected", "Not detected", "A"), {"0": {"flag": "A", "range": "Not detected"}})
+        for flag in ("N", "Normal"):   # (as an older import stored it: its report said normal)
+            self.assertIsNone(self.marks("Detected", "Not detected", flag), flag)
+
+
 class CrossSource(unittest.TestCase):
     """A file import and a connected source's sync bringing the same results."""
 

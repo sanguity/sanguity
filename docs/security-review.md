@@ -1607,7 +1607,8 @@ plain on purpose (`AtRest`).
   document's words reach the log.
 - **Apply and Undo:** Apply runs the one rule (on or off) on every document the records list, keeping what a person
   set and what an earlier rule holds as the background run does; `{dry: true}` says what it would change and writes
-  nothing. It reads one document's text at a time (`docrules._text`), never a profile's every one, and does all its
+  nothing, and with `titles: true` also gives the titles of the first ten documents it would change (to editors and
+  owners, who read them already; not logged), which the question lists before it's confirmed. It reads one document's text at a time (`docrules._text`), never a profile's every one, and does all its
   reading before it takes the write lock (`docrules.matching`), so other writers wait only for its writes; a rule
   changed in between is matched again. Its reply's Undo is three small fields, `{rule, apply, sig}`:
   `apply` a random stamp each row it changed records with the value before; `sig` a pepper MAC under its own label
@@ -1619,7 +1620,9 @@ plain on purpose (`AtRest`).
   again finds nothing to put back.
 - **Suggestions** (`docsuggest`): a date in the text (a real day from 1900 to today, never one right after "birth",
   "dob" or "born"), a name the records already hold, and the text's first line that reads as a title (at most 80
-  characters, folded); nothing else of a document is read. Only for a document added on Documents, still in the Inbox,
+  characters, folded); nothing else of a document is read. The profile's name is read for one thing: a line that is only
+  that name, or only a label for it, is never the title (`docsuggest._only_person`; fixed patterns over a line of at
+  most 80 characters, none made from the name). Only for a document added on Documents, still in the Inbox,
   whose text was found; kept in its row and served only for an Inbox row. They never act alone: Use these is a
   person's Details save (it files the document and is logged as any), Not these (`{"suggest": false}`, editors only)
   only stops the offer, neither filing nor logged.

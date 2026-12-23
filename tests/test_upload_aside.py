@@ -614,5 +614,369 @@ class Added(unittest.TestCase):
         self.assertIn({"change": "add", "count": 2}, rows)
 
 
+
+def _tree(*parts):
+    """A fixture folder as {relpath: bytes}."""
+    root = os.path.join(FIXTURES, *parts)
+    return {os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/"): _bytes(d, n)
+            for d, _, names in os.walk(root) for n in names}
+
+
+class Unread(_Files, unittest.TestCase):
+    """(#1671) What the person chose (a zip, a loose file, an export's folder) that the importer chosen read nothing of,
+    and that would be read by itself, is named."""
+    CCD = _bytes(FIXTURES, "ccda", "maple-grove-ccd", "maple-grove-ccd.xml")
+    APPLE = _bytes(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
+    EPIC = _tree("epic-mychart", "willowbrook-export")
+    CARE = {n: b for n, b in _tree("carespace", "unnamed").items() if n.startswith("api/")}
+    CLAIMS = _bytes(FIXTURES, "uhc", "member-export", "claims.json")
+    PAY = b"Date,Paid to,Amount\n2026-03-21,Lakeside Clinic,40.00\n"
+    SAID = ("Not read in this import: a.csv, b.csv. Sanguity reads one kind of file at a time: add them again by "
+            "themselves.")
+
+    def files(self, *names):
+        return {n: self.CCD if n.endswith(".xml") else LAB_CSV for n in names}
+
+    def zip_of(self, entries):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for rel, data in entries.items():
+                z.writestr(rel, data)
+        return out.getvalue()
+
+    def on_disk(self, files):
+        tmp = tempfile.mkdtemp(dir=TMP)
+        for rel, data in files.items():
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+            with open(os.path.join(tmp, rel), "wb") as f:
+                f.write(data)
+        return reg.files_in(tmp)
+
+    def unread_of(self, files, importer=None):
+        j = read(fresh(), files, importer)
+        self.assertEqual(j["state"], "preview", j)
+        return j.get("unread", [])
+
+    def test_named_at_the_review_in_history_and_when_nothing_is_new(self):
+        pid = fresh()
+        files = self.files("summary.xml", "a.csv", "b.csv")
+        j = read(pid, files)
+        self.assertEqual((j["importer"], j["unread"]), ("ccda", ["a.csv", "b.csv"]))
+        self.assertIn(self.SAID, j["check"])
+        save(pid, j)
+        e = history.entries(db, pid)[0]
+        self.assertEqual((e["files"], e["file_count"], e["not_read"]), (["summary.xml"], 1, ["a.csv", "b.csv"]))
+
+        again = read(pid, files)
+        self.assertFalse(again["new"])
+        self.assertIn(self.SAID, again["check"])
+        jobs.confirm(db, pid, again["id"], ROBIN["id"])
+        out = run(pid, again["id"])
+        self.assertEqual(out["state"], "discarded")
+        self.assertEqual(out["message"], f"{jobs.NOTHING_NEW} {self.SAID}")
+
+    def test_named_when_nothing_can_be_imported(self):
+        j = read(fresh(), {**EMPTY_EXPORT, "a.csv": LAB_CSV})
+        self.assertEqual(j["state"], "discarded", j)
+        self.assertEqual(j["message"], f"{jobs.NOTHING} Not read in this import: a.csv. Sanguity reads one kind of file "
+                                       "at a time: add it again by itself.")
+
+    def test_zips_are_named_by_their_own_names(self):   # 1
+        epic = self.zip_of(self.EPIC)
+        got = self.unread_of({"apple.zip": self.zip_of({"apple_health_export/export.xml": self.APPLE}),
+                              "clinicA.zip": epic, "clinicB.zip": epic})
+        self.assertEqual(got, ["clinicA.zip", "clinicB.zip"])
+        backup = self.zip_of({"exp/" + n: b for n, b in EMPTY_EXPORT.items()})
+        self.assertEqual(self.unread_of({"clinic.zip": epic, "backup.zip": backup}), ["backup.zip"])
+        alone = read(fresh(), {"clinicB.zip": epic})
+        self.assertEqual((alone["importer"], alone.get("unread")), ("epic-mychart", None))
+
+    def test_a_carespace_export_without_a_ccd(self):   # 2
+        care = self.zip_of(self.CARE)
+        self.assertEqual(self.unread_of({"epic.zip": self.zip_of(self.EPIC), "care.zip": care}), ["care.zip"])
+        self.assertEqual(self.unread_of({"one.zip": care, "two.zip": care}), ["two.zip"])
+
+    def test_each_claims_file_is_named(self):   # 3
+        got = self.unread_of({"summary.xml": self.CCD, "claims.json": self.CLAIMS, "claims (1).json": self.CLAIMS})
+        self.assertEqual(got, ["claims (1).json", "claims.json"])
+
+    def test_a_spreadsheet_the_payments_reader_reads_is_not_named(self):   # 4
+        b = b"Date,Description,Amount,Unit\n2026-04-02,Example Pharmacy,12.00,1\n"
+        j = read(fresh(), {"pay.csv": self.PAY, "b.csv": b})
+        self.assertEqual((j["importer"], j.get("unread")), ("payments-csv", None), j)
+        self.assertEqual(j["counts"]["payments"], 2, j["counts"])
+
+    def test_past_the_cap_it_is_said(self):   # 5
+        ccda = reg.get("ccda")
+        many = self.on_disk({"summary.xml": self.CCD, **{f"l{i:03}.csv": LAB_CSV for i in range(400)}})
+        names, unchecked = reg.unread(many, ccda)
+        self.assertEqual((len(names), len(unchecked)), (300, 100))
+        self.assertIn("l004.csv and 295 more, and other files that weren't checked.",
+                      reg.unread_said([(x[0], x[2]) for x in names], True))
+        texts = self.on_disk({"summary.xml": self.CCD, "labs.csv": LAB_CSV,
+                              **{f"n{i:03}.txt": b"a note\n" for i in range(300)}})
+        names, unchecked = reg.unread(texts, ccda)
+        self.assertEqual(([x[0] for x in names], len(unchecked)), (["labs.csv"], 1))
+        for prefix in ("", "Health/"):
+            pdfs = self.on_disk({"summary.xml": self.CCD, **{f"{prefix}{i:02}.pdf": QUEST for i in range(9)}})
+            names, unchecked = reg.unread(pdfs, ccda)
+            self.assertEqual((len(names), len(unchecked)), (5, 4))
+        self.assertEqual(reg.unread_said([], True), "Some files weren't checked, so some may not have been read. "
+                         "Sanguity reads one kind of file at a time: add any you're missing again by themselves.")
+
+    def test_pdfs_offered_as_documents_are_not_said_unchecked(self):   # 5: the loose ones have their own offer
+        j = read(fresh(), {"summary.xml": self.CCD, **{f"{i:02}.pdf": LETTER for i in range(9)}})
+        self.assertNotIn("unread", j)
+        self.assertFalse(j.get("unchecked"), j)
+
+    def test_a_dropped_folder(self):   # 6
+        got = self.unread_of({"Health/export.xml": self.APPLE, "Health/labs.csv": LAB_CSV,
+                              "Health/summary.xml": self.CCD})
+        self.assertEqual(got, ["Health/labs.csv", "Health/summary.xml"])
+        data = _bytes(FIXTURES, "sanguity", "export", "data.json")
+        self.assertEqual(self.unread_of({"data.json": data, "labs.csv": LAB_CSV}), ["labs.csv"])
+        for export in (self.EPIC, self.CARE):
+            got = self.unread_of({**{"Health/" + n: b for n, b in export.items()}, "Health/labs.csv": LAB_CSV})
+            self.assertEqual(got, ["Health/labs.csv"])
+
+    def test_one_zip_is_quiet(self):   # 7
+        for inside in ({"CCDA/summary.xml": self.CCD, "Tables/access_log.csv": LAB_CSV,
+                        "Tables/CODES.tsv": b"Code\tMeaning\nA\tB\n"},
+                       {"summary.xml": self.CCD, "records.json": b'{"resourceType":"Bundle","entry":[]}'}):
+            self.assertEqual(self.unread_of({"export.zip": self.zip_of(inside)}), [])
+
+    def test_a_payments_history_masks_what_was_not_read(self):   # 8
+        pid = fresh()
+        j = read(pid, {"pay.csv": self.PAY, "labs-1234567890123.csv": LAB_CSV})
+        self.assertEqual(j["importer"], "payments-csv", j)
+        done = save(pid, j)
+        e = history.entries(db, pid)[0]
+        self.assertEqual((e["files"], e["not_read"]), (["pay.csv"], ["labs-…0123.csv"]))
+        self.assertEqual(done["unread"], ["labs-…0123.csv"])
+
+    def test_the_export_card_says_it_for_its_own_format(self):   # 9
+        page = " ".join(_bytes(ROOT, "www", "sharing.html").decode().split())
+        self.assertIn('<p class="hint" id="exportNotByUpload">Settings (milestones and the like, and the emergency card), '
+                      "watch and phone data and home readings come back only with the command in the zip's README.txt, "
+                      "not by an upload.</p>", page)
+        self.assertIn('$("#exportNotByUpload").hidden = fhir()', _bytes(ROOT, "www", "js", "sharing.js").decode())
+
+    def test_a_failed_read_names_the_others(self):   # 10
+        j = read(fresh(), {"summary.xml": self.CCD[:len(self.CCD) // 2], "labs.csv": LAB_CSV})
+        self.assertEqual(j["state"], "failed", j)
+        self.assertIn("Not read in this import: labs.csv.", j["message"])
+
+    def test_fhir_files_and_zips_inside_zips(self):   # 11
+        fhir = b'{"resourceType":"Bundle","type":"collection","entry":[]}'
+        self.assertEqual(self.unread_of({"summary.xml": self.CCD, "obs.fhir": fhir}), ["obs.fhir"])
+        inner = self.zip_of({"labs.csv": LAB_CSV})
+        self.assertEqual(self.unread_of({"all.zip": self.zip_of({"summary.xml": self.CCD, "labs.zip": inner})}),
+                         ["labs.zip"])
+        self.assertEqual(self.unread_of({"summary.xml": self.CCD, "wrap.zip": self.zip_of({"labs.zip": inner})}),
+                         ["labs.zip"])
+
+    def test_pdfs_are_not_extracted_again(self):   # 12
+        mod = reg.get("pdf-labs")
+        files = self.on_disk({f"r/{i:02}.pdf": QUEST for i in range(40)})
+        with mock.patch.object(mod, "_pages", side_effect=AssertionError("extracted")):
+            self.assertEqual(reg.unread(files, mod), ([], []))
+
+    def folder(self, at, files):
+        return {f"{at}/{n}": b for n, b in files.items()}
+
+    def test_dropped_export_folders_are_named_each_by_its_own_folder(self):
+        clinics = {**self.folder("clinicA", self.EPIC), **self.folder("clinicB", self.EPIC)}
+        apple = self.zip_of({"apple_health_export/export.xml": self.APPLE})
+        self.assertEqual(self.unread_of({"apple.zip": apple, **clinics}), ["clinicA", "clinicB"])
+        got = self.unread_of({"Records/export.xml": self.APPLE, **self.folder("Records", clinics)})
+        self.assertEqual(got, ["Records/clinicA", "Records/clinicB"])
+        self.assertEqual(self.unread_of(self.folder("Epic", self.EPIC)), [])
+        self.assertEqual(self.unread_of({"apple.zip": apple, **self.folder("Epic", self.EPIC)}), ["Epic"])
+
+    def test_a_zip_in_a_dropped_folder_is_named_as_the_zip(self):
+        got = self.unread_of({"My records/export.xml": self.APPLE, "My records/clinic.zip": self.zip_of(self.EPIC)})
+        self.assertEqual(got, ["My records/clinic.zip"])
+
+    def test_a_file_or_export_deep_in_a_dropped_folder(self):
+        got = self.unread_of({"My records/summary.xml": self.CCD, "My records/UHC/claims.json": self.CLAIMS,
+                              **self.folder("My records/Sanguity export", EMPTY_EXPORT)})
+        self.assertEqual(got, ["My records/Sanguity export", "My records/UHC/claims.json"])
+
+    def test_a_spreadsheet_the_reader_could_not_take_is_said_once_and_not_as_read(self):
+        pid = fresh()
+        files = {"labs.csv": LAB_CSV, "b.csv": b"When,Who,How much\n2026-01-02,Example Clinic,4\n"}
+        j = read(pid, files)
+        self.assertEqual((j["importer"], j.get("unread")), ("csv", ["b.csv"]), j)
+        self.assertEqual([w for w in j["warnings"] if "b.csv" in w], j["check"])
+        self.assertEqual(len(j["check"]), 1, j["check"])
+        self.assertIn("or upload it on its own to choose its columns by hand", j["check"][0])
+        save(pid, j)
+        e = history.entries(db, pid)[0]
+        self.assertEqual((e["files"], e["not_read"]), (["labs.csv"], ["b.csv"]))
+        self.assertEqual(read(pid, files)["unread"], ["b.csv"])
+
+    def test_pdfs_past_those_looked_at_are_said_unchecked(self):
+        pdfs = {"a1.pdf": LETTER, "a2.pdf": LETTER, "a3.pdf": LETTER, "z.pdf": QUEST}
+        j = read(fresh(), {"s.xml": self.CCD, "labs.zip": self.zip_of(pdfs)})
+        self.assertTrue(j.get("unchecked"), j)
+        self.assertIn("weren't checked", j["check"][-1])
+
+    def test_a_zip_inside_a_zip_is_said_without_a_promise(self):
+        inner = self.zip_of({"scan.dcm": b"x"})
+        j = read(fresh(), {"all.zip": self.zip_of({"summary.xml": self.CCD, "images.zip": inner})})
+        self.assertEqual(j["check"][-1:], ["images.zip is a zip inside a zip, so it wasn't opened: add it by itself "
+                                           "if it holds records."], j["warnings"])
+        j = read(fresh(), {"export.zip": self.zip_of({"apple_health_export/export.xml": self.APPLE,
+                                                      "apple_health_export/images.zip": inner})})
+        self.assertNotIn("unread", j)
+
+    def test_ordinary_folders_are_not_said_unchecked(self):
+        other = {f"Health/{i:03}{ext}": b"x" for i in range(100) for ext in (".jpg", ".mov", ".docx", ".xsl")}
+        j = read(fresh(), {"Health/summary.xml": self.CCD, **other})
+        self.assertEqual((j.get("unread"), j.get("unchecked")), (None, None), j)
+
+    def test_history_masks_long_numbers_of_what_was_not_read(self):
+        pid = fresh()
+        j = read(pid, {"summary.xml": self.CCD, "labs-1234567890123.csv": LAB_CSV})
+        save(pid, j)
+        self.assertEqual(history.entries(db, pid)[0]["not_read"], ["labs-…0123.csv"])
+
+    def test_an_upload_made_before_zips_were_noted(self):
+        pid = fresh()
+        up = send(pid, {"one.zip": self.zip_of({"summary.xml": self.CCD}), "two.zip": self.zip_of({"a.csv": LAB_CSV})})
+        r = db.execute("SELECT manifest FROM uploads WHERE id=?", (up,)).fetchone()
+        entries = [{k: v for k, v in e.items() if k != "z"} for e in json.loads(crypto.dec(r[0]))]
+        db.execute("UPDATE uploads SET manifest=? WHERE id=?", (crypto.enc(json.dumps(entries)), up))
+        self.assertEqual(run(pid, submit(pid, up))["unread"], ["two/a.csv"])
+
+    CLAIMS_CSV = (b"Date of Service,Provider,Billed,Plan Paid,You Owe\n2026-03-02,Lakeside Clinic,120.00,80.00,40.00\n")
+    SHORT = b"Date of Service,Billed,Plan Paid\n2026-03-02,120.00,80.00\n"   # a claims spreadsheet, two columns missing
+    OTHER = b"When,Who,How much\n2026-01-02,Example Clinic,4\n"   # read by matching its columns
+    LACKS = "b.csv has no column for the provider and what you owe."
+
+    def test_a_claims_spreadsheet_that_lacks_a_column_fails_with_its_reason_alone(self):
+        for files in ({"b.csv": self.SHORT}, {"b.zip": self.zip_of({"b.csv": self.SHORT})}):
+            j = read(fresh(), files)
+            self.assertEqual((j["state"], j["importer"]), ("failed", "claims-csv"), j)
+            self.assertTrue(j["message"].startswith(self.LACKS), j["message"])
+            self.assertTrue(j["message"].endswith("Columns found: Date of Service, Billed, Plan Paid. Nothing was saved."),
+                            j["message"])
+        j = read(fresh(), {"b.csv": self.SHORT, "c.csv": self.SHORT})   # the reason names both
+        self.assertNotIn("Not read", j["message"])
+
+    def test_a_claims_spreadsheet_that_lacks_a_column_beside_one_that_is_read(self):
+        missing = "Not read in this import: b.csv. Something about it, such as a missing column, keeps Sanguity from reading it."
+        for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (self.PAY, "payments-csv"), (LAB_CSV, "csv")):
+            pid = fresh()
+            files = {"good.csv": good, "b.csv": self.SHORT}
+            j = read(pid, files)
+            self.assertEqual((j["importer"], j.get("unread")), (importer, ["b.csv"]), j)
+            self.assertEqual(len(j["check"]), 1, j["check"])   # said once, in the open, with the reason
+            if importer == "csv":   # its note would offer to match the columns, which this file isn't given
+                self.assertEqual(j["check"], [missing])
+                self.assertFalse([w for w in j["warnings"] if w.startswith("Not read: ")], j["warnings"])
+            else:
+                self.assertTrue(j["check"][0].startswith("Not read: b.csv has no column for"), j["check"])
+                self.assertIn("Columns found: Date of Service, Billed, Plan Paid.", j["check"][0])
+            save(pid, j)
+            self.assertEqual(history.entries(db, pid)[0]["not_read"], ["b.csv"])
+            again = read(pid, files)   # where the review's notes aren't shown, it's named all the same
+            jobs.confirm(db, pid, again["id"], ROBIN["id"])
+            self.assertTrue(run(pid, again["id"])["message"].endswith(missing))
+
+    def test_no_advice_that_cant_work(self):
+        j = read(fresh(), {"summary.xml": self.CCD, "b.csv": self.SHORT})
+        self.assertEqual(j["unread"], ["b.csv"])
+        self.assertEqual(j["check"][-1], "Not read in this import: b.csv. Something about it, such as a missing column, "
+                                         "keeps Sanguity from reading it.")
+        j = read(fresh(), {"summary.xml": self.CCD, "a.csv": LAB_CSV, "b.csv": self.SHORT, "c.csv": self.SHORT})
+        self.assertEqual(j["check"][-1], "Not read in this import: a.csv. Sanguity reads one kind of file at a time: add it "
+                         "again by itself. Also not read: b.csv, c.csv. Something about them, such as a missing "
+                         "column, keeps Sanguity from reading them.")
+
+    def test_a_note_that_says_which_columns_to_name_is_kept(self):
+        for good, words in ((self.PAY, "Name the columns Date, Paid to and Amount"), (self.CLAIMS_CSV, "Name the columns with")):
+            j = read(fresh(), {"good.csv": good, "b.csv": self.OTHER})
+            self.assertEqual(j["check"], ["Not read in this import: b.csv. Sanguity reads one kind of file at a time: add it "
+                                          "again by itself."])   # one way to go in the open, the columns to name in the notes
+            self.assertEqual(len([w for w in j["warnings"] if w.startswith("Not read: b.csv ") and words in w]), 1, j["warnings"])
+        j = read(fresh(), {"good.csv": self.CLAIMS_CSV, "labs.csv": LAB_CSV})   # read alone as it is: nothing to name
+        self.assertFalse([w for w in j["warnings"] if w.startswith("Not read: ")], j["warnings"])
+
+    def test_many_spreadsheets_not_read_are_a_few_open_lines(self):
+        for good, bad, end in ((LAB_CSV, self.OTHER, "add them again by themselves."),
+                               (self.CLAIMS_CSV, self.SHORT, "keeps Sanguity from reading them.")):
+            j = read(fresh(), {"good.csv": good, **{f"n{i:02}.csv": bad for i in range(30)}})
+            self.assertEqual(j["unread"], [f"n{i:02}.csv" for i in range(30)])
+            self.assertEqual(len(j["check"]), 6, j["check"])
+            self.assertTrue(j["check"][0].startswith("Not read: n00.csv has no column for"), j["check"][0])
+            self.assertTrue(j["check"][5].startswith("Not read in this import: n05.csv, n06.csv, n07.csv, n08.csv, n09.csv "
+                                                     "and 20 more. "), j["check"][5])
+            self.assertTrue(j["check"][5].endswith(end), j["check"][5])
+            self.assertEqual(len([w for w in j["warnings"] if w.startswith("Not read: n")]), 30)   # the rest in the notes
+
+    def test_a_spreadsheet_left_out_for_what_it_holds_is_not_read(self):
+        big = b"9" * 140_000   # more than the csv module reads of one cell
+        for good, head, importer in ((LAB_CSV, b"Date,Test,Result\n2026-01-02,Glucose,", "csv"),
+                                     (self.CLAIMS_CSV, b"Date,Provider,Billed,Plan Paid,You Owe\n2026-01-02,A,1,1,", "claims-csv"),
+                                     (self.PAY, b"Date,Paid to,Amount\n2026-01-02,A,", "payments-csv")):
+            pid = fresh()
+            files = {"good.csv": good, "b.csv": head + big + b"\n"}
+            j = read(pid, files)
+            self.assertEqual((j["importer"], j.get("unread")), (importer, ["b.csv"]), j["warnings"])
+            self.assertEqual(len(j["check"]), 1, j["check"])   # the note says why; no advice, as alone it's refused too
+            self.assertTrue(j["check"][0].startswith("Not read: b.csv couldn't be read as a spreadsheet"), j["check"])
+            save(pid, j)
+            e = history.entries(db, pid)[0]
+            self.assertEqual((e["files"], e["not_read"]), (["good.csv"], ["b.csv"]))
+
+    def test_the_only_zip_in_a_dropped_folder_is_the_upload(self):
+        inside = self.zip_of({**self.EPIC, "Tables/labs.csv": LAB_CSV})
+        for files in ({"Folder/v.zip": inside}, {"Folder/v.zip": inside, "Folder/.DS_Store": b"x"}):
+            j = read(fresh(), files)
+            self.assertEqual((j["importer"], j.get("unread")), ("epic-mychart", None), j["warnings"])
+
+    def test_an_apple_folder_in_another_language(self):
+        def named(at):
+            return {f"{at}/exportar.xml": self.APPLE, f"{at}/exportar_cda.xml": self.CCD,
+                    f"{at}/electrocardiograms/ecg_2026-01-01.csv": LAB_CSV}
+        self.assertEqual(self.unread_of(named("ahe")), [])
+        self.assertEqual(self.unread_of({**named("ahe"), "labs.csv": LAB_CSV}), ["labs.csv"])
+        self.assertEqual(self.unread_of({**named("ahe"), **named("older")}), ["older"])
+        # another export file in the same folder is a thing of its own
+        got = self.unread_of({"Health/export.xml": self.APPLE, "Health/export 2.xml": self.APPLE})
+        self.assertEqual(got, ["Health/export 2.xml"])
+
+    def test_a_note_is_told_from_one_of_a_file_whose_name_starts_the_same(self):
+        got = read(fresh(), {"good.csv": self.CLAIMS_CSV, "labs.csv": LAB_CSV, "labs.csv copy.csv": self.SHORT})
+        self.assertEqual(got["unread"], ["labs.csv", "labs.csv copy.csv"])
+        self.assertTrue(got["check"][0].startswith("Not read: labs.csv copy.csv has no column for the provider"), got["check"])
+        self.assertTrue(got["check"][1].startswith("Not read in this import: labs.csv. "), got["check"])
+
+    def test_a_spreadsheet_that_isnt_text_beside_a_good_one(self):
+        bad = b"\xff\xfeabc,def\n1\x00\xd8"   # a UTF-16 mark before what isn't UTF-16
+        for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (LAB_CSV, "csv"), (self.PAY, "payments-csv")):
+            self.assertEqual(self.unread_of({"good.csv": good, "bad.csv": bad}, importer), [])
+
+    def test_what_an_export_upload_leaves_behind_is_shown_open(self):
+        d = json.loads(EMPTY_EXPORT["data.json"])
+        d["events"] = json.loads(_bytes(FIXTURES, "sanguity", "export", "data.json"))["events"]
+        d["details"] = {}
+        j = read(fresh(), {**EMPTY_EXPORT, "data.json": json.dumps(d).encode(), "watch/daily.json": b"{}",
+                           "settings.json": b'{"milestones": []}'})
+        self.assertEqual(j["importer"], "sanguity", j)
+        self.assertTrue([w for w in j["check"] if "aren't added by an upload" in w], j)
+
+    def test_one_vendors_export_is_quiet(self):
+        xml = {"apple_health_export/export.xml": self.APPLE, "apple_health_export/export_cda.xml": self.CCD,
+               "apple_health_export/electrocardiograms/ecg_2026-01-01.csv": LAB_CSV}
+        for files in ({"export.zip": self.zip_of(xml)},
+                      {"export.zip": self.zip_of({**EMPTY_EXPORT, "uploads/1/a.csv": LAB_CSV})},
+                      {"summary.zip": self.zip_of({"IHE_XDM/S/DOC0001.XML": self.CCD, "README.TXT": b"Read me first.\n",
+                                                   "IHE_XDM/S/CDA.xsl": b"<xsl/>"})}):
+            j = read(fresh(), files)
+            self.assertNotIn("unread", j)
+            self.assertFalse([w for w in j["warnings"] if w.startswith("Not read in this import")], j)
+
 if __name__ == "__main__":
     unittest.main()
