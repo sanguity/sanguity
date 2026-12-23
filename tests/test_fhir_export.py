@@ -645,7 +645,11 @@ class FhirExport(unittest.TestCase):
                                     f"VALUES(?, ?, 'robin', 1{', 0' if table == 'visit_prep_items' else ''})", (pid, sealed))
             self.db.execute("INSERT INTO visit_prep_items(profile_id, private_to, position, body, created_name, created) VALUES(?, ?, 0, ?, 'lee', 1)",
                             (pid, self.uids["lee"], sealed))
+            for i, state in enumerate(("linked", "unlinked")):   # (an unlinked one is a link someone took away)
+                self.db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, 'd', ?, ?, ?, 1)",
+                                (pid, str(i), sealed, state))
         readme = self.bundle(self.export(pid=pid))[2]
+        self.assertRegex(readme, r"(?m)^  documents' links to records: 1$")
         for label, n in want.values():
             self.assertRegex(readme, rf"(?m)^  {label}[^:\n]*: {n}\b")
         self.assertRegex(self.bundle(self.export(parts={"labs"}))[2], r"(?m)^  workouts: \d+$", "whatever is ticked")
