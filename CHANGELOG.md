@@ -867,6 +867,70 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Type records in: a second copay of the same day saved on purpose counts.
 - Appeals: one with no notice date says which date to add to see its file-by date.
 - Insurance card: phone numbers with letters or an extension dial the right number.
+- Emergency card and visit summary: where records of one allergy disagree, the worst severity and criticality is shown
+  with the source that gives it, and what the others say beside it, one that calls it resolved among them. A severity
+  that can't be ranked is said to be so.
+- Two strengths of one medication that the records list as active are both current: on the visit summary, the
+  emergency card's suggestions, share links and Medications. Each has its own name and the day it was listed, a
+  sentence says that the records don't say whether one replaced another, and the medication is counted once. One
+  prescription listed by two sources, or one strength written two ways, is listed once.
+- A strength no longer on your newest visit's list doesn't end, rename or re-date one that still is, and isn't said to
+  be stopped.
+- A schedule that ended when the records stopped a later strength stays ended, with its reminders, until someone
+  presses Turn on; the days between aren't counted as missed.
+- A medication with a stop day still to come (a course of antibiotics, a planned stop) stays current until that day
+  everywhere, unless it's on hold: Medications, its schedule, Supply, Household and the FHIR export. A planned stop
+  can be moved sooner with Stopped taking.
+- Today and Household list a dose wherever its reminder goes out: for a medication your source no longer lists while
+  the schedule you set goes on, and on the day a medication stops. Pressing Stopped taking ends both that day, and the
+  calendar's entries for the times still to come.
+- A medication your records have as stopped, completed or on hold no longer reminds you until an end date still to
+  come, and one source's older list no longer keeps one going that another source says has ended.
+- Stopped taking counts from the moment you press it, for a schedule in another time zone too, and a later record that
+  only says stopped or on hold doesn't bring that day's dose back.
+- A medication's schedule edited counts from the day of the change, or from the next day when that day's dose is
+  already logged: the days before keep the schedule they had, and so does the supply count. One that was As needed and
+  is given times counts them from that day, and the days before stay As needed.
+- No "a dose is due" notification for a dose already logged, typed in or from the phone. One logged with no time of
+  the schedule counts for a time still to come only within the half hour before it; when it may be another dose, the
+  notification is sent.
+- A dose the phone sent is matched to the medication taken that day and of the strength it names, one you typed in
+  yourself or one your source no longer lists too, on Today, Household, Supply, the visit summary and in
+  notifications.
+- Correcting a logged dose that someone else corrected meanwhile is refused and says so, with Load it again. Today and
+  Household read the doses again every two minutes while open, and logging a dose the phone has sent since is refused
+  once, saying so.
+- Household shows each dose's buttons once, says which medications are running low, and has Undo on a logged dose and
+  on a follow-up marked done.
+- For someone who can only view, the Overview shows a logged dose on its own row. Doses say which time zone a time is
+  in when it isn't yours.
+- Reference ranges on the visit summary, share links, What's new and visit prep are printed with the digits they have
+  ("1.005–1.03", not "1–1.03"), and a very small change is no longer "+0".
+- Visit summary: with nothing out of range, it says how many results came with no reference range. It and the lab
+  day's PDF say which lines the PDF's fonts can't print, such as a name in Arabic, as the emergency card does.
+- A record of no known food, drug or environmental allergies is said as that on the emergency card and visit summary,
+  and isn't counted as an allergy on the Overview; each kind has its own line and sources.
+- Emergency card: a high criticality is said with the allergy it's recorded for. The suggested blood type says when
+  another result gives a different one, and neither it nor the weight comes from a day still to come.
+- Share links: a medication that's no longer listed says the day it last was.
+- Apple Health: a medicine stopped or a condition resolved since your last export is offered as a change when you add
+  the newer one. An older export never puts it back, and where Sanguity can't tell which is newer, nothing changes.
+- MyChart exports: medicines, problems, allergies, vaccines and family history in the visit records come in, each
+  once, as the newest visit that has it says. Two health systems' entries are never taken for one, and a visit's file
+  added by itself gives the same records as the export it's from.
+- MyChart exports: a medicine on an earlier visit's list but not on the newest one in the same export isn't counted as
+  current. Its record says when it was last listed, and the import's notes name it and say what to do if it's still
+  taken. Where the records don't make it certain, it stays current; listed again in a newer export, it's current
+  again.
+- CareSpace exports: allergies, vaccines and family history come in where the health summary has them as entries.
+- MyChart, CareSpace and C-CDA files: the notes name each section that isn't read, with how many entries it has.
+  Entries the records withdraw or mark as entered in error are left out.
+- C-CDA documents: a medicine with two schedules from the same day (insulin in the morning and at bedtime) keeps both,
+  and two tests of one name with the same value at the same time (glucose in blood and in urine) are both kept. The
+  same lab value measured twice in one day is two results, from CareSpace and MyChart exports too.
+- Weights and temperatures are read by their unit: a CareSpace temperature in Celsius is no longer charted as
+  Fahrenheit, nor a weight in "kgs" or ounces as pounds. A weight in a unit Sanguity doesn't know is left out, and the
+  notes say so.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
