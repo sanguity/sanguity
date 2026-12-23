@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The search box on every page (www/js/palette.js), run in node over a small document (tests/pagejs.py DOM_PAGE): what it
-finds for what's typed, on the records page and on another, and where each one found goes. Fictional records only.
+finds for what's typed, on the records page and on another, and where each one found goes. And what Body and activity and
+the Timeline say (www/js/health.js, timeline.js). Fictional records only.
 
   python3 tests/test_search.py
 """
@@ -160,6 +161,30 @@ class Places(unittest.TestCase):
         for typed in ("logout", "sign out"):   # the other devices' first, as before
             self.assertEqual(first[typed][0][1], "Where you're signed in")
         self.assertEqual(pick("log out", "Log out", "CALLED"), ["log out"], "the menu's own, which asks about what isn't saved")
+
+
+class Body(unittest.TestCase):
+    FILES = ["util.js", "dates.js", "util-app.js", "health.js"]
+
+    def test_a_sleep_stage_the_watch_didnt_send_isnt_said_as_none(self):
+        says = lambda *nights: page_js(f"hStages({json.dumps([[0, 7, *n] for n in nights])}).replace(/\\s/g, ' ')", self.FILES, DOM_PAGE)
+        self.assertEqual(says([1, 1.5, 4], [0, 0, 0]), "60 min deep · 90 min REM", "over the nights with stages")
+        self.assertEqual(says([1, 0, 4], [.5, 0, 5]), "45 min deep")
+        self.assertEqual(says([0, 0, 4]), "240 min light")
+        self.assertEqual(says([0, 0, 0]), "")
+
+    def test_an_average_a_day_leaves_out_today(self):
+        got = page_js("(() => { const now = dayTs(zToday()), pts = [[now - 2 * 864e5, 8000], [now - 864e5, 6000], [now, 100]];"
+                      " return [hDaysDone(pts), hDaysDone(pts.slice(2)), hDaysDone([])].map(xs => xs.map(p => p[1])); })()", self.FILES, DOM_PAGE)
+        self.assertEqual(got, [[8000, 6000], [100], []], "today's alone is all there is to say")
+
+    def test_a_reading_typed_in_says_how_its_put_right(self):
+        says = lambda role, r: page_js(f"(x => x && [x.textContent, x.querySelectorAll('a').map(a => a.getAttribute('href'))])(hTypedFix([{json.dumps(r)}]))", self.FILES,
+                                       DOM_PAGE + f"var PROFILE = {{id: 3, role: '{role}'}}, canEdit = () => PROFILE.role !== 'viewer';")
+        text, links = says("editor", {"typed": True})
+        self.assertIn("Type it again for the same date and time", text)
+        self.assertEqual(links, ["sources.html?profile=3#manual", "sources.html?profile=3#history"])
+        self.assertEqual([says("viewer", {"typed": True}), says("owner", {"home": True})], ["", ""])
 
 
 if __name__ == "__main__":
