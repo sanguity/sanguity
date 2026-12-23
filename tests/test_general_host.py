@@ -221,6 +221,9 @@ class AboutSettingsWhere(unittest.TestCase):
                 self.assertIn(w, t, kind)
             for w in ("ports", "folders", "user"):
                 self.assertIn(w, t.lower(), kind)
+        # (README has people save the release's compose.release.yaml as compose.yaml; -f would leave their override out)
+        for said in (general.KINDS["release"]["settings"], general.KINDS["release"]["deployed"], general.KINDS["release"]["logs"][0]):
+            self.assertNotIn("-f ", said)
         self.assertNotIn("container", general.KINDS["other"]["deployed"].lower())
         for sec in ("General", "Accounts and sign-in", "Backups"):
             self.assertIn(sec, general.SETTINGS_WHERE)

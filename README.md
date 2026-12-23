@@ -1550,8 +1550,7 @@ recovery phrase or a copy of the key file.
    docker compose up -d
    ```
 
-**From a release install** (`compose.release.yaml`): the same, with `-f compose.release.yaml`, and the key file in
-`AUTH_DIR`.
+**On a release install** the commands are the same; the key file is in `AUTH_DIR` (`./auth` by default).
 
 **Unraid and the all-in-one container**, and **TrueNAS** (its setup step has no network) **and CasaOS**: from the host's
 shell, with the app's own folders:
