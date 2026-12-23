@@ -133,7 +133,7 @@
     if (cur?.state === "undone") return refused(e, opener, "This import was undone already.", true);
     if (!await ask({title: e.removal ? "Put back what this took out?" : "Undo this import?",
       message: e.removal ? `What comes back: ${counts(e).toLowerCase()}.` :
-        sanguityImport.undoAsks({...e, lab_matches: cur?.lab_matches ?? e.lab_matches}) + (e.origin === "dataset" ? " What it replaced when it was loaded won't come back." : ""),
+        sanguityImport.undoAsks({...e, lab_matches: cur?.lab_matches ?? e.lab_matches, also: cur ? cur.also : e.also}) + (e.origin === "dataset" ? " What it replaced when it was loaded won't come back." : ""),
       action: e.removal ? "Put them back" : "Undo import", cancel: "Keep it", danger: true})) return;
     opener.disabled = true;
     say("Undoing…");

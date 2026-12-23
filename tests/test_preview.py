@@ -176,6 +176,29 @@ class Preview(unittest.TestCase):
         self.assertEqual(r.status_code, 202, r.text)
         return self.until(pid, j["id"], ("done", "failed", "discarded"))
 
+    def test_undo_says_what_a_later_file_had_too(self):
+        """An import's records that a later import's file had too, left out of it as here already, go with the first
+        one's Undo: Import history says how many, and that file imported again brings them back."""
+        pid = self.profile("twice")
+        visit = {"resourceType": "Encounter", "id": "v1", "status": "finished", "class": {"code": "AMB"}, "type": [{"text": "Office visit"}],
+                 "period": {"start": "2026-03-05T09:00:00-05:00"}}
+        a = portal(lab("k", 4.1), lab("s", 139, name="Sodium", code="2951-2"), visit)
+        b = portal(lab("k", 4.1), lab("s", 139, name="Sodium", code="2951-2"), visit, lab("k2", 4.4, t="2026-04-05T09:00:00-04:00"))
+        first = self.save(pid, self.previewed(pid, a)[0])["import_id"]
+        imports = lambda: {e["id"]: e for e in self.robin.get(f"/api/profiles/{pid}/imports").json()["imports"] if e["state"] == "active"}   # noqa: E731
+        self.assertNotIn("also", imports()[first])
+        done = self.save(pid, self.previewed(pid, b)[0])
+        self.assertNotIn("held_by", json.dumps(done))
+        now = imports()
+        self.assertEqual(now[first].get("also"), {"results": 2, "records": 1})
+        self.assertNotIn("also", now[done["import_id"]])
+        r = self.robin.post(f"/api/profiles/{pid}/imports/{first}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(count(pid)["results"], 1)
+        self.assertNotIn("also", imports()[done["import_id"]])
+        self.assertEqual(self.save(pid, self.previewed(pid, b)[0])["state"], "done")
+        self.assertEqual(count(pid)["results"], 3)
+
     # ---------------------------------------------------------------- #22's done-when
 
     def test_same_export_again_is_all_duplicates(self):

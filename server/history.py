@@ -170,8 +170,18 @@ def _source(db, cid):
 
 
 def entries(db, pid):
-    """The profile's imports, newest first: those it has, then (in the same order of time) those undone."""
+    """The profile's imports, newest first: those it has, then (in the same order of time) those undone. "also": how many
+    of a live one's results and other records the file of an import saved since had too, left out of it as here already
+    (preview.held_by): undone, they go from both, which Undo's question says."""
     live = [_entry(db, pid, r) for r in db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE profile_id=?", (pid,))]
+    also = {}
+    for r in db.execute("""SELECT j.summary FROM jobs j JOIN imports i ON i.id = j.import_id
+                           WHERE i.profile_id=? AND j.profile_id=? AND j.summary IS NOT NULL""", (pid, pid)):
+        for iid, n in (json.loads(crypto.dec(r["summary"])).get("held_by") or {}).items():
+            also[int(iid)] = max(also.get(int(iid), [0, 0]), n, key=sum)
+    for e in live:
+        if any(also.get(e["id"], ())):
+            e["also"] = dict(zip(("results", "records"), also[e["id"]]))
     gone = []
     for r in db.execute("SELECT at, by_name, entry FROM import_undos WHERE profile_id=?", (pid,)):
         e = json.loads(crypto.dec(r["entry"]))
