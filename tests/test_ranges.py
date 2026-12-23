@@ -2047,6 +2047,12 @@ class OverviewSaysTrue(unittest.TestCase):
           renamedOf = () => null, labOpener = (s, c) => el("button", {class: c, text: s.name}), renameButton = (k, n) => el("button", {text: "Rename " + n}), requestAnimationFrame = () => {}, renderCharts, drawChart;""")
         self.assertEqual(got, ["Hemoglobin"])
 
+    def test_latests_column_names_stand_over_their_columns(self):
+        """The names' row and each lab's are grids of their own: a column sized by its own words or by its row's type put a name beside its column."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            cols = re.search(r"\.lt-row,\.lab-cols\.lt-cols\{grid-template-columns:([^;]+);", f.read()).group(1)
+        self.assertNotRegex(cols, r"auto|content|[\d.]em\b")
+
 
 class Words(unittest.TestCase):
     def test_labs_call_the_days_shown_a_period(self):
