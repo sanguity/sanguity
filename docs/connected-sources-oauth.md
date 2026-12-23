@@ -120,7 +120,7 @@ remain the main way records come in; live connections are an extra for those who
   started the sign-in. On Epic, the install then registers its own dynamic client with a key pair it generates and
   keeps, so long-lived access never depends on a shared secret or on the relay.
 - **What it costs:** the project takes on vendor registrations and their terms, and runs a small page whose
-  integrity matters (see [If the relay page is replaced](#if-the-relay-page-is-replaced-or-compromised)). The relay
+  integrity matters (see [If the relay page is replaced](#option-2-in-detail-for-later-project-registration-and-a-relay-with-epics-dynamic-registration)). The relay
   forwards the code to an address taken from the request. SMART says apps shall not do this, so the relay has to
   confine and show where it sends it. That is the main risk to weigh.
 - **What it doesn't cover:** vendors that only accept confidential clients with a shared secret. Medicare Blue
@@ -145,7 +145,7 @@ The current release is SMART App Launch 2.2.0
   codes to the address in `state` breaks this unless the forwarding is confined. The recommended design confines it
   in three ways: it forwards only to an address the user has confirmed in this browser, the code can't be used
   without the install's PKCE verifier, and the relay shows where it is sending the code. Whether a vendor's review
-  accepts that is an [open question](#open-questions-for-you).
+  accepts that is an [open question](#open-questions-as-asked-before-the-decision-answered-above).
 - **PKCE.** "All SMART apps SHALL support Proof Key for Code Exchange (PKCE)". Servers support `S256` and "SHALL NOT
   support the `plain` method" (*Considerations for PKCE Support*). `code_challenge_methods_supported` is required
   in `.well-known/smart-configuration`.
