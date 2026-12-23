@@ -28,6 +28,7 @@ ROW_PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs ||
             " Object.defineProperty(x, 'classList', {value: {add: c => { x.attrs.class = ((x.attrs.class || '') + ' ' + c).trim(); }}}); return x; };"
             "var ckDose = () => null, icon = n => ({icon: n}), SgNav = {menu: x => x},"
             " sayIn = (m, t, bad) => SAID.push([t, !!bad]), SAID = [], announce = () => {}, CSS = {escape: s => s},"
+            " noServer = () => \"Couldn't reach the server: check the connection and try again.\","
             " toast = (t, o) => (TOAST = {t, o}, {close() {}}), TOAST = null, CALLS = [];"
             "var api = (p, o) => (CALLS.push([p, o.method, o.body ? JSON.parse(o.body) : null]), new Promise(r => {"
             " ANSWER = (status, body) => r({ok: status < 400, status, json: async () => body}); })), ANSWER = null, SAVED = [], SHEETS = [], NEWDAY = [];"
