@@ -25029,14 +25029,26 @@ def share_dated_ahead_check(check, browser, base, cookies):
         try:
             pid = prof_w.create_profile(db, "Dated ahead (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
             with dbm_w.transaction(db):
-                rec_w.store(db, pid, {"costs": [], "events": [{"id": 1, "t": "2026-12-01T08:00:00", "k": "labitem", "title": "Urine nitrite", "sub": "", "hidden": 1}],
-                    "details": {"1": {"type": "result", "name": "Urine nitrite", "rows": [["Urine nitrite", "Positive", "", "Negative", ""]]}}, "labs": [
+                rec_w.store(db, pid, {"costs": [], "events": [{"id": 1, "t": "2026-12-01T08:00:00", "k": "labitem", "title": "Urine nitrite", "sub": "", "hidden": 1},
+                                                       {"id": 2, "t": "2026-12-01T08:00:00", "k": "lab", "title": "1 lab result", "sub": ""}],
+                    "details": {"1": {"type": "result", "name": "Urine nitrite", "rows": [["Urine nitrite", "Positive", "", "Negative", ""]]},
+                                "2": {"type": "labday", "ids": [1]}}, "labs": [
                     {"name": "Urine nitrite", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [["2026-12-01T08:00:00", "Positive"]]},
+                    *({"name": n, "unit": "", "panel": "", "n": 0, "pts": [], "txt": [["2026-12-01T08:00:00", "Growth"]]}   # (no report row: can't be told either)
+                      for n in ("Aaa culture", "Bbb culture", "Ccc culture")),
                     {"name": "Potassium", "unit": "mmol/L", "panel": "", "n": 3, "txt": [["2031-05-02T08:00:00", "Hemolyzed"]],
                      "pts": [["2026-10-01T08:00:00", 4.1, 3.5, 5.1, "", "4.1"], ["2026-11-20T08:00:00", 5.6, 3.5, 5.1, "H", "5.6"],
                              ["2031-05-01T08:00:00", 4.4, 3.5, 5.1, "", "4.4"]]}]}, "upload", fmt="csv")
         finally:
             db.close()
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovOut')", timeout=20000)
+        over = page.evaluate("document.querySelector('#ovOut').textContent")
+        page.evaluate("pickTab('labs')")
+        page.click("#labsView button[data-view=latest]")
+        latest = page.evaluate("document.querySelector('#ltFind').textContent")
+        check("…the Overview's and Latest's sentence for results in words names the one its report expects otherwise among its three (app test a5)",
+              "Urine nitrite" in over and "Urine nitrite" in latest and " more: given in words, not judged here" in latest, [over, latest])
         page.goto(base + f"/summary.html?profile={pid}")
         page.wait_for_selector("#prevBody h3", timeout=20000)
         said = page.evaluate("document.querySelector('#prevBody').textContent.replace(/\\s+/g, ' ')")
@@ -25051,7 +25063,7 @@ def share_dated_ahead_check(check, browser, base, cookies):
         got = [page.evaluate(text, s) for s in ("#shareHead .share-find", "#share-results .share-last", "#share-results .share-hist tbody tr",
                                                 "#share-results .share-cq tbody tr")]   # (the results in words)
         check("On a share link a result dated ahead of today isn't a test's latest: the one up to today is, and each one ahead is marked (app test a4)",
-              "5.6" in got[1] and "4.4" not in got[1] and "1 dated ahead of today" in got[1] and "1 is outside its reference range" in got[0]
+              "Urine nitrite, " in got[0] and "5.6" in got[1] and "4.4" not in got[1] and "1 dated ahead of today" in got[1] and "1 is outside its reference range" in got[0]
               and "2031 dated ahead of today" in got[2] and got[2].count("dated ahead of today") == 1 and "2031 dated ahead of today" in got[3], got)
         page.click("#share-results .share-open")
         chart = [page.evaluate(text, "#share-results .share-chart"),
