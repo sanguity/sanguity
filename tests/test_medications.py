@@ -345,7 +345,7 @@ class Rules(unittest.TestCase):
             both = json.dumps([m, w, current(ends, T2)[0]])
             self.assertEqual(page_js(f"DATA.medications = {both}, medsLoad(), MEDS.map(m => [mrCurrent(m), mrStarted(m), medListed(m), mrOff(m, '2026-05-01')])",
                                      ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"),
-                             [[True, True, "1 capsule every morning (listed Mar 10, 2026); also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily (listed Feb 1, 2026)", False],
+                             [[True, True, "Tacrolimus 0.5 mg capsule · 1 capsule every morning (listed Mar 10, 2026); also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily (listed Feb 1, 2026)", False],
                               [True, True, "1 tablet daily", False], [True, True, "1 capsule every morning", False]])
         # replaced: stopped by the records, the same strength said another way, or none given to tell by
         for a, b in (((T1[0], {**T1[1], "status": "Completed"}), T2), (T1, ({**T2[0], "title": "TACROLIMUS 1000MCG CAP"}, T2[1])),
@@ -1188,7 +1188,7 @@ class InTheRecords(unittest.TestCase):
                          ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"
                          + next(x for x in open(os.path.join(ROOT, "www", "js", "summary.js"), encoding="utf-8").read().splitlines() if x.startswith("const sumMeds")).replace("const ", "var "))
             self.assertEqual(js[:2], [say, 2])
-            self.assertEqual(sorted(js[2]), ["1 daily", "1 daily (listed Nov 4, 2025); also listed: Fictorin 2 mg tablet · 1 daily (listed Mar 3, 2024); Fictorin 5 mg tablet · 1 daily (listed Jun 10, 2022)"])
+            self.assertEqual(sorted(js[2]), ["1 daily", "Fictorin 1 mg tablet · 1 daily (listed Nov 4, 2025); also listed: Fictorin 2 mg tablet · 1 daily (listed Mar 3, 2024); Fictorin 5 mg tablet · 1 daily (listed Jun 10, 2022)"])
         profiles.delete_profile(db, pid)
         db.close()
 
