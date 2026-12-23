@@ -803,6 +803,19 @@ class Given(unittest.TestCase):
         full, bare = (document(("10160-0", "Medications", med(name, "20260304", t))) for t in (two[0], ""))
         self.assertEqual(len(self.read(a=full, b=bare)["data"]["events"]), 1, "one without instructions says nothing more")
 
+    def test_two_tests_of_one_name_value_and_time_are_both_kept(self):
+        """Glucose in blood and in urine, both 100 at one time: told apart by their codes, the second was dropped."""
+        def result(code, name="Glucose", unit="mg/dL"):
+            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
+            return (f'<entry><organizer classCode="BATTERY" moodCode="EVN"><code displayName="Panel"/><statusCode code="completed"/><component><observation classCode="OBS" moodCode="EVN">'
+                    f'<code {c}displayName="{name}"/><effectiveTime value="202603040800"/><value xsi:type="PQ" value="100" unit="{unit}"/></observation></component></organizer></entry>')
+        both = document(("30954-2", "Results", result("2345-7") + result("5792-7")))
+        for docs in ({"a": both}, {"a": both, "b": both}):
+            self.assertEqual([[p[1] for p in s["pts"]] for s in self.read(**docs)["data"]["labs"]], [[100], [100]])
+        # the same result in two documents, one without its code: once
+        same = self.read(a=document(("30954-2", "Results", result("2345-7"))), b=document(("30954-2", "Results", result(""))))
+        self.assertEqual([s["n"] for s in same["data"]["labs"]], [1])
+
 class Contract(unittest.TestCase):
     def test_output_passes_the_registry_check(self):   # the shape the app stores (server/importers/__init__.py)
         from server import importers as registry

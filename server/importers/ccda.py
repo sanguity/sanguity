@@ -384,7 +384,7 @@ class _Out:
         self.events, self.details, self.eid = [], {}, 0
         self.labs, self.panel_votes = {}, collections.defaultdict(collections.Counter)
         self.problems, self.weights, self.warnings = [], {}, []
-        self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), set()
+        self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), {}
         self.seen_immunizations, self.seen_family, self.family = set(), set(), []
         self.keys = set()
         self.withdrawn = 0
@@ -544,10 +544,11 @@ def _results(doc, out):
                 if not t:
                     out.warnings.append(f"{doc.rel}: skipped result {name!r} with no date.")
                     continue
-                key = (t[:16], name, raw)
-                if key in out.seen_results:     # the same result in two documents of one upload
+                kept = out.seen_results.setdefault((t[:16], name, raw), [])
+                # the same result in two documents of one upload: never another test's of its name, by its code or unit
+                if any((not a or not b or a == b) and (not u or not unit or u == unit) for a, u in kept for b in [loinc or other]):
                     continue
-                out.seen_results.add(key)
+                kept.append((loinc or other, unit))
                 t_first = min(t_first or t, t)
                 abn += bool(flag)
                 rows.append([name, raw, unit, rng, flag])
