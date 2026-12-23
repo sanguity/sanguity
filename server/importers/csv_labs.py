@@ -35,8 +35,8 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, Check, NUMBER, NotRead, canonical_lab, comparator, flag_known, flag_word, kept_flag, lab_day_sub, lab_day_title, loinc_of,
-                     number_text, range_edge, range_part, range_text, report_flag, series_name)
+from .common import (BOUNDS, NUMBER, Check, NotRead, canonical_lab, comparator, flag_known, flag_word, kept_flag, lab_day_sub, lab_day_title,
+                     loinc_of, number_text, range_edge, range_part, range_text, report_flag, series_name, specimen_said)
 
 NAME = "csv"
 LABEL = "Lab results spreadsheet (CSV)"
@@ -1277,17 +1277,17 @@ def _base_name(r):
     """The series a test belongs to: its canonical name when lab-aliases.json knows it (by its LOINC code when it has
     one, else by name or alias), else the name as reported; a name the list gives a lab of another code is that lab's,
     told apart by the code (common.series_name, #1954). Names nobody knows are mapped later (#23)."""
-    return series_name(r["test"], r["loinc"])
+    return series_name(r["test"], r["loinc"], r["panel"])
 
 
 def _test(r):
     """(#1954) A row's test as its series is found: its name and its LOINC code, as one name may be two tests (a urine
-    creatinine beside the blood one)."""
-    return r["test"], str(r["loinc"] or "").strip()
+    creatinine beside the blood one), and what its panel says it was measured in."""
+    return r["test"], str(r["loinc"] or "").strip(), specimen_said(r["test"], r["panel"])
 
 
 def _series_names(results):
-    """Series name per (test, code, unit): the base name, with the unit added when one series comes in two units. Units
+    """Series name per (*_test, unit): the base name, with the unit added when one series comes in two units. Units
     are counted per series, so two spellings of one test ("HGB", "Hemoglobin") never mix units."""
     base = {_test(r): _base_name(r) for r in results}
     units = collections.defaultdict(collections.Counter)

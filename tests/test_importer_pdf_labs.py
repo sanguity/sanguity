@@ -185,6 +185,23 @@ class Whose(unittest.TestCase):
         self.assertEqual(heard(["Comment", "Patient: fasting status unknown", "DOB: 01/02/1950"]), [("", "1950-01-02")])
 
 
+class NotBlood(Base):
+    """A result in a urinalysis, or another panel of what isn't blood, is charted by its test's name and what it was
+    measured in, never with the blood test of the same name: a printed panel is all that tells them apart, as a PDF has
+    no codes."""
+    def test_a_urinalysis_keeps_its_own_charts(self):
+        q = self.pdf("q.pdf", gen.quest([("COMPREHENSIVE METABOLIC PANEL", None), ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("CREATININE", "0.90", "", "0.50-1.05", "mg/dL"),
+                                         ("URINALYSIS, COMPLETE", None), ("GLUCOSE", "3+", "A", "NEGATIVE", ""), ("KETONES", "NEGATIVE", "", "NEGATIVE", ""),
+                                         ("MICROALBUMIN, RANDOM URINE", None), ("CREATININE", "110", "", "20-275", "mg/dL"),
+                                         ("CREATININE CLEARANCE, URINE AND SERUM", None), ("CREATININE", "0.91", "", "0.50-1.05", "mg/dL")]))
+        labs = {s["name"]: s for s in self.run_files(**{"q.pdf": q})["data"]["labs"]}
+        self.assertEqual({n: ([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]) for n, s in labs.items()},
+                         {"Glucose, Blood": ([88], []), "Glucose (urine)": ([], ["3+"]), "KETONES": ([], ["NEGATIVE"]),
+                          "Creatinine": ([0.9, 0.91], []), "Creatinine (urine)": ([110], [])})
+        self.assertEqual({n: s["key"] for n, s in labs.items() if "loinc" in s}, {"Glucose, Blood": "loinc:2345-7", "Creatinine": "loinc:2160-0"})
+        self.assertEqual(labs["Creatinine (urine)"]["key"], "pdf-labs:creatinine (urine)|mg/dL")
+
+
 class NeverGuess(Base):
     def test_a_value_read_by_the_one_reader_of_a_number(self):
         """#870: a report's value is read by common.value_number and its range by common.range_text, each with the decimal

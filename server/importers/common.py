@@ -773,7 +773,46 @@ def canonical_lab(name=None, loinc=None):
 CODE_SHOWN = 20   # (#1954) a source's code in a series' name, at most (series_name): a LOINC code is 10 characters at most
 
 
-def series_name(name, loinc=None):
+# what a panel's or a specimen's words say a result was measured in, where that isn't blood
+_SPECIMENS = tuple((said, re.compile(rf"\b(?:{words})\b", re.I)) for said, words in (
+    ("blood", r"blood|bld|serum|plasma|clearance"),   # (a creatinine clearance has a blood and a urine creatinine)
+    ("urine", r"urines?|urinary|urinalys[ie]s|ua|u/a|ur|microalb\w*"),
+    ("CSF", r"csf|cerebrospinal|spinal fluid"),
+    ("stool", r"stools?|fa?eces|fa?ecal"),
+    ("saliva", r"saliva|salivary"),
+    ("sweat", r"sweat"),
+    ("body fluid", r"(?:body|pleural|peritoneal|ascitic|synovial|joint|pericardial|amniotic) fluid")))
+_NOT_A_SPECIMEN = re.compile(r"\b(?:occult blood|(?:red|white) blood cells?)\b", re.I)   # looked for, not measured in
+
+
+@functools.lru_cache(maxsize=4096)
+def _measured_in(text):
+    text = _NOT_A_SPECIMEN.sub(" ", " ".join(text[:500].split()))
+    return frozenset(said for said, rx in _SPECIMENS if rx.search(text))
+
+
+def specimen_said(name, *where):
+    """What a result named name was measured in, where that isn't blood ("urine", "CSF"...), by the words of where (its
+    specimen, then its panel): the first that names one specimen alone. "" where none does ("Serum and urine", "CBC"),
+    where it's blood, or where the name says it for itself ("Sodium, Random Urine")."""
+    if not isinstance(name, str) or _measured_in(name):
+        return ""
+    for text in where:
+        said = _measured_in(text) if isinstance(text, str) else ()
+        if len(said) == 1:
+            return "" if "blood" in said else next(iter(said))
+    return ""
+
+
+def specimen_base(name):
+    """The listed lab whose name series_name told apart by its specimen ("Glucose (urine)": Glucose, Blood), or None."""
+    m = re.fullmatch(r"(.{1,200}) \(([A-Za-z ]{1,20})\)", name) if isinstance(name, str) else None
+    if not m or m[2] not in {said for said, _ in _SPECIMENS[1:]} or name.lower() in lab_alias():
+        return None
+    return next((c for c in lab_defs() if (_displays().get(c) or c) == m[1]), None)
+
+
+def series_name(name, loinc=None, *where):
     """(#1954) The name an importer gives a lab's series from the name and LOINC code its source gives it: the list's
     (canonical_lab) when it knows the lab; else the name as reported, but for a name the list gives a lab of another
     code: that lab's name (its display, else its canonical name) told apart by the code, "Creatinine (LOINC 2161-8)",
@@ -781,8 +820,12 @@ def series_name(name, loinc=None):
     series by name) and found as it by its name (a condition's labs, a panel), while its code says it may be another
     test (a urine creatinine beside the blood one). It is one name for every spelling and letter case of the lab
     ("HGB" and "Hemoglobin" under 20509-6 are one series), as an import keys a series by its code: two names of one
-    code would be two series of one key. A name read as reported (as_reported, #1337) stays as it is."""
+    code would be two series of one key. A name read as reported (as_reported, #1337) stays as it is.
+    where: the words of its specimen and its panel. The list's labs are blood tests, so with no code, one of its names in
+    a urinalysis (or spinal fluid, stool...) is told apart by that, "Glucose (urine)", not charted as the blood test."""
     canon = canonical_lab(name, loinc)
+    if canon and not _code_of(loinc) and "gfr" not in canon.lower() and (said := specimen_said(name, *where)):
+        return f"{_displays().get(canon) or canon} ({said})"
     if canon or not isinstance(name, str) or _unlisted(name):
         return canon or name
     code = _code_of(loinc)

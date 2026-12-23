@@ -35,6 +35,80 @@ def fake(name, score, data=None):
 FILES = {"a.txt": "/nowhere/a.txt"}
 
 
+class NotBlood(unittest.TestCase):
+    """The list's labs are blood tests: without a LOINC code, one of its names in a panel or a specimen of something else
+    is another test, charted apart (common.series_name). Where nothing says, or a code does, as before."""
+    def test_what_a_panel_or_specimen_says(self):
+        for name, code, where, want in (
+                ("GLUCOSE", None, ["Urinalysis, Complete"], "Glucose (urine)"), ("Creatinine", None, ["Microalb/Creat Ratio"], "Creatinine (urine)"),
+                ("Glucose", None, ["CSF", "Lab results"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
+                ("Hemoglobin", None, ["Fecal occult blood"], "Hemoglobin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
+                ("GLUCOSE", None, ["CBC"], "Glucose, Blood"), ("GLUCOSE", None, [None, ""], "Glucose, Blood"),
+                ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),   # its specimen before its panel
+                ("Creatinine", None, ["Creatinine clearance, 24 hour urine"], "Creatinine"),   # either: as before
+                ("Glucose", "2345-7", ["Urinalysis"], "Glucose, Blood"),   # its code
+                ("Glucose, Blood", None, ["Urinalysis"], "Glucose, Blood"), ("Sodium, Urine, Random", None, ["Urine"], "Sodium, Random Urine"),
+                ("eGFR CKD-EPI", None, ["Albumin, urine"], "CKD-EPI eGFR"), ("Ketones", None, ["Urinalysis"], "Ketones")):   # (not the list's)
+            with self.subTest(name=name, where=where):
+                self.assertEqual(common.series_name(name, code, *where), want)
+        self.assertEqual([common.specimen_base(n) for n in ("Glucose (urine)", "WBC (CSF)", "Glucose (mmol/L)", "Ketones (urine)", "Glucose, Blood", None)],
+                         ["Glucose, Blood", "WBC", None, None, None, None])
+
+    def labs(self, name, edit):
+        """The lab series of a fixture's upload, its files changed by edit(folder)."""
+        with tempfile.TemporaryDirectory() as d:
+            up = os.path.join(d, "up")
+            shutil.copytree(os.path.join(FIXTURES, "importers", *name.split("/")), up)
+            edit(up)
+            return {s["name"]: s for s in reg.run(reg.files_in(up))["data"]["labs"]}
+
+    def test_each_importer_reads_its_panel(self):
+        def fhir(up):
+            shutil.rmtree(up)
+            os.makedirs(up)
+            obs = lambda i, v, spec: {"resource": {"resourceType": "Observation", "id": i, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],   # noqa: E731
+                                                   "code": {"text": "Glucose", "coding": [{"system": "urn:lab", "code": "GLU"}]}, "specimen": {"display": spec},
+                                                   "effectiveDateTime": "2026-03-04T08:00:00Z", "valueQuantity": {"value": v, "unit": "mg/dL"}}}
+            with open(os.path.join(up, "b.json"), "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [obs("a", 95, "Venous blood"), obs("b", 250, "Urine")]}, f)
+
+        def mychart(up):
+            p = os.path.join(up, "test-results", "willowbrook_test_results_raw.json")
+            with open(p, encoding="utf-8") as f:
+                doc = json.load(f)
+            comp = lambda v: [{"componentInfo": {"name": "Glucose", "units": "mg/dL", "componentID": f"c{v}"}, "componentResultInfo": {"value": str(v), "numericValue": v}}]   # noqa: E731
+            doc = {**doc, "groups": [], "details": {k: {"orderName": order, "results": [{"name": order, "orderMetadata": {
+                "prioritizedInstantISO": "2026-03-04T08:00:00Z", "resultType": 1}, "resultComponents": comp(v)}]} for k, order, v in (("a", "Basic metabolic panel", 95), ("b", "Urinalysis", 250))}}
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+
+        def carespace(up):
+            for name, rows in (("lab_panels", [{"id": "1", "testName": "CMP"}, {"id": "2", "testName": "Urinalysis"}]),
+                               ("lab_results", [{"name": "Glucose", "labPanelRecordId": i, "observationDate": "2026-03-04T08:00:00", "value": {"value": v, "unit": "mg/dL"}}
+                                                for i, v in (("1", "95"), ("2", "250"))])):
+                with open(os.path.join(up, "api", name + ".json"), "w", encoding="utf-8") as f:
+                    json.dump({"data": rows}, f)
+
+        def ccda(up):
+            p = os.path.join(up, "harbor-view-ccd.xml")
+            org = lambda panel, v: (f'<entry><organizer classCode="BATTERY" moodCode="EVN"><id root="1.2.3" extension="{v}"/><code displayName="{panel}"/><statusCode code="completed"/>'   # noqa: E731
+                                    '<component><observation classCode="OBS" moodCode="EVN"><code code="GLU" codeSystem="1.2.3.4" displayName="Glucose"/>'
+                                    f'<effectiveTime value="20260304080000"/><value xsi:type="PQ" value="{v}" unit="mg/dL"/></observation></component></organizer></entry>')
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/>'
+                        '<templateId root="2.16.840.1.113883.10.20.22.1.2"/><component><structuredBody><component><section><templateId root="2.16.840.1.113883.10.20.22.2.3.1"/>'
+                        '<code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/>' + org("CMP", 95) + org("Urinalysis", 250)
+                        + '</section></component></structuredBody></component></ClinicalDocument>')
+        for fixture, edit, keys in (("fhir/bundle", fhir, ("fhir:urn:lab|GLU", "fhir:urn:lab|GLU|urine")),
+                                    ("epic-mychart/willowbrook-export", mychart, ("loinc:2345-7", "epic-mychart:name|glucose (urine)")),
+                                    ("carespace/full", carespace, ("loinc:2345-7", "carespace:name|glucose (urine)")),
+                                    ("ccda/harbor-view-ccd", ccda, ("ccda:1.2.3.4|GLU", "ccda:1.2.3.4|GLU|urine"))):
+            with self.subTest(fixture):
+                labs = self.labs(fixture, edit)
+                got = {n: ([p[1] for p in s["pts"]], s["key"]) for n, s in labs.items() if n.startswith("Glucose")}
+                self.assertEqual(got, {"Glucose, Blood": ([95], keys[0]), "Glucose (urine)": ([250], keys[1])})
+
+
 class Registry(unittest.TestCase):
     def test_best_match(self):
         hit = reg.match(FILES, [fake("low", 0.3), fake("high", 0.9), fake("none", 0.0)])

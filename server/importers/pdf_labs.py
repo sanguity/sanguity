@@ -24,7 +24,8 @@ import collections, hashlib, json, os, re, subprocess, sys
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, kept_flag, value_number, whose
+from .common import (canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, series_name, value_number,
+                     whose)
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -477,14 +478,15 @@ def _build(reports, warnings, document=True, scan=None):
     spelling = {}   # a name lab-aliases.json doesn't know, in any letter case, is one series ("LDL" and "Ldl")
     for r in sorted(rows, key=lambda r: (r["t"], r["name"])):
         spelling.setdefault(r["name"].lower(), r["name"])
-    base = {r["name"]: canonical_lab(r["name"]) or spelling[r["name"].lower()] for r in rows}
+    # (a listed lab's name in a urinalysis, or another panel of what isn't blood, is told apart: common.series_name)
+    base = {(r["name"], r["panel"]): series_name(r["name"], None, r["panel"]) if canonical_lab(r["name"]) else spelling[r["name"].lower()] for r in rows}
     units = collections.defaultdict(collections.Counter)
     for r in rows:
         if r["x"] is not None:
-            units[base[r["name"]]][_unit_key(r["unit"])] += 1
+            units[base[(r["name"], r["panel"])]][_unit_key(r["unit"])] += 1
     series = collections.OrderedDict()
     for r in sorted(rows, key=lambda r: (r["t"], r["name"].lower())):
-        b = base[r["name"]]
+        b = base[(r["name"], r["panel"])]
         c = units.get(b)
         main = c.most_common(1)[0][0] if c else _unit_key(r["unit"])
         u = _unit_key(r["unit"])
