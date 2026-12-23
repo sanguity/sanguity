@@ -12,11 +12,11 @@ def page_js(expr, files, pre=""):
     js = ("const vm = require('vm'), fs = require('fs');"
           "const ctx = vm.createContext({setInterval: () => 0, queueMicrotask, document: {addEventListener() {}}, CHART_LAYERS: [], TL_LANES: {},"
           " $: () => null, storeOn: () => {}, DATA: {}, URL});"
-          "vm.runInContext(process.env.PAGE_PRE || '', ctx);"
+          "vm.runInContext(fs.readFileSync(0, 'utf8'), ctx);"
           "for (const f of process.argv.slice(1, -1)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: f});"
           "Promise.resolve(vm.runInContext(process.argv.at(-1), ctx)).then(v => console.log(JSON.stringify(v)));")
     r = subprocess.run(["node", "-e", js, *(os.path.join(ROOT, "www", "js", f) for f in files), expr], capture_output=True, text=True, timeout=60,
-                       env={**os.environ, "PAGE_PRE": pre})
+                       input=pre)   # (pre on stdin: the whole explanations file is too long for an argument or a variable)
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)

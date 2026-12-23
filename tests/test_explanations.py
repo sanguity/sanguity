@@ -712,6 +712,12 @@ class File(unittest.TestCase):
         self.assertIsNotNone(explained("CMV PCR"))
         self.assertEqual(explained("CMV PCR (log)"), explained("CMV PCR"))
 
+    def test_a_tests_main_use_is_said(self):
+        """Each was told by a lesser use alone; and a fast lets water through."""
+        for code, field, words in (("4086-5", "measures", "anti-seizure"), ("21198-7", "why", "pregnancy"), ("30522-7", "why", "heart"), ("11253-2", "measures", "transplanted organ"),
+                                   ("3520-4", "measures", "transplanted organ"), ("1558-6", "measures", "drinking only water")):
+            self.assertIn(words, next(e for e in explanations.load()["labs"] if code in e["labs"])[field], code)
+
     def test_each_unit_is_checked_against_a_public_page(self):   # (#1520 slice 7) written for Sanguity, each reading cited
         for e in explanations.load()["units"]:
             self.assertEqual(e["source"], "sanguity", e["units"])
