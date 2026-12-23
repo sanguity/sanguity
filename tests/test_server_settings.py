@@ -130,10 +130,11 @@ class RestartSettings(unittest.TestCase):
 
     def test_the_first_start_makes_the_data_folder_for_what_it_takes_in(self):
         said, folder = [], os.path.join(tempfile.mkdtemp(dir=TMP), "not", "there", "yet")
-        with mock.patch.object(ss, "path", lambda: os.path.join(folder, "server-settings.json")), \
-                mock.patch.dict(os.environ, {"SHL_TIMEOUT": "31"}):
-            ss.forget()
-            ss.start(say=said.append)
+        own = os.path.join(folder, "server-settings.json")
+        with mock.patch.dict(os.environ, {"SHL_TIMEOUT": "31"}):
+            with mock.patch.object(ss, "path", lambda: own):   # weakened: a folder of the test's own; start() runs unmocked
+                ss.forget()
+                ss.start(say=said.append)
         self.addCleanup(restart)
         self.assertEqual([s for s in said if "couldn't write" in s], [])
         self.assertTrue(os.path.isfile(os.path.join(folder, "server-settings.json")))
