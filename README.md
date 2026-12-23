@@ -1477,8 +1477,17 @@ On TrueNAS, stop Sanguity under Apps, run that `docker run` command in System â†
 Encryption Key, Backups and Watch Data folders and the version it runs (`ghcr.io/sanguity/sanguity:X.Y.Z`), then start it again.
 
 **Loading an export into a profile** (`server.manage import`, with the zip in the backups folder and the profile's number
-from `server.manage list`) replaces what the profile has. When it has records, documents or settings of its own, the
-command says so and asks for a typed yes; `--yes` answers for it in a script, where nobody can type:
+from `server.manage list`) can't be undone, so make a backup first (`server.manage backup`).
+
+- **Replaced:** every record imported, synced or typed in on the import page, with its documents (those added on
+  Documents too) and, at the app's next start, the files uploaded for them; and the profile's settings, when the import has a `settings.json`,
+  as an export does.
+- **Kept, with the export's added:** the journal, the medication log, reminders and medicines you added, corrections, and
+  what you entered on Costs, in family history, insurance, follow-ups, records requests, appeals and visit prep.
+- **Not touched:** who has access, share links, and what the phone and watch receiver holds.
+
+When the profile has records, documents or settings of its own, the command says so and asks for a typed yes; `--yes`
+answers for it in a script, where nobody can type:
 
 ```sh
 docker compose exec app python -m server.manage import N /backups/EXPORT.zip
