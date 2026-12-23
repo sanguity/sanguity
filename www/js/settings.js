@@ -157,15 +157,20 @@ function rowsEditor(rows, cols, changed, ro, blank, cls = "", empty = "Nothing h
   let made = 0;
   const head = el("div", {class: "set-line set-head", "aria-hidden": "true"}, ...cols.map(c => el("span", {text: c.label})), el("span"));
   const none = emptyState(empty, null, {cls: "set-none"});
-  const tidy = () => { const n = !body.querySelector(".set-line:not(.set-head)"); head.hidden = n; none.hidden = !n; };
+  // each row is a group named by its number and what's in its first words' column, so its fields and "Remove this row" say which
+  const named = cols.find(c => !c.type)?.key;
+  const label = () => body.querySelectorAll(".set-line:not(.set-head)").forEach((row, i) => {
+    const v = row.querySelector(`[data-k="${named}"]`)?.value.trim();
+    row.setAttribute("aria-label", `Row ${i + 1}${v ? ": " + plainText(v) : ""}`); });
+  const tidy = () => { const n = !body.querySelector(".set-line:not(.set-head)"); head.hidden = n; none.hidden = !n; label(); };
   const tick = c => c.type === "checkbox" || c.type === "radio";
   const only = (c, input) => { if (c.only && input.checked) for (const x of body.querySelectorAll(`[data-k="${c.key}"]`)) if (x !== input) x.checked = false; };
   const make = r => {
     const id = group + (++made) + "-";   // c.of: the column that names the row, said with a radio's label ("Primary Diagnosis", #353)
-    const row = el("div", {class: "set-line"}, ...cols.map(c => el("label", {class: tick(c) ? "set-tick" : null},
+    const row = el("div", {class: "set-line", role: "group"}, ...cols.map(c => el("label", {class: tick(c) ? "set-tick" : null},
       el("span", {class: "set-lbl", id: id + c.key + "-l", text: c.label}),
       el("input", {"data-k": c.key, id: id + c.key, "aria-labelledby": c.of ? `${id}${c.key}-l ${id}${c.of}` : null, type: c.type || "text", name: c.type === "radio" ? group + c.key : null, value: tick(c) ? null : r[c.key] ?? "", checked: tick(c) ? !!r[c.key] : null,
-        disabled: ro, oninput: ev => { if (tick(c)) only(c, ev.target); changed(); }, ...(c.attrs || {})}))));
+        disabled: ro, oninput: ev => { if (tick(c)) only(c, ev.target); label(); changed(); }, ...(c.attrs || {})}))));
     row.append(ro ? el("span") : beside("Remove", "Remove this row", () => {
       const next = row.nextElementSibling?.querySelector("input") || row.previousElementSibling?.querySelector("input") || addBtn;
       row.remove(); tidy(); next?.focus(); changed(); }));
