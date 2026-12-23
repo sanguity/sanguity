@@ -8,7 +8,7 @@ Fictional data only.
 
   python3 tests/test_documents.py
 """
-import contextlib, io, json, os, shutil, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -137,6 +137,30 @@ AGAIN = """
   const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs.text, ...x.kids].map(k => typeof k === "object" ? text(k) : k || "").join(" ");
   const shown = x => { while (x.now) x = x.now; return text(x); };
 """
+
+
+
+def js_function(file, name):
+    """The one function name of www/js/file, as written: for a file too much of whose page is needed to load it whole"""
+    with open(os.path.join(ROOT, "www", "js", file), encoding="utf-8") as f:
+        return re.search(rf"^(?:async )?function {name}\(.*?^}}$", f.read(), re.M | re.S).group(0)
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class RenameOne(unittest.TestCase):
+    """www/js/drawer.js similarChoice: renaming a document offers the others of its title (every scan starts as "Scanned
+    pages") with none chosen; other records, a visit with its papers too, start chosen as before"""
+
+    def test_the_others_of_a_documents_title_start_unchosen(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        pre = AGAIN_PAGE + """ api = async () => ({ok: true, json: async () => ({label: "", items: [{id: 2, t: "a", title: "Scanned pages"}, {id: 3, t: "b", title: "Scanned pages"}]})});
+          var fmtDT = t => t, quoted = t => t; el = (f => (...a) => { const x = f(...a); x.replaceChildren = () => {}; x.value = x.attrs.value; return x; })(el);""" + js_function("drawer.js", "similarChoice")
+        chosen = lambda e, rule: page_js(f"(async () => {{ const [, got] = similarChoice({json.dumps(e)}, {rule}); for (let i = 0; i < 50; i++) await null;"   # noqa: E731
+                                         " return got.ids(); })()", [], pre)
+        self.assertEqual(chosen({"id": 1, "k": "document", "title": "Scanned pages", "doc": {"kind": "other"}}, "false"), [])
+        self.assertEqual(chosen({"id": 1, "k": "visit", "title": "Physical therapy", "doc": {"kind": "report"}}, "false"), [2, 3])
+        self.assertEqual(chosen({"id": 1, "k": "visit", "title": "Physical therapy"}, "false"), [2, 3])
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
