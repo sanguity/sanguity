@@ -135,9 +135,10 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
   const on = new Map([draw, ...drawn.map(p => p.ts), ...labs.flatMap(s => (s.txt || []).map(p => zParse(p[0])).filter(its))].sort((a, b) => a - b).map(t => [isoDay(t), t]));
   const days = [...on.values()].map(t => year ? fmtD(t) : fmtD(t).replace(/, \d{4}$/, "")), bare = drawn.filter(p => !labHasRange(p)).length;
   const from = `the ${days.length > 1 ? days.slice(0, -1).join(", ") + " and " : ""}${days.at(-1)} draw${days.length > 1 ? "s" : ""}`;
-  if (bare === drawn.length && !dia) return `${nResults(bare)} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+  const num = labs.some(s => (s.txt || []).some(p => its(zParse(p[0])))) ? " given in numbers" : "";   // (its results in words aren't in the count)
+  if (bare === drawn.length && !dia) return `${nResults(bare)}${num} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   return (out ? `${out} of ${drawn.length} results from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
-    : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, drawn.length === 1 ? " result" : " results")
+    : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, (drawn.length === 1 ? " result" : " results") + num)
     + unplacedWords(drawn.filter(rangeUnplaced).length) + before
     + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
 }

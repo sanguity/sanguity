@@ -1848,6 +1848,12 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(say(14), "Hemoglobin was within its reference range at its one result in this period, on Jan 5, 2026")
         self.assertEqual(say(14, 13), "Hemoglobin stayed within its reference range over this period")
 
+    def test_the_headline_says_its_count_is_of_numbers_where_a_draw_has_words_too(self):
+        words = {**self.TOXIN, "txt": [["2026-12-14T08:00:00", "Not detected"]]}
+        self.assertEqual(self.says(self.BARE[0], words)[2], "1 result given in numbers from the Dec 14 draw, none with a reference range")
+        self.assertEqual(self.says(*self.BARE, words)[2], "2 results given in numbers from the Dec 14 draw, none with a reference range")
+        self.assertEqual(self.says(self.BARE[0], self.NA, words)[2], "Nothing from the Dec 14 draw is outside its reference range; 1 of 2 results given in numbers came with no reference range")
+
     def test_a_lab_day_offers_a_new_date_once(self):
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
             drawer = f.read()
