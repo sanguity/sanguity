@@ -12,6 +12,8 @@ const costShowOf = () => Object.keys(COST_SHOW).find(k => COST_SHOW[k].deniedOnl
 const COST_FIRST = 25;
 const COST_VIEWS = [["summary", "Summary"], ["claims", "Claims"], ["paid", "Payments and bills"]];
 
+/* "1 claim", "2 claims"; kind: a word before it ("pharmacy ") */
+const claimsWord = (n, kind = "") => `${n} ${kind}claim${String(n) === "1" ? "" : "s"}`;
 /* a summary tile (#260): the one tile component (app.css), its label, its figure and a line under it, a date in it
    kept on one line (#330); a figure to read, not a button. pts: its months as a sparkline under it, as the Overview's
    Readings tiles have (#1302: chartkit.js ckSpark, a grey line and the latest month's dot in --measure, the colour of
@@ -270,7 +272,7 @@ function drawCosts() {
   { const ac = aplCostsCard(); if (ac) side.push(ac); }   // (#1673) the Appeals card first beside the claims
   costFigures(main, claimFigures(rows),
   [tile("Discounts & not covered", usd(Math.max(0, billed - paid - owe)), "network discounts, write-offs, denials"),
-    tile("Claims", rows.length.toLocaleString("en-US"), `${rows.filter(r => r.kind === "pharmacy").length} pharmacy claims`),
+    tile("Claims", rows.length.toLocaleString("en-US"), claimsWord(rows.filter(r => r.kind === "pharmacy").length, "pharmacy ")),
     tile("Denied", denied.toLocaleString("en-US"), denied ? `${rows.filter(r => /PROVIDER_DENIED/i.test(r.status)).length} provider-denied` : "")],
     null, [costHead("The claims added up")]);
   // the chart, by month or by year
@@ -314,7 +316,7 @@ function drawCosts() {
   const rx = rows.filter(r => r.kind === "pharmacy");
   if (rx.length) {
     const g = groupCosts(rx, r => r.title.replace(/\s+\d.*$/, ""));
-    const pc = el("div", {class: "card ov-card"}, costHead(`Prescriptions (${rx.length} claims)`));
+    const pc = el("div", {class: "card ov-card"}, costHead(`Prescriptions (${claimsWord(rx.length)})`));
     pc.append(scrollBox({class: "tablewrap", "aria-label": "Prescriptions, by drug"}, stacked(el("table", {class: "data"},   // in the page's scroll (#456)
       el("thead", {}, el("tr", {}, ["Drug", "Claims", "First", "Last", "Insurance paid", "Your share"].map((h, i) => el("th", {class: i === 1 || i > 3 ? "num" : null, text: h})))),
       el("tbody", {}, g.map(x => el("tr", {class: "link", onclick: () => { costState.q = x.key; costState.cat = "Pharmacy"; toClaims(); }},
@@ -339,10 +341,10 @@ function drawCosts() {
     ...Object.entries(COST_SHOW_SAID).map(([k, t]) => el("option", {value: k, text: t, selected: k === costShowOf() || null})));
   // with filters on: what they keep, with Reset filters, and the totals for the claims shown (#190, filters.js)
   const on = !!(costState.q || costState.cat || costState.deniedOnly || costState.appealed);
-  const totals = `${on ? "For the claims shown: billed" : `${list.length} claims · billed`} ${usd(sumOf(list, "billed"))} · insurance paid ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
+  const totals = `${on ? "For the claims shown: billed" : `${claimsWord(list.length)} · billed`} ${usd(sumOf(list, "billed"))} · insurance paid ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
   const claimsInfo = explainTermsButton("costs-claims", "About these words");
   tc.append(costHead("Claims", {tabindex: -1}, claimsInfo), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, show),
-    filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} claims`, costState.cat && `type of care: ${costState.cat}`,
+    filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${claimsWord(rows.length.toLocaleString("en-US"))}`, costState.cat && `type of care: ${costState.cat}`,
       costState.q && `matching “${costState.q.trim()}”`, {denied: "denied only", appealed: "appealed", unappealed: "denied, not appealed"}[costShowOf()]] : [],
       () => { Object.assign(costState, {q: "", cat: "", ...COST_SHOW[""]}); renderCosts(); }, () => $("#costTable input.search")),
     el("p", {class: "hint", text: totals}));
@@ -760,7 +762,7 @@ function planCard(y) {
     const p = y.plan != null ? byId_.get(y.plan) : null, part = el("div", {id: p ? "plan-" + p.id : null, class: "mt-3"});
     // (#1163) no claim of the year says what went to the deductible: no meter at $0, the claims' silence said instead
     const none = y.claims.length > 0 && y.noSplit === y.claims.length;
-    const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims don't say how much went to the deductible` : "";
+    const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims ${y.noSplit === 1 ? "doesn't" : "don't"} say how much went to the deductible` : "";
     part.append(el("h4", {class: "sub", text: p ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : !yearWhole(y) ? `${yearSpans(y)}, outside the plan years typed in` : y.start.slice(0, 4)}));
     if (p) {
       part.append(none ? planUnsaid("Deductible") : planMeter("Deductible", y.towardDeductible, p.deductible, split), planMeter("Out-of-pocket max", y.share, p.oop));
@@ -915,10 +917,15 @@ function billForm(b) {   // a bill typed: new (b null) or changed
     ...claimsNear((DATA.costs || []).filter(c => c.id != null && byId.get(c.id)), day, now).map(c => el("option", {value: String(c.id), selected: now === String(c.id) || null,
       text: `${fmtD(dayTs(c.d))} · ${c.prov || c.title} · billed ${usd2(c.billed)} · your share ${usd2(c.owe)}`}))];
   const claim = el("select", {id: id("claim")}, ...offered(b?.service, chosen));
+  const file = el("input", {id: id("file"), type: "file", accept: ".pdf,.png,.jpg,.jpeg", "aria-labelledby": `${id("file-cap")} ${id("file-b")}`}),
+    picked = el("span", {class: "bill-file-name", "aria-live": "polite"});
+  file.addEventListener("change", () => { picked.textContent = file.files[0]?.name || ""; });
   const form = el("div", {class: "oop-form needs-server"}, f("service", "Date of service", b?.service, "date"), f("provider", "Provider", b?.provider, "text", {size: 24}),
     f("amount", "Amount billed", b?.amount, "text", {inputmode: "decimal", size: 9}), f("due", "Due (optional)", b?.due, "date"),
     el("label", {for: id("claim")}, el("span", {text: "Its claim"}), claim),
-    f("file", b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)", null, "file", {accept: ".pdf,.png,.jpg,.jpeg"}));
+    // its file: the app's own picker (.btn.pick), named by what it's for and the button, the file chosen beside it
+    el("div", {class: "bill-file"}, el("span", {id: id("file-cap"), text: b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)"}),
+      el("div", {}, el("label", {class: "btn pick", id: id("file-b")}, "Choose a file…", file), picked)));
   // the claims offered are those around the date of service typed; the one picked stays
   form.querySelector("#bill-service").addEventListener("change", e => claim.replaceChildren(...offered(e.target.value, claim.value)));
   const drop = b?.file != null ? el("label", {class: "toggle"}, el("input", {type: "checkbox", id: id("drop")}), "Remove its file") : null;
@@ -1154,7 +1161,7 @@ function barList(card, groups, onPick, active) {
     const w1 = g.paid / max * 100, w2 = g.owe / max * 100;
     card.append(el("div", {class: "ov-row", ...pressable(() => onPick(g.key)),   // picked, as What you paid's (#456)
       "aria-pressed": active === undefined ? null : active === g.key,   // a type of care picked filters the claims (#202)
-      "data-tip": `${g.key}: ${g.n} claims · billed ${usd(g.billed)} · insurance paid ${usd(g.paid)} · your share ${usd(g.owe)}`},
+      "data-tip": `${g.key}: ${claimsWord(g.n)} · billed ${usd(g.billed)} · insurance paid ${usd(g.paid)} · your share ${usd(g.owe)}`},
       el("span", {class: "n", text: g.key}),
       el("span", {class: "v", text: usd(g.paid + g.owe)}),
       // the bars across the row, on one scale for every row, and the note whole under them (#481: beside them, the
@@ -1211,7 +1218,7 @@ function drawCostBars(svg, rows, by = "month") {
     const m = months.get(keys[i]), rows = [el("div", {class: "v", text: say(i)}),
       el("div", {class: "s"}, el("span", {class: "k", style: {background: "var(--measure)"}}), `Your share ${usd(m.owe)}`),
       el("div", {class: "s"}, el("span", {class: "k", style: {background: OTHER}}), `Insurance paid ${usd(m.paid)}`),
-      el("div", {class: "s", text: `${m.n} claims · billed ${usd(m.billed)}`}),
+      el("div", {class: "s", text: `${claimsWord(m.n)} · billed ${usd(m.billed)}`}),
       ...ms.filter(([t]) => t >= ts[i] && t < ts[i + 1]).map(([t, n]) => el("div", {class: "s", text: `${n}, ${fmtD(t)}`}))];   // a milestone in it, named
     ckTip(svg, mid(i), rows);
     return tipWords(rows);

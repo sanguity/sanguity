@@ -1194,6 +1194,20 @@ class Page(unittest.TestCase):
             self.assertEqual(self.run_js(data(*amounts), "(costHero('paid'), said[0])"), said + "; nothing is recorded as not yet paid.")
             self.assertEqual(self.run_js(data(*amounts), "(costHero('summary'), said[0])"), said + " in 2026; nothing is recorded as not yet paid.")
 
+    def test_one_claim_is_a_claim(self):
+        self.assertEqual(self.run_js({}, "[0, 1, 2, '1,002'].map(n => claimsWord(n)).concat(claimsWord(1, 'pharmacy '))"),
+                         ["0 claims", "1 claim", "2 claims", "1,002 claims", "1 pharmacy claim"])
+
+    def test_the_bills_file_has_the_apps_own_button(self):
+        """The bill form's file: the button other forms have, named by what it's for, and the file chosen said beside it."""
+        from tests.pagejs import DOM_PAGE, page_js
+        got = page_js("""(() => { const f = billForm(null); document.body.append(f); const x = f.querySelector("#bill-file"), names = () => f.querySelector(".bill-file-name").textContent;
+            const by = x.getAttribute("aria-labelledby").split(" ").map(i => document.getElementById(i).textContent), before = names();
+            x.files = [{name: "bill.pdf"}]; fire(x, "change"); const chosen = names(); x.files = []; fire(x, "change");
+            return [x.type, x.closest("label").className, by, before, chosen, names()]; })()""", ["util.js", "dates.js", "util-app.js", "costs.js"],
+                      DOM_PAGE + "var DATA = {costs: []}, PROFILE = {id: 1}, state = {}, costState = {}, summaryState = {}, usd2 = v => '$' + v, byId = new Map(), canEdit = () => true;")
+        self.assertEqual(got, ["file", "btn pick", ["The bill's file (optional)", "Choose a file…"], "", "bill.pdf", ""])
+
     def test_payments_and_bills_says_paid_and_unpaid_apart(self):
         """Its headline says what was paid, and what isn't yet, as the Summary's does: a denied claim's share nobody has paid
         is in no figure of what was paid, nor its tag in what an HSA paid."""

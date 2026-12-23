@@ -1895,7 +1895,8 @@ table.data.doseweeks td,table.data.doseweeks th{text-align:right}
 .dose-st{align-self:flex-start}
 /* (these rules' comment is in records.css, with the first of them) */
 table.data.oop .oop-open>td{padding:0 0 var(--sp-2);min-width:0}
-.oop-form label{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-2);color:var(--ink2);min-width:0;max-width:100%}
+.bill-file-name{overflow-wrap:anywhere}
+.oop-form :is(label:not(.btn),.bill-file){display:flex;flex-direction:column;gap:3px;font-size:var(--fs-2);color:var(--ink2);min-width:0;max-width:100%}
 .oop-form select{max-width:100%}
 /* Costs (#278): money right-aligned; More figures page-wide. Its tables' boxes are what's measured (#443): where
    the claims don't fit theirs (#465: 660 px in English, 723 in French; a sideways phone or a docked drawer included) a claim per stacked row (name and
