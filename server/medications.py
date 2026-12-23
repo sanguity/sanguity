@@ -877,8 +877,8 @@ def _rows(db, pid):
 
 def listing(db, pid):
     """The profile's own entries and changes, oldest first: {id, key, own, each field it has, hidden?, by, at, changed,
-    changed_by, rev} (an export's "medEntries"; rev: its version, stale.py, #1563). marked: {day, at}: Stopped taking's
-    day and the moment it was pressed (med_reminders.stopped_at: no reminder after it)."""
+    changed_by, rev} (an export's "medEntries"; rev: its version, stale.py, #1563). marked: {day, at, ahead?}: Stopped
+    taking's day and the moment it was pressed, ahead: before that day (med_reminders.stopped_at: no reminder after it)."""
     from . import stale
     return [{"id": r["id"], "key": b.get("key"), "own": bool(b.get("own")), **{k: b[k] for k in FIELDS if k in b},
              **({"hidden": True} if b.get("hidden") else {}), **({"again": b["again"]} if b.get("again") else {}),
@@ -1257,10 +1257,12 @@ def _day_given(day, what):
     return day
 
 
-def mark_stopped(db, pid, who, key, day, reason=""):
+def mark_stopped(db, pid, who, key, day, reason="", ahead=None, zone=None):
     """(#1161) Stopped taking: the medication of this key (your own or the records') stopped on day, with the
-    person's reason or none. It must be current (current()); a stop to come gives way to this one. LookupError: no such medication. -> what its
-    entry had of TAKING before (put_taking() puts it back)"""
+    person's reason or none. It must be current (current()); a stop to come gives way to this one. ahead: whether day is after
+    today, as the page says it by its clock; None: by zone's (None: the server's). LookupError: no such medication.
+    -> what its entry had of TAKING before (put_taking() puts it back)"""
+    from datetime import datetime
     from . import db as dbm
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
@@ -1290,7 +1292,10 @@ def mark_stopped(db, pid, who, key, day, reason=""):
         body.update(stop=day, status="Stopped", reason=reason)
         if not reason and not body.get("own"):
             body.pop("reason")
-    body["marked"] = {"day": day, "at": dbm.now()}
+    at = dbm.now()
+    if ahead is None:
+        ahead = day > datetime.fromtimestamp(clock.shown(at), zone).date().isoformat()
+    body["marked"] = {"day": day, "at": at, **({"ahead": True} if ahead else {})}
     _keep(db, pid, who, key, eid, body)
     return before
 

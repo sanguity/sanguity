@@ -267,10 +267,12 @@ class MedFields(BaseModel):
 
 
 class Taking(BaseModel):
-    """(#1161) Stopped taking (day: the day it stopped, reason: the person's words or none) or Started again (day)."""
+    """(#1161) Stopped taking (day: the day it stopped, reason: the person's words or none, ahead: whether that day is
+    still to come where they are, none: by their time zone) or Started again (day)."""
     key: str
     day: str
     reason: Optional[str] = None
+    ahead: Optional[StrictBool] = None
 
 
 class TakingBack(BaseModel):
@@ -391,8 +393,9 @@ def stopped(pid: int, body: Taking, request: Request, s=Depends(user), db=Depend
     """(#1161) Stopped taking: a current medication, your own or the records', marked stopped on body.day with the
     reason given or none; its history kept, its schedule ended there. "was": what Undo puts back."""
     need(db, s, pid, "editor")
+    zone = mr._zone(settings.effective(db, None, s["id"])["dates.timeZone"][0])
     return _taking(db, pid, s, request, body.key, "taking.stop",
-                   lambda: medications.mark_stopped(db, pid, s, body.key, body.day, body.reason or ""))
+                   lambda: medications.mark_stopped(db, pid, s, body.key, body.day, body.reason or "", body.ahead, zone))
 
 
 @router.post("/api/profiles/{pid}/medications/again")

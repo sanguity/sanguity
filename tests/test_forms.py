@@ -80,6 +80,11 @@ class Refused(unittest.TestCase):
         (got,), _ = run("globalThis.medStopFrom = m => m.spans[0].from; mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
         self.said_at(got, "The day it stopped", "Give the day.")
 
+    def test_stopped_taking_says_whether_the_day_is_still_to_come(self):
+        _, out = run("globalThis.medStopFrom = m => m.spans[0].from; mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)",
+                     ["send()", "type('The day it stopped', isoDay(Date.now() + 3 * 864e5)); send()", "type('The day it stopped', '2026-02-05'); send()"])
+        self.assertEqual([x["ahead"] for x in out], [False, True, False])
+
 
 class Rows(unittest.TestCase):
     """A setting's rows (settings.js rowsEditor: lab names, workouts, milestones)."""

@@ -602,7 +602,7 @@ def _open_doses(db, pid, due):
         m, zone = meds.get(r["med"]), _zone(db, r, pid)
         if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
             continue
-        pressed = med_reminders.stopped_at(m, zone)
+        pressed = med_reminders.stopped_at(m)
         if pressed is not None and at > pressed:   # Stopped taking pressed earlier that day
             continue
         times, near = [], {(day + timedelta(days=n)).isoformat() for n in range(-2, 3)}
