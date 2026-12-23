@@ -242,6 +242,23 @@ class TemperatureAndOxygen(Base):
 OTHER = "some_other_sender"   # (#1943) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
 
 
+class UnknownTimeZone(Base):
+    def test_its_readings_are_kept_in_the_last_zone_known(self):
+        """A phone may name a zone newer than this receiver's time zone data: its upload was answered "ok" and never shown."""
+        from unittest import mock
+        said = []
+        with mock.patch.object(rx, "log", lambda *a: said.append(" ".join(map(str, a)))):
+            for seq, (name, day) in enumerate((("America/Nowhere", "2024-03-10"), (TZ, "2024-03-09"), ("America/Nowhere", "2024-03-09"),
+                                               ("../../etc/passwd", "2024-03-09"), ("America", "2024-03-09"), (["UTC"], "2024-03-09")), 1):
+                got = self.ingest({"source": "health_connect", "timezone": name, "sequence": seq, "timestamp": "2024-03-11T13:00:00Z",
+                                   "weight": [{"uuid": f"w{seq}", "time": "2024-03-10T03:00:00Z", "kilograms": 70 + seq}]})
+                self.assertEqual(got, "1 records", name)
+                self.assertEqual(self.store.db.execute("SELECT day FROM samples WHERE uuid=?", (f"w{seq}",)).fetchone()[0], day, name)
+        self.assertEqual((len(said), self.store.summary()["tz"]), (5, TZ))
+        self.assertIn("isn't one this receiver knows", said[0])
+        self.assertNotIn("Nowhere", " ".join(said))
+
+
 class AnotherSender(Base):
     """(#1943) Readings from another Life Dashboard Protocol sender show as that sender's, not as Health Connect's:
     its source is kept as the sample's app, and the summary says "Another app: <source>". The Android app's and the

@@ -652,6 +652,14 @@ def zone(name):
         raise
 
 
+def known_zone(name):
+    """zone(name), or None for a name that isn't a time zone here (or no name at all)."""
+    try:
+        return zone(name) if name and isinstance(name, str) else None
+    except (ZoneInfoNotFoundError, ValueError, OSError):   # (OSError: a folder of the database, such as "America")
+        return None
+
+
 STAMP = "%Y%m%d%H%M%S%f"   # raw/ file names sort by this (YYYY/MM/DD/HHMMSSffffff-...)
 
 
@@ -865,9 +873,13 @@ class Store:
             return "duplicate"
         if hae:
             return self._ingest_hae(p["data"], digest)
-        tz = zone(p.get("timezone") or self.meta("tz") or DEFAULT_TZ)
-        if p.get("timezone"):
+        tz = known_zone(p.get("timezone"))
+        if tz:
             self.meta("tz", p["timezone"])
+        else:   # none sent, or one this receiver's time zone data hasn't: the last one known, never an upload lost for it
+            if p.get("timezone"):
+                log("an upload's time zone isn't one this receiver knows: its days are in the last one known")
+            tz = known_zone(self.meta("tz")) or zone(DEFAULT_TZ)
         day = lambda dt: dt.astimezone(tz).date().isoformat()
         seq = sequence(p.get("sequence"))   # (#1701) None: none sent, or one R31 reads as none
         kept_seq = 0 if seq is None else seq   # what's kept: an upload without one is replaced by whatever comes next
@@ -1115,7 +1127,7 @@ class Store:
         uploads it already has are otherwise skipped as duplicates). Returns how many uploads had some."""
         if not self.loaded or self.meta("glucose") is not None:
             return 0
-        c, n, tz = self.db.cursor(), 0, zone(self.meta("tz") or DEFAULT_TZ)
+        c, n, tz = self.db.cursor(), 0, known_zone(self.meta("tz")) or zone(DEFAULT_TZ)
         for _, path in raw_files(self.slot):
             try:
                 p = json.loads(read_raw(path))
@@ -1123,7 +1135,7 @@ class Store:
                     got = sum(self._glucose_hae(c, m) for m in p["data"].get("metrics") or []
                               if isinstance(m, dict) and str(m.get("name") or "").lower() == "blood_glucose")
                 elif isinstance(p, dict) and not p.get("test") and p.get("source") in LD_SOURCES:
-                    got = self._glucose_hc(c, p, zone(p["timezone"]) if p.get("timezone") else tz)
+                    got = self._glucose_hc(c, p, known_zone(p.get("timezone")) or tz)
                 else:
                     got = 0
                 n += bool(got)
