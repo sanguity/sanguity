@@ -1162,6 +1162,18 @@ class Summary(unittest.TestCase):
         self.assertIn("Conditions (2)", text)
         self.assertNotIn("Psoriasis", text)
 
+    def test_a_condition_whose_records_disagree(self):   # #1373: each status with its source, under the current ones, on the page and the PDF
+        rows = [{**COND, "name": "Asthma", "status": "Resolved", "date": "2021-05-01", "src": "Riverside Oncology"},
+                {**COND, "name": "asthma", "status": "Active", "date": "2010-06-01", "src": "Maple Street Clinic"}]
+        pid, said = self.problems_profile("Two statuses (fictional)", rows), "Active (Maple Street Clinic), Resolved (Riverside Oncology)"
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/summary").json()["conditions"], [{"name": "Asthma", "status": said}])
+        c = self.preview_of(pid, sections=["conditions"])["conditions"]
+        self.assertEqual(([(x["name"], x["status"], x["since"]) for x in c["current"]], c["other"]), ([("Asthma", said, "2010-06-01")], []))
+        text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1]
+        for want in (said, "Conditions (1)"):
+            self.assertIn(want, " ".join(text.split()))
+        self.assertNotIn("Not active, as recorded", text)
+
     def test_allergies_none_and_none_known_in_the_pdf(self):   # #1373
         text = text_of(self.c["robin"].post(f"/api/profiles/{self.problems_profile('No problems PDF (fictional)', [])}/summary/pdf",
                                             json=self.opts(appointment=None, sections=["allergies", "conditions"]), headers=H).content)[1]
