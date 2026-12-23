@@ -202,11 +202,16 @@ class PeriodBar(unittest.TestCase):
     def test_none_over_a_profile_with_no_records(self):
         with open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8") as f:
             src = f.read()
-        code = "\n".join(re.search(p, src, re.S).group(0) for p in (r"function periodBar\(.*?\n}", r"const recordless = .*?;"))
+        code = "\n".join(re.search(p, src, re.S).group(0) for p in (r"function periodBar\(.*?\n}", r"const recordless = .*?;", r"const periodless = .*?;") if re.search(p, src, re.S))
         got = page_js("""[["labs", 0], ["costs", 0], ["medications", 0], ["health", 0], ["labs", 1], ["overview", 1]].map(([t, n]) => {
             state.tab = t; DATA.events = Array(n).fill({}); periodBar(); return bar.style.display; })""", [],
-                      "var bar = {style: {}}, state = {}, booted = false, MEDS = [], WATCH = null, $ = () => bar; DATA = {imports: {}, events: [], labs: []};" + code)
+                      "var bar = {style: {}}, state = {}, booted = false, MEDS = [], WATCH = null, CYCLE = [], DOSES = [], $ = () => bar; DATA = {imports: {}, events: [], labs: []};" + code)
         self.assertEqual(got, ["none"] * 4 + ["", "none"])
+        for what, more in (("bills only", "DATA.oop = {bills: [{id: 1, service: '2023-03-01'}]}"), ("payments only", "DATA.outOfPocket = {payments: [{d: '2023-03-01', amount: 5}]}"),
+                           ("cycle records only", "CYCLE = [{k: 'cycle', t: '2023-03-01'}]"), ("doses only", "DOSES = [{t: '2023-03-01T08:00'}]")):
+            with self.subTest(what):
+                self.assertEqual(page_js("state.tab = 'costs', periodBar(), bar.style.display", [], "var bar = {style: {}}, state = {}, booted = false, MEDS = [], WATCH = null, CYCLE = [], DOSES = [], $ = () => bar;"
+                                         f" DATA = {{imports: {{}}, events: [], labs: []}}; {more};" + code), "", "older ones are reached by its All")
 
 
 class UndoAsks(unittest.TestCase):
