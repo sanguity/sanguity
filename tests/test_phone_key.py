@@ -207,6 +207,32 @@ def phone_holds(tmp):
 
 
 class Records(unittest.TestCase):
+    def test_holds_what_lies_beside_a_database_with_no_profile(self):   # else a new key is made, and no start opens with it
+        for name in ("before-update.db", "profiles/1/uploads/x"):
+            tmp = folder("beside-")
+            self.assertIsNone(start(tmp)["stopped"])
+            self.assertFalse(phone_holds(tmp))
+            other = folder("other-")
+            older(other)
+            os.makedirs(os.path.dirname(path(tmp, name)), exist_ok=True)
+            os.rename(path(other), path(tmp, name))
+            before = mode.files(tmp)
+            self.assertTrue(phone_holds(tmp), name)
+            self.assertEqual(mode.files(tmp), before)
+        copy = path(tmp, "before-update.db")
+        shutil.rmtree(path(tmp, "profiles"))
+        with open(copy, "wb") as f:
+            f.write(b"not a database" * 100)
+        self.assertTrue(phone_holds(tmp))   # one that can't be read may have one
+
+    def test_a_new_phone_stopped_part_way_holds_none(self):   # nor once the next start has copied what it left
+        tmp = folder("part-way-")
+        self.assertEqual(start(tmp, first="dbm.SCHEMA = dbm.SCHEMA[:40] + ['CREATE broken;']")["stopped"], "OperationalError")
+        self.assertFalse(phone_holds(tmp))
+        self.assertIsNone(start(tmp)["stopped"])
+        self.assertEqual(names(path(tmp, "before-update.db")), [])
+        self.assertFalse(phone_holds(tmp))
+
     def test_holds_records(self):
         self.assertFalse(phone_holds(os.path.join(mode.TMP, "none")))   # no folder
         tmp = folder("holds-")

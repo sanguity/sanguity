@@ -30,7 +30,7 @@ restore before that replaces it and leaves REPLACED, the person's own, as it is.
 
 Nothing here logs or answers a word, a key, a name or a path, but for the words themselves in make_phrase and phrase.
 """
-import contextlib, datetime, errno, hashlib, json, logging, os, shutil, sqlite3, tarfile, tempfile, threading, zlib
+import contextlib, datetime, errno, hashlib, json, logging, os, shutil, sqlite3, sys, tarfile, tempfile, threading, zlib
 
 from . import backup, clock, config, crypto, db as dbm, offsite, phone, profiles, uploads
 
@@ -334,14 +334,15 @@ _PHONES = (sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONL
            sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM)
 
 
-def _why_not(e):
-    """The error for the app, for e, which stopped a restore: a new one, or one of this module's own, whose words are its."""
+def _why_not(e, outside):
+    """The error for the app, for e, which stopped a restore: a new one, or one of this module's own, whose words are its.
+    outside: the error the caller was handling as it asked for the restore, which Python puts behind e but isn't of it."""
     if isinstance(e, (CannotRestore, Refused)):
         e.__cause__ = e.__context__ = None
         return e
     why = [e]
-    while why[-1].__context__ is not None:   # SQLite undoes a write there's no room for itself, so undoing it fails too
-        why.append(why[-1].__context__)
+    while (x := why[-1].__context__) is not None and x is not outside:   # SQLite undoes a write there's no room for
+        why.append(x)                                                    # itself, so undoing it fails too
     if any(map(_is_full, why)):
         return NoRoom(None, None)
     log.error("the restore stopped: %s", type(e).__name__)   # its words may hold a path
@@ -467,7 +468,7 @@ def restore(path, words):
     as they were typed; its keys, the current one first, for the app to keep and give before_start. The data in use isn't
     touched. The file is deleted once it's restored; whatever stops that leaves it, so other words can be tried, and
     nothing else. Raises CannotRestore, NoRoom, or OSError without a path in its words, nor in an error behind it."""
-    error = None   # raised outside the except that finds it, so the one it's for isn't kept behind it
+    outside, error = sys.exception(), None   # error: raised outside the except that finds it, so the one it's for isn't kept behind it
     try:
         entropy = offsite.entropy_of(words)
     except offsite.PhraseError as e:   # how many, or which one; else ten of its words that no phrase is made of
@@ -484,7 +485,7 @@ def restore(path, words):
         _write_ready(envelope["keys"][0])
         whole = True
     except (OSError, MemoryError, CannotRestore, Refused, *_BAD) as e:
-        error = _why_not(e)
+        error = _why_not(e, outside)
     finally:
         crypto.keyring.hand_over(before)
         if not whole:
@@ -522,22 +523,16 @@ def _put_in_place():
     if os.path.lexists(config.DATA_DIR):
         if not os.path.lexists(REPLACED):
             _rename(config.DATA_DIR, REPLACED)
-        elif _unopened() or not _may_hold():   # an earlier restore's, or the empty one the app makes as it opens
+        elif _unopened() or not phone.may_hold():   # an earlier restore's, or the empty one the app makes as it opens
             _discard(config.DATA_DIR)
         else:   # never so by what's done here: neither is anyone's to delete
             raise OSError(errno.EEXIST, os.strerror(errno.EEXIST))
     _rename(RESTORING, config.DATA_DIR)
 
 
-def _may_hold():
-    """Whether anything in the data folder may be someone's records: phone.folder_holds, or files beside a database that has
-    no profile. Its log (SQLite's "-wal") was read with it, and one a stopped first start left is nobody's."""
-    return phone.folder_holds() or phone._records_beside()
-
-
 def _nobodys():
     """Whether the data folder has a database with no profile, that the keys handed over don't open, and no records."""
-    if _may_hold() or not phone._size(config.DB_PATH):   # first: opening an empty one would delete its log
+    if phone.may_hold() or not phone._size(config.DB_PATH):   # first: opening an empty one would delete its log
         return False
     with phone._opened("ro") as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
@@ -577,7 +572,7 @@ def _forget():
 def _put_back(ids):
     """The person's own data, moved aside for a restore, is the data folder again if none of the keys, by their ids, is the
     restored data's: its key is gone, or never was kept. Nothing was ever added to that data, as it hasn't opened."""
-    if os.path.lexists(REPLACED) and (_key_of(config.DATA_DIR) not in ids if _unopened() else not _may_hold()):
+    if os.path.lexists(REPLACED) and (_key_of(config.DATA_DIR) not in ids if _unopened() else not phone.may_hold()):
         _discard(config.DATA_DIR)
         _rename(REPLACED, config.DATA_DIR)
 
@@ -587,7 +582,7 @@ def before_start(keys):
     """Before each start of the engine, with it stopped: the keys handed over; a restore that waits for the first of them put
     in place; and what a stop left cleared: a restore half made or for another key, a backup, the file to restore. A
     database the keys don't open is cleared too if it has no profile, as it's nobody's; never one that has, or may
-    (_may_hold). Raises ValueError for keys that aren't, as Keyring.hand_over does, before anything is changed,
+    (phone.may_hold). Raises ValueError for keys that aren't, as Keyring.hand_over does, before anything is changed,
     and OSError."""
     crypto.keyring.hand_over(keys)
     ids = [crypto.key_id(k).hex() for k in keys]

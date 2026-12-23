@@ -689,6 +689,11 @@ out["heard"] = heard.getvalue()
                    "def broken(*a):\n    with real(*a) as f:\n        yield No(f)\nb._reading = broken")
         (kind, why, said, number), = self.tried(phone_like("read", THEIRS), [(FILE, " ".join(WORDS))], reading)
         self.assertEqual((kind, why, number), ("OSError", None, pb.errno.EIO))
+        # and the other way: an error the app was handling as it asked isn't the restore's
+        home = phone_like("asked", THEIRS)
+        damaged = restoring(home, put_together(lambda folder, m: [("profiles/" + "x" * 300, b"")]))
+        said = run(home, "try:\n    raise OSError(5, 'no')\nexcept OSError:\n" + "".join(f"    {line}\n" for line in damaged.splitlines()))
+        self.assertEqual((said["stopped"], said["said"]), ("CannotRestore", pb.DAMAGED_SAID))
         home = phone_like("sql", THEIRS)
         sql = ("import sqlite3\nreal = sqlite3.connect\ndef no(p, *a, **k):\n    if '.restoring' in str(p):\n"
                "        e = sqlite3.OperationalError('disk I/O error')\n"
@@ -735,6 +740,14 @@ class BeforeStart(Case):
         cases = [(kept, gone) for kept in ("sanguity.db-wal", "before-update.db", "profiles/1/x") for gone in (False, True)]
         self.assertEqual(side_by_side(left_alone, cases), [True] * len(cases))
 
+    def test_a_phone_whose_last_profile_was_deleted_can_have_a_new_key(self):
+        home = phone_like("last", None)
+        said = run(home, opening([C], """
+pid = inside("POST", "/api/profiles", {"name": "Ben"}).json()["id"]
+prof.delete_profile(db, pid)""") + "out['held'] = phone.holds_records()")
+        self.assertEqual((said["stopped"], said.get("held")), (None, False), said)
+        self.assertIsNone(self.before(home, [B], opening([B]))["stopped"])
+
     def test_nor_beside_a_database_with_no_profile(self):
         def left_alone(case):
             kept, moved = case
@@ -745,7 +758,8 @@ class BeforeStart(Case):
             if moved:   # with the person's own data still moved aside too: neither is anyone's to delete
                 shutil.copytree(data(THEIRS), os.path.join(home, "data.replaced"))
             files = mode.files(home)
-            return self.before(home, [B])["stopped"] is None and mode.files(home) == files
+            said = self.before(home, [B], "out['held'] = phone.holds_records()")
+            return said["stopped"] is None and said["held"] and mode.files(home) == files
         cases = [(kept, moved) for kept in ("before-update.db", "profiles/1/uploads/x") for moved in (False, True)]
         self.assertEqual(side_by_side(left_alone, cases), [True] * len(cases))
 

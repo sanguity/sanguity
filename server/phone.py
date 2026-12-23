@@ -107,8 +107,11 @@ def _records_beside(*ends):
     """Whether records may lie beside a database that's empty or missing: a file named as it is with one of ends (SQLite's
     "-wal"), the copy made before an update, or anything under profiles/. Asked before the database is opened: SQLite
     deletes the log of an empty one, even when only reading."""
-    if any(_size(config.DB_PATH + end) for end in ends) or _size(_copy_path()):
-        return True
+    return any(_size(config.DB_PATH + end) for end in ends) or bool(_size(_copy_path())) or _profile_files()
+
+
+def _profile_files():
+    """Whether anything is under profiles/."""
     try:
         return bool(os.listdir(os.path.join(config.DATA_DIR, "profiles")))
     except (FileNotFoundError, NotADirectoryError):
@@ -146,19 +149,38 @@ def check_install():
 
 
 def holds_records():
-    """Whether the phone has a profile, or may: one in the data folder (folder_holds), or data moved aside for a restore
-    that hasn't opened yet. The phone app makes a new key only where this says no. Needs no key, and writes nothing."""
+    """Whether the phone has records, or may: in the data folder (may_hold), or data moved aside for a restore that hasn't
+    opened yet. The phone app makes a new key only where this says no. Needs no key, and writes nothing."""
     from . import phone_backup
-    return folder_holds() or os.path.lexists(phone_backup.REPLACED)
+    return may_hold() or os.path.lexists(phone_backup.REPLACED)
+
+
+def may_hold():
+    """Whether anything in the data folder may be someone's records, which are never cleared (phone_backup.before_start) nor
+    given a new key: folder_holds; or, beside a database with no profile, a copy made before an update that has one, or
+    may, or anything under profiles/. Not a copy with none: a new phone's first start, stopped part-way, leaves one once
+    the next goes on. Nor the database's log, which was read with it."""
+    try:
+        return folder_holds() or bool(_size(_copy_path())) and _profile_in(_copy_path()) or _profile_files()
+    except OSError:
+        return True
 
 
 def folder_holds():
-    """Whether the data folder itself has a profile, or may: a database that can't be read, or an empty or missing one with
-    records beside it (_records_beside)."""
+    """Whether the data folder's database has a profile, or may: one that can't be read, or an empty or missing one with
+    records beside it (_records_beside). What else lies beside one with no profile is may_hold's to ask."""
     try:
         if not _size(config.DB_PATH):
             return _records_beside("-wal", "-journal")
-        with _opened("ro") as db:
+    except OSError:
+        return True
+    return _profile_in(config.DB_PATH)
+
+
+def _profile_in(path):
+    """Whether the database at path has a profile, or may: one that can't be read counts as having one."""
+    try:
+        with _opened("ro", path) as db:
             return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
                         and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
     except (OSError, sqlite3.Error):
