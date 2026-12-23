@@ -138,8 +138,9 @@ def negatives(rows):
     return {(d, -(b or 0), -(o or 0)) for d, b, o in rows if (b or 0) < 0 or (o or 0) < 0}
 
 
-def voided_left_out(n):
-    return f"Left out {n} claim{'s' if n != 1 else ''} the insurer marked voided or cancelled."
+def voided_as_zero(n):
+    """A voided claim is kept with its status and amounts of $0, so one saved before it was voided is put right."""
+    return f"{n} claim{'s' if n != 1 else ''} the insurer marked voided or cancelled {'are' if n != 1 else 'is'} counted as $0."
 
 
 class Claims:
@@ -193,7 +194,7 @@ class Claims:
         if (big := sum(c.get(k) is None for c in self.costs for k in ("billed", "paid", "owe"))):
             self.warnings.append(too_large_left_out(big))
         if self.voided:
-            self.warnings.append(voided_left_out(self.voided))
+            self.warnings.append(voided_as_zero(self.voided))
         if skipped_no_date:
             self.warnings.append(f"{skipped_no_date} claim{'s' if skipped_no_date != 1 else ''} had no service date and "
                                  f"{'were' if skipped_no_date != 1 else 'was'} left out.")
