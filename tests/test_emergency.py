@@ -102,6 +102,22 @@ class Rules(unittest.TestCase):
                 person.check_contacts(bad)
             self.assertIn(says, str(e.exception))
 
+    def test_blood_types_that_disagree_or_are_dated_ahead(self):
+        """Results of different blood types: the latest, and the others said. One dated ahead of today (a year typed wrong), of a
+        blood type or a weight, isn't the latest while one up to today is."""
+        lab = lambda *txt: {"labs": [{"name": "ABO/Rh", "loinc": "882-1", "txt": list(txt)}]}   # noqa: E731
+        got = emergency.blood_from_labs(lab(["2019-01-01", "A POS"], ["2020-01-01", "A Rh(D) positive"], ["2022-05-05", "O POS"]))
+        self.assertEqual((got["said"], got["others"]), ("O positive", [("A positive", "2020-01-01")]))
+        self.assertEqual(emergency.blood_line({}, got), "O positive (from a lab result of May 5, 2022; a result of Jan 1, 2020 says A positive)")
+        self.assertEqual(emergency.blood_line({}, emergency.blood_from_labs(DATA)), "O negative (from a lab result of Mar 2, 2021)")
+        split = {"labs": [*DATA["labs"], {"name": "Rh Type", "loinc": "10331-7", "txt": [["2020-01-01", "Positive"]]}]}
+        self.assertEqual(emergency.blood_from_labs(split)["others"], [("Rh positive", "2020-01-01")])
+        ahead = lab(["2019-01-01", "A POS"], ["2062-01-01", "O POS"])
+        self.assertEqual([emergency.blood_from_labs(ahead, "2026-11-29")[k] for k in ("said", "others")], ["A positive", [("O positive", "2062-01-01")]])
+        self.assertEqual(emergency.blood_from_labs(lab(["2062-01-01", "O POS"]), "2026-11-29")["date"], "2062-01-01", "the only one: said with its date")
+        w = {"clinicWeights": [["2026-01-01", 150.0], ["2062-01-01", 90.0]]}
+        self.assertEqual((emergency._weight(w, "2026-11-29")[1], emergency._weight({"clinicWeights": w["clinicWeights"][1:]}, "2026-11-29")[1]), ("2026-01-01", "2062-01-01"))
+
     def test_blood_from_labs(self):
         got = emergency.blood_from_labs(DATA)
         self.assertEqual((got["type"], got["said"], got["date"]), ("O-", "O negative", "2021-03-02"), "ABO with Rh, from the same draw")

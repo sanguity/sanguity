@@ -84,9 +84,16 @@ def _rh(words):
     return "?" if neg and pos else "-" if neg else "+" if pos else None
 
 
-def blood_from_labs(data):
+def _newest(xs, today, when=lambda x: x[0]):
+    """The last of xs (oldest first) up to today: one dated ahead (a year typed wrong) only where all are."""
+    return next((x for x in reversed(xs) if not today or str(when(x))[:10] <= today), xs[-1])
+
+
+def blood_from_labs(data, today=None):
     """The latest blood type in the records: {"type": "A+" (None when the result's words don't say one plainly),
-    "said": the words shown, "date": YYYY-MM-DD, "reported": the result as reported}, or None."""
+    "said": the words shown, "date": YYYY-MM-DD, "reported": the result as reported, "others": the blood types other
+    results say plainly that aren't this one [(words, day)], each with its latest}, or None. today: YYYY-MM-DD, as
+    _newest's."""
     both, abo, rh = [], [], []
     for s in (data or {}).get("labs") or []:
         if not isinstance(s, dict) or s.get("watch"):
@@ -99,21 +106,34 @@ def blood_from_labs(data):
             rh if code == RH or (not code and _RH_NAME.match(name)) else None
         if part is not None:
             part.extend(_results(s))
+    for part in (both, abo, rh):   # (each series' oldest first: together too)
+        part.sort()
     found = []
     if both:
-        t, w = both[-1]
+        t, w = _newest(both, today)
         found.append((t, w, _abo(w), _rh(w)))
     if abo:
-        t, w = abo[-1]
-        r = rh[-1] if rh else None
+        t, w = _newest(abo, today)
+        r = _newest(rh, today) if rh else None
         found.append((max(t, r[0]) if r else t, w + (f", Rh {r[1]}" if r else ""), _abo(w), _rh(r[1]) if r else None))
     if not found:
         return None
-    t, words, a, r = max(found, key=lambda x: x[0])
+    t, words, a, r = _newest(sorted(found, key=lambda x: x[0]), today)
     typ = f"{a}{r}" if a in ("A", "B", "AB", "O") and r in ("+", "-") else None
     said = person.BLOOD_TYPES[typ] if typ else f"{a} (Rh not in the result)" if a not in (None, "?") and r is None \
         else f"{words} (as reported)"
-    return {"type": typ, "said": said, "date": t[:10], "reported": words}
+    others = {}
+    for when, w, x, y in sorted([*((t, w, _abo(w), _rh(w)) for t, w in [*both, *abo]), *((t, w, None, _rh(w)) for t, w in rh)]):
+        x, y = x if x != "?" else None, y if y != "?" else None
+        if (x and a not in (None, "?") and x != a) or (y and r in ("+", "-") and y != r):
+            others[person.BLOOD_TYPES[x + y] if x and y else x or f"Rh {'positive' if y == '+' else 'negative'}"] = when[:10]
+    return {"type": typ, "said": said, "date": t[:10], "reported": words, "others": list(others.items())}
+
+
+def blood_line(fmt, lab):
+    """blood_from_labs' result as the card says it, with what other results say where they disagree."""
+    other = "".join(f"; a result of {_date(fmt, d)} says {w}" for w, d in lab["others"])
+    return f"{lab['said']} (from a lab result of {_date(fmt, lab['date'])}{other})"
 
 
 def condition_lines(data):
@@ -163,11 +183,14 @@ def _providers(data):
     return list(seen.values())[:12]
 
 
-def _weight(data):
-    """The latest clinic weight (clinicWeights: [date, pounds]) as the card says it, and its day; or None."""
+def _weight(data, today=None):
+    """The latest (_newest) clinic weight (clinicWeights: [date, pounds]) as the card says it, and its day; or None."""
     w = sorted((x for x in (data or {}).get("clinicWeights") or [] if isinstance(x, list) and len(x) >= 2
                 and isinstance(x[1], (int, float)) and not isinstance(x[1], bool) and x[1] > 0), key=lambda x: str(x[0]))
-    return (f"{w[-1][1] * 0.45359237:.1f} kg ({w[-1][1]:.0f} lb)", str(w[-1][0])[:10]) if w else None
+    if not w:
+        return None
+    t, lb = _newest(w, today)[:2]
+    return f"{lb * 0.45359237:.1f} kg ({lb:.0f} lb)", str(t)[:10]
 
 
 # other parts of the records the card suggests from, registered by the features that have them (#1137 insurance
@@ -191,9 +214,9 @@ def suggestions(db, pid, uid):
         add("allergies", allergy_line(a), "records")
     if nka and not allergies:
         add("allergies", nka, "records")
-    lab = blood_from_labs(data)
+    lab = blood_from_labs(data, today)
     if lab:
-        add("blood", f"{lab['said']} (from a lab result of {_date(fmt, lab['date'])})", "records")
+        add("blood", blood_line(fmt, lab), "records")
     if about["bloodType"]:
         add("blood", person.BLOOD_TYPES[about["bloodType"]], "about")
     for c in about["contacts"]:
@@ -210,7 +233,7 @@ def suggestions(db, pid, uid):
         add("documents", d["line"], "records")
     if about["birthDate"]:
         add("details", _date(fmt, about["birthDate"]), "about", "dob")
-    w = _weight(data)
+    w = _weight(data, today)
     if w:
         add("details", f"{w[0]} on {_date(fmt, w[1])}", "records", "weight")
     return sorted(out, key=lambda x: ecard.IDS.index(x["section"]))
