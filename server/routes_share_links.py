@@ -34,7 +34,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
-from . import activity, db as dbm, profiles as prof, route_policy, server_settings, share_links as links
+from . import activity, db as dbm, nesting, profiles as prof, route_policy, server_settings, share_links as links
 from .main import _audit, _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -114,7 +114,7 @@ async def _ask(request: Request):
         if len(raw) > 1024:
             return "", None, None, None
     try:
-        body = json.loads(raw)
+        body = nesting.loads(raw)
         t, photo, section, card, side = (body.get(k) for k in ("token", "photo", "section", "card", "side"))
     except (ValueError, AttributeError):
         return "", None, None, None

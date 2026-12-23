@@ -225,7 +225,7 @@ def _load(files, warnings):
                     if not line.strip():
                         continue
                     try:
-                        r = json.loads(line, **hooks)
+                        r = common.json_loads(line, **hooks)
                     except ValueError:
                         skipped += 1
                         continue
@@ -236,6 +236,8 @@ def _load(files, warnings):
             continue
         try:
             with open(path, encoding="utf-8-sig") as f:
+                common.refuse_too_deep(f.read(), rel)
+                f.seek(0)
                 r = json.load(f, **hooks)
         except ValueError as e:
             bad.append((rel, e))
@@ -247,11 +249,13 @@ def _load(files, warnings):
             out += [(x, rel) for x in _unbundle(r)]
     if bad and not out:
         rel, e = bad[0]
+        if isinstance(e, common.TooDeep):
+            raise e
         where = f" (line {e.lineno}, column {e.colno})" if getattr(e, "lineno", None) else ""
         raise ValueError(f"{rel} couldn't be read: it isn't valid JSON{where}. The file may be cut off or damaged; "
                          "try downloading the export again.")
-    for rel, _ in bad:
-        warnings.append(f"{rel} isn't valid JSON and was skipped.")
+    for rel, e in bad:
+        warnings.append(str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped.")
     if left[0]:
         warnings.append(not_finite_left_out(left[0]))
     return out

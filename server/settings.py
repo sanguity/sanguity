@@ -32,7 +32,7 @@ that a rebuild never changes settings, and says so in the log when the build's s
 """
 import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
 
-from . import clock, config, crypto, db as dbm, security
+from . import clock, config, crypto, db as dbm, nesting, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
 from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
 from .server_settings import LOCAL_SUFFIXES, local_host   # (#1554, #1339) one rule for the local network: notify's and the sharing address's
@@ -2117,7 +2117,7 @@ def from_file(obj, scope="profile", where=""):
 
 
 def read_file(path):
-    return json.loads(crypto.read_file(path))
+    return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
 def to_file(db, pid):

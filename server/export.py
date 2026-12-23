@@ -49,7 +49,7 @@ and which import each record came from (they load as one import, "Sanguity data 
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
+from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, nesting, oop,
                profiles as prof, records, settings, unitchoices, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -1226,7 +1226,7 @@ def _import_archive(db, pid, archive, new):
             raise ValueError(f"this zip holds more than {MAX_ENTRIES} files or {MAX_BYTES // 2**30} GB unpacked: "
                              "too big to be a Sanguity export")
         try:
-            data = json.loads(zf.read("data.json"))
+            data = nesting.loads(zf.read("data.json"), "this zip's data.json")
             check_parts(data)   # refused before anything is unpacked (#589)
             moved = _kept_names(data, {i.filename for i in files})   # (#1401) no title on disk
         except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
@@ -1250,7 +1250,7 @@ def _import_archive(db, pid, archive, new):
                 continue
             if (w := WAVE.match(i.filename)):   # an ECG's samples, beside the daily.json that lists it (watch_store.wave)
                 try:
-                    wave = ecg.unpack(ecg.pack(json.loads(zf.read(i))))
+                    wave = ecg.unpack(ecg.pack(nesting.loads(zf.read(i))))
                 except (ValueError, TypeError, AttributeError):
                     wave = None
                 if wave:

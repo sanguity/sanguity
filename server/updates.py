@@ -21,7 +21,7 @@ it asks nobody; first-run setup marks the version it starts on as seen, so a fre
 """
 import json, re, threading, time
 
-from . import config, db as dbm, general, net, outside, settings, updater
+from . import config, db as dbm, general, nesting, net, outside, settings, updater
 
 PURPOSE = "Update check"
 HOST = "api.github.com"
@@ -121,7 +121,7 @@ def check(db, who=None, ip=None):
             conn.close()
         if r.status != 200 or len(body) > MOST:
             raise ValueError(f"GitHub answered {r.status}")
-        doc = json.loads(body)
+        doc = nesting.loads(body, "it")
         if not isinstance(doc, dict):
             raise ValueError("it isn't a release")
         tag = str(doc.get("tag_name") or "")[:40]

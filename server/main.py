@@ -10,9 +10,10 @@ from typing import Literal, Optional
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
+from starlette.requests import ClientDisconnect
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -415,6 +416,30 @@ async def unsavable_text(request: Request, exc: UnicodeEncodeError):
     return JSONResponse({"detail": "The text has a character that can't be saved."}, status_code=400)
 
 
+async def _body_refused(request: Request) -> Optional[Response]:
+    """The refusal of a request whose JSON body nests too deeply (nesting.py), or None. Asked before anything parses the
+    body, by the route it goes to: every address with the API's usual small body (https_guard.RULES), and any other
+    whose route reads JSON, which may send no more there and is read no further. An upload's, a photo's or a language
+    file's is never read here, and a share link's view reads its own."""
+    usual = https_guard.rule(request.scope["path"])[1] == https_guard.WHOLE   # (the path its route is found by)
+    if not usual and not route_policy.reads_json(request.scope):
+        return None
+    try:
+        if not usual:
+            sent = bytearray()
+            async for chunk in request.stream():
+                sent += chunk
+                if len(sent) > https_guard.WHOLE:
+                    return JSONResponse({"detail": "That's more than this address takes."}, status_code=413)
+            request._body = bytes(sent)   # (as body() keeps it)
+        body = await request.body()   # (kept by the request, so its route reads the same bytes)
+    except ClientDisconnect:   # its client went before it all came: no one to answer, and no error
+        return JSONResponse({"detail": "The request's body didn't all arrive."}, status_code=400)
+    if nesting.too_deep(body):
+        return JSONResponse({"detail": "That request is nested too deeply to be read."}, status_code=400)
+    return None
+
+
 def _policy(request: Request, mode: str) -> Optional[Response]:
     """(#1176) The refusal for this request in this mode (route_policy), or None to let it through. An API request gets
     its route's verdict (no route matched: HIDDEN), kept in the scope as "sanguity.verdict" for what runs after; any
@@ -462,6 +487,8 @@ async def guard(request: Request, call_next):
                 # comes, and there's no session there to protect
                 _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        refused = await _body_refused(request)
     # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
     # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW
     # get here, and on the sharing listener its mark wins: both let through.

@@ -89,7 +89,6 @@ Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
 import bisect, gzip, io, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
-from itertools import accumulate
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -105,6 +104,7 @@ from server.importers import apple_health as ah   # noqa: E402  (Apple Health's 
 from server import glucose   # noqa: E402  (blood glucose, meters and CGMs, #181)
 from server import cycle   # noqa: E402  (menstrual cycle tracking, opt-in, #183)
 from server import ecg   # noqa: E402  (ECG recordings and irregular rhythm notifications, #182)
+from server.nesting import depth   # noqa: E402  (how deep an upload nests, counted before anything parses it)
 from server import hrzones   # noqa: E402  (a workout's heart rate, #197)
 from server.importers import common as importers_common   # noqa: E402  (json_cost_bytes: what a parse would take)
 from server import security   # noqa: E402  (the app's own throttle, for bad signatures, #222)
@@ -443,15 +443,6 @@ def totals_sent(p, kept):
 # any upload's nesting, before anything parses it: python:alpine gives a thread 1 MiB of stack, and the parser recursing
 # into about 8,000 levels ran out of it, which ended the receiver (and the all-in-one image's app with it)
 MAX_DEPTH = 64   # arrays and objects inside each other, the upload's own object the first
-# a string (its brackets aren't levels: written unrolled, it's read about twice as fast), or what holds no bracket
-NOT_A_BRACKET = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[^][{}"]++', re.DOTALL)
-LEVEL = {"[": 1, "{": 1, "]": -1, "}": -1}
-
-
-def depth(text):
-    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed, without recursion:
-    the parser runs out of stack on thousands. (Summed by accumulate: 32 MB of brackets in half a second.)"""
-    return max(accumulate(map(LEVEL.__getitem__, NOT_A_BRACKET.sub("", text))), default=0)
 
 
 def strict_json(body):

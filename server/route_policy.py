@@ -456,6 +456,11 @@ def route_of(scope) -> Optional[Route]:
     return None
 
 
+def reads_json(scope) -> bool:
+    """Whether the route the request goes to takes a JSON body, which FastAPI parses before the route runs."""
+    return next((r.body_field is not None for r in api_routes(scope["app"]) if r.matches(scope)[0] is Match.FULL), False)
+
+
 def mode_of(scope) -> Optional[str]:
     """The mode the request is served in: the listener's mark always wins, then demo mode, then an update's freeze
     (#1598); None for the normal app. Only the mark the listener sets in the scope counts, never a header. A mark with no
