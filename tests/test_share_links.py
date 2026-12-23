@@ -8,8 +8,9 @@ owners make, list and revoke links. Fictional data only.
 
   python3 tests/test_share_links.py
 """
-import json, os, re, sys, tempfile, unittest
+import json, os, re, sys, tempfile, types, unittest
 from datetime import date, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-share-test-")
@@ -335,6 +336,33 @@ class ShareLinks(unittest.TestCase):
         for to, want in ((D(-50), (None, "One daily")), (None, ("77 mg", "LATERDOSE"))):
             m = self.view(self.make(pid=pid, sections=["medications"], to=to)[0]).json()["medications"]
             self.assertEqual([(x.get("strength"), x["instructions"]) for x in m], [want])
+
+    def test_a_dated_link_reads_the_events_once_however_many_medications(self):
+        """Counted, not timed: how often a view goes through the records' events doesn't grow with the medications listed
+        again and again."""
+        class Events(list):
+            read = 0
+
+            def __iter__(self):
+                Events.read += 1
+                return super().__iter__()
+
+        def loads(text):
+            got = json.loads(text)
+            return {**got, "events": Events(got["events"])} if isinstance(got, dict) and "events" in got else got
+
+        def reads(n):
+            pid = self.records_of(f"{n} medications (fictional)", {
+                **DATA, "labs": [], "costs": [], "upcoming": [],
+                "events": [{"id": i, "t": D(-200 + 100 * (i % 2)), "k": "med", "title": f"Fictional{chr(97 + i // 2)}ol 10 mg", "sub": ""} for i in range(2 * n)],
+                "details": {str(i): {"instructions": "One daily", "status": "Active"} for i in range(2 * n)}})
+            token, _ = self.make(pid=pid, sections=["medications"], to=D(-150))
+            Events.read = 0
+            with mock.patch.object(share_links, "json", types.SimpleNamespace(loads=loads, dumps=json.dumps)):
+                self.assertEqual([m["status"] for m in self.view(token).json()["medications"]], ["Active"] * n)
+            return Events.read
+        self.assertGreater(reads(2), 0)
+        self.assertEqual(reads(2), reads(20))
 
     def test_a_dose_or_journal_entry_names_its_medication_as_it_was_then(self):
         """On a link with a last day, in the medication log (its rows and the line over them) and the journal: one
