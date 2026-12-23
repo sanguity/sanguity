@@ -1337,7 +1337,8 @@ def started_again(db, pid, who, key, day):
 
 def put_taking(db, pid, who, key, was):
     """(#1161) Undo: the stop, reason, status and again of the medication of this key's entry as they were (was:
-    mark_stopped's or started_again's reply; what it lacks, taken away). LookupError: no such entry or medication."""
+    mark_stopped's or started_again's reply; what it lacks, taken away); "marked" too, when it's for the stop put back.
+    LookupError: no such entry or medication."""
     if not isinstance(was, dict):
         raise EntryError("Nothing to put back.")
     fields = check({k: was[k] for k in ("stop", "reason", "status") if k in was}, False)
@@ -1347,12 +1348,15 @@ def put_taking(db, pid, who, key, was):
         if is_own(key):
             raise LookupError(key)
         _med_now(db, pid, key)
+    marked = (body or {}).get("marked")
     body = {k: v for k, v in (body or {"key": key}).items() if k not in (*TAKING, "marked")}
     body.update(fields)
     if periods:
         body["again"] = periods
         # (#1531) after the stop they come with, or the records' where they come with none (own entries have their own)
         check_stop(body["stop"] if "stop" in body else "" if is_own(key) else _over(record_listed(db, pid, key) or {}), periods)
+    if marked and marked["day"] == (periods and periods[-1]["to"] or body.get("stop")):
+        body["marked"] = marked
     _keep(db, pid, who, key, eid, body)
 
 
