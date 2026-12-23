@@ -1824,10 +1824,23 @@ def _refuse_newer(db):
         raise SystemExit("This database was written by a newer Sanguity: update, or restore the backup made before updating.")
 
 
+def _statements(sql):
+    """A schema step's statements, one at a time (a trigger's own semicolons don't end it), as executescript would run
+    them; that one commits first, so a step couldn't look at the version under the same lock it changes it in."""
+    part = ""
+    for piece in sql.split(";")[:-1]:
+        part += piece + ";"
+        if sqlite3.complete_statement(part):
+            yield part
+            part = ""
+    yield part + sql.rsplit(";", 1)[-1]   # (what follows the last one: a comment, or nothing)
+
+
 def upgrade(db):
     """Run the schema steps db hasn't had. With foreign keys off, as SQLite says to make a table again that others
     point at (version 37): dropping the old one would otherwise take their rows with it. Each step is checked before
-    it commits: it may leave no row pointing at nothing that wasn't so before."""
+    it commits: it may leave no row pointing at nothing that wasn't so before. The version is read again under the
+    write lock before each step: another start or command, begun at the same moment, may have run it."""
     _refuse_newer(db)
     have = db.execute("PRAGMA user_version").fetchone()[0]
     if have >= len(SCHEMA):
@@ -1835,8 +1848,13 @@ def upgrade(db):
     db.execute("PRAGMA foreign_keys=OFF")
     try:
         for v, sql in enumerate(SCHEMA[have:], start=have + 1):
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("PRAGMA user_version").fetchone()[0] >= v:
+                db.execute("COMMIT")
+                continue
             before = set(map(tuple, db.execute("PRAGMA foreign_key_check")))
-            db.executescript("BEGIN;" + sql)
+            for one in _statements(sql):
+                db.execute(one)
             broken = set(map(tuple, db.execute("PRAGMA foreign_key_check"))) - before
             if broken:
                 raise RuntimeError(f"schema version {v} would leave rows pointing at nothing: {sorted(broken)[:5]}")
