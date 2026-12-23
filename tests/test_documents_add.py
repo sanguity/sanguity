@@ -1358,6 +1358,16 @@ class Deleting(unittest.TestCase):
             db.execute("UPDATE documents SET path=(SELECT path FROM documents WHERE id=?), sha=NULL WHERE id=?", (one["doc"], two["doc"]))
         r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": one["event"], "action": "merge", "other": two["event"]})
         self.assertEqual(r.status_code, 201, r.text)
+        hides = lambda: [x.get("hides") for x in json.loads(records.served(db, self.pid))["edits"] if x["action"] == "merge"]   # noqa: E731
+        self.assertEqual(hides(), [None])
+        # merged before either file's hash was worked out: right as soon as it is
+        with dbm.transaction(db):
+            db.execute("UPDATE documents SET sha=NULL WHERE id IN (?, ?)", (one["doc"], two["doc"]))
+            records._bump(db, self.pid)
+        self.assertEqual(hides(), [True])
+        while doc_sha.step(db):
+            pass
+        self.assertEqual(hides(), [None])
 
     def test_listing_says_which_can_be_deleted(self):
         added, _ = self.add("listed.pdf", LETTER8 + b"\n% listed\n")
