@@ -31,7 +31,7 @@ How each action changes the records:
             drawer's Hide says so
   rename    a new title
   date      a new start time; an end moves with it, so the event lasts as long as before. A lab day's or a lab event's
-            moves its own results with it, once what's hidden and merged is settled (drawdates.py)
+            moves its own results with it, whatever is hidden (drawdates.py)
   not_stay  a "stay" becomes a "visit" with no end (so it no longer shades the charts as a hospital stay); its detail
             reads as a visit's
   kind      the event moves to another category (#237): only between the kinds in MOVABLE, whose details are
@@ -63,7 +63,7 @@ from that source with that kind and title as the page shows them, now and in lat
 own. A source is an import's origin and format ("connection:3|fhir", "upload|epic-mychart"): the same portal synced
 again, or the next export uploaded, is the same source.
 """
-import hashlib, json, os, re, secrets
+import functools, hashlib, json, os, re, secrets, zoneinfo
 from datetime import date, datetime, timedelta
 
 from . import config, crypto, db as dbm, encounters, security as sec
@@ -74,6 +74,7 @@ EDITED_DAY = "editedDay"   # sparse map on a series: {str(idx) / "t"+str(idx): {
 ON_DRAW = "onDraw"   # and one of the lab day each result is on, by its index as above, where a fixed date put two on one day; 0: hidden (drawdates.py)
 DAYS_MOST, MINS_MOST = 4_000_000, 24 * 60   # how far a result_day edit may move a result, in days and the minutes of a clock change
 SYNTH_BASE = 1_000_000_000   # synthetic split-out labitem/labday ids (disjoint from real ids, journal <0, cycle 5e8, watch >2e9)
+KEPT = ("was", "by", "tz", "only")   # of an edit's value, what its entry in the records says apart or not at all
 UNLISTED = "_unlisted"   # (#950) apply()'s lab events hidden, for records._assemble to pop (never served)
 FILES = "_fileRecords"   # the records holding a file as imported, in id order, [(event, file's address)], when one of
                          # them is hidden or merged away: a document's catalogue stays its first's (doccat.annotate, which pops it)
@@ -293,7 +294,7 @@ def _dec(text):
 
 
 def _rows(db, pid):
-    return db.execute("""SELECT e.id, e.target_key, e.action, e.other_key, e.value, e.at, u.username
+    return db.execute("""SELECT e.id, e.target_key, e.action, e.other_key, e.value, e.at, e.created_by, u.username
                          FROM edits e LEFT JOIN users u ON u.id = e.created_by
                          WHERE e.profile_id=? ORDER BY e.id""", (pid,)).fetchall()
 
@@ -328,6 +329,17 @@ def _moved(e, t):
     e["t"] = t
     if e.get("end"):
         e["end"] = end
+
+
+def _zone(r, value, zone_of):
+    """The time zone a lab day's or lab event's date was typed in: the one kept with it, else of the person who typed it
+    (zone_of: their id -> it); None: the server's."""
+    if isinstance(name := value.get("tz"), str):
+        try:
+            return zoneinfo.ZoneInfo(name)
+        except Exception:   # (an export's: a name this system doesn't have, or none)
+            pass
+    return zone_of(r["created_by"])
 
 
 def _was(e):
@@ -694,7 +706,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
 
 
 def _rd_entry(r, value, hits, found):
-    v = {k: x for k, x in (value or {}).items() if k not in ("was", "by")}
+    v = {k: x for k, x in (value or {}).items() if k not in KEPT}
     return {"id": r["id"], "action": r["action"], "found": found, "ids": hits, "value": v,
             "was": (value or {}).get("was"), "by": r["username"] or (value or {}).get("by"), "at": r["at"]}
 
@@ -715,9 +727,9 @@ def apply(db, pid, data):
     files = [(e, d["url"]) for e in sorted(events, key=lambda e: e["id"])   # (before a merge gives one the other's file)
              if isinstance(d := details.get(str(e["id"])), dict) and d.get("type") == "file" and isinstance(d.get("url"), str)]
     hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
+    hid_by = {}   # id of an event hidden by its own edit -> (that edit's id, its "only")
     days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
 
-    lab_t = {e["id"]: str(e.get("t") or "") for e in events if e.get("k") in LAB_KINDS}   # each lab event's time as imported
     rd_rows = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in rows if r["action"] == "result_day"]
     event_rows = [r for r in rows if r["action"] != "result_day"]
     if rd_rows:
@@ -731,16 +743,15 @@ def apply(db, pid, data):
             index.setdefault(k, []).append(e)
 
     def entry(r, value, hits, found):
-        v = {k: x for k, x in (value or {}).items() if k not in ("was", "by")}
+        v = {k: x for k, x in (value or {}).items() if k not in KEPT}
         return {"id": r["id"], "action": r["action"], "found": found, "ids": [e["id"] for e in hits], "value": v,
                 "was": (value or {}).get("was") or (_was(hits[0]) if hits else None),
                 "by": r["username"] or (value or {}).get("by"), "at": r["at"]}   # by: an export's, by name (#589)
 
-    def found(key, held):   # the events an edit finds: by its key and, of those sharing it, the one holding what it held (#937)
-        out = [e for e in index.get(key, []) if e["id"] not in hidden and e["id"] not in folded]
-        if held is None:
-            return out
-        return [e for e in out if held & holds(e.get("k"), details.get(str(e["id"])), lambda i: details.get(str(i)))]
+    def found(key, held, gone=None):   # the events an edit finds: by its key and, of those sharing it, the one holding what it held (#937)
+        gone = hidden | set(folded) if gone is None else gone
+        return [e for e in index.get(key, []) if e["id"] not in gone and (held is None or held & (
+            held_as[e["id"]] if e["id"] in held_as else holds(e.get("k"), details.get(str(e["id"])), lambda i: details.get(str(i)))))]
 
     def to_kind(e, k):
         e["k"] = k
@@ -750,21 +761,32 @@ def apply(db, pid, data):
 
     kind_set, rules = set(), []   # kind_set: events moved on their own, which a rule leaves alone
 
-    # (drawdates.py) the dates of lab days and lab events: applied last, whatever is hidden or merged
-    dates, draws = [], None
+    # (drawdates.py) the dates of lab days and lab events: applied first, whatever is hidden or merged
+    dates, draws, held_as = [], None, {}   # held_as: what each lab day and lab event held before
     for r in [r for r in event_rows if r["action"] == "date"]:
         value = _dec(r["value"])
         value = value if isinstance(value, dict) else {}
-        held = _held(value)
-        hits = [e for e in index.get(crypto.dec(r["target_key"]), []) if e.get("k") in LAB_KINDS
-                and (held is None or held & holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i))))]
+        hits = [e for e in found(crypto.dec(r["target_key"]), _held(value)) if e.get("k") in LAB_KINDS]
         if hits:
             dates.append((r, value, hits))
     if dates:
-        from . import crossmatch, drawdates
+        from . import crossmatch, drawdates, summary
+        zone_of = functools.lru_cache(None)(lambda uid: summary.time_zone(db, uid))
         event_rows = [r for r in event_rows if all(r is not x[0] for x in dates)]
-        draws = drawdates.Draws(dates, lab_t, events, details, labs)
-        draws.apart = crossmatch.not_same(db, pid)
+        held_as = {e["id"]: holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i))) for e in events if e.get("k") in LAB_KINDS}
+        joins = {}   # the lab days and lab events merged, as folded has them once what's hidden is left out
+        for r in (r for r in event_rows if r["action"] == "merge"):
+            try:
+                value = _dec(r["value"]) or {}
+                a, b = found(crypto.dec(r["target_key"]), _held(value), joins), found(crypto.dec(r["other_key"] or ""), _held(value, "other_holds"), joins)
+            except (TypeError, ValueError, KeyError, AttributeError):   # (listed as not applied below)
+                continue
+            if a and b and a[0] is not b[0] and a[0].get("k") in LAB_KINDS and mergeable(a[0]["k"], b[0].get("k")):
+                joins[b[0]["id"]] = a[0]["id"]
+        draws = drawdates.Draws([(r["id"], value.get("t"), _zone(r, value, zone_of), [e["id"] for e in hits]) for r, value, hits in dates],
+                                joins, events, details, labs)
+        made, changed, applied = draws.place(details)
+        events, days, moved = [*events, *made], days | changed, True
 
     def one(r, value):   # an edit applied; one that fails on what it finds is listed as not applied (#1190)
         nonlocal moved
@@ -777,8 +799,6 @@ def apply(db, pid, data):
                 return
             first, second = hits[0], others[0]
             hides = loses_file(db, pid, details.get(str(first["id"])), details.get(str(second["id"])))
-            if draws and first["k"] == "labitem":
-                draws.merge(first["id"], second["id"], *(len((details.get(str(e["id"])) or {}).get("rows") or []) for e in (first, second)))
             _merge(first, second, details)
             days.add(str(first["id"]))
             folded[second["id"]] = first["id"]
@@ -786,6 +806,7 @@ def apply(db, pid, data):
             return
         for e in hits:
             if a == "hide":
+                hid_by[e["id"]] = (r["id"], bool(value.get("only")))
                 hidden.add(e["id"])
             elif a == "rename" and value.get("title"):
                 e["title"] = value["title"]
@@ -831,7 +852,10 @@ def apply(db, pid, data):
     for e in events:
         ids = (details.get(str(e["id"])) or {}).get("ids") if e.get("k") == "lab" else None
         if isinstance(ids, list) and e["id"] in hidden:
-            hidden.update(i for i in ids if kinds.get(i) == "labitem")
+            with_it = [i for i in ids if kinds.get(i) == "labitem"] + (draws.hidden_with(e["id"], *hid_by[e["id"]]) if draws else [])
+            hidden.update(with_it)
+            for i in with_it:
+                hid_by.setdefault(i, hid_by[e["id"]])
     for e in events:
         ids = (details.get(str(e["id"])) or {}).get("ids") if e.get("k") == "lab" else None
         if isinstance(ids, list) and ids and all(i in hidden for i in ids):
@@ -884,8 +908,7 @@ def apply(db, pid, data):
             into[i] = folded[i]
             while into[i] in folded:
                 into[i] = folded[into[i]]
-        made, changed, applied = draws.apply(into, details, (data.get(UNLISTED) or {}).get("details") or {})
-        events, days, moved = [*events, *made], days | changed, True
+        draws.mark(details, into, {i: h for i, (h, _) in hid_by.items()}, crossmatch.not_same(db, pid), crossmatch.linked(db, pid))
         here = {e["id"] for e in events}
         up = {i: k for k, d in details.items() if isinstance(d, dict) and d.get("type") == "labday" for i in d.get("ids") or []}
         for r, value, hits in dates:
@@ -1087,6 +1110,11 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
             _moved(dict(e), value["t"])
         except (TypeError, ValueError, OverflowError):
             raise EditError("This entry's date can't be changed to that.") from None
+        from . import settings   # (here: it imports documents, which imports this module)
+        if e.get("k") in LAB_KINDS and (zone := settings.effective(db, None, uid)["dates.timeZone"][0]):
+            value["tz"] = zone   # what the time typed is in, beside results whose times have a UTC offset (drawdates.py)
+    elif action == "hide" and e.get("k") == "lab":
+        value["only"] = True   # the lab events on it then: one hidden before this was kept hides those that had left it too
     elif action == "not_stay" and e.get("k") != "stay":
         raise EditError("Only a hospital stay can be marked as not one.")
     elif action == "merge":

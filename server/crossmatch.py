@@ -1083,6 +1083,11 @@ def not_same(db, pid):
     return {r["pair"] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=? AND same=0", (pid,))}
 
 
+def linked(db, pid):
+    """The point keys (a_key, b_key) of the results the person said are the same as another."""
+    return {crypto.dec(r[k]) for r in db.execute("SELECT a_key, b_key FROM same_results WHERE profile_id=? AND same=1", (pid,)) for k in ("a_key", "b_key")}
+
+
 def said(p):
     """What a copy of a result says of its range and flag, as ranges.copies takes it: (low, high, flag, edge), its flag
     as stored read as its report's (#839: an older import's "N" is none, so it keeps no other copy's flag from it, as
