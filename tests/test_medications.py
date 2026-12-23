@@ -106,11 +106,53 @@ class Rules(unittest.TestCase):
         for name, t in (("dated earlier", "2024-06-01"), ("the same day", "2025-01-10"), ("dated later", "2026-06-14")):
             with self.subTest(name):
                 got, current = spans(("2025-01-10", "1 daily", last, {}), (t, "2 daily", "Active", {}))
-                self.assertEqual((got[-1][0], got[-1][1:], current), (t, (None, True, False, "Active"), True))
+                self.assertEqual(([s for s in got if s[2]], current), ([(t, None, True, False, "Active")], True))
         for one, two in ((last, "Active"), ("Active", last)):
             self.assertEqual(spans(("2025-01-10", "1 daily", one, {}), ("2025-01-10", "1 daily", two, {})),
                              ([("2025-01-10", None, True, False, "Active")], True), "another source still lists it")
         self.assertEqual([medications.last_listed(s) for s in (last, "Active", "", None, "Last on a visit's list")], ["2026-03-14", None, None, None, None])
+
+    def test_a_strength_last_listed_beside_others(self):
+        """One strength last on an earlier visit's list is never current, ends none that's listed still, and isn't said to be
+        stopped; the medication is known by one that's current, else by the one listed last, its history from its first day."""
+        def last(day):
+            return "Last on a visit's list " + day
+        A, on = "Active", "2026-03-14"
+
+        def m(*rows):
+            (one,) = medications.history(records_of(*[med(i, t, f"Fictorin {n} mg tablet", instructions=f"{n} daily", status=status, **({"end": end[0]} if end else {}))
+                                                      for i, (t, n, status, *end) in enumerate(rows)]))
+            return one
+        for why, rows, known, current, stop, ended in (
+                ("dated after a live one", [("2025-01-10", 5, A), ("2025-06-01", 10, last(on))], 5, [5], None, None),
+                ("dated before it", [("2025-01-10", 10, last(on)), ("2025-06-01", 5, A)], 5, [5], None, None),
+                ("the same strength, dated after", [("2025-01-10", 5, A), ("2025-03-01", 10, A), ("2025-06-01", 5, last(on))], 10, [5, 10], None, None),
+                ("the same strength alone", [("2025-01-10", 5, A), ("2025-06-01", 5, last(on))], 5, [5], None, None),
+                ("between two live ones", [("2025-01-10", 5, A), ("2025-02-01", 5, last(on)), ("2025-03-01", 10, A)], 10, [5, 10], None, None),
+                ("both last listed", [("2025-01-10", 5, last("2025-05-01")), ("2025-06-01", 10, last(on))], 10, [], None, None),
+                ("both, the earlier one listed later", [("2025-01-10", 5, last(on)), ("2025-06-01", 10, last("2025-09-01"))], 5, [], None, None),
+                ("another stopped after it", [("2025-01-10", 5, last(on)), ("2025-06-01", 10, "Stopped", "2025-09-01")], 5, [], None, "2025-09-01"),
+                ("the same strength stopped after it", [("2025-01-10", 5, last(on)), ("2025-06-01", 5, "Stopped", "2025-09-01")], 5, [], "2025-09-01", None),
+                ("one stopped before it", [("2025-01-10", 5, "Stopped", "2025-02-01"), ("2025-06-01", 10, last(on))], 10, [], None, None),
+                ("a live one, one stopped, one last listed", [("2025-01-10", 5, A), ("2025-03-01", 10, "Stopped", "2025-04-01"), ("2025-06-01", 20, last(on))], 5, [5], None, "2025-04-01"),
+                ("a live one with an end to come", [("2025-01-10", 5, A, "2027-06-01"), ("2025-06-01", 10, last(on))], 5, [5], "2027-06-01", None)):
+            with self.subTest(why):
+                one = m(*rows)
+                self.assertEqual((one["name"], one["start"], one["stop"], one.get("ended")), (f"Fictorin {known} mg tablet", "2025-01-10", stop, ended))
+                self.assertEqual([s["from"] for s in one["spans"]], sorted(s["from"] for s in one["spans"]))
+                self.assertEqual(medications.periods(one)[0][0], "2025-01-10")
+                self.assertEqual(sorted(int(s["title"].split()[1]) for s in one["spans"] if medications.runs(s, "2026-12-20")), current)
+                gone = [s for s in one["spans"] if medications.last_listed(s["status"])]
+                self.assertEqual([(s["stopped"], s["open"], medications.till(s)) for s in gone], [(False, False, "")] * len(gone))
+                self.assertEqual([s["to"] for s in gone if s is medications.lead(one["spans"])], [on] * bool(gone and not current and not stop))
+                self.assertEqual(sorted(r["name"] for r in summary._medications({"medications": [one]}, "2026-12-20")), sorted(f"Fictorin {n} mg tablet" for n in current))
+        # of one listing from two sources, one that still has it stands, whichever is read first; of two that don't, the later day
+        for one, two, want in ((last(on), "", ""), ("", last(on), ""), (last(on), last("2025-02-01"), last(on)), (last("2025-02-01"), last(on), last(on))):
+            (s,) = m(("2025-01-10", 5, one), ("2025-01-10", 5, two))["spans"]
+            self.assertEqual((s["status"], s["open"]), (want, not want))
+        for one, two in ((last(on), A), (A, last(on))):
+            (s,) = m(("2025-01-10", 5, one, *["2026-06-01"] * (one != A)), ("2025-01-10", 5, two, *["2026-06-01"] * (two != A)))["spans"]
+            self.assertEqual((s["status"], s["open"]), (A, True), "an end only the list that hasn't got it since gave")
 
     def test_start_dose_change_and_stop_as_spans_with_fills_marked(self):
         data = records_of(
@@ -1410,6 +1452,60 @@ class InTheRecords(unittest.TestCase):
             records.store(db, pid, records_of(med("c", iso(-1), "Fictorin 10 mg tablet", instructions="1 once", status="Completed")), "connection:9", fmt="fhir")
         self.assertEqual(runs(), ([-1], 0))
         profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_stopped_and_started_again_with_a_strength_last_listed(self):
+        """Stopped taking ends the medication whatever was last listed after its day; one last listed can be started again from
+        that day, stopped again and put back, and a newer list without it doesn't start it again."""
+        import datetime as dt
+        from server import clock, med_reminders, profiles
+        today = clock.today()
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        last = "Last on a visit's list " + iso(-20)
+
+        def profile(*rows):
+            pid = profiles.create_profile(db, "Last listed (fictional)", owner_id=uid)
+            self.addCleanup(lambda: [profiles.delete_profile(c, pid) for c in [dbm.connect()]])
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*[med(i, iso(n), t, instructions=t.split()[1] + " daily", status=status) for i, (n, t, status) in enumerate(rows)]), "connection:9", fmt="fhir")
+            return pid, f"/api/profiles/{pid}/medications"
+        state = lambda pid: (lambda m: (m["current"], m["stop"], [s["status"] for s in m["spans"] if medications.last_listed(s["status"])]))(med_reminders.current(db, pid)["fictorin"])   # noqa: E731
+        post = lambda p, what, **more: self.c.post(f"{p}/{what}", headers=H, json={"key": "fictorin", **more})   # noqa: E731
+        # one strength taken, another last listed after the day given
+        pid, p = profile((-90, "Fictorin 5 mg tablet", "Active"), (-60, "Fictorin 10 mg tablet", last))
+        self.assertEqual(state(pid), (True, None, [last]))
+        self.assertEqual(post(p, "stopped", day=iso(-70)).status_code, 200)
+        self.assertEqual(state(pid), (False, iso(-70), [last]))
+        self.assertEqual(post(p, "again", day=iso(-65)).status_code, 200)
+        self.assertEqual(state(pid), (True, None, [last]))
+        self.assertEqual(post(p, "stopped", day=iso(0)).status_code, 200)
+        self.assertEqual(state(pid), (False, iso(0), [last]))
+        # both last listed, the one dated first on the later list: not stopped, so not said to be
+        pid, p = profile((-90, "Fictorin 5 mg tablet", last), (-60, "Fictorin 10 mg tablet", "Last on a visit's list " + iso(-40)))
+        self.assertEqual(state(pid)[:2], (False, None))
+        self.assertEqual(post(p, "stopped", day=iso(0)).status_code, 400)
+        r = post(p, "again", day=iso(-30))
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, f"It was last listed on {iso(-20)}: give that day or a later one."))
+        self.assertEqual(post(p, "again", day=iso(-20)).status_code, 200)
+        self.assertEqual(state(pid)[:2], (True, None))
+        r = post(p, "stopped", day=iso(-20))
+        self.assertEqual((r.status_code, state(pid)[:2]), (200, (False, iso(-20))))
+        self.assertEqual(self.c.put(p + "/taking", headers=H, json={"key": "fictorin", "was": r.json()["was"]}).status_code, 200)
+        self.assertEqual(state(pid)[:2], (True, None))
+        # started again on the very day it began and was last listed; put back as listed, and that undone
+        pid, p = profile((-20, "Fictorin 5 mg tablet", last))
+        self.assertEqual(post(p, "again", day=iso(-20)).status_code, 200)
+        self.assertEqual(state(pid), (True, None, [last]))
+        # stopped, then listed again until a later visit
+        pid, p = profile((-90, "Fictorin 5 mg tablet", "Active"))
+        self.assertEqual(post(p, "stopped", day=iso(-80)).status_code, 200)
+        self.assertEqual(post(p, "again", day=iso(-75)).status_code, 200)
+        self.assertEqual(post(p, "stopped", day=iso(-70)).status_code, 200)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("n", iso(-60), "Fictorin 10 mg tablet", instructions="1 daily", status=last)), "connection:9", fmt="fhir")
+        self.assertEqual(state(pid), (False, iso(-70), [last]))
         db.close()
 
     def test_a_stop_to_come_is_current_until_then(self):

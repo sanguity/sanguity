@@ -159,7 +159,7 @@ function mmTakingForm(m, stop) {
   const body = drawerHead("med", stop ? `Stopped taking ${m.name}` : `Started ${m.name} again`, stop ? "Its history is kept, and its schedule ends that day" : "The time before is kept");
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"});
-  const last = m.spans.at(-1), min = stop ? medStopFrom(m) : m.stop || last.to || last.from;
+  const min = stop ? medStopFrom(m) : m.stop || medLead(m).to || medLead(m).from;   // (no stop: the day it was last listed)
   const day = el("input", {type: "date", id: `mt-day-${uid}`, required: true, min, value: zToday() < min ? min : zToday()});
   const why = stop ? el("textarea", {id: `mt-why-${uid}`, rows: 3, maxlength: MM_MAX.reason}) : null;
   const back = () => openMedication(MEDS.find(x => x.key === m.key) || m);
@@ -173,7 +173,7 @@ function mmTakingForm(m, stop) {
     ev.preventDefault();
     refused.clear();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) return refused.at("Give the day.", day);
-    if (day.value < min) return refused.at(`${stop ? "It was taken from" : "It stopped on"} ${fmtD(dayTs(min))}: give that day or a later one.`, day);
+    if (day.value < min) return refused.at(`${stop ? "It was taken from" : m.stop ? "It stopped on" : "It was last listed on"} ${fmtD(dayTs(min))}: give that day or a later one.`, day);
     const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim()} : {})}, msg);
     if (!j) return;
     const name = m.name, said = stop ? `Marked ${name} as stopped on ${fmtD(dayTs(day.value))}.` : `Marked ${name} as started again on ${fmtD(dayTs(day.value))}.`;
