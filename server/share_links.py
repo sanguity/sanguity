@@ -495,7 +495,8 @@ def _build(db, link, today, section):
             name = s["name"]
             pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
                     "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
-                    **({"reported": _text(p["reported"], 120)} if p.get("reported") else {})}   # (#1540: shown in another unit)
+                    **({"reported": _text(p["reported"], 120)} if p.get("reported") else {}),   # (#1540: shown in another unit)
+                    **({"ahead": True} if p["d"] > today else {})}   # dated ahead of its maker's today: never a latest
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
             if pts:
                 labs.append({"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""),
@@ -510,7 +511,8 @@ def _build(db, link, today, section):
                 continue
             for n, x in enumerate(s.get("txt") or []):
                 if isinstance(x, list) and len(x) >= 2 and _in(day(x[0]), scope) and _text(x[1]):
-                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n)})   # (its own report's flag)
+                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n),   # (its own report's flag)
+                                                          **({"ahead": True} if day(x[0]) > today else {})})
         for name, said in words.items():
             said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)

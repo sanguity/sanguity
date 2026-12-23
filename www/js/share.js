@@ -175,6 +175,8 @@ function shChart(s) {
     label: `${s.label}: a chart of ${pts.length} results, ${shDay(pts[0].p.t)} to ${shDay(pts.at(-1).p.t)}${out.length ? `, ${out.length} ${flaggedWords(out)}` : ""}. The table under it lists each.`,
     say: q => `${shWhen(q.p.t, q.p.offset)}: ${q.p.value}${s.unit ? " " + s.unit : ""}${q[4] ? " " + flagWord(q[4]) : ""}`}));
 }
+/* a date, marked where the result is dated ahead of today (the server's "ahead") */
+const shAhead = (p, when) => p.ahead ? el("span", {}, ...keepDates(when), " ", el("small", {class: "muted", text: "dated ahead of today"})) : when;
 let SH_HIST = 0;
 /* Lab results (#289): Latest results' table of the tests with numbers, then the results given in words (#1236:
    "Negative", "No growth"; a profile of those alone said "No lab results in this range"), a row each: test, date, words */
@@ -185,14 +187,17 @@ function shResults(list) {
   if (!words.length) return box;
   const n = words.reduce((a, s) => a + s.texts.length, 0);
   box.append(el("p", {class: "share-count", text: `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"} given in words, in ${words.length.toLocaleString("en-US")} test${words.length === 1 ? "" : "s"}.`}),
-    shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shDay(w.t), w.flag ? el("span", {}, w.value, " ", shFlag(w.flag)) : w.value])), "", "", "Results given in words"));
+    shTable(["Test", "Date", "Result"], words.flatMap(s => s.texts.map(w => [s.label, shAhead(w, shDay(w.t)), w.flag ? el("span", {}, w.value, " ", shFlag(w.flag)) : w.value])), "", "", "Results given in words"));
   return box;
 }
 function shLatest(list) {
   const groups = labGroups(list, list), heads = ["Test", "Latest", "Within its range", "Trend", "Results"], hists = [];
   const n = list.reduce((a, s) => a + s.results.length, 0);
   const row = s => {
-    const last = s.results[0], id = "shareHist" + ++SH_HIST, days = new Set(s.results.map(p => String(p.t).slice(0, 10)));
+    // its latest is its newest up to today: one dated ahead (a year typed wrong) is counted beside it, and marked in the
+    // history; all of them ahead, the newest, marked
+    const past = s.results.filter(p => !p.ahead), shown = past.length ? past : s.results, ahead = s.results.length - past.length;
+    const last = shown[0], id = "shareHist" + ++SH_HIST, days = new Set(s.results.map(p => String(p.t).slice(0, 10)));
     const open = el("button", {class: "cell-btn share-open", type: "button", "aria-expanded": false, "aria-controls": id,
       onclick: () => { shOpen(open, hist, open.getAttribute("aria-expanded") !== "true"); follow(); }}, icon("chevron-down"), s.label);
     const hist = el("tr", {class: "share-hist", id, hidden: ""}, el("td", {colspan: heads.length},
@@ -201,20 +206,21 @@ function shLatest(list) {
       s.renamed ? el("p", {class: "hint", text: `Named “${s.name}” on its reports.`}) : null, shChart(s),
       // a result's flag beside its value, under it where there's no room (#523: at 320 px "◆ Abnormal" in a column of
       // its own put the history 23 px past its box)
-      shTable(["Date", "Result", "Reference range"], s.results.map(p => [days.size < s.results.length ? shWhen(p.t, p.offset) : shDay(p.t),
+      shTable(["Date", "Result", "Reference range"], s.results.map(p => [shAhead(p, days.size < s.results.length ? shWhen(p.t, p.offset) : shDay(p.t)),
         el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag)] : [p.value]),   // (#1540: what was reported, beside it)
           p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
         `${s.label}${unitAfter(s.label, s.unit)}: every result`)));   // (#1695: its unit once)
     hists.push([open, hist]);
     // its ledger row's cells (lab-ledger.js, #1314): no change worked out (a clinician reads the history), the
     // sparkline from the link's first result, not 6 months
-    const pts = shPts(s.results), c = labLedgerCells({unit: s.unit, pts}, pts.at(-1), null, {from: pts[0].ts});
+    const pts = shPts(shown), c = labLedgerCells({unit: s.unit, pts}, pts.at(-1), null, {from: pts[0].ts});
     c.val.classList.add("share-v");
     c.val.querySelector("small")?.before(" ");   // "25 U/L" read with its space
     c.spark.classList.add("share-spark");
     return [el("tr", {class: last.flag ? "out" : null},
       el("th", {scope: "row"}, open, last.range ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
-      el("td", {class: "share-last"}, c.val, last.flag ? [" ", shFlag(last.flag)] : null, el("span", {class: "share-when", text: shDay(last.t)})),
+      el("td", {class: "share-last"}, c.val, last.flag ? [" ", shFlag(last.flag)] : null, el("span", {class: "share-when", text: shDay(last.t)}),
+        ahead ? el("span", {class: "share-when", text: past.length ? `${ahead.toLocaleString("en-US")} dated ahead of today` : "dated ahead of today"}) : null),
       el("td", {class: "share-pos"}, c.pos, el("span", {class: "vh", text: c.posBare})),
       el("td", {class: "share-tr"}, c.spark, el("span", {class: "vh", text: c.trendWords})),   // (#1532) the drawn strip and sparkline, said
       el("td", {class: "share-n"}, String(s.results.length), el("span", {class: "share-n-w", "aria-hidden": "true", text: s.results.length === 1 ? " result" : " results"}))), hist];
@@ -373,7 +379,7 @@ function shFind(d) {
   const ids = new Set(d.sections.map(s => s.id)), sent = ids.has("results") ? d.results || [] : [];
   // (#1236) a test's latest result given in words is its latest where it has no number since, and is flagged where its own
   // report flags it: a test of such results alone counts only where one is
-  const soon = isoDay(Date.now() + 864e5), upTo = xs => (xs || []).find(p => String(p.t).slice(0, 10) <= soon);
+  const soon = isoDay(Date.now() + 864e5), upTo = xs => (xs || []).find(p => !p.ahead && String(p.t).slice(0, 10) <= soon);
   const inWords = s => { const w = upTo(s.texts), n = upTo(s.results); return w?.flag && !(n && zParse(String(n.t).slice(0, 19)) > zParse(String(w.t).slice(0, 19))) ? w : null; };
   const labs = sent.filter(s => s.results.length || inWords(s));
   const ups = ids.has("appointments") ? [...(d.appointments || [])].sort((a, b) => zParse(a.t) - zParse(b.t)) : [];

@@ -19,6 +19,8 @@ Sections, each optional (SECTIONS):
                  low). A result that came twice is one, with any range and flag either copy has; a lab in two units is a
                  row in each, every result in one (_series, #781). A result given in words is listed where its own report
                  flags it, in its words with its flag, and never judged (words(), #1236)
+                 A result dated ahead of today (a year typed wrong) is never a row's latest where one up to today is, and
+                 is never a trend's Then, Now, Change or line: the note under each table says which tests have one
   trends         the key labs (overview.keyLabs) and any the person picked: the last result on or before the
                  "since" date, the latest, the change (none from a value given as "<5", #718), and a sparkline of
                  the results between (each [day, value, flag, low, high, "settings" for a range from settings, the
@@ -586,6 +588,28 @@ def options(db, pid, uid):
             "notice": NOTICE, "has_records": bool(data.get("events") or data.get("labs"))}
 
 
+def _latest(ps, now):
+    """The latest of results (oldest first) up to today, else, with all of them dated ahead, the last."""
+    return next((p for p in reversed(ps) if p["d"] <= now), ps[-1])
+
+
+def _ahead(late, label, ps, now):
+    """Notes under label those of results ps dated ahead of today, each once (a result in words is in each unit's row)."""
+    for p in ps:
+        if p["d"] > now:
+            late.setdefault(label, set()).add((p["t"], p.get("unit"), p.get("v"), p.get("text")))
+
+
+def _counted(late):
+    return [[label, len(x)] for label, x in sorted(late.items(), key=lambda x: x[0].lower())]
+
+
+def ahead_said(late):
+    """"Potassium (1 result)", three tests by name and how many more."""
+    more = f" and {len(late) - 3:,} more" if len(late) > 3 else ""
+    return ", ".join(f"{name} ({n:,} result{'' if n == 1 else 's'})" for name, n in late[:3]) + more
+
+
 def build(db, pid, uid, profile_name, opts):
     """The summary as a plain object (what the page previews and render() prints). opts: appointment (index into the
     upcoming appointments, or None for none), since (a past day, YYYY-MM-DD, or None for the last visit), sections
@@ -656,14 +680,15 @@ def build(db, pid, uid, profile_name, opts):
     if "out_of_range" in wanted:
         if (names := [common.display_name(n, nick, shown) for n, ps in said.items() if any(p["unknown"] and p["d"] > since for p in ps)]):
             out["not_judged"] = sorted(names, key=str.lower)   # (#1236: said, so nothing reads as if every result was looked at)
-        rows = []
+        rows, late = [], {}   # late: by label, the flagged results dated ahead of today
         for s in each(series):   # a lab in two units: each its own row (#781)
             name = s["name"]
             recent = [p for p in s["pts"] if p["d"] > since]
             flagged = [p for p in recent if out_of_range(p)]
             if not flagged:
                 continue
-            p = flagged[-1]
+            p = _latest(flagged, now)
+            _ahead(late, common.display_name(name, nick, shown), flagged, now)
             rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": value_text(p), "unit": s["unit"],
                          "flag": out_of_range(p), "range": range_text(p), "date": p["d"], "source": p["src"],
                          "out": len(flagged), "of": len(recent), "key": name in key_labs,
@@ -672,7 +697,8 @@ def build(db, pid, uid, profile_name, opts):
             recent = [p for p in ps if p["d"] > since]
             flagged = [p for p in recent if p["flag"]]
             if flagged:
-                p = flagged[-1]
+                p = _latest(flagged, now)
+                _ahead(late, common.display_name(name, nick, shown), flagged, now)
                 rows.append({"name": name, "label": common.display_name(name, nick, shown), "value": p["text"], "unit": "", "flag": out_of_range(p),
                              "range": p["range"], "date": p["d"], "source": p["src"], "out": len(flagged), "of": len(recent), "key": name in key_labs,
                              "words": True, **({"range_unknown": True} if p["range_unknown"] else {})})
@@ -680,15 +706,19 @@ def build(db, pid, uid, profile_name, opts):
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
         out["out_of_range"] = rows
+        if late:
+            out["out_of_range_ahead"] = _counted(late)
     if "trends" in wanted:
-        rows = []
+        rows, late = [], {}
         for name, s in ((n, s) for n in trend_names for s in [series[n], *series[n]["also"]]):   # each unit its row (#781)
             before = [p for p in s["pts"] if p["d"] <= since]
-            after = [p for p in s["pts"] if p["d"] > since]
+            after = [p for p in s["pts"] if since < p["d"] <= now]   # one dated ahead (a year typed wrong) is never Now
             then = before[-1] if before else None
             last = after[-1] if after else None
             # (#1236) a newer result of the test in words ("Detected"): it is the Now, never an older number
             told = [p for x in dict.fromkeys([name, *sorted(t for t in s["tests"] if isinstance(t, str))]) for p in said.get(x) or [] if p["d"] > since]
+            _ahead(late, common.display_name(name, nick, shown), [*s["pts"], *told], now)
+            told = [p for p in told if p["d"] <= now]
             told.sort(key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))
             nums = len(after)
             if told and last and (told[-1]["d"], moment(told[-1]["t"], day)[:2]) > (last["d"], moment(last["t"], day)[:2]):
@@ -699,7 +729,7 @@ def build(db, pid, uid, profile_name, opts):
                 change = NOT_WORKED_OUT if bound(then) or bound(last) else last["v"] - then["v"]
             line = ([then] if then else []) + after
             if len(line) < 2:   # too few since: the last few results, for some shape
-                line = s["pts"][-6:]
+                line = [p for p in s["pts"] if p["d"] <= now][-6:]
             # Then flagged as Now is, so the table and the chart agree on it (#649), saying the range it's judged against
             # where that isn't the row's (#717, #752); each spark point [day, value, flag, low, high, "settings" or None,
             # its value as given, its range's edge]: its range from settings where its report gave none (#44), the chart's
@@ -715,6 +745,8 @@ def build(db, pid, uid, profile_name, opts):
                          "spark": [[p["d"], p["v"], out_of_range(p), p["lo"], p["hi"], ranges.SOURCE if p["rs"] == ranges.SOURCE else None,
                                     value_text(p), p["edge"]] for p in line if p["v"] is not None]})
         out["trends"] = rows
+        if late:
+            out["trends_ahead"] = _counted(late)
     if "medications" in wanted:
         out["medications"] = _medications(data, now)
     if "family" in wanted:
@@ -812,7 +844,8 @@ def notes(s):
                                + "." + (FLAGGED_NOTE if any(map(ranges.says_neither, flags)) else "")
                                + (BOUND_NOTE if any(ranges.comparator(r["value"]) for r in oor if not r.get("words")) else "")
                                + (WORDS_NOTE if any(r.get("words") for r in oor) else "")
-                               + (f" {not_judged(s['not_judged'])}." if s.get("not_judged") else ""))
+                               + (f" {not_judged(s['not_judged'])}." if s.get("not_judged") else "")
+                               + (f" Dated ahead of today: {ahead_said(s['out_of_range_ahead'])}." if s.get("out_of_range_ahead") else ""))
     if tr:
         sets = any(map(uses_settings, tr))   # its Now's range, or its sparkline's and chart's band (#649)
         flagged = any(ranges.says_neither((r[k] or {}).get("flag")) for r in tr for k in ("then", "now"))
@@ -823,7 +856,8 @@ def notes(s):
                          + (" A Then judged against a range other than its row's (its Now's) gives it in its cell (“report "
                             "range” or “settings range” and its numbers)." if any((r["then"] or {}).get("own") for r in tr) else "")
                          + (BOUND_NOTE if any(p[2] and ranges.comparator(p[6]) for r in tr for p in r["spark"]) else "")
-                         + (" Change: not worked out from a value given as “<5” or “>90”." if any(r["change"] == NOT_WORKED_OUT for r in tr) else ""))
+                         + (" Change: not worked out from a value given as “<5” or “>90”." if any(r["change"] == NOT_WORKED_OUT for r in tr) else "")
+                         + (f" Dated ahead of today, so not in Then, Now or Change: {ahead_said(s['trends_ahead'])}." if s.get("trends_ahead") else ""))
         drawn = [r for r in tr if sum(1 for p in r["spark"] if p[1] is not None) > 1]   # (_charts': two results or more)
         if drawn:
             out["charts"] = ("Charts: the last result on or before that day and each since (with none since, the last few), the "

@@ -851,7 +851,8 @@ procedures and imaging, upcoming appointments, the journal and, ticked on its ow
 plainly what anyone holding the link will see: the profile's name and those records, nothing else (no documents,
 report text, settings or other profiles, and nothing can be changed). Its page lists each lab's latest result, in the unit shown,
 by the names you give labs, with its history (a chart of it over a table) a click away, has a bar to go to each
-section, and prints cleanly. A test with results in two units that can't be converted is ticked for each unit, and a
+section, and prints cleanly. A result dated ahead of today (a year typed wrong) is marked so and doesn't stand as its
+test's latest. A test with results in two units that can't be converted is ticked for each unit, and a
 link shows only what you ticked: if a test on a link has results in another unit, your list of links says so, and the
 link doesn't.
 A link stops working when it expires (an hour to 90 days), when any owner revokes it, or when the owner who made it stops being one (for good: it doesn't open again if they're made an owner again). Every time it's opened is
@@ -1072,7 +1073,7 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   allergies and conditions as recorded (each condition can be left out of a summary; nothing about that is kept),
   results out of range since the last visit, each against the range on its own report (or a range from settings
   when the report gives none), trends of the key labs and
-  any others picked, current medications, upcoming appointments and the visit's questions and notes (the chosen
+  any others picked (a result dated ahead of today is never a trend's latest; a note under the table names it), current medications, upcoming appointments and the visit's questions and notes (the chosen
   appointment's, as in its details on the Overview; each shared with the profile or only yours, and yours print only
   on your summary, #1668). Anyone the profile is shared with can make one, viewers included; it's made on
   request, never stored, and each one is in the activity log. The phone's and watch's measures are sections of their own, offered when the

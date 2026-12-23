@@ -25042,7 +25042,7 @@ def share_dated_ahead_check(check, browser, base, cookies):
         page.wait_for_selector("#share-results", timeout=15000)
         text = "s => [...document.querySelectorAll(s)].map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')"
         got = [page.evaluate(text, s) for s in ("#shareHead .share-find", "#share-results .share-last", "#share-results .share-hist tbody tr",
-                                                "#share-results [aria-label='Results given in words'] tbody tr")]
+                                                "#share-results .share-cq tbody tr")]   # (the results in words)
         check("On a share link a result dated ahead of today isn't a test's latest: the one up to today is, and each one ahead is marked (app test a4)",
               "5.6" in got[1] and "4.4" not in got[1] and "1 dated ahead of today" in got[1] and "1 is outside its reference range" in got[0]
               and "2031 dated ahead of today" in got[2] and got[2].count("dated ahead of today") == 1 and "2031 dated ahead of today" in got[3], got)
