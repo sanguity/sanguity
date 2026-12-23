@@ -128,6 +128,16 @@ class RestartSettings(unittest.TestCase):
         ss.forget()
         restart()
 
+    def test_the_first_start_makes_the_data_folder_for_what_it_takes_in(self):
+        said, folder = [], os.path.join(tempfile.mkdtemp(dir=TMP), "not", "there", "yet")
+        with mock.patch.object(ss, "path", lambda: os.path.join(folder, "server-settings.json")), \
+                mock.patch.dict(os.environ, {"SHL_TIMEOUT": "31"}):
+            ss.forget()
+            ss.start(say=said.append)
+        self.addCleanup(restart)
+        self.assertEqual([s for s in said if "couldn't write" in s], [])
+        self.assertTrue(os.path.isfile(os.path.join(folder, "server-settings.json")))
+
     def relogin(self):
         """Signed in again (a new URL base names the cookie anew), over HTTPS: its cookie at /, whatever the base."""
         self.c = TestClient(main.app, base_url="https://testserver")
