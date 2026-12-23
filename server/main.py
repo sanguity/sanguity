@@ -481,7 +481,7 @@ async def guard(request: Request, call_next):
                     if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
                         # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
                         token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
-                        resp = await once.handle(request, call_next, token)
+                        resp = await once.handle(request, call_next, token, _let_in_by, _still_let_in)
                     else:
                         resp = await call_next(request)
             except demo_limits.Busy:
@@ -523,8 +523,8 @@ app.add_middleware(UrlBase)
 
 # ---------------------------------------------------------------- dependencies
 
-def get_db():
-    db = dbm.connect()
+def get_db(request: Request):
+    db = request.scope["sanguity.db"] = dbm.connect()   # (_let_in_by reads what its access checks allowed)
     if config.DEMO:   # (#1176) the second wall: nothing a demo request does is saved (read_only_database answers)
         db.execute("PRAGMA query_only=ON")
     try:
@@ -734,6 +734,29 @@ def _recheck_access(db):
             raise HTTPException(404, "No such profile.")
         if RANK[r] < RANK[at_least]:
             raise HTTPException(403, f"This needs the {at_least} role on this profile.")
+
+
+def _let_in_by(request):
+    """What an answered request was let in by, for a create sent again (once.py): (the roles need() was asked, the admin
+    check's), or None when neither was asked."""
+    db = request.scope.get("sanguity.db")
+    return (dict(db.asked or {}), db.asked_admin) if db is not None and (db.asked or db.asked_admin) else None
+
+
+def _still_let_in(request, access):
+    """Whether a create's repeat may have the first's reply: signed in now, and with what the first was let in by."""
+    db = dbm.connect()
+    try:
+        s = any_user(request, db)
+        if access:
+            user(settled(s, db), db)
+            db.asked, db.asked_admin = access
+            _recheck_access(db)
+        return True
+    except HTTPException:
+        return False
+    finally:
+        db.close()
 
 
 def _session_still(db, uid, sid):

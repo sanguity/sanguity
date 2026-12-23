@@ -230,6 +230,40 @@ class Log(unittest.TestCase):
             self.assertNotEqual(post("k1").json()["id"], a.json()["id"])
         self.assertEqual(count(), 8)
 
+    def test_a_create_sent_again_after_access_ended_is_refused(self):
+        """The first's reply is given again only while its sender still has what it was let in by: once removed, lowered
+        to viewer, disabled or signed out, the repeat is refused as any request is, and nothing more is made; with the
+        access unchanged, or raised, it's the first's reply."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        uid = accounts.create(db, "nia", password="a long fictional phrase")[0]
+        role = lambda r: db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?) ON CONFLICT(user_id, profile_id) "
+                                    "DO UPDATE SET role=excluded.role", (uid, self.pid, r))
+        body = {"med": "fictionamide", "t": D(-1) + "T08:06", "status": "taken"}
+        count = lambda: db.execute("SELECT COUNT(*) FROM med_doses WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        ends = {"removed": (404, lambda: db.execute("DELETE FROM memberships WHERE user_id=?", (uid,))),
+                "viewer": (403, lambda: role("viewer")),
+                "disabled": (401, lambda: db.execute("UPDATE users SET disabled=1 WHERE id=?", (uid,))),
+                "signed out": (401, lambda: db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))),
+                "the same": (201, lambda: None), "raised": (201, lambda: role("owner"))}
+        for how, (want, end) in ends.items():
+            db.execute("UPDATE users SET disabled=0 WHERE id=?", (uid,))
+            role("editor")
+            c = client()
+            self.assertEqual(c.post("/api/login", json={"username": "nia", "password": "a long fictional phrase"}, headers=H).status_code, 200)
+            post = lambda: c.post(self.path(), json=body, headers={**H, "X-Sanguity-Once": "same key"})
+            first, n = post(), count()
+            self.assertEqual(first.status_code, 201, first.text)
+            end()
+            r = post()
+            self.assertEqual(r.status_code, want, f"{how}: {r.text[:150]}")
+            self.assertEqual(r.headers.get("x-sanguity-repeat"), "1" if want == 201 else None, how)
+            self.assertEqual(count(), n, f"{how}: made once")
+            if want == 201:
+                self.assertEqual(r.json(), first.json())
+        db.execute("DELETE FROM users WHERE id=?", (uid,))
+        db.execute("DELETE FROM med_doses WHERE created_by IS NULL AND profile_id=?", (self.pid,))
+
     def test_every_create_on_the_closing_checks_list_is_one_the_rule_covers(self):   # #1206
         """server/once.py remembers the creates answered 201: each the double-post check found doubled answers so"""
         import importlib
