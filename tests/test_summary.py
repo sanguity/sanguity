@@ -10,6 +10,7 @@ today so the "upcoming" appointments stay upcoming.
   python3 tests/test_summary.py
 """
 import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zlib
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-summary-test-")
@@ -731,6 +732,11 @@ class Summary(unittest.TestCase):
         s = self.preview()
         self.assertGreater(s["results"]["since"], 0)
         self.assertNotIn("No results", text_of(self.pdf().content)[1])
+
+    def test_no_key_labs_says_where_theyre_set(self):   # Settings until #1166, the profile's own page since
+        with mock.patch.object(summary, "picked", lambda series, names: []):   # (none of them has a result)
+            text = " ".join(text_of(self.pdf().content)[1].split())
+        self.assertIn("Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.", text)
 
     # ---------------------------------------------------------------- the phone's and watch's measures (#225)
 

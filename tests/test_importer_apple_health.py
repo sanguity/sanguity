@@ -389,6 +389,7 @@ class Edges(Tmp):
         self.assertEqual(out["data"]["watch"]["metrics"], [])
         self.assertTrue(any("'slug'" in w for w in out["warnings"]), out["warnings"])
         self.assertTrue(any("none of the data" in w for w in out["warnings"]), out["warnings"])
+        self.assertTrue(any("the Body and activity tab shows" in w for w in out["warnings"]), "the tab by its name")
 
     def test_steps_over_several_days(self):
         files = self.write(HEAD + self.rec("HKQuantityTypeIdentifierStepCount", "count", 4800,

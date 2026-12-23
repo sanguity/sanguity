@@ -2254,6 +2254,9 @@ class Settings(unittest.TestCase):
 
     # ---------------------------------------------------------------- dates and times (#42)
 
+    def test_the_time_zones_words_name_the_tabs(self):
+        self.assertIn("Days on the Timeline, Body and activity, and Costs tabs start at midnight here", settings.SETTINGS["dates.timeZone"].help)
+
     def test_dates_are_each_persons_own(self):
         def mine(who):
             r = self.c[who].get("/api/settings/user")

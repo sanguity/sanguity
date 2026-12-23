@@ -1026,7 +1026,7 @@ def local_now(db, uid):
 
 section("dates", "Dates and times", "How dates are shown to you, and where your days begin and end.")
 define("dates.timeZone", "dates", "Time zone", "", time_zone, scope="user", private=False, kind="timezone",
-       help="Days on the timeline, Health and Costs start at midnight here, and times are shown in it. "
+       help="Days on the Timeline, Body and activity, and Costs tabs start at midnight here, and times are shown in it. "
             "Set from this browser the first time you sign in.")
 define("dates.format", "dates", "Date format", "", date_format, scope="user", private=False, kind="dateformat",
        help="How dates are written. Set from this browser's language the first time you sign in.")
