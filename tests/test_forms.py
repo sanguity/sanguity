@@ -47,6 +47,28 @@ class Refused(unittest.TestCase):
         self.assertEqual([sent["said"], sent["last"], sent["invalid"]], ["The server's reason.", True, None], "the server's words by the button")
         self.assertEqual([x["name"] for x in out], ["Fictizol"])
 
+    def test_how_often(self):
+        # its fields as they are (meds.js)
+        pre = PAGE.replace("var mrFields = () => ({nodes: [], from: {}, given: () => false, read: () => null, fromSet: () => true}), wordsBox", "var wordsBox").replace(", MEDS = []", "")
+        self.assertNotEqual(pre, PAGE)
+        press, amount = "[...BODY.querySelectorAll('button')].find(b => b.textContent === '%s').click()", "BODY.querySelectorAll('.mr-times input')[1]"
+        for steps, words, after in ((press % "Sat", "Give at least one time of day.", ".mr-time"),
+                                    ("BODY.querySelector('.mr-times input').value = '08:00'; " + amount + ".value = 'x'", "Amount at time 1 isn't a number above 0.", ".mr-time"),
+                                    ("BODY.querySelector('.mr-times input').value = '08:00'; " + "; ".join(press % d for d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")), "Pick at least one day.", ".mr-days")):
+            got = page_js(f"""(async () => {{ medEditForm(null); const n = BODY.querySelectorAll('label').find(l => l.textContent === 'Name'); document.getElementById(n.getAttribute('for')).value = 'Fictizol';
+                {steps}; fire(BODY.querySelector('form'), 'submit'); for (let i = 0; i < 40; i++) await null;
+                const m = BODY.querySelector('.edit-msg'), f = document.activeElement, box = f.closest('{after}'), at = m.parentNode === box ? !m.nextElementSibling : m.previousElementSibling === box;
+                const said = [m.textContent, at, f.getAttribute('aria-invalid'), (f.getAttribute('aria-describedby') || '').split(' ').includes(m.id), IN_SIGHT.includes(m)];
+                {press % "Add another time"}; return [said, m.textContent, !m.nextElementSibling && m.parentNode.tagName === 'form', f.getAttribute('aria-invalid'), SENT]; }})()""", FILES + ["meds.js", "doserow.js", "ranges.js"], pre)
+            self.assertEqual(got, [[words, True, "true", True, True], "Time 2 added.", True, None, []], words)
+
+    def test_other_words_arent_left_under_a_field(self):
+        got, _ = run("medEditForm({key: 'k', own: {id: 1}, name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]})",
+                     ["type('Name', ''); send()", "[...BODY.querySelectorAll('button')].find(b => b.textContent === 'Stopped today').click()"])
+        self.said_at(got[0], "Name", "Give the medication's name.")
+        self.assertTrue(got[1]["said"].startswith("Stopped "))
+        self.assertEqual([got[1]["last"], got[1]["invalid"]], [True, None])
+
     def test_the_other_forms(self):
         for form, field, words in (("rqForm(null)", "Sent to", "Say who the request went to."), ("fuForm(null)", "What to do", "Say what the follow-up is."),
                                    ("famEditForm(null)", "Relative", "Say who the relative is (mother, brother…).")):
