@@ -1243,6 +1243,11 @@ class RecordsPageStart(unittest.TestCase):
         self.assertTrue(out)
         self.assertNotIn(None, out)
 
+    def test_a_phones_data_isnt_said_to_come_from_one_phones_app(self):
+        for name in ("health.js", "drawer.js"):   # (an iPhone's comes from Apple Health)
+            with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                self.assertNotIn("via Health Connect", f.read(), name)
+
     def test_watch_data_or_cycle_not_loaded_isnt_none(self):
         watch = "The watch data couldn't be loaded, so readings from a phone, watch or scale are missing here. Try again"
         cycle = "Cycle tracking, where it's on, couldn't be loaded. Try again"
