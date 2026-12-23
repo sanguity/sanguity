@@ -35,7 +35,8 @@ The same money can arrive two of those ways, so annotate() works out, for every 
             payments with no link and no mark {"claim": ""} ("no claim"), the claim whose share is the same
             amount, dated from MATCH_BEFORE days before to MATCH_AFTER days after it, with a payee sharing a word
             with the provider (one that tells it apart, not "pharmacy" or "clinic"; a name with none only the same name:
-            words, named): the nearest in time, one payment per claim. Then, for a claim still with none, a payment of the
+            words, named; then, where one side says no more than the kind of place, "Pharmacy" for CVS Pharmacy, that kind:
+            _rounds): the nearest in time, one payment per claim. Then, for a claim still with none, a payment of the
             amount of the bill lined up with it, or payments to that provider that add up to the share, or the bill,
             exactly (_pay_shares); a sum short of it is left unmatched. Premiums and refunds are never matched.
   counted   a claim share is counted only while no payment is matched to it: once one is, the payments are what
@@ -221,6 +222,20 @@ def named(name):
     return words(name) or ({"=" + n} if (n := " ".join(str(name or "")[:MAX_NAME].lower().split())) else set())
 
 
+def kinds(name):
+    """The words of a payee or provider that say the kind of place, for _rounds: "Pharmacy", "Physical therapy", "Hospital". Not
+    care or store alone, which two kinds share."""
+    return words(name, _WORDS_IGNORED - {"hospital", "clinic"} | {"care", "store"}) & (_KINDS | {"hospital", "clinic"})
+
+
+def _rounds():
+    """How names are compared, in turn, each for what the ones before left: [(a seeker's name -> its words, an item's)]. By
+    named; then, where one of the two has no word that tells it apart ("Pharmacy" typed for CVS Pharmacy), by the kind of
+    place both say. Two that each have one (Walgreens, CVS) are never compared by it."""
+    plain, telling = (lambda n: set() if words(n) else kinds(n)), (lambda n: kinds(n) if words(n) else set())
+    return [(named, named), (plain, kinds), (telling, plain)]
+
+
 def _alike(a, b):
     """Whether two payees may be one, for the same payment arriving twice: (words, words with the kinds of care) of each. A
     word that tells them apart in common; where either has none, any word, or a name with none at all."""
@@ -241,6 +256,16 @@ def _toks(w):
     item with no words under "*none", else under each of its words. A seeker with no words is alike every item; one with
     words, those under its words and "*none"."""
     return list(w) + ["*none"] if w else ["*all"]
+
+
+def _nearest_named(seekers, items, *how):
+    """_nearest by names, in _rounds: seekers and items have their name where _nearest's have its words. One with no name at
+    all is alike every other, as _nearest has it, in the first round only."""
+    for n, (of, to) in enumerate(_rounds()):
+        a = [(*s[:3], w, s[4]) for s in seekers if (w := of(s[3])) or not n]
+        b = [(*i[:3], w, i[4]) for i in items if (w := to(i[3])) or not n] if a else []
+        if b:
+            _nearest(a, b, *how)
 
 
 def _nearest(seekers, items, lo, hi, free_seeker, free_item, link):
@@ -469,10 +494,10 @@ def annotate(db, pid, data, imps=()):
             link(p, ckeys[k], "marked" if p["_m"].get("claim") else "typed")
     # then each payment of a claim's amount, MATCH_BEFORE days before to MATCH_AFTER after it, to a payee alike: the
     # nearest in time first (_nearest)
-    _nearest([(p["i"], p["_day"], _cents(p["_amt"]), named(p["_p"].get("payee")), p) for p in counted
+    _nearest_named([(p["i"], p["_day"], _cents(p["_amt"]), p["_p"].get("payee"), p) for p in counted
               if p["claim"] is None and p["_m"].get("claim") != "" and named(p["_p"].get("payee")) and p["_day"] is not None and p["_amt"] > 0
               and not p["premium"]],
-             [(cl["id"], cl["_d"], (_cents(cl["owe"]),), named(cl["_prov"]), cl) for cl in claims if not cl["by"] and named(cl["_prov"])],
+             [(cl["id"], cl["_d"], (_cents(cl["owe"]),), cl["_prov"], cl) for cl in claims if not cl["by"] and named(cl["_prov"])],
              -MATCH_BEFORE, MATCH_AFTER, lambda p: p["claim"] is None, lambda cl: not cl["by"], lambda p, cl: link(p, cl, "auto"))
     bills = costplan.lined_up(data, kept, {c["id"]: (c["paid"], c["by"]) for c in claims}, edits.marked_keys)
     _pay_bills(counted, bills)
@@ -561,27 +586,35 @@ def _pay_bills(counted, bills):
 
     # each payment's and bill's words worked out once, and no list of every (payment, bill) pair: thousands of each, of
     # one day, took seconds to minutes and ran out of memory on every read of the profile
-    who = {b["id"]: named(b.get("provider")) for b in open_.values()}
     pays = sorted((p for p in counted if free(p) and p["_day"] is not None and p["_amt"] > 0), key=lambda p: (p["_day"], p["i"]))
-    payee = [named(p["_p"].get("payee")) for p in pays]
-    _nearest([(p["i"], p["_day"], _cents(p["_amt"]), payee[k], p) for k, p in enumerate(pays)],
-             [(b["id"], _day(b.get("service")), (_cents(_money(b.get("amount"))),), who[b["id"]], b) for b in open_.values()],
+    _nearest_named([(p["i"], p["_day"], _cents(p["_amt"]), p["_p"].get("payee"), p) for p in pays],
+             [(b["id"], _day(b.get("service")), (_cents(_money(b.get("amount"))),), b.get("provider"), b) for b in open_.values()],
              -MATCH_BEFORE, MATCH_AFTER, lambda p: p["bill"] is None, lambda b: not b["payments"],
              lambda p, b: link(p, b, "auto"))
     # parts, the oldest bill first
     _parts([p for p in pays if p["bill"] is None],
-           [(_money(b.get("amount")), _day(b.get("service")), who[b["id"]], b)
+           [(_money(b.get("amount")), _day(b.get("service")), b.get("provider"), b)
             for b in sorted(open_.values(), key=lambda b: (str(b.get("service") or ""), b["id"])) if not b["payments"]],
            lambda b: bool(b["payments"]), lambda p, b: link(p, b, "auto"))
 
 
 def _parts(pays, items, done, link, looks=math.inf):
-    """Pair with each item (amount, day, names, item) in turn, unless done(item), the payments of pays (in date order) that
+    """Pair with each item (amount, day, name, item) in turn, unless done(item), the payments of pays (in date order) that
     add up to it exactly: dated in its days (as _pay_bills says), to a payee sharing a name's word, each less than it,
-    taken while their sum stays within it. link(payment, item) pairs them. looks: the payments looked at in all, at most."""
+    taken while their sum stays within it. link(payment, item) pairs them. looks: the payments looked at in all, at most, in
+    each of _rounds."""
+    for of, to in _rounds():
+        a = [p for p in pays if p["claim"] is None and p["bill"] is None and of(p["_p"].get("payee"))]
+        b = [(amt, d, w, it) for amt, d, n, it in items if not done(it) and (w := to(n))] if a else []
+        if b:
+            _parts_round(a, b, of, done, link, looks)
+
+
+def _parts_round(pays, items, of, done, link, looks):
+    """_parts, the names compared one way: of(payee) its words, each item's worked out."""
     # only a payment still free whose payee shares a word can be one, so each item looks through those of its words, in
     # date order, those taken since passed for good (_Free)
-    payee = [named(p["_p"].get("payee")) for p in pays]
+    payee = [of(p["_p"].get("payee")) for p in pays]
     by_word = {}
     for k in range(len(pays)):
         for w in payee[k]:
@@ -651,11 +684,11 @@ def _pay_shares(counted, claims, bills, link):
                    and named(p["_p"].get("payee"))), key=lambda p: (p["_day"], p["i"]))
     if not pays:
         return
-    _nearest([(p["i"], p["_day"], _cents(p["_amt"]), named(p["_p"].get("payee")), p) for p in pays],
-             [(b["id"], _day(b.get("service")), (_cents(_money(b.get("amount"))),), named(b.get("provider")), b) for b in billed],
+    _nearest_named([(p["i"], p["_day"], _cents(p["_amt"]), p["_p"].get("payee"), p) for p in pays],
+             [(b["id"], _day(b.get("service")), (_cents(_money(b.get("amount"))),), b.get("provider"), b) for b in billed],
              -MATCH_BEFORE, MATCH_AFTER, free, lambda b: not paid(b), pay)
-    items = [(cl["_d"] or 0, 0, cl["id"], (cl["owe"], cl["_d"], named(cl["_prov"]), cl)) for cl in claims if not cl["by"]] + \
-            [(_day(b.get("service")) or 0, 1, b["id"], (_money(b.get("amount")), _day(b.get("service")), named(b.get("provider")), b)) for b in billed]
+    items = [(cl["_d"] or 0, 0, cl["id"], (cl["owe"], cl["_d"], cl["_prov"], cl)) for cl in claims if not cl["by"]] + \
+            [(_day(b.get("service")) or 0, 1, b["id"], (_money(b.get("amount")), _day(b.get("service")), b.get("provider"), b)) for b in billed]
     _parts([p for p in pays if free(p)], [x[3] for x in sorted(items, key=lambda x: x[:3])], paid, pay, MAX_LOOKS)
     for b in bills:
         if b.get("claim") in shares:

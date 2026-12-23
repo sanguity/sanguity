@@ -30,6 +30,8 @@ from datetime import date, timedelta
 
 from . import calendar, crypto, db as dbm, stale
 from .importers import common
+from .importers._claims import VOIDED
+from .medications import VOID_STATUS
 
 PLAN_FIELDS = ("start", "deductible", "oop", "familyDeductible", "familyOop")
 MAX_AMOUNT = 10_000_000
@@ -273,11 +275,15 @@ def years(data, typed, flows=()):
 # A bill is lined up against a claim: the one a person chose (its key in "claim"), none ("claim": "", "no claim yet"),
 # else the claim worked out the way payments are matched (oop.py): the provider sharing a word with the claim's, the
 # date of service within BILL_DAYS days of the claim's, the amount billed the claim's share or its billed amount first,
-# then the nearest in time (not one for over twice what was billed on the claim: that is another visit's); one bill a claim. A claim imported later is offered then, as it's worked out each time.
+# then the nearest in time (not one for over twice what was billed on all that provider's claims in those days: that is
+# another visit's); one bill a claim. A claim imported later is offered then, as it's worked out each time.
 # Served as data["oop"]["bills"]: [{id, service, provider, amount, due, claim (event id), match ("marked" | "auto" |
 # None), none (said to have no claim yet), owe (the claim's share), paid (payments matched to that claim, or with no
 # claim to the bill itself, its paidBy "auto": oop._pay_bills, #1193),
-# payments ([i]), file (the document's event id), by, at, changed, changed_by, rev (#1563)}], newest service first.
+# payments ([i]), file (the document's event id), by, at, changed, changed_by, rev (#1563), and with a claim charge (the amount is
+# all that was billed on it, or on that provider's claims of those days, and the plan covered some of it: no more than its
+# share is asked for) and others (the shares of that provider's other claims in those days, the bill maybe for them too)}],
+# newest service first.
 
 BILL_DAYS = 3
 MAX_BILLS = 2000
@@ -360,31 +366,74 @@ def lined_up(data, kept, claim_paid, keys_of):
     # every pair, which with thousands of each took seconds and ran out of memory on every read of the profile)
     # (a bill whose chosen claim is gone isn't worked out instead)
     seekers = [(x["id"], date.fromisoformat(x["service"]).toordinal(), oop._cents(_money(x["amount"])),
-                oop.named(x["provider"]), x)
+                x["provider"], x)
                for x, b in zip(out, kept) if x["claim"] is None and not x["none"] and not b.get("claim")]
-    items = []
+    items, asks = [], {}   # asks: a claim's billed amount, or its share where that's more
     for c in claims:
         try:
             d = date.fromisoformat(c["d"][:10]).toordinal()
         except ValueError:
             continue
-        items.append((c["id"], d, {oop._cents(_money(c.get(k))) for k in ("owe", "billed")},
-                      oop.named(c.get("prov") or c.get("title")), c))
+        asks[c["id"]] = max(0.0, _money(c.get("billed")), _money(c.get("owe")))
+        if asks[c["id"]] or not VOIDED.match(str(c.get("status") or "")):   # (a voided one, counted as $0, is no bill's)
+            items.append((c["id"], d, {oop._cents(_money(c.get(k))) for k in ("owe", "billed")}, c.get("prov") or c.get("title"), c))
+    # the claims of a day under each word of their provider, so a bill is held against all its provider's in a step or two
+    alike = {c["id"]: oop.named(name) | oop.kinds(name) for _, _, _, name, c in items}
+    on = {c["id"]: d for _, d, _, _, c in items}
+    total, most = {}, {}   # (day, word) -> what its claims ask together; its claims, the one that asks most last
+    for _, d, _, _, c in items:
+        for w in alike[c["id"]]:
+            total[d, w] = total.get((d, w), 0.0) + asks[c["id"]]
+            most.setdefault((d, w), []).append(c)
+    for v in most.values():
+        v.sort(key=lambda c: (asks[c["id"]], -c["id"]))
+
+    def shared(x, c):   # the words a bill's provider and a claim's have in common: those that tell them apart, else the kind of place
+        return oop.named(x["provider"]) & alike[c["id"]] or oop.kinds(x["provider"]) & alike[c["id"]]
+
+    def days(sums, x, ws, ds=None):   # sums' largest over the words, of the bill's days
+        day = date.fromisoformat(x["service"]).toordinal()
+        return round(max((sum(sums.get((d, w), 0.0) for d in ds or range(day - BILL_DAYS, day + BILL_DAYS + 1)) for w in ws), default=0.0), 2)
 
     def link(x, c):
-        most = 2 * max(_money(c.get("billed")), _money(c.get("owe")))
-        if 0 < most < _money(x["amount"]) - 0.005:   # far more than the claim's: left for a person to choose
-            return
+        # a bill for over twice what the claim asks is another's of that provider's that day, where one asks enough, or one
+        # for several claims; far more than all of theirs in its days, it's left for a person to choose
+        amount, ws = _money(x["amount"]) - 0.005, shared(x, c)
+        if 2 * asks[c["id"]] < amount:
+            best = c
+            for w in ws:
+                v = most[on[c["id"]], w]
+                while v and v[-1]["id"] in taken:
+                    v.pop()
+                if v and asks[v[-1]["id"]] > asks[best["id"]]:
+                    best = v[-1]
+            if 2 * asks[best["id"]] >= amount:
+                c = best
+            elif asks[c["id"]] and 2 * days(total, x, ws) < amount:
+                return
         x["claim"], x["match"] = c["id"], "auto"
         taken.add(c["id"])
 
     free_bill, free_claim = (lambda x: x["claim"] is None), (lambda c: c["id"] not in taken)
-    oop._nearest(seekers, items, -BILL_DAYS, BILL_DAYS, free_bill, free_claim, link)
-    oop._nearest([(i, d, "*", w, x) for i, d, _, w, x in seekers], [(i, d, ("*",), w, c) for i, d, _, w, c in items],
+    oop._nearest_named(seekers, items, -BILL_DAYS, BILL_DAYS, free_bill, free_claim, link)
+    oop._nearest_named([(i, d, "*", w, x) for i, d, _, w, x in seekers], [(i, d, ("*",), w, c) for i, d, _, w, c in items],
                  -BILL_DAYS, BILL_DAYS, free_bill, free_claim, link)
+    # what a bill asks beyond its claim's share (costs.js billsBeyond) leaves out a full charge, and other claims' shares
+    billed, owed = {}, {}   # (day, word) -> of the claims no bill is lined up with
+    for _, d, _, _, c in items:
+        if c["id"] not in taken:
+            for w in alike[c["id"]]:
+                billed[d, w] = billed.get((d, w), 0.0) + max(0.0, _money(c.get("billed")))
+                owed[d, w] = owed.get((d, w), 0.0) + max(0.0, _money(c.get("owe")))
     by_id = {c["id"]: c for c in claims}
     for x in out:
         if x["claim"] is not None:
-            x["owe"] = _money(by_id[x["claim"]].get("owe"))
+            c = by_id[x["claim"]]
+            x["owe"], own, amount = _money(c.get("owe")), _money(c.get("billed")), _money(x["amount"])
+            ws = shared(x, c) if c["id"] in alike else ()
+            covered = not VOID_STATUS.search(str(c.get("status") or "").replace("_", " ")) and (x["owe"] > 0 or _money(c.get("paid")) > 0)
+            x["charge"] = covered and any(abs(own + more - amount) < 0.005 for more in (
+                0.0, *(days(billed, x, [w], ds) for w in ws for ds in ([on[c["id"]]], None))))
+            x["others"] = 0.0 if abs(own - amount) < 0.005 else days(owed, x, ws)
             x["paid"], x["payments"] = claim_paid.get(x["claim"], (0.0, []))
     return sorted(out, key=lambda x: (x["service"], x["id"]), reverse=True)

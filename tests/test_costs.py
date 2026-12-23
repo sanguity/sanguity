@@ -442,6 +442,52 @@ class Costs(unittest.TestCase):
             return o["bills"][0]["claim"], o["years"][0]["notPaid"]
         self.assertEqual([lined(80.0, 500), lined(80.0, 95), lined(0.0, 500, 0.0)], [(None, 520.0), (1, 20.0), (1, 0.0)])
 
+    def test_5h_one_bill_for_several_claims_is_counted_with_them(self):
+        """A bill for several claims of a day isn't counted on top of their shares, and is lined up with the claim that asks
+        enough for it where one does; what it asks beyond is none of the others' shares."""
+        def c(i, owe, billed, d="2026-04-10", prov="Pine Ridge Clinic", **k):
+            return {"id": i, "d": d, "owe": owe, "billed": billed, "paid": 10.0, "prov": prov, **k}
+        for costs, amount, claim, owed in (([c(i, 100.0, 100.0) for i in (1, 2, 3)], 300, 1, 300.0), ([c(1, 20.0, 80.0), c(2, 460.0, 600.0)], 480, 2, 480.0),
+                                           ([c(1, 30.0, 60.0), c(2, 120.0, 300.0, "2026-04-10")], 150, 2, 150.0), ([c(1, 20.0, 80.0), c(2, 460.0, 600.0, "2026-04-12")], 480, 1, 480.0),
+                                           ([c(1, 20.0, 80.0), c(2, 460.0, 600.0, prov="Oak Dental")], 480, None, 960.0),
+                                           ([c(1, 20.0, 80.0), c(2, 460.0, 600.0, "2026-04-20")], 480, None, 960.0)):
+            with self.subTest(amount=amount, costs=costs):
+                o = self.alone(costs, [], bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": amount}])
+                self.assertEqual((o["bills"][0]["claim"], o["years"][0]["notPaid"]), (claim, owed))
+        o = self.alone([c(1, 20.0, 80.0), c(2, 460.0, 600.0)], [], bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": 480}])
+        self.assertEqual((o["bills"][0]["others"], o["bills"][0]["charge"]), (20.0, False))
+        o = self.alone([c(1, 0.0, 0.0, status="Voided"), c(2, 50.0, 90.0)], [], bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": 70}])
+        self.assertEqual(o["bills"][0]["claim"], 2, "a voided claim is no bill's")
+
+    def test_5h_a_full_charge_asks_nothing_beyond_the_share(self):
+        """A bill typed at all that was billed, on one claim or several of those days, is marked so; not where the plan
+        covered none of it (denied, or no share and nothing paid)."""
+        def charge(amount, *costs):
+            return self.alone([{"id": i + 1, "d": "2026-04-10", "prov": "Pine Ridge Clinic", **c} for i, c in enumerate(costs)], [],
+                              bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": amount}])["bills"][0]["charge"]
+        a, b = {"billed": 1000.0, "paid": 600.0, "owe": 250.0}, {"billed": 500.0, "paid": 300.0, "owe": 60.0}
+        self.assertEqual([charge(1000, a), charge(1500, a, b), charge(1000, {**a, "owe": 0.0}), charge(900, a)], [True, True, True, False])
+        self.assertEqual([charge(1000, {**a, "status": s}) for s in ("Denied", "PROVIDER_DENIED", "Not covered")], [False] * 3)
+        self.assertFalse(charge(1000, {**a, "owe": 0.0, "paid": 0.0}))
+
+    def test_5g_a_name_that_says_only_the_kind_of_place(self):
+        """"Pharmacy" or "Physical therapy" typed for a payment or a bill is the claim's of that kind; two that each have a
+        name of their own, or say another kind, aren't, and a payment to the name itself comes first."""
+        def paid(prov, payee, **k):
+            return self.alone([{"id": 1, "d": "2026-04-10", "owe": 30.0, "prov": prov}], [("2026-04-11", payee, 30.0)], **k)["years"][0]["notPaid"]
+        for prov, payee in (("Valley Physical Therapy", "Physical therapy"), ("Cvs Pharmacy", "Pharmacy"), ("Dental Care Associates", "DENTAL CARE ASSOC"),
+                            ("Urgent Care Center", "URGENT CARE"), ("Mercy General Hospital", "Hospital"), ("Pharmacy", "CVS Pharmacy")):
+            with self.subTest(payee):
+                self.assertEqual(paid(prov, payee), 0.0)
+        for prov, payee in (("Dental Care Associates", "Urgent Care"), ("Valley Physical Therapy", "Summit Physical Therapy"), ("Cvs Pharmacy", "Clinic"), ("Cvs Pharmacy", "Medical")):
+            with self.subTest(payee):
+                self.assertEqual(paid(prov, payee), 30.0)
+        costs = [{"id": 1, "d": "2026-04-10", "owe": 30.0, "prov": "Cvs Pharmacy"}]
+        o = self.alone(costs, [("2026-04-10", "Pharmacy", 30.0), ("2026-04-20", "CVS", 30.0)])
+        self.assertEqual([p["claim"] for p in o["payments"]], [None, 1])
+        o = self.alone(costs, [("2026-04-11", "Pharmacy", 10.0), ("2026-04-20", "Pharmacy", 20.0)], bills=[{"service": "2026-04-10", "provider": "Pharmacy", "amount": 30}])
+        self.assertEqual((o["bills"][0]["claim"], o["years"][0]["notPaid"]), (1, 0.0), "a bill, and a share paid in parts, the same")
+
     def test_5i_a_claims_share_paid_in_parts_or_by_its_bill(self):
         """A share paid in instalments that add up to it, or by the amount of the bill lined up with it, is paid: counted once,
         as the payments, and no longer not yet paid. A sum short of it pays none of it, as before, and a payment said to
@@ -904,15 +950,15 @@ def _crowd(n_pays, n_claims, n_bills, came="one"):
     """n_pays payments of $50, n_claims claims owing $50 and n_bills bills of $100, all of one day and one provider,
     through oop.annotate (marks, plan years and bills stubbed, as no database is used): how many payments were folded
     into another, matched to a claim and to a bill, and how many bills were lined up with a claim. came: "one" (all
-    from one import), "own" (each from an import of its own) or "via" (one import, each from an export of its own)."""
+    from one import; "short" of $7 each; "kind" and the bills to "Clinic" alone), "own" (each from an import of its own) or "via" (one import, each from an export of its own)."""
     from server import costplan
     oop.marks = lambda db, pid: {}
     costplan.plans = lambda db, pid: []
-    kept = [{"id": j, "service": "2025-01-01", "provider": CLINIC, "amount": 100.0, "claim": None} for j in range(n_bills)]
+    kept = [{"id": j, "service": "2025-01-01", "provider": "Clinic" if came == "kind" else CLINIC, "amount": 100.0, "claim": None} for j in range(n_bills)]
     costplan.bills = lambda db, pid: kept
     events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(n_claims)]
     costs = [{"id": j, "d": "2025-01-01", "owe": 50.0, "billed": 50.0, "prov": CLINIC, "status": "Paid"} for j in range(n_claims)]
-    pays = [{"d": "2025-01-01", "amount": 7.0 if came == "short" else 50.0, "payee": CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
+    pays = [{"d": "2025-01-01", "amount": 7.0 if came == "short" else 50.0, "payee": "Clinic" if came == "kind" else CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
             for j in range(n_pays)]
     data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
     o = oop.annotate(None, 1, data, list(range(n_pays)) if came == "own" else [1] * n_pays)["oop"]
@@ -956,6 +1002,9 @@ class Crowded(unittest.TestCase):
 
     def test_payments_that_add_up_to_no_claim(self):
         self.assertEqual(self.run_bounded(6000, 6000, 0, "short"), (0, 0, 0, 0), "$7 payments never add up to $50")
+
+    def test_names_that_say_only_the_kind_of_place(self):
+        self.assertEqual(self.run_bounded(6000, 6000, 1000, "kind"), (0, 6000, 0, 1000))
 
     def test_payments_and_bills(self):
         self.assertEqual(self.run_bounded(40000, 0, 4000), (0, 0, 8000, 0), "two $50 payments for each $100 bill")
