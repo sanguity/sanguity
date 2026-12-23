@@ -43,8 +43,8 @@ payments spreadsheet its categories and words, never "Every row is care".
 beside them. An upload is read by one importer; what was chosen (a zip, a loose file, a dropped export's folder) that
 it read nothing of, and that some importer would read by itself, is named to the person (`importers.unread`). Without
 `reads`, a thing is this format's when `detect` finds it to be. An importer whose `parse` takes files its `detect`
-scores 0, or reads only one file of its kind, needs it. `EXPORT = True` (with `reads`): `reads` is an export's files,
-which are one thing where a folder was dropped.
+scores 0, or reads only one file of its kind, needs it. `exports(files) -> {root: set}` (optional): each export of this
+format at any depth, with its own files (`common.under`); each is one thing where a folder was dropped.
 
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and

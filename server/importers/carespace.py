@@ -26,13 +26,12 @@ another clinic's export can have a document of the same name. Series: "loinc:<co
 import collections, hashlib, json, posixpath, re
 
 from . import ccda
-from .common import text_results
+from .common import text_results, under
 from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
                      json_cost, json_too_large, real, report_flag, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
-EXPORT = True   # reads() is one export's files (importers.unread)
 DEFAULT_ORG = "CareSpace clinic"
 
 RESULTS, PANELS = "api/lab_results.json", "api/lab_panels.json"
@@ -72,12 +71,16 @@ def _root(files):
     return None
 
 
+def exports(files):
+    """(importers.unread) {root: files} of each export: its own folders and visit records."""
+    roots = {p[:-len(RESULTS)] for p in files if p == RESULTS or p.endswith("/" + RESULTS)}
+    roots = {r for r in roots if r + PANELS in files}
+    return under(files, roots, lambda _, below: below.startswith(("api/", "documents/")) or below in CCDS)
+
+
 def reads(files):
-    """(importers.unread) The export's own folders and visit records, under its root."""
-    root = _root(files)
-    if root is None:
-        return set()
-    return {p for p in files if p.startswith((root + "api/", root + "documents/")) or p in [root + c for c in CCDS]}
+    """(importers.unread) parse() reads one export (_root)."""
+    return exports(files).get(_root(files), set())
 
 
 def _head(path, n=4096):

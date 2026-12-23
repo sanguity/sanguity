@@ -61,12 +61,11 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 from . import fhir
-from .common import not_finite_left_out
+from .common import not_finite_left_out, under
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
 LABEL = "Apple Health (export.xml)"
-EXPORT = True   # reads() is one export's files (importers.unread)
 READS_CYCLE = True   # parse(files, cycle=True) reads cycle records too (jobs.py, only while tracking is on; #223)
 
 HEAD_BYTES = 256 * 1024   # Apple's DTD is ~10 KB; the <HealthData root follows it
@@ -168,15 +167,21 @@ def _export_file(files):
     return None
 
 
+def exports(files):
+    """(importers.unread) {folder: files} of each export: export.xml, the clinical document beside it, its folders."""
+    roots = {p[:p.rfind("/") + 1] for p in files
+             if p.rsplit("/", 1)[-1].lower() == "export.xml" and b"<HealthData" in _head(files[p])}
+    held = ("electrocardiograms/", "workout-routes/", "clinical-records/")
+    return under(files, roots, lambda _, below: below.lower() in ("export.xml", "export_cda.xml") or below.startswith(held))
+
+
 def reads(files):
-    """(importers.unread) What an export holds: export.xml, the clinical document beside it, and its folders."""
+    """(importers.unread) parse() reads one export.xml (_export_file), and its export is left beside it."""
     path = _export_file(files)
     rel = next((r for r, p in files.items() if p == path), None)
     if rel is None:
         return set()
-    folder = rel[:rel.rfind("/") + 1]
-    held = ("electrocardiograms/", "workout-routes/", "clinical-records/")
-    return {p for p in files if p == rel or p == folder + "export_cda.xml" or p.startswith(tuple(folder + d for d in held))}
+    return {rel} | exports(files).get(rel[:rel.rfind("/") + 1], set())
 
 
 def _head(path, n=HEAD_BYTES):

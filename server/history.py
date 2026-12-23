@@ -140,7 +140,7 @@ def _entry(db, pid, imp):
     # masked, and the upload's, when another job still holds it, aren't: compared masked
     key = _payments.masked_filename if str(imp["format"]).startswith("payments-") else str
     missed = {key(n) for n in summary.get("unread_files") or []}
-    not_read = summary.get("unread") or []
+    not_read = sorted(_payments.masked_filename(n) for n in summary.get("unread") or [])   # long numbers always
     names = _shown(imp["format"], [n for n in names if key(n) not in missed])
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)

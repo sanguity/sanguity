@@ -43,13 +43,12 @@ import types
 import zipfile
 
 from . import ccda
-from .common import text_results
+from .common import text_results, under
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
-EXPORT = True   # reads() is the files of exports (importers.unread)
 
 ROOT = r"^(?P<root>(?:[^/]+/)*?)"
 PARTS = {   # what marks an export folder, and where its root is
@@ -83,10 +82,15 @@ def _roots(files):
     return {r: p for r, p in sorted(roots.items()) if set(p) & {"results", "messages", "letters"}}
 
 
-def reads(files):
-    """(importers.unread) Each export's own folders and visit list, under its root."""
+def exports(files):
+    """(importers.unread) {root: files} of each export: its own folders and visit list."""
     held = ("test-results/", "messages/", "letters/", "documents/", "visit-records/", "admissions.json")
-    return {p for root in _roots(files) for p in files if p.startswith(tuple(root + d for d in held))}
+    return under(files, set(_roots(files)), lambda _, below: below.startswith(held))
+
+
+def reads(files):
+    """(importers.unread) parse() reads every export in the upload."""
+    return set().union(*exports(files).values())
 
 
 def _looks_json(path):
