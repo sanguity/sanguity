@@ -1413,6 +1413,20 @@ class SignInEnded(unittest.TestCase):
                 with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
                     self.assertNotRegex(f.read(), r"decodeURIComponent\((location\.|u\.)?hash", name)
 
+    def test_a_page_open_across_an_update_offers_to_load_again(self):
+        with open(os.path.join(WWW, "js", "nav.js"), encoding="utf-8") as f:
+            nav = f.read()
+        code = nav[nav.index("let ranVersion = null"):nav.index('/* (#1597) for an admin, once after an update: "Updated')]
+        run = AWAY_PAGE + """var apiHeard = [], SHOWN = null, NOW = 1e12, ASKED = 0, SAYS = "0.4.0"; document.addEventListener = (e, f) => { SHOWN = f; }; Date.now = () => NOW;
+          document.getElementById = id => HAD.banner.find(b => b.attrs.id === id) || null;
+          var fetch = async () => ({ok: true}), api = (path, opts = {}) => { const got = Promise.resolve(new Response(JSON.stringify({version: SAYS}))); ASKED++; apiHeard.forEach(f => f(path, opts, got)); return got; };
+          """ + code + """(async () => { const said = () => HAD.banner.map(b => b.text()), out = [];
+            await api("me"); await turns(); out.push(said()); SAYS = "0.4.1"; SHOWN(); await turns(); out.push([said(), ASKED]);
+            NOW += 700000; SHOWN(); await turns(); out.push([said(), ASKED]); await api("me"); await turns(); out.push(said().length); return out; })().then(v => console.log(JSON.stringify(v)));"""
+        r = subprocess.run(["node", "-e", run], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [[], [[], 1], [["Sanguity was updated while this page was open. Reload the page"], 2], 1])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
