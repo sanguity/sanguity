@@ -228,6 +228,7 @@ const flaggedWords = (flags, form = "count") => FLAGGED_FORMS[form][0] + ([...fl
 /* (#1236) the tests with results given in words of which it can't be told whether their report flags them
    (server/crossmatch.py word_flags), three by name and how many more, said beside any sentence that none is outside its
    range (server/summary.py not_judged) */
+const expectedFirst = (xs, other) => [...xs.filter(other), ...xs.filter(x => !other(x))];   // (those whose report expects other words, so among the three)
 const wordsNotJudged = names => `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${(names.length - 3).toLocaleString("en-US")} more` : ""}: given in words, not judged here`;
 const NONE_IN_NUMBERS = "No result given in numbers";
 /* (#1670, whats-new 3) a count of flagged results by flaggedWords, as a heading ("3 results outside their reference

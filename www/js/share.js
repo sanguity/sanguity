@@ -168,12 +168,15 @@ const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0,
    beside its table's first rows, drawn 320 wide (app.css): over them, the history's start was too tall to break, and
    left pages a third empty (#501, #505) */
 function shChart(s) {
-  const pts = shPts(s.results).filter(q => Number.isFinite(q[1]));
+  // up to today: one dated ahead would be where the line ends. How many aren't drawn is said; the table has them, marked
+  const ahead = s.results.filter(p => p.ahead).length, note = ahead ? `${ahead.toLocaleString("en-US")} result${ahead === 1 ? "" : "s"} dated ahead of today ${ahead === 1 ? "isn't" : "aren't"} drawn.` : "";
+  const pts = shPts(s.results.filter(p => !p.ahead)).filter(q => Number.isFinite(q[1]));
   if (pts.length < 2) return null;
   const out = pts.filter(q => q[4]).map(q => q[4]);   // (#819: an "A" inside its range was counted "outside the range")
   return el("div", {class: "share-chart"}, ckSolo(pts, {unit: s.unit, print: {w: 320, h: 80},
-    label: `${s.label}: a chart of ${pts.length} results, ${shDay(pts[0].p.t)} to ${shDay(pts.at(-1).p.t)}${out.length ? `, ${out.length} ${flaggedWords(out)}` : ""}. The table under it lists each.`,
-    say: q => `${shWhen(q.p.t, q.p.offset)}: ${q.p.value}${s.unit ? " " + s.unit : ""}${q[4] ? " " + flagWord(q[4]) : ""}`}));
+    label: `${s.label}: a chart of ${pts.length} results, ${shDay(pts[0].p.t)} to ${shDay(pts.at(-1).p.t)}${out.length ? `, ${out.length} ${flaggedWords(out)}` : ""}. ${note ? note + " " : ""}The table under it lists each.`,
+    say: q => `${shWhen(q.p.t, q.p.offset)}: ${q.p.value}${s.unit ? " " + s.unit : ""}${q[4] ? " " + flagWord(q[4]) : ""}`}),
+    note ? el("p", {class: "hint", text: note}) : null);
 }
 /* a date, marked where the result is dated ahead of today (the server's "ahead") */
 const shAhead = (p, when) => p.ahead ? el("span", {}, ...keepDates(when), " ", el("small", {class: "muted", text: "dated ahead of today"})) : when;

@@ -241,17 +241,18 @@ function ovKeyLabs(lastDraw) {
     const n = newest.get(t)?.pts.at(-1).ts, picks = [...keyLabs, ...CFG.overview.keyLabs], key = picks.includes(s.name) || picks.includes(t), was = out.find(o => testOf(o.s) === t);
     if (was && ts > was.last.ts) was.old = false;
     if (n > ts || !(key || lastDraw && ts >= lastDraw - 14 * DAY)) continue;
-    if (p.unknown) unsure.push(nice(s.name));
+    if (p.unknown) unsure.push({name: nice(s.name), other: p.other});
     if (!p.flag) continue;
     if (was && ts > was.last.ts) out.splice(out.indexOf(was), 1);   // (its latest is the words)
     out.push({s, words: p, last: {ts}, key});
   }
   out.sort((a, b) => (b.key - a.key) || (b.s.n || 0) - (a.s.n || 0));
+  const unsureNames = expectedFirst(unsure, x => x.other).map(x => x.name);
   const ovInfo = explainTermsButton("overview-keylabs");
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
   const outSay = el("p", {class: "ov-out-say", text: out.length
     ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
-    : unsure.length ? `${NONE_IN_NUMBERS} is outside its reference range at its latest result; ${wordsNotJudged(unsure)}.` : "Nothing outside its reference range at its latest result."});
+    : unsure.length ? `${NONE_IN_NUMBERS} is outside its reference range at its latest result; ${wordsNotJudged(unsureNames)}.` : "Nothing outside its reference range at its latest result."});
   const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
     if (o.words) {   // (not a press: Labs charts numbers)
@@ -267,7 +268,7 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "r", text: refText(o.last)}),
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.old ? ", not repeated since" : "")})));
   }
-  if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsure) + "."}));
+  if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsureNames) + "."}));
   if (out.length > 14) flags.append(el("p", {class: "hint", text: `${out.length - 14} more in Labs.`}));
   flags.append(...present(ovLeftOut(out)));
   const groups = labGroups(shown);   // the series themselves, each looked up by itself (#438)

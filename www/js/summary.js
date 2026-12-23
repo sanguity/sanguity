@@ -274,6 +274,7 @@ function sumFind(s, since, labels) {
     if (n) has.push(n);
   }
   return [el("p", {class: "sum-find"}, ...find, "."),
+    ...(none && s.lead_ahead ? [el("p", {class: "sum-next", text: s.lead_ahead})] : []),   // (with none up to today, what's dated ahead)
     el("p", {class: "sum-next", text: has.length ? `With ${andList(has)}.` : `Nothing else is ticked.`})];
 }
 /* a measures block's cell (#225): a day, or a local wall time, in this person's format; else its text */
@@ -316,9 +317,7 @@ function renderPreview(s) {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(sumFlags(s.out_of_range), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
-        rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.not_judged
-          ? `No results given in numbers since then are outside the reference range on their own report. ${wordsNotJudged(s.not_judged)}.`   // (server/summary.py none_out)
-          : "No results since then are outside the reference range on their own report."), said("out_of_range"));
+        rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.none_out), said("out_of_range"));   // (server/summary.py none_out)
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
       parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},

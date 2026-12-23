@@ -523,10 +523,10 @@ def _build(db, link, today, section):
             # (#1236) a test whose latest is in words that may be flagged on their report or not: named, for the page's headline
             last = next((w for w in said if w["t"][:10] <= today), None)
             if last and last.get("unknown") and not any(last["t"] < p["t"] and p["t"][:10] <= today for p in lab["results"]):
-                unsure.append(lab["label"])
-            lab["texts"] = [{k: v for k, v in w.items() if k != "unknown"} for w in said]
+                unsure.append((not last.get("other"), lab["label"].lower(), lab["label"]))   # (those expecting other words first)
+            lab["texts"] = [{k: v for k, v in w.items() if k not in ("unknown", "other")} for w in said]
         if unsure:
-            out["notJudged"] = sorted(unsure, key=str.lower)
+            out["notJudged"] = [x[2] for x in sorted(unsure)]
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]

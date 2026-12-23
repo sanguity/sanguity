@@ -28,7 +28,7 @@ function joinSeries(labs) {
       p.editedDay = s.editedDay?.[n] || null;   // (needs-a-look 8, #1671: result_day edit applied)
       p.off = s.unlisted?.[n] ? [s.imp] : null; });   // (#950: the imports whose copy's reports were hidden by hand, util-app.js labDraws)
     (s.txt || []).forEach((p, n) => { p.editedDay = s.editedDay?.["t" + n] || null;
-      p.flag = s.txtFlags?.[n]?.flag || ""; p.range = s.txtFlags?.[n]?.range || ""; p.unknown = !!s.txtFlags?.[n]?.unknown;
+      p.flag = s.txtFlags?.[n]?.flag || ""; p.range = s.txtFlags?.[n]?.range || ""; p.unknown = !!s.txtFlags?.[n]?.unknown; p.other = !!s.txtFlags?.[n]?.other;
       p.imp = s.imp; });   // (#1236: a result in words, as its own report flags it)
     const k = s.name + "\u001f" + (s.uk ?? form.get(s.unit || "") ?? s.unit ?? "");
     const have = by.get(k);

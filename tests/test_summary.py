@@ -1645,12 +1645,14 @@ class SayTrue(unittest.TestCase):
         labs = [{"name": n, "unit": "mmol/L", "panel": "", "pts": [["2026-12-01", 1, None, None, ""], ["2099-05-01", 2, None, None, ""]]} for n in names]
         pid = self.profile({"events": [self.VISIT], "labs": labs})
         said = "Dated ahead of today: " + ", ".join(f"{n} (1 result)" for n in names) + "."
-        for sections in (("out_of_range",), ("trends",)):
-            s, text = self.build(pid, sections=sections)
-            self.assertIn(said, text, sections)
+        s, text = self.build(pid, sections=("out_of_range",))
+        self.assertIn(said, text)
+        s, text = self.build(pid, sections=("trends",))   # (a key lab among them is a trend: said with those, the rest after)
+        for n in names:
+            self.assertEqual(text.count(f"{n} (1 result)"), 1, n)
         s, text = self.build(pid, sections=("trends",), labs=["Sodium"])
-        self.assertIn("so not in Then, Now or Change: Sodium (1 result).", text)
-        self.assertIn("Dated ahead of today: Calcium (1 result), Chloride (1 result), Magnesium (1 result), Potassium (1 result).", text)
+        self.assertIn("so not in Then, Now or Change: Magnesium (1 result), Sodium (1 result).", text)   # (Magnesium: a key lab)
+        self.assertIn("Dated ahead of today: Calcium (1 result), Chloride (1 result), Potassium (1 result).", text)
 
     def test_a_result_in_words_its_report_flags_is_listed(self):
         pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
