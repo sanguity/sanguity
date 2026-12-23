@@ -2481,6 +2481,11 @@ var hideTip = () => {}, doseCounts = () => ({}), canEdit = () => false, shownTab
         self.assertTrue(all("2025" in r[1] for r in rows), rows)
         self.assertLess(heads.index("Supply"), heads.index("Pharmacy fills"))
 
+    def test_the_six_months_strips_have_a_key(self):
+        said = self.run_js("""renderMedications(), $("#medCurrent .about-words").textContent""", self.M)
+        for words in ("bar for each listing", "triangle under it for each pharmacy fill", "each dose logged, shorter for one skipped"):
+            self.assertIn(words, said)
+
 
 if __name__ == "__main__":
     unittest.main()

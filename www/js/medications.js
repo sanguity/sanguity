@@ -210,7 +210,9 @@ function renderMedications() {
   const today = todayDoses({id: "medToday", head: medCardHd("Today")});   // (none without a current medication)
   today?.classList.add("ov-card");
   // its Add a medication always there, for owners and editors (medmine.js, #1092), on its heading's right
-  const now = el("div", {class: "card ov-card", id: "medCurrent"}, medCardHd(`Current (${cur.length})`, medAddBtn()),
+  const now = el("div", {class: "card ov-card", id: "medCurrent"}, medCardHd(`Current (${cur.length})`,
+      aboutWords({title: "the strips of 6 months"}, "A bar for each listing, a new shade at each; a small triangle under it for each pharmacy fill; a short line over it for each dose logged, shorter for one skipped.",
+        "Under Current the 6 months run to today, under Past to the medication's last day."), medAddBtn()),
     el("p", {class: "hint", text: cur.length ? "Listed with no end, or with one to come, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
     cur.some(m => medBeside(m).length) ? el("p", {class: "hint", text: MED_SEVERAL}) : null,
     cur.length ? medRows("Current medications", ["Last fill", "Medication", "6 months", "Schedule"], cur, (m, f) => {
