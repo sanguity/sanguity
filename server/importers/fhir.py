@@ -333,9 +333,90 @@ def _age_range(r):
     return f"{lo}–{hi}" if lo and hi else f"from {lo}" if lo else f"to {hi}" if hi else ""
 
 
+def _said_of(o):
+    """What the source notes on an Observation: its Annotations (R4), else its comment (STU3), comments (DSTU2)."""
+    return _notes(o.get("note") if isinstance(o.get("note"), list) else None) or \
+        next((o[k].strip() for k in ("comment", "comments") if isinstance(o.get(k), str)), "")
+
+
 def _notes(notes):
     """A resource's Annotations' text, one paragraph each."""
     return "\n\n".join(n["text"].strip() for n in notes or [] if isinstance(n, dict) and isinstance(n.get("text"), str) and n["text"].strip())
+
+
+UNITS_OF_TIME = {"s": "second", "min": "minute", "h": "hour", "d": "day", "wk": "week", "mo": "month", "a": "year"}
+OFTEN = {"QD": "once a day", "BID": "2 times a day", "TID": "3 times a day", "QID": "4 times a day"}   # HL7's timing codes
+
+
+def _amount(q):
+    """A Quantity as a dose says it, "2.5 mg"; None for one that isn't a number with a unit."""
+    v, unit = (num(q.get("value")), q.get("unit") or q.get("code")) if isinstance(q, dict) else (None, None)
+    return f"{q.get('comparator') or ''}{fmt(v)} {unit}" if v is not None and isinstance(unit, str) and unit.strip() else None
+
+
+def _dose(d):
+    """_dose_said, None too for a Dosage not shaped as FHIR's."""
+    try:
+        return _dose_said(d)
+    except (AttributeError, TypeError):
+        return None
+
+
+def _dose_said(d):
+    """A Dosage in words: its text, else what its structured parts say ("2.5 mg, by mouth, once a day"). None for one
+    with a part this doesn't read (a taper's steps, days of the week, a rate): a dose is said whole or not at all."""
+    if isinstance(d.get("text"), str) and d["text"].strip():
+        return d["text"]
+    if set(d) - {"id", "sequence", "text", "doseAndRate", "doseQuantity", "doseRange", "route", "timing", "asNeededBoolean", "asNeededCodeableConcept"}:
+        return None
+    out, given = [], d.get("doseAndRate") or [d]
+    if not isinstance(given, list) or len(given) != 1 or not isinstance(given[0], dict) or d.get("doseAndRate") and set(given[0]) - {"id", "type", "doseQuantity", "doseRange"}:
+        return None
+    if "doseRange" in given[0]:
+        r = given[0]["doseRange"] if isinstance(given[0]["doseRange"], dict) else {}
+        lo, hi = _amount(r.get("low")), _amount(r.get("high"))
+        if not lo or not hi:
+            return None
+        out.append(f"{lo} to {hi}")
+    elif "doseQuantity" in given[0]:
+        out.append(_amount(given[0]["doseQuantity"]))
+    if "route" in d:
+        out.append(text_of(d["route"]))
+    if "timing" in d:
+        out.append(_often(d["timing"]))
+    if d.get("asNeededCodeableConcept"):
+        why = text_of(d["asNeededCodeableConcept"])
+        out.append(why and f"as needed for {why}")
+    elif d.get("asNeededBoolean"):
+        out.append("as needed")
+    return ", ".join(map(str, out)) if out and all(out) else None
+
+
+def _often(timing):
+    """A Timing in words, "2 times a day", "every 8 hours, for 10 days"; None for one with a part this doesn't read."""
+    if not isinstance(timing, dict) or set(timing) - {"id", "code", "repeat"}:
+        return None
+    r = timing.get("repeat")
+    if not r:
+        code = next(iter(codes(timing.get("code"))), None)
+        return OFTEN.get(str(code)) or text_of(timing.get("code")) or None
+    if not isinstance(r, dict) or set(r) - {"frequency", "period", "periodUnit", "periodUnits", "boundsDuration", "boundsPeriod"}:
+        return None
+    if isinstance(r.get("boundsPeriod"), dict) and r["boundsPeriod"].get("end"):
+        return None
+    n, per, unit = num(r.get("frequency", 1)), num(r.get("period")), UNITS_OF_TIME.get(str(r.get("periodUnit") or r.get("periodUnits")))
+    if not n or not per or not unit or n < 1 or per <= 0:
+        return None
+    each = f"every {unit}" if per == 1 else f"every {fmt(per)} {unit}s"
+    said = f"every {fmt(per)} {unit}s" if n == 1 and per != 1 else ("once" if n == 1 else f"{fmt(n)} times") + " " + \
+        (f"a{'n' if unit == 'hour' else ''} {unit}" if per == 1 else each)
+    if "boundsDuration" in r:
+        q = r["boundsDuration"] if isinstance(r["boundsDuration"], dict) else {}
+        long, of = num(q.get("value")), UNITS_OF_TIME.get(str(q.get("code") or q.get("unit")))
+        if not long or not of or q.get("comparator"):
+            return None
+        said += f", for {fmt(long)} {of}{'' if long == 1 else 's'}"
+    return said
 
 
 def codes(cc, system=None):
@@ -1035,6 +1116,16 @@ def parse(files):
             s["txt"].append([t, rep])
         return [name, rep, unit, rtxt, flag], bool(flag)
 
+    unread_dose = 0
+
+    def instructions(doses):
+        """A medication's instructions, each dose in words; one that can't be is counted, for the notes."""
+        nonlocal unread_dose
+        doses = [d for d in doses or [] if isinstance(d, dict) and set(d) - {"id", "sequence"}] if isinstance(doses, list) else []
+        said = [_dose(d) for d in doses]
+        unread_dose += None in said
+        return "; ".join(x for x in said if x)
+
     def obs_rows(o, panel, src, default=None):
         """Detail rows for an Observation (one per component for panels such as blood pressure); none for one whose
         date isn't on the calendar (#1360: left out, the parse says so), one with no date takes the report's (default)."""
@@ -1057,18 +1148,21 @@ def parse(files):
 
     def add_labitem(key, t, order, members, report, prov, status, lab, specimen, panel=None):
         """The result event of a report's members; False when none of them is left (each one's date impossible)."""
-        rows, keys, abn = [], [], 0
+        rows, keys, abn, notes = [], [], 0, []
         for o in members:
             src = lab or SOURCE
             rr, a = obs_rows(o, order if panel is None else panel, src, t)
             rows += rr
             keys += [rkey(o)] * len(rr)   # (#885) the Observation each row is: a day's key isn't one source's record
             abn += a
+            if rr and (said := _said_of(o)):   # the lab's note on it
+                notes.append((text_of(o.get("code")) or "Result", said))
         if not rows:
             return False
+        comments = [said if len(members) == 1 else f"{name}: {said}" for name, said in notes]
         det = {"type": "result", "order": order, "name": order, "collected": t[:16].replace("T", " "),
                "resulted": t[:10], "provider": prov, "status": status, "specimen": specimen, "lab": lab, "dx": [],
-               "rows": rows, "keys": keys, "report": report, "comments": []}
+               "rows": rows, "keys": keys, "report": report, "comments": comments}
         sub = " · ".join(x for x in [prov, status, lab] if x)
         i = b.add(t, "labitem", order, sub, det, abn=abn, hidden=1, key=key)
         day = t[:10]
@@ -1324,8 +1418,7 @@ def parse(files):
             rx = codes(r.get("medicationCodeableConcept"), RXNORM) or codes((med or {}).get("code"), RXNORM)
             prescriber = next((who_of(idx.get(a, r)) for a in r.get("authorizingPrescription") or []
                                if isinstance(idx.get(a, r), dict)), "")
-            det = {"type": "med", "instructions": "; ".join(d.get("text") for d in r.get("dosageInstruction") or []
-                                                            if isinstance(d, dict) and d.get("text")) or None,
+            det = {"type": "med", "instructions": instructions(r.get("dosageInstruction")) or None,
                    "status": cap(r.get("status") or "") or None, "src": pharmacy or SOURCE, "pharmacy": pharmacy or None,
                    "daysSupply": supply, "quantity": " ".join(x for x in [fmt(num(q.get("value"))) if num(q.get("value")) is not None
                                                                           else "", q.get("unit") or ""] if x) or None,
@@ -1380,7 +1473,7 @@ def parse(files):
                     or ((r.get("dispenseRequest") or {}).get("validityPeriod") or {}).get("start"))
             name = text_of(r.get("medicationCodeableConcept")) or idx.name(r.get("medicationReference"), r) or "Medication"
             dose = r.get("dosageInstruction") or r.get("dosage") or []
-            instr = "; ".join(d.get("text") for d in dose if isinstance(d, dict) and d.get("text"))
+            instr = instructions(dose)
             status = cap(r.get("status") or "")
             org = org_of(r)
             det = {"type": "med", "instructions": instr, "status": status, "src": org or who_of(r)}
@@ -1525,6 +1618,9 @@ def parse(files):
     # --- warnings
     gone = common.withdrawn_said(len(withdrawn - kept_obs), reports_withdrawn)
     warnings += gone
+    if unread_dose:
+        warnings.append(f"The dose of {unread_dose} medication{'s' if unread_dose != 1 else ''} is in a form Sanguity doesn't read, "
+                        "so it isn't shown, or not all of it: see the original for how to take it.")
     if skipped:
         parts = ", ".join(f"{_plain_kind(k)} ({n})" for k, n in sorted(skipped.items(), key=lambda kv: (-kv[1], kv[0])))
         warnings.append(f"Skipped {sum(skipped.values())} record{'s' if sum(skipped.values()) != 1 else ''} "
