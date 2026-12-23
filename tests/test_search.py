@@ -153,6 +153,15 @@ class Places(unittest.TestCase):
         for q in words:
             self.assertIn(["Records tabs", "Body and activity", "Records tab"], got[q], q)
 
+    def test_everyday_words(self):
+        tabs = ("for (const [t, w] of [['overview', 'Overview'], ['timeline', 'Timeline'], ['costs', 'Costs']]) { const n = document.createElement('a'); n.id = 'tab-' + t;"
+                " n.textContent = w; document.body.append(n); SgNav.TABS.push(t); }")
+        want = {"what i owe": "Bills", "undo upload": "Import history", "caregiver": "People", "family access": "People", "how i feel": "Journal",
+                "next appointment": "Overview", "upcoming": "Overview", "download my records": "Export everything"}
+        got = page_js(ASK % json.dumps([*want]), FILES, page() + tabs)
+        for q, title in want.items():
+            self.assertIn(title, [t for _, t, _ in got[q]], q)
+
     def test_log_out(self):
         for typed in ("log out", "logout", "sign out"):
             self.assertIn(["Actions", "Log out", "Your account"], search([typed])[typed])
