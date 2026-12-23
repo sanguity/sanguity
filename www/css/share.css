@@ -43,6 +43,7 @@
    in red only where it's flagged, its flag said in words beside it */
 .share-latest .share-range{display:block;margin-left:calc(var(--sp-4) + var(--sp-1));color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
 .share-latest .share-v{font-size:var(--fs-4);font-weight:var(--fw-semibold);white-space:nowrap}
+.share-latest .share-v.in-words{white-space:normal;overflow-wrap:anywhere}   /* a latest result given in words: wrapped, never past its cell */
 .share-latest tr.out>td>.share-v,.share .share-flag{font-weight:var(--fw-semibold);color:var(--crit)}
 .share-latest .share-when{display:block;color:var(--muted);font-size:var(--fs-2)}
 .share-latest td.share-pos{width:18%;min-width:88px}

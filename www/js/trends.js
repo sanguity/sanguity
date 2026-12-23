@@ -244,7 +244,7 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   // what its results in the period say, as the featured trend says it for the same lab and period (lab-ledger.js
   // labFinding, #1299): its latest is the latest up to the period's end
   const shown = pts.filter(p => Number.isFinite(p[1]));
-  if (!s.watch && shown.length) card.append(el("p", {class: "ov-feat-find chart-find", text: labFinding({...s, pts: s.pts.filter(p => p.ts <= state.to && Number.isFinite(p[1]))}, shown) + "."}));
+  if (!s.watch && shown.length) card.append(el("p", {class: "ov-feat-find chart-find", text: labFinding({...s, pts: s.pts.filter(p => p.ts <= state.to && Number.isFinite(p[1]))}, shown, state.to) + "."}));
   { const v = vitalLink(s); if (v) card.append(v); }   // a vital's readings at home, on Body and activity (#180, health.js)
   if (showTable) {
     card.append(scrollBox({class: "tablewrap", "aria-label": `${nice(s.name)}, as a table`}, el("table", {class: "data"}, el("thead", {}, el("tr", {}, ["Date", "Value", s.watch ? "Detail" : "Ref range"].map(h => el("th", {scope: "col", text: h})), el("th", {scope: "col"}, el("span", {class: "vh", text: "Flag"})))),
