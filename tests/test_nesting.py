@@ -169,6 +169,18 @@ class Bodies(unittest.TestCase):
                                        headers={"X-Sanguity": "1", "Content-Type": "application/json"}).status_code
         self.assertEqual((send(nesting.MAX_DEPTH - 1), send(nesting.MAX_DEPTH)), (422, 400))
 
+    def test_a_422_names_the_field_and_repeats_nothing_sent(self):
+        """NaN or Infinity where a word belongs: 422, not a 500; and the answer never holds the value, a password's too."""
+        send = lambda body: self.web.post("/api/login", content=body, headers={"X-Sanguity": "1", "Content-Type": "application/json"})
+        for word in ("NaN", "Infinity", "-Infinity", "1e999"):
+            r = send('{"username":%s,"password":"x"}' % word)
+            self.assertEqual((r.status_code, r.json()), (422, {"detail": [
+                {"type": "string_type", "msg": "Input should be a valid string", "loc": ["body", "username"]}]}), word)
+        r = send('{"username":{"a":"fictional-word"},"password":["fictional-secret"]}')
+        self.assertEqual([e["loc"] for e in r.json()["detail"]], [["body", "username"], ["body", "password"]])
+        self.assertNotIn("fictional", r.text)
+        self.assertEqual(send("{not json").status_code, 422)
+
     def test_every_route_that_parses_a_body_is_asked_first(self):
         """Each JSON route, asked at an ordinary address of its own, then with each word of the app's own addresses in each
         parameter's place, where an address that takes a photo or an upload by another method is met too: nesting is
