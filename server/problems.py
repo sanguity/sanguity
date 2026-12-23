@@ -96,6 +96,18 @@ def _none_kind(words):
     return "all" if re.match(r"(?:no known allerg\w*|no allerg\w*|nka)[^a-z]*$", words, re.I) else words.casefold()
 
 
+_NONE_ALONE = re.compile(r"nka|nkda|nkfa|no(?: known)? (?:(?:drug|medication|medicine|food|environmental) )?allerg(?:y|ies)", re.I)
+
+
+def none_code(p):
+    """The SNOMED CT code (NKA_CODES) for an allergy record whose whole words say none is known, of all kinds or of one;
+    None where they say anything else or more ("No known drug allergies except penicillin")."""
+    words = _allergy_name(p)
+    if not _NONE_ALONE.fullmatch(words):
+        return None
+    return {"all": "716186003", "drug": "409137002", "food": "429625007", "environment": "428607008"}.get(_none_kind(words))
+
+
 def none_known(data):
     """What the records say there are no known allergies of, [(words, [sources])]: one for each kind (_none_kind)."""
     out = {}
