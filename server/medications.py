@@ -52,7 +52,7 @@ Nothing here judges a dose, a gap or an overlap; the page shows the spans and th
 fills are matched to a medication by the same key and never stretch or start a span. Hidden events (edits.py) are
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
-import json, math, re
+import functools, json, math, re
 
 from . import bidi, clock
 
@@ -226,14 +226,23 @@ def _strengths(title):
                 into.add((float(f"{v * _IN_MG[unit]:.6g}"), "mg") if unit in _IN_MG else (v, unit))
                 if unit == "mg" and _PER_G.match(text, m.end()):
                     out.add((float(f"{v / 10:.6g}"), "%"))
-    return out or more
+    return frozenset(out or more)
+
+
+@functools.lru_cache(maxsize=10000)
+def _bare(strengths):
+    """The numbers of strengths given with no unit, or None where one has a unit."""
+    return None if any(u for _, u in strengths) else frozenset(n for n, _ in strengths)
 
 
 def apart(a, b):
     """Whether two titles of one medication give different strengths (their _strengths(); one that gives none, or fewer,
     isn't another; where one gives no unit, by their numbers)."""
-    if not all(any(u for _, u in x) for x in (a, b)):
-        a, b = {n for n, _ in a}, {n for n, _ in b}
+    if a <= b or b <= a:
+        return False
+    if _bare(a) is None and _bare(b) is None:
+        return True
+    a, b = {n for n, _ in a}, {n for n, _ in b}
     return not (a <= b or b <= a)
 
 
@@ -283,7 +292,7 @@ def _twins(spans):
     kept = [_strengths(lead(spans)["title"])]
     for s in reversed(more):
         mine = _strengths(s["title"])
-        if all(apart(mine, k) for k in kept):
+        if s.get("still") or all(apart(mine, k) for k in kept):   # (one "still" active is apart from every later one)
             kept.append(mine)
         else:
             s["twin"] = True
