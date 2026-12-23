@@ -59,7 +59,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, person, preview,
+from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, oop, person, preview,
                profiles as prof, records, routes_person, unitchoices, unitreview, uploads, watch_store)
 from . import clock, lab_pages   # "What is this test?" pages (#163)
 from . import explanations   # what records mean, in plain words (#1520)
@@ -563,6 +563,9 @@ def _manual(pid, body, request, s, db, attached):
             routes_person.apply(db, s, pid, lambda have: {"heights": [h for h in have["heights"] if h["date"] not in days] + heights},
                                 request, {"change": "add", "typed": True})
             counts["heights_set"] = len(heights)   # put in About this person; "heights" is an export's offered ones (#223)
+        if body.keep_duplicates and (new.get("outOfPocket") or {}).get("payments"):
+            now = (records.assemble(db, pid) or {}).get("outOfPocket") or {}
+            manual_items.own_payment_keys(new, [oop.payment_key(p) for p in now.get("payments") or [] if isinstance(p, dict)])
         attached.keep(used)   # also with no import: a photo whose record was left out goes from the upload sent
         if preview.adds_anything(new) or watch:   # heights alone aren't an import: nothing for undo to take away
             keepdocs, counts["documents"] = prof.index_documents(db, pid, new["details"], lambda url: files.get(url))
