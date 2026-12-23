@@ -95,6 +95,19 @@ class Relatives(unittest.TestCase):
                                    said("Brother", "b", ("Colon cancer", "38"), deceased=False)),
                          [["Brother", "Heart attack (onset age 45)", "Deceased, age 45"], ["Brother", "Colon cancer (onset age 38)", "Living"]])
 
+    def test_a_brother_nothing_tells_apart_is_one(self):
+        """A record's "Brother: colon cancer" and "Brother: living" typed in read as two brothers."""
+        rec, typed = said("Brother", "a", ("Colon cancer", "38")), said("Brother", "own:1", src="Typed in", deceased=False)
+        for xs in ((rec, typed), (typed, rec)):
+            self.assertEqual(self.both(*xs), [["Brother", "Colon cancer (onset age 38)", "Living"]])
+        more = said("Brother", "b", ("Colon cancer", "38"), ("Asthma", ""), src="Lakeside")
+        self.assertEqual(self.both(rec, more), [["Brother", "Colon cancer (onset age 38); Asthma", ""]])
+        # but one who died isn't the one who's living, one with another condition isn't, and it's no telling which of two
+        self.assertEqual(len(self.both(said("Brother", "a", ("Colon cancer", "38"), deceased=True), typed)), 2)
+        self.assertEqual(len(self.both(rec, said("Brother", "b", ("Asthma", ""), src="Lakeside"))), 2)
+        self.assertEqual(len(self.both(rec, said("Brother", "b", ("Asthma", "")), typed)), 3)
+        self.assertEqual(len(self.both(rec, said("Brother", "b", deceased=False))), 2, "two of one source are two people")
+
     def test_entries_of_one_relative_are_one(self):
         # a mother is one, whoever says it; so is a brother with a name, or two sources saying the very same of one with none
         self.assertEqual(self.both(said("Mother", "a", ("Stroke", "70")), said("mother", "b", ("Asthma", "9"), src="Lakeside"),

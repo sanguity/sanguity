@@ -112,8 +112,9 @@ _ONE = re.compile(r"(?:(?:natural|biological|birth) )?(?:mother|father)|(?:mater
 
 def apart(entries):
     """The entries, each of a relative with no name there can be several of with "apart": the key of the first entry of
-    that same one. Entries of two sources saying the very same are of one; two of one source are two people."""
-    out, first, seen = [], {}, {}
+    that same one. Entries of two sources saying the very same are of one; two of one source are two people. Where two
+    are left, of two sources, one saying nothing the other doesn't but whether they're living is of the other (_fits)."""
+    out, first, seen, people = [], {}, {}, {}   # people: {relation: {apart: [(entry, its source)]}}
     for x in entries:
         x = {k: v for k, v in x.items() if k != "apart"}
         relation, name, _ = relative(x)
@@ -121,11 +122,28 @@ def apart(entries):
             facts = json.dumps([relation, x.get("deceased"), x.get("deathAge"), sorted(json.dumps([c.get("name"), c.get("onset"), bool(c.get("death"))])
                                 for c in x.get("conditions") or [] if isinstance(c, dict))]).lower()
             key = entry_key(x)
-            source = (facts, str(x.get("src") or ""), key.split(":")[0] if ":" in key else "")   # (a FHIR file and a C-CDA are two)
-            n = seen[source] = seen.get(source, 0) + 1
+            source = (str(x.get("src") or ""), key.split(":")[0] if ":" in key else "")   # (a FHIR file and a C-CDA are two)
+            n = seen[(facts, source)] = seen.get((facts, source), 0) + 1
             x["apart"] = first.setdefault((facts, n), key)
+            people.setdefault(relation, {}).setdefault(x["apart"], []).append((x, source))
         out.append(x)
+    for two in people.values():
+        if len(two) == 2:
+            (at, a), (_, b) = two.items()
+            if not {s for _, s in a} & {s for _, s in b} and (_fits(a[0][0], b[0][0]) or _fits(b[0][0], a[0][0])):
+                for x, _ in b:
+                    x["apart"] = at
     return out
+
+
+def _fits(a, b):
+    """Whether entry a says nothing that tells its relative apart from b's: its conditions all b's too, and neither
+    living where the other died, nor dead at another age."""
+    low = lambda c, k: str(c.get(k) or "").strip().lower()   # noqa: E731
+    theirs = [c for c in b.get("conditions") or [] if isinstance(c, dict)]
+    return all(any(low(c, "name") == low(o, "name") and low(c, "onset") in ("", low(o, "onset")) for o in theirs)
+               for c in a.get("conditions") or [] if isinstance(c, dict)) \
+        and all(a.get(k) in (None, "") or b.get(k) in (None, "") or a[k] == b[k] for k in ("deceased", "deathAge"))
 
 
 def _dated(x):
