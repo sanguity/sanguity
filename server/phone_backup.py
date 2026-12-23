@@ -17,7 +17,9 @@ there until the app says whether the person saved it (done), and is deleted eith
 a backup is never called saved on a guess. The next backup clears FOLDER first, whatever a stop left there.
 
 A restore (restore, then before_start, both with the engine stopped) never changes the data in use: it leaves the old data
-or the new, whole, whenever the phone stops it. Beside the data folder, on the same file system:
+or the new, whole, whenever the phone stops it. Where the file's keys open the person's own records here, only the key was
+lost: those stay, as they may be newer than the backup, and nothing is unpacked. Beside the data folder, on
+the same file system:
   RESTORING   the backup, unpacked, checked and made ready to open. READY is written in it last, with the id of its first
               key: without that it's half made, and cleared
   REPLACED    the data that was here, moved aside as the restored one takes its place, until that has opened
@@ -32,7 +34,7 @@ Nothing here logs or answers a word, a key, a name or a path, but for the words 
 """
 import contextlib, datetime, errno, hashlib, json, logging, os, shutil, sqlite3, sys, tarfile, tempfile, threading, zlib
 
-from . import backup, clock, config, crypto, db as dbm, offsite, phone, profiles, uploads
+from . import atrest, backup, clock, config, crypto, db as dbm, offsite, phone, profiles, uploads
 
 MAGIC = b"SGPHONE1"
 TAIL = 4 + len(MAGIC)   # bytes after the key envelope: its length, then MAGIC
@@ -378,19 +380,14 @@ def _room(need, there=0):
         raise NoRoom(need, free)
 
 
-def _unpack(path, entropy):
-    """The file opened with the phrase, its archive checked, and the records in it, and nothing else, written in RESTORING.
-    The key envelope, whose keys are now the ones in use."""
-    archive, size = os.path.join(RESTORING, "archive"), os.path.getsize(path)
-    with open(path, "rb") as f:
-        envelope, pieces = _open_file(f, entropy)
-        if envelope["updated"] > offsite.CALENDAR_END:
-            raise CannotRestore("file", DAMAGED_SAID)
-        _room(2 * size)   # the archive, and at least as much out of it
-        with os.fdopen(os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
-            for piece in pieces:
-                out.write(piece)
-    crypto.keyring.hand_over(envelope["keys"])
+def _unpack(pieces, size):
+    """The archive in pieces, of a file of size bytes that the phrase opened, checked, and the records in it, and nothing else,
+    written in RESTORING. The keys in use are the file's."""
+    archive = os.path.join(RESTORING, "archive")
+    _room(2 * size)   # the archive, and at least as much out of it
+    with os.fdopen(os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+        for piece in pieces:
+            out.write(piece)
     manifest = backup.verify(archive)
     if not backup.seal_state(manifest):
         raise CannotRestore("file", DAMAGED_SAID)   # a phone's always has one
@@ -406,7 +403,6 @@ def _unpack(path, entropy):
         for m in ours:
             backup._extract_checked(tar, m, os.path.join(RESTORING, *m.name.split("/")), manifest)
     os.remove(archive)
-    return envelope
 
 
 def _make_ready(entropy, at):
@@ -462,13 +458,63 @@ def _write_ready(key):
     crypto._sync_folder(RESTORING)
 
 
+# SQLite's own, in full, for data that can't be read now or later: bytes the phone can't read, and a journal beside it, which
+# only a database stopped as it was first made has, before it holds anything. The others in _PHONES may pass
+_UNREADABLE = (sqlite3.SQLITE_IOERR_READ, sqlite3.SQLITE_IOERR_SHORT_READ, sqlite3.SQLITE_IOERR_CORRUPTFS,
+               sqlite3.SQLITE_READONLY_ROLLBACK)
+
+
+def _keys_open(folder):
+    """Whether the data in folder has a profile and the keys in use open it, asked as a start does (atrest.check_key, then the
+    pepper), writing nothing. False for data that can't be read; an error of the phone's that may pass is raised, as those
+    records would be taken for lost."""
+    path = os.path.join(folder, "sanguity.db")
+    if not phone._size(path):   # opening an empty one would delete its log
+        return False
+    try:
+        with phone._looked_at(path) as db:
+            if not db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
+                return False
+            atrest.check_key(db)
+            crypto.dec(dbm.meta_get(db, "pepper") or "")
+            return True
+    except sqlite3.Error as e:
+        code = getattr(e, "sqlite_errorcode", None) or 0
+        if code & 0xff in _PHONES and code not in _UNREADABLE:
+            raise
+        return False
+    except (atrest.NoKey, crypto.KeyError_, ValueError):
+        return False
+
+
+def _whose():
+    """Where the person's own records are, or may be: the data folder, or REPLACED while the data folder has a restore that
+    hasn't opened, or nothing of anyone's; None with none in either."""
+    if not _unopened() and phone.may_hold():
+        return config.DATA_DIR
+    return REPLACED if os.path.lexists(REPLACED) else None
+
+
+def _own_back():
+    """REPLACED is the data folder again, in place of what's there. A stop between leaves no data folder, and the next
+    before_start does the rest (_put_back)."""
+    _discard(config.DATA_DIR)
+    _rename(REPLACED, config.DATA_DIR)
+
+
 @phone._no_path
 def restore(path, words):
     """With the engine stopped: the backup file at path, the app's own copy, unpacked and checked in RESTORING with the words
-    as they were typed; its keys, the current one first, for the app to keep and give before_start. The data in use isn't
-    touched. The file is deleted once it's restored; whatever stops that leaves it, so other words can be tried, and
-    nothing else. Raises CannotRestore, NoRoom, or OSError without a path in its words, nor in an error behind it."""
-    outside, error = sys.exception(), None   # error: raised outside the except that finds it, so the one it's for isn't kept behind it
+    as they were typed: (keys, kept), its keys, the current one first, for the app to keep and give before_start. The data in
+    use isn't touched.
+
+    kept: only the key was lost. Those keys open the person's own records here, which may be newer than the backup, so nothing
+    is unpacked, and before_start opens them as they are. Ones moved aside for another restore are the data folder again.
+
+    A restore that waits is cleared once the words open this file, not before. The file is deleted at the end; whatever stops
+    this leaves it, so other words can be tried, and nothing else. Raises CannotRestore, NoRoom, or OSError without a path in
+    its words, nor in an error behind it."""
+    outside, error = sys.exception(), None   # error: raised outside its except, so the one it's for isn't kept behind it
     try:
         entropy = offsite.entropy_of(words)
     except offsite.PhraseError as e:   # how many, or which one; else ten of its words that no phrase is made of
@@ -476,26 +522,38 @@ def restore(path, words):
         error = CannotRestore("words", said if said.startswith(("A recovery", "Word ")) else WRONG_PHRASE_SAID)
     if error:
         raise error
-    before, whole = crypto.keyring._handed, False
+    before, half = crypto.keyring._handed, False
     try:
-        _discard(RESTORING)
-        os.mkdir(RESTORING, 0o700)
-        envelope = _unpack(path, entropy)
-        _make_ready(entropy, envelope["updated"])
-        _write_ready(envelope["keys"][0])
-        whole = True
+        with open(path, "rb") as f:
+            envelope, pieces = _open_file(f, entropy)
+            if envelope["updated"] > offsite.CALENDAR_END:
+                raise CannotRestore("file", DAMAGED_SAID)
+            crypto.keyring.hand_over(envelope["keys"])
+            own = _whose()
+            kept = own is not None and _keys_open(own)
+            _discard(RESTORING)   # when kept too: with the same first key, before_start would put it in place
+            if not kept:
+                half = True
+                os.mkdir(RESTORING, 0o700)
+                _unpack(pieces, os.path.getsize(path))
+        if not kept:
+            _make_ready(entropy, envelope["updated"])
+            _write_ready(envelope["keys"][0])
+            half = False
+        elif own == REPLACED:
+            _own_back()
     except (OSError, MemoryError, CannotRestore, Refused, *_BAD) as e:
         error = _why_not(e, outside)
     finally:
         crypto.keyring.hand_over(before)
-        if not whole:
+        if half:
             with contextlib.suppress(OSError):   # half made: before_start clears it too
                 _discard(RESTORING)
     if error:
         raise error
-    with contextlib.suppress(OSError):   # it's restored all the same, and before_start clears the file too
+    with contextlib.suppress(OSError):   # it's done all the same, and before_start clears the file too
         phone._remove(path)
-    return envelope["keys"]
+    return envelope["keys"], kept
 
 
 def _key_of(folder):
@@ -575,8 +633,7 @@ def _put_back(ids):
     """The person's own data, moved aside for a restore, is the data folder again if none of the keys, by their ids, is the
     restored data's: its key is gone, or never was kept. Nothing was ever added to that data, as it hasn't opened."""
     if os.path.lexists(REPLACED) and (_key_of(config.DATA_DIR) not in ids if _unopened() else not phone.may_hold()):
-        _discard(config.DATA_DIR)
-        _rename(REPLACED, config.DATA_DIR)
+        _own_back()
 
 
 @phone._no_path

@@ -2383,7 +2383,8 @@ plain on purpose (`AtRest`).
   make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
   never made beside it, or that the file's keys don't open is refused. Too little room is said first. What's said names no
   word, key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they
-  were.
+  were, and a restore that waits is cleared only once the words have opened another file. If the file's keys open the
+  records already here (only the key was lost), nothing is unpacked and those stay, as they may be newer.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
   has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
