@@ -1592,6 +1592,17 @@ class SayTrue(unittest.TestCase):
         self.assertIn("Urine nitrite (1 result)", s["notes"]["trends"])
         self.assertIn("Dated ahead of today: Urine nitrite (1 result).", s["notes"]["out_of_range"])
 
+    def test_a_result_in_words_beside_another_expected_value_is_named(self):   # release app test a5
+        for name, value, rng in (("SARS-CoV-2 RNA", "Detected", "Not detected"), ("Urine nitrite", "Positive", "Negative")):
+            pid = self.profile({"events": [self.VISIT]}, self.words(value, "", name=name, rng=rng))
+            s, text = self.build(pid)
+            self.assertEqual((s["out_of_range"], s.get("not_judged")), ([], [name]))
+            self.assertIn(f"{name}: given in words, not judged here", text)
+        pid = self.profile({"events": [self.VISIT]}, self.words("Yellow", "", name="Urine color", rng="Yellow, Straw"))
+        s, text = self.build(pid)
+        self.assertIsNone(s.get("not_judged"))
+        self.assertNotIn("judged here", text)
+
     def test_a_result_in_words_its_report_flags_is_listed(self):
         pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
         s, text = self.build(pid)
@@ -1748,6 +1759,8 @@ class SayTrue(unittest.TestCase):
                 ("reported at the next one's time", [(bc, "14T08", "14T10", ""), (bc, "14T10", "14T12", "A")], {8: unknown, 10: unknown}),
                 ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
                 ("each at its report's time", [(bc, "14T08", "14T08", "", "Reactive"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
+                ("the same, the first beside other words than it expects", [(bc, "14T08", "14T08", "", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
+                 {8: unknown, 10: {"flag": "A", "range": "No growth"}}),
                 ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
                  {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
                 ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),
