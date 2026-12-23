@@ -140,13 +140,17 @@ async function signedOutAnswer(r) {
   if (r.status !== 401) return r;
   const j = await r.clone().json().catch(() => null);
   if (j?.detail !== "Not signed in.") return r;
-  signInLost = true;
+  signInGone();
   return new Response(JSON.stringify({...j, detail: SIGNED_OUT}), {status: 401, headers: {"Content-Type": "application/json"}});
 }
 /* from then on the next sign-in in this browser may be someone else's: before the next change is sent (and as the tab is
    shown again, pwa.js SgIdle same()), who's signed in is asked. The page's own person: it's sent. Someone else: the page
    leaves, and it isn't. send: sends the change, -> its answer */
 let signInLost = false;
+function signInGone() {
+  signInLost = true;
+  if (typeof SgOffline !== "undefined") SgOffline.forget();   // (the records kept on this device go with the sign-in, though the page stays: pwa.js)
+}
 const asSelf = send => !signInLost || typeof SgIdle === "undefined" || !SgIdle ? send() : SgIdle.same().then(r => r || send());
 const signInWords = text => !String(text).includes(SIGNED_OUT) ? [text] : String(text).split(SIGN_IN_AGAIN)
   .flatMap((t, i) => i ? [el("a", {href: "login.html", target: "_blank", rel: "noopener", text: SIGN_IN_AGAIN}), t] : [t]);

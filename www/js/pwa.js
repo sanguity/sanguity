@@ -351,6 +351,7 @@ const SgIdle = (() => {
     } catch (e) {}
     clearTimeout(t);
     asking = false;
+    if (r && r.status === 401) SgOffline.forget();   // (the page may stay, asking to sign in again: ended() below)
     if (r && r.status === 401 || bg && !j || other(j)) return ended(other(j));
     if (j) { uncover(); heard(j); }
     // a tell not answered: the end known before stands, its check planned again (the end may have passed while it was
@@ -419,6 +420,7 @@ const SgIdle = (() => {
     later = setTimeout(tell, wait);   // (one trailing tell for what came in between)
   }
   apiHeard.push((path, opts, r) => {
+    if (!opts.method || opts.method === "GET") r.then(x => { if (x.status === 401) SgOffline.forget(); }, () => {});   // (a change's: util.js signInGone)
     if (path !== "me") return;
     if (!(opts.headers && opts.headers["X-Sanguity-Background"])) told = Date.now();   // (the page's load: use, as a tell is)
     r.then(x => x.ok ? x.clone().json() : null).then(heard).catch(() => {});

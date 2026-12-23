@@ -60,7 +60,7 @@ const dropTarget = (() => {
       x.upload.onprogress = e => { if (e.lengthComputable) moved(it, e.loaded); };
       x.onload = () => {
         xhrs.delete(x);
-        if (x.status === 401) { signInLost = true; return fail(new Error(SIGNED_OUT)); }
+        if (x.status === 401) { signInGone(); return fail(new Error(SIGNED_OUT)); }
         if (x.status === 200) { moved(it, it.file.size); ok(); return; }
         let d; try { d = JSON.parse(x.responseText).detail; } catch (e) {}
         fail(new Error(typeof d === "string" ? d : `${it.path}: ${noAnswer(x)}`));

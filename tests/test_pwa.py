@@ -1467,6 +1467,11 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(self.open_page("WHO = null; await save(); WHO = 1; HID = []; SENT = []; await show(); await save(); return [HID, SENT.map(s => s[1]), WENT];"),
                          [[True, False], ["me", "profiles/1/journal"], []], "out of sight only until the answer")
 
+    def test_what_the_device_kept_goes_once_the_server_says_signed_out(self):
+        for run in ("save()", "jobs('profiles/1/uploads', {method: 'POST'})", "post({profile_id: 1, id: 2}, {})", "api('me')", "api('profiles/1/data')"):
+            with self.subTest(run):
+                self.assertEqual(self.open_page("await save(); const was = KEPT; WHO = null; await " + run + "; await turns(); return [was, KEPT, WENT];"), [1, 0, []])
+
     def test_a_change_isnt_sent_while_who_is_signed_in_cant_be_asked(self):
         out = self.open_page("WHO = null; await save(); WHO = 0; SENT = []; const said = await save(); await show(); return [said, SENT.map(s => s[1]), WENT, root.hidden];")
         self.assertEqual(out, ["Couldn't reach the server: check the connection and try again.", ["me", "me"], [], False])
