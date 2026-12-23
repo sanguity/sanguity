@@ -428,6 +428,12 @@ async function sendMark(body, msg, key) {
     sayIn(again, "Saved.");
   } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
 }
+/* how a payment was matched to its claim: by the share, by the amount of the claim's bill, or with others that add up to either */
+function claimHow(r) {
+  const s = ((DATA.oop || {}).claims || []).find(x => x.id === r.claim.id), n = s ? s.by.length - 1 : 0, share = Math.abs((s ? s.paid : r.amount) - r.claim.owe) < 0.005;
+  return n > 0 ? `with ${n} other payment${n === 1 ? "" : "s"} to that provider that add up to ${share ? "it" : "its bill"}`
+    : `matched by ${share ? "" : "its bill's "}amount, date and provider`;
+}
 function oopEditor(r) {
   const msg = el("p", {class: "hint oop-msg"});   // shown and said by sayIn (util.js, #209)
   const box = el("div", {class: "oop-edit", id: "oopEdit"});
@@ -444,7 +450,7 @@ function oopEditor(r) {
       const o = oopRows().find(x => x.type === "pay" && x.i === r.twin);
       if (o) lines.push(`Counted as its own payment. The payment of ${fmtD(dayTs(o.d))} is the same amount to the same payee; if it's this one, say so.`);
     }
-    if (r.claim) lines.push(`Paid the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? "matched by amount, date and provider" : "matched by hand"}; that share isn't counted again.`);
+    if (r.claim) lines.push(`Paid the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? claimHow(r) : "matched by hand"}; that share isn't counted again.`);
     else if (r.bill != null) {   // a bill with no claim, paid by this one, or by it and others (#1193, #1355)
       const b = ((DATA.oop || {}).bills || []).find(x => x.id === r.bill);
       lines.push(b ? `Paid the bill from ${b.provider} of ${fmtD(dayTs(b.service))} (${usd2(b.amount)}), ${b.payments.length > 1 ? `with ${b.payments.length - 1} other payment${b.payments.length > 2 ? "s" : ""} to that provider that add up to it`
