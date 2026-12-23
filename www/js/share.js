@@ -113,7 +113,7 @@ function shDated(t, end, offset = "") {
 const shKindOf = v => { const k = v.kind !== "visit" && SH_KIND[v.kind]; return k && !String(v.title || "").toLowerCase().startsWith(k.toLowerCase()) ? k + ": " : ""; };
 /* over Medications on a link with a last day: each is as it was then, so "Active" isn't read as now. Said on every such
    link, whether or not anything changed since */
-const shAsOn = (id, to) => id === "medications" && to ? el("p", {class: "hint"}, keepDates(`As on ${shDay(to)}`)) : null;
+const shAsOn = (id, to) => id === "medications" && to ? el("p", {class: "hint"}, keepDates(`As on ${shDay(to)}, with any change typed in since`)) : null;
 const SH_DRAW = {
   visits: shList("visits", ["Date", "What", "Details"], v => [shDated(v.t, v.end, v.offset), shKindOf(v) + v.title, v.sub],
     "No visits or stays in this range.", "visits and stays", "share-dated"),

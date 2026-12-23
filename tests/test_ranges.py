@@ -1976,7 +1976,7 @@ class OverviewSaysTrue(unittest.TestCase):
         fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^const shAsOn = [^\n]*")]
         got = page_js("(() => { %s; useDates('America/New_York', 'mdy'); return [['medications', '2026-02-14'], ['medications', null], ['visits', '2026-02-14']]"
                       ".map(([id, to]) => { const p = shAsOn(id, to); return p && said(p); }); })()" % ";\n".join(fns), ["dates.js", "util-app.js"], SAY_PAGE)
-        self.assertEqual(got, ["As on Feb 14, 2026", None, None])
+        self.assertEqual(got, ["As on Feb 14, 2026, with any change typed in since", None, None])
         self.assertIn("shAsOn(s.id, d.to)", share, "drawn over each section's records")
 
     def test_the_settings_preview_shows_the_tests_newest_result(self):
