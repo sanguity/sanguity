@@ -1445,13 +1445,51 @@ class InTheRecords(unittest.TestCase):
         # a new one, set with the records as they are, runs
         r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["20:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-1)})
         self.assertEqual(r.status_code, 201, r.text)
-        self.assertEqual(self.c.delete(p + f"/medications/reminders/{rid}", headers=H).status_code, 200)
+        for gone in [x["id"] for x in med_reminders.listing(db, pid) if x["times"] == ["09:00"] or x["until"]]:   # (with the days before the change, a line of their own)
+            self.assertEqual(self.c.delete(p + f"/medications/reminders/{gone}", headers=H).status_code, 200)
         self.assertEqual(runs(), ([-1, 0, 1], 1))
         # the records stop a later one still: ended again
         with dbm.transaction(db):
             records.store(db, pid, records_of(med("c", iso(-1), "Fictorin 10 mg tablet", instructions="1 once", status="Completed")), "connection:9", fmt="fhir")
         self.assertEqual(runs(), ([-1], 0))
         profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_line_that_ended_is_changed_with_and_without_a_dose_logged(self):
+        """Changed, a line that ended with its strength runs again from today, or from tomorrow with a dose of today's logged:
+        the days it ran before keep what it gave, those between none; the days before, a line of their own, offer no Turn on"""
+        import datetime as dt
+        from server import clock, med_log, med_reminders, profiles
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        for logged in (False, True):
+            with self.subTest(logged=logged):
+                pid = profiles.create_profile(db, f"A line changed {logged} (fictional)", owner_id=uid)
+                p = f"/api/profiles/{pid}/medications"
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("a", iso(-60), "Fictorin 20 mg tablet", instructions="2 daily", status="Active")), "connection:9", fmt="fhir")
+                line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-60)}
+                rid = self.c.post(p + "/reminders", headers=H, json=line).json()["id"]
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("b", iso(-50), "Fictorin 5 mg tablet", instructions="1 daily for 5 days", status="Completed")), "connection:9", fmt="fhir")
+                if logged:
+                    self.assertEqual(self.c.post(p + "/doses", headers=H, json={"med": "fictorin", "t": iso(0) + "T00:01", "status": "taken"}).status_code, 201)
+                r = self.c.put(p + f"/reminders/{rid}", headers=H, json={**line, "times": ["09:00", "21:00"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
+                                                                                    "was": med_reminders.listing(db, pid, [rid])[0]["rev"]})
+                self.assertEqual((r.status_code, bool(r.json().get("tomorrow"))), (200, logged), r.text)
+                m, lines = med_reminders.current(db, pid)["fictorin"], med_reminders.listing(db, pid)
+                gives = {n: [t for t, _ in med_log.scheduled(lines, today + dt.timedelta(days=n), m["stop"], medications.gaps(m), m["start"], m.get("ended"))] for n in (-60, -50, -49, -1, 0, 1)}
+                self.assertEqual(gives, {-60: ["08:00"], -50: ["08:00"], -49: [], -1: [], 0: [] if logged else ["09:00", "21:00"], 1: ["09:00", "21:00"]})
+                feed = med_reminders.feed_events(db, pid, True, today)[0]
+                self.assertEqual([e["lines"][0].split(":", 1)[1][:8] for e in feed], [iso(int(logged)).replace("-", "")] * 2)
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    data = self.c.get(f"/api/profiles/{pid}/data").json()
+                    self.assertEqual(page_js(f"DATA.medications = {json.dumps(data['medications'])}, medsLoad(), {json.dumps(sorted(lines, key=lambda x: x['times']))}.map(r => [mrAsleep(r, MEDS[0]), mrState(r, MEDS[0]).cls])",
+                                             ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;"), [[False, "ended"], [False, "remind"]])
+                profiles.delete_profile(db, pid)
         db.close()
 
     def test_stopped_and_started_again_with_a_strength_last_listed(self):
