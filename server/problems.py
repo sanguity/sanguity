@@ -127,7 +127,7 @@ def allergies(data):
         if not name or (ended(p) and name.lower() not in seen):
             continue
         a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": "", "_said": {"severity": [], "criticality": []}})
-        for r in p.get("reactions") or []:
+        for r in p["reactions"] if isinstance(p.get("reactions"), list) else []:
             r = _text(r)
             if r and r.lower() not in (x.lower() for x in a["reactions"]):
                 a["reactions"].append(r)

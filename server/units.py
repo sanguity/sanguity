@@ -239,7 +239,7 @@ def lab_factor(canon, ua, ub):
 
 
 def _key(u):
-    return (u or "").strip().lower().replace(" ", "")
+    return (u if isinstance(u, str) else "").strip().lower().replace(" ", "")
 
 
 def _num(d):

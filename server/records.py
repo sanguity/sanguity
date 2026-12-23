@@ -1198,7 +1198,7 @@ DETAILS_MAX = 500   # ids in one request: a lab day lists a few dozen at most
 
 def _listed(d):
     """What the page's data keeps of one record's details, or None."""
-    if not isinstance(d, dict) or d.get("type") not in LISTED:
+    if not isinstance(d, dict) or not isinstance(d.get("type"), str) or d["type"] not in LISTED:   # (whatever was stored)
         return None
     keep = LISTED[d["type"]]
     return d if keep is None else {"type": d["type"], **{k: d[k] for k in keep if k in d}, "partial": True}
