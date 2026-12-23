@@ -99,11 +99,14 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
     r = mr.turned_on(r, mr.current(db, pid).get(r["med"]), _today(db, s))
     with dbm.transaction(db):
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
+        # the days before keep what the line gave them: a line of their own, listed in the reply after the one changed
+        before, r = mr.counted_from(mr.get(db, pid, rid) or was, r, mr.today_of(db, s["id"], r["tz"]))
+        kept = [mr.keep_before(db, pid, rid, s, before)] if before else []
         if mr.change(db, pid, rid, s, r, body.on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)
-    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid])}
+    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept])}
 
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")

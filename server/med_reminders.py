@@ -8,7 +8,8 @@ dose a line gives that day (medlog.js), and the counts are of those (med_log.sch
 amounts, so the person's own calendar app does the reminding; nothing is sent unless notifications to the install's
 own server are set up (notify.py, #1130: "a dose is due", nothing more). A line paused (its
 paused column; the owner, on #1090) is kept with its times and days to resume: until then it gives no dose on Today
-or in any count (med_log.scheduled), and is in no calendar.
+or in any count (med_log.scheduled), and is in no calendar. A change to a line's times, amounts or days counts
+from the day it's made: the days before keep what it gave, as a line that ended (counted_from).
 
 A line belongs to the profile, never to an import (schema version 33, med_reminders; version 47 made each reminder a
 line, its "active" Remind me, and one that was off a paused line): it finds its medication by the medication's grouping key (medications.med_key), so
@@ -188,6 +189,54 @@ def change(db, pid, rid, who, r=None, active=None, paused=None):
                 who["id"], who["username"], dbm.now(), rid, pid))
     records._bump(db, pid)
     return was
+
+
+def _gives(r):
+    """What a line gives on its days: its times with their amounts, and the days; None for As needed, which gives none."""
+    if r.get("asneeded"):
+        return None
+    times, amounts = r.get("times") or [], r.get("amounts")
+    if not isinstance(amounts, list) or len(amounts) != len(times):
+        amounts = [None] * len(times)
+    none = {"amount": None, "unit": ""}
+    return [(t, {**none, **(a or {})}) for t, a in zip(times, amounts)], sorted(r.get("days") or DAYS)
+
+
+def counted_from(was, r, today):
+    """A change to a line counts from the day it's made: (the line as it was for the days before, or None; the line as
+    kept from then on). was: the line before (get()'s); r: as changed (check()'s); today: a date. Its times, amounts or
+    days changed, the days before keep what it gave, as a line of their own that ended, so what was scheduled then, the
+    doses taken of those and the supply count stay as they were. The new line starts today, or on its From when that was
+    moved later (a change dated by the person). Changed in place: a line that began today or later, one paused or As
+    needed (it gave nothing), and one given an until before the change."""
+    start = was.get("from")
+    if not start or was.get("paused") or was.get("asneeded") or _gives(was) == _gives(r):
+        return None, r
+    day = r["from"] if r["from"] > start else today.isoformat()
+    if start >= day or (r["until"] and r["until"] < day):
+        return None, r
+    last = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+    before = {**{k: v for k, v in was.items() if k not in ("on", "paused")},
+              "from": min(start, r["from"]), "until": min(was.get("until") or last, last)}
+    return before, {**r, "from": day}
+
+
+def today_of(db, uid, tz):
+    """The day it is on a line's own clock (tz), or on the person's when it has none."""
+    from . import clock, settings
+    zone = _zone(tz)
+    return clock.now(zone).date() if zone is not None else settings.local_now(db, uid).date()
+
+
+def keep_before(db, pid, rid, who, before):
+    """The days before a change to line rid (counted_from()'s first), kept as a line of their own, set by whoever set
+    rid. Call inside the transaction that changes it. -> its id"""
+    from . import db as dbm
+    return db.execute("""INSERT INTO med_reminders(profile_id, body, remind, paused, created_by, created_name, created,
+                                                   changed_by, changed_name, changed)
+                         SELECT profile_id, ?, remind, 0, created_by, created_name, created, ?, ?, ? FROM med_reminders
+                         WHERE id=? AND profile_id=?""",
+                      (_enc(before), who["id"], who["username"], dbm.now(), rid, pid)).lastrowid
 
 
 def remove(db, pid, rid):

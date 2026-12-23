@@ -956,6 +956,25 @@ class Routes(unittest.TestCase):
         self.addCleanup(db.close)
         self.assertEqual((med_supply.listing(db, self.pid), self.logged()), ([], []), "nothing kept, nothing logged")
 
+    def test_a_schedule_edited_counts_the_days_before_as_they_were(self):
+        """Two a day since a count of 60 on Nov 11: 2 left on Dec 10. Changed to one a day then, 2 are still left"""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        with dbm.transaction(db):
+            pid = prof.create_profile(db, "Edited (fictional)", owner_id=self.uid["nell"])
+            records.store(db, pid, {**DATA, "events": [e for e in DATA["events"] if e["k"] == "med"]}, "dataset")
+        c, base = self.c["nell"], f"/api/profiles/{pid}/medications"
+        body = {"med": "fictorin", "times": ["08:00", "20:00"], "amounts": [{"amount": 1, "unit": "tablets"}] * 2, "days": list(med_reminders.DAYS),
+                "start": "2026-11-01", "tz": "UTC"}
+        line = c.post(base + "/reminders", json=body, headers=H).json()["reminders"][0]
+        r = c.post(base + "/supply/counts", json={"med": "fictorin", "day": "2026-11-11", "amount": 60, "unit": "tablets"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        left = lambda: next((e["left"], e["low"], e["end"]) for e in c.get(base + "/supply").json()["estimates"] if e["key"] == "fictorin")   # noqa: E731
+        self.assertEqual(left(), (2.0, True, "2026-12-11"))
+        r = c.put(f"{base}/reminders/{line['id']}", json={**body, "times": ["08:00"], "amounts": body["amounts"][:1], "was": line["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(left(), (2.0, True, "2026-12-12"), "one a day from today on, not since the count")
+
     def test_a_change_from_an_older_page_is_refused(self):   # (#1563) as a schedule line's
         r = self.call("eli", "PUT", json={"med": "fictorin", "usual_days": 30, "was": ""})
         self.assertEqual(r.status_code, 200, r.text)
