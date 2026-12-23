@@ -384,7 +384,8 @@ function mrState(r, m) {
 }
 /* (#1161) whether a day ("YYYY-MM-DD") falls between the times it was taken (after a span that stopped, before the
    next starts: Started again), when its schedule gives nothing (server/medications.gaps) */
-const mrOff = (m, day) => !m.spans.some(s => s.from <= day && (s.until ? s.until >= day : s.still)) && m.spans.some((s, i) => i > 0 && s.from > day && (p => p.stopped && p.to && p.to < day)(m.spans[i - 1]));
+const mrOff = (m, day) => !m.spans.some(s => s.from <= day && (s.until ? s.until >= day : s.still || !s.to || s.to >= day))
+  && m.spans.some(s => s.from <= day) && m.spans.some(s => s.from > day);
 /* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js);
    none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */
 function mrDoses(m, day) {

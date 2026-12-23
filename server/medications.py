@@ -21,7 +21,7 @@ groups both by medication and lays each one out as what the records say, in orde
               "quantity": the record's own text for how much was filled ("60 TAB"), or null,
               "void": "denied" or "replaced" for a pharmacy claim the insurer denied or replaced (kept, never the last
                       fill), else null}],
-   "start": the first span's from (or the first fill's day), "stop": the last span's to when it was stopped}
+   "start": the first span's from (or the first fill's day), "stop": the day the span it's known by (lead()) ends, when none goes on}
 
 How listings become spans, as plainly as the records allow:
   - listings of the same medication on the same day with the same instructions are one (two sources saying it once)
@@ -424,10 +424,12 @@ def typed_strength(m):
 
 
 def _stop(spans):
-    """The day a medication stopped, or None: its latest span's, unless one is still active beside it."""
-    if not spans or not spans[-1]["stopped"] or any(s.get("open") or (s.get("still") and not s.get("until")) for s in spans):
+    """The day a medication stopped, or stops, or None while one of its spans has no end: that of the span it's known by
+    (lead()), the one current the longest, never the end another gives (one on hold)."""
+    if not spans or not spans[-1]["stopped"] or any(till(s) == _NO_END for s in spans):
         return None
-    return max([s["to"] for s in spans if s["stopped"]] + [s["until"] for s in spans if s.get("still")])
+    known = lead(spans)
+    return known.get("until") or known["to"]
 
 
 def _ended(spans):
@@ -954,6 +956,9 @@ def again(m, periods):
     if not spans or not periods:
         return m
     title = lead(spans)["title"]
+    for s in spans:   # (one the records have as stopped, or on hold, with a later end: not a time it was taken after the stop)
+        if m.get("stop") and not till(s) and s["to"] > m["stop"]:
+            s["to"] = max(m["stop"], s["from"])
     for a in periods:
         to = a.get("to") or None
         inside = [s for s in spans if not s.get("again") and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
