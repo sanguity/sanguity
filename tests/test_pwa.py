@@ -1238,6 +1238,11 @@ class RecordsPageStart(unittest.TestCase):
                       Pwa.PERIOD_PAGE + "var RANGES_LOST = true, CFG = {milestones: []};")
         self.assertEqual(out, ["all", True])
 
+    def test_workouts_without_a_workout_rule_print_no_null(self):
+        out = records_page({}, "ckCalendar = () => el('svg'); return hWorkouts([{t: 5 * 864e5, name: 'run', min: 40}], 0, 9 * 864e5, 'over 9 days').map(n => n === null ? null : n.tag)", ["health.js"])
+        self.assertTrue(out)
+        self.assertNotIn(None, out)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
