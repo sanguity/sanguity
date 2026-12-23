@@ -36,7 +36,9 @@ The same money can arrive two of those ways, so annotate() works out, for every 
             amount, dated from MATCH_BEFORE days before to MATCH_AFTER days after it, with a payee sharing a word
             with the provider: the nearest in time, one payment per claim. Premiums and refunds are never matched.
   counted   a claim share is counted only while no payment is matched to it: once one is, the payments are what
-            was paid (a bill can be reduced, or paid in parts), so the share isn't added to them.
+            was paid (a bill can be reduced, or paid in parts), so the share isn't added to them. A claim with a
+            negative share (a reversal, sent as a claim of its own) comes off what's counted of the same provider's
+            other claims of that day, the one of its amount first, never below 0 (_reversed).
   hsa       "HSA", "FSA" or None: a mark, else what was typed, else read from what it was paid with (its
             "account": "HSA", "Health savings", "FSA", "Flexible spending"), else the tag of the claim it paid (hsaFrom
             "claim"): a share tagged before its payment came keeps its place in the HSA's or FSA's total.
@@ -447,6 +449,7 @@ def annotate(db, pid, data, imps=()):
              -MATCH_BEFORE, MATCH_AFTER, lambda p: p["claim"] is None, lambda cl: not cl["by"], lambda p, cl: link(p, cl, "auto"))
     for cl in claims:
         cl["counted"] = 0.0 if cl["by"] else cl["owe"]
+    _reversed([c for c in data.get("costs") or [] if isinstance(c, dict) and c.get("id") in events], claims)
 
     bills = costplan.lined_up(data, kept, {c["id"]: (c["paid"], c["by"]) for c in claims}, edits.marked_keys)
     _pay_bills(counted, bills)
@@ -454,6 +457,34 @@ def annotate(db, pid, data, imps=()):
                    "claims": [{k: v for k, v in c.items() if not k.startswith("_")} for c in claims],
                    "plans": typed, "years": costplan.years(data, typed, flows(data, counted, claims, bills)), "bills": bills}
     return data
+
+
+def _reversed(costs, claims):
+    """Take each negative share (a claim the insurer reversed, listed as a claim of its own) off what's still counted of the
+    same provider's claims of the same day: the one of its amount first, then the others in turn."""
+    who = lambda c, d: (d, " ".join(str(c.get("prov") or c.get("title") or "").lower().split()))   # noqa: E731
+    back = [(who(c, _day(c.get("d"))), -_money(c.get("owe"))) for c in costs if _money(c.get("owe")) < 0]
+    if not back:
+        return
+    of, same = {}, {}
+    for cl in claims:
+        if cl["counted"]:
+            k = (cl["_d"], " ".join(str(cl["_prov"] or "").lower().split()))
+            of.setdefault(k, []).append(cl)
+            same.setdefault((k, _cents(cl["counted"])), []).append(cl)
+    rest = []
+    for k, left in back:
+        if (whole := same.get((k, _cents(left)))):
+            whole.pop()["counted"] = 0.0
+        else:
+            rest.append((k, left))
+    for k, left in rest:
+        open_ = of.get(k) or []
+        while open_ and left >= 0.01:   # one with nothing left is passed for good
+            took = min(left, open_[-1]["counted"])
+            open_[-1]["counted"], left = round(open_[-1]["counted"] - took, 2), round(left - took, 2)
+            if open_[-1]["counted"] < 0.01:
+                open_.pop()
 
 
 class _Free:

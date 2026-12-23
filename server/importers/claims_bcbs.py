@@ -13,7 +13,7 @@ Source keys: "bcbs:<claimId>" ("|<service date>" added when one claim number app
 import posixpath
 
 from .common import says_a_date, says_impossible_dates
-from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys
+from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys, negatives, voided
 
 NAME = "bcbs"
 LABEL = "Blue Cross Blue Shield claims (claims.json)"
@@ -56,6 +56,8 @@ def parse(files, insurer=None):
         raise ValueError(f"{rel} isn't a Blue Cross Blue Shield claims export: it has no \"details\" of claims.")
     out, no_date = Claims(NAME), 0
     claim_key = claim_keys(NAME, [(c.get("claimId"), (c.get("serviceFromDate") or "")[:10]) for c in raw["details"].values() if isinstance(c, dict)])
+    back = negatives(((c.get("serviceFromDate") or "")[:10], money(c.get("billedChargeAmount")), money(c.get("memberPayableAmount")))
+                     for c in raw["details"].values() if isinstance(c, dict))
     for dk, c in raw["details"].items():
         if not isinstance(c, dict):
             continue
@@ -65,6 +67,9 @@ def parse(files, insurer=None):
             continue
         billed, paid, owe = money(c.get("billedChargeAmount")), money(c.get("bcbsnePaidAmount")), money(c.get("memberPayableAmount"))
         status = c.get("claimStatus") or ""
+        if voided(status, date, billed, owe, back):
+            out.voided += 1
+            continue
         prov = ((c.get("renderingProvider") or {}).get("fullName") or "").title()
         cid = claim_key(c.get("claimId"), date)
         key = out.key(cid, f"{NAME}:id:{dk}", hkey(NAME, date, c.get("claimType"), prov, c.get("drugName"), billed, paid, owe))
@@ -90,6 +95,6 @@ def parse(files, insurer=None):
                      "billed": billed, "paid": paid, "owe": owe, "status": st, "lines": lines, **({"deductible": ded} if ded is not None else {})}, key,
                     abn=1 if c.get("isClaimDenied") else None)
         out.cost(i, date, insurer, billed, paid, owe, st, "medical", out.category(title, lines, prov, date), prov, title, ded=ded)
-    if not out.events and not no_date:
+    if not out.events and not no_date and not out.voided:
         raise ValueError(f"{rel} has no claims in it.")
     return out.result(no_date)

@@ -373,6 +373,21 @@ class Costs(unittest.TestCase):
             y = self.alone(costs, paid, {**hsa, "p:0": {"hsa": said}})["years"][0]
             self.assertEqual((y["hsa"], y["fsa"]), want)
 
+    def test_5f_a_reversed_share_isnt_owed(self):
+        """A claim reversed by one of its own number, with a corrected third: what's not yet paid is the corrected share, as
+        the year's share is; a payment of the first pays it, and what's taken back never goes below nothing."""
+        def c(i, owe, d="2026-01-10", prov="Pine Ridge Clinic"):
+            return {"id": i, "d": d, "owe": owe, "prov": prov}
+        three = [c(1, 100.0), c(2, -100.0), c(3, 80.0)]
+        y = self.alone(three, [])["years"][0]
+        self.assertEqual((y["share"], y["notPaid"], y["outOfPocket"]), (80.0, 80.0, 80.0))
+        y = self.alone(three, [("2026-01-20", "Pine Ridge", 80.0)])["years"][0]
+        self.assertEqual((y["notPaid"], y["outOfPocket"]), (0.0, 80.0))
+        y = self.alone([c(1, 100.0), c(2, -30.0)], [])["years"][0]
+        self.assertEqual(y["notPaid"], 70.0)
+        y = self.alone([c(1, 40.0), c(2, -100.0), c(3, 55.0, prov="Oak Pediatrics"), c(4, 60.0, d="2026-01-11")], [])["years"][0]
+        self.assertEqual(y["notPaid"], 115.0, "another provider's or another day's isn't touched")
+
     def job(self, up):
         """An upload read into its preview, as the page's import does: the job's id and what it says."""
         r = self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/import", json={}, headers=H)
