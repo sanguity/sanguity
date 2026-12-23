@@ -195,6 +195,25 @@ class Dates(unittest.TestCase):
         self.assertEqual(got, [month, [b[::-1] for b in month], month])
 
 
+class ClaimDrawer(unittest.TestCase):
+    FILES = ["util.js", "dates.js", "util-app.js", "drawer.js"]
+    PAGE = DOM_PAGE + """for (const id of ['drawer', 'dclose', 'dwide', 'dbody']) { const x = new N('div'); x.id = id; document.body.append(x); }
+        var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: 'owner'}, DAY = 864e5, TERMS = null, explainTerm = id => TERMS && TERMS[id];"""
+
+    def test_a_claims_day_has_no_time(self):
+        got = page_js("[['claim', '2026-05-01T12:00:00'], ['rx', '2026-05-01T12:00:00'], ['rx', '2026-05-01T09:30:00'], ['visit', '2026-05-01T12:00:00']]"
+                      ".map(([k, t]) => (useDates('UTC', 'mdy'), drawerWhen({k, t, ts: zParse(t), te: zParse(t)}).replace(/\\s/g, ' ')))", self.FILES, self.PAGE)
+        self.assertEqual(got[:2], ["May 1, 2026"] * 2)
+        self.assertIn("9:30 AM", got[2])
+        self.assertIn("12:00 PM", got[3], "a visit at noon")
+
+    def test_a_denied_claim_is_explained_by_its_own_word(self):
+        says = lambda st, terms="null": page_js(f"(TERMS = {terms}, claimDeniedNote({json.dumps(st)}))", self.FILES, self.PAGE)
+        terms = "{denied: {term: 'Denied', text: 'A claim declined.'}, 'provider-denied': {term: 'Provider denied', text: 'On a claim.'}}"
+        self.assertEqual([says(st, terms) for st in ("denied", "provider denied")], ["Denied: a claim declined.", "Provider denied: on a claim."])
+        self.assertEqual([says(st).split(" ", 2)[:2] for st in ("denied", "rejected", "provider denied")], [["The", "insurer"], ["The", "insurer"], ["Provider", "denied:"]])
+
+
 class Timeline(unittest.TestCase):
     FILES = ["util.js", "dates.js", "util-app.js", "timeline.js"]
 

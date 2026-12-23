@@ -327,7 +327,7 @@ def workout_rules(most=50):
             if regex is None:
                 regex = bool(_REGEX_SIGNS.search(match))
             if not isinstance(regex, bool):
-                raise SettingError("“Regular expression” must be on or off.")
+                raise SettingError("“Match a pattern” must be on or off.")
             if regex:
                 safe_regex(match)
             else:
@@ -830,7 +830,7 @@ def _rules_still_safe(v):
 
 define("visitWorkouts", "health", "Visits that count as workouts", [], workout_rules(), kind="rules", reread=_rules_still_safe,
        help="Past visits whose title contains the text count as a workout of that many minutes, once a day per rule.\n"
-            "The text is matched ignoring case. Tick “Regular expression” to match a pattern instead (an advanced option).")
+            "The text is matched ignoring case. Tick “Match a pattern” to match a regular expression instead (an advanced option).")
 
 
 # ---------------------------------------------------------------- #39 milestones
