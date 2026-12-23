@@ -437,18 +437,20 @@ def typed_strength(m):
     return typed if typed and (not spans or lead(spans).get("title") == f"{m.get('name')} {typed}") else ""
 
 
+def _over_on(s):
+    """The day a stopped span ended. One the records have as stopped already, their end for it still to come: the day of
+    the record that says so."""
+    return min(s["to"], listed_on(s)) if not till(s) and s["to"] > clock.today().isoformat() else s["to"]
+
+
 def _stop(spans):
     """The day a medication stopped, or stops, or None while one of its spans has no end: that of the span it's known by
-    (lead()), the one current the longest, never the end another gives (one on hold). One the records have as stopped
-    already, their end for it still to come: the day of the record that says so. None too where that one is only no
+    (lead()), the one current the longest, never the end another gives (one on hold). None too where that one is only no
     longer listed."""
     if not spans or any(till(s) == _NO_END for s in spans):
         return None
     known = lead(spans)
-    if till(known):
-        return known.get("until") or known["to"]
-    ahead = known["stopped"] and known["to"] > clock.today().isoformat()
-    return min(known["to"], listed_on(known)) if ahead else known["to"] if known["stopped"] else None
+    return known.get("until") or (_over_on(known) if known["stopped"] else known["to"] if till(known) else None)
 
 
 def _ended(spans):
@@ -964,7 +966,8 @@ def apply(m, row):
         stop, title, known = ch["stop"] if "stop" in ch else was["stop"], last["title"], last
         if ch.get("stop"):
             more = [s for s in spans if s is not at and s["from"] <= ch["stop"] < (till(s) or ("" if s["stopped"] else s["to"]))]   # (stopped in every strength)
-            later = [s for s in spans if s["from"] > ch["stop"] and not unlisted(s)]
+            later = [s for s in spans if s["from"] > ch["stop"] and not unlisted(s)
+                     and not (s["stopped"] and not till(s) and _over_on(s) <= s["from"])]   # (one that only says it's stopped, or on hold: not taken again)
             known = _longest(later) if later else at
             at.update(to=max(ch["stop"], at["from"]), open=False, stopped=True)
             at.pop("still", None)
