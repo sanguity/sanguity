@@ -13,7 +13,7 @@ How claims link to visits: see `_claims`.
 import posixpath
 
 from .common import says_a_date, says_impossible_dates
-from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys, negatives, voided, nice_drug
+from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_all, money, claim_keys, nice_drug
 
 NAME = "uhc"
 LABEL = "UnitedHealthcare claims (claims.json)"
@@ -21,22 +21,21 @@ INSURER = "UnitedHealthcare"
 
 
 def _find(files):
+    """(file, its head) for each of the upload's UHC exports, claims.json first."""
     for rel in json_candidates(files):
         h = head(files[rel])
         if h.lstrip().startswith("{") and '"claimKey"' in h and ('"healthCareClaimDetails"' in h or '"healthPlanPays"' in h
                                                                    or '"patientResponsibility"' in h):
-            return rel, h
-    return None, ""
+            yield rel, h
 
 
 def reads(files):
-    """(importers.unread) The one claims.json read."""
-    rel = _find(files)[0]
-    return {rel} if rel else set()
+    """(importers.unread) Every UHC export of the upload."""
+    return {rel for rel, _ in _find(files)}
 
 
 def detect(files):
-    rel, h = _find(files)
+    rel, h = next(_find(files), (None, ""))
     if not rel:
         return 0.0
     score = 0.85
@@ -55,24 +54,28 @@ def _details(raw):
 
 @says_impossible_dates
 def parse(files, insurer=None):
-    """Claims from a UHC claims.json. `insurer` names the plan on the Costs tab (default "UnitedHealthcare")."""
+    """Claims from an upload's UHC claims.json, or several of them, a claim in more than one counted once as the insurer's latest
+    word has it (_claims.Claims.settled). `insurer` names the plan on the Costs tab (default "UnitedHealthcare")."""
     insurer = insurer or INSURER
-    rel, _ = _find(files)
-    if not rel:
+    rels = [rel for rel, _ in _find(files)]
+    if not rels:
         raise ValueError("This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found.")
-    raw = load_json(files, rel)
-    if not isinstance(raw, dict) or not isinstance(raw.get("list"), list):
-        raise ValueError(f"{rel} isn't a UnitedHealthcare claims export: it has no \"list\" of claims.")
-    det = _details(raw)
-    out, no_date = Claims(NAME), 0
-    claim_key = claim_keys(NAME, [(c.get("claimId"), (c.get("serviceDate") or "")[:10]) for c in raw["list"] if isinstance(c, dict)])
-    balance = lambda c: c.get("balance") or {}   # noqa: E731
-    back = negatives(((c.get("serviceDate") or "")[:10], money(balance(c).get("totalBilledAmount")), money(balance(c).get("patientResponsibility")))
-                     for c in raw["list"] if isinstance(c, dict))
-    for c in raw["list"]:
-        if not isinstance(c, dict):
-            continue
-        d, b = det.get(c.get("claimKey")) or {}, c.get("balance") or {}
+    read, notes = load_all(files, rels, lambda raw: isinstance(raw, dict) and isinstance(raw.get("list"), list),
+                           "isn't a UnitedHealthcare claims export: it has no \"list\" of claims.")
+    out, no_date, came = Claims(NAME), 0, []
+    for rel, raw in read:
+        det = _details(raw)
+        for c in raw["list"]:
+            if isinstance(c, dict):
+                b = c.get("balance") or {}
+                row = {"t": (c.get("serviceDate") or "")[:10], "status": c.get("claimStatus") or "", "billed": money(b.get("totalBilledAmount")),
+                       "paid": money(b.get("healthPlanPays")), "owe": money(b.get("patientResponsibility"))}
+                cid = c.get("claimId") or c.get("claimKey") or hkey(NAME, *row.values(), c.get("providerName"), c.get("medicationName"), c.get("prescriptionNumber"))
+                came.append((rel, cid, row, (c, det.get(c.get("claimKey")) or {})))
+    claims = out.latest(came)
+    claim_key = claim_keys(NAME, [(c.get("claimId"), (c.get("serviceDate") or "")[:10]) for c, _ in claims])
+    for c, d in claims:
+        b = c.get("balance") or {}
         billed, paid, owe = money(b.get("totalBilledAmount")), money(b.get("healthPlanPays")), money(b.get("patientResponsibility"))
         status, date = c.get("claimStatus") or "", c.get("serviceDate")
         if not iso(date):   # none, or not on the calendar (#1360: said once, by the parse's own warning)
@@ -88,7 +91,7 @@ def parse(files, insurer=None):
         ded = deductible(b)
         if ded is None and any(x is not None for x in line_ded):
             ded = round(sum(x or 0.0 for x in line_ded), 2)
-        if voided(status, date[:10], billed, owe, back):   # after its key, which its amounts may be part of
+        if out.dead({"status": status, "t": date, "billed": billed, "owe": owe}):   # after its key, which its amounts may be part of
             out.voided += 1
             billed, paid, owe, ded = 0.0, 0.0, 0.0, None if ded is None else 0.0
         if c.get("claimType") == "RX":
@@ -117,5 +120,6 @@ def parse(files, insurer=None):
         out.cost(i, date, insurer, billed, paid, owe, status, "medical", out.category(title, lines, c.get("providerName"), date),
                  c.get("providerName"), title, ded=ded)
     if not out.events and not no_date:
-        raise ValueError(f"{rel} has no claims in it.")
+        raise ValueError(f"{read[0][0]} has no claims in it.")
+    out.warnings += notes
     return out.result(no_date)

@@ -364,7 +364,9 @@ source says (Costs' plan years count it toward the deductible, #1127).
 
 
 The claims importers (`claims_uhc.py`, `claims_bcbs.py`, `claims_csv.py`) share `_claims.py`: build.py's amounts,
-care categories and drug names. A claim's detail also carries `visit`, a hint for linking it to a visit or stay
+care categories and drug names. One claim that several files of an upload give, or several rows of one, counts once,
+as the insurer's latest word has it: voided (kept, as $0) over processed over pending, never by the files' names or
+order (`Claims.settled`). A claim's detail also carries `visit`, a hint for linking it to a visit or stay
 from another import: `{"date", "end" (when it spans days), "provider", "facility": true (a facility bill)}`. Within
 one import, a facility bill inside one of that import's stays is filed under "Hospital stay (facility)", as build.py
 does; a claims-only upload has no stays, so linking across imports (and re-filing those bills) is left to a later
