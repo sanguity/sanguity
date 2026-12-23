@@ -466,13 +466,14 @@ def _build(db, link, today, section):
         meds = []               # made, those hidden left out, #1091), each from its first listing to its stop
         for m in data.get("medications") or []:
             spans = [x for x in m.get("spans") or [] if isinstance(x, dict)]
-            start, stop = (spans[0].get("from") if spans else None), m.get("stop")
+            known = medications.lead(spans) if spans else None
+            # (one only no longer listed goes to the day it last was, which its status says)
+            start, stop = (spans[0].get("from") if spans else None), m.get("stop") or (known.get("to") if known and medications.unlisted(known) else None)
             if not start or (scope["to"] and start > scope["to"]) or (scope["from"] and stop and stop < scope["from"]):
                 continue
             # (#1358) the strength typed in (an own entry's, or a change's to a record's listing), as the drawer shows
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
             typed = _text(medications.typed_strength(m), 100)
-            known = medications.lead(spans)
             # another strength current beside it: a row of its own, each from its own first day
             more = [s for s in medications.beside(spans) if medications.runs(s, today) and not (scope["to"] and s["from"] > scope["to"])]
             alone = not more or bool(scope["to"] and known["from"] > scope["to"])
