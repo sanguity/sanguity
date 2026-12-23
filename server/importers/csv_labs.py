@@ -521,7 +521,7 @@ _TRAILING_FLAG = re.compile(r"(?<!\S)(HH|LL|H|L|(?i:high|low))\s*+\*?$")   # a f
 # (_is_unit) what's a unit written alone after its number, in lower case, "u" for a "µ"
 _UNITS_ALONE = frozenset("""% g gm gms gram grams mg mcg ug ng pg fg kg lb lbs l dl ml ul mcl nl pl fl mol mmol umol nmol pmol fmol meq mosm iu ui miu
     mui uiu uui kiu u mu uu ku kua units unit sec secs seconds sek s min minutes h hr hrs hours mm cm in mmhg kpa bpm ph ratio index titer copies
-    cells hpf lpf cfu feu eu au ru percent inch inches ai mom gpl mpl apl inr mg% g% gm% vol%""".split()) | {"mm hg", "cu mm", "s/co ratio", "index value", "arb units"}
+    cells hpf lpf cfu feu eu au ru hu lu percent inch inches ai mom gpl mpl apl inr mg% g% gm% vol%""".split()) | {"mm hg", "cu mm", "s/co ratio", "index value", "arb units"}
 _POWER = re.compile(r"(?:x ?)?10(?: ?[\^*(e] ?| )\d{1,2}\)?(?!\d)|x ?10\d{0,3}(?!\d)", re.ASCII)   # "x10^3", "10*6", "10 9", "x 10(3)", "x103", "x1000"
 _COUNT = re.compile(r"1(?:\.73|0{0,3})(?!\d)|(?:12|24|48|72)(?!\d)", re.ASCII)   # what a unit counts per: "1.73 m2", "24 h", "100 WBC", "1h"
 _UNIT_WORD = re.compile(r"[a-z%]{1,14}\.?(?:[\^*]?[23])?", re.ASCII)   # "mg", "tsd.", "mm3", "m^2"
@@ -583,12 +583,15 @@ def _same_unit(a, b, test):
     return units.exact_factor(canonical_lab(test), a, b) == 1
 
 
+_PRINTED_FLAG = re.compile(r"[(\[*]*[A-Za-z][A-Za-z -]*[)\]*]*")
+
+
 def _flag_words(words):
-    """The words where they're a flag common.report_flag knows ("H", "(A)", "Critical high"), else None. A yes or no is one only
-    in a flag's own column."""
+    """The words where they're a flag common.report_flag knows ("H", "(A)", "Critical high"), else None. Plain letters only, as
+    flag_word drops the others ("万/μL" isn't "L"). A yes or no is one only in a flag's own column, as HU and LU are, units here."""
     said = " ".join(words)
     w = flag_word(said)
-    return said if w and flag_known(w) and w not in ("y", "yes", "true", "no", "false", "<", ">") else None
+    return said if _PRINTED_FLAG.fullmatch(said) and flag_known(w) and w not in ("y", "yes", "true", "no", "false", "hu", "lu") else None
 
 
 def _after_number(rest, unit, touching, test=""):

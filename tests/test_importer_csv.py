@@ -457,6 +457,13 @@ class Layouts(Written):
         self.assertEqual(read("4.1 N", unit=""), (4.1, "", ""))
         for value, unit, got in (("30 mg/24 h", "", (30, "mg/24 h", "H")), ("2 l", "", (2, "l", "L")), ("2 L", "L", (2, "L", "L")), ("5 h", "", (5, "h", ""))):
             self.assertEqual(read(value, unit), got, "a unit, not a flag")
+        # a unit in letters the flag words drop, or spelled as one of them, is never a printed flag
+        for value, unit, got in (("25.3 万/μL", "", (None, "", "")), ("250 千/µL", "K/uL", (None, "K/uL", "")), ("120 г/L", "", (None, "", "")),
+                                 ("250 #/L", "", (None, "", "")), ("5 µL", "g/dL", (None, "g/dL", "")), ("40 HU", "", (40, "HU", "")),
+                                 ("5 LU", "", (5, "LU", "")), ("40 HU", "g/L", (None, "g/L", "")), ("40 HU H", "", (40, "HU", "H"))):
+            self.assertEqual(read(value, unit, "0 - 500"), got, value)
+        for word, flag in (("H", "H"), ("(L)", "L"), ("[H]", "H"), ("H*", "H"), ("*L", "L"), ("Critical high", "H"), ("Critical-High", "H"), ("mg/dL H", "H")):
+            self.assertEqual(read("40 " + word, "mg/dL", "0 - 500"), (40, "mg/dL", flag), word)
         for value in ("9 or 90 A", "4.1 final", "13.8 see note 2", "4.1 yes", "4.1 no", "4.1 y", "1l.9 A", "4.1 A 5.2"):
             self.assertIsNone(read(value)[0], value)
 
