@@ -222,8 +222,8 @@ def _strengths(title):
 
 
 def apart(a, b):
-    """Whether two titles of one medication give different strengths (one that gives none, or fewer, isn't another)."""
-    a, b = _strengths(a), _strengths(b)
+    """Whether two titles of one medication give different strengths (their _strengths(); one that gives none, or fewer,
+    isn't another)."""
     return not (a <= b or b <= a)
 
 
@@ -246,7 +246,8 @@ def lead(spans):
 
 def beside(spans):
     """The other spans listed as active beside the lead(): another strength, or another listing of the same day."""
-    return [s for s in spans if s is not lead(spans) and (s.get("still") or s.get("open"))]
+    known = lead(spans) if spans else None
+    return [s for s in spans if s is not known and (s.get("still") or s.get("open"))]
 
 
 def _stop(spans):
@@ -282,7 +283,7 @@ def _lay_out(key, g):
         if x["status"] and (not same["status"] or _stopped(x["status"])):
             same["status"] = x["status"]
 
-    spans, changes = [], []
+    spans, changes, strengths = [], [], [_strengths(x["title"]) for x in merged]
     for i, x in enumerate(merged):
         nxt = next((m["t"] for m in merged[i + 1:] if m["t"] > x["t"]), None)
         stopped = bool(x["end"]) or _stopped(x["status"])
@@ -294,8 +295,8 @@ def _lay_out(key, g):
                 "dose": x["dose"], "title": x["title"], "status": x["status"], "prescriber": x["prescriber"],
                 "sources": x["sources"], "ids": x["ids"], "rxnorm": x["rxnorm"]}
         if not stopped and to and (not x["status"] or x["status"].lower() in ACTIVE) and not (x["end"] and x["end"] <= to) \
-                and all(apart(m["title"], x["title"]) and not (x["dose"] and m["dose"].lower() == x["dose"].lower() and (m["end"] or _stopped(m["status"])))
-                        for m in merged[i + 1:]):
+                and all(apart(strengths[n], strengths[i]) and not (x["dose"] and m["dose"].lower() == x["dose"].lower() and (m["end"] or _stopped(m["status"])))
+                        for n, m in enumerate(merged[i + 1:], i + 1)):
             span.update(still=True, **({"until": x["end"]} if x["end"] else {}))
         if stopped and x["end"] and not _stopped(x["status"]):
             span["until"] = to

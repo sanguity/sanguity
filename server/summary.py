@@ -591,6 +591,7 @@ def _medications(data, now):
     rows = []
     for m in data.get("medications") or []:
         spans, seen = m.get("spans") or [], set()
+        known = medications.lead(spans) if spans else None
         for s in reversed(spans):
             if str(s.get("from") or "") > now or not _taken(s, now):
                 continue
@@ -600,7 +601,7 @@ def _medications(data, now):
             # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
             # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
             typed = str((m.get("own") or m.get("change") or {}).get("strength") or "").strip()
-            name = " ".join(x for x in (m.get("name") or "Medication", typed) if x) if s is medications.lead(spans) else s.get("title") or "Medication"
+            name = " ".join(x for x in (m.get("name") or "Medication", typed) if x) if s is known else s.get("title") or "Medication"
             if (name.lower(), (s.get("dose") or "").lower()) in seen:
                 continue
             seen.add((name.lower(), (s.get("dose") or "").lower()))
