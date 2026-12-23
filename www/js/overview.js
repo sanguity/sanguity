@@ -339,8 +339,8 @@ function ovHeadline(lastDraw) {
 
 /* readings taken at home after the latest draw, which the headline, a draw's, doesn't speak of: one line under it, the
    newest of each kind as recorded (each different one of its time: both arms), with its date and no word of high or low, up to today; whether or not a tile shows
-   them. Where a phone (or a glucose monitor) has a day's average of a later day than the newest reading, that instead, said
-   as the day's average, or both of one day: never an older reading as the newest. -> its line; null with none, or no draw */
+   them. Where a phone (or a glucose monitor) has a day's average of the newest reading's day or a later one, that after it,
+   said as the day's average: neither hides the other. -> its line; null with none, or no draw */
 function ovHomeLine(lastDraw) {
   if (!lastDraw) return null;
   if (G === undefined) G = gData();
@@ -350,7 +350,7 @@ function ovHomeLine(lastDraw) {
     const r = rows.findLast(x => at(x) < end);
     if (!r || at(r) <= lastDraw) continue;
     const d = days.findLast(x => x.t < end && isoDay(x.t) >= isoDay(at(r)));
-    if (!d || isoDay(d.t) === isoDay(at(r))) said.push(`${name} ${listOf(rows.filter(x => at(x) === at(r)).map(value))}${unit} on ${fmtD(at(r))}`);
+    said.push(`${name} ${listOf(rows.filter(x => at(x) === at(r)).map(value))}${unit} on ${fmtD(at(r))}`);
     if (d) said.push(`${name.replace(" by meter", "")} ${dayValue(d)}${unit}, the day's average, on ${fmtD(d.t)}`);
   }
   if (!said.length) return null;
