@@ -1337,6 +1337,26 @@ class InTheRecords(unittest.TestCase):
                     n = stop is None
                     self.assertEqual((m["stop"], self.doses_today(db, pid)), (stop and iso(stop), (n, n, n)))
 
+    def test_a_record_that_only_says_stopped_doesnt_move_the_persons_stop(self):
+        """Stopped taking was pressed for three days ago, then a record of today says it's on hold, or stopped: the stop stays
+        the day the person gave, with no dose today. A record that it's taken again, or was for a time since, moves it."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        old = med("a", iso(-90), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for status, day, end, title, stop, doses in (
+                ("On hold", 0, None, "Fictorin 5 mg tablet", -3, (0, 0, False)), ("Stopped", 0, None, "Fictorin 2 mg tablet", -3, (0, 0, False)),
+                ("Completed", 0, 20, "Fictorin 5 mg tablet", -3, (0, 0, False)), ("On hold", -1, None, "Fictorin 5 mg tablet", -3, (0, 0, False)),
+                ("Completed", -2, -1, "Fictorin 5 mg tablet", -1, (0, 0, False)), ("Active", 0, None, "Fictorin 5 mg tablet", None, (1, 1, True))):
+            with self.subTest(status=status, day=day, end=end):
+                pid = self.scheduled_med(db, old)
+                self.assertEqual(self.c.post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(-3)}).status_code, 200)
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("b", iso(day), title, instructions="2 daily", status=status, **({"end": iso(end)} if end else {}))), "connection:9", fmt="fhir")
+                (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+                self.assertEqual((m["stop"], self.doses_today(db, pid)), (None if stop is None else iso(stop), doses))
+
     def test_a_planned_stop_makes_none_on_hold_current(self):
         """Started again, then a later record of another strength on hold (or completed, or stopped): a stop planned leaves
         what's taken as it is until then, the one on hold in none of the places."""
