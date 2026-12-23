@@ -299,7 +299,7 @@ function renderPreview(s) {
     } else if (id === "conditions") {   // (#1373) current first, then those not active under their own heading (an h4)
       const c = s.conditions, n = c.current.length + c.other.length + c.more;
       const rows = xs => table(["Condition", "Status", "Since", "Source"], xs.map(r => el("tr", {},
-        cell(r.name, "wrap"), cell(r.status || "not given"), cell(sinceDay(r.since)), cell(r.source))));
+        cell(r.name, "wrap"), cell(r.status || "not given", "wrap"), cell(sinceDay(r.since)), cell(r.source))));
       parts.push(el("h3", {text: `Conditions (${n})`}));
       if (!n) { parts.push(none("No conditions in the records.")); continue; }
       if (c.current.length) parts.push(rows(c.current));
