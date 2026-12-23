@@ -430,13 +430,13 @@ function journalForm(j, preset, back) {
   med.value = cur.med || "";
   const note = el("textarea", {id: id("note"), rows: 4, maxlength: 5000}); note.value = plainText(cur.note || "");
   const where = jWherePart(cur.where), photos = jPhotosPart(cur.photos, uid);
-  // a mood (#161): mood and energy, each ticked in or left out
+  // a mood (#161): mood and energy, each rated only once its slider is moved, and left out when it's unticked
   const moodPart = (what, v) => {
-    const s = jScale(id(what.toLowerCase()), what, v, `${what}, 0 lowest to 10 highest`);
+    const s = jScale(id(what.toLowerCase()), what, v, `${what}, 0 lowest to 10 highest`, true);
     const on = el("input", {type: "checkbox", id: id(what.toLowerCase() + "-on"), checked: j ? v != null || null : true});
     const sync = () => { s.input.disabled = !on.checked; s.out.classList.toggle("off", !on.checked); };
     on.onchange = sync; sync();
-    return {get: () => on.checked ? +s.input.value : null, node: el("div", {class: "jfield jscale"},
+    return {get: () => on.checked ? s.get() : null, node: el("div", {class: "jfield jscale"},
       el("label", {for: on.id}, on, ` ${what} `, el("span", {class: "hint", text: "0 lowest – 10 highest"})), s.box)};
   };
   const mood = moodPart("Mood", cur.mood), energy = moodPart("Energy", cur.energy);
@@ -491,7 +491,7 @@ function journalForm(j, preset, back) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { sayIn(msg, "Pick a date.", true); date.focus(); return; }
     if (date.value > date.max) { sayIn(msg, "That date is more than a year ahead: check the year.", true); date.focus(); return; }   // typed past the picker's max (#479)
     if (kind === "mood") {
-      if (mood.get() == null && energy.get() == null) { sayIn(msg, "Tick Mood, Energy or both.", true); return; }
+      if (mood.get() == null && energy.get() == null) { sayIn(msg, "Rate Mood, Energy or both: move its slider.", true); return; }
       const out = {kind, t: date.value, mood: mood.get(), energy: energy.get(), note: note.value, ...(isNew ? {} : {was: j.rev})};
       return jSend(isNew ? "" : `/${j.id}`, {method: isNew ? "POST" : "PUT", body: JSON.stringify(out)}, msg, reopen);
     }
