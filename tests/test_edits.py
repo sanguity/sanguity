@@ -1109,6 +1109,119 @@ class Edits(unittest.TestCase):
 
     # ---- (#1671) a result linked as the same as another source's
 
+    def _draw(self, pid, action="date", status=201, **kw):
+        r = self.robin.post(f"/api/profiles/{pid}/edits", json={"action": action, **kw}, headers=H)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def _dated(self, pid):
+        """({test: [its results' times]}, {(kind, day): how many}) of a profile's records, their lab days holding together."""
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        got, days = {}, {}
+        for s in data["labs"]:
+            got.setdefault(s["name"], []).extend(p[0] for p in s["pts"])
+        for e in data["events"]:
+            days[(e["k"], e["t"][:10])] = days.get((e["k"], e["t"][:10]), 0) + 1
+        return got, days
+
+    def test_a_draws_date_fixed_moves_its_results(self):
+        pid, imp = self._seed_result_day_profile()
+        before = self._assembled(pid)
+        for k in ("lab", "labitem"):   # the draw, or its one report
+            with self.subTest(k):
+                e = next(e for e in before["events"] if e["k"] == k)
+                eid = self._draw(pid, event=e["id"], t="2026-03-04T09:15")["id"]
+                got, days = self._dated(pid)
+                self.assertEqual(got, {"Glucose": ["2026-03-04T09:15:00"], "Hemoglobin": ["2026-03-04T09:15:00"]})
+                self.assertEqual(days, {("lab", "2026-03-04"): 1, ("labitem", "2026-03-04"): 1})
+                data = self._assembled(pid)
+                self.assertEqual([(x["action"], x["found"]) for x in data["edits"]], [("date", True)])
+                self.assertEqual(set(data["edits"][0]["ids"]), {x["id"] for x in data["events"]}, "said on the draw and its report")
+                eid = self._draw(pid, event=e["id"], t="2026-03-05T08:30")["id"]   # again: from where it was, not twice
+                self.assertEqual(self._dated(pid)[0], {"Glucose": ["2026-03-05T08:30:00"], "Hemoglobin": ["2026-03-05T08:30:00"]})
+                self._undo(pid, "edits", eid)
+                self.assertEqual(self._assembled(pid), before, "Undo puts everything back")
+
+    def test_a_result_fixed_after_its_draw_and_the_draw_after_a_result(self):
+        pid, imp = self._seed_result_day_profile()
+        draw = next(e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab")
+        def glucose(t, day):
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+                "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": t, "value": "95", "day": day}, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+            return r.json()["id"]
+        self._draw(pid, event=draw, t="2026-03-04T08:30")
+        one = glucose("2026-03-04T08:30:00", "2026-02-01")   # one of the moved draw's, on its own
+        self.assertEqual(self._dated(pid)[0], {"Glucose": ["2026-02-01T08:30:00"], "Hemoglobin": ["2026-03-04T08:30:00"]})
+        self._draw(pid, event=draw, t="2026-03-10T08:30")   # the draw again: what it holds now
+        self.assertEqual(self._dated(pid)[0], {"Glucose": ["2026-02-01T08:30:00"], "Hemoglobin": ["2026-03-10T08:30:00"]})
+        self._undo(pid, "edits", one)
+        self.assertEqual(self._dated(pid)[0], {"Glucose": ["2026-03-10T08:30:00"], "Hemoglobin": ["2026-03-10T08:30:00"]})
+        # and back on the very day it was imported with, while its draw is moved
+        db = dbm.connect()
+        kept = edits._put_result_day(db, pid, 1, crossmatch.point_key(
+            next(s for s in records.assemble(db, pid, raw=True)["labs"] if s["name"] == "Glucose"), ["2028-03-04T08:30:00", 95, 70, 99, "", "95"]),
+            edits._day_value("2028-03-04", (0, 0), {"t": "2028-03-04T08:30:00"}))
+        records._bump(db, pid)
+        db.close()
+        self.assertIsNotNone(kept)
+        self.assertEqual(self._dated(pid)[0], {"Glucose": ["2028-03-04T08:30:00"], "Hemoglobin": ["2026-03-10T08:30:00"]})
+
+    def _file_two_draws(self):
+        """A profile with two reports of one import's morning and evening on Nov 20 and one of its Sep 15 -> (its id, {title: event id})"""
+        def report(n, t, title, rows):
+            return ({"id": n, "t": t, "k": "labitem", "title": title, "sub": "", "key": f"li:{n}"},
+                    {"type": "result", "order": title, "rows": [[a, b, "mg/dL", "", ""] for a, b in rows]})
+        got = {2: report(2, "2025-11-20T08:00:00", "Morning", [("Glucose", "95"), ("Remark", "Hemolyzed")]),
+               3: report(3, "2025-11-20T22:00:00", "Evening", [("Glucose", "95")]), 5: report(5, "2025-09-15T07:00:00", "Earlier", [("Glucose", "88")])}
+        data = {"events": [{"id": 1, "t": "2025-11-20T08:00:00", "k": "lab", "title": "x", "sub": "", "key": "l:1"},
+                           {"id": 4, "t": "2025-09-15T07:00:00", "k": "lab", "title": "x", "sub": "", "key": "l:4"}, *(e for e, _ in got.values())],
+                "details": {"1": {"type": "labday", "ids": [2, 3]}, "4": {"type": "labday", "ids": [5]}, **{str(n): d for n, (_, d) in got.items()}},
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "key": "s:g", "n": 3, "pts": [
+                    ["2025-09-15T07:00:00", 88, None, None, "", "88", "lab"], ["2025-11-20T08:00:00", 95, None, None, "", "95", "lab"],
+                    ["2025-11-20T22:00:00", 95, None, None, "", "95", "lab"]]},
+                         {"name": "Remark", "unit": "mg/dL", "key": "s:r", "n": 0, "pts": [], "txt": [["2025-11-20T08:00:00", "Hemolyzed"]]}], "costs": []}
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Two draws (fictional)", owner_id=uid)
+            records.store(db, pid, data, "upload", "fhir")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        ids = {e["title"]: e["id"] for e in self._assembled(pid)["events"] if e["k"] == "labitem"}
+        return pid, {**ids, "draw": next(e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab" and e["t"][:7] == "2025-11")}
+
+    def test_a_report_moved_joins_the_day_it_goes_to_and_leaves_the_rest(self):
+        pid, ids = self._file_two_draws()
+        before = self._assembled(pid)
+        eid = self._draw(pid, event=ids["Evening"], t="2025-09-15T22:00")["id"]
+        got, days = self._dated(pid)
+        self.assertEqual(got["Glucose"], ["2025-09-15T07:00:00", "2025-09-15T22:00:00", "2025-11-20T08:00:00"], "the evening's 95 alone")
+        self.assertEqual(days, {("lab", "2025-09-15"): 1, ("labitem", "2025-09-15"): 2, ("lab", "2025-11-20"): 1, ("labitem", "2025-11-20"): 1})
+        self._undo(pid, "edits", eid)
+        self.assertEqual(self._assembled(pid), before)
+        # the whole draw, its clock 5 hours on: the evening's stays on the draw's day, by its own clock
+        eid = self._draw(pid, event=ids["draw"], t="2025-10-01T13:00")["id"]
+        self.assertEqual(self._dated(pid)[0]["Glucose"], ["2025-09-15T07:00:00", "2025-10-01T13:00:00", "2025-10-01T22:00:00"])
+        self._undo(pid, "edits", eid)
+        self.assertEqual(self._assembled(pid), before)
+
+    def test_a_merged_draws_date_moves_both_ones_results(self):
+        pid, a, b = self._two_sources(other="2025-03-15")
+        draws = {e["imp"]: e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab"}
+        self._draw(pid, "merge", event=draws[a], other=draws[b])
+        self._draw(pid, event=draws[a], t="2025-01-10T08:00")
+        self.assertEqual(self._dated(pid)[0], {"Glucose": ["2025-01-10T08:00:00", "2025-01-11T08:00:00"], "Hemoglobin": ["2025-01-11T08:00:00"]},
+                         "a day apart, as they were")
+
+    def test_a_draws_date_that_cant_be_right_is_refused(self):
+        pid, _ = self._seed_result_day_profile()
+        e = next(e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab")
+        for t in ("1850-01-01T08:00", "2999-01-01"):
+            self._draw(pid, event=e, t=t, status=400)
+        self.assertNotIn("edits", self._assembled(pid))
+
     def _two_sources(self, day="2025-03-14", other="2025-03-14"):
         """A profile with Glucose 95 at 08:00 from a spreadsheet (on day) and from a FHIR file (on other), and that
         file's Hemoglobin of its day -> (its id, the spreadsheet's import, the FHIR file's)."""

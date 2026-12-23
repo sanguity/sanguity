@@ -544,7 +544,8 @@ function openResultDayForm(box, target, ev, shown, opener) {
     const val = txt ? String(p.raw ?? p[1] ?? "") : String(p.raw ?? (p.orig ? p.orig.v : (p[5] ?? p[1] ?? "")));
     const unit = p.orig ? (p.orig.uc?.from || "") : (s.unit || "");
     const [days, mins] = dayShift(p.editedDay?.t ?? String(p[0]), day);   // from its time as imported
-    const payload = p.editedDay
+    // (one its whole draw's Fix date moved has no edit of its own yet)
+    const payload = p.editedDay && (DATA.edits || []).some(x => x.id === p.editedDay.id && x.action === "result_day")
       ? {edit: p.editedDay.id, day, days, mins}
       : {imp: s.imp, test: s.name, unit, t: String(p[0] || ""), value: val, day, days, mins};
     const free = drawerBusy(msg), at = drawerNow();
@@ -1261,7 +1262,7 @@ function editPanel(e) {
     }} : null,
     {text: "Fix date", run: () => {
       const i = el("input", {type: "datetime-local", "aria-label": "New date and time"}); i.value = String(e.t || "").slice(0, 16);
-      form("Starts", i, () => post({action: "date", t: i.value}));
+      form(draw ? "New date and time (its results in Labs move with it)" : "Starts", i, () => post({action: "date", t: i.value}));
     }},
     e.k === "stay" ? {text: "Not a hospital stay", run: () => post({action: "not_stay"})} : null,
     {text: "Merge with…", run: () => mergeWith()},

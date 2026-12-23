@@ -30,7 +30,10 @@ How each action changes the records:
             results stay in Labs, charts, share links and summaries, on no lab day (crossmatch.unlisted), and the
             drawer's Hide says so
   rename    a new title
-  date      a new start time; an end moves with it, so the event lasts as long as before
+  date      a new start time; an end moves with it, so the event lasts as long as before. A lab day's or a lab event's
+            moves its results with it (_draw_moves): the lab events it holds, those merged into it before, and their
+            results in Labs, as many days each; what was at its own time takes its new one, the rest keep their clock.
+            These and the result_day edits apply first, in the order they were made
   not_stay  a "stay" becomes a "visit" with no end (so it no longer shades the charts as a hospital stay); its detail
             reads as a visit's
   kind      the event moves to another category (#237): only between the kinds in MOVABLE, whose details are
@@ -313,10 +316,124 @@ def source_of(imp):
     return f"{imp.get('origin') or ''}|{imp.get('format') or ''}"
 
 
-def _apply_result_days(rd_rows, events, details, labs, days):
+def _pick_rows(candidates, s, p, details, ev_by_id):
+    """Of the drawer rows [(labitem id, row index)] that may show point p of series s, those that do, where its unit or
+    its time tells them apart."""
+    if len(candidates) <= 1:
+        return candidates
+    # Disambiguate same-name same-value rows with different units (e.g. unitless vs "pts")
+    want_u = common.unit_key(s.get("unit"))
+    by_u = [(eid, ridx) for eid, ridx in candidates
+            if isinstance(r := (details.get(str(eid)) or {}).get("rows", [None])[ridx], list)
+            and common.unit_key(r[2] if len(r) > 2 else "") == want_u]
+    if by_u:
+        candidates = by_u
+    if len(candidates) <= 1:
+        return candidates
+    # Disambiguate duplicate-value draws on the same day at different times using labitem timestamp
+    pt_t = str(p[0] or "")
+    for width in (len(pt_t), 16):
+        if width >= 16:
+            by_t = [(eid, ridx) for eid, ridx in candidates
+                    if str(ev_by_id.get(eid, {}).get("t") or "")[:width] == pt_t[:width]]
+            if by_t:
+                return by_t
+    return candidates
+
+
+def _with(t, was, to):
+    """The time t of what a lab day or lab event holds, moved with it from the time was to the time to: as many days, at
+    its new clock where it was at its old one, else at its own. OverflowError where there's no such day."""
+    s, at, a, b = str(t or ""), _parse(t), _parse(was), _parse(to)
+    if at is None or a is None:
+        return _move_day(s, str(to)[:10])
+    day = (at.date() + (b.date() - a.date())).isoformat()
+    if len(s) == 10:
+        return day
+    clock = b if (at.hour, at.minute) == (a.hour, a.minute) else at
+    return day + "T" + clock.strftime("%H:%M:%S")
+
+
+def _draw_moves(r, value, events, details, labs, merges):
+    """What the date edit r of a lab day or lab event moves, worked out from the records as they are now: (items, at,
+    points), each a time to come: items {lab event id: (its new day, how a time moves with it)}, at {lab day id: time},
+    points {(id of a series, field, index): time}. Those merged into it by then (merges: the merge edits, [(row, value)])
+    move with it. All empty when the edit finds none. Raises what one() lists as not applied."""
+    from . import crossmatch
+    to = value["t"]
+    if _parse(to) is None:
+        raise ValueError("no time")
+    ev_by_id = {e["id"]: e for e in events}
+    index = {}
+    for e in events:
+        if e.get("k") in LAB_KINDS:
+            for k in keys_of(e):
+                index.setdefault(k, []).append(e)
+
+    def find(key, held):
+        return [e for e in index.get(key, []) if held is None
+                or held & holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i)))]
+    base = {}   # the id of each lab day and lab event it moves: the time of the one the edit is of
+    for hit in find(crypto.dec(r["target_key"]), _held(value)):
+        group, more = {hit["id"]: hit}, True
+        while more:
+            more = False
+            for m, mv in merges:
+                if m["id"] < r["id"] and any(e["id"] in group for e in find(crypto.dec(m["target_key"]), _held(mv))[:1]):
+                    for o in find(crypto.dec(m["other_key"] or ""), _held(mv, "other_holds"))[:1]:
+                        if o["id"] not in group and o["k"] == hit["k"]:
+                            group[o["id"]], more = o, True
+        for i, e in group.items():
+            base.setdefault(i, hit["t"])
+            if e["k"] == "lab":
+                for c in (details.get(str(i)) or {}).get("ids") or []:
+                    if (ev_by_id.get(c) or {}).get("k") == "labitem":
+                        base.setdefault(c, hit["t"])
+    items, at = {}, {}
+    for i, was in base.items():
+        t = _with(ev_by_id[i].get("t"), was, to)
+        if ev_by_id[i]["k"] == "lab":
+            at[i] = t
+        else:
+            items[i] = (t[:10], lambda x, was=was: _with(x, was, to))
+    if not base:
+        return items, at, {}
+
+    lab_rows = crossmatch._rows({"events": events, "details": details})
+    on = {(ev_by_id[i].get("imp"), str(ev_by_id[i].get("t") or "")[:10]) for i in base}
+    alone = {}   # (import, day): its one lab day, whose the results that no row shows are
+    for e in events:
+        if e.get("k") == "lab":
+            alone.setdefault((e.get("imp"), str(e.get("t") or "")[:10]), []).append(e["id"])
+    points, either = {}, {}   # either: rows alike, some moved and some not: the results that may be theirs
+    for s in labs:
+        if not isinstance(s, dict) or s.get("watch"):
+            continue
+        for field in ("pts", "txt"):
+            for n, p in enumerate(s.get(field) if isinstance(s.get(field), list) else []):
+                if not (isinstance(p, list) and p) or (k := (s.get("imp"), str(p[0])[:10])) not in on:
+                    continue
+                named, alike = crossmatch._rows_of(lab_rows, s, p)
+                rows = _pick_rows(named or alike, s, p, details, ev_by_id)
+                mine = [i for i, _ in rows if i in items]
+                x = (id(s), field, n)
+                if mine and len(mine) == len(rows):
+                    points[x] = _with(p[0], base[mine[0]], to)
+                elif mine and named:
+                    either.setdefault((id(s), field, tuple(rows)), []).append((x, p[0], base[mine[0]]))
+                elif not rows and len(ds := alone.get(k) or []) == 1 and ds[0] in at:
+                    points[x] = _with(p[0], base[ds[0]], to)
+    for (_, _, rows), ps in either.items():   # each row its own result, in order; one result shown by both goes with it
+        for x, t, was in [ps[j] for j, (i, _) in enumerate(rows) if i in items and j < len(ps)] or ps[:1]:
+            points[x] = _with(t, was, to)
+    return items, at, points
+
+
+def _apply_result_days(rd_rows, events, details, labs, days, draw=None):
     """Apply result_day edits to labs, events and details before normal event edits, merges, crossmatch and lab days.
     Moves each matching point by its edit's days (shifted: its time of day kept) and moves its drawer row into a labitem/lab day
     on the target day (updating in place when all rows of a labitem/lab day move together, splitting otherwise).
+    draw: instead, one lab day's or lab event's date edit, (row, value, *_draw_moves()): its lab events move whole.
     Returns (listed_entries, changed_any_event_time)."""
     from . import crossmatch
     rd_map = {}   # original point_key -> (row, value)
@@ -329,8 +446,9 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             bad.append((r, value))
             continue
         rd_map[key] = (r, value, by)
-    if not rd_map:
+    if not rd_map and not draw:
         return [_rd_entry(r, value, [], False) for r, value in bad], False
+    dr, dvalue, whole, at, points = draw or (None, None, {}, {}, {})
 
     # A same_results link or "not the same" holds through a move: crossmatch.py keys a moved result by the time it was
     # imported with (EDITED_DAY's "t", result_key), and moves EDITED_DAY's indexes when it leaves a linked point out.
@@ -338,6 +456,8 @@ def _apply_result_days(rd_rows, events, details, labs, days):
     point_moves = []   # (series_dict, orig_p, to, edit_id); to: (its new day as written, its edit's (days, minutes))
 
     def moved_to(t, to):   # the time of the event a result is in, moved as far as it, onto its day as written
+        if callable(to[1]):   # (a draw's own date edit)
+            return _move_day(to[1](t), to[0])
         try:
             return _move_day(shifted(t, *to[1]), to[0])
         except (ValueError, OverflowError):   # (an event whose own time isn't one: on the day alone)
@@ -361,14 +481,20 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             field_changed = False
             for idx, p in enumerate(items):
                 existing_mark = old_marks.get(prefix + str(idx))
-                if isinstance(p, list) and p and (hit := rd_map.get(crossmatch.point_key(s, p))) is not None:
+                # its time as imported: a date edit of its draw made before may have moved it since
+                orig_t = str(existing_mark["t"] if existing_mark else p[0]) if isinstance(p, list) and p else ""
+                if (to_t := points.get((id(s), field, idx))) is not None:
+                    pairs.append(([to_t, *p[1:]], {"id": dr["id"], "was": orig_t[:10], "t": orig_t}))
+                    field_changed = True
+                elif rd_map and orig_t and (hit := rd_map.get(crossmatch.point_key(s, [orig_t, *p[1:]]))) is not None:
                     r, value, by = hit
-                    orig_t = str(p[0])
                     try:
                         new_t = shifted(orig_t, *by)
                     except (ValueError, OverflowError):   # no such day: the edit is listed as not found
                         pairs.append((p, existing_mark))
                         continue
+                    if existing_mark:   # what holds it moves from where it is now
+                        by = moved_by(str(p[0]), new_t)
                     point_moves.append((s, p, (new_t[:10], by), r["id"]))
                     matched_edits[r["id"]] = (r, value)
                     edit_events.setdefault(r["id"], [])
@@ -392,7 +518,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
                     if (k.startswith("t") and not drop_txt) or (not k.startswith("t") and not drop_pts)}
             s[EDITED_DAY] = {**kept, **marks_add}
 
-    if not point_moves:
+    if not point_moves and not draw:
         return [_rd_entry(r, value, [], False) for r, value in rd_rows], False
 
     # Move drawer rows in labitem and lab day events
@@ -445,31 +571,9 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             return f"{n} result{'s' if n != 1 else ''}"
         return sub
 
-    def _pick_rows(candidates, s, orig_p):
-        if len(candidates) <= 1:
-            return candidates
-        # Disambiguate same-name same-value rows with different units (e.g. unitless vs "pts")
-        want_u = common.unit_key(s.get("unit"))
-        by_u = [(eid, ridx) for eid, ridx in candidates
-                if isinstance(r := (details.get(str(eid)) or {}).get("rows", [None])[ridx], list)
-                and common.unit_key(r[2] if len(r) > 2 else "") == want_u]
-        if by_u:
-            candidates = by_u
-        if len(candidates) <= 1:
-            return candidates
-        # Disambiguate duplicate-value draws on the same day at different times using labitem timestamp
-        pt_t = str(orig_p[0] or "")
-        for width in (len(pt_t), 16):
-            if width >= 16:
-                by_t = [(eid, ridx) for eid, ridx in candidates
-                        if str(ev_by_id.get(eid, {}).get("t") or "")[:width] == pt_t[:width]]
-                if by_t:
-                    return by_t
-        return candidates
-
     row_moves = {}   # labitem_id -> {row_idx: (to, edit_id)}
     for s, orig_p, to, edit_id in point_moves:
-        for eid, ridx in _pick_rows(crossmatch._at(lab_rows, s, orig_p), s, orig_p):
+        for eid, ridx in _pick_rows(crossmatch._at(lab_rows, s, orig_p), s, orig_p, details, ev_by_id):
             row_moves.setdefault(eid, {})[ridx] = (to, edit_id)
 
     moved_items = {}   # labitem_id -> (imp, orig_day, to, [edit_ids])
@@ -566,6 +670,15 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             if (ld_id := parent.get(eid)) is not None:
                 days.add(str(ld_id))
 
+    for eid, to in whole.items():   # a draw's own date: its lab events whole, whatever their rows
+        e = ev_by_id[eid]
+        orig_day = str(e.get("t") or "")[:10]
+        e["t"], any_moved = moved_to(e.get("t"), to), True
+        if to[0] != orig_day:
+            moved_items[eid] = (e.get("imp"), orig_day, to, [dr["id"]])
+        else:
+            edit_events.setdefault(dr["id"], []).extend([parent[eid]] * (eid in parent) + [eid])
+
     # Update parent lab day events for moved and newly split labitems
     item_labday = {}   # labitem_id -> final lab day id
     emptied_days = set()
@@ -632,7 +745,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             target_ld_id = target_ld["id"]
         item_labday[eid] = target_ld_id
         for ed in ed_ids:
-            edit_events[ed].extend([target_ld_id, eid])
+            edit_events.setdefault(ed, []).extend([target_ld_id, eid])
 
     for nid, imp, old_ld_id, new_day, t, ed_ids in new_items:
         target_ld = _ensure_labday(imp, new_day, t, min(ed_ids))
@@ -643,6 +756,12 @@ def _apply_result_days(rd_rows, events, details, labs, days):
         item_labday[nid] = target_ld["id"]
         for ed in ed_ids:
             edit_events[ed].extend([target_ld["id"], nid])
+
+    for ld_id, t in at.items():   # (one emptied into the lab day already on that day is gone)
+        if ld_id not in emptied_days:
+            ev_by_id[ld_id]["t"], any_moved = t, True
+            edit_events.setdefault(dr["id"], []).insert(0, ld_id)
+            days.add(str(ld_id))
 
     if emptied_days:
         events[:] = [e for e in events if e["id"] not in emptied_days]
@@ -660,6 +779,9 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             out.append(_rd_entry(r, mv, hits, True))
         else:
             out.append(_rd_entry(r, value, [], False))
+    if draw:
+        hits = list(dict.fromkeys(edit_events.get(dr["id"]) or []))
+        out.append(_rd_entry(dr, dvalue, hits, bool(hits)))
     return out, any_moved
 
 
@@ -687,10 +809,30 @@ def apply(db, pid, data):
     hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
     days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
 
-    rd_rows = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in rows if r["action"] == "result_day"]
-    event_rows = [r for r in rows if r["action"] != "result_day"]
-    if rd_rows:
-        rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days)
+    # the edits that move results, in the order they were made: result_day ones (each run of them at once), and the date
+    # edits of lab days and lab events, each of what these hold by then
+    lab_keys = {k for e in events if e.get("k") in LAB_KINDS for k in keys_of(e)} if any(r["action"] == "date" for r in rows) else set()
+    moving, event_rows = [], []
+    for r in rows:
+        if r["action"] == "result_day":
+            if not moving or isinstance(moving[-1], tuple):
+                moving.append([])
+            moving[-1].append((r, v if isinstance(v := _dec(r["value"]), dict) else {}))
+        elif r["action"] == "date" and crypto.dec(r["target_key"]) in lab_keys:
+            moving.append((r, v if isinstance(v := _dec(r["value"]), dict) else {}))
+        else:
+            event_rows.append(r)
+    merges = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in event_rows if r["action"] == "merge"] if lab_keys else []
+    for x in moving:
+        if isinstance(x, tuple):
+            try:   # all worked out before anything moves (#1190: one that fails is listed as not applied)
+                draw = (*x, *_draw_moves(*x, events, details, labs, merges))
+            except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+                listed.append(_rd_entry(*x, [], False))
+                continue
+            rd_listed, rd_moved = _apply_result_days([], events, details, labs, days, draw)
+        else:
+            rd_listed, rd_moved = _apply_result_days(x, events, details, labs, days)
         listed.extend(rd_listed)
         moved = moved or rd_moved
 
@@ -1061,9 +1203,14 @@ def add_result_day(db, pid, uid, key, day, was, by=None):
 
 
 def _put_result_day(db, pid, uid, key, value):
-    """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit)."""
+    """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit),
+    unless a lab draw's date was fixed too: that would move it."""
     db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, target_hash(key)))
-    return _insert(db, pid, uid, "result_day", key, value) if value["days"] or value.get("mins") else None
+    if not (value["days"] or value.get("mins")) and not any(
+            ((_dec(r[0]) or {}).get("was") or {}).get("k") in LAB_KINDS
+            for r in db.execute("SELECT value FROM edits WHERE profile_id=? AND action='date'", (pid,)).fetchall()):
+        return None
+    return _insert(db, pid, uid, "result_day", key, value)
 
 
 def follow_result(db, rid, now):
