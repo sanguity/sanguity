@@ -135,7 +135,7 @@ def check(db, who=None, ip=None):
     except net.Errors as e:
         kept["problem"] = f"GitHub couldn't be reached: {net.why(e)}."
     except ValueError as e:
-        kept["problem"] = f"The answer couldn't be read: {e}."
+        kept["problem"] = f"The answer couldn't be read: {str(e).rstrip('.')}."
     old = _kept(db)
     if "problem" in kept and old.get("latest"):   # a failed check keeps what the last one found
         kept.update(latest=old["latest"], url=old.get("url"), notes=old.get("notes"), digests=old.get("digests"))

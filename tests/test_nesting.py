@@ -251,6 +251,28 @@ class Files(unittest.TestCase):
             export._import_archive(None, 1, path, os.path.join(TMP, "unpacked"))
         self.assertEqual(str(e.exception), "this zip's data.json is nested more than 100 levels deep, so it wasn't read.")
 
+    def test_on_the_command_line_its_one_sentence(self):
+        """server.manage import's refusal, and the release check's: the sentence, then what follows, one full stop each."""
+        from unittest import mock
+        from server import db as dbm, manage, profiles, updates
+        folder = os.path.join(TMP, "deep-folder")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "data.json"), "w") as f:
+            f.write('{"events":%s}' % nested(DEEP))
+        dbm.init()
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = profiles.create_profile(db, "Fictional Person", None)
+        db.commit()
+        with self.assertRaises(SystemExit) as e:
+            manage.run(["import", str(pid), folder])
+        self.assertRegex(str(e.exception), r"^Couldn't import .* is nested more than 100 levels deep, so it wasn't read\. Nothing was changed\.$")
+        conn = mock.Mock()
+        conn.getresponse.return_value = mock.Mock(status=200, read=lambda n: nested(DEEP).encode())
+        with mock.patch.object(updates.net, "connection", return_value=conn):   # weakened: GitHub's answer, made up
+            kept = updates.check(db)
+        self.assertEqual(kept["problem"], "The answer couldn't be read: it is nested more than 100 levels deep, so it wasn't read.")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
