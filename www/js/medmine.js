@@ -290,7 +290,10 @@ function medEditForm(m) {
     }
     // (#1683) How often, filled in: checked here first, as Add a schedule checks it, so neither is sent with it wrong
     const sched = often && !often.hidden && line.given() ? line.read() : null;
-    if (often && !often.hidden && line.given() && !sched) return;
+    if (often && !often.hidden && line.given() && !sched) {   // its words, at the field it gave focus: under a time's row, or the days
+      const f = document.activeElement;
+      return bad(msg.textContent, f, f.closest(".mr-days") || f.closest(".mr-time")?.lastElementChild);
+    }
     // (#1359) a date before 1900 typed or changed here (never one the entry has already) is asked about, as it's most
     // likely a slip of the year (1899 for 1999), and kept if it's right; a start after today is asked about, as it isn't
     // on Today's doses until that day
