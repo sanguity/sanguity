@@ -467,25 +467,29 @@ function journalForm(j, preset, back) {
   setKind(kind);
   const typed = () => ({kind, t: date.value + (time.value ? "T" + time.value.slice(0, 5) : ""),
     title: title.value, severity: sev.get(), med: med.value || null, where: where.get(), note: note.value, photos: photos.all(), mood: mood.get(), energy: energy.get()});
-  // what both changed: the other one shown, the button puts it in the form (drawn again) and what was there here instead
-  const both = keep?.both.length ? el("div", {class: "jboth", role: "group", "aria-label": "Changed by both"},
-    el("p", {class: "hint", text: "Someone else changed the same as you here. Both are kept until you save: what's in the form is saved."}),
-    ...keep.both.map((b, i) => el("div", {class: "jfield"},
-      el("span", {}, el("b", {text: b.label}), b.mine ? ", as you typed it:" : ", as it's saved now:"), el("span", {class: "jboth-v", text: jBothSay(b)}),
-      el("button", {class: "btn small", type: "button", "aria-label": `${b.mine ? "Use what you typed" : "Use the saved one"}: ${b.label}`, text: b.mine ? "Use what you typed" : "Use the saved one", onclick: () => {
+  // what's kept beside the form (jMerge): each other version of a part, its button putting it in the form (drawn again) and
+  // what was there here instead; and what has no place in the form any more, said
+  const both = keep && keep.both.length + keep.notes.length ? el("div", {class: "jboth", role: "group", "aria-label": "Changed by someone else too"},
+    keep.both.length ? el("p", {class: "hint", text: "You and someone else both changed this. Every version is kept until you save: what's in the form is saved."}) : null,
+    ...keep.both.map((b, i) => { const label = jBothLabel(b.f, cur), says = `${id("both")}-${i}`, use = b.mine ? "Use what you typed" : "Use the saved one"; return el("div", {class: "jfield"},
+      el("span", {}, el("b", {text: label}), b.mine ? ", as you typed it:" : ", as it's saved now:"), el("span", {class: "jboth-v", id: says, text: jBothSay(b, cur)}),
+      el("button", {class: "btn small", type: "button", "aria-label": `${use}: ${label}`, "aria-describedby": says, text: use, onclick: () => {
         const now = typed(), here = jBothOf(now, b.f);
+        if (!jBothHas(now, b.f)) { sayIn(msg, "That photo isn't in the entry any more.", true); return; }
         jBothPut(now, b.f, b.other);
         drawerForget(msg);   // (the form drawn again by its own button, what's typed kept: not asked)
-        journalForm(j, {keep: {typed: now, both: keep.both.map(x => x === b ? {...b, other: here, mine: !b.mine} : x), at: i}}, back);
+        const saved = jBothOf(jFields(j), b.f), all = keep.both.map(x => x === b ? {...b, other: here, mine: !jSame(here, saved)} : x);
+        if (![b, ...all].some(x => x.f === b.f && jSame(x.other, saved))) all.push({f: b.f, other: saved, mine: false});   // (typed over: offered as well)
+        journalForm(j, {keep: {...keep, said: "", typed: now, both: all, at: i}}, back);
         drawerChangedNow($("#dbody form.jform"));
-      }})))) : null;
+      }})); }), ...keep.notes.map(n => el("p", {class: "jboth-v", text: n.text}))) : null;
   const form = el("form", {class: "jform", novalidate: true}, both,
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "Kind"}), kinds),
     el("div", {class: "jwhen"}, jRow2("Date", date), timeRow),
     ...rated, ...moods, moodPics, noteRow, photos.node,
     el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: isNew ? "Add to journal" : "Save"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
-  const reopen = isNew ? {created: true} : {entry: j.id, stale: said => jStale(j, msg, back, said, typed, keep?.both)};
+  const reopen = isNew ? {created: true} : {entry: j.id, stale: said => jStale(j, msg, back, said, typed, keep)};
   form.onsubmit = ev => {
     ev.preventDefault();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { sayIn(msg, "Pick a date.", true); date.focus(); return; }
@@ -504,48 +508,92 @@ function journalForm(j, preset, back) {
   body.append(form);
   showDrawer();
   if (keep?.said) sayIn(msg, keep.said, true);
-  if (both) return both.querySelectorAll("button")[keep.at || 0].focus();
+  if (keep?.both.length) return both.querySelectorAll("button")[keep.at || 0].focus();
   (kind === "note" || kind === "mood" ? note : title).focus({preventScroll: true});
 }
-/* what a form refused as stale holds once the entry is read again: was, the entry it was opened with; typed, its fields;
-   now, the entry as it's saved. A field changed on one side only is that side's; one both changed keeps what was typed
-   and is listed in both, with the saved one, to choose from ({f, label, other, mine: other is what was typed}); so is one
-   of had (both, of a form loaded again before) not chosen yet. Photos go by their id: one added on either side stays,
-   one removed on either goes, their words are fields of their own. The kind is in both too where what one side changed has
-   no field in the other's (a severity typed, the entry a note now). -> {typed, both} */
+/* what a form refused as stale holds once the entry is read again. was: the entry the form was opened with, typed: its
+   parts on screen, now: the entry as it's saved, had: the form's keep when it was loaded again before. One rule for each
+   part (the kind, each field, each photo and each of its words): changed on one side only, it's that side's, and theirs is
+   named (taken); changed on both, what's on screen stays and the saved one is kept beside it (both: {f, other, mine: other
+   is what was typed}). What was typed and isn't on screen (theirs chosen, then a third change) stays in both, and words
+   typed for a photo someone removed are said (notes: {text, keep: said again after the next}). A photo removed here
+   that someone changed since comes back, said. The kind is in both too where what one side changed has no
+   place in the other's (a severity typed, the entry a note now). -> {typed, both, notes, taken} */
 const J_HAS = {note: ["note", "t", "photos"], mood: ["mood", "energy", "note", "t"]};   // (the others have all but a mood)
-function jMerge(was, typed, now, had = []) {
-  const fields = e => ({kind: e.kind, t: (e.t || "").slice(0, 16), title: plainText(e.title || ""), severity: e.severity ?? null, med: e.med || null, where: e.where || [],
-    note: plainText(e.note || "").replace(/\r\n?/g, "\n"), mood: e.mood ?? null, energy: e.energy ?? null,
-    photos: (e.photos || []).map(p => ({...p, alt: plainText(p.alt || ""), spot: plainText(typeof p.spot === "string" ? p.spot : p.spot?.name || "")}))});
-  const base = fields(was), cur = fields(now), both = [], out = {...typed};
-  const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b);
-  const pick = (f, label, b, t, c) => {
-    if (same(t, b) || same(t, c)) return c;
-    if (!same(c, b) || had.some(x => x.f === f)) both.push({f, label, other: c, mine: false});
+const jFits = (kind, f) => J_HAS[kind] ? J_HAS[kind].includes(f) : f !== "mood" && f !== "energy";
+const J_PARTS = {kind: "Kind", t: "Date and time", title: "What it was", severity: "Severity", mood: "Mood", energy: "Energy", where: "Where on the body", med: "Linked medication", note: "Note"};
+const jSame = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b);
+const jFields = e => ({kind: e.kind, t: (e.t || "").slice(0, 16), title: plainText(e.title || ""), severity: e.severity ?? null, med: e.med || null, where: e.where || [],
+  note: plainText(e.note || "").replace(/\r\n?/g, "\n"), mood: e.mood ?? null, energy: e.energy ?? null,
+  photos: (e.photos || []).map(p => ({...p, alt: plainText(p.alt || ""), spot: plainText(typeof p.spot === "string" ? p.spot : p.spot?.name || "")}))});
+function jMerge(was, typed, now, had) {
+  const base = jFields(was), cur = jFields(now), both = [], taken = [], out = {...typed}, before = had?.both || [], notes = (had?.notes || []).filter(n => n.keep);
+  const by = (ps, id) => ps.find(p => p.id === id);
+  const pick = (f, b, t, c, label = J_PARTS[f]) => {
+    if (jSame(t, b) && !jSame(c, b)) taken.push(label);
+    if (jSame(t, b) || jSame(t, c)) return c;
+    if (!jSame(c, b) || before.some(x => x.f === f)) both.push({f, other: c, mine: false});
     return t;
   };
-  for (const [f, label] of [["kind", "Kind"], ["t", "Date and time"], ["title", "What it was"], ["severity", "Severity"], ["mood", "Mood"], ["energy", "Energy"],
-    ["where", "Where on the body"], ["med", "Linked medication"], ["note", "Note"]]) out[f] = pick(f, label, base[f], typed[f], cur[f]);
-  const lost = (x, kind) => Object.keys(base).some(f => f !== "kind" && f !== "photos" && !same(x[f], base[f])
-    && !(J_HAS[kind] ? J_HAS[kind].includes(f) : f !== "mood" && f !== "energy"));
-  if (typed.kind !== cur.kind && !both.some(b => b.f === "kind") && (typed.kind === base.kind ? lost(typed, cur.kind) : lost(cur, typed.kind))) {
-    out.kind = typed.kind;
-    both.unshift({f: "kind", label: "Kind", other: cur.kind, mine: false});
+  // the kind: to choose as well where what one side typed or added has no place in the other's
+  const root = f => /^(alt|spot) /.test(f) ? "photos" : f;
+  const lost = (x, to) => Object.keys(J_PARTS).some(f => f !== "kind" && !jSame(x[f], base[f]) && !jFits(to, f))
+    || to === "mood" && (x.photos.some(p => !by(base.photos, p.id)) || x.t.length > 10 && x.t.slice(11) !== base.t.slice(11));
+  const apart = typed.kind !== cur.kind && (typed.kind === base.kind ? lost(typed, cur.kind) || before.some(x => x.mine && x.f !== "kind" && !jFits(cur.kind, root(x.f)))
+    : cur.kind === base.kind && lost(cur, typed.kind));
+  // each field; one the saved kind has no place for was emptied with it, not changed: kept while the form's kind stays
+  const stays = typed.kind !== cur.kind && (apart || typed.kind !== base.kind);
+  for (const f of Object.keys(J_PARTS)) if (f !== "kind") {
+    const c = f === "t" && stays && cur.kind === "mood" ? cur.t.slice(0, 10) + base.t.slice(10) : cur[f];
+    out[f] = jFits(cur.kind, f) ? pick(f, base[f], typed[f], c) : stays || !jSame(typed[f], base[f]) ? typed[f] : c;
   }
-  const by = (ps, id) => ps.find(p => p.id === id);
-  out.photos = typed.photos.filter(p => by(cur.photos, p.id) || !by(base.photos, p.id)).map((p, i) => {
+  // the photos, by their ids
+  out.photos = [];
+  typed.photos.forEach((p, i) => {
     const b = by(base.photos, p.id), c = by(cur.photos, p.id);
-    return !c ? p : {...p, alt: pick(`alt ${p.id}`, `What photo ${i + 1} shows`, b?.alt ?? "", plainText(p.alt), c.alt), spot: pick(`spot ${p.id}`, `The spot photo ${i + 1} is of`, b?.spot ?? "", plainText(p.spot), c.spot)};
-  }).concat(cur.photos.filter(p => !by(typed.photos, p.id) && !by(base.photos, p.id)));
-  return {typed: out, both};
+    if (c || !b) {
+      out.photos.push(!c ? p : {...p, alt: pick(`alt ${p.id}`, b?.alt ?? "", plainText(p.alt), c.alt, `what photo ${i + 1} shows`),
+        spot: pick(`spot ${p.id}`, b?.spot ?? "", plainText(p.spot), c.spot, `the spot photo ${i + 1} is of`)});
+      return;
+    }
+    const words = ["alt", "spot"].flatMap(k => [plainText(p[k]) === b[k] ? "" : p[k], ...before.filter(x => x.mine && x.f === `${k} ${p.id}`).map(x => x.other)]).filter(Boolean);
+    taken.push("a photo removed");
+    if (words.length) notes.push({keep: true, text: `Someone else removed photo ${i + 1}, so what you typed for it has no place here any more: ${[...new Set(words)].map(w => `“${plainText(w)}”`).join(", ")}.`});
+  });
+  for (const c of cur.photos) {
+    const b = by(base.photos, c.id);
+    if (by(typed.photos, c.id) || b && jSame([c.alt, c.spot], [b.alt, b.spot])) continue;
+    out.photos.push(c);
+    if (!b) { taken.push("a photo added"); continue; }
+    notes.push({keep: false, text: `You removed a photo and someone else changed its words since (now: ${[c.alt, c.spot].filter(Boolean).map(w => `“${w}”`).join(", ") || "none"}), so it's back here, photo ${out.photos.length}. Remove it again if it should go.`});
+  }
+  if (apart) both.unshift({f: "kind", other: cur.kind, mine: false});
+  else out.kind = pick("kind", base.kind, typed.kind, cur.kind);
+  // what was typed and isn't on screen: still kept
+  for (const x of before) if (x.mine && jBothHas(out, x.f) && !jSame(x.other, jBothOf(out, x.f)) && !both.some(b => b.f === x.f && jSame(b.other, x.other))) both.push(x);
+  both.sort((a, b) => (b.f === "kind") - (a.f === "kind"));   // the kind first
+  return {typed: out, both, notes, taken: [...new Set(taken)]};
 }
-/* one of both's fields in a form's (typed's shape), read and set ("alt 12": photo 12's words), and as it's said */
+/* one of both's parts in a form's (typed's shape), read and set ("alt 12": photo 12's words), its name, and as it's said:
+   a kind with what it has that the form's own kind has no place for */
 const jBothPhoto = (typed, f) => { const [k, id] = f.split(" "); return id ? [typed.photos.find(p => p.id === +id) || {}, k] : [typed, k]; };
+const jBothHas = (typed, f) => jBothPhoto(typed, f)[0].id !== undefined || f in J_PARTS;
 const jBothOf = (typed, f) => { const [o, k] = jBothPhoto(typed, f); return o[k] ?? null; };
 const jBothPut = (typed, f, v) => { const [o, k] = jBothPhoto(typed, f); o[k] = v; };
-const jBothSay = ({f, other: v}) => f === "kind" ? J_LABEL[v] : f === "t" ? (v ? jWhen({t: v}) : "No date") : f === "where" ? jbSay(v)
+const jBothLabel = (f, cur) => {
+  const [k, id] = f.split(" "), n = id ? cur.photos.findIndex(p => p.id === +id) + 1 : 0;
+  return !id ? J_PARTS[k] : k === "alt" ? `What photo ${n} shows` : `The spot photo ${n} is of`;
+};
+const jPartSay = (f, v) => f === "kind" ? J_LABEL[v] : f === "t" ? (v ? jWhen({t: v}) : "No date") : f === "where" ? (v.length ? jbSay(v) : "Nowhere chosen")
   : ["severity", "mood", "energy"].includes(f) ? (v == null ? "Not rated" : `${v}/10`) : v || (f === "med" ? "None" : "Nothing written");
+function jBothSay({f, other}, cur) {
+  if (f !== "kind") return jPartSay(f, other);
+  const goes = x => !jFits(cur.kind, x) && jFits(other, x);
+  const more = Object.keys(J_PARTS).filter(x => x !== "kind" && goes(x) && cur[x] != null && cur[x].length !== 0).map(x => `${J_PARTS[x]} ${jPartSay(x, cur[x])}`);
+  if (cur.kind === "mood" && cur.t.length > 10) more.push(`Time ${cur.t.slice(11)}`);
+  if (goes("photos") && cur.photos?.length) more.push(cur.photos.length > 1 ? cur.photos.length + " photos" : "1 photo");
+  return J_LABEL[other] + (more.length ? ", with " + more.join("; ") : "");
+}
 /* entry j as it's saved now, put in place; null when it couldn't be read, or was deleted (deleted, said in msg) */
 async function jReadAgain(j, msg, deleted) {
   let now;
@@ -569,8 +617,10 @@ function jStale(j, msg, back, said, typed, had) {
     if (!now) return;
     const kept = jMerge(j, typed(), now, had);
     drawerForget(msg);   // (the form drawn again, what's typed in it kept: drawn over by its own button, not asked)
-    journalForm(now, {keep: {...kept, said: "Loaded again as it's saved now, with what you changed kept" + (kept.both.length
-      ? ". Someone else changed the same, so both are shown at the top: choose, then save." : ": check it, then save.")}}, back);
+    journalForm(now, {keep: {...kept, said: "Loaded again as it's saved now, with what you changed kept."
+      + (kept.taken.length ? ` Changed by someone else and now in the form: ${kept.taken.join(", ")}.` : "")
+      + (kept.both.length ? " Where there's more than one version, they're at the top: choose, then save."
+        : kept.notes.length ? " Read what's at the top, check it, then save." : " Check it, then save.")}}, back);
     drawerChangedNow($("#dbody form.jform"));   // what's typed is still not saved: closing it asks
   }})], true);
 }
