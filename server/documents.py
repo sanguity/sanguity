@@ -144,22 +144,51 @@ def listed(data):
     return out
 
 
+_ACCENTS = re.compile("[\u0300-\u036f]")
+
+
+def unaccented(s):
+    """s with its letters' accents off, however they're stored (one character, or a letter and its mark), so words match
+    with or without them; another script's vowel signs are letters of its words, and stay. As documents.js docFold."""
+    return s if s.isascii() else unicodedata.normalize("NFC", _ACCENTS.sub("", unicodedata.normalize("NFD", s)))
+
+
+def joins_emoji(s, i):
+    """Whether s[i] is the invisible joiner (U+200D) between two emoji that makes them one (a family, a heart on fire):
+    kept where format characters are removed."""
+    return (s[i] == "\u200d" and 0 < i < len(s) - 1 and unicodedata.category(s[i + 1]) == "So"
+            and (s[i - 1] == "\ufe0f" or unicodedata.category(s[i - 1]) in ("So", "Sk")))
+
+
+def _name_part(s):
+    """s with every character a file name doesn't keep made a space. A mark (a vowel sign: Hindi, Thai, Tamil, Arabic)
+    is kept on the letter it's on, never on its own."""
+    out = []
+    for c in s:
+        cat = unicodedata.category(c)
+        on = bool(out) and unicodedata.category(out[-1])[0] in "LM"
+        out.append(c if c in _KEPT or cat[0] == "L" or cat == "Nd" or cat in ("Mn", "Mc") and on else " ")
+    return "".join(out)
+
+
 def file_name(title, day, ext):
     """A download's file name: "YYYY-MM-DD <title>.<ext>" (Global Constraints of documents 1), safe in any file system
-    and in a header: letters, digits, spaces and .,()&'- only; no leading dot; at most 120 characters before the ext,
+    and in a header: letters with their marks, digits, spaces and .,()&'- only; no leading dot; at most 120 characters before the ext,
     and 240 bytes in UTF-8 (#1401); never a name Windows keeps for a device ("CON.pdf" is "Document CON.pdf")."""
     t = unicodedata.normalize("NFC", title if isinstance(title, str) else "")
-    t = "".join(c if c == " " or c in _KEPT or unicodedata.category(c)[0] == "L" or unicodedata.category(c) == "Nd"
-                else " " for c in t)
+    t = _name_part(t)
     t = " ".join(t.split()).lstrip(". ")
     if not t:
         t = "Document"
     stem = (day + " " + t) if isinstance(day, str) and _DAY.fullmatch(day) else t
     if stem.split(".", 1)[0].rstrip(" ").upper() in _DEVICES:   # (#1401) only an undated one can be
         stem = "Document " + stem
-    stem = stem[:STEM_MAX]
-    while len(stem.encode("utf-8")) > STEM_BYTES:   # (#1401) a character at a time: never half of one
-        stem = stem[:-1]
+    whole, n = stem, min(len(stem), STEM_MAX)
+    while len(whole[:n].encode("utf-8")) > STEM_BYTES:   # (#1401) a character at a time: never half of one
+        n -= 1
+    while 0 < n < len(whole) and unicodedata.category(whole[n])[0] == "M":   # nor a letter without its sign
+        n -= 1
+    stem = whole[:n]
     stem = stem.rstrip(". ") or "Document"
     return stem + "." + ext if isinstance(ext, str) and _EXT.fullmatch(ext) else stem
 

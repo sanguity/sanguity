@@ -41,9 +41,9 @@ English. Each run gets a folder of its own in the temporary folder with links to
 
   python -m server.ocr check      recognises SAMPLE with the built-in English (CI's Docker jobs run it)
 """
-import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse
+import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
 
-from . import config, crypto, db as dbm, doc_sha, docrules, net, ocr_lines, records, settings, updater
+from . import config, crypto, db as dbm, doc_sha, docrules, documents, net, ocr_lines, records, settings, updater
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -902,7 +902,7 @@ def status(db):
 # ---------------------------------------------------------------- finding documents, and a document's text
 
 def _flat(text):
-    return " ".join(text.lower().split())
+    return " ".join(documents.unaccented(text.lower()).split())
 
 
 def found_texts(db, pid, q):
@@ -929,9 +929,9 @@ def search(db, pid, q):
 def snippet(text, q, width=120):
     """The words around q's first match in text (documents 1, #1399: the Documents page's "in its text: “…”"):
     whitespace folded, width characters centred on the match (starting at it when q is longer), "…" where it's cut."""
-    text, q = " ".join(str(text or "").split()), _flat(str(q or ""))[:200]
-    low = text.lower()
-    if len(low) != len(text):   # a letter whose lower case is longer (İ): cut the lower-cased text, so the match lines up
+    text, q = " ".join(unicodedata.normalize("NFC", str(text or "")).split()), _flat(str(q or ""))[:200]
+    low = documents.unaccented(text.lower())
+    if len(low) != len(text):   # a letter whose lower case is another length: cut the lower-cased text, so the match lines up
         text = low
     at = low.find(q) if q else -1
     if at < 0:

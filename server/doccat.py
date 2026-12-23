@@ -63,17 +63,17 @@ class NotFound(CatalogError):
     """A document, a record or a link this profile hasn't (404): NO_SUCH, NO_REC or NO_LINK."""
 
 
-def _plain(c):
-    """Whether a character is kept in a catalogue's text: no control (Cc), format (Cf: direction marks and overrides,
-    zero-width ones), private-use, unassigned or surrogate character."""
-    return unicodedata.category(c) not in ("Cc", "Cf", "Co", "Cn", "Cs")
+def _plain(v, i):
+    """Whether v's character i is kept in a catalogue's text: no control (Cc), format (Cf: direction marks and overrides,
+    zero-width ones, but for an emoji's joiners), private-use, unassigned or surrogate character."""
+    return unicodedata.category(v[i]) not in ("Cc", "Cf", "Co", "Cn", "Cs") or documents.joins_emoji(v, i)
 
 
 def _folded(v):
     """One line of text, whitespace folded, the characters _plain() refuses removed."""
     if not isinstance(v, str):
         return None
-    return " ".join("".join(c if _plain(c) or c.isspace() else "" for c in v).split())
+    return " ".join("".join(c if _plain(v, i) or c.isspace() else "" for i, c in enumerate(v)).split())
 
 
 def _note(v):
@@ -82,7 +82,7 @@ def _note(v):
     if not isinstance(v, str):
         return None
     lines = _LINES.sub("\n", v).split("\n")
-    lines = ["".join(c for c in line if _plain(c)).rstrip() for line in lines]
+    lines = ["".join(c for i, c in enumerate(line) if _plain(line, i)).rstrip() for line in lines]
     return "\n".join(lines).rstrip()
 
 

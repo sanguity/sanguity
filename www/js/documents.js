@@ -45,7 +45,9 @@ let docNext = null;   // (docWaitAsk) the list just asked for, put in place with
 storeOn(["events"], () => { docsFoundAgain(); docList = docNext && docNext.pid === PROFILE?.id ? docNext : null; });   // the records changed (an edit, an import): asked again as the tab is drawn
 
 const docCount = n => `${n} document${n === 1 ? "" : "s"}`;
-const docWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
+/* lower case with accents off, however they're stored, as the server searches the texts (documents.py unaccented) */
+const docFold = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+const docWords = q => docFold(q).split(/\s+/).filter(Boolean);
 
 function docLoad() {
   const pid = PROFILE && PROFILE.id;
@@ -273,7 +275,7 @@ function docRows() {
     const linked = (Array.isArray(d.links) ? d.links : []).filter(l => !l.gone).length;
     out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc), cat, inbox: cat.filed === false, tags, from, linked,
       suggest: docSuggested(cat), ids: evs.map(x => x.id),
-      words: [e.title, DOC_KINDS[kind], source, ...tags.map(t => tagOf.get(t).name), from, typeof cat.note === "string" ? cat.note : ""].join(" ").toLowerCase()});
+      words: docFold([e.title, DOC_KINDS[kind], source, ...tags.map(t => tagOf.get(t).name), from, typeof cat.note === "string" ? cat.note : ""].join(" "))});
   }
   return out;
 }

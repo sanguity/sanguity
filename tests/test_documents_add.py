@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 import pypdf   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, documents, edits, history, journal_photos, main, notify, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, doccat, documents, edits, history, journal_photos, main, notify, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
 
 db = None
 
@@ -461,6 +461,12 @@ class Checks(unittest.TestCase):
                            ("Report v1.final", "Report v1.final"), ("scan.JPG", "scan"), ("a.JpEg", "a"), ("b.HEIC", "b"),
                            ("c.heif", "c"), ("d.Png", "d"), ("notes.txt", "notes.txt")):
             self.assertEqual(doc_add.title_of(name), want, name)
+
+    def test_a_family_emoji_stays_one(self):
+        family, heart = "\U0001f468\u200d\U0001f469\u200d\U0001f467", "\u2764\ufe0f\u200d\U0001f525"
+        self.assertEqual(doc_add.title_of(f"{family} plan {heart}.pdf"), f"{family} plan {heart}")
+        self.assertEqual(doc_add.title_of(f"a\u200db\u200d{family}\u200d.pdf"), f"ab{family}", "a joiner anywhere else goes")
+        self.assertEqual(doccat.clean({"from": f"The {family}", "note": f"{family}\nx\u200dy"}, set()), {"from": f"The {family}", "note": f"{family}\nxy"})
 
 
 def letter(words):
@@ -997,6 +1003,21 @@ class DialogCloses(unittest.TestCase):
         got = self.page("""docAddOpen(); docAddUI.scan.pages.push(FILE); await escape(); const pages = [ASKED.length, D.open];
           docAddUI.scan.pages.length = 0; await escape(); return [pages, ASKED.length, D.open];""")
         self.assertEqual(got, [[1, True], 1, False])
+
+    def test_cancel_stops_an_add_on_its_way(self):
+        got = self.page("""docAddOpen([FILE, {name: "b.pdf"}]); HOLD = p => { if (p.includes("a.pdf")) D.querySelector("#docAddCancel").fire("click"); };
+          D.querySelector("#docAddGo").fire("click"); await settle(); return [CALLS, TOASTS, D.open];""")
+        self.assertEqual(got, [[["POST", "uploads"], ["PUT", "uploads/7/files"], ["DELETE", "uploads/7"]], [], False])
+
+    def test_cancel_once_everything_is_sent_stops_it_too(self):
+        got = self.page("""docAddOpen([FILE]); HOLD = p => { if (p.endsWith("/finish")) D.querySelector("#docAddCancel").fire("click"); };
+          D.querySelector("#docAddGo").fire("click"); await settle(); return [CALLS.slice(2), TOASTS];""")
+        self.assertEqual(got, [[["POST", "uploads/7/finish"], ["DELETE", "uploads/7"]], []])
+
+    def test_cancel_as_the_server_adds_them_says_they_were_added(self):
+        got = self.page("""docAddOpen([FILE]); docsFoundAgain = () => {}; HOLD = p => { if (p.endsWith("documents/add")) D.querySelector("#docAddCancel").fire("click"); };
+          D.querySelector("#docAddGo").fire("click"); await settle(); return [CALLS.filter(c => c[0] === "DELETE"), TOASTS];""")
+        self.assertEqual(got, [[], ["Added a."]])
 
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):

@@ -37,7 +37,7 @@ asked again under the undo's write lock.
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import activity, doc_sha, doccat, edits, history, profiles as prof, records, uploads, watch_store
+from . import activity, doc_sha, doccat, documents, edits, history, profiles as prof, records, uploads, watch_store
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -196,11 +196,11 @@ _EXT = re.compile(r"\.(?:pdf|jpe?g|png|heic|heif)$", re.IGNORECASE)   # only a d
 
 def title_of(name):
     """A document's title from a file's name: without its extension (only one of _EXT's), its whitespace folded, control
-    and format characters (a right-to-left override, a bell) taken out, at most TITLE_MAX characters; "Document" when
+    and format characters (a right-to-left override, a bell) taken out but for an emoji's joiners, at most TITLE_MAX characters; "Document" when
     none is left."""
     name = re.split(r"[/\\]", name or "")[-1]
     name = re.sub(r"\s+", " ", _EXT.sub("", name))
-    name = "".join(c for c in name if not unicodedata.category(c).startswith("C"))
+    name = "".join(c for i, c in enumerate(name) if not unicodedata.category(c).startswith("C") or documents.joins_emoji(name, i))
     return re.sub(r" {2,}", " ", name).strip()[:TITLE_MAX].strip() or "Document"
 
 

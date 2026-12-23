@@ -8,7 +8,7 @@ Fictional data only.
 
   python3 tests/test_documents.py
 """
-import contextlib, io, json, os, re, shutil, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, sys, tempfile, unicodedata, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,6 +106,15 @@ class Pure(unittest.TestCase):
                 ("Report", "2026", "pdf", "Report.pdf")):
             self.assertEqual(documents.file_name(title, day, ext), want, title)
 
+    def test_file_name_keeps_vowel_signs(self):
+        for title in ("हिन्दी रिपोर्ट", "รายงานผู้ป่วยที่นี่", "மருத்துவ அறிக்கை", "تَقْرِير طِبِّي"):
+            title = unicodedata.normalize("NFC", title)
+            self.assertEqual(documents.file_name(title, None, "pdf"), title + ".pdf")
+        self.assertEqual(documents.file_name("\u2764\ufe0f Heart \u0301 1\ufe0f\u20e3", None, "pdf"), "Heart 1.pdf", "a mark on nothing kept goes with it")
+        long = documents.file_name("हि" * 100, None, None)
+        self.assertEqual(long, "हि" * (len(long) // 2), "cut between letters, never between a letter and its sign")
+        self.assertLessEqual(len(long.encode("utf-8")), 240)
+
     def test_file_name_fits_every_file_system(self):   # (#1401) Export everything and the zips write these names
         D = "2026-10-26"
         long = documents.file_name("検査結果" * 40, D, "pdf")
@@ -195,6 +204,8 @@ class SearchWords(unittest.TestCase):
         self.assertEqual(self.rows("letter insurance", []), [None])
         self.assertEqual(self.rows("insurance refund", []), [])
         self.assertEqual(self.rows("claim refund", ["claim"]), [])
+        self.assertEqual(self.rows("L\u00e9tter insura\u0301nce", []), [None], "accents, however they're typed, or none")
+        self.assertEqual(self.rows("d\u00e9nial", ["denial"]), ["…we deny your claim…"], "as the server answers its words")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
@@ -439,6 +450,9 @@ class Listing(unittest.TestCase):
         self.assertLessEqual(len(ocr.snippet("x" * 10_000 + " zinnwaldite", "zinnwaldite")), 122)
         self.assertTrue(ocr.snippet("x" * 10_000 + " zinnwaldite", "zinnwaldite").endswith("zinnwaldite"))
         self.assertEqual(ocr.snippet("zinnwaldite and more", "zinn"), "zinnwaldite and more")
+        for q in ("resume", "R\u00e9sum\u00e9", "re\u0301sume\u0301"):   # accents, however they're stored, or none: shown as they're written
+            self.assertEqual(ocr.snippet("b " * 200 + "Re\u0301sume\u0301 clinique", q), "…" + ("b " * 200 + "R\u00e9sum\u00e9 clinique")[-120:])
+            self.assertIn(ocr._flat(q), ocr._flat("Un RE\u0301SUME\u0301 clinique"))
         long_q = "y" * 150
         self.assertTrue(ocr.snippet("a " * 100 + long_q, long_q).startswith("…" + "y" * 120))
 
