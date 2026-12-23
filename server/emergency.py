@@ -143,13 +143,15 @@ def condition_lines(data):
 
 def allergy_line(a):
     """"Penicillin (Hives), severe": the worst severity recorded, and what else records say where they disagree
-    (problems.allergies): "severe (also recorded as mild)"; and a high criticality, unless the severity says as much."""
+    (problems.allergies): "severe (also recorded as mild)"; and a high criticality, unless the severity says as much; and
+    that other records say it's resolved."""
     def words(k):
         said = (a.get("said") or {}).get(k, [])
         other = [f"“{problems.plain(w).lower()}”, not ranked here" if problems.unranked(said, w) else problems.plain(w).lower() for w, _ in said[1:]]
         return problems.plain(a[k]).lower() + (f" (also recorded as {', '.join(other)})" if other else "")
     return a["name"] + (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {words('severity')}" if a["severity"] else "") \
-        + (f", criticality {words('criticality')}" if problems.high(a["criticality"]) and not problems.grave(a["severity"]) else "")
+        + (f", criticality {words('criticality')}" if problems.high(a["criticality"]) and not problems.grave(a["severity"]) else "") \
+        + (f", {problems.ended_words(a)}" if a.get("ended") else "")
 
 
 def contact_line(c):

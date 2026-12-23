@@ -11,7 +11,8 @@ import re
 NKA_CODES = {"716186003": "No known allergies", "409137002": "No known drug allergies", "429625007": "No known food allergies",
              "428607008": "No known environmental allergies"}
 _NKA = re.compile(r"^\s*(no known|nka\b|nkda\b|no allerg)", re.I)
-_ENDED = re.compile(r"^(resolved|inactive|refuted|entered in error)$", re.I)
+_WRONG = re.compile(r"^(refuted|entered[ -]in[ -]error)$", re.I)
+_ENDED = re.compile(r"^(resolved|inactive)$", re.I)
 
 
 def _text(v):
@@ -61,6 +62,11 @@ def unranked(said, words):
     return bool(grade(said[0][0]) and not grade(words) and not _NO_WORD.match(plain(words).replace("-", " ")))
 
 
+def ended_words(a):
+    """"also recorded as resolved (Hospital B)", for an allergy other records say has ended; else ""."""
+    return ("also recorded as " + ", ".join(w + (f" ({', '.join(srcs)})" if srcs else "") for w, srcs in a["ended"])) if a.get("ended") else ""
+
+
 def _worst(said, grades):
     """What records say of one thing [(words, date, source)], as [[words, sources]], the worst first, each once; the
     sources newest first."""
@@ -79,20 +85,23 @@ def allergies(data):
     One row per substance, its reactions together, the newest record's date, and the worst severity and criticality any
     record gives, with the source that gives them (the newest record's where none gives either). Where records disagree
     on one, "said" has every word given, {"severity" or "criticality": [[words, [sources]]]}, the worst first, so none is
-    lost. Resolved and ended ones left out; sorted by name."""
+    lost. One whose records are all resolved or inactive is left out; beside one that isn't, theirs count as well, and
+    "ended" has what they say, [[status, [sources]]]. Sorted by name."""
     seen, nka, nka_src = {}, {}, {}
-    for p in (data or {}).get("problems") or []:
-        if not isinstance(p, dict) or p.get("type") != "Allergy" or _ENDED.match(_text(p.get("status"))):
-            continue
+    rows = [p for p in (data or {}).get("problems") or [] if isinstance(p, dict) and p.get("type") == "Allergy" and not _WRONG.match(_text(p.get("status")))]
+    ended = lambda p: bool(_ENDED.match(_text(p.get("status"))))   # noqa: E731
+    for p in sorted(rows, key=ended):
         name = _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
         src = _text(p.get("src"))
         if str(p.get("code") or "") in NKA_CODES or _NKA.match(name):
+            if ended(p):
+                continue
             words = name if _NKA.match(name) else NKA_CODES[str(p.get("code"))]
             nka.setdefault(words.casefold(), words)
             if src:
                 nka_src[src] = 1
             continue
-        if not name:
+        if not name or (ended(p) and name.lower() not in seen):
             continue
         a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": "", "_said": {"severity": [], "criticality": []}})
         for r in p.get("reactions") or []:
@@ -103,10 +112,18 @@ def allergies(data):
         for k, words in a["_said"].items():
             if _text(p.get(k)):
                 words.append((_text(p.get(k)), d, src))
+        if ended(p):
+            status = _text(p.get("status")).lower()
+            srcs = a.setdefault("ended", {}).setdefault(status, [status, []])[1]
+            if src and src not in srcs:
+                srcs.append(src)
+            continue
         if d > a["date"]:
             a["date"], a["src"] = d, src or a["src"]
         a["src"] = a["src"] or src
     for a in seen.values():
+        if "ended" in a:
+            a["ended"] = list(a["ended"].values())
         given = a.pop("_said")
         given = {k: _worst(given[k], g) for k, g in (("severity", _SEVERITY), ("criticality", _CRITICALITY)) if given[k]}
         for k, words in given.items():
