@@ -526,6 +526,7 @@ def _export(out, files, root, parts, org=None, tag=None):
     for doc in _cda_docs(cda, files, root):   # one at a time (#1186)
         if named:   # named by the caller (build.py, from sources.json): the visit records' stays and visits use it too
             doc.org = org
+        ccda.whose(doc.root)
         _weights(out, doc, org)
         _vitals(out, doc, tag)
         ee = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter")

@@ -955,7 +955,7 @@ def _settle_labdays(data, dups, kept):
 def keep(data, dups, refs):
     """dups less the duplicates chosen to save anyway: refs "e:<event id>" and "s:<series index>"; and less the
     changes ticked to leave out (#955): refs "x:<event id>" and "x:<path>#<index>" (an entry of a list), each record
-    here kept as it is, a duplicate; "x:r<series index>.<point index>" a result left as it is, and "u:r..." one left as
+    here kept as it is, a duplicate; "x:r<series index>-<point index>" a result left as it is, and "u:r..." one left as
     it is (this upload's is the older version) updated all the same."""
     dups = copy.deepcopy(dups)
     refs = {str(r) for r in refs or ()}
@@ -965,9 +965,9 @@ def keep(data, dups, refs):
             path, n = r[2:].rsplit("#", 1)
             (c.get("meta") or {}).get(path, set()).discard(int(n))
             (c.get("entries") or {}).pop((path, int(n)), None)
-        elif (m := re.fullmatch(r"x:r(\d+)\.(\d+)", r)) and (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None):
+        elif (m := re.fullmatch(r"x:r(\d+)-(\d+)", r)) and (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None):
             dups["points"].setdefault(int(m[1]), set()).add(int(m[2]))   # a result left as it is here
-        elif (m := re.fullmatch(r"u:r(\d+)\.(\d+)", r)) and (us := (dups.get("older") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
+        elif (m := re.fullmatch(r"u:r(\d+)-(\d+)", r)) and (us := (dups.get("older") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
             dups["points"].get(int(m[1]), set()).discard(int(m[2]))   # one this file is the older for, updated all the same
             dups["updates"].setdefault(int(m[1]), {})[int(m[2])] = us
         elif r.startswith("x:"):
@@ -1233,7 +1233,7 @@ def _results_said(data, dups, which, does):
             p, (q, unsure) = s["pts"][n], dups["was"][i][n]
             what = [[f, a, b] for f, a, b in (("value", _sample_value(q), _sample_value(p)), ("range", _range_said(q), _range_said(p)),
                                               ("flag", *(str(x[4] or "") if len(x) > 4 else "" for x in (q, p)))) if a != b]
-            out.append({"ref": f"{does}:r{i}.{n}", "kind": "results", "t": str(p[0]), "title": str(s.get("name") or ""), "what": what,
+            out.append({"ref": f"{does}:r{i}-{n}", "kind": "results", "t": str(p[0]), "title": str(s.get("name") or ""), "what": what,
                         **({"unsure": True} if unsure else {})})
     return sorted(out, key=lambda x: (x["t"], x["title"]))[:ITEMS_SHOWN]
 

@@ -24,7 +24,7 @@ import collections, hashlib, json, os, re, subprocess, sys
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, kept_flag, value_number
+from .common import canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, kept_flag, value_number, whose
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -324,6 +324,18 @@ def _refusal(rel, pages):
             f"one of those labs, its layout may have changed: please open an issue with an anonymised sample.")
 
 
+_PATIENT = re.compile(r"^[ \t]*Patient(?: Name)?:[ \t]*(\S.*?)(?:\s{2,}|\s*\bDOB:|$)", re.I | re.M)
+_PATIENT_UNDER = re.compile(r"^[ \t]*Patient Information\b[^\n]*\n[ \t]*(\S[^\n]*?)(?:\s{2,}|$)", re.I | re.M)   # Quest's first page
+_DOB = re.compile(r"\bDOB:\s*(\d{2})/(\d{2})/(\d{4})", re.I | re.ASCII)
+
+
+def _whose(pages):
+    """Notes whose report it says it is (common.whose): the name and birth date printed above its results."""
+    text = "\n".join("\n".join(_lines(p)) for p in pages if p)
+    name, born = _PATIENT.search(text) or _PATIENT_UNDER.search(text), _DOB.search(text)
+    whose(name[1] if name else "", f"{born[3]}-{born[1]}-{born[2]}" if born else "")
+
+
 # ------------------------------------------------------------------ parse
 def parse(files):
     """Results from every lab report PDF in the upload. Raises ValueError when none can be read."""
@@ -358,6 +370,7 @@ def parse(files):
             refused.append(f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
                            + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table."))
             continue
+        _whose(pages)
         reports.append({"rel": rel, "layout": lay, "results": results, "meta": meta, "digest": digest})
     if not reports:
         raise ValueError(" ".join(refused))

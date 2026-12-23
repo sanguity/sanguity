@@ -61,7 +61,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 from . import fhir
-from .common import not_finite_left_out, under
+from .common import not_finite_left_out, under, whose
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
@@ -411,6 +411,7 @@ def parse(files, cycle=False):
         watch["ecg_waves"] = waves
     warnings += ecg_warnings
     data = {"events": [], "details": {}, "labs": [], "costs": []}
+    whose("", agg.born)
     records = health_records(files)
     if records:
         try:
@@ -456,6 +457,8 @@ def _stream(f, agg):
                 agg.workout(el)
             elif tag == "Correlation":   # home blood pressure (#223)
                 agg.correlation(el)
+            elif tag == "Me":   # whose export: a birth date, no name
+                agg.born = el.get("HKCharacteristicTypeIdentifierDateOfBirth") or ""
             elif tag == "ExportDate":
                 agg.exported = _when(el.get("value"))
             root.clear()   # drops this element and everything under it
@@ -472,6 +475,7 @@ class _Aggregates:
     def __init__(self, cycle=False):
         self.root_seen = False
         self.exported = None
+        self.born = ""
         self.cum = {}       # (key, day, source) -> total   (sources overlap: phone and watch both count steps)
         self.avg = {}       # (key, day) -> [sum, n, min, max]
         self.sleep = []     # (source, start, end, stage)

@@ -13,7 +13,7 @@ their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
-from .common import Check, NOT_FINITE, finite_json, load_json, under
+from .common import Check, NOT_FINITE, finite_json, load_json, under, whose
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -131,6 +131,20 @@ def _left_out(files, base):
     return " and its ".join(out)
 
 
+def _whose(files, base):
+    """Notes the profile an export says it's of (common.whose): its README's first line, and its settings' birth date."""
+    name, own = "", {}
+    try:
+        with open(files[posixpath.join(base, "README.txt")], encoding="utf-8") as f:
+            first = f.readline(1000)
+        name = first.partition(":")[2] if first.startswith("Sanguity export:") else ""
+        own = load_json(files[posixpath.join(base, "settings.json")], "settings.json", **finite_json([0]))
+    except (KeyError, OSError, ValueError, RecursionError):   # (none, or not read: nothing is said of it)
+        pass
+    of = own.get("person") if isinstance(own, dict) else None
+    whose(name, of.get("birthDate") if isinstance(of, dict) else "")
+
+
 def parse(files):
     rel = _data_file(files)
     if not rel:
@@ -204,4 +218,5 @@ def parse(files):
     if outside:
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
+    _whose(files, base)
     return {"data": data, "warnings": warnings}

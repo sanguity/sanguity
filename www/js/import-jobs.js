@@ -1087,6 +1087,8 @@
             : typeof SgScanCheck !== "undefined" && j.scan && !still && SgScanCheck.out(j) ? "Every value was left out: nothing to add. Cancel to remove it."
             : still ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot, once every value below is checked.`
             : `Everything ${j.unread || j.unchecked ? "that was read" : "in this upload"} is in this profile already. Tick a duplicate to add it again anyway, or cancel.`}),
+          // whose records the upload says they are (server: importers/_people.py), stressed where that may not be this profile's
+          j.people ? node("p", {class: j.people.differs ? "imp-check imp-whose" : "hint imp-whose", text: j.people.text.join(" ")}) : null,
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map

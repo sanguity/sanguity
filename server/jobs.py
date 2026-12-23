@@ -58,8 +58,8 @@ import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .importers import _payments
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from .importers import _payments, _people
+from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -285,6 +285,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
                        "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
                        **({"reported": extra["reported"]} if extra.get("reported") else {}),
                        **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
+                       **({"people": extra["people"]} if extra.get("people") else {}),
                        **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
                        **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
                        **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
@@ -389,7 +390,7 @@ def _import(db, j, options=None):
             except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
                 data, watch, labs, units, extra, warnings = crypto.mended((data, watch, labs, units, extra, warnings))   # all that's shown
                 sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra).encode("utf-8")
-            report = _report(db, pid, mod.NAME, data, watch, labs, units)
+            report = _report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"))
             if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
             for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
@@ -503,8 +504,8 @@ def linked(data):
     return out
 
 
-def _report(db, pid, name, data, watch, labs, units=None):
-    """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
+def _report(db, pid, name, data, watch, labs, units=None, people=None):
+    """What the preview shows: whose records the upload says they are, beside the profile's own (people: _people.py), what's new, the duplicates of what the profile has now, and possible matches from other
     sources (#96), with the profile's records stamp (_stamp) it was found against."""
     stamp = _stamp(db, pid)
     named = labmap.apply(data, labs["auto"])
@@ -529,6 +530,10 @@ def _report(db, pid, name, data, watch, labs, units=None):
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
         report["new"] = True
+    if people:
+        called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        report["people"] = _people.said(people, "" if called == prof.DEFAULT_NAME else called,
+                                        person.of(settings.merged(db, pid, None))["birthDate"])
     report["stamp"] = stamp
     return report
 
@@ -654,7 +659,7 @@ def _freshen(db, pid, jid):
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
-                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units)}
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"))}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
         if (labs, units) != (held.get("labs"), held.get("units")) and not rewrite_preview(db, jid, path, {**held, "labs": labs, "units": units}):   # what confirm (_save) reads the choices against
@@ -2118,6 +2123,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                         and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
                         and isinstance(x[2], str)],
              "unchecked": [p for p in out.get("unchecked") or [] if p in files],
+             "people": _people.distinct(out.get("people")),   # (whose records it says they are: for the review, never kept)
              "check": [w for w in out.get("check") or [] if w in warnings]}   # (#1383) warnings the review shows open
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
@@ -2186,6 +2192,7 @@ def describe(r, stamp=None, uid=None, aside=None):
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
             "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
             "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
+            "people": summary.get("people") if r["state"] == "preview" else None,   # whose records it says they are
             "check": summary.get("check") or [],   # (#1383) those of them the review shows open
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
             "created": r["created"], "started": r["started"], "finished": r["finished"], "aside": aside}

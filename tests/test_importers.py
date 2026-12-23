@@ -17,7 +17,7 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
-from server.importers import common   # noqa: E402
+from server.importers import _people, common   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 
 
@@ -51,6 +51,39 @@ class Registry(unittest.TestCase):
             reg.run(FILES, modules=[fake("a", 0.0)])
         with self.assertRaisesRegex(ValueError, "empty"):
             reg.run({}, modules=[fake("a", 1.0)])
+
+    def test_whose_records_an_upload_says_it_holds(self):
+        """The name and birth date each kind of file gives, each person once; beside the profile's, in words."""
+        fix = os.path.join(ROOT, "tests", "fixtures", "importers")
+
+        def heard(mod, files):
+            with common.whose_heard() as whom:
+                self.assertEqual(set(mod.parse(files)), {"data", "warnings"}, "nothing of it in what's kept")
+            return [(p["name"], p["born"]) for p in _people.distinct([{"name": n, "born": b} for n, b in whom])]
+        for folder, want in (("fhir/bundle", [("Robin Example", "1980-04-02")]), ("ccda/maple-grove-ccd", [("Robin Example", "")]),
+                             ("carespace/full", [("Robin Example", "")]), ("sanguity/export", [("Example Person", "")])):
+            with self.subTest(folder):
+                files = reg.files_in(os.path.join(fix, folder))
+                self.assertEqual(heard(reg.match(files)["importer"], files), want)
+        for name, want in (("quest", ("TESTPERSON, MARGOT", "1971-04-12")), ("labcorp", ("Testperson, Jordan R", "1980-09-02"))):
+            files = {f"{name}.pdf": os.path.join(fix, "pdf-labs", f"{name}.pdf")} if os.path.isfile(os.path.join(fix, "pdf-labs", f"{name}.pdf")) \
+                else reg.files_in(os.path.join(fix, "pdf-labs", name))
+            self.assertEqual(heard(reg.get("pdf-labs"), files), [want])
+
+        ann, bob = _people.person("Ann Roe", "19800402"), _people.person("Bob  Roe", "1950-01-01")
+        self.assertEqual(ann, {"name": "Ann Roe", "born": "1980-04-02"})
+        self.assertEqual([_people.person("", b)["born"] for b in ("1980", "1980-13-01", None)], ["", "", ""])
+        self.assertEqual(_people.distinct([ann, _people.person("ROE, ANN Q"), _people.person("", "1980-04-02"), bob, "x", {"name": 5}]),
+                         [{"name": "ROE, ANN Q", "born": "1980-04-02"}, bob, {"name": "5", "born": ""}])
+        self.assertIsNone(_people.said([], "Ann", ""))
+        self.assertEqual(_people.said([ann], "Ánn", "1980-04-02"), {"text": ["This upload says its records are of Ann Roe, born Apr 2, 1980."], "differs": False})
+        self.assertEqual(_people.said([ann], "Bob Roe", "1950-01-01"),
+                         {"text": ["This upload says its records are of Ann Roe, born Apr 2, 1980.", "This profile's birth date is another: Jan 1, 1950.",
+                                   "This profile has another name: Bob Roe."], "differs": True})
+        two = _people.said([ann, bob], "", "")
+        self.assertEqual((two["text"], two["differs"]), (["This upload holds records of 2 people: Ann Roe, born Apr 2, 1980; Bob Roe, born Jan 1, 1950. "
+                                                         "Adding it puts them all in this profile."], True))
+        self.assertIn("more than 10 people", _people.said(_people.distinct([{"name": chr(97 + i) * 3} for i in range(20)]), "", "")["text"][0])
 
     def test_spreadsheets_nothing_reads_are_refused_in_the_lab_spreadsheets_words(self):   # #1383
         d = tempfile.mkdtemp(prefix="sanguity-refusal-")
