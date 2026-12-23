@@ -390,7 +390,7 @@ class Parse(Tmp):
         meds, _, _, _, said = self.lists(march, V.visit("20260614", V.meds(aspirin)))
         self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): "Last on a visit's list 2026-03-14", ("Aspirin 81 mg", ""): "Active"})
         self.assertEqual(said[0], "Left out of the current medicines, as the newest visit's list (2026-06-14) doesn't have it: "
-                                  "Warfarin 5 mg tablet, 1 daily (last on 2026-03-14). The records don't say whether it was stopped.")
+                                  "Warfarin 5 mg tablet, 1 daily (last on 2026-03-14). The records don't say whether it was stopped. If it's still taken, add it under Medications.")
         nameless, table = V.med("", "20250110"), "<text><table><tbody><tr><td>Aspirin</td></tr></tbody></table></text>"
         for why, june in (("no list", ()), ("an empty one", (V.meds(),)), ("none known", (V.meds(V.med("", "20260614", never=True)),)),
                           ("an entry with no name", (V.meds(aspirin, nameless),)), ("a table alone", (V.meds(table),)),
@@ -401,13 +401,69 @@ class Parse(Tmp):
                 self.assertEqual(meds[("Warfarin 5 mg tablet", "1 daily")], "Active")
                 self.assertFalse([w for w in said if w.startswith("Left out of the current")])
         # a visit without a date, or another clinic's, says nothing of when; one with its own end or status keeps it
-        for june in (V.visit(None, V.meds(aspirin)), V.visit("20260614", V.meds(aspirin), org="Harbor Clinic (fictional)")):
+        for june in (V.visit(None, V.meds(aspirin)), V.visit("", V.meds(aspirin)),
+                     V.visit("20260614", V.meds(V.med("Aspirin 81 mg EC", "20250110", i="m2")), org="Harbor Clinic (fictional)")):
             self.assertEqual(self.lists(march, june)[0][("Warfarin 5 mg tablet", "1 daily")], "Active")
         done = V.visit("20260314", V.meds(V.med("Warfarin 5 mg tablet", "20250110", "1 daily", "completed", i="m1")))
         self.assertEqual(self.lists(done, V.visit("20260614", V.meds(aspirin)))[0][("Warfarin 5 mg tablet", "1 daily")], "Completed")
         # an empty list since doesn't undo what June's says; a new strength replaces the old one
         meds = self.lists(march, V.visit("20260614", V.meds(aspirin, V.med("Warfarin 2 mg tablet", "20260601", i="m9"))), V.visit("20260914", V.meds()))[0]
         self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): "Last on a visit's list 2026-03-14", ("Aspirin 81 mg", ""): "Active", ("Warfarin 2 mg tablet", ""): "Active"})
+
+    def test_a_visit_counts_by_its_end_and_only_a_later_list_says_what_isnt_on_it(self):
+        """A medicine begun at discharge was left off the card by the list of an operation during the stay, and one on a
+        summary made since by a visit's list before it. Where it isn't known that the list lacking it is the later one,
+        a medicine stays current."""
+        aspirin, apixaban = V.med("Aspirin 81 mg", "20250110", i="m2"), V.med("Apixaban 5 mg", "20260308", i="m7")
+        both, one = V.meds(aspirin, apixaban), V.meds(aspirin)
+        stay, late = V.visit("20260301", both, end="20260308"), V.visit("20260401", one)
+        for why, visits in (("an operation within the stay", (stay, V.visit("20260302", one))),
+                            ("the same, the stay's end not given", (V.visit("20260301", both), V.visit("20260302", one))),
+                            ("a record of the day it ended, with a time", (stay, V.visit("202603081400", one))),
+                            ("one of the day it began, the stay's end given with a time", (V.visit("20260308", both), V.visit("202603080900", one, end="202603081500"))),
+                            ("a visit said to end long after its record was made", (V.visit("20260601", both), V.visit("20260401", one, end="29991231"))),
+                            ("a summary made since", (stay, late, V.visit(None, both))),
+                            ("a summary made since, alone in having it", (late, V.visit(None, both))),
+                            ("a summary made since has it undated", (stay, late, V.visit(None, V.meds(aspirin, V.med("Apixaban 5 mg", None))))),
+                            ("a summary made since can't be read", (stay, late, V.visit(None, V.meds(aspirin, V.med("", "20260308"))))),
+                            ("a visit of no known day has it too", (stay, late, V.visit("", both))),
+                            ("only a summary lacks it", (stay, V.visit(None, one)))):
+            for order in (visits, visits[::-1]):
+                with self.subTest(why):
+                    meds, _, _, _, said = self.lists(*order)
+                    self.assertEqual(meds, {("Aspirin 81 mg", ""): "Active", ("Apixaban 5 mg", ""): "Active"})
+                    self.assertFalse([w for w in said if w.startswith("Left out of the current")])
+        last = "Last on a visit's list "
+        for why, visits, day in (("a visit since the stay", (stay, late), "2026-03-08"),
+                                 ("a summary made before the newest visit", (stay, V.visit(None, both, made="202603201000"), late), "2026-03-20"),
+                                 ("two visits of one day, both with a time", (V.visit("202604010900", both), V.visit("202604011400", one)), "2026-04-01"),
+                                 ("a visit said to end before it began", (V.visit("20260310", both), V.visit("20260401", one, end="20260301")), "2026-03-10")):
+            for order in (visits, visits[::-1]):
+                with self.subTest(why):
+                    self.assertEqual(self.lists(*order)[0], {("Aspirin 81 mg", ""): "Active", ("Apixaban 5 mg", ""): last + day})
+        # what a summary made since says is newer than the visits: it ended
+        done = V.visit(None, V.meds(aspirin, V.med("Apixaban 5 mg", "20260308", st="completed", i="m7")))
+        self.assertEqual(self.lists(stay, done)[0][("Apixaban 5 mg", "")], "Completed")
+
+    def test_a_list_of_ended_courses_alone_ends_nothing(self):
+        """June's list was one completed course: everything else was left off the card."""
+        march = V.visit("20260314", V.meds(V.med("Warfarin 5 mg", "20250110", i="m1"), V.med("Aspirin 81 mg", "20250110", i="m2")))
+        course = lambda st="active", end=None: V.med("Amoxicillin", "20260601", "3 daily", st, i="m8", end=end)   # noqa: E731
+        ended = (course("completed"), course("aborted"), course("suspended"), course(end="20260610"), course(end="20260614"))
+        for n, x in enumerate(ended):
+            with self.subTest(n):
+                meds = self.lists(march, V.visit("20260614", V.meds(x)))[0]
+                self.assertEqual((meds[("Warfarin 5 mg", "")], meds[("Aspirin 81 mg", "")]), ("Active", "Active"))
+        for n, x in enumerate((course(), course(end="20260620"))):   # one still taken says it's a list of what is
+            with self.subTest(n):
+                self.assertEqual(self.lists(march, V.visit("20260614", V.meds(ended[0].replace("Amoxicillin", "Cefalexin"), x)))[0][("Warfarin 5 mg", "")],
+                                 "Last on a visit's list 2026-03-14")
+
+    def test_a_medicine_on_the_newest_list_undated_and_renamed_is_still_on_it(self):
+        march = V.visit("20260314", V.meds(V.med("Warfarin 5 mg", "20250110", i="m1"), V.med("Aspirin 81 mg", "20250110", i="m2")))
+        meds, _, _, _, said = self.lists(march, V.visit("20260614", V.meds(V.med("Aspirin 81 mg", "20250110", i="m2"), V.med("COUMADIN 5 mg", None, i="m1"))))
+        self.assertEqual(meds, {("Warfarin 5 mg", ""): "Active", ("Aspirin 81 mg", ""): "Active"})
+        self.assertFalse([w for w in said if w.startswith("Left out of the current")])
 
     def test_what_a_visit_withdraws_is_gone(self):
         """An entry nullified, negated or entered in error at a later visit was skipped there and kept from the visit
