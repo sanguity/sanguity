@@ -101,7 +101,7 @@ class HealthRecord(unittest.TestCase):
 class Places(unittest.TestCase):
     def test_measurements_are_found_where_theyre_charted(self):
         tabs = "{ const n = document.createElement('a'); n.id = 'tab-health'; n.textContent = 'Body and activity'; document.body.append(n); SgNav.TABS.push('health'); }"
-        words = ["blood pressure", "bp", "heart rate", "pulse", "oxygen", "temperature", "glucose", "ecg", "growth chart", "bmi", "workouts"]
+        words = ["blood pressure", "bp", "heart rate", "pulse", "oxygen", "temperature", "glucose", "ecg", "growth chart", "body mass index", "workouts"]
         got = page_js(ASK % json.dumps(words), FILES, page() + tabs)
         for q in words:
             self.assertIn(["Records tabs", "Body and activity", "Records tab"], got[q], q)

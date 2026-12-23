@@ -258,7 +258,7 @@ const SgPalette = (() => {
         words: [x.words, ADD_WORDS[m.id] || ADD_WORDS[hash], g && g.words, m.id === "doseLink" && medNames()].filter(Boolean).join(" ")};
     });
   }
-  const TAB_WORDS = {overview: "home dashboard summary tiles", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart bmi workouts", timeline: "events history",
+  const TAB_WORDS = {overview: "home dashboard summary tiles", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
     documents: "papers letters scans files reports pdf download text found",
     words: "glossary dictionary meanings explain terms definitions units panels",
     labs: "tests results charts blood work", costs: "money bills claims payments insurance", medications: "meds medicine prescriptions pills doses taking reminders"};
