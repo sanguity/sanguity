@@ -14,6 +14,7 @@ from . import clock, crypto, db as dbm, doccat, documents, edits, records
 log = logging.getLogger("sanguity.docrules")
 
 MOST, WORDS_MOST, CHARS_MOST, TAGS_MOST, LABEL_MOST, BATCH = 100, 20, 200, 20, 60, 20
+NAMED_MOST = 10   # the titles an Apply's dry run names, when asked
 MATCHES, PLACES = ("any", "all", "phrase"), ("either", "text", "name")
 NO_RULE = "That rule isn't one of this profile's."
 KEY_WORDS = "A rule can't make a document a key document: that's set one document at a time, with its legal kind."
@@ -432,7 +433,7 @@ def matching(db, pid, rid):
     """Apply's reading, done before its transaction so the write lock is held only for the writes: the profile's rule
     rid (NotFound(NO_RULE) for another) run on every document the records list, each by its first record (one a
     row: two documents of one record are its one row). Each document's text is read as it comes (_text), one at a time.
-    Returns (the rule's body as it was run, [the first record's key of each document it matches])."""
+    Returns (the rule's body as it was run, [the first record's key of each document it matches], {key: its title})."""
     r = _one(db, pid, rid)
     body = _body(r["body"])
     rule = compiled(body, rid, r["position"])
@@ -445,7 +446,7 @@ def matching(db, pid, rid):
             except edits.EditError:
                 continue
     hashes = records.key_hashes(db, list(keys.values()))
-    found, seen = [], set()
+    found, seen, titles = [], set(), {}
     for doc, key in keys.items():
         h = hashes.get(key)
         if not h or h in seen:
@@ -453,15 +454,17 @@ def matching(db, pid, rid):
         seen.add(h)
         if matches(rule, prepared(listed[doc].get("title") or "", _text(db, doc))):
             found.append(key)
-    return body, found
+            titles[key] = listed[doc].get("title") or "Document"
+    return body, found, titles
 
 
-def apply(db, pid, rid, by, dry, found=None):
+def apply(db, pid, rid, by, dry, found=None, named=False):
     """The profile's rule rid (on or off) run on every document the records list (run, only that rule: what a person set
     and what an earlier rule holds stay), each by its first record's row (as Details writes it). found: matching's,
     worked out before the transaction (the reading never under the write lock); worked out here when it isn't given or
     the rule has changed since. dry: what it would change, {"would": {"docs", "tags", "kind", "from"}} (documents, and of
-    them those it would tag, set the Kind of, set From on), nothing written. Else each row read again and written
+    them those it would tag, set the Kind of, set From on), nothing written; with named, also "titles", those of the first
+    NAMED_MOST documents it would change (the confirm names them). Else each row read again and written
     (doccat.put, by), each choice recorded with this Apply's stamp, the value before and what held it before ([rule id,
     value, stamp, before, before's ruled]; a tag [rule id, stamp]; a row it made, "made": stamp), one revision move;
     {"changed": n, "undo": {"rule", "apply": the stamp, "sig"}}. NotFound(NO_RULE) for a rule not the profile's. Call
@@ -482,8 +485,9 @@ def apply(db, pid, rid, by, dry, found=None):
         if did["kind"] or did["from"] or did["tags"]:
             changes.append((key, h in have, was, out, did))
     if dry:
-        return {"would": {"docs": len(changes), "tags": sum(1 for c in changes if c[4]["tags"]),
-                          "kind": sum(1 for c in changes if c[4]["kind"]), "from": sum(1 for c in changes if c[4]["from"])}}
+        would = {"docs": len(changes), "tags": sum(1 for c in changes if c[4]["tags"]),
+                 "kind": sum(1 for c in changes if c[4]["kind"]), "from": sum(1 for c in changes if c[4]["from"])}
+        return {"would": would, **({"titles": [found[2][c[0]] for c in changes[:NAMED_MOST]]} if named else {})}
     stamp = secrets.token_hex(8)
     for key, existed, was, out, did in changes:
         ruled, before = out["ruled"], was.get("ruled") if isinstance(was.get("ruled"), dict) else {}
