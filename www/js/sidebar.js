@@ -223,7 +223,7 @@ function sideNav(o) {
   }
   /* #portals: a group; #sec-units or #import-12: the group of the part holding it, and it to scroll to */
   function fromHash() {
-    const h = decodeURIComponent(location.hash.slice(1));
+    const h = hashName();
     if (!h) return {};
     const g = byId(h);
     if (g) return {g};

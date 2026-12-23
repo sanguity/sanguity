@@ -9,7 +9,7 @@
 /* the heading of the section the address names, focused (the browser has scrolled to the section). On the page's
    first load only once it has loaded: the browser's own move to the section, at its load, takes the focus away */
 function helpFocus() {
-  const id = decodeURIComponent(location.hash.slice(1)), s = id && document.getElementById(id);
+  const id = hashName(), s = id && document.getElementById(id);
   const h = s && s.matches("main > section.card") ? s.querySelector("h2") : null;
   if (h) focusDrawn(h);
 }

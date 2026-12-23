@@ -21,7 +21,7 @@ function applyTabs(cfg) { ({order: TAB_ORDER, hidden: TAB_HIDDEN} = SgNav.layout
    view], or null; setView: a view, by its name, on the tab it belongs to */
 const HASH_TABS = {...TAB_ALIAS, labs: ["labs", "home"], "labs-chart": ["labs", "chart"], "labs-heatmap": ["labs", "heatmap"], "labs-compare": ["labs", "compare"], "labs-latest": ["labs", "latest"], timeline: ["timeline", "timeline"], "timeline-journal": ["timeline", "journal"],
   costs: ["costs", "summary"], "costs-claims": ["costs", "claims"], "costs-paid": ["costs", "paid"]};   // (#1163: Summary first)
-const tabOfHash = () => { const h = decodeURIComponent(location.hash.slice(1)).toLowerCase().replace(/\?.*/s, ""); return HASH_TABS[h] || (TABS.includes(h) ? [h] : null); };
+const tabOfHash = () => { const h = hashName().toLowerCase().replace(/\?.*/s, ""); return HASH_TABS[h] || (TABS.includes(h) ? [h] : null); };
 const tabHash = () => "#" + state.tab + (state.tab === "labs" ? "-" + state.labsView : state.tab === "timeline" && state.tlView === "journal" ? "-journal"
   : state.tab === "costs" && costState.view !== "summary" ? "-" + costState.view : "");
 function setView(v) {
