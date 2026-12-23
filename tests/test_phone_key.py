@@ -280,6 +280,29 @@ class BeforeUpdate(unittest.TestCase):
         self.assertIsNone(start(tmp)["stopped"])
         self.assertEqual(names(path(tmp, "before-update.db")), ["Olive", "Ben"])
 
+    def test_the_copy_survives_its_update_cut_short(self):   # by a newer version of the app too, at every start, however old
+        tmp, real = folder("short-"), len(dbm.SCHEMA)
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        stops = "dbm.SCHEMA = dbm.SCHEMA[:{}] + ['SELECT 1;'] * {} + ['CREATE broken;']"
+        for steps, more in ((OLD + 1, 0), (OLD + 1, 0), (real, 3), (real, 3)):   # the last two: a version with more steps
+            said = start(tmp, first=stops.format(steps, more))
+            self.assertEqual(said["stopped"], "OperationalError")
+            self.assertEqual(version(path(tmp)), steps + more)
+            self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+            os.utime(copy, (time.time() - 31 * 86400,) * 2)
+        self.assertIsNone(start(tmp, first=stops.format(real, 3).replace("CREATE broken;", "SELECT 1;"))["stopped"])
+        self.assertEqual((version(path(tmp)), version(copy)), (real + 4, OLD))   # finished: the copy is still that update's
+
+    def test_the_copy_of_an_update_that_finished_is_replaced_by_the_next(self):
+        tmp = folder("next-")
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        self.assertIsNone(start(tmp, then=PROFILE)["stopped"])
+        self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
+        self.assertIsNone(start(tmp, first="dbm.SCHEMA = dbm.SCHEMA + ['SELECT 1;']")["stopped"])
+        self.assertEqual((version(copy), names(copy)), (len(dbm.SCHEMA), ["Olive", "Olive"]))
+
     def test_no_copy_when_nothing_changes_and_the_last_one_goes_after_30_days(self):
         tmp = folder("nocopy-")
         copy = path(tmp, "before-update.db")

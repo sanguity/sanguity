@@ -54,9 +54,10 @@ def _not_own(db):
     return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
 
 
-def _opened(mode):
-    """The database, to be closed after a with, opened in mode (SQLite's: "ro", or "rw", which never makes one)."""
-    db = sqlite3.connect(f"file:{urllib.parse.quote(config.DB_PATH)}?mode={mode}", uri=True, timeout=10)
+def _opened(mode, path=None):
+    """The database (or the one at path), to be closed after a with, opened in mode (SQLite's: "ro", or "rw", which
+    never makes one)."""
+    db = sqlite3.connect(f"file:{urllib.parse.quote(path or config.DB_PATH)}?mode={mode}", uri=True, timeout=10)
     db.row_factory = sqlite3.Row
     return contextlib.closing(db)
 
@@ -112,34 +113,61 @@ def _remove(*paths):
             os.remove(p)
 
 
+def _version(db):
+    return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def _unfinished(copy, live):
+    """The version the update that copy was made before goes to (its application_id), if the database, at version live,
+    hasn't got there; else 0, as for no copy, one that can't be read and one that doesn't say."""
+    if not os.path.exists(copy):
+        return 0
+    try:
+        with _opened("rw", copy) as db:   # rw: a stop while its application_id was written is undone first
+            to = db.execute("PRAGMA application_id").fetchone()[0]
+            return to if _version(db) <= live < to else 0
+    except sqlite3.Error:
+        return 0
+
+
 def copy_before_update():
     """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
-    in place of the last such copy once it's whole. One older than COPY_DAYS is deleted. Raises OSError (ENOSPC) with
-    no room for it, the database and the last copy as they were."""
-    copy = os.path.join(config.DATA_DIR, "before-update.db")
+    in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
+    age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
+    older than COPY_DAYS. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
+    copy, newest = os.path.join(config.DATA_DIR, "before-update.db"), len(dbm.SCHEMA)
     part = copy + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
     _remove(*parts)   # a stop part-way left them; SQLite would play an old journal into the new copy
+    live = 0   # none, or nothing in it yet
+    if os.path.exists(config.DB_PATH):
+        with _opened("ro") as db:
+            live = _version(db)
+    going = _unfinished(copy, live)
     with contextlib.suppress(FileNotFoundError):
-        if os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
+        if not going and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
             _remove(copy)
-    if not os.path.exists(config.DB_PATH):
+    if not 0 < live < newest:
         return
-    with _opened("ro") as db:
-        if not 0 < db.execute("PRAGMA user_version").fetchone()[0] < len(dbm.SCHEMA):   # 0: nothing in it yet
+    try:
+        if going:
+            if going < newest:   # a later version carries on: its update is the one to finish now
+                with _opened("rw", copy) as db:
+                    db.execute(f"PRAGMA application_id={newest}")
             return
-        try:
-            os.close(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))   # the start's umask isn't set yet
-            with contextlib.closing(sqlite3.connect(part, isolation_level=None)) as to:
-                db.backup(to)
-                to.execute("PRAGMA journal_mode=DELETE")   # one file, with no log beside it
-            with open(part, "rb+") as f:
-                crypto.replace_synced(f, part, copy)
-        except (OSError, sqlite3.Error) as e:
-            _remove(*parts)
-            if getattr(e, "errno", None) == errno.ENOSPC or getattr(e, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
-                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None   # without the path
-            raise
+        os.close(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))   # the start's umask isn't set yet
+        with _opened("ro") as db, contextlib.closing(sqlite3.connect(part, isolation_level=None)) as to:
+            db.backup(to)
+            to.execute("PRAGMA journal_mode=DELETE")   # one file, with no log beside it
+            to.execute(f"PRAGMA application_id={newest}")   # the version the update goes to (_unfinished)
+        _remove(copy + "-journal")   # an unreadable copy's, which would be played into this one
+        with open(part, "rb+") as f:
+            crypto.replace_synced(f, part, copy)
+    except (OSError, sqlite3.Error) as e:
+        _remove(*parts)
+        if getattr(e, "errno", None) == errno.ENOSPC or getattr(e, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None   # without the path
+        raise
 
 
 class _Unheard:

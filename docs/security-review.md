@@ -2361,7 +2361,7 @@ plain on purpose (`AtRest`).
 - **Updates:** a database a newer version wrote stops the start (`phone.Newer`), unchanged. An older one is copied to
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
-  it until then.
+  it until then. While its update hasn't finished, it's neither replaced nor deleted.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
