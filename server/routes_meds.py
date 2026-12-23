@@ -105,8 +105,9 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
         logged = mr.logged_today(db, pid, was, today, meds, sent)
         before, r = mr.counted_from(was, r, today, logged)
         tomorrow = bool(logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
-        kept = [mr.keep_before(db, pid, rid, s, before)] if before else []
-        if mr.change(db, pid, rid, s, r, body.on) is None:
+        on = was["on"] if body.asneeded else body.on   # (As needed is asked for with no Remind me: today's times keep theirs)
+        kept = [mr.keep_before(db, pid, rid, s, before, on)] if before else []
+        if mr.change(db, pid, rid, s, r, body.on if r["asneeded"] else on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)

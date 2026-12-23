@@ -642,6 +642,36 @@ class Log(unittest.TestCase):
         self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(0)))], ["08:00", "20:00"])
         self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(1)))], ["09:00", "21:00"])
 
+    def test_remind_me_changed_with_the_times_counts_for_the_rest_of_today(self):
+        """Today keeps its times when a dose of it is logged, but Remind me given in the same save is for those too"""
+        left = dbm.connect()
+        self.addCleanup(left.close)
+        self.addCleanup(left.execute, "DELETE FROM med_reminders")
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        two = {"times": ["00:01", "23:40"], "amounts": [None, None]}
+        for was, on in ((True, False), (False, True), (True, True), (False, False)):
+            left.execute("DELETE FROM med_doses")
+            change = self.lines()
+            change(**two, on=was)
+            left.execute("UPDATE med_reminders SET remind=?", (int(was),))
+            self.log(t=D(0) + "T00:00", slot="00:01")
+            change(times=["09:00", "21:00"], amounts=[None, None], on=on)
+            lines = self.c["kim"].get(base).json()["reminders"]
+            today = [(x["times"], x["on"]) for x in lines if x["from"] <= D(0) and (x["until"] or D(0)) >= D(0)]
+            self.assertEqual(today, [(two["times"], on)], (was, on))
+            self.assertEqual([(x["from"], x["on"]) for x in lines if x["times"] == ["09:00", "21:00"]], [(D(1), on)])
+        # made As needed, its form has no Remind me and sends it off: this evening's keeps the line's
+        for until in (None, D(0)):
+            for was in (True, False):
+                left.execute("DELETE FROM med_doses")
+                change = self.lines()
+                change(**two)
+                left.execute("UPDATE med_reminders SET remind=?", (int(was),))
+                self.log(t=D(0) + "T00:00", slot="00:01")
+                change(times=[], amounts=None, asneeded=True, until=until, on=False)
+                lines = self.c["kim"].get(base).json()["reminders"]
+                self.assertEqual([(x["on"], x["until"]) for x in lines if x["times"] == two["times"]], [(was, D(0))], (until, was))
+
     def test_an_as_needed_line_given_times_counts_them_from_today(self):
         """It ends yesterday, still As needed, so the days before have no doses scheduled: today's logged or not, paused or not"""
         left = dbm.connect()
