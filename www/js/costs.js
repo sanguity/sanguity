@@ -46,6 +46,9 @@ const tagUnpaid = (tag, has) => { const day = new Map((DATA.costs || []).map(c =
 /* the end of the Summary's and Payments and bills' headline: what isn't yet paid, then those bills */
 const unpaidWords = (owed, beyond) => (owed >= 0.5 ? `; ${usd(owed)} is not yet paid` : beyond >= 0.5 ? "" : "; nothing is recorded as not yet paid")
   + (beyond >= 0.5 ? `${owed >= 0.5 ? ", and" : ";"} bills ask ${usd(beyond)} more than their claims' shares` : "") + ".";
+/* its start: what was paid for care, or, more paid back than paid, by how much; any: whether a payment for care is recorded */
+const paidWords = (paid, any) => (say => paid <= -0.005 ? `Refunds came to ${say} more than what you paid for care`
+  : any || paid >= 0.005 ? `You paid ${say} for care` : "No payment for care is recorded")((v => (v >= 0.005 && v < 1 ? usd2 : usd)(v))(Math.abs(paid)));
 const unpaidSub = (beyond, parts) => "claim shares and bills with no payment recorded" + (parts ? `; ${parts} payments matched as parts` : "") + (beyond >= 0.5 ? `; not the ${usd(beyond)} that bills ask beyond their claims' shares` : "");
 const costChg = (cur, prev, vs) => `${chgWords(cur - prev, usd(Math.abs(cur - prev)))} vs ${vs}`;
 const reachesBack = (rows, day) => rows.some(r => r.d && r.d.slice(0, 7) <= day.slice(0, 7));
@@ -164,7 +167,7 @@ function costHero(view) {
     const [, y] = summaryYears();
     if (!y) return tabHead();
     const when = y.plan != null ? `in the plan year from ${fmtD(dayTs(y.start))}` : yearWhole(y) ? `in ${y.start.slice(0, 4)}` : `from ${yearSpans(y)}`;
-    return tabHead((y.paid >= 0.5 ? `You paid ${usd(y.paid)} for care ${when}` : `No payment for care is recorded ${when}`)
+    return tabHead(`${paidWords(y.paid, carePays().some(r => inYear(y, r.d || "")))} ${when}`
       + unpaidWords(y.notPaid, billsBeyond(d => inYear(y, d))));
   }
   if (view === "claims") {
@@ -177,7 +180,7 @@ function costHero(view) {
   // what was paid for care, the part of it tagged HSA or FSA, and what isn't yet paid, apart, as the Summary's says them
   const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.type === "pay" && r.hsa === t).reduce((a, r) => a + r.counted, 0);
   const from = [["HSA", tagged("HSA")], ["FSA", tagged("FSA")]].filter(([, v]) => v >= 0.5).map(([t, v], i) => `${usd(v)}${i ? "" : " of it"} from an ${t}`);
-  tabHead((o.paid >= 0.5 ? `You paid ${usd(o.paid)} for care${from.length ? ", " + listOf(from) : ""}` : "No payment for care is recorded")
+  tabHead(paidWords(o.paid, o.care.some(r => r.type === "pay")) + (o.paid >= 0.5 && from.length ? ", " + listOf(from) : "")
     + unpaidWords(o.shares + o.bills, billsBeyond(costInDates)), per + (o.prem.length ? " · premiums not included" : ""));
 }
 /* where the claims came from, one wording (#1163): imported from the insurer's files (each insurer's name and months),
@@ -693,7 +696,8 @@ async function costSend(path, method, body, msg, then, again = null) {
 const planMeter = (label, got, of, note) => el("div", {class: "ov-row still plan-row"},
   el("span", {class: "n"}, label, note ? el("span", {class: "plan-note", text: note}) : null),
   el("span", {class: "v", text: `${usd(got)} of ${usd(of)}`}), ckMeter(got, of),
-  el("span", {class: "s", text: of - got >= 0.5 ? `${usd(of - got)} to go` : "Reached"}));
+  el("span", {class: "s", text: toGo(got, of)}));
+const toGo = (got, of) => of - got >= 0.005 ? `${(of - got < 1 ? usd2 : usd)(of - got)} to go` : "Reached";
 const UNSAID = "Your claims don't say how much went to the deductible";   // (#1163: only some claims files do)
 const planUnsaid = label => el("div", {class: "ov-row still plan-row"}, el("span", {class: "n", text: label}), el("span", {class: "v", text: "Not said"}),
   el("span", {class: "s plan-unsaid", text: UNSAID}));
