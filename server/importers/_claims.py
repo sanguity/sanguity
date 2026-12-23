@@ -180,10 +180,12 @@ class Claims:
         status, billed, paid, owe, desc and code (and denied, where the file says it apart). No file's name nor the order of rows
         matters:
         1. A line that several files give at one stage counts once, as when the files are uploaded one after the other: the rows
-           of one file, chosen by what no row voids, then by how many times it has the line, how late its claims go, and the
-           higher share. A line is a day, service, code and amount billed; with whole, a row is a whole claim, told by its day.
-        2. The insurer's latest word counts: a voided row takes out the one it voids (the same line, each amount the same or now
-           0; one for one), and a pending row gives way to its line's decided or voided one.
+           of one file, chosen by what no row voids (first one that has it voided and live again), then by how many times it has
+           the line, how late its claims go, and the higher share. A line is a day, service, code and amount billed; with whole,
+           a row is a whole claim, told by its day.
+        2. The insurer's latest word counts: a voided row takes out the one another file has it as before (the same line, each
+           amount the same or now 0; one for one), and a pending row gives way to its line's decided or voided one. But a file
+           with a row voided and live too has it sent again after the void: what it has live stays, and no void takes it.
         3. A voided row beside others that count is left out. With no others, voided rows are what's given back, for the caller to
            count as $0 (dead())."""
         said = [f for f in ("desc", "code") if all(r[f] for _, r in came)]   # what tells its lines apart, besides the day
@@ -192,35 +194,44 @@ class Claims:
         owed = lambda r: (r["billed"] or 0) >= 0 and (r["owe"] or 0) >= 0   # noqa: E731
         amounts = lambda rows: collections.Counter((r["billed"], r["paid"], r["owe"], bool(r.get("denied") or DENIED.search(str(r["status"])))) for r in rows)   # noqa: E731
         by_void = lambda r: ((line(r), b, o) for b, o in itertools.product((r["billed"], 0), (r["owe"], 0)))   # noqa: E731
-        voids = {(line(r), r["billed"], r["owe"]) for _, r in came if stage(r["status"]) == 2}
-        stands = lambda rows: not any(v in voids for r in rows for v in by_void(r))   # noqa: E731
+        # what a voided row is found by: its line and amounts, or for a pending row, whose share isn't known yet, its line and
+        # amount billed (0 for one with none yet)
+        voids = lambda v: [(line(v), v["billed"], v["owe"]), at(v), (line(v), 0)]   # noqa: E731
+        taken_by = lambda r: [*by_void(r)] + [at(r)] * (not stage(r["status"])) if owed(r) and stage(r["status"]) < 2 else []   # noqa: E731
+        gone = {(rel, k) for rel, r in came if stage(r["status"]) == 2 for k in voids(r)}
+        every = {k for _, k in gone}
+        resent = {k for rel, r in came if any((rel, k) in gone for k in taken_by(r)) for k in taken_by(r)}   # live again in the file that voids it
+
+        def stands(rel, rows):   # 2: voided and live again in this file; 1: voided by no file; 0: voided by another
+            keys = [k for r in rows for k in taken_by(r)]
+            return 2 if any((rel, k) in gone for k in keys) else int(not any(k in every for k in keys))
+
         given, differ = {}, False
         for rel, r in came:
             given.setdefault((stage(r["status"]), at(r)), {}).setdefault(rel, []).append(r)
         kept = []   # (stage, the files that have its line, row)
         for (how, _), by in given.items():
-            best = max(by, key=lambda f: (stands(by[f]), len(by[f]), self.newest[f], sum(r["owe"] or 0 for r in by[f]),
+            best = max(by, key=lambda f: (stands(f, by[f]), len(by[f]), self.newest[f], sum(r["owe"] or 0 for r in by[f]),
                                           sorted(str(list(r.values())) for r in by[f])))   # (the last so that no file's name decides)
             for rel, rows in by.items():
                 if rel != best and amounts(rows) <= amounts(by[best]):
                     self.again += len(rows)
                 elif rel != best:
-                    differ = differ or how < 2 and stands(rows)
+                    differ = differ or how < 2 and bool(stands(rel, rows))
             kept += [(how, by.keys(), r) for r in by[best]]
-        later = {(line(r), billed) for how, _, r in kept if how and owed(r) for billed in (at(r)[1], 0)}
-        for low in (0, 1):
-            voids = collections.Counter((line(r), r["billed"], r["owe"]) for how, _, r in kept if how == 2)
-            rest = []
-            for how, by, r in kept:
-                if how == low and owed(r):
-                    void = next((v for v in by_void(r) if voids[v] > 0), None)
-                    if void:
-                        voids[void] -= 1
-                    if void or not low and at(r) in later:
-                        self.pending += not low
-                        continue
+        voided_rows = [r for how, _, r in kept if how == 2 and not any(k in resent for k in voids(r))]
+        takes = collections.Counter((line(r), r["billed"], r["owe"]) for r in voided_rows)
+        later = {k for r in voided_rows for k in voids(r)} | {(line(r), b) for how, _, r in kept if how == 1 and owed(r) for b in (at(r)[1], 0)}
+        rest = []
+        for how, by, r in kept:
+            void = next((k for k in by_void(r) if takes[k] > 0), None) if how == 1 and owed(r) else None
+            if void:
+                takes[void] -= 1
+            elif not how and any(k in later for k in taken_by(r)):
+                self.pending += 1
+            else:
                 rest.append((how, by, r))
-            kept = rest
+        kept = rest
         live = [x for x in kept if not self.dead(x[2])]
         if live:
             self.partial += len(kept) - len(live)
