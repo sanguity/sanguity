@@ -1159,6 +1159,22 @@ class Reminders(unittest.TestCase):
             _, cal = self.feed()
             self.assertEqual([instances(e, cal["zones"])[-1][0].date() for e in sorted(self.reminders(cal), key=lambda e: str(e["DTSTART"]))], want, ahead)
 
+    def test_stopped_taking_on_a_line_of_another_clock(self):
+        """Pressed at 02:00 in UTC for that day, 18:00 the day before by a Los Angeles line's clock: its 08:00 ends that day
+        before, its 20:00 the day before that."""
+        from zoneinfo import ZoneInfo
+        who, day = {"id": Calendar.uid["lee"], "username": "lee"}, TODAY + timedelta(days=5)
+        self.set(times=["08:00", "20:00"], tz="America/Los_Angeles")
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(lambda: (db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,)), records._bump(db, self.pid)))
+        pressed = datetime.combine(day, datetime.min.time().replace(hour=2), ZoneInfo("UTC")).timestamp()
+        with mock.patch.object(dbm, "now", return_value=int(pressed)), dbm.transaction(db):   # weakened: the moment it's pressed
+            medications.mark_stopped(db, self.pid, who, "fictionamide", day.isoformat(), zone=ZoneInfo("UTC"))
+        _, cal = self.feed()
+        self.assertEqual([instances(e, cal["zones"])[-1][0].date() for e in sorted(self.reminders(cal), key=lambda e: str(e["DTSTART"]))],
+                         [day - timedelta(days=1), day - timedelta(days=2)])
+
     def test_off_ended_and_undone(self):
         j = self.set()
         rid = j["id"]

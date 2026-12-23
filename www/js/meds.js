@@ -393,8 +393,8 @@ const medUnlisted = m => (s => !!s && !s.stopped && !s.open && !s.still && !s.un
    of one only no longer listed, or on its last day, the timed ones with Remind me on, as their reminders go out; none
    once Stopped taking is pressed that day */
 const mrToday = m => mrStarted(m) ? mrOf(m) : medUnlisted(m) || m.stop === zToday() && !mrPressed(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
-/* whether Stopped taking was pressed on the day it stopped, not ahead of it (server/med_reminders.stopped_at) */
-const mrPressed = m => (x => !!x && x.day === m.stop && typeof x.at === "number" && isoDay(x.at * 1000) >= x.day)((m.own || m.change)?.marked);
+/* whether Stopped taking was pressed for the day it stopped, not ahead of it (server/med_reminders.stopped_at) */
+const mrPressed = m => (x => !!x && x.day === m.stop && typeof x.at === "number" && !x.ahead)((m.own || m.change)?.marked);
 /* whether Today lists it: a current one always (Any time), any other for a dose of today's */
 const mrOnToday = m => mrStarted(m) || mrDoses(m, zToday(), mrToday(m)).length > 0;
 /* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit, tz: its line's, when set}], two at one time two (medlog.js);

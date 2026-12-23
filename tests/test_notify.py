@@ -1083,6 +1083,25 @@ class Notify(unittest.TestCase):
             medications.set_change(db, self.pid, who, self.med, listed, fields={"stop": D(0), "status": "Stopped", "note": "With food (fictional)"})
         self.assertEqual(notify.due_doses(db, now=self.at("20:01")), 1, "the last day of a course")
 
+    def test_stopped_taking_counts_from_its_press_on_a_line_of_another_clock(self):
+        """Pressed at 02:00 in UTC for that day, still the day before by a Los Angeles line's clock: neither its 20:00 of that
+        evening nor its 10:00 of the day is reminded; pressed the day before the stop, each is. The day is told by their zone."""
+        from zoneinfo import ZoneInfo
+        self.set_server()
+        db = self.db()
+        la, who = "America/Los_Angeles", {"id": self.uid["kim"], "username": "kim"}
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("10:00", "20:00"), tz=la)
+        gone = lambda: (db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,)), db.execute("DELETE FROM notify_sent"), records._bump(db, self.pid))   # noqa: E731
+        self.addCleanup(gone)
+        eve = TODAY - timedelta(days=1)
+        for at, zone, want in ((self.at("02:00"), "UTC", 0), (self.at("20:00", day=eve), "Asia/Tokyo", 0), (self.at("20:00", day=eve), "UTC", 1)):
+            with self.subTest(at=at, zone=zone):
+                gone()
+                with mock.patch.object(dbm, "now", return_value=int(at)), dbm.transaction(db):   # weakened: the moment it's pressed
+                    medications.mark_stopped(db, self.pid, who, self.med, D(0), zone=ZoneInfo(zone))
+                self.assertEqual([notify.due_doses(db, now=self.at(t, la, d)) for t, d in (("20:01", eve), ("10:01", TODAY))], [want] * 2)
+
     def test_no_dose_is_due_between_the_times_it_was_taken(self):   # #1161
         self.set_server()
         db = self.db()

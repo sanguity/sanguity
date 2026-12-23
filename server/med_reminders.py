@@ -365,17 +365,17 @@ def turned_on(r, med, day):
     return r if not ended or _turned_on(r, ended) else {**r, "resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]}
 
 
-def on_today(m, lines, started, iso, zone=None):
+def on_today(m, lines, started, iso):
     """Those of lines (medication m's schedule, its paused ones left out) that Today and Household list the doses of
     on a day (iso; meds.js mrToday): all of a current medication that has started; of one its source only no longer lists,
     or on its last day, the timed ones with Remind me on, as their reminders go out (notify._open_doses), but none once
     Stopped taking is pressed that day (stopped_at); of any other, none. m: with "unlisted" (medications.unlisted, of the
-    listing it's known by); zone: the clock of a line that says none."""
+    listing it's known by)."""
     if started:
         return list(lines)
-    if not (m.get("unlisted") or m.get("stop") == iso):
+    if not (m.get("unlisted") or m.get("stop") == iso) or stopped_at(m) is not None:
         return []
-    return [r for r in lines if r.get("on") and not r.get("asneeded") and stopped_at(m, _zone(r.get("tz")) or zone) is None]
+    return [r for r in lines if r.get("on") and not r.get("asneeded")]
 
 
 def off(r, iso):
@@ -383,15 +383,15 @@ def off(r, iso):
     return any(b and a < iso < b for a, b in r.get("resumed") or ())
 
 
-def stopped_at(med, zone):
-    """The moment (epoch seconds) Stopped taking was pressed for the day med stopped, when that was on the day itself:
-    its lines remind of nothing after it. None where the stop was given ahead (that day's doses are still to be taken),
-    or comes from the records or Edit, which give a day alone. zone: the line's, for the day (None: the server's)."""
+def stopped_at(med):
+    """The moment (epoch seconds) Stopped taking was pressed for the day med stopped, whatever a line's clock: its lines
+    remind of nothing after it. None where the stop was given ahead (its last day's doses are still to be taken), or comes
+    from the records or Edit, which give a day alone."""
     marked = ((med or {}).get("own") or (med or {}).get("change") or {}).get("marked") or {}
     day, at = marked.get("day"), marked.get("at")
-    if not day or day != (med or {}).get("stop") or not isinstance(at, (int, float)):
+    if not day or day != (med or {}).get("stop") or marked.get("ahead") or not isinstance(at, (int, float)):
         return None
-    return at if datetime.fromtimestamp(clock.shown(at), zone).date().isoformat() >= day else None
+    return at
 
 
 # ---------------------------------------------------------------- iCalendar (RFC 5545): recurrence and VTIMEZONE
@@ -577,12 +577,12 @@ def feed_events(db, pid, full, today):
         windows = [(None, last_day)] if len(ps) < 2 else [
             (date.fromisoformat(a), min([x for x in (last_day, date.fromisoformat(b) if b else None) if x], default=None))
             for a, b in ps if not b or date.fromisoformat(b) >= today]
-        pressed = stopped_at(m, zone)   # Stopped taking pressed on its last day: its times still to come then aren't listed
+        pressed = stopped_at(m)   # Stopped taking pressed on its last day: its times still to come then aren't listed
         cut = datetime.fromtimestamp(clock.shown(pressed), zone).strftime("%Y-%m-%dT%H:%M") if pressed is not None else None
         for at, amounts in at_times.items():
             for first, until in windows:
-                if cut and until and f"{until.isoformat()}T{at}" > cut:
-                    until -= timedelta(days=1)
+                if cut and until and f"{until.isoformat()}T{at}" > cut:   # (pressed on the day before it, by this line's clock, too)
+                    until = date.fromisoformat(cut[:10]) - timedelta(days=at > cut[11:])
                 lines = recurrence(r, at, until, zone, max(first, begin) if first and again else first or begin)
                 if lines is None:
                     continue

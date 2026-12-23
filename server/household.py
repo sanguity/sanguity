@@ -109,7 +109,7 @@ def today_doses(meds, lines, doses, day, zone=None):
     near = {d.isoformat() for d in around}
     got, need = [], []
     for key, m in meds.items():
-        mine = med_reminders.on_today(m, [r for r in lines if r.get("med") == key and not r.get("paused")], started(m, iso), iso, med_reminders._zone(zone))
+        mine = med_reminders.on_today(m, [r for r in lines if r.get("med") == key and not r.get("paused")], started(m, iso), iso)
         if not mine:
             continue
         sched = []

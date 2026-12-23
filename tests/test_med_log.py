@@ -1169,6 +1169,38 @@ class Log(unittest.TestCase):
         self.assertEqual((due(), shown()), ([(n, "08:00") for n in ("Halfmed", "Lastmed", "Livemed", "Planmed")],) * 2)
         self.assertEqual([d["name"] for d in listed()["doses"] if d["logged"]], ["Gonemed 5 mg tablet"])
 
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_stopped_taking_hides_a_line_of_another_clocks_doses_too(self):
+        """Stopped taking pressed at 02:00 for today, a line on Los Angeles time (still yesterday there): none of its doses that day
+        on Household or Today. Given ahead of the day, each has them."""
+        from server import household
+        line = {"id": 1, "med": "k", "times": ["08:00"], "amounts": [None], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": "2026-08-01", "until": None,
+                "asneeded": False, "on": True, "paused": False, "tz": "America/Los_Angeles"}
+        for more, want in (({}, []), ({"ahead": True}, ["08:00"])):
+            marked = {"day": "2026-12-11", "at": int(datetime.fromisoformat("2026-12-11T02:00:00+00:00").timestamp()), **more}
+            m = {"key": "k", "name": "Fictionamide 5 mg", "start": "2026-08-01", "stop": "2026-12-11", "change": {"marked": marked}, "fills": [],
+                 "spans": [{"from": "2026-08-01", "to": "2026-12-11", "until": "2026-12-11", "open": False, "stopped": True, "title": "Fictionamide 5 mg", "status": "Stopped"}]}
+            self.assertEqual([d["at"] for d in household.today_doses({"k": m}, [line], [], date(2026, 12, 11), "UTC")[0]], want)
+            self.assertEqual(page_js("""(() => { useDates("UTC", "ymd"); Date.now = () => zParse("2026-12-11T09:00"); DATA = {reminders: %s}; const m = %s;
+              return [mrOnToday(m), mrDoses(m, zToday(), mrToday(m)).map(d => d.at)]; })()""" % (json.dumps([line]), json.dumps(m)), PAGE_FILES, PAGE + "var WATCH = null;"), [bool(want), want])
+
+    def test_stopped_taking_knows_a_day_still_to_come(self):
+        """As the page says it; else by the person's own time zone: the day it is in Kiritimati is still to come in Pago Pago."""
+        from zoneinfo import ZoneInfo
+        day, db = datetime.now(ZoneInfo("Pacific/Kiritimati")).date().isoformat(), dbm.connect()
+        self.addCleanup(db.close)
+        zone = lambda v: self.c["robin"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
+        self.addCleanup(zone, "")
+        for tz, more, want in (("Pacific/Kiritimati", {}, False), ("Pacific/Pago_Pago", {}, True), ("Pacific/Pago_Pago", {"ahead": False}, False), ("Pacific/Kiritimati", {"ahead": True}, True)):
+            with self.subTest(tz=tz, **more):
+                self.assertEqual(zone(tz).status_code, 200)
+                pid = prof.create_profile(db, "A day to come (fictional)", owner_id=self.uid["robin"])
+                with dbm.transaction(db):
+                    records.store(db, pid, {"events": [{"id": "a", "t": D(-90), "k": "med", "title": "Fictorin 5 mg"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+                r = self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "fictorin", "day": day, **more})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual("ahead" in medications.listing(db, pid)[0]["marked"], want)
+
     def test_summary_and_share_links_only_when_ticked(self):
         zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
         self.addCleanup(zone, "")

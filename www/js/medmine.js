@@ -174,7 +174,7 @@ function mmTakingForm(m, stop) {
     refused.clear();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) return refused.at("Give the day.", day);
     if (day.value < min) return refused.at(`${stop ? "It was taken from" : m.stop ? "It stopped on" : "It was last listed on"} ${fmtD(dayTs(min))}: give that day or a later one.`, day);
-    const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim()} : {})}, msg);
+    const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim(), ahead: day.value > zToday()} : {})}, msg);
     if (!j) return;
     const name = m.name, said = stop ? `Marked ${name} as stopped on ${fmtD(dayTs(day.value))}.` : `Marked ${name} as started again on ${fmtD(dayTs(day.value))}.`;
     if (drawerSaved(form, at)) mmOpen(m.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
