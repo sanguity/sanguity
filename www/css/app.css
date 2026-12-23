@@ -1555,6 +1555,9 @@ dialog.ins-desk:not([open]){display:none}
 .jform{display:flex;flex-direction:column;gap:var(--sp-2);max-width:520px}
 .jfield{display:flex;flex-direction:column;gap:var(--sp-1);color:var(--ink2);font-size:var(--fs-3);min-width:0}
 .jfield textarea{resize:vertical}
+.jboth{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border:1px solid var(--field-line);border-radius:var(--r-md)}   /* an entry someone else changed too: the other of each to choose (journal.js) */
+.jboth .btn{align-self:flex-start}
+.jboth-v{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .jwhen{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 .jwhen .jfield{flex:1 1 140px;min-width:auto}
 :is(.jwhen,.mr-time) input{min-width:max-content}   /* never narrower than its date or time: the second on a line of its own where both don't fit (#987, as #797) */

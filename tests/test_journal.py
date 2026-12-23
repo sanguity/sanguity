@@ -1063,5 +1063,80 @@ class Journal(unittest.TestCase):
         self.assertEqual(r.status_code, 404, "outside the link's dates")
 
 
+# the page's globals journal.js's form reaches, stubbed: el() makes a node that keeps its listeners (fire), values and
+# children, api answers the journal's list with NOW and keeps what's sent (SENT)
+FORM_PAGE = """
+  var node = (tag, attrs, kids) => { const x = {tag, attrs: {}, on: {}, children: [], textContent: "", value: "", dataset: {}, hidden: false, classList: {toggle() {}, add() {}},
+      append(...a) { x.children.push(...a.flat(Infinity).filter(k => k != null)); }, replaceChildren(...a) { x.children = []; x.append(...a); },
+      setAttribute(k, v) { x.attrs[k] = String(v); }, removeAttribute(k) { delete x.attrs[k]; }, getAttribute: k => x.attrs[k] ?? null, focus() {}, closest: () => null,
+      addEventListener(t, f) { (x.on[t] ||= []).push(f); }, fire(t) { (x.on[t] || []).forEach(f => f({preventDefault() {}, target: x})); x["on" + t]?.({preventDefault() {}, target: x}); },
+      all(f) { return x.children.flatMap(c => typeof c === "object" ? [...(f(c) ? [c] : []), ...c.all(f)] : []); }, querySelectorAll: q => x.all(c => c.tag === q), querySelector: q => x.querySelectorAll(q)[0] || null};
+    for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue;
+      if (k === "text") x.textContent = v; else if (k.startsWith("on")) x.on[k.slice(2)] = [v]; else { x.attrs[k] = v; if (k.startsWith("data-")) x.dataset[k.slice(5)] = v; if (["id", "type", "checked", "hidden", "max"].includes(k)) x[k] = v === "" ? true : v; } }
+    x.append(...kids); return x; },
+    el = (tag, attrs, ...kids) => node(tag, attrs, kids), BODY = null, SAID = null, SENT = [], NOW = null, N = 0, DAY = 864e5, ME = null, EV = [], MEDS = [], CFG = {}, byId = new Map(),
+    LEGEND_HAS = {}, sgLeaving = false, $ = () => ({closest: () => null}), PROFILE = {id: 1, name: "Robin"}, plainText = s => String(s), uidNext = () => "u" + ++N, isoDay = () => "2026-05-02", zParse = t => Date.parse(t), fmtD = t => new Date(t).toISOString().slice(0, 10),
+    fmtDT = t => new Date(t).toISOString().slice(0, 16), medKeyOf = s => s, jSpotNames = () => [], jBodyPicker = v => ({node: node("div", {}, []), get: () => v}), jbSay = v => v.join(", "), jbLabel = v => v,
+    drawerHeld = () => false, drawerHead = () => (BODY = node("div", {}, [])), showDrawer = () => {}, drawerForget = () => {}, drawerChangedNow = () => {}, drawerBusy = () => () => {}, drawerNow = () => 0,
+    drawerSaved = () => false, recordless = () => false, announce = () => {}, storePut = () => {}, sayIn = (m, t) => { SAID = t; },
+    api = async (p, o) => { if (o) SENT.push(JSON.parse(o.body)); return {ok: true, status: 200, json: async () => ({entries: [NOW]})}; };
+  document.querySelector = () => null;"""
+FORM = """
+  const field = n => BODY.all(c => typeof c.id === "string" && c.id.startsWith("j-" + n + "-u"))[0], form = () => BODY.querySelector("form"),
+    button = t => BODY.all(c => c.tag === "button" && c.textContent === t)[0], said = x => typeof x === "string" ? x : x.textContent + x.children.map(said).join(" "),
+    settle = async () => { for (let i = 0; i < 50; i++) await null; }, type = (n, v) => { field(n).value = v; field(n).fire("input"); };
+  const again = async (was, now, change) => { NOW = now; journalForm(was, {}, () => {}); change();   // (its Save answered 409)
+    const read = api; api = async (p, o) => o ? {ok: false, status: 409, json: async () => ({detail: "Changed since."})} : read(p);
+    form().fire("submit"); await settle(); await SAID[1].on.click[0](); await settle(); };
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class Form(unittest.TestCase):
+    """www/js/journal.js journalForm and jStale, in node: what a form changed by one person holds once the entry someone
+    else changed meanwhile is loaded again, and what a new mood sends"""
+    WAS = {"id": 5, "kind": "symptom", "t": "2026-05-01T09:00", "title": "Headache", "severity": 3, "note": "Original note", "med": None,
+           "where": ["head"], "photos": [{"id": 1, "alt": "Before", "spot": "Arm"}, {"id": 2, "alt": "", "spot": ""}], "rev": "a"}
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js("(async () => {" + FORM + body + "})()", ["journal.js"], FORM_PAGE)
+
+    def test_loaded_again_keeps_what_the_other_person_changed(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "severity": 7, "where": ["head", "neck"], "t": "2026-05-01T09:30", "rev": "b",
+               "photos": [{"id": 1, "alt": "After", "spot": "Arm"}, {"id": 3, "alt": "New", "spot": ""}]}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => type("title", "Headache, left side"));
+          api = async (p, o) => {{ SENT.push(JSON.parse(o.body)); return {{ok: true, status: 200, json: async () => ({{}})}}; }};
+          form().fire("submit"); await settle(); return [SENT[0], !!button("Use the saved one")];""")
+        self.assertEqual(got, [{"kind": "symptom", "t": "2026-05-01T09:30", "title": "Headache, left side", "severity": 7, "note": "Took 2 at 9:30",
+                                "med": None, "where": ["head", "neck"], "group": None, "was": "b",
+                                "photos": [{"id": 1, "alt": "After", "spot": "Arm"}, {"id": 3, "alt": "New", "spot": ""}]}, False])
+
+    def test_loaded_again_offers_both_where_both_changed_it(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => type("note", "Worse after lunch"));
+          const out = [], look = () => out.push([field("note").value, said(BODY.all(c => c.attrs.class === "jboth")[0])]);
+          look(); button("Use the saved one").fire("click"); look(); type("note", "Took 2 at 9:30, slept");
+          button("Use what you typed").fire("click"); look(); button("Use the saved one").fire("click"); look(); return out;""")
+        self.assertEqual([x[0] for x in got], ["Worse after lunch", "Took 2 at 9:30", "Worse after lunch", "Took 2 at 9:30, slept"])
+        self.assertIn("Took 2 at 9:30", got[0][1])
+        self.assertIn("Worse after lunch", got[1][1])
+
+    def test_loaded_again_twice_still_offers_a_choice_not_made(self):
+        now = {**self.WAS, "note": "Took 2 at 9:30", "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => type("note", "Worse after lunch"));
+          NOW = {json.dumps({**now, "title": "Migraine", "rev": "c"})}; form().fire("submit"); await settle(); await SAID[1].on.click[0](); await settle();
+          return [field("title").value, field("note").value, !!button("Use the saved one")];""")
+        self.assertEqual(got, ["Migraine", "Worse after lunch", True])
+
+    def test_loaded_again_with_another_kind_loses_nothing_typed(self):
+        now = {"id": 5, "kind": "note", "t": "2026-05-01T09:00", "title": "Headache", "severity": None, "note": "Original note", "med": None, "rev": "b"}
+        got = self.page(f"""await again({json.dumps({k: v for k, v in self.WAS.items() if k != "photos"})}, {json.dumps(now)}, () => type("sev", "9"));
+          const kind = () => BODY.all(c => c.attrs["aria-checked"] === "true")[0].dataset.kind, a = [kind(), +field("sev").value];
+          button("Use the saved one").fire("click"); return [a, kind()];""")
+        self.assertEqual(got, [["symptom", 9], "note"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
