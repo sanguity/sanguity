@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "ccda")
 sys.path.insert(0, ROOT)
 
+from server import problems   # noqa: E402
 from server.importers import ccda   # noqa: E402
 
 
@@ -180,6 +181,27 @@ class Parse(unittest.TestCase):
         self.assertEqual(len(stays), 1)
         self.assertIn("3 nights", stays[0]["sub"])
         self.assertEqual(self.d["details"][stays[0]["id"]]["type"], "stay")
+
+    def test_one_problem_two_statuses_in_one_upload_are_both_kept(self):   # #1373: which file came first chose the status
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            one = f.read()
+        at = one.rindex('displayName="Essential hypertension"/>')   # (the Problems section's)
+        i = one.rindex('<statusCode code="active"/>', 0, at)
+        other = (one[:i] + '<statusCode code="completed"/>' + one[i + len('<statusCode code="active"/>'):]).replace("Maple Grove Clinic", "Lakeside Clinic")
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        for order in ((one, other), (other, one)):
+            at = {}
+            for name, text in zip(("a.xml", "b.xml"), order):
+                at[name] = os.path.join(tmp, name)
+                with open(at[name], "w", encoding="utf-8") as f:
+                    f.write(text)
+            data = ccda.parse(at)["data"]
+            rows = [p for p in data["problems"] if p["name"] == "Essential hypertension"]
+            self.assertEqual({(p["status"], p["src"]) for p in rows}, {("Active", "Maple Grove Clinic"), ("Resolved", "Lakeside Clinic")})
+            self.assertEqual(len({p["key"] for p in data["problems"]}), len(data["problems"]))
+            said, = [c for c in problems.conditions(data) if c["name"] == "Essential hypertension"]
+            self.assertEqual((said["status"], said["active"]), ("Active (Maple Grove Clinic), Resolved (Lakeside Clinic)", True))
 
     def test_same_document_twice_is_not_doubled(self):
         r = ccda.parse({"a.xml": os.path.join(FIX, "maple-grove-ccd.xml"), "b/a.xml": os.path.join(FIX, "maple-grove-ccd.xml")})
