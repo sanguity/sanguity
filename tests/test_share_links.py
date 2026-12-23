@@ -546,6 +546,21 @@ class ShareLinks(unittest.TestCase):
         token, _ = self.make(pid=pid, sections=["results"], labs=["Fictional qualitative marker"], **{"from": D(-100)})
         self.assertEqual([s["name"] for s in self.view(token).json()["results"]], ["Fictional qualitative marker"], "only the lab picked")
 
+    def test_results_dated_ahead_are_marked(self):
+        """A release app test (a4): a result dated ahead of today (a year typed wrong) stood first under its test, as its
+        latest, unmarked. It's sent marked, numbers and words alike."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Dated ahead (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                {"name": "Fictional potassium", "unit": "mmol/L", "pts": [[D(-30) + "T08:00:00", 5.6, 3.5, 5.1, "H"], ["2099-05-01", 4.4, 3.5, 5.1, ""]],
+                 "txt": [["2099-05-02", "Hemolyzed"], [D(-30) + "T08:00:00", "Clotted"]]}]}, "dataset")
+        db.close()
+        token, _ = self.make(pid=pid, sections=["results"])
+        lab = self.view(token).json()["results"][0]
+        self.assertEqual([(p["value"], p.get("ahead")) for p in lab["results"]], [("4.4", True), ("5.6", None)])
+        self.assertEqual([(w["value"], w.get("ahead")) for w in lab["texts"]], [("Hemolyzed", True), ("Clotted", None)])
+
     def test_a_stored_series_of_odd_shapes(self):
         """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name
         or reported name given as a list): every share link with Lab results answered its holder 500. It opens, each
