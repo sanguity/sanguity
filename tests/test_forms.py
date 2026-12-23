@@ -124,12 +124,27 @@ var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "
         self.assertIn("The files uploaded here go too. Your original exports stay where you keep them: on your own computer, or in the server's records folder. "
                       "Backups made before now stay as well.", said)
 
+    def test_once_deleted_it_says_the_page_shows_another(self):
+        got = page_js("""(async () => { let box; dangerZone = o => { box = o; return {node: null}; }; profileGone = async () => {};
+              profileDelete({id: 2, name: "Sam"}); const say = async () => { await box.run("Sam"); runTimers(); return document.getElementById("sgStatus").textContent; };
+              const more = await say(); ME.profiles = [{id: 2}]; return [more, await say()]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "profile-card.js"],
+                      DOM_PAGE + "var ME = {offsite_kept: null, profiles: [{id: 1}, {id: 2}]}, call = async () => null, forgetProfiles = () => {};")
+        self.assertEqual(got, ["Deleted “Sam”. This page now shows another of your profiles.", "Deleted “Sam”."])
+
 
 class Guide(unittest.TestCase):
     def test_the_last_steps_words_on_supply_are_folded(self):
         got = page_js("(p => [p.parentNode.tagName, p.parentNode.hasAttribute('open'), p.parentNode.firstChild.textContent])(document.getElementById('doneSupply'))",
                       [], DOM_PAGE + page_html("guide.html"))
         self.assertEqual(got, ["details", False, "Keeping count of a medication's supply"])
+
+    def test_typing_records_in_after_a_refused_file_keeps_the_way_back(self):
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            link = re.search(r"function typeInLink\(pid, label\) \{.*?\n  \}", f.read(), re.S).group(0)
+        href = "(() => { const node = el; " + link + " return typeInLink(3, 'Type records in').getAttribute('href'); })()"
+        self.assertEqual(page_js(href, ["util.js"], DOM_PAGE + page_html("guide.html")), "sources.html?profile=3&guide=records#manual")
+        self.assertEqual(page_js(href, ["util.js"], DOM_PAGE), "sources.html?profile=3#manual")
 
 
 class Password(unittest.TestCase):

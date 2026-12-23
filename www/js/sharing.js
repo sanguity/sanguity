@@ -20,6 +20,10 @@
 "use strict";   // $, el and api come from util.js
 let shrFill = null;   // the profile, else the page's note: after a profile is deleted (profile-card.js)
 
+// an owner's words over a group that's about something else than who sees the profile
+const SHR_OWNS = {emergency: "you and its editors fill in this card, and everyone it's shared with can see it.",
+  export: "you and its editors can download everything in it.", activity: "only its owners can see this list."};
+
 (() => {
   let P = null, MEMBERS = [], MEMBERS_OF = null, LINKS_OF = null, PEOPLE_KNOWN = false;   // MEMBERS_OF: the profile MEMBERS are of; LINKS_OF: the profile and role the share links are drawn for
   const sel = $("#profile");
@@ -44,7 +48,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
   function intro(g, q) {
     if (!P) return;
     const w = whoOf(g), [a, b] = SAYS[P.role], name = (ME.profiles.find(x => x.id === P.id) || P).name;   // (renamed here: its name now)
-    $("#introHint").replaceChildren(...q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), w[1]] : [el("strong", {text: a}), b(name)]);
+    $("#introHint").replaceChildren(...q ? [`Matching “${q}”, from every group.`] : w ? [el("strong", {text: w[0]}), w[1]] : [el("strong", {text: a}), P.role === "owner" && SHR_OWNS[g?.id] ? ` of ${name}: ${SHR_OWNS[g.id]}` : b(name)]);
   }
   /* the group's state in a sentence under its title (#1311): People's, who else has access, once they're drawn; Share
      links' (share-links.js) and Calendar feed's (calendar-feed.js) */

@@ -81,7 +81,7 @@ const SG_PAGES = {
      group is found by its old place's name too (place: "settings", "sharing") */
   sharing: {page: "sharing.html", title: "Profile", icon: "square-user", profile: true, words: "profile person this person share sharing who sees", groups: [
     {id: "about", title: "About this person", icon: "user", part: "About", who: "profile", place: "settings", has: ["about", "targets"],   // #194, #234; on Sharing before #267
-     finds: [["Birth date, sex and height", "about", "age birthday date of birth dob born child baby due date growth tall cm inches maximum heart rate measured bpm early add blood type group abo rh emergency contacts ice phone number relationship optional"], ["Targets of your own", "targets", "goals"]]},   // (an emergency contact's fields, #524)
+     finds: [["Birth date, sex and height", "about", "age birthday date of birth dob born child baby due date growth tall cm inches maximum heart rate measured bpm early add blood type group abo rh emergency contacts ice phone number relationship optional"], ["Targets of your own", "targets", "goals add a target"]]},   // (an emergency contact's fields, #524)
     {id: "insurance", title: "Insurance cards", icon: "wallet-cards", part: "About", who: "profile", place: "settings", has: ["insurance"],   // #1137
      words: "health plan insurer member id group number card photo front back phone add change take off show at the desk read",   // (#1168)
      finds: [["Remove a plan", "insurance", "delete"]]},   // (its own: in the group's words, "remove member" found it before Who has access, #510)

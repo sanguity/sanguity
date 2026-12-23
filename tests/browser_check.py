@@ -3118,6 +3118,8 @@ def settings_taken_check(browser, base, cookies, check, db_path):
         pg.wait_for_selector("#hostOrigins", timeout=20000)
         got["again"] = pg.evaluate("!!document.getElementById('hostTaken')")
         pg.click("#setNav a[data-group=accounts]")
+        pg.wait_for_selector("#gs-more > summary", state="visible", timeout=10000)
+        pg.click("#gs-more > summary")   # (the cookie's is under Advanced)
         pg.wait_for_selector("#gs-cookieSecure-never", state="visible", timeout=10000)
         got["choices"] = pg.evaluate("[...document.querySelectorAll('#genSecBody input[name=gs-cookieSecure]')].map(i => [i.value, i.checked, i.labels[0].textContent])")
         pg.click("#gs-cookieSecure-never")
@@ -13052,7 +13054,7 @@ def general_security_check(check, browser, base, cookies):
     page = ctx.new_page()
     js = page.evaluate
     page.goto(base + "/settings.html?profile=1#signin-rules")
-    page.wait_for_selector('#genSecBody [data-key="security.triesAccount"]', timeout=20000)
+    page.wait_for_selector('#genSecBody [data-key="security.triesAccount"]', state="attached", timeout=20000)   # (under Advanced, closed)
     fresh_check(page)   # (asked of each change; its own flow is #1006's check)
     drawn = js("""[[...document.querySelectorAll('#genSecBody [data-key]')].map(r => r.dataset.key),
       [...document.querySelectorAll('#genSecBody .set-num')].map(i => [i.id, i.min, i.max]),
@@ -13066,6 +13068,7 @@ def general_security_check(check, browser, base, cookies):
           "the Secure cookie is About's (#1119); password checks at once a row that applies after a restart (#1173)",
           drawn[0] == ["security." + k for k in keys] and drawn[2:] == [True, "accounts", False, ["users", "signin-rules", "signin-provider"], False]
           and ["gs-sessionHours", "0", "12"] in drawn[1] and ["gs-idleMinutes", "0", "1440"] in drawn[1] and ["gs-reauthMinutes", "1", "5"] in drawn[1], drawn)
+    page.click("#gs-more > summary")   # (the rarer rules are folded under Advanced, open from here on)
     # past its bound: the bar's Save says why, and it stays as typed
     page.fill("#gs-triesHere", "6")
     marked = js("[document.getElementById('signin-rules').dataset.dirty, document.querySelector('[data-key=\"security.triesHere\"]').classList.contains('set-changed')]")
@@ -18198,6 +18201,8 @@ def household_menu_check(check, browser, base, cookies):
         page.click("#profileMenuBtn")
         first = js("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility()).slice(0, 2)
             .map(x => x.matches('[role=separator]') ? '|' : [x.textContent, x.getAttribute('href'), x.querySelector('use')?.getAttribute('href')])""")
+        side = js("[...document.querySelectorAll('.side-manage a')].filter(a => a.checkVisibility()).map(a => a.textContent)")
+        check("…and the sidebar's Manage has it too, first", side[:2] == ["Household", "Sources"], side)
         check("Household (household 3): the profile menu's first item, then a separator, its own icon",
               len(first) == 2 and first[1] == "|" and first[0][:2] == ["Household", "household.html?profile=1"] and first[0][2].endswith("icons/sprite.svg#i-house"), first)   # (the use's href is drawn absolute: /icons/sprite.svg#i-house)
         page.click("#householdLink")
@@ -18237,7 +18242,7 @@ def household_menu_check(check, browser, base, cookies):
         p2.click("#b")
         p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
         p2.click("#profileMenuBtn")
-        seen = p2.evaluate("!!document.querySelector('#householdLink') && document.querySelector('#householdLink').checkVisibility()")
+        seen = p2.evaluate("[...document.querySelectorAll('#householdLink, .side-manage a[href^=\"household\"]')].some(a => a.checkVisibility())")
         p2.keyboard.press("Escape")
         found2 = palette(p2, "household")
         check("…an account on one profile has neither the menu's item nor the palette's",
@@ -50528,6 +50533,8 @@ def main():
                   and all(n in tcard[1] for n in ("Blood pressure", "Blood glucose, meter readings", "CGM time in range", "Body temperature", "Blood oxygen", "Weight", "Steps a day")),
                   tcard[1][:300])
             def t_save(k, vals, said_start):   # typed in, saved with the group's bar (#272), its toast put away
+                if page.locator(f"#tgt-{k}-add").count():
+                    page.click(f"#tgt-{k}-add")   # (one not in use opens its fields with Add a target)
                 for name, v in vals.items():
                     page.fill(f"#tgt-{k}-{name}", v)
                 page.click("#setBar button:text-is('Save')")
@@ -55947,6 +55954,7 @@ def main():
             # them back; the server read each step
             u_seen = lambda: [rows_of(hist)[0], js("[...document.querySelectorAll('#targets [data-field] legend')].map(l => l.textContent).join('|')"),
                               js("document.getElementById('tgt-temp-low').value"), js("document.querySelector('#targets [data-field=temp]').classList.contains('set-changed')")]
+            page.click("#tgt-temp-add")   # (not in use: its fields opened)
             page.fill("#tgt-temp-low", "36")
             u_before = u_seen()
             # (#1166) Display is Settings', About this person the profile's page's: changed there in another browser tab

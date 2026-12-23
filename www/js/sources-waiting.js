@@ -40,6 +40,11 @@
                                                     DELETE .../look/units/{id} undoes a kept one (the toast's Undo, Ask
                                                     again), POST .../labmaps/undo/{change} another test's */
 "use strict";   // $, el and api come from util.js
+/* where two payments came from, one sentence ("Typed in by you and from a payments file you uploaded"); the same twice, "Both from …" */
+function paidFrom(a, b) {
+  const low = s => s[0].toLowerCase() + s.slice(1);
+  return a && b ? a === b ? `Both ${low(a)}` : `${a} and ${low(b)}` : a || b || "Two imports";
+}
 (() => {
   const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
   const none = emptyState("Nothing is waiting for you.");
@@ -197,7 +202,7 @@
     const mark = same => api(`profiles/${pid}/costs/mark`, {method: "PUT", body: JSON.stringify({payment: x.key, same})});
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("banknote"),
       el("div", {class: "src-wait-t"}, el("b", {text: `Payment ${money(x.amount)} to ${payee}, ${when}`}),
-        el("p", {text: `${[x.a.src, x.b.src].filter(Boolean).join(" and ") || "Two imports"}${x.counted_once ? " (counted once)" : " (counted twice for now)"}`})));
+        el("p", {text: `${paidFrom(x.a.src, x.b.src)}${x.counted_once ? " (counted once)" : " (counted twice for now)"}`})));
     const go = same => answer("same", li, () => mark(same),
       same ? "Noted: the same payment, counted once." : "Noted: two payments, each counted.", () => mark("auto"));
     const what = `${money(x.amount)} to ${payee}, ${when}`;
