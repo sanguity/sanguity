@@ -332,6 +332,25 @@ function ovHeadline(lastDraw) {
   tabHead(find ? find.replace(/(\p{L}{3,}\.?) (\d{1,2})( draw)/u, "$1\u00a0$2$3") : null, ...next);   // no draw: the tab's name, the next appointment under it
 }
 
+/* readings taken at home after the latest draw, which the headline, a draw's, doesn't speak of: one line under it, the
+   newest of each kind as recorded, with its date and no word of high or low, up to today; whether or not a tile shows
+   them. -> its line; null with none, or no draw */
+function ovHomeLine(lastDraw) {
+  if (!lastDraw) return null;
+  if (G === undefined) G = gData();
+  const V = hVitals(), end = ovTodayEnd(), at = r => r.t ?? r[0], said = [];
+  for (const [id, name, rows, value] of [["#h-bp", "blood pressure", V.bp.home, r => bpText(r) + " mmHg"], ["#h-temp", "body temperature", V.temp.home, r => `${r.v[0].toFixed(1)} ${V.temp.unit}`],
+    ["#h-oxygen", "blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]) + "%"], ["#h-glucose", "blood glucose by meter", G ? G.meter : [], r => `${G.fmt(r[1])} ${G.unit}`]]) {
+    const r = rows.findLast(x => at(x) < end);
+    if (r && at(r) > lastDraw) said.push([id, `${name} ${value(r)} on ${fmtD(at(r))}`]);
+  }
+  if (!said.length) return null;
+  return el("p", {class: "hint", id: "ovHome"}, ...keepDates(`Newest home reading${said.length === 1 ? "" : "s"}: ${said.map(x => x[1]).join("; ")}.`),
+    ...(shownTabs().includes("health") ? [" ", el("a", {href: "#health", text: "See Body and activity", onclick: ev => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return;
+      ev.preventDefault(); tabThen("health", () => openVital(said[0][0])); }})] : []));
+}
+
 /* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): 6 months to All, or since the
    first milestone (only where it's before the latest draw), the featured trend drawn over it and Key labs' sparklines
    ("Trend in period") each up to its own latest result. Its own, not the records bar's (which the Overview hides):
@@ -684,7 +703,7 @@ function renderOverview() {
   if (!noLabs) ovHeadline(lastDraw);
   $("#pageTools").replaceChildren(...(noLabs ? [] : [ovPeriodSeg(lastDraw)]));   // the page's period, in its top bar
   // (#1670, whats-new 2) What's new, the page's width, after the headline and before the columns (news.js)
-  box.append(...ovStart(), ...present(typeof ovNews === "function" ? ovNews() : null), el("div", {class: "ov-grid", id: "ovGrid"}, ...present(today, main, next, record)));
+  box.append(...present(ovHomeLine(lastDraw)), ...ovStart(), ...present(typeof ovNews === "function" ? ovNews() : null), el("div", {class: "ov-grid", id: "ovGrid"}, ...present(today, main, next, record)));
   ovOrder();
   if (typeof prepAfterRows === "function") prepAfterRows();   // (#1668, visit-prep 7) Up next's after rows, from the prep kept
 }

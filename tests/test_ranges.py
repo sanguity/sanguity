@@ -1757,6 +1757,27 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(find(one("A", None, None), one("B", 1, 9)), "2 tests, the latest drawn Dec 14, 2026; none is outside its reference range or flagged on its report at its latest result; "
                                                                      "1 of 2 came with no reference range. " + self.ONLY)
 
+    def home_line(self, watch, draw="2026-11-23T08:00:00", tabs=("health",)):
+        return page_js("""(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-23T18:00:00Z"); WATCH = %s; G = undefined; shownTabs = () => %s;
+          const p = ovHomeLine(%s && zParse(%s)); return p && [said(p).replaceAll("\\u00a0", " "), p.k.map(x => x.a?.href).filter(Boolean)]; })()""" % (json.dumps(watch), json.dumps(tabs), json.dumps(draw), json.dumps(draw)),
+                       [*SAY_FILES, "health-data.js"], "var WATCH, tgtMark = x => x, tgtIn = () => null, localStorage = {getItem: () => null};" + SAY_PAGE)
+
+    def test_a_home_reading_newer_than_the_draw_is_said_by_the_headline(self):
+        bp = lambda *t: {"bp_readings": [[d, a, b, None, "", "Typed in"] for d, a, b in t]}   # noqa: E731
+        # its date and value, and no word of high or low
+        self.assertEqual(self.home_line(bp(("2026-12-20T09:00:00", 120, 80), ("2026-12-23T09:00:00", 185, 121))),
+                         ["Newest home reading: blood pressure 185/121 mmHg on Dec 23, 2026. See Body and activity", ["#health"]])
+        both = {**bp(("2026-12-23T09:00:00", 185, 121)), "temp_readings": [["2026-12-22T09:00:00", 38.2, "", "Typed in"]], "glucose_readings": [["2026-12-21T09:00:00", 99, "", "Typed in", ""]],
+                "spo2_readings": [["2026-12-20T09:00:00", 97, "", "Typed in"]]}
+        self.assertEqual(self.home_line(both)[0], "Newest home readings: blood pressure 185/121 mmHg on Dec 23, 2026; body temperature 38.2 \u00b0C on Dec 22, 2026; "
+                                                  "blood oxygen 97% on Dec 20, 2026; blood glucose by meter 99 mg/dL on Dec 21, 2026. See Body and activity")
+        # older than the draw, dated ahead of today, or no draw to be newer than: nothing
+        self.assertIsNone(self.home_line(bp(("2026-11-20T09:00:00", 185, 121))))
+        self.assertIsNone(self.home_line(bp(("2027-12-23T09:00:00", 185, 121))))
+        self.assertIsNone(self.home_line(bp(("2026-12-23T09:00:00", 185, 121)), draw=None))
+        self.assertIsNone(self.home_line(None))
+        self.assertEqual(self.home_line(bp(("2026-12-23T09:00:00", 185, 121)), tabs=())[1], [], "no way to a tab that isn't shown")
+
     def weight(self, milestone):
         """[the weight tile's change line, its sparkline's first and last days, Body and activity's words]: 200 lb in May 2025, 170 in Jan 2026, 180 on Dec 10."""
         pts = [["2025-05-02T08:00:00", 200], ["2025-12-01T08:00:00", 172], ["2026-01-05T08:00:00", 170], ["2026-12-10T08:00:00", 180]]
