@@ -28,7 +28,7 @@ import json, logging, re
 from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta
 
-from . import crypto
+from . import clock, crypto
 
 log = logging.getLogger("sanguity.med_log")
 
@@ -278,9 +278,11 @@ def strengths(text):
 
 def told(m, name):
     """Whether a phone's dose of that name is of medication m's strength (your own's is a field of its own, in its span's
-    title): 2 the same, 0 another, 1 when either doesn't say."""
+    title; of the records', any they list as current): 2 the same, 0 another, 1 when either doesn't say."""
+    from . import medications
     spans = m.get("spans") or [{}]
-    mine, said = strengths(m.get("name")) | strengths(spans[-1].get("title")), strengths(name)
+    titles = [m.get("name"), spans[-1].get("title"), *(s.get("title") for s in spans if medications.till(s))]
+    mine, said = set().union(*map(strengths, titles)), strengths(name)
     return 1 if not mine or not said else 2 if mine == said else 0 if not mine & said else 1
 
 
@@ -289,10 +291,10 @@ def phone_med(meds):
     now) is of. meds: the profile's as the page lists them (medications.history's, your own among them: each with its
     key, name and spans). A medication of the records is kept by its name's key (medications.med_key), your own by a key
     of its own, so it's found by its name: of those the name fits, one taken on that day before one that wasn't, then the
-    records' own, then by the strength said, then a current one, then the one named exactly so. Two of your own it fits
+    records' own, then by the strength said, then a current one (medications.current), then the one named exactly so. Two of your own it fits
     alike (the phone naming neither's strength): neither, as which it was isn't known."""
     from . import medications
-    fits, keys = {}, {}
+    fits, keys, today = {}, {}, clock.today().isoformat()
     for m in meds or ():
         if isinstance(m, dict) and m.get("key"):
             for k in {m["key"], medications.med_key(m.get("name"))}:
@@ -304,8 +306,8 @@ def phone_med(meds):
 
         def rank(m):
             spans = [s for s in m.get("spans") or [] if isinstance(s, dict)]
-            now = bool(spans and spans[-1].get("open"))
-            taken = now if day is None else any((s.get("from") or "") <= day and (s.get("open") or day <= (s.get("to") or "")) for s in spans)
+            now = medications.current(m, today)
+            taken = now if day is None else any((s.get("from") or "") <= day and (medications.runs(s, day) or day <= (s.get("to") or "")) for s in spans)
             return taken, m["key"] == k, told(m, name), now, plain(m.get("name")) == plain(name)
         best = sorted(fits.get(k) or [], key=rank, reverse=True)
         return k if not best or len(best) > 1 and rank(best[0]) == rank(best[1]) else best[0]["key"]

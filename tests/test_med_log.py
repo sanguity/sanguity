@@ -1003,6 +1003,43 @@ class Log(unittest.TestCase):
         })()""" % json.dumps(self.PHONE_DAYS)
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), [[k for _, k in days] for _, days in self.PHONE_DAYS])
 
+    # two medications a phone's name fits, each (key, its spans), and doses by day: whose. still, until: medications.runs
+    TWO = lambda *spans: [["own:aa11aa11", [["2026-08-01", None, {"open": True}]]], ["own:bb22bb22", list(spans)]]   # noqa: E731
+    PHONE_RUNS = [([["fictionamide", [["2026-08-01", "2026-11-01", {"still": True}], ["2026-11-01", "2026-11-20", {}]]], ["own:aa11aa11", [["2026-08-01", None, {"open": True}]]]],
+                   [["2026-11-10", "fictionamide"], ["2026-12-01", "fictionamide"]], "the earlier strength goes on"),
+                  ([["fictionamide", [["2026-08-01", "2026-11-01", {"still": True, "until": "2026-11-25"}], ["2026-11-01", "2026-11-20", {}]]], ["own:aa11aa11", [["2026-08-01", None, {"open": True}]]]],
+                   [["2026-11-24", "fictionamide"], ["2026-11-26", "own:aa11aa11"]], "until its own end"),
+                  (TWO(["2026-08-01", "2026-11-01", {"still": True}], ["2026-11-01", "2026-11-20", {}]), [["2026-12-01", "fictionamide"]], "both taken: neither"),
+                  (TWO(["2026-08-01", "2030-01-01", {"until": "2030-01-01"}]), [["2026-12-01", "fictionamide"]], "a stop to come, taken till then as the other: neither")]
+
+    def phone_runs(self):
+        return [[[{"key": k, "name": "Fictionamide 10 mg tablet", "spans": [{"from": a, "to": b, "open": False, **more} for a, b, more in spans]} for k, spans in meds],
+                 [d for d, _ in days]] for meds, days, _ in self.PHONE_RUNS]
+
+    def test_a_phones_dose_is_of_the_medication_current_that_day(self):
+        """An earlier strength that goes on after a later one stopped is taken that day, and current, as everywhere else"""
+        for (meds, days), (_, want, why) in zip(self.phone_runs(), self.PHONE_RUNS):
+            of = med_log.phone_med(meds)
+            self.assertEqual([of("Fictionamide 10 mg tablet", d) for d in days], [k for _, k in want], why)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_gives_a_phones_dose_to_the_medication_current_that_day(self):
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          return %s.map(([meds, days]) => { MEDS = meds.map(m => ({...m, fills: []}));
+            WATCH = {med_doses: days.map(d => [d + "T08:05:00-05:00", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"])};
+            medLogLoad(); return DOSES.map(d => d.key); });
+        })()""" % json.dumps(self.phone_runs())
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), [[k for _, k in days] for _, days, _ in self.PHONE_RUNS])
+
+    def test_a_phones_dose_of_a_strength_taken_beside_others_isnt_anothers(self):
+        """Three strengths the records list as active: a dose of the middle one is this medication's (no reminder to take it again)"""
+        spans = [{"from": "2026-08-01", "to": "2026-09-01", "still": True, "title": "Fictionamide 1 mg capsule", "lead": True},
+                 {"from": "2026-09-01", "to": "2026-10-01", "still": True, "title": "Fictionamide 0.5 mg capsule"},
+                 {"from": "2026-10-01", "open": True, "title": "Fictionamide 5 mg capsule"}]
+        m = {"key": "fictionamide", "name": "Fictionamide 1 mg capsule", "spans": spans}
+        self.assertEqual([med_log.told(m, f"Fictionamide {n} mg") for n in ("1", "0.5", "5", "20")], [1, 1, 1, 0])
+
     def test_summary_and_share_links_only_when_ticked(self):
         zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
         self.addCleanup(zone, "")
