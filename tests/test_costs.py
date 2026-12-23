@@ -388,6 +388,22 @@ class Costs(unittest.TestCase):
         y = self.alone([c(1, 40.0), c(2, -100.0), c(3, 55.0, prov="Oak Pediatrics"), c(4, 60.0, d="2026-01-11")], [])["years"][0]
         self.assertEqual(y["notPaid"], 115.0, "another provider's or another day's isn't touched")
 
+    def test_5g_a_kind_of_care_in_common_is_no_name_in_common(self):
+        """Two pharmacies, two physical therapists or "The Medical Center" beside an imaging center aren't one another: no
+        claim is paid by the other's payment, nor a payment folded into it; the same name still is, however plain."""
+        def c(prov, owe=10.0):
+            return [{"id": 1, "d": "2026-04-10", "owe": owe, "prov": prov}]
+        for prov, payee, paid in (("Cvs Pharmacy", "Walgreens Pharmacy", False), ("Harbor Imaging", "The Medical Center", False),
+                                  ("Cvs Pharmacy", "CVS PHARMACY 0423", True), ("Physical Therapy", "PHYSICAL  THERAPY", True)):
+            with self.subTest(payee):
+                self.assertEqual(self.alone(c(prov), [("2026-04-11", payee, 10.0)])["payments"][0]["claim"], 1 if paid else None)
+        for a, b, same in (("CVS Pharmacy", "WALGREENS PHARMACY", False), ("Valley Physical Therapy", "Summit Physical Therapy", False),
+                           ("CVS Pharmacy", "CVS 0423", True), ("Physical Therapy", "Harbor Physical Therapy", True), ("Medical Center", "Harbor Medical Center", True)):
+            with self.subTest(a):
+                self.assertEqual(self.alone([], [("2026-04-10", a, 30.0, 1), ("2026-04-10", b, 30.0, 2)])["payments"][1]["dup"], 0 if same else None)
+        bill = [{"service": "2026-04-10", "provider": "Valley Physical Therapy", "amount": 30}]
+        self.assertIsNone(self.alone([], [("2026-04-12", "Summit Physical Therapy", 30.0)], bills=bill)["payments"][0]["bill"])
+
     def job(self, up):
         """An upload read into its preview, as the page's import does: the job's id and what it says."""
         r = self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/import", json={}, headers=H)

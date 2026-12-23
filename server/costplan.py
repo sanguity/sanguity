@@ -360,7 +360,7 @@ def lined_up(data, kept, claim_paid, keys_of):
     # every pair, which with thousands of each took seconds and ran out of memory on every read of the profile)
     # (a bill whose chosen claim is gone isn't worked out instead)
     seekers = [(x["id"], date.fromisoformat(x["service"]).toordinal(), oop._cents(_money(x["amount"])),
-                oop.words(x["provider"]), x)
+                oop.named(x["provider"]), x)
                for x, b in zip(out, kept) if x["claim"] is None and not x["none"] and not b.get("claim")]
     items = []
     for c in claims:
@@ -369,7 +369,7 @@ def lined_up(data, kept, claim_paid, keys_of):
         except ValueError:
             continue
         items.append((c["id"], d, {oop._cents(_money(c.get(k))) for k in ("owe", "billed")},
-                      oop.words(c.get("prov") or c.get("title")), c))
+                      oop.named(c.get("prov") or c.get("title")), c))
 
     def link(x, c):
         x["claim"], x["match"] = c["id"], "auto"
