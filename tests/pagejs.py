@@ -110,3 +110,35 @@ const Event = Event_, HashChangeEvent = Event_, window = globalThis, navigator =
   requestAnimationFrame = f => { queueMicrotask(f); return 0; }, setTimeout = () => 0, clearTimeout = () => {}, store = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }}; },
   innerWidth = 1400, innerHeight = 900, CSS = {escape: s => s}, crypto = {getRandomValues: a => a}, localStorage = store(), sessionStorage = store(), location = {pathname: "/", search: "", hash: "", href: "http://testserver/"}, history = {state: null, replaceState() {}};
 """
+
+
+def page_html(name):
+    """Code for DOM_PAGE that puts a page of www's elements in its document, as its HTML has them (scripts left out)."""
+    from html.parser import HTMLParser
+    void = {"input", "br", "hr", "img", "meta", "link", "use", "path"}
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.at = [[None, {}, []]]
+
+        def handle_starttag(self, tag, attrs):
+            x = [tag, {k: v if v is not None else "" for k, v in attrs}, []]
+            self.at[-1][2].append(x)
+            if tag not in void:
+                self.at.append(x)
+
+        def handle_endtag(self, tag):
+            if any(x[0] == tag for x in self.at[1:]):
+                while self.at.pop()[0] != tag:
+                    pass
+
+        def handle_data(self, text):
+            if self.at[-1][0] != "script":
+                self.at[-1][2].append(text)
+    p = P()
+    with open(os.path.join(ROOT, "www", name), encoding="utf-8") as f:
+        p.feed(f.read())
+    body = next(x for x in next(x for x in p.at[0][2] if x[0] == "html")[2] if x[0] == "body")
+    return ("{ const make = x => { if (typeof x === 'string') return new N(null, x); const n = new N(x[0]); Object.assign(n.attrs, x[1]); n.append(...x[2].map(make)); return n; };"
+            f" document.body.append(...{json.dumps(body[2])}.map(make)); }}\n")

@@ -10,7 +10,7 @@ import json, os, sys, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from tests.pagejs import DOM_PAGE, page_js   # noqa: E402
+from tests.pagejs import DOM_PAGE, page_html, page_js   # noqa: E402
 
 FILES = ["util.js", "dates.js", "util-app.js", "medmine.js", "requests.js", "followups.js", "family.js"]
 PAGE = DOM_PAGE + r"""
@@ -81,6 +81,24 @@ class Deleting(unittest.TestCase):
 for (const id of ["drawer", "dclose", "dwide", "dbody"]) { const x = new N("div"); x.id = id; document.body.append(x); }
 var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "owner"}, docDeletable = () => "ok";""")
         self.assertEqual(said, ["Delete Letter?", "Its file and the text found in it go too. This can't be undone."])
+
+
+class Install(unittest.TestCase):
+    """Settings' Install for an admin without a second factor (admin.js)."""
+    FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "admin.js"]
+
+    def run_js(self, expr, me):
+        pre = (DOM_PAGE + page_html("settings.html") + f"var ME = {json.dumps(me)}, SET_NAV = {{again() {{}}}}, call = async () => LISTED, LISTED = [], say = () => {{}}, plural = (n, w) => n + w;"
+               "for (const s of document.querySelectorAll('.card')) s.hidden = false;")
+        return page_js(f"(async () => {{ {expr} }})()", self.FILES, pre)
+
+    def test_whats_missing_is_said_once_a_group(self):
+        got = self.run_js("""adminGate(); return SG_PAGES.settings.groups.filter(g => g.admin).map(g => { const on = g.has.map(id => document.getElementById(id)).filter(c => !c.hidden);
+            return [g.id, on.map(c => c.id), on.filter(c => c.checkVisibility() && c.textContent.includes("two-factor sign-in (the authenticator app)")).length,
+              on.flatMap(c => c.querySelectorAll("a").filter(a => a.checkVisibility() && a.getAttribute("href") === "#security")).length]; })""",
+                          {"user": {"id": 1, "is_admin": True, "admin_needs_two_factor": True}, "connected_sources": True})
+        self.assertEqual(got, [["general", ["gen-instance"], 1, 1], ["accounts", ["users"], 1, 1], ["backups", ["backups"], 1, 1], ["logs", ["logging"], 1, 1],
+                               ["connected", ["cs-switch"], 1, 1], ["outside", ["outside"], 0, 0], ["install-about", ["install-about"], 1, 1]])
 
 
 if __name__ == "__main__":

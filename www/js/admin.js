@@ -63,24 +63,27 @@ function syncNotice(rows) {
 
 /* ---------------------------------------------------------------- accounts (admin) */
 /* admins need a second factor of their own once the server has more than one account: until then, say so (the
-   server refuses the rest of this page until then too) */
+   server refuses the rest of this page until then too), once in each group: on its first card, with the way there, the
+   others hidden (Accounts' first is People, which says it itself, #adminTf) */
 function adminGate() {
   cancelReauth();
   $("#adminTf").hidden = false; $("#adminTools").hidden = $("#userDanger").hidden = true; $("#users").hidden = false;
   $("#secNotice").hidden = $("#codeNotice").hidden = $("#syncNotice").hidden = $("#backupNotice").hidden = true;
   // (#1153) connected sources' parts only while they're on (a group's csHas): off, their group holds the switch alone
   const off = sgConnected(ME) ? [] : SG_PAGES.settings.groups.flatMap(g => g.cs ? g.has : g.csHas || []);   // (#1442) a cs group's all
-  for (const id of ["gen-instance", "gen-host", "gen-sharing", "signin-rules", "signin-provider", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo", "backups", "bk-files",
-                    "logging", "installLog", "cs-switch", "admin", "sec-sync", "directory", "install-about"]) if (!off.includes(id)) gateCard($("#" + id));
+  for (const id of ["gen-instance", "gen-host", "gen-sharing", "signin-rules", "signin-provider", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo", "backups", "offsite", "bk-files",
+                    "logging", "installLog", "cs-switch", "admin", "sec-sync", "directory", "install-about"]) if (!off.includes(id)) {
+    gateCard($("#" + id));
+    $("#" + id).hidden = SG_PAGES.settings.groups.find(g => g.has.includes(id))?.has[0] !== id;
+  }
 }
 function gateCard(card) {
   if (card.querySelector(".adm-gate")) return;
   const title = card.querySelector("h2")?.textContent;   // the card's title, wherever it sits in the card
   for (const c of card.children) c.hidden = true;
-  card.append(...(title ? [el("h2", {text: title})] : []), el("p", {class: "warn adm-gate"},
-    "First turn on two-factor sign-in (the authenticator app) or add a passkey for your own account, under ",
-    el("a", {href: "#security", text: "Settings → Sign-in and security"}), "."));
-  card.hidden = false;
+  card.append(...(title ? [el("h2", {text: title})] : []), el("div", {class: "adm-gate"},
+    el("p", {class: "warn", text: "First turn on two-factor sign-in (the authenticator app) or add a passkey for your own account."}),
+    el("a", {class: "btn", href: "#security", text: "Go to Sign-in and security"})));
 }
 /* (#1583) only one "Confirm it's you" check may wait at a time: starting another action or switching Settings groups
    cancels and closes any pending one so typing a password later can never complete an earlier action */
