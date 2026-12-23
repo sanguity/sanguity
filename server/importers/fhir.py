@@ -56,6 +56,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from . import common
+from ..medications import last_listed
 from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
                      range_edge, range_text, report_flag, series_name, unit_split)
 
@@ -1602,6 +1603,8 @@ def parse(files):
             dose = r.get("dosageInstruction") or r.get("dosage") or []
             instr = instructions(dose)
             status = cap(r.get("status") or "")
+            if status == "Unknown" and last_listed(text_of(r.get("statusReason"))):   # Sanguity's own export's
+                status = text_of(r.get("statusReason"))
             org = org_of(r)
             det = {"type": "med", "instructions": instr, "status": status, "src": org or who_of(r)}
             # #50: who prescribed it, when it ended and its RxNorm code, when the resource says
