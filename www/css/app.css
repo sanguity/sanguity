@@ -2555,7 +2555,7 @@ svg text.growth-pct{font-size:var(--fs-1)}
    semibold zero is 15% narrower than Inter's, so the headline took three lines there and two in Inter and the page
    under it moved 36 px when the font arrived */
 .page-lead{margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-4);line-height:1.5}
-@media (forced-colors:active){ :is(header.topbar,.page-bar-add) #addMenuBtn:is(*,:not(:disabled):is(:hover,:active,[aria-expanded="true"])){border-color:ButtonText;color:ButtonText} }   /* Add, filled, as a filled button is (above, #202, #1316) */
+@media (forced-colors:active){ :is(header.topbar,.page-bar-add) #addMenuBtn:is(*,:not(:disabled):is(:hover,:active,[aria-expanded="true"])){background:ButtonFace;border-color:ButtonText;color:ButtonText} }   /* Add, filled, as a filled button is (above, #202, #1316) */
 @media (min-width:701px){
     main>#view-overview{margin-top:var(--sp-5)}
   html:has(#view-overview:not([hidden])){scroll-padding-top:calc(var(--sp-7) + var(--sp-5))}   /* focus clear of the bar stuck over it */
