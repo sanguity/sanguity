@@ -39,8 +39,9 @@ _PHONE = re.compile(r"(?:tel|phone|fax)\b", re.I)   # starting with one of these
 # what may stand before the person's own name on a line, a field that may follow it, and words around it
 _PERSON_LABEL = re.compile(
     r"^(?:dear\b|(?:re|regarding|to|attn|attention)\b|name\s+of\s+(?:the\s+)?(?:patient|member|subscriber|insured)\b|"
-    r"(?:patient|member|subscriber|insured)(?:['\u2019]s)?\b(?:\s+name\b)?|name\b)\s*(?:\(\s*name\s*\))?\s*[:\-\u2013]?\s*")
-_PERSON_FIELD = re.compile(r"\b(?:age|sex|gender|dob|mrn|id)\b\s*(?:[:#]|(?=\d)).*")
+    r"(?:patient|member|subscriber|insured|guarantor|account\s+holder)(?:['\u2019]s)?\b(?:\s+name\b)?|name\b)\s*(?:\(\s*name\s*\))?\s*[:\-\u2013]?\s*")
+_PERSON_FIELD = re.compile(r"\b(?:age|sex|gender|dob|mrn|id)\b\s*(?:[:#]|(?=\d))")
+_FIELD_VALUE = re.compile(r"\s*(?:\S*\d\S*|[^\W\d_]{1,6})?\W*")   # a number or one short word, to the line's end
 _AROUND = frozenset(("mr", "mrs", "ms", "mx", "miss", "dr", "jr", "sr", "ii", "iii", "iv", "and"))
 _IN_BRACKETS = re.compile(r"\([^()]{0,80}\)")
 WORDS = "its suggestion isn't one Sanguity makes"
@@ -124,31 +125,37 @@ def _after_labels(line):
 
 def _only_person(line, person, after_label=False):
     """Whether line is only person's name, or only a label for it. After its labels ("Patient:", "Member name:", "Re:",
-    "Dear"…) and before a field such as "Age: 44", every word is one of the name's (in any order), an initial or an
-    honorific; or it is the first and last name around one or two middle names; or "Last, First Middle". With a one-word
-    name, "Surname, Name" only where a label says a name comes (on the line, or alone on the one before: after_label)."""
-    known = set(docrules.tokens(_plain(person)))
-    if not known:
+    "Dear"…), and with a field such as "Age: 44" taken off (only when the name stands before it, or only its value
+    follows), every word is one of the name's (in any order), an initial or an honorific; or it is the first and last
+    name around one or two middle names; or "Surname(s), First Middle" (a comma with words after it: one that ends a
+    salutation isn't). With a one-word name, a surname is taken only where a label says a name comes (on the line, or
+    alone on the one before: after_label)."""
+    plain = _plain(person)
+    own = [w for w in docrules.tokens(_IN_BRACKETS.sub(" ", plain)) if w not in _AROUND]
+    known = set(docrules.tokens(plain)) - _AROUND
+    if not own:
         return False
     rest, labelled = _after_labels(line)
-    rest = _PERSON_FIELD.sub("", rest)
+    field = _PERSON_FIELD.search(rest)
+    if field and (any(len(w) > 1 and w in known for w in docrules.tokens(rest[:field.start()]))
+                  or _FIELD_VALUE.fullmatch(rest, field.end())):
+        rest = rest[:field.start()]
     words = [w for w in docrules.tokens(rest) if w not in _AROUND]
     if not words:
         return labelled
     if any(len(w) > 1 and w in known for w in words) and all(len(w) == 1 or w in known for w in words):
         return True
-    own = docrules.tokens(_IN_BRACKETS.sub(" ", _plain(person)))
-    before, comma, after = rest.partition(",")
+    before, _, after = rest.partition(",")
     last = [w for w in docrules.tokens(before) if w not in _AROUND]
     given = [w for w in docrules.tokens(after) if w not in _AROUND]
+    named = labelled or after_label
     if len(own) == 1:
-        return bool(comma) and (labelled or after_label) and len(last) == 1 and given == own
-    if not own:
-        return False
-    first, family = own[0], own[-1]
-    if comma:
-        return last == [family] and given[:1] == [first] and len([w for w in given[1:] if w not in known]) <= 1
-    return 3 <= len(words) <= 4 and words[0] == first and words[-1] == family
+        if given:
+            return named and len(last) == 1 and given == own
+        return named and 2 <= len(words) <= 3 and words[0] == own[0]
+    if given:
+        return bool(last) and all(w in known for w in last) and given[0] == own[0] and len([w for w in given[1:] if w not in known]) <= 1
+    return 3 <= len(words) <= 4 and words[0] == own[0] and words[-1] == own[-1]
 
 
 def title(text, names=(), person=""):
