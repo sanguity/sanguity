@@ -263,15 +263,15 @@ def today_of(db, uid, tz):
     return clock.now(zone).date() if zone is not None else settings.local_now(db, uid).date()
 
 
-def keep_before(db, pid, rid, who, before):
+def keep_before(db, pid, rid, who, before, on):
     """The days before a change to line rid (counted_from()'s first), kept as a line of their own, set by whoever set
-    rid. Call inside the transaction that changes it. -> its id"""
+    rid. on: the change's Remind me, which counts at once: today may be one of them. Call inside the transaction that changes it. -> its id"""
     from . import db as dbm
     return db.execute("""INSERT INTO med_reminders(profile_id, body, remind, paused, created_by, created_name, created,
                                                    changed_by, changed_name, changed)
-                         SELECT profile_id, ?, remind, 0, created_by, created_name, created, ?, ?, ? FROM med_reminders
+                         SELECT profile_id, ?, ?, 0, created_by, created_name, created, ?, ?, ? FROM med_reminders
                          WHERE id=? AND profile_id=?""",
-                      (_enc(before), who["id"], who["username"], dbm.now(), rid, pid)).lastrowid
+                      (_enc(before), int(bool(on)), who["id"], who["username"], dbm.now(), rid, pid)).lastrowid
 
 
 def remove(db, pid, rid):
