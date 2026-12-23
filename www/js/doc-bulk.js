@@ -7,7 +7,7 @@
    the checkboxes, so only they get the bar; viewers, and a demo session (its visitor is a viewer), never see it.
    Choosing: a click or Space toggles a row's box; Shift+click sets every box from the last one toggled to this one as
    this one is now; Shift+ArrowDown or Shift+ArrowUp on a box chooses it and the next (or previous) row's, focus moving
-   there.
+   there. Select all shown, beside the count, chooses every row in the list (docPickShown).
 
    The bar (#docBulk, a toolbar over the list, drawn while anything is chosen): "{n} selected" (a polite live region),
    then Add tag and Remove tag (menus of the profile's tags, each its chip; Remove lists only those a chosen document
@@ -171,6 +171,13 @@ function docBulkClear() {
   docSel.clear(); docBulkAnchor = null;
   for (const b of docUI.list.querySelectorAll(".doc-pick")) b.checked = false;
   docBulkDraw();   // (the bar goes; focus to the list's first box)
+}
+/* the list's Select all shown: every row in it now (not those under Show more, nor filtered away), with any chosen before */
+function docPickShown() {
+  const had = !!docSel.size;
+  for (const b of docBoxes()) docPickSet(b, true);
+  docBulkDraw();
+  if (!had) announce(`${docSel.size} selected`);   // (the bar, there already, says its own count)
 }
 /* Shift+click and Shift+arrows on the rows' boxes; the last box toggled is where Shift+click extends from */
 const docBoxes = () => docUI ? [...docUI.list.querySelectorAll(".doc-pick")] : [];

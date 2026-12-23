@@ -991,6 +991,7 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 #docFacets:empty{display:none}
 .doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
 .doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
+.doc-counts{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3)}
 .doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading:empty{margin:0}

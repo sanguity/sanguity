@@ -272,6 +272,12 @@ class SeveralAtOnce(unittest.TestCase):
                                   ["Undone: 1 document back as it was. 1 document changed since was left as it is.", None]])
         self.assertEqual(got[2:], [[True, True, True, False], 1], "it stays to press again until done; another profile shown by then isn't given these records")
 
+    def test_select_all_shown(self):
+        got = self.page("""const box = d => ({checked: false, dataset: {doc: d}}), boxes = [box("A"), box("B")]; docUI = {list: {querySelectorAll: () => boxes}};
+          docBulkDraw = () => {}; docSel.add("Z"); docPickShown(); const with_ = [[...docSel], boxes.map(b => b.checked), TOASTS.length];
+          docSel.clear(); docPickShown(); return [with_, [...docSel], TOASTS];""")
+        self.assertEqual(got, [[["Z", "A", "B"], [True, True], 0], ["A", "B"], [["said", "2 selected"]]], "those in the list, with one chosen before")
+
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class AskedAgain(unittest.TestCase):

@@ -347,7 +347,9 @@ function docBuild() {
   const list = el("ul", {id: "docList", class: "doc-list"});
   const more = el("div", {class: "doc-more"});
   const empty = el("div", {class: "doc-empty"});
-  const main = el("div", {class: "doc-main"}, count, reading, list, more, empty);
+  // for owners and editors: every row now in the list chosen (doc-bulk.js)
+  const pickAll = el("button", {class: "btn small", type: "button", id: "docPickAll", hidden: "", text: "Select all shown", onclick: () => docPickShown()});
+  const main = el("div", {class: "doc-main"}, el("div", {class: "doc-counts"}, count, pickAll), reading, list, more, empty);
   const body = el("div", {class: "doc-body"}, facets, main);
   // the page's head (documents 2, #1400): Add documents (doc-add.js) for those who can add, with documents or none
   const add = el("button", {class: "btn primary", type: "button", id: "docAdd", text: "Add documents", onclick: () => docAddOpen()});
@@ -356,7 +358,7 @@ function docBuild() {
   const rules = el("a", {id: "docRulesLink", class: "doc-rules-link", text: "Document rules"});
   const head = el("div", {id: "docHead", class: "doc-head"}, rules, add);
   const wrap = el("div", {class: "card docs-card"}, head, tools, body);
-  docUI = {wrap, head, rules, add, tools, q, sort, btn, facets, sheet, count, reading, list, more, empty, body};
+  docUI = {wrap, head, rules, add, tools, q, sort, btn, facets, sheet, count, pickAll, reading, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
   // the wait for a document being read: put off as another tab is shown, taken up as this one is shown again
   const view = $("#view-documents");
@@ -413,7 +415,8 @@ function docFacet(name, legend, values, rows, pick, least = 2) {
 }
 function docDraw() {
   if (!docUI) return;
-  const {count, list, more, empty, facets, tools, btn} = docUI;
+  const {count, pickAll, list, more, empty, facets, tools, btn} = docUI;
+  pickAll.hidden = true;   // (until there are rows, below)
   const all = docRows(), total = all.length;
   more.replaceChildren(); empty.replaceChildren();
   if (!docList || docList.loading || docList.failed) {
@@ -495,6 +498,7 @@ function docDraw() {
   }
   const shown = rows.slice(0, docState.shown);
   list.replaceChildren(...shown.map(r => docRow(r, tagOf)));
+  pickAll.hidden = !canEdit();
   const left = rows.length - shown.length;
   if (left > 0) {
     const n = Math.min(DOC_PAGE, left);
