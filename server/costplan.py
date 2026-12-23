@@ -273,7 +273,7 @@ def years(data, typed, flows=()):
 # A bill is lined up against a claim: the one a person chose (its key in "claim"), none ("claim": "", "no claim yet"),
 # else the claim worked out the way payments are matched (oop.py): the provider sharing a word with the claim's, the
 # date of service within BILL_DAYS days of the claim's, the amount billed the claim's share or its billed amount first,
-# then the nearest in time; one bill a claim. A claim imported later is offered then, as it's worked out each time.
+# then the nearest in time (not one for over twice what was billed on the claim: that is another visit's); one bill a claim. A claim imported later is offered then, as it's worked out each time.
 # Served as data["oop"]["bills"]: [{id, service, provider, amount, due, claim (event id), match ("marked" | "auto" |
 # None), none (said to have no claim yet), owe (the claim's share), paid (payments matched to that claim, or with no
 # claim to the bill itself, its paidBy "auto": oop._pay_bills, #1193),
@@ -372,6 +372,9 @@ def lined_up(data, kept, claim_paid, keys_of):
                       oop.named(c.get("prov") or c.get("title")), c))
 
     def link(x, c):
+        most = 2 * max(_money(c.get("billed")), _money(c.get("owe")))
+        if 0 < most < _money(x["amount"]) - 0.005:   # far more than the claim's: left for a person to choose
+            return
         x["claim"], x["match"] = c["id"], "auto"
         taken.add(c["id"])
 

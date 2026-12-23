@@ -404,6 +404,15 @@ class Costs(unittest.TestCase):
         bill = [{"service": "2026-04-10", "provider": "Valley Physical Therapy", "amount": 30}]
         self.assertIsNone(self.alone([], [("2026-04-12", "Summit Physical Therapy", 30.0)], bills=bill)["payments"][0]["bill"])
 
+    def test_5h_a_bill_for_far_more_than_the_claim_was_billed_is_anothers(self):
+        """A $500 bill two days from another visit's claim, billed $80, isn't lined up with it by itself, so it's counted; one
+        for a little more than was billed still is, and one beside a claim with no amounts at all."""
+        def lined(billed, amount, owe=20.0):
+            costs = [{"id": 1, "d": "2026-03-04", "owe": owe, "billed": billed, "prov": "Pine Ridge Clinic"}]
+            o = self.alone(costs, [], bills=[{"service": "2026-03-02", "provider": "Pine Ridge Clinic", "amount": amount}])
+            return o["bills"][0]["claim"], o["years"][0]["notPaid"]
+        self.assertEqual([lined(80.0, 500), lined(80.0, 95), lined(0.0, 500, 0.0)], [(None, 520.0), (1, 20.0), (1, 0.0)])
+
     def job(self, up):
         """An upload read into its preview, as the page's import does: the job's id and what it says."""
         r = self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/import", json={}, headers=H)
@@ -994,6 +1003,41 @@ class ActivityWords(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout), ["read a payments file again with a choice of what counts as care, keeping 4 of 9",
                                                 "discarded an import left waiting 7 days, with its file",
                                                 "cancelled an import at its preview"])
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+class Page(unittest.TestCase):
+    """costs.js by itself in Node: what it says for these figures. Dollars whole, dates as YYYY-MM-DD."""
+    STUBS = """var said = null, tabHead = (h, ...l) => { said = [h, ...l]; }, state = {preset: "all"}, summaryState = {year: null}, costState = {},
+      usd = v => "$" + Math.round(v), usd2 = v => "$" + v.toFixed(2), dayTs = d => Date.parse(d), fmtD = t => new Date(t).toISOString().slice(0, 10), isoDay = fmtD,
+      capFirst = s => s[0].toUpperCase() + s.slice(1), periodLabel = s => s, inPeriod = x => x, listOf = x => x.join(" and "), DAY = 864e5,
+      document = {documentElement: {}, querySelectorAll: () => []}, ResizeObserver = class { observe() {} unobserve() {} };"""
+
+    def run_js(self, data, expr):
+        import subprocess
+        js = ("const vm = require('vm'), fs = require('fs'), [src, stubs, data, expr] = process.argv.slice(1), ctx = vm.createContext({});"
+              "vm.runInContext(stubs + 'var DATA = ' + data, ctx); vm.runInContext(fs.readFileSync(src, 'utf8'), ctx);"
+              "console.log(JSON.stringify(vm.runInContext(expr, ctx) ?? null));")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "costs.js"), self.STUBS, json.dumps(data), expr],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    YEAR = {"start": "2026-01-01", "end": "2026-12-31", "plan": None, "paid": 0, "notPaid": 0}
+
+    def summary(self, bills, **year):
+        return self.run_js({"oop": {"years": [{**self.YEAR, **year}], "bills": bills}}, "(costHero('summary'), said[0])")
+
+    def test_a_bill_beyond_its_claims_share_is_said(self):
+        """A denied claim's bill, or one for more than the plan says is owed, isn't in Not yet paid: said beside it, so the
+        headline never says nothing is owed; one paid in full, or in another year, isn't."""
+        def bill(amount, owe, paid=0, service="2026-03-02"):
+            return {"id": 1, "claim": 7, "service": service, "amount": amount, "owe": owe, "paid": paid}
+        self.assertEqual(self.summary([bill(500, 0)]), "No payment for care is recorded in 2026; bills ask $500 more than their claims' shares.")
+        self.assertEqual(self.summary([bill(300, 200)], notPaid=200, paid=50),
+                         "You paid $50 for care in 2026; $200 is not yet paid, and bills ask $100 more than their claims' shares.")
+        for b in ([], [bill(500, 0, paid=500)], [bill(500, 0, service="2025-03-02")], [bill(200, 200)]):
+            self.assertEqual(self.summary(b), "No payment for care is recorded in 2026; nothing is recorded as not yet paid.")
 
 
 if __name__ == "__main__":
