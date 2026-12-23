@@ -39,7 +39,11 @@ After installing, the app's notes (on its page under Apps) say where the setup c
 
 Until it's in the catalog, `compose.release.yaml` installs as a custom app: Apps → Discover → ⋮ → Install via YAML.
 Replace each `${...}` with its value, or with the default after `:-`, and use absolute host paths. That's what
-`docker/dev-stack.sh --truenas-app` does for a checkout.
+`docker/dev-stack.sh --truenas-app` does for a checkout. Set the app's `SANGUITY_DEPLOYMENT` to `truenas` instead of
+`release`, so Sanguity says how to update it here and not with Docker Compose's commands.
+
+**Updating it:** the YAML names one version, so TrueNAS never finds a newer one by itself. Back up, then Edit the app, put
+the new version in place of the old in every image line, and save.
 
 ## Submitting it to the catalog
 
