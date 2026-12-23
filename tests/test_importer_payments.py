@@ -1556,12 +1556,21 @@ class Plain(unittest.TestCase):
                     self.assertEqual(out["choice"]["left_out"], [{"n": 6, "what": "that say contribution or deposit"}])
                     self.assertEqual(out["choices"]["total"], 8, "Change still offers them")
                     (w,) = [w for w in out["warnings"] if "contribution" in w]
-                    self.assertTrue(w.startswith("Left out 6 rows of money in that say contribution or deposit"), w)
+                    self.assertTrue(w.startswith("Left out 6 rows that say contribution or deposit"), w)
         out = self.pc.parse(self.write("Date,Description,Amount,Transaction Type\n2026-01-01,Example Bank,150.00,Deposit\n2026-02-03,Lakeside Clinic (fictional),40.00,Debit\n"
                                        "2026-02-09,Lakeside Clinic (fictional) refund,15.00,Deposit\n"))
         self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, -15.0], "a deposit that is a refund is one")
         out = self.pc.parse(self.write(head + "2026-02-03,Deposit for a crown (fictional dentist),200.00\n2026-02-04,Lakeside Clinic (fictional),40.00\n"))
         self.assertEqual(([p["amount"] for p in self.pays(out)], out["warnings"]), ([200.0, 40.0], []))
+        out = self.pc.parse(self.write(head + "2026-02-01,Employee contribution,150.00\n2026-02-05,Contribution correction,-150.00\n" + paid.format("-")))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0], "one taken back is no payment either")
+        # a list made by hand: what a payment's memo or category says of it leaves it a payment
+        for memo in ("Deposit", '"Deposit, HSA card"', "Patient contribution"):
+            for col in ("Memo", "Category"):
+                out = self.pc.parse(self.write(f"Date,Paid to,Amount,{col}\n2026-03-01,Bayview Surgery (fictional),500.00,{memo}\n2026-04-01,Bayview Surgery (fictional),300.00,Balance\n"))
+                self.assertEqual(([p["amount"] for p in self.pays(out)], out["warnings"]), ([500.0, 300.0], []), (memo, col))
+        out = self.pc.parse(self.write("Date,Description,Debit,Credit,Memo\n2026-02-01,Example Employer,,150.00,Contribution\n2026-02-03,Lakeside Clinic (fictional),40.00,,Deposit\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0], "its columns say it's money in")
         out = self.pc.parse(self.write(head + "2026-02-03,Patient contribution (fictional),20.00\n"), choose={"all": False, "words": ["contribution"]})
         self.assertEqual([p["amount"] for p in self.pays(out)], [20.0], "chosen by its words")
 
