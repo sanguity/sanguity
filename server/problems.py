@@ -60,29 +60,37 @@ def _status(p):
 def conditions(data):
     """Every condition the records list [{name, status, since, source, active}], current ones first, then by name.
 
-    Merged by name (case and spacing aside, the first spelling kept). `status` is the words of the newest record's
-    status as recorded ("" when it gave none); a tie in date goes to a current status, a dated record beats an
-    undated one. `since` is the earliest date given (YYYY, YYYY-MM or YYYY-MM-DD, as recorded), `source` the distinct
-    sources in the order seen, joined ", ". A record entered in error or refuted, an allergy and a row with no name
-    are left out. An empty status counts as current (the designer's call): the words are the record's, never a
-    label of ours."""
+    Merged by name (case and spacing aside, the first spelling kept). `status` is the records' status as recorded ("" when
+    none gave one); where they disagree, each with the sources that give it, the current ones first: "Active (Clinic A),
+    Resolved (Clinic B)". None is taken over another: a record's date is when the condition began, not when it was
+    recorded, so which is newest can't be told. It's current (`active`) where any record says so, or none gives a status
+    (the designer's call); one with no status beside others that give one says nothing. `since` is the earliest date given
+    (YYYY, YYYY-MM or YYYY-MM-DD, as recorded), `source` the distinct sources in the order seen, joined ", ". A record
+    entered in error or refuted, an allergy and a row with no name are left out. The words are the record's, never a label
+    of ours."""
     rows = (data or {}).get("problems") if isinstance(data, dict) else None
     seen = {}
+
+    def add(sources, src):
+        if src and src.casefold() not in (s.casefold() for s in sources):
+            sources.append(src)
     for p in rows if isinstance(rows, list) else []:
         if not isinstance(p, dict) or p.get("type") == "Allergy" or not _text(p.get("name")):
             continue
         state = _status(p)
         if state in _LEFT_OUT:
             continue
-        name, date, now = _text(p.get("name")), str(p.get("date") or "")[:10], state in _CURRENT
-        c = seen.setdefault(name.casefold(), {"name": name, "status": _text(p.get("status")), "since": date, "source": [], "active": now,
-                                              "_date": date})
-        if c["_date"] < date or (c["_date"] == date and now and not c["active"]):
-            c.update(status=_text(p.get("status")), active=now, _date=date)
+        name, date, src = _text(p.get("name")), str(p.get("date") or "")[:10], _text(p.get("src"))
+        c = seen.setdefault(name.casefold(), {"name": name, "since": date, "source": [], "said": {}})
         if date and (not c["since"] or date < c["since"]):
             c["since"] = date
-        src = _text(p.get("src"))
-        if src and src.casefold() not in (s.casefold() for s in c["source"]):
-            c["source"].append(src)
-    out = [{**{k: v for k, v in c.items() if k != "_date"}, "source": ", ".join(c["source"])} for c in seen.values()]
+        add(c["source"], src)
+        if state:
+            add(c["said"].setdefault(state, (_text(p.get("status")), []))[1], src)
+    out = []
+    for c in seen.values():
+        said = sorted(c["said"].items(), key=lambda x: x[0] not in _CURRENT)
+        status = ", ".join(words + (f" ({', '.join(srcs)})" if srcs and len(said) > 1 else "") for _, (words, srcs) in said)
+        out.append({"name": c["name"], "status": status, "since": c["since"], "source": ", ".join(c["source"]),
+                    "active": not said or said[0][0] in _CURRENT})
     return sorted(out, key=lambda c: (not c["active"], c["name"].casefold()))
