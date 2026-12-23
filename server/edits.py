@@ -37,7 +37,7 @@ How each action changes the records:
   not_stay  a "stay" becomes a "visit" with no end (so it no longer shades the charts as a hospital stay); its detail
             reads as a visit's
   kind      the event moves to another category (#237): only between the kinds in MOVABLE, whose details are
-            free-form; its detail stays as it is
+            free-form; its detail stays as it is, but for encounters.tidy()'s note that it wasn't a visit
   merge     two events become one. The first (the target) keeps everything it has: kind, title, time, its own detail.
             The second's detail fills in only the fields the first lacks, as its Costs row does the first's (one
             row, counted once, #924; the second's becomes the first's where it has none), its place in a lab day
@@ -67,7 +67,7 @@ again, or the next export uploaded, is the same source.
 import hashlib, json, os, re, secrets
 from datetime import date, datetime, timedelta
 
-from . import config, crypto, db as dbm, security as sec
+from . import config, crypto, db as dbm, encounters, security as sec
 from .importers import common
 
 ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind", "result_day")
@@ -863,6 +863,12 @@ def apply(db, pid, data):
             return out
         return [e for e in out if held & holds(e.get("k"), details.get(str(e["id"])), lambda i: details.get(str(i)))]
 
+    def to_kind(e, k):
+        e["k"] = k
+        d = details.get(str(e["id"]))
+        if k != encounters.CONTACT and isinstance(d, dict) and d.get("note") == encounters.VISIT_NOTE:
+            details[str(e["id"])] = {x: v for x, v in d.items() if x != "note"}
+
     kind_set, rules = set(), []   # kind_set: events moved on their own, which a rule leaves alone
 
     def one(r, value):   # an edit applied; one that fails on what it finds is listed as not applied (#1190)
@@ -892,7 +898,7 @@ def apply(db, pid, data):
                 _moved(e, value["t"])
                 moved = True
             elif a == "kind" and e.get("k") in MOVABLE and value.get("k") in MOVABLE:
-                e["k"] = value["k"]
+                to_kind(e, value["k"])
                 kind_set.add(e["id"])
             elif a == "not_stay" and e.get("k") == "stay":
                 e["k"] = "visit"
@@ -921,7 +927,7 @@ def apply(db, pid, data):
                 and e.get("k") == value.get("from") and str(e.get("title") or "").strip().casefold() == title
                 and sources.get(str(e.get("imp"))) == value.get("source") and value.get("k") in MOVABLE]
         for e in hits:
-            e["k"] = value["k"]
+            to_kind(e, value["k"])
         listed.append({**entry(r, value, hits, bool(hits)), "was": {"k": value.get("from"), "title": value.get("title")}})
 
     # (#950) a lab day hidden hides the lab events it lists, and one all of whose lab events are hidden goes with them;
