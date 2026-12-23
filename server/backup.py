@@ -1615,6 +1615,19 @@ def _gone(p):
         os.remove(p)
 
 
+MADE_SINCE = ".made-since-"   # in the folder aside, and a name: what put_back found in that name's place
+
+
+def _renamed(p, to):
+    """Whether p could be renamed to to (whatever was there goes), never copied."""
+    try:
+        _gone(to)
+        os.rename(p, to)
+    except OSError:
+        return False
+    return True
+
+
 def put_back(state):
     """A restore stopped before it finished (state: unfinished()) undone: what it wrote goes, and what it moved aside is
     moved back, a name at a time, so a stop in here too is taken up again. Raises BackupError, saying where everything
@@ -1623,9 +1636,12 @@ def put_back(state):
         raise BackupError(unfinished_words(state))
     aside = os.path.join(config.DATA_DIR, state["aside"])
     both = lambda n: (os.path.join(config.DATA_DIR, n), os.path.join(aside, n))
-    # (a move to another disk copies, then deletes: stopped between the two, neither place is known to be whole)
+    # A name in both places though its move aside wasn't noted, or it was being moved back. Where a move is a rename, the one
+    # aside is whole, and the live one was made since (setup makes an empty build/). Where it isn't (another disk, or a
+    # folder mounted on its own), a move copies, then deletes: stopped between the two, neither is known to be whole.
+    # Renaming the live one out of the way tells which: it does for the first alone.
     split = [n for n in state["existed"] if (n not in state["moved"] or n == state.get("putting"))
-             and all(map(os.path.lexists, both(n)))]
+             and all(map(os.path.lexists, both(n))) and not _renamed(both(n)[0], os.path.join(aside, MADE_SINCE + n))]
     if split:
         raise BackupError(f"The restore was stopped while {', '.join(split)} was being moved, so part of it may be in "
                           f"{config.DATA_DIR} and part in {aside}. Neither was touched. Compare the two, keep the whole one in "
@@ -1649,7 +1665,8 @@ def put_back(state):
             _gone(os.path.join(config.DATA_DIR, left))
         if os.path.isdir(stage + ".old") and not os.path.islink(stage + ".old"):
             _put_earlier_back(stage + ".old")
-        for p in (os.path.join(aside, ".restoring.db"), *glob.glob(os.path.join(glob.escape(aside), ".checking-*.tmp"))):
+        for p in (os.path.join(aside, ".restoring.db"), *glob.glob(os.path.join(glob.escape(aside), ".checking-*.tmp")),
+                  *(os.path.join(aside, MADE_SINCE + n) for n in REPLACES)):
             _gone(p)
         if hasattr(os, "sync"):
             os.sync()
