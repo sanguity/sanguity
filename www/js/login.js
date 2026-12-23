@@ -154,7 +154,7 @@ async function oidcBack(p) {
     location.replace("settings.html#oidc");
     return;
   }
-  if (back && /^settings\.html[?#]?/.test(back)) {   // the fresh check at the provider (admin.js confirmIdentity): back where it was asked
+  if (back && /^(settings|sharing)\.html(?=[?#]|$)/.test(back)) {   // the fresh check at the provider (settings.js confirmIdentity): back where it was asked
     sessionStorage.setItem(OIDC_SAID, JSON.stringify(r && r.ok && j.reauth ? {text: "Confirmed it's you: do it again now."} : {text: said, bad: true}));
     location.replace(back);
     return;

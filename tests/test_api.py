@@ -1268,6 +1268,29 @@ class Api(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["handed_over"]), (200, []))
         db.close()
 
+    def test_deleting_a_profile_needs_the_fresh_check(self):
+        """An owner's delete, its name typed, asks them to confirm it's them; the wrong name is said first, and someone
+        who isn't its owner is refused as before. Confirmed, it's deleted."""
+        from server import config, profiles as prof
+        db = dbm.connect()
+        ben = self.login("ben")
+        ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
+        pid = prof.create_profile(db, "To confirm (fictional)", owner_id=ben_id)
+        db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now() - config.setting("REAUTH_MINUTES") * 60 - 1, ben_id))
+        ask = lambda name: ben.request("DELETE", f"/api/profiles/{pid}", json={"confirm_name": name}, headers=H)
+        there = lambda: db.execute("SELECT COUNT(*) FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        try:
+            self.assertEqual(ask("another name").status_code, 400)
+            r = ask("To confirm (fictional)")
+            self.assertEqual((r.status_code, r.json().get("detail"), there()), (403, "reauth_required", 1))
+            db.execute("UPDATE memberships SET role='editor' WHERE profile_id=?", (pid,))
+            self.assertIn("owner role", ask("To confirm (fictional)").json()["detail"])
+            db.execute("UPDATE memberships SET role='owner' WHERE profile_id=?", (pid,))
+            self.assertEqual(ben.post("/api/me/reauth", json={"secret": PW["ben"]}, headers=H).status_code, 200)
+            self.assertEqual((ask("To confirm (fictional)").status_code, there()), (200, 0))
+        finally:
+            db.close()
+
     def test_removing_demoting_and_enabling_accounts_need_the_fresh_check(self):   # #1564
         """Removing any account (plain, sole owner with force, or handing over), taking an admin's role away, and
         enabling a disabled account (including a disabled admin) all need a fresh check; invalid or sole-owner 409

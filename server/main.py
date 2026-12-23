@@ -1988,11 +1988,12 @@ class ProfileDelete(BaseModel):
 
 @app.delete("/api/profiles/{pid}")
 def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(user), db=Depends(get_db)):
-    """Delete a profile and everything in it (owners only), confirmed by typing its name."""
+    """Delete a profile and everything in it (owners only), confirmed by typing its name, then by the fresh check."""
     need(db, s, pid, "owner")
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
+    fresh(request, s, "delete a profile")   # everything in it goes, for everyone it's shared with
     gone = prof.delete_profile(db, pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
