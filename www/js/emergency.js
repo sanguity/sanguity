@@ -167,7 +167,8 @@ function ecSuggested(sugs, h, take) {
         el("span", {class: "hint", text: ` · ${EC_FROM[x.from] || ""}`})),
       el("button", {class: "btn small", type: "button", id: `ecSug-${x.key}`, text: x.field ? "Use" : "Add",
         "aria-label": `${x.field ? "Use" : "Add"} “${x.text}” ${x.field ? "for" : "to"} ${h}`,
-        onclick: () => { gone(x); take(x, sugs[i + 1] ? `ecSug-${sugs[i + 1].key}` : null); }})))));
+        onclick: () => { gone(x); take(x, sugs[i + 1] ? `ecSug-${sugs[i + 1].key}` : null); }})))),
+    ...[...new Set(sugs.map(x => x.note).filter(Boolean))].map(text => el("p", {class: "hint", text})));
 }
 function ecDetails(sugs) {
   const c = EC.card, d = c.details;

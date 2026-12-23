@@ -36,7 +36,7 @@ The lock-screen image is drawn on the page (www/js/emergency.js) from the same v
 """
 import datetime, hashlib, re
 
-from . import ecard, insurance, keydocs, pdfdoc, person, problems, records, settings, summary
+from . import ecard, insurance, keydocs, medications, pdfdoc, person, problems, records, settings, summary
 
 ABO_RH, ABO, RH = "882-1", "883-9", "10331-7"
 _ABO_RH_NAME = re.compile(r"^(abo\s*(/|and|&|\+)?\s*rh|blood (type|group)\b|abo[- ]rh)", re.I)
@@ -209,9 +209,9 @@ def suggestions(db, pid, uid):
     fmt = {"date_format": summary.date_format(db, uid)}
     out = []
 
-    def add(section, text, why, field=None):
-        out.append({"key": _key(section + (f".{field}" if field else ""), text), "section": section, "text": text,
-                    "from": why, **({"field": field} if field else {})})
+    def add(section, text, why, field=None, **more):   # (known by its words without the day a strength is listed on)
+        out.append({"key": _key(section + (f".{field}" if field else ""), text), "section": section, "text": text + more.pop("after", ""),
+                    "from": why, **more, **({"field": field} if field else {})})
     allergies = problems.allergies(data)[0]
     for a in allergies:
         add("allergies", allergy_line(a), "records")
@@ -225,7 +225,8 @@ def suggestions(db, pid, uid):
     for c in about["contacts"]:
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
-        add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records")   # name: with its strength
+        add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records",   # name: with its strength
+            **({"after": f" (listed {_date(fmt, m['listed'])})", "note": medications.SEVERAL} if m.get("listed") else {}))
     for line in condition_lines(data):
         add("conditions", line, "records")
     for line in _providers(data):
@@ -252,7 +253,8 @@ def offered(card, found):
     words.update((f"details.{k}", v.lower()) for k, v in card["details"].items() if v)
     seen, keys = set(card["seen"]), {f["key"] for f in found}
     out = [{**f, "new": bool(card["saved"]) and f["key"] not in seen} for f in found
-           if f["key"] not in taken and (f"details.{f['field']}" if "field" in f else f["section"], f["text"].lower()) not in words]
+           if f["key"] not in taken and (f"details.{f['field']}" if "field" in f else f["section"], f["text"].lower()) not in words
+           and not ("note" in f and (f["section"], f["text"].rsplit(" (listed ", 1)[0].lower()) in words)]
     return out, sorted(k for k in taken if k not in keys)
 
 

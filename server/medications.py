@@ -266,6 +266,15 @@ def beside(spans):
     return [s for s in others(spans) if not s.get("twin")]
 
 
+# said wherever more than one strength of a medication is listed as current (www/js/medications.js MED_SEVERAL too)
+SEVERAL = "The records list more than one strength and don't say whether one replaced another."
+
+
+def listed_on(s):
+    """The day of the latest record a span is from."""
+    return s.get("seen") or s["from"]
+
+
 def _twins(spans):
     """Marks each of the others() that gives no other strength than the lead or a later one of them: the same
     prescription as two sources list it, one current medicine."""
@@ -353,7 +362,7 @@ def _lay_out(key, g):
                          "prescriber": prev["prescriber"] or span["prescriber"], "rxnorm": prev["rxnorm"] or span["rxnorm"],
                          "ids": prev["ids"] + span["ids"],
                          "sources": prev["sources"] + [s for s in span["sources"] if s not in prev["sources"]],
-                         **{k: span[k] for k in ("still", "until") if k in span}})
+                         **{k: span[k] for k in ("still", "until") if k in span}, "seen": span["from"]})
             continue
         if prev and (prev["dose"].lower() != span["dose"].lower() or prev["title"].lower() != span["title"].lower()) \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
