@@ -1188,6 +1188,8 @@ function similarChoice(e, rule) {
 let drawerMergeWith = null;
 /* the open record's corrections: the ⋯ menu's (drawerMenu), a form opened from it at the top of the body, then what
    was corrected (with Undo) and what's being saved; null when there's nothing to show and it can't be corrected */
+/* a time as shown here, for a box of a date and time: one with a UTC offset reads as its list says, not as written */
+const shownAt = ts => isFinite(ts) ? zdate(ts).w.toISOString().slice(0, 16) : "";
 function editPanel(e) {
   drawerMergeWith = null;
   const box = el("div", {class: "edits"}), msg = el("p", {class: "hint edit-msg", role: "status"});
@@ -1262,7 +1264,7 @@ function editPanel(e) {
       }, box);
     }} : null,
     {text: "Fix date", run: () => {
-      const i = el("input", {type: "datetime-local", "aria-label": "New date and time"}); i.value = String(e.t || "").slice(0, 16);
+      const i = el("input", {type: "datetime-local", "aria-label": "New date and time"}); i.value = shownAt(e.ts);
       form(draw ? "New date and time (its results in Labs move with it)" : "Starts", i, () => post({action: "date", t: i.value}));
     }},
     e.k === "stay" ? {text: "Not a hospital stay", run: () => post({action: "not_stay"})} : null,
