@@ -257,7 +257,7 @@ class SeveralAtOnce(unittest.TestCase):
     """www/js/doc-bulk.js and documents.js: a change's Undo in its toast (docUndoToast)"""
 
     PRE = AGAIN_PAGE + """ var TOASTS = [], SENT = [], ANSWERS = [], STORED = 0, announce = t => { TOASTS.push(["said", t]); }, noServer = () => "no server", signedOutToast = () => TOASTS.push(["signed out"]),
-      toast = (t, o = {}) => { TOASTS.push([t, o.action || null]); LAST = o.onAction; }, LAST = null, storeRecords = () => { STORED++; }, sayIn = () => {};
+      toast = (t, o = {}) => { TOASTS.push([t, o.action || null]); LAST = o.onAction; return {close: () => { CLOSED.push(t); }}; }, CLOSED = [], LAST = null, storeRecords = () => { STORED++; }, sayIn = () => {};
       api = async (p, o) => { if (o?.method) SENT.push([p, JSON.parse(o.body)]); const [status, body] = o?.method ? ANSWERS.shift() : [200, {docs: []}]; if (!status) throw new Error("down");
         return {ok: status < 400, status, json: async () => body}; };"""
 
@@ -276,6 +276,10 @@ class SeveralAtOnce(unittest.TestCase):
         self.assertEqual(got[1], [["Changed 2 documents.", "Undo"], ["no server", None], ["Not this one.", None], ["signed out"],
                                   ["Undone: 1 document back as it was. 1 document changed since was left as it is.", None]])
         self.assertEqual(got[2:], [[True, True, True, False], 1], "it stays to press again until done; another profile shown by then isn't given these records")
+
+    def test_a_new_undo_takes_the_place_of_the_one_before(self):
+        self.assertEqual(self.page("""docUndoToast("One.", "u.1", 1); docUndoToast("Two.", "u.2", 1); return [TOASTS, CLOSED];"""),
+                         [[["One.", "Undo"], ["Two.", "Undo"]], ["One."]])
 
     def test_the_tab_says_its_name_once(self):
         got = self.page("""let head; tabHead = (...a) => { head = a; }; OFFLINE = {on: true}; $ = () => ({replaceChildren() {}}); renderDocuments(); return head;""")
