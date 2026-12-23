@@ -476,10 +476,9 @@ function oopEditor(r) {
     const form = el("div", {class: "oop-form needs-server"}, el("label", {for: "oopHsaSel"}, el("span", {text: "Paid with"}), hsa));   // Save and its fields: off offline (offline.js, #449)
     let claim = null;
     if (r.type === "pay") {
-      const near = ((DATA.oop || {}).claims || []).map(s => (DATA.costs || []).find(c => c.id === s.id)).filter(Boolean)
-        .sort((a, b) => Math.abs(dayTs(a.d) - dayTs(r.d)) - Math.abs(dayTs(b.d) - dayTs(r.d))).slice(0, 40);
       // "No claim" only when a person chose it (#1410: any mark, a tag too, read as No claim, and its Save said so)
       const linked = r.claim && r.match !== "auto" ? String(r.claim.id) : r.noClaim ? "" : "-1";
+      const near = claimsNear(((DATA.oop || {}).claims || []).map(s => (DATA.costs || []).find(c => c.id === s.id)).filter(Boolean), r.d, linked);
       claim = el("select", {id: "oopClaimSel"}, el("option", {value: "-1", text: r.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
         el("option", {value: "0", text: "No claim", selected: linked === "" || null}),
         ...near.map(c => el("option", {value: String(c.id), selected: linked === String(c.id) || null,
@@ -889,21 +888,27 @@ async function billFile(file, service, provider) {   // the bill's file, saved a
       items: [{kind: "document", date: service, title: `Bill: ${provider}`, upload: String(up), file: file.name}]})})).import_id;
   } catch (e) { api(`profiles/${pid}/uploads/${up}`, {method: "DELETE"}).catch(() => {}); throw e; }
 }
+/* the claims a menu offers: the 40 nearest a day (today without one), and the one chosen already, however far from it */
+function claimsNear(list, day, chosen) {
+  const at = dayTs(day || isoDay(Date.now())), far = c => Math.abs(dayTs(c.d) - at);
+  return [...list].sort((a, b) => far(a) - far(b)).filter((c, i) => i < 40 || String(c.id) === chosen);
+}
 function billForm(b) {   // a bill typed: new (b null) or changed
   const msg = el("p", {class: "hint", id: "billMsg"}), id = f => "bill-" + f;
   const f = (k, label, v, type = "text", more = {}) => el("label", {for: id(k)}, el("span", {text: label}),
     el("input", {id: id(k), type, autocomplete: "off", value: v == null ? "" : String(v), ...more}));
-  const near = (DATA.costs || []).filter(c => c.id != null && byId.get(c.id)).sort((x, y) => Math.abs(dayTs(x.d) - dayTs(b?.service || isoDay(Date.now())))
-    - Math.abs(dayTs(y.d) - dayTs(b?.service || isoDay(Date.now())))).slice(0, 40);
   const chosen = b && b.match === "marked" ? String(b.claim) : b && b.none ? "0" : "-1";
-  const claim = el("select", {id: id("claim")}, el("option", {value: "-1", text: b && b.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
-    el("option", {value: "0", text: "No claim yet", selected: chosen === "0" || null}),
-    ...near.map(c => el("option", {value: String(c.id), selected: chosen === String(c.id) || null,
-      text: `${fmtD(dayTs(c.d))} · ${c.prov || c.title} · billed ${usd2(c.billed)} · your share ${usd2(c.owe)}`})));
+  const offered = (day, now) => [el("option", {value: "-1", text: b && b.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
+    el("option", {value: "0", text: "No claim yet", selected: now === "0" || null}),
+    ...claimsNear((DATA.costs || []).filter(c => c.id != null && byId.get(c.id)), day, now).map(c => el("option", {value: String(c.id), selected: now === String(c.id) || null,
+      text: `${fmtD(dayTs(c.d))} · ${c.prov || c.title} · billed ${usd2(c.billed)} · your share ${usd2(c.owe)}`}))];
+  const claim = el("select", {id: id("claim")}, ...offered(b?.service, chosen));
   const form = el("div", {class: "oop-form needs-server"}, f("service", "Date of service", b?.service, "date"), f("provider", "Provider", b?.provider, "text", {size: 24}),
     f("amount", "Amount billed", b?.amount, "text", {inputmode: "decimal", size: 9}), f("due", "Due (optional)", b?.due, "date"),
     el("label", {for: id("claim")}, el("span", {text: "Its claim"}), claim),
     f("file", b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)", null, "file", {accept: ".pdf,.png,.jpg,.jpeg"}));
+  // the claims offered are those around the date of service typed; the one picked stays
+  form.querySelector("#bill-service").addEventListener("change", e => claim.replaceChildren(...offered(e.target.value, claim.value)));
   const drop = b?.file != null ? el("label", {class: "toggle"}, el("input", {type: "checkbox", id: id("drop")}), "Remove its file") : null;
   if (drop) form.append(drop);
   const back = () => { billState.edit = null; billState.first = false; keepFocus(renderCosts);   // from the empty page: back to it

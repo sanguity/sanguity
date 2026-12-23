@@ -1086,6 +1086,25 @@ class Page(unittest.TestCase):
     def summary(self, bills, **year):
         return self.run_js({"oop": {"years": [{**self.YEAR, **year}], "bills": bills}}, "(costHero('summary'), said[0])")
 
+    def test_the_claims_offered_for_a_bill_and_a_payment(self):
+        """Of many claims, a bill's form offers those around the date of service typed, and always the one chosen before,
+        so a Save with nothing changed never moves the bill to another claim; a payment's the same."""
+        costs = [{"id": n, "d": f"{2015 + n // 12}-{n % 12 + 1:02d}-10", "prov": "Pine Clinic (fictional)", "billed": 50, "owe": 10} for n in range(1, 101)]
+        data = {"costs": costs, "oop": {"claims": [{"id": c["id"]} for c in costs]}}
+        dom = """(() => { const node = (tag, a, ...kids) => { const x = {tag, a: a || {}, on: {}, dataset: {}, kids: kids.flat().filter(Boolean), append(...k) { x.kids.push(...k.flat().filter(Boolean)); },
+              replaceChildren(...k) { x.kids = k; }, addEventListener(e, f) { x.on[e] = f; }, all() { return x.kids.flatMap(k => k.all ? [k, ...k.all()] : []); },
+              querySelector(s) { return x.all().find(k => "#" + k.a.id === s) || null; }, get value() { return (x.kids.find(k => k.a.selected) || x.kids[0]).a.value; }}; return x; };
+            el = node; byId = new Map(DATA.costs.map(c => [c.id, c])); canEdit = () => true; claimHow = () => ""; })()"""
+        ids = "(s => [s.value, s.kids.slice(2).map(o => +o.a.value)])"
+        now, typed, kept = self.run_js(data, f"""({dom}, (() => {{ const f = billForm({{id: 1, service: "2023-04-12", claim: 1, match: "marked"}}), s = f.querySelector("#bill-claim"), a = {ids}(s);
+            const g = billForm(null), t = g.querySelector("#bill-claim"); g.querySelector("#bill-service").on.change({{target: {{value: "2015-06-01"}}}});
+            f.querySelector("#bill-service").on.change({{target: {{value: "2021-06-01"}}}}); return [a, {ids}(t), {ids}(s)]; }})())""")
+        self.assertEqual((now[0], len(now[1]), now[1][-1]), ("1", 41, 1), "the claim chosen, far from the bill, still chosen")
+        self.assertEqual((typed[0], set(range(1, 11)) <= set(typed[1]), len(typed[1])), ("-1", True, 40))
+        self.assertEqual((kept[0], 77 in kept[1], len(kept[1])), ("1", True, 41), "another date typed: the one chosen stays")
+        near = self.run_js(data, "claimsNear(DATA.costs, '2023-04-12', '3').map(c => c.id)")
+        self.assertEqual((len(near), near[-1]), (41, 3))
+
     def test_a_rejected_claim_reads_as_denied(self):
         """Denied on Costs is what the importers mark denied: rejected and not covered too."""
         from server.importers import claims_csv
