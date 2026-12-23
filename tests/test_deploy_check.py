@@ -88,6 +88,27 @@ class OwnPorts(unittest.TestCase):
         self.assertNotIn("uncommented", self.read(".env.example"))
 
 
+class ChangedPort(unittest.TestCase):
+    def test_the_readme_says_how_a_port_is_replaced(self):
+        """Compose adds an override's ports to compose.yaml's: a changed one needs `ports: !override`, or both are published."""
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        part = re.search(r"^### Ports and other changes of your own\n(.*?)^### ", readme, re.M | re.S).group(1)
+        self.assertIn("2.24.4", part)
+
+        class Loader(yaml.SafeLoader):
+            pass
+        Loader.add_constructor("!override", lambda loader, node: ("override", loader.construct_sequence(node)))
+        blocks = [yaml.load(b, Loader) for b in re.findall(r"```yaml\n(.*?)```", part, re.S)]
+        self.assertIn({"services": {"web": {"ports": ("override", ["127.0.0.1:${WEB_PORT:-8730}:8080"])}}}, blocks)
+        updating = re.search(r"^### Updating\n(.*?)^### ", readme, re.M | re.S).group(1)
+        self.assertIn("ports: !override", updating)
+        with open(os.path.join(ROOT, "server", "general.py"), encoding="utf-8") as f:
+            self.assertIn("ports: !override", f.read())
+
+
 class SlowStart(unittest.TestCase):
     def setUp(self):
         if not HAVE_YAML:

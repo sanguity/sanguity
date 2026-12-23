@@ -463,6 +463,17 @@ Then run `docker compose up -d --force-recreate`: starting every container again
 [updater](#one-click-updates-optional) about the file too. A command with `-f compose.yaml` leaves the file out: run
 `docker compose` without `-f`.
 
+**To change a port that's already published**, rather than add one, write `ports: !override` (Docker Compose 2.24.4 or
+later). Without it Compose adds your line to `compose.yaml`'s, and both ports are published. The list then replaces the
+service's whole list, so give every port it should have. For example, the web page for a reverse proxy on this machine only:
+
+```yaml
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-8730}:8080"
+```
+
 **If you uncommented those lines in `compose.yaml`**, as earlier versions said to, put them in `compose.override.yaml` before
 you upgrade, or the ports are no longer published afterwards and those addresses stop answering.
 
@@ -477,7 +488,8 @@ upgrading to it. CI checks every change by upgrading the previous release's data
 
 **A release install:** back up, then pick the new version and start it (if `.env` sets `SANGUITY_VERSION`, change it
 to the new version, or the old one is pulled again). The new `compose.yaml` replaces yours: first move any change you made
-in it, such as uncommented ports, to `compose.override.yaml`:
+in it, such as uncommented ports, to `compose.override.yaml` (for a port you changed rather than added, with
+`ports: !override`):
 
 ```sh
 docker compose exec app python -m server.manage backup

@@ -77,7 +77,8 @@ KINDS = {
 UPDATE = {
     "release": ("A release install", "back up, then pick the new version and start it (if .env sets SANGUITY_VERSION, "
                 "change it to the new version, or the old one is pulled again). The new compose.yaml replaces yours: first "
-                "move any change you made in it, such as uncommented ports, to compose.override.yaml:",
+                "move any change you made in it, such as uncommented ports, to compose.override.yaml "
+                "(for a port you changed rather than added, with ports: !override):",
                 ["curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml",
                  "docker compose pull && docker compose up -d"]),
     "compose": ("A checkout install", "back up, then run the update command in the checkout's folder:",
