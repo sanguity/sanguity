@@ -168,10 +168,12 @@ function mmTakingForm(m, stop) {
     stop ? el("div", {class: "jfield"}, el("label", {for: why.id, text: "Why it stopped (optional)"}), why) : null,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: stop ? "Mark as stopped" : "Mark as started again"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  const refused = fieldBad(msg);
   form.onsubmit = async ev => {
     ev.preventDefault();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) { sayIn(msg, "Give the day.", true); return day.focus(); }
-    if (day.value < min) { sayIn(msg, `${stop ? "It was taken from" : "It stopped on"} ${fmtD(dayTs(min))}: give that day or a later one.`, true); return day.focus(); }
+    refused.clear();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) return refused.at("Give the day.", day);
+    if (day.value < min) return refused.at(`${stop ? "It was taken from" : "It stopped on"} ${fmtD(dayTs(min))}: give that day or a later one.`, day);
     const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim()} : {})}, msg);
     if (!j) return;
     const name = m.name, said = stop ? `Marked ${name} as stopped on ${fmtD(dayTs(day.value))}.` : `Marked ${name} as started again on ${fmtD(dayTs(day.value))}.`;
@@ -270,11 +272,13 @@ function medEditForm(m) {
     m ? null : field("route", "Route (optional)", text("route")), field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: MM_MAX.note})),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: m ? "Save" : "Add medication"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); m ? openMedication(MEDS.find(x => x.key === m.key) || m) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  const refused = fieldBad(msg);   // (util-app.js: said under the field, which is marked)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const out = Object.fromEntries(MM_FIELDS.map(([k]) => [k, inp[k].value.trim()]));
     if (stopped && !stopped.box.checked) out.stop = out.reason = "";   // (#1683) not stopped: what was typed there, then unticked, isn't kept
-    const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
+    refused.clear();
+    const bad = refused.at;
     if (!out.name) return bad("Give the medication's name.", inp.name);
     if (own && !out.start) return bad("Give the date it started.", inp.start);
     if (out.start && out.stop && out.stop < out.start) return bad("The stop date is before the start date.", inp.stop);

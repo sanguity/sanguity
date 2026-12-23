@@ -83,6 +83,23 @@ const KIND_SHAPE = {labitem: "circle", procedure: "plus", imaging: "square",
 /* an id part unique on the page, for a form's labels and controls (a count, not a secret: nothing to guess) */
 let UID_N = 0;
 const uidNext = () => (++UID_N).toString(36) + "u";
+/* a drawer form's refusal at the field it's about: the form's one message line, msg, put under the field, which is
+   marked and described by it, both in sight (util.js fieldSaid), and said; at the form's foot it was out of sight on a
+   long form. at(words, field); clear() puts the line back at its place, empty, as each send starts and once the field is
+   typed in, so what's said next ("Saving…", the server's words) is by the button again */
+function fieldBad(msg) {
+  let home = null;
+  const clear = () => { if (home) { fieldSaid(msg, "", null, home); msg.classList.remove("bad"); home = null; } };
+  const at = (words, field) => {
+    clear();
+    home = msg.previousElementSibling;
+    msg.id ||= "said-" + uidNext();
+    fieldSaid(msg, words, field, home);
+    sayIn(msg, words, true);
+    field.addEventListener("input", clear, {once: true});
+  };
+  return {at, clear};
+}
 
 function shapeMark(shape, x, y, r, attrs = {}) {
   const poly = pts => "M" + pts.map(([dx, dy]) => `${(x + dx).toFixed(2)},${(y + dy).toFixed(2)}`).join("L") + "Z";

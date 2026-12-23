@@ -132,11 +132,13 @@ function famEditForm(x) {
     field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: 2000}), x?.note),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: x ? "Save" : "Add relative"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); x ? openFamily(famOf(x)) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  const refused = fieldBad(msg);   // (util-app.js: said under the field, which is marked)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const out = {relation: inp.relation.value.trim(), name: inp.name.value.trim(), status: inp.status.value, deathAge: inp.deathAge.value.trim(),
       note: inp.note.value.trim(), conditions: rows.map(([n, o]) => ({name: n.value.trim(), onset: o.value.trim()})).filter(c => c.name || c.onset)};
-    const bad = (t, f) => { sayIn(msg, t, true); f.focus(); };
+    refused.clear();
+    const bad = refused.at;
     if (!out.relation) return bad("Say who the relative is (mother, brother…).", inp.relation);
     const noName = rows.find(([n, o]) => !n.value.trim() && o.value.trim());
     if (noName) return bad("Give the condition's name, or leave its onset age empty.", noName[0]);
