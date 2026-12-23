@@ -193,6 +193,8 @@ function labTile(s, since, lastDraw, said = null) {   // said: its latest where 
   // "as of" (a value older than the latest draw) under the value, on a line of its own (#389, #338)
   if (!said && last.crit) c.val.append(el("span", {class: "asof"}, CRITICAL_SAID));
   if (at < (lastDraw || 0) - 2 * DAY) c.val.append(el("span", {class: "asof"}, ...keepDates(`as of ${day(at)}`)));
+  // the number before its words, where that was flagged (the test's last, not an older one of this unit's)
+  if (said && last[4] && ovNewest().get(testOf(s))?.pts.at(-1).ts === last.ts) c.val.append(" ", el("span", {class: "asof"}, ...keepDates(beforeWords(flaggedNumber(last[5] || fmtNum(last[1]), s.unit, last[4], last.crit), day(last.ts)))));
   // a nickname's name in the records and "Against a range from settings": the name's and the status's tips, said in
   // the tile's name for screen readers, and the tile's own tip, shown when it has focus (#358). The user's rename
   // only: a lab shown by Sanguity's name says nothing of the name in the records (#1335, util-app.js labRenamed). The
@@ -245,6 +247,7 @@ function ovKeyLabs(lastDraw) {
   }
   // (#1236) a test whose latest result is given in words ("Detected") and flagged by its own report: listed in its words;
   // one whose words came after its numbers isn't listed by an older number, whatever the words say
+  const flaggedB = flaggedBeforeWords(ovTodayEnd()), before = flaggedB.filter(x => keyLabs.includes(x.s.name) || keyLabs.includes(x.test) || CFG.overview.keyLabs.includes(x.test) || lastDraw && x.ts >= lastDraw - 14 * DAY);
   const unsure = [];   // the tests looked at here whose latest is in words that may be flagged or not
   for (const [t, {s, p, ts}] of words) {
     const n = newest.get(t)?.pts.at(-1).ts, picks = [...keyLabs, ...CFG.overview.keyLabs], key = picks.includes(s.name) || picks.includes(t), was = out.find(o => testOf(o.s) === t);
@@ -262,7 +265,7 @@ function ovKeyLabs(lastDraw) {
     ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
     : (bare && bare === looked ? "No latest result here has a reference range to be outside of"
       : `${unsure.length ? `${NONE_IN_NUMBERS} is` : "Nothing"} outside its reference range at its latest result${noRangeWords(bare, looked)}${unplacedWords(vague)}`)
-      + (unsure.length ? `; ${wordsNotJudged(unsureNames)}` : "") + "."});
+      + (unsure.length ? `; ${wordsNotJudged(unsureNames)}` : "") + (before.length ? "; flagged before a latest result in words:" : ".")});
   const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
     if (o.words) {   // (not a press: Labs charts numbers)
@@ -278,10 +281,11 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "r", text: refText(o.last)}),
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.last.crit ? `, ${o.streak > 1 ? "the latest " : ""}${CRITICAL_SAID}` : "") + (o.old ? ", not repeated since" : "")})));
   }
+  for (const x of before) flags.append(el("p", {class: "ov-out-say ov-before"}, ...keepDates(flaggedBeforeSaid([x]).slice(2) + ".")));   // not counted: its latest is the words
   if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsureNames) + "."}));
   if (out.length && bare + vague) flags.append(el("p", {class: "hint ov-bare", text: (noRangeWords(bare, looked) + unplacedWords(vague)).slice(2) + "."}));
   if (out.length > 14) flags.append(el("p", {class: "hint", text: `${out.length - 14} more in Labs.`}));
-  flags.append(...present(ovLeftOut(out)));
+  flags.append(...present(ovLeftOut(out, flaggedB.length - before.length)));
   const groups = labGroups(shown);   // the series themselves, each looked up by itself (#438)
   // one line of hint, the dates; the rest behind its ⓘ (#280, #460). The year said once, at the end, when both dates
   // share it, as the header says the draw: the hint's type (#1270) took two lines for both at 390 px
@@ -302,7 +306,7 @@ function ovKeyLabs(lastDraw) {
    Labs' Latest counts them (each series; its results at its latest time, up to today, #1356), in its words, as a link to
    it on everything on file, where they all are; null for none. Not a unit's series whose test has a later result in
    another (#1648): its own latest isn't the test's */
-function ovLeftOut(listed) {
+function ovLeftOut(listed, before = 0) {   // before: the labs flagged before a latest result in words that the list leaves out
   const end = ovTodayEnd(), key = s => s.name + "\n" + s.unit, had = new Set(listed.map(o => key(o.s)));
   const newest = ovNewest(), inWords = ovWords(), past = s => s.pts.findLast(p => p.ts < end)?.ts < newest.get(testOf(s))?.pts.at(-1).ts;
   const later = s => { const w = inWords.get(testOf(s)), n = newest.get(testOf(s))?.pts.at(-1).ts; return w && (w.ts > n || w.p.flag && w.ts >= n); };
@@ -310,7 +314,8 @@ function ovLeftOut(listed) {
   // (#1236) a test whose latest is in words its report flags, counted as one flagged by its report: once, by those
   const flaggedIn = [...inWords].filter(([t, w]) => w.p.flag && !listed.some(o => testOf(o.s) === t) && !(newest.get(t)?.pts.at(-1).ts > w.ts)).map(([t]) => t);
   const k = rest.length + flaggedIn.length, outside = rest.filter(last => last.some(p => flagOut(p[4]))).length;
-  const words = k && shownTabs().includes("labs") && labsOutWords(k, outside, k - outside, n => `at ${n > 1 ? "their" : "its"} latest result${n > 1 ? "s" : ""}`, true);
+  const words = shownTabs().includes("labs") && [k && labsOutWords(k, outside, k - outside, n => `at ${n > 1 ? "their" : "its"} latest result${n > 1 ? "s" : ""}`, true),
+    before && `${before.toLocaleString("en-US")} other lab${before === 1 ? " was" : "s were"} flagged before a latest result in words`].filter(Boolean).join("; ");
   if (!words) return null;
   return el("p", {class: "ov-out-say"}, el("a", {href: "#labs-latest", text: words + ".", onclick: ev => {
     if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button)) periodVisit("all");   // for this visit: the saved period stays

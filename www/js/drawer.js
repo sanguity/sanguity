@@ -483,7 +483,10 @@ function resultFinding(ds, at, of) {
   const rows = ds.flatMap(([d, ev]) => (d?.rows || []).map((row, i) => { const p = rowPoint(d, i, ev), f = rowFlag(d, i, ev, p);
     return [f, p ? labHasRange(p.p) : !!f || !!String(row[3] ?? "").trim(), !!p && rangeUnplaced(p.p)]; }));   // a range: its result's, else its report's as printed
   const said = drawFinding(at, {flags: rows.map(r => r[0]), of, ranged: rows.map(r => r[1]), unplaced: rows.map(r => r[2])});
-  return said ? el("p", {class: "ov-feat-find res-find", text: said + "."}) : null;
+  // a result of the day in words whose test's last number, of an earlier day, was flagged
+  const day = isoDay(at), given = new Set(ds.flatMap(([d]) => (d?.rows || []).map(row => String(row[1] ?? "").trim())));   // (one panel's: of its own words)
+  const before = flaggedBeforeWords(dayTs(day) + DAY / 2).filter(x => isoDay(x.ts) === day && isoDay(x.p.ts) !== day && (!of || given.has(x.words.trim())));
+  return said ? el("p", {class: "ov-feat-find res-find", text: said + flaggedBeforeSaid(before) + "."}) : null;
 }
 /* a report's range as printed, read by the page's one reader (ranges.js valueRead, #874): its two ends ("3.5 - 5.1",
    "0.70-1.30"), or its one bound ("<5", "> OR = 60") -> {lo, hi}, or null for text ("Negative") */

@@ -189,7 +189,10 @@ function renderLatest() {
     else if (show === "new") { if (s.pts.some(ltIsNew) && !words.some(w => w.s === s)) out++; }
     else if ((show === "all" || !pts.length) && !words.some(w => w.s === s)) none++;
   }
-  const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f));   // (#1236: Flagged only keeps those their report flags)
+  // the number before a latest result in words, flagged, said whatever the period or Show leaves out, in the view's line too
+  const flaggedB = flaggedBeforeWords(state.to).filter(x => words.some(w => testOf(w.s) === x.test) && !rows.some(r => testOf(r.s) === x.test && ltFlagged(r)));
+  for (const w of words) { const x = flaggedB.find(x => x.test === testOf(w.s) && x.ts === w.last.ts); if (x) [w.before, w.unit, w.flagged] = [ckLast(x.s.pts.filter(p => p.ts <= x.p.ts)), x.s.unit, true]; }
+  const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f || w.flagged));   // (#1236: Flagged only keeps those their report flags)
   const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length + words.length, k = shown.length + wordsShown.length;
   const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length + wordsShown.filter(w => ltIsNew(w.last)).length;   // as New alone counts them
   $("#ltQn").textContent = (k < n ? `${k || "None"} of ${n} lab${n === 1 ? "" : "s"}` : `${n} lab${n === 1 ? "" : "s"}`) + (f.flagged ? ", flagged only" : "");
@@ -218,7 +221,7 @@ function renderLatest() {
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
   const unsure = expectedFirst([...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)], x => (x.words || x.last).other).map(x => nice(x.s.name));
-  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure, rows.filter(r => !r.last.some(labHasRange)).length, rows.filter(r => r.last.some(rangeUnplaced)).length);
+  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure, rows.filter(r => !r.last.some(labHasRange)).length, rows.filter(r => r.last.some(rangeUnplaced)).length, flaggedBeforeSaid(flaggedB));
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
   ltSaid = says.filter(x => typeof x === "string" && !/^\s*·?\s*$/.test(x)).join("").trim(); ltN = n;
@@ -232,9 +235,9 @@ function renderLatest() {
       el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show === "new" ? null : show === "day" ? by.get(s).last : by.get(s).pts))))].filter(Boolean)));
   wordsShown.push(...shown.filter(r => r.words?.f).map(r => ({s: r.s, last: r.words})));
   $("#ltWordsBox").replaceChildren(...wordsShown.length ? [el("h3", {class: "ov-panel lab-panel", text: "Results given in words"}),
-    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last, before}) =>
+    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last, before, unit}) =>
       el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), last.f ? [" ", el("span", {class: "st " + last.f.cls, text: `${last.f.mark} ${last.f.word}`})] : "", ", ", el("span", {class: "s", text: fmtD(last.ts)
-      + (before ? ` (before it: ${before.map(p => [p[5] || fmtNum(p[1]), s.unit, flagWord(p[4])].filter(Boolean).join(" ")).join("; ")}, ${fmtD(before[0].ts)})` : "")}))))] : []);
+      + (before ? ` (before it: ${before.map(p => flaggedNumber(p[5] || fmtNum(p[1]), unit ?? s.unit, p[4], p.crit).trim()).join("; ")}, ${fmtD(before[0].ts)})` : "")}))))] : []);
 }
 /* the latest draw day's line (#1259): its date, and a link to its drawer, each lab day of it (a day of two imports has
    two, each named by where it came from, numbered where that's the same), where its results are and its PDF (#1258) */
