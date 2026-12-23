@@ -455,7 +455,8 @@ function pdfCard(url, title) {
 /* the result a drawer row shows, {s, p}, or null (a text result): of the series the server matched the row to (d.series,
    server/records.py _row_series: by the row's name or its canonical one, so a report's "Glucose" is Labs' "Glucose,
    Blood", #782), else the one with the row's name; in the row's import, on its day, with its value as reported (or
-   its one result that day). A row of a lab event merged into this one is in the import and on the day it came in
+   its one result that day, but for a row given in words that are a result of their own, which keeps them and its own
+   flag: "Reactive" beside a 0.3 read as the 0.3). A row of a lab event merged into this one is in the import and on the day it came in
    (d.rowsFrom, #972: server/edits.py) */
 const rowSaid = t => { const r = valueRead(t); return r ? r.c + r.x : String(t ?? "").trim(); };   // (ranges.js's one reader, #874)
 function rowPoint(d, i, ev) {
@@ -464,7 +465,7 @@ function rowPoint(d, i, ev) {
   const imp = from ? from[0] : ev.imp, day = from ? isoDay(zParse(from[1])) : isoDay(ev.ts);
   for (const s of DATA.labs) {
     if (s.watch || s.name !== name || (imp != null && s.imp != null && s.imp !== imp)) continue;
-    const on = s.pts.filter(p => isoDay(p.ts) === day), p = on.find(p => rowSaid(p.orig ? p.orig.v : p.said || p[5] || p[1]) === v) || (on.length === 1 ? on[0] : null);
+    const on = s.pts.filter(p => isoDay(p.ts) === day), p = on.find(p => rowSaid(p.orig ? p.orig.v : p.said || p[5] || p[1]) === v) || (on.length === 1 && !(s.txt || []).some(q => isoDay(zParse(String(q[0]))) === day && rowSaid(q[1]) === v) ? on[0] : null);
     if (p) return {s, p};
   }
   return null;
