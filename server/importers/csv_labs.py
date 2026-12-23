@@ -549,7 +549,7 @@ def _is_unit(s, touching=False):
     """Whether text after a number is a unit and nothing else, by its shape: one written alone, or parts joined by "/"
     ("mg/dL", "x10^3/mcL", "mL/min/1.73 m2"); never "O.2 mmol/L", "or 90", or "x10^3", which is part of the number.
     touching: no space between them, so a letter like a digit starts one only in a unit known ("5IU/L", never "1Og/dL")."""
-    s = " ".join(s.lower().replace("µ", "u").replace("μ", "u").split())
+    s = " ".join(s.lower().replace("µ", "u").replace("μ", "u").replace("e.u.", "eu").split())
     if not s or len(s) > 40 or s in ("n/a", "h/l", "l/h"):
         return False
     start = re.match(r"[a-z]*", s)[0]
@@ -565,7 +565,7 @@ def _is_unit(s, touching=False):
 
 # (_same_unit) spellings common.unit_norm leaves as they are, in what it's given
 _RESPELL = [(re.compile(rx), to) for rx, to in (
-    (r"µ|μ", "u"), (r"mcg", "ug"), (r"mcl", "ul"), (r"\b(?:thousands?|thous|tsd\.?)/", "k/"), (r"\b(?:millions?|mill|mio\.?)/", "m/"),
+    (r"µ|μ", "u"), (r"\be\.u\.", "eu"), (r"mcg", "ug"), (r"mcl", "ul"), (r"\b(?:thousands?|thous|tsd\.?)/", "k/"), (r"\b(?:millions?|mill|mio\.?)/", "m/"),
     (r"\b(?:billions?|bil|mrd\.?|gpt)/", "10^9/"), (r"\b(?:trillions?|tpt|t)/", "10^12/"), (r"\bunits?\b", "u"), (r"\buiu/ml|\buu/ml|\bmiu/l", "mu/l"),
     (r"(\d) ?(?:hours|hrs?)\b", r"\1h"), (r"(?<=/)(?:hours|hrs?)\b", "h"), (r"(/m?m?g) (?:creatinine|creat|crea|krea|cr)$", r"\1"),
     (r"^% ?(?:of )?(?:total )?(?:hgb|hb|hemoglobin|a1c|hba1c)$", "%"))]
