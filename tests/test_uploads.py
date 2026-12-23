@@ -488,6 +488,10 @@ class Uploads(unittest.TestCase):
 
     def test_open_plain(self):
         u, _ = self.upload({"a/labs.csv": LAB_CSV, "b/summary.xml": CCDA})
+        # a temporary folder of its own: another run of these tests puts its copies in the shared one
+        own = mock.patch.object(tempfile, "tempdir", tempfile.mkdtemp(dir=TMP))
+        own.start()
+        self.addCleanup(own.stop)
         with uploads.open_plain(self.db, self.pid, u) as files:
             self.assertEqual(sorted(files), ["a/labs.csv", "b/summary.xml"])
             tmp = os.path.dirname(os.path.dirname(files["a/labs.csv"]))
@@ -511,7 +515,6 @@ class Uploads(unittest.TestCase):
                 pass
         # no room in the temporary folder for its decrypted copy (#592: the TrueNAS app's tmpfs): refused before
         # anything is decrypted, saying how much it needs; and so is one that fills it as it's decrypted
-        from unittest import mock
         before = set(os.listdir(tempfile.gettempdir()))
         with mock.patch.object(uploads.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10**9, 10**9 - 100, 100)):
             with self.assertRaises(uploads.UploadError) as e:
