@@ -283,7 +283,8 @@ their `ver`, else the server of the connection that pulled them), keys a record 
 holds naming its server, and places no row of its own in another source's lab event; a record a connection to its
 server saved saying no source is its own (#1021: a server sending a stable `meta.source` names itself so in `ver`,
 not by its address). Other importers say a record's source in `ver` too where the file says it (#968: `{"source": ...}`, a
-C-CDA's custodian on each entry named by its own id, a CareSpace export's clinic on its documents), so another
+C-CDA's custodian on each entry named by its own id, a CareSpace export's clinic on its documents,
+allergies and vaccines, a MyChart visit record's custodian on its medicines, problems, allergies and vaccines), so another
 clinic's with the same id is added as its own (`ccda:<source>|<root>^<extension>`), and a record is updated in place
 only from its own source where both say one. `ver` is stored, never served; a series adds only the
 points (time and value as reported) the profile doesn't have, and a

@@ -8,7 +8,9 @@ An export is a folder laid out like this (the file names carry the portal's name
     letters/<portal>_letters.json                              letters
     documents/[<folder>/]<YYYY-MM-DD>_<name>[_<n>].<ext>       documents
     visit-records/**/*.xml, *.zip                              C-CDA visit records ("Download my record"): visits,
-                                                               body weights and the vital signs taken at each visit
+                                                               body weights, the vital signs taken at each visit,
+                                                               medicines, problems, allergies, vaccines and family
+                                                               history; the sections not read are named
     admissions.json                                            optional: {"admissions": [{"admit", "discharge", "where"}]}
 
 One upload may hold several exports, each in its own folder (one per health system), as build.py reads a primary
@@ -135,6 +137,7 @@ class _Out:
         self.labs, self.panel_votes = {}, collections.defaultdict(collections.Counter)
         self.weights, self.warnings = {}, []
         self.seen_visits, self.stay_days = set(), set()
+        self.problems, self.family = [], []   # the visit records' (_add_lists)
         self.json_spent = [0]   # what the export's JSON read so far takes, by common.json_cost
         self.not_finite = [0]   # (#1218) numbers no browser can read, left out (common.finite_json)
 
@@ -497,6 +500,51 @@ def _vitals(out, doc, tag):
         out.panel_votes[name]["Vitals"] += 1
 
 
+LISTS = ("vitals", "meds", "problems", "allergies", "immunizations", "family")   # the sections of a visit record read
+
+
+def _lists(held, undated, doc, n):
+    """The visit record's medicines, problems, allergies, vaccines and family history, as the C-CDA importer reads them,
+    into held: {what names the record: (its visit record's date and number, [(its list, the record, its details)])}.
+    Every visit record repeats these lists, so each record is held once, as the latest visit record has it: one
+    stopped or resolved since is. undated: {medicine without a start date}."""
+    got = ccda._Out()
+    undated.update(ccda._meds(doc, got))
+    for read in (ccda._problems, ccda._allergies, ccda._immunizations, ccda._family):
+        read(doc, got)
+    at = (ccda._when(doc.root) or "", n)
+    for kind, items in (("events", got.events), ("problems", got.problems), ("family", got.family)):
+        for x in items:
+            det = got.details.get(x["id"]) if kind == "events" else None
+            if ":h:" not in x["key"] and doc.org:   # (#968) named by its own id: whose it is
+                x["ver"] = {"source": doc.org}
+            who = (kind, x["key"]) if kind == "family" else (x.get("k") or x.get("type"), _name(x), (x.get("t") or x.get("date") or "")[:10],
+                                                             ((det or {}).get("instructions") or "").lower())
+            if who not in held or held[who][0] < at:
+                held[who] = (at, [(kind, x, det)])
+            elif held[who][0] == at:
+                held[who][1].append((kind, x, det))
+
+
+def _name(x):
+    return (x.get("title") or x.get("name") or x.get("relation") or "").lower()
+
+
+def _add_lists(out, held):
+    """What _lists held, into the records: of one id and name in two visit records (a medicine whose directions
+    changed), the latest's alone."""
+    latest = {}   # (key, name) -> the visit record it's taken from
+    for at, items in sorted(held.values(), key=lambda v: v[0], reverse=True):
+        for kind, x, det in items:
+            if ":h:" not in x["key"] and latest.setdefault((kind, x["key"], _name(x)), at) != at:
+                continue
+            if kind == "events":
+                out.add(x["t"], x["k"], x["title"], x["sub"], det, key=x["key"], ver=x.get("ver"))
+            else:
+                key = out.unique(NAME + x["key"][len("ccda"):], kind, _name(x), x.get("date"), x.get("status"))
+                (out.problems if kind == "problems" else out.family).append({**x, "key": key})
+
+
 # ------------------------------------------------------------------ the importer
 
 def _export(out, files, root, parts, org=None, tag=None):
@@ -528,16 +576,27 @@ def _export(out, files, root, parts, org=None, tag=None):
             _letters(out, let)
     _documents(out, files, root, org)
     cda = types.SimpleNamespace(warnings=[])
-    for doc in _cda_docs(cda, files, root):   # one at a time (#1186)
+    held, undated, unread = {}, set(), collections.Counter()
+    read = LISTS + (("results",) if parts.get("results") else ())   # its results are the export's own
+    for n, doc in enumerate(_cda_docs(cda, files, root)):   # one at a time (#1186)
         if named:   # named by the caller (build.py, from sources.json): the visit records' stays and visits use it too
             doc.org = org
+            doc.src = org or doc.src
         ccda.whose(doc.root)
+        _lists(held, undated, doc, n)
+        unread.update(ccda.unread_sections(doc, read))
         _weights(out, doc, org)
         _vitals(out, doc, tag)
         ee = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter")
         if ee is not None:
             ccda._visit(doc, out, ee)
         del doc, ee
+    _add_lists(out, held)
+    undated = sorted(undated - {x["title"] for _, items in held.values() for kind, x, _ in items if kind == "events"})
+    if undated:
+        cda.warnings.append(ccda.undated_said("The visit records", undated))
+    if unread:
+        cda.warnings.append(f"The visit records' sections Sanguity doesn't read were left out: {ccda.sections_said(unread)}.")
     out.warnings[mark:mark] = cda.warnings
 
 
@@ -610,10 +669,12 @@ def parse(files, org=None, tag=None):
         out.warnings.append(not_finite_left_out(out.not_finite[0]))
     series = _series_list(out)
     out.events.sort(key=lambda e: e["t"])
-    if not (out.events or series):
+    if not (out.events or series or out.problems or out.family):
         if out.warnings:
             raise ValueError("Nothing in the Epic MyChart export could be read. " + " ".join(out.warnings[:3]))
         out.warnings.append("The Epic MyChart export was read but held no results, messages, letters, documents or visits.")
-    data = {"events": out.events, "details": out.details, "labs": series, "costs": [], "upcoming": [], "problems": [],
+    data = {"events": out.events, "details": out.details, "labs": series, "costs": [], "upcoming": [], "problems": out.problems,
             "clinicWeights": sorted(out.weights.values())}
+    if out.family:
+        data["familyHistory"] = out.family
     return {"data": data, "warnings": out.warnings}

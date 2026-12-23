@@ -284,6 +284,41 @@ class Edges(unittest.TestCase):
                                [12, None, "L", ">", ">12.0"], [12, None, "", "", "≥ 12.0"], [12, 16, "L", "", "12.0-16.0 g/dL"],
                                [None, None, "", "", "See note"]])
 
+    def edited(self, case="full", ccd=lambda x: x, rows=()):
+        """What parse() gives for a copy of the export with its C-CDA edited and lab results added."""
+        with tempfile.TemporaryDirectory() as d:
+            dst = copy(case, d)
+            p, q = os.path.join(dst, "carespace_ccd_full.xml"), os.path.join(dst, "api", "lab_results.json")
+            with open(p, encoding="utf-8") as f:
+                x = f.read()
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(ccd(x))
+            with open(q, encoding="utf-8") as f:
+                doc = json.load(f)
+            doc["data"] += [{**doc["data"][0], **r} for r in rows]
+            with open(q, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            out = carespace.parse(reg.files_in(dst))
+        self.assertEqual(reg.check(out), [])
+        return out
+
+    def test_allergies_and_vaccines_are_read_or_named(self):
+        """They were dropped without a word: read where the section has entries, as a C-CDA's are; one that is only a
+        table to read, and any other section, is named with how many rows it has."""
+        add = lambda body: lambda x: x.replace("</structuredBody>", f"<component>{body}</component></structuredBody>")   # noqa: E731
+        table = "<text><table><thead><tr><th>Allergen</th></tr></thead><tbody><tr><td>Penicillin</td></tr><tr><td>Latex</td></tr></tbody></table></text>"
+        entry = ('<entry><act classCode="ACT" moodCode="EVN"><id root="1.2.4" extension="a1"/><statusCode code="active"/><entryRelationship typeCode="SUBJ"><observation>'
+                 '<effectiveTime><low value="20200101"/></effectiveTime><participant typeCode="CSM"><participantRole><playingEntity><code code="7980" displayName="Penicillin G"/>'
+                 '</playingEntity></participantRole></participant></observation></entryRelationship></act></entry>')
+        read = self.edited(ccd=add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'))
+        allergy, = [p for p in read["data"]["problems"] if p["type"] == "Allergy"]
+        self.assertEqual((allergy["name"], allergy["src"], allergy["key"], allergy["ver"]), ("Allergy: Penicillin G", ORG, "carespace:1.2.4^a1", {"source": ORG}))
+        self.assertEqual(read["warnings"], [])
+        named = self.edited(ccd=add(f"<section><title>ALLERGIES</title>{table}</section>"))
+        self.assertEqual(len(named["data"]["problems"]), 2)
+        self.assertEqual(named["warnings"], ["The export's sections Sanguity doesn't read were left out: ALLERGIES (2 entries). "
+                                             "Add what you need from them by hand."])
+
     def test_repeated_rows_are_left_out_not_keyed_twice(self):
         with tempfile.TemporaryDirectory() as d:
             dst = copy("full", d)
