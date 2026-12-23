@@ -10,12 +10,15 @@ It starts only on the phone app's own data (check_install, before the start writ
 but the person, whom the meta row "phone_person" names by id, so an account of someone's own named "phone" is never taken
 for them; and before they're made, one with no setup code waiting and no profile, which a server's install has before its
 first account. on_start makes them once; a start cut short before that leaves none of these, and the next one makes them.
+The app hands the key over before each start (crypto.keyring.hand_over): with none, or another one than the records', the
+start stops with atrest.NoKey, and no key is ever made here. A database a newer version wrote stops it with Newer, and an
+older one is copied before the start brings it up to date (copy_before_update).
 What the start prints is for a server's log, and names its folders: quiet_start leaves it out.
 Nothing contacts the outside (net.py), and only the import worker runs (main.background_workers).
 """
-import contextlib, functools, logging, os, secrets, sqlite3, sys, threading, urllib.parse
+import contextlib, errno, functools, logging, os, secrets, sqlite3, sys, threading, time, urllib.parse
 
-from . import accounts, config, db as dbm
+from . import accounts, config, crypto, db as dbm
 
 PERSON = "phone"   # the built-in person's username
 PERSON_META = "phone_person"   # the meta row naming them, by account id
@@ -23,11 +26,18 @@ SESSION_SECONDS = 7200   # what a request's session says it has left: made anew 
 NOT_OWN_SAID = "Phone mode runs only on the phone app's own data. This folder has other accounts."
 BOTH_SAID = "Phone mode and demo mode can't both be on."
 SERVER_SAID = "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment."
+COPY_DAYS = 30   # how long the copy made before an update stays
 log = logging.getLogger("sanguity")
 
 
 class PhoneBroken(RuntimeError):
     """The person isn't as on_start made them: the request answers 500 (fail closed), never another account."""
+
+
+class Newer(SystemExit):
+    """The start stops because a newer version of the app wrote the database. The phone app tells it from other stops by
+    why."""
+    why = "newer"
 
 
 def _person_id(db):
@@ -44,10 +54,20 @@ def _not_own(db):
     return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
 
 
+def _opened(mode):
+    """The database, to be closed after a with, opened in mode (SQLite's: "ro", or "rw", which never makes one)."""
+    db = sqlite3.connect(f"file:{urllib.parse.quote(config.DB_PATH)}?mode={mode}", uri=True, timeout=10)
+    db.row_factory = sqlite3.Row
+    return contextlib.closing(db)
+
+
 def _own_or_stop(mode):
-    """check_install's look at the database, opened in mode (SQLite's: "ro", or "rw", which never makes one)."""
-    with contextlib.closing(sqlite3.connect(f"file:{urllib.parse.quote(config.DB_PATH)}?mode={mode}", uri=True, timeout=10)) as db:
-        db.row_factory = sqlite3.Row
+    """check_install's look at the database, opened in mode (_opened)."""
+    with _opened(mode) as db:
+        try:
+            dbm._refuse_newer(db)   # first: what's asked next may not be in a newer one
+        except SystemExit as e:
+            raise Newer(str(e)) from None
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").fetchone():
             return   # a first start stopped before its first schema step
         if _not_own(db):
@@ -55,11 +75,11 @@ def _own_or_stop(mode):
 
 
 def check_install():
-    """Stop the start (exit code 1) beside demo mode or on data that isn't the phone app's own (_not_own), before any
-    schema step. The database is read without writing to it, but for one case: a process killed in the middle of a write
-    can leave a journal, which SQLite undoes that write from before anything can be read, and only a connection that may
-    write can. It's then opened so, and that undoing is all that's written. One that can't be read stops the start with
-    SQLite's error."""
+    """Stop the start (exit code 1) beside demo mode, on a newer version's database (Newer) or on data that isn't the
+    phone app's own (_not_own), before any schema step. The database is read without writing to it, but for one case: a
+    process killed in the middle of a write can leave a journal, which SQLite undoes that write from before anything can
+    be read, and only a connection that may write can. It's then opened so, and that undoing is all that's written. One
+    that can't be read stops the start with SQLite's error."""
     if config.DEMO:
         raise SystemExit(BOTH_SAID)
     if not os.path.exists(config.DB_PATH):
@@ -70,6 +90,56 @@ def check_install():
         if e.sqlite_errorcode != sqlite3.SQLITE_READONLY_ROLLBACK:
             raise
         _own_or_stop("rw")
+
+
+def holds_records():
+    """Whether the data folder has a profile, or a database that can't be read, which may: the phone app makes a new key
+    only where this says no. Needs no key, and writes nothing."""
+    try:
+        os.stat(config.DB_PATH)
+        with _opened("ro") as db:
+            return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
+                        and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except (OSError, sqlite3.Error):
+        return True
+
+
+def _remove(*paths):
+    for p in paths:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(p)
+
+
+def copy_before_update():
+    """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
+    in place of the last such copy once it's whole. One older than COPY_DAYS is deleted. Raises OSError (ENOSPC) with
+    no room for it, the database and the last copy as they were."""
+    copy = os.path.join(config.DATA_DIR, "before-update.db")
+    part = copy + ".part"
+    parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
+    _remove(*parts)   # a stop part-way left them; SQLite would play an old journal into the new copy
+    with contextlib.suppress(FileNotFoundError):
+        if os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
+            _remove(copy)
+    if not os.path.exists(config.DB_PATH):
+        return
+    with _opened("ro") as db:
+        if not 0 < db.execute("PRAGMA user_version").fetchone()[0] < len(dbm.SCHEMA):   # 0: nothing in it yet
+            return
+        try:
+            os.close(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))   # the start's umask isn't set yet
+            with contextlib.closing(sqlite3.connect(part, isolation_level=None)) as to:
+                db.backup(to)
+                to.execute("PRAGMA journal_mode=DELETE")   # one file, with no log beside it
+            with open(part, "rb+") as f:
+                crypto.replace_synced(f, part, copy)
+        except (OSError, sqlite3.Error) as e:
+            _remove(*parts)
+            if getattr(e, "errno", None) == errno.ENOSPC or getattr(e, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None   # without the path
+            raise
 
 
 class _Unheard:
@@ -86,14 +156,15 @@ class _Unheard:
 
 @contextlib.contextmanager
 def _quiet():
-    """Nothing this thread prints is heard, and a stop's words name the data folder and the key file as that, not by
-    their paths."""
+    """Nothing this thread prints is heard, and a stop, still of its own kind (NoKey, Newer), names the data folder and
+    the key file as that, not by their paths."""
     with contextlib.redirect_stdout(_Unheard(sys.stdout)) if sys.stdout is not None else contextlib.nullcontext():
         try:
             yield
         except SystemExit as e:
-            said = str(e).replace(config.KEY_FILE, "the key file").replace(config.DATA_DIR, "the data folder")
-            raise SystemExit(said) from None
+            e.code = str(e).replace(config.KEY_FILE, "the key file").replace(config.DATA_DIR, "the data folder")
+            e.args = (e.code,)
+            raise e from None
 
 
 def quiet_start(lifespan):

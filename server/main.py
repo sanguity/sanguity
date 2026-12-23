@@ -123,6 +123,7 @@ def background_workers() -> list:
 async def lifespan(app):
     if config.PHONE:
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
+        phone.copy_before_update()   # an older database, before its schema steps
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
     if config.DEMO:
