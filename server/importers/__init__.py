@@ -308,6 +308,10 @@ def _items(files, mod, zips, mods):
     items = []
     for m in sorted((m for m in mods if hasattr(m, "exports")), key=lambda m: (not hasattr(m, "own"), m is not mod, m.NAME)):
         for root, held in m.exports(pool).items():
+            # an export found inside a dropped folder's zip is that zip's, which is what can be added again
+            held = {r for r in held if r not in zips or zips[r].startswith(root)}
+            if not held:
+                continue
             items.append((root.rstrip("/") or min(held, key=lambda r: (r.count("/"), r)), root, {r: pool[r] for r in held}))
             for r in held:
                 del pool[r]
