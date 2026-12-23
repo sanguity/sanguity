@@ -430,6 +430,22 @@ class Layouts(Written):
         self.assertEqual(([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]), ([14.2], ["1l.9"]))
         self.assertEqual(out["warnings"], ["1 value isn't a number, so it was kept as a text result, not charted: n.csv line 2 ('1l.9')."])
 
+    def test_a_range_in_brackets_is_read_and_one_unread_said(self):
+        def read(rng, **more):
+            row = {"test": "Probe", "date": "2025-01-01", "value": "12", "range": rng, **more}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["lo"], r["hi"], r["edge"], r["flag"], r["range"], r["unread"]
+        for rng, got in (("(0-4)", (0, 4, "", "H")), ("[0 - 4]", (0, 4, "", "H")), ("( <12 )", (None, 12, "<", "H")), ("(>=60)", (60, None, "", "L"))):
+            self.assertEqual(read(rng), (*got, rng, []), rng)
+        for rng in ("(0-4) (5-9)", "Adult 0-4", "see note 2"):
+            self.assertEqual(read(rng), (None, None, "", "", rng, [("range", rng)]), rng)
+        self.assertEqual(read("see note 2", low="0", high="4")[3:], ("H", "see note 2", []), "the limits' own columns say it")
+        self.assertEqual(read("Negative")[5], [])
+        out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Range\n2025-01-01,Potassium,4.4,adult 3.5-5.1\n"))
+        self.assertEqual(out["warnings"], ["1 range couldn't be read, so it isn't used for the flag: n.csv line 2 ('adult 3.5-5.1')."])
+        out = csv_labs.parse(self.write("n.tsv", "Date\tTest\tValue\tRange\n2025-01-01\tPlatelets\t1,250\t(150.0-400.0)\n"))
+        self.assertEqual(out["data"]["labs"][0]["pts"][0][1:5], [1250, 150.0, 400.0, "H"])   # its numbers show the file's decimal mark
+
     def test_two_columns_for_one_part_are_said(self):
         """The first of two columns that could be one part of a result is read, and the review says which, before Add."""
         said = "n.csv: more than one column could be {}: “{}” (column {}) was read, and {} left out. If that's the wrong one, take it out of the file and upload it again."
