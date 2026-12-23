@@ -867,10 +867,16 @@ def build(db, pid, uid, profile_name, opts):
 def allergy_level(r):
     """(#1373) An allergy's severity and criticality in one cell, as recorded ("Severe · Criticality: High"), the
     Overview's words; an empty one is left out, so never a label with nothing after it. Where records disagree, each
-    word with the sources that give it, the worst first: "Severe (Clinic B), Mild (Clinic A)"."""
+    word with the sources that give it, the worst first: "Severe (Clinic B), Mild (Clinic A)"; one that can't be put
+    in that order says so."""
+    def word(said, w, srcs):
+        odd = problems.unranked(said, w)
+        after = ", ".join([*srcs, *(["not ranked here"] if odd else [])])
+        return (f"“{w}”" if odd else w) + (f" ({after})" if after else "")
+
     def words(k):
         said = (r.get("said") or {}).get(k)
-        return ", ".join(w + (f" ({', '.join(srcs)})" if srcs else "") for w, srcs in said) if said else r.get(k) or ""
+        return ", ".join(word(said, w, srcs) for w, srcs in said) if said else r.get(k) or ""
     severity, criticality = words("severity"), words("criticality")
     return " · ".join(x for x in (severity, f"Criticality: {criticality}" if criticality else "") if x)
 

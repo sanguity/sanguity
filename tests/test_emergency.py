@@ -764,6 +764,35 @@ class Problems(unittest.TestCase):
         ((r,), _, _) = problems.allergies({"problems": [a, {**a, "src": "Clinic C", "date": "2020-01-01"}]})
         self.assertEqual((summary.allergy_level(r), r["src"]), ("Mild · Criticality: Low", "Clinic C"), "records that agree: said once")
 
+    def test_severities_in_the_records_own_wordings(self):
+        """C-CDA's and SNOMED's names for a severity, and other words for one, are graded as the plain ones; a word that
+        can't be graded is said to be so, with its source, never put under a mild one as if it were less."""
+        rec = lambda src, date, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "reactions": [], "src": src, "date": date, **k}   # noqa: E731
+        one = lambda *rows: problems.allergies({"problems": list(rows)})[0][0]   # noqa: E731
+        mild = rec("Clinic A", "2024-01-01", severity="Mild")
+        for words, said in (("Life threatening severity", "life threatening"), ("Life-threatening", "life-threatening"), ("Fatal", "fatal"), ("Fatal reaction", "fatal"),
+                            ("Severe (severity modifier)", "severe"), ("Severe reaction", "severe"), ("High", "high"), ("Very severe", "very severe"),
+                            ("Moderate (severity modifier)", "moderate"), ("Medium", "medium"), ("Mild to moderate", "mild to moderate"), ("Moderate to severe", "moderate to severe")):
+            for b in (rec("Hospital B", "2010-01-01", severity=words), rec("Hospital B", "2025-01-01", severity=words)):
+                r = one(mild, b)
+                self.assertEqual((r["severity"], r["src"], emergency.allergy_line(r)), (words, "Hospital B", f"Penicillin, {said} (also recorded as mild)"))
+        for words, level in (("Life threatening severity", True), ("Severe (severity modifier)", True), ("High", True), ("Fatal", True), ("Moderate to severe", False),
+                             ("Mild (qualifier value)", False), ("Not severe", False), ("Non-severe", False), ("", False)):
+            self.assertEqual(problems.grave(words), level, words)
+        r = one(rec("Hospital B", "2025-01-01", severity="Mild (qualifier value)"), rec("Clinic A", "2010-01-01", severity="Severe"))
+        self.assertEqual((r["severity"], r["src"]), ("Severe", "Clinic A"), "the older one, being the worse")
+        r = one(rec("Clinic A", "2010-01-01", severity="Severe"), rec("Hospital B", "2020-01-01", severity="Severe (severity modifier)"))
+        self.assertNotIn("said", r, "one severity in two wordings: said once")
+        for words in ("Brisk", "Non-severe", "3"):
+            r = one(mild, rec("Hospital B", "2010-01-01", severity=words))
+            self.assertEqual(emergency.allergy_line(r), f"Penicillin, mild (also recorded as “{words.lower()}”, not ranked here)")
+            self.assertEqual((summary.allergy_level(r), r["src"]), (f"Mild (Clinic A), “{words}” (Hospital B, not ranked here)", "Clinic A, Hospital B"))
+        r = one(mild, rec("Hospital B", "2025-01-01", severity="Unknown"))
+        self.assertEqual((emergency.allergy_line(r), r["src"]), ("Penicillin, mild (also recorded as unknown)", "Clinic A"), "no information isn't a grade")
+        for words in ("High", "High criticality", "High risk", "CRITH"):
+            self.assertEqual(emergency.allergy_line(one(rec("Clinic A", "2020-01-01", criticality=words), rec("Clinic B", "2021-01-01", criticality="Low risk"))),
+                             f"Penicillin, criticality {'high risk' if 'risk' in words else 'high'} (also recorded as low risk)")
+
     def test_none_known_says_what_of(self):
         """A record of no known food (drug, environmental) allergies says that, never "No known allergies"; every one kept; and
         the Overview's count leaves them out."""
