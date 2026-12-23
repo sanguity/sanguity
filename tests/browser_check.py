@@ -25389,7 +25389,7 @@ def doc_reading_1401_check(check, browser, base, cookies):
         got = js("[document.getElementById('docNote')?.value, document.activeElement.id]")
         check("…an edit open in it is left as it is, its words and focus kept (#1401)",
               got == ["Kept in the blue folder (fictional)", "docNote"], got)
-        page.click("#docCatForm button:text-is('Cancel')")
+        page.locator("#docCatForm button:text-is('Cancel'):visible").click()
         page.wait_for_function(f"Object.fromEntries({DOCS1401_DL}).Kind === 'Report'", timeout=20000)
         check("…and drawn again once the edit is closed (#1401)", True)
 
@@ -25483,7 +25483,7 @@ def doc_signed_out_1400_check(check, browser, base, cookies):
               bulk == want("try again.") and details == want("press Save again: what you typed is still here.") and typed == "Fictional note kept",
               [bulk, details, typed])
         ctx.add_cookies(mine)
-        page.click("#docCatForm button:text-is('Cancel')")
+        page.locator("#docCatForm button:text-is('Cancel'):visible").click()
 
         for card, new, field, button in (("docrules", "#drNew", "#drWords", "#drForm button:text-is('Save rule')"),
                                          ("doctags", None, "#docTagName", "#doctagsBody form button:text-is('Add')")):
