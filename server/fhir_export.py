@@ -836,8 +836,11 @@ def _meds(b, data):
             e, d = {**e, "title": s.get("title") or e.get("title")}, {**d, **_med_said(s)}
         if e.get("k") == "med":
             med = cc(e.get("title") or "Medication", coding(RXNORM, d.get("rxnorm")))
+            last = medications.last_listed(d.get("status"))   # on an earlier visit's list, not the newest
+            if last and e.get("id") not in changed and str(d.get("end") or "")[:10] > last:
+                d = {**d, "end": None}   # (an end after that day: its list since then no longer gives it)
             end = b.t(d.get("end")) if d.get("end") else None
-            unsaid = "unknown" if medications.last_listed(d.get("status")) else "active"   # on an earlier visit's list, not the newest
+            unsaid = "unknown" if last else "active"
             contained, based = [], []
             if _text(d.get("prescriber")):   # the prescription it's from, naming who prescribed it
                 contained.append(_clean({"resourceType": "MedicationRequest", "id": "rx", "status": unsaid if not end else "completed",
