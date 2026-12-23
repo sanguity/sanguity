@@ -1127,6 +1127,16 @@ class Said(OneFile):
         self.assertEqual(self.comments(out), ["Potassium: Specimen hemolyzed; result unreliable."])
         self.assertEqual(self.comments(self.parse(obs("a", comment="Repeated and confirmed"))), ["Repeated and confirmed"])
 
+    def test_headings_and_results_without_a_value_arent_results(self):
+        """A panel's heading isn't a result, and one the lab gave no value for is listed on its day but has no trend."""
+        out = self.parse(report("r", "p", "a", "b"), obs("p", "Basic panel", None, "51990-0", hasMember=[{"reference": "Observation/a"}]),
+                         obs("a"), obs("b", "Sodium", None, "2951-2", dataAbsentReason={"text": "Not performed"}))
+        self.assertEqual([r[:2] for r in self.rows(out)], [["Potassium", "4.1"], ["Sodium", ""]])
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Potassium, Blood"])
+        self.assertEqual([e["title"] for e in by_kind(out["data"], "lab")], ["2 lab results"])
+        out = self.parse(obs("a", v=None, note=[{"text": "Quantity not sufficient"}]))
+        self.assertEqual((self.comments(out), out["warnings"]), (["Quantity not sufficient"], []))
+
     def med(self, *doses):
         out = self.parse({"resourceType": "MedicationRequest", "id": "m", "status": "active", "authoredOn": "2026-03-04",
                           "medicationCodeableConcept": {"text": "Exampril"}, "dosageInstruction": list(doses)})
