@@ -229,7 +229,7 @@ def _personal(body, said, added=()):
 def _unchosen(was, said):
     """was, a row's body, as a change saying said files it: the Kind Other a document added on Documents waits in the
     Inbox with (doc_add) goes when it's filed with no Kind chosen, so it isn't taken for a person's and a rule may still
-    set one (docrules.run); it's still shown as Other. One a rule set stays."""
+    set one (docrules.run); it's shown as the Kind its record gives, mostly Other. One a rule set stays."""
     if was.get("filed") is not False or was.get("kind") != "other" or "kind" in said or said.get("filed") is not True \
             or "kind" in (was.get("ruled") or {}):
         return was
@@ -876,14 +876,14 @@ def _change_mac(db, pid, packed):
 def change_undo(db, pid, changed):
     """The undo of rows just written, changed: [(key_hash, the body before ({}: no row), the body now)]: for each row that
     changed its id and {key: [before, now]} (None: not there), packed (JSON, zlib, base64url), a dot, and its MAC. A row
-    going back to the Inbox names its Kind and From too, changed or not: there a rule may replace them, so one set since
-    keeps it filed. None when nothing changed or it would be longer than CHANGE_UNDO_MOST."""
+    going back to the Inbox names its Kind and From too, and which of them a rule set, changed or not: there a rule may
+    replace them, so one set since keeps it filed, also the same one a rule had set. None when nothing changed or it would be longer than CHANGE_UNDO_MOST."""
     ids = {r["key_hash"]: r["id"] for r in db.execute("SELECT id, key_hash FROM doc_catalog WHERE profile_id=?", (pid,))}
     out = []
     for h, was, now in changed:
         keys = {k for k in {*was, *now} if was.get(k) != now.get(k)}
         if keys and h in ids:
-            out.append([ids[h], {k: [was.get(k), now.get(k)] for k in sorted(keys | ({"kind", "from"} if was.get("filed") is False else set()))}])
+            out.append([ids[h], {k: [was.get(k), now.get(k)] for k in sorted(keys | ({"kind", "from", "ruled"} if was.get("filed") is False else set()))}])
     if not out:
         return None
     packed = zlib.compress(json.dumps(out, separators=(",", ":")).encode("ascii"))
