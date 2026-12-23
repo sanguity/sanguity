@@ -43,7 +43,8 @@ direction characters, one space between words, capped).
 
 Source keys: "payments-csv:h:" + a hash of the date, payee, amount, paid with and memo (long numbers masked, the text
 otherwise as written), with ":2", ":3"... for a second and third row the same in the upload (two copays on one day are
-two payments). The same file uploaded again, or an export overlapping an earlier one, adds only the payments not here
+two payments). A key an earlier file of the upload made is that row listed twice, left out and counted, as it is when
+the files are uploaded one after the other. The same file uploaded again, or an export overlapping an earlier one, adds only the payments not here
 yet. A row whose masking changed its text also carries "before", the key it had until 0.4.0, so a file saved by an
 earlier release is still found as here; preview.trim drops it, and it is never saved.
 """
@@ -65,7 +66,7 @@ CHOOSES = "csv"   # (finance 7) its rows can be chosen from: the review offers E
 ALL_FIRST = True   # ...and a first read with no choice keeps every row (importers.read gives it {}), as a hand-made file is all care
 REMEMBERS = ("categories", "words")   # never "all": a confirmed choice's categories and words prefill the next file's Change
 ALL_FLAG = {"key": pay.ALL, "label": "Every row is care", "on": True}
-LEFT_OUT = ("with an amount of zero",)
+LEFT_OUT = ("with an amount of zero", "listed twice in the upload")
 
 FIELDS = {
     "date": ["date", "payment date", "date paid", "paid on", "transaction date", "trans date", "posted date", "post date",
@@ -263,7 +264,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
 
     # (#1956) keys from the text as kept, long numbers masked; olds: the key the 0.3 reader gave the row (from the text as
     # read), kept as "before" where it differs, so a file uploaded before is still found as here (preview.find)
-    payments, keys, olds, signs = [], pay.Keys(NAME), pay.Keys(NAME), {}
+    payments, signs = [], {}
+    seen, twice = set(), 0   # the keys of the files read so far; the rows a later file repeats
     # (finance 7) what the review offers, over every row read whatever is chosen; a row of zero is no payment
     total, days, texts, counts, grouped, zero, anything = 0, [], [], collections.Counter(), False, 0, False
     for rel, rows, cols, status in found:
@@ -363,6 +365,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
                 warn.add(f"{rel}: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments.")
             elif n:
                 warn.add(f"{rel}: {n} amount{'s are' if n != 1 else ' is'} negative, read as {'refunds' if n != 1 else 'a refund'}.")
+        keys, olds, mine = pay.Keys(NAME), pay.Keys(NAME), set()   # counted file by file: ":2" is a second one within a file
         for d, payee, amount, account, memo, group, hsa, settled, _, chosen, masked in read:
             amount = round(-amount if flip and not settled else amount, 2)
             shown = (masked[0], pay.masked_account(account), masked[1])
@@ -370,6 +373,10 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if abs(amount) < 0.005:   # (finance 7) a split's own row in Actual Budget, a $0 line: never a payment
                 zero += chosen
                 continue
+            if key in seen:
+                twice += chosen
+                continue
+            mine.add(key)
             payee, account, memo, group = shown[0], shown[1], shown[2], pay.clean(group, pay.NAME_MAX)
             days.append(d)
             texts.append(f"{payee} {memo}")
@@ -386,13 +393,16 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if tag:
                 p["hsa"] = tag.group(1).upper()
             payments.append(p)
+        seen |= mine
     if not anything:
         msgs = warn.list()
         raise ValueError("No payments could be read from the spreadsheet." + (" " + " ".join(msgs) if msgs else ""))
+    if twice:
+        warn.add(f"Left out {twice} payment{'s' if twice != 1 else ''} that another file of this upload has too.")
     payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
     lists = [pay.offer("categories", "Categories", counts)] if grouped and counts else []
     applied = {**{k: choose[k] for k in ("categories", "words") if k in choose}, pay.ALL: every_row}
     return {"data": {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": payments}},
             "warnings": warn.list(), **({"signs": signs} if signs else {}),
             "choices": pay.choices(total, days, lists, flags=[ALL_FLAG], words=pay.suggest(texts, hints)),
-            "choice": pay.applied(applied, read=total, kept=len(payments), left_out=[(zero, LEFT_OUT[0])])}
+            "choice": pay.applied(applied, read=total, kept=len(payments), left_out=[(zero, LEFT_OUT[0]), (twice, LEFT_OUT[1])])}

@@ -1533,6 +1533,16 @@ class Plain(unittest.TestCase):
         self.assertEqual((sorted(out["signs"]), [w.split(":")[0] for w in out["warnings"]]), (["a.csv"], ["a.csv"]))
         self.assertEqual(sorted(self.pc.parse(files)["signs"]), ["a.csv", "b.csv"], "read whole, each says its signs")
 
+    def test_files_that_overlap_are_counted_once(self):
+        """Two files of one upload with payments in common: each once, as when they're uploaded one after the other; two
+        copays of one day within a file stay two."""
+        rows = "Date,Paid to,Amount\n2026-03-02,Lakeside Clinic (fictional),40.00\n2026-03-02,Lakeside Clinic (fictional),40.00\n"
+        out = self.pc.parse({**self.write(rows, "a.csv"), **self.write(rows + "2026-04-02,Lakeside Clinic (fictional),25.00\n", "b.csv")})
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 40.0, 25.0])
+        self.assertEqual(len({p["key"] for p in self.pays(out)}), 3)
+        self.assertEqual((out["choice"]["read"], out["choice"]["kept"], out["choice"]["left_out"]), (5, 3, [{"n": 2, "what": "listed twice in the upload"}]))
+        self.assertEqual(out["warnings"], ["Left out 2 payments that another file of this upload has too."])
+
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})
         self.assertEqual((self.pays(out), out["choice"]["kept"], out["choice"]["read"]), ([], 0, 5))

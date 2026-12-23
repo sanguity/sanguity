@@ -297,6 +297,20 @@ class Spreadsheet(Written):
         self.assertEqual(out["warnings"], ["Left out 1 claim listed twice (same date, provider and amounts)."])
         self.assertEqual(reg.check(out, files), [])
 
+    def test_files_that_overlap_are_counted_once(self):
+        """Two spreadsheets of one upload with claims in common: each claim once, as when they're uploaded one after the
+        other; two equal lines within one file stay two; rows that differ are added up, and the review says so."""
+        head = "Service date,Provider,Service,Billed,Plan paid,You owe,Claim number\n"
+        a = "2026-05-01,Dr. Rowan Pike,Office visit,142.00,100.00,12.35,EX-1\n"
+        line = "2026-05-02,Dr. Rowan Pike,Injection,50,40,10,EX-2\n"
+        files = {**self.write("q1.csv", head + a + line + line), **self.write("year.csv", head + a + line + line + a.replace("EX-1", "EX-3"))}
+        out = claims_csv.parse(files)
+        self.assertEqual([(c["billed"], c["owe"]) for c in out["data"]["costs"]], [(142.0, 12.35), (100.0, 20.0), (142.0, 12.35)])
+        self.assertEqual(out["warnings"], ["Left out 3 rows that another file of this upload has too."])
+        out = claims_csv.parse({**self.write("old.csv", head + a), **self.write("new.csv", head + a.replace("12.35", "10.00"))})
+        self.assertEqual([c["owe"] for c in out["data"]["costs"]], [22.35])
+        self.assertIn("1 claim number has different rows in two files", out["warnings"][0])
+
     def test_deductible_column(self):
         """#1163: an EOB spreadsheet's deductible column: a claim's lines add up; a row left empty says none"""
         files = self.write("eob.csv", "Service date,Provider,Service,Billed,Plan paid,You owe,Applied to deductible,Claim number\n"
