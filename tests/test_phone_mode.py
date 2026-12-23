@@ -185,8 +185,8 @@ class Routes(unittest.TestCase):
     def test_only_these_answer(self):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
                          {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
-                          ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/phrase"),
-                          ("POST", "/api/phone/backup/phrase"), ("POST", "/api/phone/backup/phrase/confirm")})
+                          ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 

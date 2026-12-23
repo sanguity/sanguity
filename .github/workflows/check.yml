@@ -222,7 +222,7 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_phone_key.py
 
-      - name: "The phone app's backup: one encrypted file its ten recovery words open, whole or not there; asked for when there are new records"
+      - name: "The phone app's backup: one encrypted file that opens on its own or with its password, whole or not there; asked for when there are new records"
         if: matrix.shard == 1
         run: python tests/test_phone_backup.py
 

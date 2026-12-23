@@ -1,16 +1,21 @@
-"""The phone app's backup: everything on the phone in one encrypted file, which ten recovery words open again. In phone
-mode only (phone.py); routes_phone.py answers with what's here.
+"""The phone app's backup: everything on the phone in one encrypted file, which opens on its own, or with a password if the
+person set one. In phone mode only (phone.py); routes_phone.py answers with what's here.
 
 The file, in this order:
-  a sealed archive    offsite.seal_file's output for backup.create's archive, as an off-site copy is
-  the key envelope    offsite.seal_envelope's bytes: the keys to the records, sealed under the recovery phrase
+  a sealed archive    offsite.seal_file's output for backup.create's archive, under a random key made for this file
+  the keys' part      a byte for its kind, then: OPEN, the body; LOCKED, SALT random bytes and the body sealed (crypto.seal)
+                      under Argon2id of the password with that salt, at ARGON2's costs, which are never read from a file
   its length          4 bytes, big-endian
   MAGIC               last, so a file cut short has none
-So the words open the envelope, its keys the archive, and the same keys the records inside.
+The body is JSON: {"format": 1, "file": the file's own key, "keys": [the keys to the records, the current one first],
+"updated": epoch seconds}, each key in base64. So the body's key opens the archive, and its keys the records inside. The
+archive isn't sealed under one of the records' keys because every file holds those: an older file, with no password or
+another one, would open each later file.
 
-The recovery phrase: made once and kept (sealed, offsite.RECOVERY_META) once two of its words are typed back. Until then
-it's in memory only, and a stop forgets it. One kept that can't be read counts as none, so another can be made; files
-made before still open with the first one's words.
+A file without a password is open to whoever has it, and nothing in it shows who made it.
+
+The password: kept sealed (PASSWORD_META), in one form however a phone types it (_form), so it's never asked for to make a
+backup. One that's kept but can't be read stops a backup: a file without one is never made in its place.
 
 A backup is made in FOLDER of the temporary folder, one at a time, read back whole, and only then given its name. It waits
 there until the app says whether the person saved it (done), and is deleted either way. Only then is SAVED_META written:
@@ -30,20 +35,33 @@ opened deletes REPLACED. Stopped before the keys are kept, the old ones open the
 Stopped after, the next before_start goes on from there. The data folder still holds READY until it has opened: a second
 restore before that replaces it and leaves REPLACED, the person's own, as it is. Until then restored_waiting says so.
 
-Nothing here logs or answers a word, a key, a name or a path, but for the words themselves in make_phrase and phrase.
+Nothing here logs or answers a password, a key, a name or a path, but for the password itself in password.
 """
-import contextlib, datetime, errno, hashlib, json, logging, os, shutil, sqlite3, sys, tarfile, tempfile, threading, zlib
+import base64, contextlib, datetime, errno, hashlib, json, logging, os, secrets, shutil, sqlite3, sys, tarfile, tempfile
+import threading, unicodedata, zlib
 
-from . import atrest, backup, clock, config, crypto, db as dbm, offsite, phone, profiles, uploads
+from argon2 import exceptions as argon2_errors, low_level
 
-MAGIC = b"SGPHONE1"
-TAIL = 4 + len(MAGIC)   # bytes after the key envelope: its length, then MAGIC
+from . import atrest, backup, clock, config, crypto, db as dbm, offsite, phone, profiles, route_policy, security, uploads
+
+MAGIC = b"SGPHONE2"   # its last character is the layout's version
+TAIL = 4 + len(MAGIC)   # bytes after the keys' part: its length, then MAGIC
+OPEN, LOCKED = b"\0", b"\1"   # the keys' part's kind: without a password, and with one
+SALT = 16
+ARGON2 = {"time_cost": 3, "memory_cost": 65536, "parallelism": 4, "hash_len": 32, "type": low_level.Type.ID, "version": 19}
+KEYS_FORMAT = 1
+KEYS_MOST = 1 << 13   # bytes: 64 keys come to about 3.2 KB, so a longer keys' part isn't one
+PASSWORD_META = "phone.password"   # meta, sealed (atrest.seal_everything reseals it): the password for the next backups
+PASSWORD_LEAST = 12   # characters; config.PASSWORD_MAX at most
 FOLDER = "backup"
 SAVED_META = "phone.backup"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}} as the last saved copy was taken
 ASK_DAYS = 30   # how old the last saved backup is before new records ask for another
-WRONG_WORDS_SAID = "Those aren't the two words. Look at what you wrote down and try again."
-NEED_PHRASE_SAID = "Make your recovery phrase first."
-KEPT_SAID = "You already have a recovery phrase."
+SHORT_SAID = "Use at least 12 characters. A few unrelated words are easy to remember."
+LONG_SAID = "That password is too long."
+COMMON_SAID = ("That password is on lists that people who break in try first. Pick another: a few unrelated words work "
+               "well.")
+UNREADABLE_SAID = ("The password kept on this phone can't be read, so no backup was made. Set it again, or turn it "
+                   "off.")
 BUSY_SAID = "A backup is already being made."
 NO_ROOM_SAID = "There isn't enough space on this phone. This needs about {need} free, and there's {free}."
 FULL_SAID = "There isn't enough space on this phone. Free some space and try again."
@@ -51,17 +69,18 @@ NOT_WHOLE_SAID = "The backup didn't come out right, so it wasn't saved. Try agai
 INCOMING = "incoming.sanguity"   # in the temporary folder: the app's copy of the file to restore
 RESTORING, REPLACED, DISCARDED = (config.DATA_DIR + end for end in (".restoring", ".replaced", ".discarded"))
 READY = "ready.json"   # {"key": the id of the first key the restored data opens with, hex}
-WRONG_PHRASE_SAID = "Those words don't open this backup. Check them against what you wrote down."
+NEEDS_SAID = "This backup has a password."
+WRONG_SAID = "That password doesn't open this backup. Capital letters and spaces count."
+TEST_SAID = "This backup is from an early test version of Sanguity, and can't be opened any more."
 NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone."
 DAMAGED_SAID = ("This backup is damaged or isn't all there, so it can't be used. Nothing on this phone was changed. Try "
                 "another copy of it.")
 NEWER_SAID = "This backup was made by a newer version of Sanguity. Update the app, then try again."
 log = logging.getLogger("sanguity")
 
-_lock = threading.Lock()   # held to read or change the two below, and what's saved because of them
-_waiting = None   # the phrase shown but not confirmed: {"entropy", "words", "positions"}
+_lock = threading.Lock()   # held to read or change the one below, and what's saved because of it
 _offered = None   # the finished file the app was told of: {"name", "at", "revs"}
-_making = threading.Lock()   # held while a backup is made
+_making = threading.Lock()   # held while a backup is made, and while the password changes
 
 
 class Refused(Exception):
@@ -82,59 +101,72 @@ class NoRoom(Refused):
 
 
 class CannotRestore(Exception):
-    """A file that can't be restored: said, in words for the person, and why: "words" (they don't open it), "file" (not a
-    backup, or not a whole one) or "newer"."""
+    """A file that can't be restored: said, in words for the person, and why: "password" (it needs one, or another
+    one), "file" (not a backup, or not a whole one) or "newer"."""
     def __init__(self, why, said):
         super().__init__(said)
         self.why, self.said = why, said
 
 
-# ---------------------------------------------------------------- the recovery phrase
+# ---------------------------------------------------------------- the password
+
+def _form(text):
+    """A password in the one form it's kept and tried in, as phones differ in how they type an accented letter, and add a
+    space after a word. None for what can't be one: not text, or not writable as UTF-8."""
+    return unicodedata.normalize("NFC", text).strip() if security.valid_utf8(text) else None
+
 
 def _kept(db):
-    """The kept phrase's 16 bytes, None with none, or with one that can't be read."""
+    """The password kept, None with none. Raises Refused for one that can't be read."""
+    kept = unreadable = None
     try:
-        return offsite.recovery_entropy(db)
+        kept = offsite._sealed_meta(db, PASSWORD_META, UNREADABLE_SAID)
     except offsite.Refused:
-        return None
+        unreadable = True
+    if unreadable:
+        raise Refused(409, UNREADABLE_SAID)
+    return kept
 
 
-def make_phrase(db):
-    """A new phrase's words and the two positions to type back, in place of one not confirmed yet."""
-    global _waiting
-    with _lock:
-        if _kept(db) is not None:
-            raise Refused(409, KEPT_SAID)
-        entropy, words = offsite.new_phrase()
-        _waiting = {"entropy": entropy, "words": words, "positions": offsite.positions()}
-        return {"words": words, "positions": list(_waiting["positions"])}
+def password(db):
+    kept = _kept(db)
+    if kept is None:
+        raise Refused(404, route_policy.NOT_FOUND_SAID)
+    return {"password": kept}
 
 
-def _same(typed, word):
-    return isinstance(typed, str) and typed.strip().casefold() == word
+def _keep(db, text):
+    """Keep this password, None for none, from the next backup on. One being made is waited for: it's without this one, and
+    would hold it, sealed under keys that are in the same file."""
+    with _making, dbm.transaction(db):
+        dbm.meta_set(db, PASSWORD_META, None if text is None else crypto.enc(text))
+    return status(db)
 
 
-def confirm_phrase(db, w1, w2):
-    """Keep the phrase waiting, if these are the words at its two positions, in that order."""
-    global _waiting
-    with _lock:
-        if _kept(db) is not None:
-            raise Refused(409, KEPT_SAID)
-        if _waiting is None:   # the app was ended since
-            raise Refused(409, NEED_PHRASE_SAID)
-        if not all(_same(typed, _waiting["words"][n - 1]) for typed, n in zip((w1, w2), _waiting["positions"])):
-            raise Refused(400, WRONG_WORDS_SAID)
-        with dbm.transaction(db):
-            offsite.set_recovery_entropy(db, _waiting["entropy"])
-        _waiting = None
-        return {"ok": True}
+def set_password(db, text):
+    text = _form(text)
+    if text is None or len(text) < PASSWORD_LEAST:
+        raise Refused(400, SHORT_SAID)
+    if len(text) > config.PASSWORD_MAX:
+        raise Refused(400, LONG_SAID)
+    if any(v in security.BREACHED for v in security._variants(text)):
+        raise Refused(400, COMMON_SAID)
+    return _keep(db, text)
 
 
-def phrase(db):
-    entropy = _kept(db)
-    if entropy is None:
-        raise Refused(404, NEED_PHRASE_SAID)
-    return {"words": offsite.words_of(entropy)}
+def drop_password(db):
+    """No password from now on, whether or not the one kept can be read."""
+    return _keep(db, None)
+
+
+def _password_key(text, salt):
+    """The key a password, in its one form, seals the keys' part with. MemoryError with too little memory for it."""
+    key = None
+    with contextlib.suppress(argon2_errors.HashingError):   # its costs are fixed, so nothing else is wrong
+        key = low_level.hash_secret_raw(text.encode("utf-8"), salt, **ARGON2)
+    if key is None:
+        raise MemoryError
+    return key
 
 
 # ---------------------------------------------------------------- when to ask for one
@@ -150,9 +182,9 @@ def _saved(db):
 
 
 def status(db):
-    """Whether a phrase is kept, the day the last saved backup was made, and whether to ask for one: with records and none
-    saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was made while the phone's clock
-    was wrong, and counts as that old."""
+    """Whether a password is kept, readable or not; the day the last saved backup was made; and whether to ask for a backup:
+    with records and none saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was made while
+    the phone's clock was wrong, and counts as that old."""
     saved, revs = _saved(db), _revs(db)
     if saved is None:
         ask = any(revs.values())
@@ -160,7 +192,7 @@ def status(db):
         ask = (abs(clock.now().timestamp() - saved["at"]) >= ASK_DAYS * 86400
                and any(rev != saved["revs"].get(pid, 0) for pid, rev in revs.items()))
     day = saved and datetime.datetime.fromtimestamp(saved["at"]).date().isoformat()
-    return {"phrase": _kept(db) is not None, "saved": day, "ask": ask}
+    return {"password": dbm.meta_get(db, PASSWORD_META) is not None, "saved": day, "ask": ask}
 
 
 # ---------------------------------------------------------------- the file
@@ -220,59 +252,113 @@ class _First:
         return piece
 
 
-def _open_file(f, entropy):
-    """The open file f, whoever made it, opened with the phrase: (the key envelope, the archive's bytes, a piece at a time).
-    Raises CannotRestore for one that isn't laid out as a backup or that the phrase doesn't open; a damaged archive raises
-    as it's read."""
+def _keys_part(file_key, keys, at, text):
+    """The keys' part of a file whose archive is sealed for file_key, made at a time in epoch seconds: open, or under the
+    password text."""
+    def b64(key):
+        return base64.b64encode(key).decode("ascii")
+    body = json.dumps({"format": KEYS_FORMAT, "file": b64(file_key), "keys": [b64(k) for k in keys], "updated": at},
+                      separators=(",", ":")).encode()
+    if text is None:
+        return OPEN + body
+    salt = secrets.token_bytes(SALT)
+    return LOCKED + salt + crypto.seal(body, key=_password_key(text, salt))
+
+
+def _read_body(body):
+    """{"file", "keys", "updated"} from the body of a keys' part, whoever wrote it; None for anything but exactly what
+    _keys_part writes. No error leaves here: one could hold the keys."""
+    with contextlib.suppress(ValueError, RecursionError):
+        held = json.loads(body.decode("utf-8"), object_pairs_hook=offsite._unique, parse_constant=offsite._no_constant)
+        if (isinstance(held, dict) and set(held) == {"format", "file", "keys", "updated"}
+                and type(held["format"]) is int and held["format"] == KEYS_FORMAT and offsite._is_count(held["updated"])
+                and isinstance(held["keys"], list) and 1 <= len(held["keys"]) <= offsite.MOST_KEYS):
+            file_key, keys = offsite._key_of(held["file"]), [offsite._key_of(k) for k in held["keys"]]
+            if len(set(keys)) == len(keys):
+                return {"file": file_key, "keys": keys, "updated": held["updated"]}
+    return None
+
+
+def _open_part(part, typed):
+    """(the body, the password that opened it, None for one that's open) of a keys' part. Raises CannotRestore."""
+    kind, rest, text = part[:1], part[1:], None
+    if kind == LOCKED:
+        salt, sealed = rest[:SALT], rest[SALT:]
+        if len(sealed) < offsite._SGE_LEAST or not crypto.encrypted(sealed):
+            raise CannotRestore("file", DAMAGED_SAID)
+        if typed is None or typed == "" or (text := _form(typed)) == "":
+            raise CannotRestore("password", NEEDS_SAID)
+        if text is None or not PASSWORD_LEAST <= len(text) <= config.PASSWORD_MAX:   # never one that was set
+            raise CannotRestore("password", WRONG_SAID)
+        key = _password_key(text, salt)
+        if sealed[4:8] != crypto.key_id(key):
+            raise CannotRestore("password", WRONG_SAID)
+        rest = None
+        with contextlib.suppress(crypto.KeyError_):
+            rest = crypto.unseal(sealed, {crypto.key_id(key): key})
+    elif kind != OPEN:
+        rest = None
+    held = None if rest is None else _read_body(rest)
+    if held is None:
+        raise CannotRestore("file", DAMAGED_SAID)
+    return held, text
+
+
+def _open_file(f, typed):
+    """The open file f, whoever made it, opened with the password as typed, which only a file with one looks at: (what its
+    keys' part holds, with the "password" that opened it, None for none; the archive's bytes, a piece at a time). Raises
+    CannotRestore for one that isn't laid out as a backup or that the password doesn't open; a damaged archive raises as it's
+    read."""
     head = f.read(19)
     size = f.seek(0, os.SEEK_END)
     f.seek(max(0, size - TAIL))
     tail, sealed = f.read(), head[:4] == crypto.STREAM
+    mark, version = tail[-len(MAGIC):-1], tail[-1:]
+    if mark == MAGIC[:-1] and version == b"1":
+        raise CannotRestore("file", TEST_SAID)
+    if mark == MAGIC[:-1] and MAGIC[-1:] < version <= b"9":
+        raise CannotRestore("newer", NEWER_SAID)
     if tail[-len(MAGIC):] != MAGIC:   # one that begins as a backup is cut short; an empty one is all a stopped save left
         raise CannotRestore("file", DAMAGED_SAID if sealed or not size else NOT_OURS_SAID)
     length = int.from_bytes(tail[:4], "big")
     end = size - TAIL - length
     # the size of a chunk is the file's own word, and so much is read at once
-    if not sealed or length > offsite._ENVELOPE_MOST or end < 19 or int.from_bytes(head[15:], "big") != crypto.CHUNK:
+    if not sealed or length > KEYS_MOST or end < 19 or int.from_bytes(head[15:], "big") != crypto.CHUNK:
         raise CannotRestore("file", DAMAGED_SAID)
     f.seek(end)
-    try:
-        envelope = offsite.open_envelope(f.read(length), entropy)
-    except offsite.WrongPhrase:
-        raise CannotRestore("words", WRONG_PHRASE_SAID) from None
-    except offsite.Refused:
-        raise CannotRestore("file", DAMAGED_SAID) from None
-    outer = [offsite.outer_key(k) for k in envelope["keys"]]
-    return envelope, crypto._stream_chunks(_First(f, end), {crypto.key_id(k): k for k in outer})
+    held, text = _open_part(f.read(length), typed)
+    outer = offsite.outer_key(held["file"])
+    return {**held, "password": text}, crypto._stream_chunks(_First(f, end), {crypto.key_id(outer): outer})
 
 
-def _opens_to(path, entropy, sha256):
-    """Whether the file at path, opened as a restore would with only the phrase, holds the archive with this SHA-256.
-    Nothing is written. Anything damaged raises instead."""
+def _opens_to(path, text, sha256):
+    """Whether the file at path, opened as a restore would, needs the password text, or none for None, and holds the archive
+    with this SHA-256. Nothing is written. Anything damaged raises instead."""
     with open(path, "rb") as f:
         h = hashlib.sha256()
-        for piece in _open_file(f, entropy)[1]:
+        held, pieces = _open_file(f, text)
+        for piece in pieces:
             h.update(piece)
-    return h.hexdigest() == sha256
+    return held["password"] == text and h.hexdigest() == sha256
 
 
-def _write(db, entropy, at, name):
-    """The backup made at FOLDER/name, whole and read back, with nothing else left there; the profiles' revs, read before
-    the copy is taken, so a change meanwhile counts as new."""
+def _write(db, text, at, name):
+    """The backup made at FOLDER/name, with the password text, None for none, whole and read back, with nothing else left
+    there; the profiles' revs, read before the copy is taken, so a change meanwhile counts as new."""
     folder = _folder()
     os.makedirs(folder, mode=0o700)   # one still there couldn't be cleared: an error
-    with dbm.transaction(db):
-        uid, revs = offsite.install_uid(db), _revs(db)
+    revs = _revs(db)
     archive, sealed = backup.create(dest=folder), os.path.join(folder, "sealed")
     sha256 = offsite.sha256_of(archive)
     current, keys = crypto.keyring.load()
-    offsite.seal_file(archive, sealed, current)
+    file_key = secrets.token_bytes(32)
+    offsite.seal_file(archive, sealed, file_key)
     os.remove(archive)
-    envelope = offsite.seal_envelope(entropy, [current, *(k for k in keys.values() if k != current)], uid, at)
+    part = _keys_part(file_key, [current, *(k for k in keys.values() if k != current)], at, text)
     with open(sealed, "ab") as f:
-        f.write(envelope + len(envelope).to_bytes(4, "big") + MAGIC)
+        f.write(part + len(part).to_bytes(4, "big") + MAGIC)
         f.flush()
-        if not _opens_to(sealed, entropy, sha256):
+        if not _opens_to(sealed, text, sha256):
             raise ValueError("the finished file doesn't hold the archive")
         crypto.replace_synced(f, sealed, os.path.join(folder, name))
     return revs
@@ -281,12 +367,10 @@ def _write(db, entropy, at, name):
 def make(db):
     """Make a backup and offer it, in place of one offered before. Whatever stops it, nothing of it is left."""
     global _offered
-    entropy = _kept(db)
-    if entropy is None:
-        raise Refused(409, NEED_PHRASE_SAID)
     if not _making.acquire(blocking=False):
         raise Refused(409, BUSY_SAID)
     try:
+        text = _kept(db)
         with _lock:   # done() clears the folder only while one is offered, so never under this one
             _offered = None
         need, now, whole = None, clock.now(), False
@@ -296,7 +380,7 @@ def make(db):
             need, free = _needed(), _free()
             if free < need:
                 raise NoRoom(need, free)
-            revs = _write(db, entropy, at, name)
+            revs = _write(db, text, at, name)
             whole = True
         except (OSError, sqlite3.Error, ValueError, MemoryError, backup.BackupError, crypto.KeyError_, offsite.Refused,
                 CannotRestore) as e:
@@ -392,7 +476,7 @@ def _from_newer(archive):
 
 
 def _unpack(pieces, size):
-    """The archive in pieces, of a file of size bytes that the phrase opened, checked, and the records in it, and nothing else,
+    """The archive in pieces, of a file of size bytes that opened, checked, and the records in it, and nothing else,
     written in RESTORING. The keys in use are the file's."""
     archive = os.path.join(RESTORING, "archive")
     _room(2 * size)   # the archive, and at least as much out of it
@@ -416,9 +500,10 @@ def _unpack(pieces, size):
     os.remove(archive)
 
 
-def _make_ready(entropy, at):
+def _make_ready(text, at):
     """RESTORING's database, checked to be a phone's own and nothing more, made the one to open: brought up to date, with
-    no sign-in, the phrase kept, and the backup itself as the last one saved."""
+    no sign-in, the password that opened the file (text, None for none) in place of its own, and the backup itself as the
+    last one saved."""
     path = os.path.join(RESTORING, "sanguity.db")
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
@@ -440,7 +525,7 @@ def _make_ready(entropy, at):
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
         with dbm.transaction(db):
-            offsite.set_recovery_entropy(db, entropy)
+            dbm.meta_set(db, PASSWORD_META, None if text is None else crypto.enc(text))
             dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db)}))
 
 
@@ -511,32 +596,25 @@ def _own_back():
 
 
 @phone._no_path
-def restore(path, words):
-    """With the engine stopped: the backup file at path, the app's own copy, unpacked and checked in RESTORING with the words
-    as they were typed: (keys, kept), its keys, the current one first, for the app to keep and give before_start. The data in
-    use isn't touched.
+def restore(path, password=None):
+    """With the engine stopped: the backup file at path, the app's own copy, unpacked and checked in RESTORING, with the
+    password as it was typed where the file has one: (keys, kept), its keys, the current one first, for the app to keep and
+    give before_start. The data in use isn't touched.
 
     kept: only the key was lost. Those keys open the person's own records here, which may be newer than the backup, so nothing
     is unpacked, and before_start opens them as they are. Ones moved aside for another restore are the data folder again.
 
-    A restore that waits is cleared once the words open this file, not before. The file is deleted at the end; whatever stops
-    this leaves it, so other words can be tried, and nothing else. Raises CannotRestore, NoRoom, or OSError without a path in
-    its words, nor in an error behind it."""
+    A restore that waits is cleared once this file opens, not before. The file is deleted at the end; whatever stops this
+    leaves it, so another password can be tried, and nothing else. Raises CannotRestore, NoRoom, or OSError without a path
+    in its words, nor in an error behind it."""
     outside, error = sys.exception(), None   # error: raised outside its except, so the one it's for isn't kept behind it
-    try:
-        entropy = offsite.entropy_of(words)
-    except offsite.PhraseError as e:   # how many, or which one; else ten of its words that no phrase is made of
-        said = str(e)
-        error = CannotRestore("words", said if said.startswith(("A recovery", "Word ")) else WRONG_PHRASE_SAID)
-    if error:
-        raise error
     before, half = crypto.keyring._handed, False
     try:
         with open(path, "rb") as f:
-            envelope, pieces = _open_file(f, entropy)
-            if envelope["updated"] > offsite.CALENDAR_END:
+            held, pieces = _open_file(f, password)
+            if held["updated"] > offsite.CALENDAR_END:
                 raise CannotRestore("file", DAMAGED_SAID)
-            crypto.keyring.hand_over(envelope["keys"])
+            crypto.keyring.hand_over(held["keys"])
             own = _whose()
             kept = own is not None and _keys_open(own)
             _discard(RESTORING)   # when kept too: with the same first key, before_start would put it in place
@@ -545,8 +623,8 @@ def restore(path, words):
                 os.mkdir(RESTORING, 0o700)
                 _unpack(pieces, os.path.getsize(path))
         if not kept:
-            _make_ready(entropy, envelope["updated"])
-            _write_ready(envelope["keys"][0])
+            _make_ready(held["password"], held["updated"])
+            _write_ready(held["keys"][0])
             half = False
         elif own == REPLACED:
             _own_back()
@@ -561,7 +639,7 @@ def restore(path, words):
         raise error
     with contextlib.suppress(OSError):   # it's done all the same, and before_start clears the file too
         phone._remove(path)
-    return envelope["keys"], kept
+    return held["keys"], kept
 
 
 def _key_of(folder):
@@ -628,10 +706,10 @@ def _clear_temporary():
 
 def _forget():
     """What this process still knows of the data it had open: other records can have the same profile ids and revisions."""
-    global _waiting, _offered
+    global _offered
     from . import look, records, settings
     with _lock:
-        _waiting = _offered = None
+        _offered = None
     records.forget()
     look._cache.clear()
     settings._vw_kept.clear()
