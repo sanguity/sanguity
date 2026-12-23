@@ -49,7 +49,8 @@ How each action changes the records:
             the series their rows' results are in, records._row_series), so its lab day's badge counts their results
             (util-app.js labDraws); it's listed by its own lab day alone, and a lab day left listing nothing goes. Then
             the second is left out. Only kinds that can be one (#1023, mergeable()): a lab day with a lab day, a lab
-            event with a lab event, never either with another kind; one made before that isn't applied.
+            event with a lab event, never either with another kind; one made before that isn't applied. Nor two that would
+            take a document out of Documents (loses_file()): an event holds one file.
 
 Edits apply in the order they were made, merges last, so a merged event's own corrections are made first. One edit
 may match several events (two keyless events with the same kind, minute and title): it applies to each, except a
@@ -252,6 +253,15 @@ def mergeable(a, b):
     a visit), lab events listed by no lab day (a lab day into a lab event), or a lab day's badge counting what its
     drawer doesn't show; any two other kinds, as before. The drawer's Merge with… offers these alone."""
     return a == b if a in LAB_KINDS or b in LAB_KINDS else True
+
+
+def loses_file(a, b):
+    """Whether an event with details a, one with details b merged into it, would no longer show the file b holds: it has
+    a file of its own, or details of another type (a visit's), which show none."""
+    if not (isinstance(b, dict) and b.get("type") == "file" and b.get("url")):
+        return False
+    a = a if isinstance(a, dict) else {}
+    return (a.get("type") or "file") != "file" or (a.get("url") or b["url"]) != b["url"]
 
 
 def target_hash(key):
@@ -865,6 +875,9 @@ def apply(db, pid, data):
                 listed.append(entry(r, value, hits[:1], False))   # (#1023) one of kinds that can't be one: not applied
                 return
             first, second = hits[0], others[0]
+            if loses_file(details.get(str(first["id"])), details.get(str(second["id"]))):
+                listed.append(entry(r, value, hits[:1], False))
+                return
             _merge(first, second, details)
             days.add(str(first["id"]))
             folded[second["id"]] = first["id"]
@@ -1111,15 +1124,17 @@ def follow_rebuild(db, pid, before, after):
     return moved
 
 
+def _detail(db, pid, eid):
+    """The details of the profile's event eid as stored, or None."""
+    r = db.execute("SELECT detail FROM events WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
+    return _dec(r["detail"]) if r else None
+
+
 def _holds_now(db, pid, event_id, e):
     """holds() of an event as stored, sorted, for an edit to keep (#937)."""
     if e.get("k") not in LAB_KINDS:
         return []
-
-    def detail_of(i):
-        r = db.execute("SELECT detail FROM events WHERE id=? AND profile_id=?", (i, pid)).fetchone()
-        return _dec(r["detail"]) if r else None
-    return sorted(holds(e.get("k"), detail_of(event_id), detail_of))
+    return sorted(holds(e.get("k"), _detail(db, pid, event_id), lambda i: _detail(db, pid, i)))
 
 
 def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=None, batch=None):
@@ -1163,6 +1178,14 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
         o = _event(db, pid, other_id)
         if not mergeable(e.get("k"), o.get("k")):   # (#1023)
             raise EditError("A lab draw can be merged only with another lab draw, and a lab result only with another lab result.")
+        from . import records
+        now = (records.assemble(db, pid) or {}).get("details") or {}   # (as shown: with the file of one merged in before)
+        a, b = (now.get(str(i)) or _detail(db, pid, i) for i in (event_id, other_id))
+        if loses_file(a, b):
+            raise EditError(("Each of these records holds a document, and a record can hold only one"
+                             if isinstance(a, dict) and a.get("type") == "file" else
+                             "The other record holds a document, and this one can't show it")
+                            + ", so they weren't merged. To keep them together, open the document and use Link a record.")
         other, value["other"] = key_of(o), _was(o)
         if other == key:
             raise EditError("These two events can't be told apart, so they can't be merged.")

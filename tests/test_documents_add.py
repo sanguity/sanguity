@@ -1326,6 +1326,31 @@ class Deleting(unittest.TestCase):
         self.assertNotIn("Okafor", json.dumps(served))
         self.assertFalse(now["t"].startswith("2026-03-04"))
 
+    def test_a_merge_never_takes_a_document_out_of_the_list(self):
+        one, _ = self.add("letter a.pdf", LETTER8 + b"\n% merge a\n")
+        two, _ = self.add("letter b.pdf", LETTER8 + b"\n% merge b\n")
+        shown = lambda: {d["doc"] for d in documents.listing(db, self.pid)["docs"]}
+        visit = next(e["id"] for e in json.loads(records.served(db, self.pid))["events"] if e["k"] == "visit")
+        for into, words in ((one["event"], "Each of these records holds a document"), (visit, "The other record holds a document")):
+            r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": into, "action": "merge", "other": two["event"]})
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn(words, r.json()["detail"])
+            # one made before such were refused isn't applied: both documents are listed, and it says it wasn't
+            with dbm.transaction(db):
+                keys = [edits.event_key(db, self.pid, i) for i in (into, two["event"])]
+                old = edits._insert(db, self.pid, self.uid["robin"], "merge", keys[0], {"was": {}, "other": {}}, keys[1])
+                records._bump(db, self.pid)
+            self.assertLessEqual({one["doc"], two["doc"]}, shown())
+            self.assertEqual([x["found"] for x in edits.listing(db, self.pid) if x["id"] == old], [False])
+            with dbm.transaction(db):
+                edits.remove(db, self.pid, old)
+        # a record with no document into one that has one: merged, and it's still listed
+        with dbm.transaction(db):
+            kept, _ = edits.add(db, self.pid, self.uid["robin"], "merge", one["event"], other_id=visit)
+        self.assertLessEqual({one["doc"], two["doc"]}, shown())
+        with dbm.transaction(db):
+            edits.remove(db, self.pid, kept)
+
     def test_listing_says_which_can_be_deleted(self):
         added, _ = self.add("listed.pdf", LETTER8 + b"\n% listed\n")
         got = {d["doc"]: d["delete"] for d in documents.listing(db, self.pid)["docs"]}
