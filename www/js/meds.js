@@ -223,7 +223,8 @@ function openMedication(m) {
   const body = drawerHead("med", m.name, m.own ? "Your own entry" : "Medication history");   // drawer.js (#270); its dates in the finding (#1290)
   drawer.dataset.med = m.key;   // (medShown)
   const find = medFind(m);
-  body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find));
+  body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find),
+    ...present(medBeside(m).length ? el("p", {class: "hint", text: MED_SEVERAL}) : null));
   // its key facts, as every record's (#406): those the finding doesn't say
   body.append(...present(drawerFacts([["Why it stopped", m.stop && last?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
   body.append(...medMineSection(m));   // your own entry, or your change beside the records', and Edit (medmine.js, #1092)
@@ -336,6 +337,10 @@ const mrCurrent = m => m.spans.some(s => medRuns(s));
 /* the listing a medication is known by (server/medications.lead), and the others current beside it */
 const medLead = m => { const last = m.spans.at(-1); return last?.stopped && m.spans.findLast(s => s.still || s.open) || last; };
 const medBeside = m => m.spans.filter(s => s !== medLead(m) && !s.twin && (s.still || s.open) && medRuns(s));
+/* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
+   latest record a listing is from */
+const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
+const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
 const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (medRuns(x) || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)

@@ -472,14 +472,20 @@ def _build(db, link, today, section):
             # (#1358) the strength typed in (an own entry's, or a change's to a record's listing), as the drawer shows
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
             typed = _text((m.get("own") or m.get("change") or {}).get("strength"), 100)
-            meds.append({"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
-                         "instructions": _text(medications.lead(spans).get("dose")),
-                         "since": start, "until": stop, "status": _text(medications.lead(spans).get("status"), 40)})
-            for s in medications.beside(spans):   # another strength the records list as active beside it: a row of its own
-                if not (scope["to"] and s["from"] > scope["to"]) and not (scope["from"] and s.get("until") and s["until"] < scope["from"]):
-                    meds.append({"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
-                                 "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)})
-        out["medications"] = sorted(meds, key=lambda m: (m["name"].lower(), m["since"]))
+            known, more = medications.lead(spans), medications.beside(spans)
+            # another strength the records list as active beside it: a row of its own, each from its own first day
+            more = [s for s in more if not (scope["to"] and s["from"] > scope["to"]) and not (scope["from"] and s.get("until") and s["until"] < scope["from"])]
+            alone = not more or bool(scope["to"] and known["from"] > scope["to"])
+            mine = [(known, {"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
+                             "instructions": _text(known.get("dose")),
+                             "since": start if alone else known["from"], "until": stop, "status": _text(known.get("status"), 40)})]
+            mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
+                          "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)}) for s in more]
+            if sum(medications.runs(s, today) for s, _ in mine) > 1:
+                mine = [(s, {**r, "listed": medications.listed_on(s), "note": medications.SEVERAL} if medications.runs(s, today) else r) for s, r in mine]
+            mine.sort(key=lambda x: medications.listed_on(x[0]), reverse=True)
+            meds.append([r for _, r in mine])
+        out["medications"] = [r for g in sorted(meds, key=lambda g: (g[0]["name"].lower(), g[0]["since"])) for r in g]
     cfg = None
 
     def owners():   # the settings of the owner who made the link: their units (#225) and the profile's names for labs (#289)

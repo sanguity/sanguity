@@ -36,7 +36,15 @@ function medPastWhen(m) {
   return kept.length ? [`pharmacy fills, ${fmtD(kept[0].ts)} – ${fmtD(medLastFill(m).ts)}`] : ["no pharmacy fill in the records"];
 }
 /* its listing's words, the name apart: "Take 1 tablet twice daily"; and each other strength the records list as active */
-const medListed = m => !m.spans.length ? "" : [medLead(m), ...medBeside(m)].map(s => [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ")).filter(Boolean).join("; also listed: ");
+function medListed(m) {
+  if (!m.spans.length) return "";
+  const more = medBeside(m), said = s => [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ");
+  if (!more.length) return said(medLead(m));
+  // (each with the day its record is from, the newest first)
+  const [first, ...rest] = [medLead(m), ...more].sort((a, b) => medSeen(b) < medSeen(a) ? -1 : +(medSeen(b) > medSeen(a)))
+    .map(s => `${said(s) || s.title} (listed ${fmtD(dayTs(medSeen(s)))})`);
+  return `${first}; also listed: ${rest.join("; ")}`;
+}
 /* its schedule now (#1094): "2 tablets at 8:00 AM every day; 8:00 PM on Mon and Fri (paused)", and "· no reminders"
    when none of it has Remind me on; "None" with none, or all ended */
 function medReminds(m) {
@@ -202,6 +210,7 @@ function renderMedications() {
   // its Add a medication always there, for owners and editors (medmine.js, #1092), on its heading's right
   const now = el("div", {class: "card ov-card", id: "medCurrent"}, medCardHd(`Current (${cur.length})`, medAddBtn()),
     el("p", {class: "hint", text: cur.length ? "Listed with no end, or with one to come, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
+    cur.some(m => medBeside(m).length) ? el("p", {class: "hint", text: MED_SEVERAL}) : null,
     cur.length ? medRows("Current medications", ["Last fill", "Medication", "6 months", "Schedule"], cur, (m, f) => {
       const sched = medReminds(m);
       return {to: Date.now(), s: [medK("As listed: "), medListed(m) || "Not given"],

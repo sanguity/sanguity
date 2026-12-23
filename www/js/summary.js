@@ -249,6 +249,8 @@ const sumFlags = rows => rows.map(r => r.words ? "Flagged" : r.flag);
    PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
 const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
   ? (s.results.all ? `No results since ${since}` : "No results in the records yet") : "";
+/* its current medications, one in two strengths counted once */
+const sumMeds = s => s.medications.filter(r => !r.more).length;
 function sumFind(s, since, labels) {
   const oor = s.out_of_range, none = sumNone(s, since);
   let find;
@@ -271,7 +273,7 @@ function sumFind(s, since, labels) {
     if (id === "out_of_range" || (id === "trends" && none && !s.trends.length)) continue;   // (#1567) not shown then
     const n = id === "allergies" ? nOf(s.allergies.rows.length, "allergy listed", "allergies listed")   // (#1373)
       : id === "conditions" ? nOf(s.conditions.current.length + s.conditions.other.length + s.conditions.more, "condition")
-      : id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
+      : id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(sumMeds(s), "current medication")
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
       : id === "prep" ? nOf(s.prep.questions.length + s.prep.notes.length + s.prep.mention.length, "question or note", "questions and notes") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
       : (ex => ex ? `${midLabel(labels[id] || id)} (${ex.rows.length})` : null)(s.extra?.find(x => x.id === id));
@@ -335,9 +337,10 @@ function renderPreview(s) {
       const drawn = s.charts ? s.trends.filter(r => r.spark.filter(p => p[1] != null).length > 1) : [];
       if (drawn.length) parts.push(el("div", {class: "sum-charts"}, ...drawn.map(sumChart)), said("charts"));
     } else if (id === "medications") {
-      parts.push(el("h3", {text: `Current medications (${s.medications.length})`}));
+      parts.push(el("h3", {text: `Current medications (${sumMeds(s)})`}));
       parts.push(s.medications.length ? table(["Medication", "Instructions", "Since", "Source"], s.medications.map(r => el("tr", {},
-        cell(r.name, "wrap"), cell(r.instructions, "wrap"), cell(fmtDay(r.since)), cell(r.source)))) : none("No current medications in the records."));
+        cell(r.name + (r.listed ? ` (listed ${fmtDay(r.listed)})` : ""), "wrap"), cell(r.instructions, "wrap"), cell(fmtDay(r.since)), cell(r.source)))) : none("No current medications in the records."));
+      if (s.medications_note) parts.push(el("p", {class: "hint", text: s.medications_note}));
     } else if (id === "family") {   // (#1134) each relative, as the records and your own entries say
       parts.push(el("h3", {text: `Family history (${s.family.length})`}));
       parts.push(s.family.length ? table(["Relative", "Conditions", "Living or deceased", "Source"], s.family.map(r => el("tr", {},

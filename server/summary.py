@@ -587,10 +587,12 @@ def _medications(data, now):
     """The current medications: the medications the page shows (records._assemble's, medications.py: your own among
     them, your changes made, those hidden left out, #1091), each listing of theirs that's taken now (medications.runs:
     started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
-    records both list as active are two rows, one listed by two sources one (medications.beside), the medication's own name on the one it's known by."""
+    records both list as active are two rows, one listed by two sources one (medications.beside), the medication's own name
+    on the one it's known by. Those are together, the newest first, each with the day its record is from ("listed"), all
+    but the first with "more" (medications.SEVERAL is said with them, and the medication counted once)."""
     rows = []
     for m in data.get("medications") or []:
-        spans, seen = m.get("spans") or [], set()
+        spans, seen, mine = m.get("spans") or [], set(), []
         known = medications.lead(spans) if spans else None
         for s in sorted(reversed(spans), key=lambda s: bool(s.get("twin"))):
             if (s.get("twin") and seen) or str(s.get("from") or "") > now or not _taken(s, now):
@@ -605,9 +607,14 @@ def _medications(data, now):
             if (name.lower(), (s.get("dose") or "").lower()) in seen:
                 continue
             seen.add((name.lower(), (s.get("dose") or "").lower()))
-            rows.append({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
-                         "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])})
-    return sorted(rows, key=lambda r: r["name"].lower())
+            mine.append(({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
+                          "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])}, medications.listed_on(s)))
+        if len(mine) > 1:
+            mine = sorted(mine, key=lambda x: x[1], reverse=True)
+            mine = [({**r, "listed": day, **({"more": True} if i else {})}, day) for i, (r, day) in enumerate(mine)]
+        if mine:
+            rows.append([r for r, _ in mine])
+    return [r for g in sorted(rows, key=lambda g: g[0]["name"].lower()) for r in g]
 
 
 def _taken(s, now):
@@ -833,6 +840,8 @@ def build(db, pid, uid, profile_name, opts):
             out["trends_ahead"] = _counted(late)
     if "medications" in wanted:
         out["medications"] = _medications(data, now)
+        if any(r.get("more") for r in out["medications"]):
+            out["medications_note"] = medications.SEVERAL
     if "family" in wanted:
         out["family"] = family.summary_rows(data)
     if "appointments" in wanted:
@@ -1434,12 +1443,14 @@ def _render(s, charts):
                     _charts(lay, rows, said.get("charts"))
             elif sid == "medications":
                 rows = s["medications"]
-                lay.heading("Current medications", len(rows))
+                lay.heading("Current medications", sum(not r.get("more") for r in rows))   # (each once, in however many strengths)
                 if not rows:
                     lay.note("No current medications in the records.")
                     continue
                 lay.table(sid, [("MEDICATION", 180), ("INSTRUCTIONS", 150), ("SINCE", 66), ("SOURCE", None)], rows,
-                          lambda r: [r["name"], r["instructions"], _when(r["since"]), r["source"]])
+                          lambda r: [r["name"] + (f" (listed {fmt_date(r['listed'])})" if r.get("listed") else ""), r["instructions"], _when(r["since"]), r["source"]])
+                if s.get("medications_note"):
+                    lay.note(s["medications_note"])
             elif sid == "family":
                 rows = s["family"]
                 lay.heading("Family history", len(rows))

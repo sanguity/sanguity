@@ -220,7 +220,7 @@ class Rules(unittest.TestCase):
             data["medications"] = medications.history(data)
             m = data["medications"][0]
             shared = [medications.lead(m["spans"]), *medications.beside(m["spans"])]
-            got = [x["name"] for x in summary._medications(data, "2026-11-29")]
+            got = sorted(x["name"] for x in summary._medications(data, "2026-11-29"))
             self.assertEqual(sorted(s["title"] for s in shared), got)
             if shutil.which("node") or os.environ.get("CI"):
                 from pagejs import page_js
@@ -296,7 +296,7 @@ class Rules(unittest.TestCase):
             both = json.dumps([m, w, current(ends, T2)[0]])
             self.assertEqual(page_js(f"DATA.medications = {both}, medsLoad(), MEDS.map(m => [mrCurrent(m), mrStarted(m), medListed(m), mrOff(m, '2026-05-01')])",
                                      ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"),
-                             [[True, True, "1 capsule every morning; also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily", False],
+                             [[True, True, "1 capsule every morning (listed Mar 10, 2026); also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily (listed Feb 1, 2026)", False],
                               [True, True, "1 tablet daily", False], [True, True, "1 capsule every morning", False]])
         # replaced: stopped by the records, the same strength said another way, or none given to tell by
         for a, b in (((T1[0], {**T1[1], "status": "Completed"}), T2), (T1, ({**T2[0], "title": "TACROLIMUS 1000MCG CAP"}, T2[1])),
@@ -972,6 +972,63 @@ class InTheRecords(unittest.TestCase):
             self.assertEqual(m["stop"], "2026-11-10")
             self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": key, "was": r.json()["was"]}).status_code, 200)
             self.assertEqual(current(), every)
+        profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_strengths_listed_together_say_when_and_that_it_isnt_known(self):
+        """Where the records list more than one strength as current, each has the day its record is from, the newest first,
+        and a sentence says the records don't say whether one replaced another: on the summary (its PDF too), the emergency
+        card's suggestions, a share link (each with its own From) and Medications. The medication is counted once."""
+        import io
+        from pypdf import PdfReader
+        from server import crypto, emergency, profiles, share_links
+        say = "The records list more than one strength and don't say whether one replaced another."
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Three strengths (fictional)", owner_id=uid)
+        p = f"/api/profiles/{pid}"
+        one = lambda i, t, mg, **k: med(i, t + "T08:00:00", f"Fictorin {mg} mg tablet", instructions="1 daily", status="Active", src="Fictional clinic", **k)   # noqa: E731
+        other = med("z", "2025-05-05T08:00:00", "Placebex 5 mg tablet", instructions="1 daily", status="Active", src="Fictional clinic")
+        body = {"appointment": None, "since": None, "sections": ["medications"], "labs": []}
+
+        def places():
+            s = self.c.post(p + "/summary/preview", json=body, headers=H).json()
+            pdf = " ".join(" ".join(x.extract_text() for x in PdfReader(io.BytesIO(self.c.post(p + "/summary/pdf", json=body, headers=H).content)).pages).split())
+            card = [x for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+            link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                    "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+            return s, pdf, card, share_links._build(db, link, "2026-11-29", None)["medications"]
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(one("a", "2022-01-10", 5), one("a2", "2022-06-10", 5), other), "connection:9", fmt="fhir")
+        s, pdf, card, share = places()
+        plain = card[0]["key"]
+        self.assertEqual(([(m["name"], m.get("listed")) for m in s["medications"]], "medications_note" in s), ([("Fictorin 5 mg tablet", None), ("Placebex 5 mg tablet", None)], False))
+        self.assertTrue(say not in pdf and "listed" not in str(card) + str(share))
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(one("b", "2024-03-03", 2), one("c", "2025-11-04", 1)), "connection:9", fmt="fhir")
+        s, pdf, card, share = places()
+        days = [("Fictorin 1 mg tablet", "2025-11-04"), ("Fictorin 2 mg tablet", "2024-03-03"), ("Fictorin 5 mg tablet", "2022-06-10"), ("Placebex 5 mg tablet", None)]
+        self.assertEqual([(m["name"], m.get("listed")) for m in s["medications"]], days)
+        self.assertEqual((s["medications_note"], [m["since"] for m in s["medications"]][:3]), (say, ["2025-11-04", "2024-03-03", "2022-01-10"]))
+        self.assertIn("Current medications (2)", pdf)
+        self.assertIn(say, pdf)
+        self.assertIn("listed Mar 3, 2024", pdf)
+        self.assertEqual([x["text"] for x in card], ["Fictorin 1 mg tablet: 1 daily (listed Nov 4, 2025)", "Fictorin 2 mg tablet: 1 daily (listed Mar 3, 2024)",
+                                                     "Fictorin 5 mg tablet: 1 daily (listed Jun 10, 2022)", "Placebex 5 mg tablet: 1 daily"])
+        self.assertEqual([x.get("note") for x in card], [say] * 3 + [None])
+        # one put on the card before it had a day is still the one on it
+        self.assertEqual(card[2]["key"], plain)
+        saved = {"detailsFrom": {}, "details": {}, "saved": "2026-11-01", "seen": [], "sections": {"medications": {"lines": [{"text": "Fictorin 5 mg tablet: 1 daily", "from": ""}]}}}
+        self.assertEqual([x["text"].split(" mg")[0] for x in emergency.offered(saved, card)[0]], ["Fictorin 1", "Fictorin 2", "Placebex 5"])
+        self.assertEqual([(m["name"], m["since"], m.get("listed"), m.get("note")) for m in share],
+                         [(n, d if n != "Fictorin 5 mg tablet" else "2022-01-10", d, say) for n, d in days[:3]] + [("Placebex 5 mg tablet", "2025-05-05", None, None)])
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            js = page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), [MED_SEVERAL, sumMeds({json.dumps(s)}), MEDS.map(medListed)]",
+                         ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"
+                         + next(x for x in open(os.path.join(ROOT, "www", "js", "summary.js"), encoding="utf-8").read().splitlines() if x.startswith("const sumMeds")).replace("const ", "var "))
+            self.assertEqual(js[:2], [say, 2])
+            self.assertEqual(sorted(js[2]), ["1 daily", "1 daily (listed Nov 4, 2025); also listed: Fictorin 2 mg tablet · 1 daily (listed Mar 3, 2024); Fictorin 5 mg tablet · 1 daily (listed Jun 10, 2022)"])
         profiles.delete_profile(db, pid)
         db.close()
 
