@@ -878,7 +878,8 @@ def allergy_level(r):
         said = (r.get("said") or {}).get(k)
         return ", ".join(word(said, w, srcs) for w, srcs in said) if said else r.get(k) or ""
     severity, criticality = words("severity"), words("criticality")
-    return " · ".join(x for x in (severity, f"Criticality: {criticality}" if criticality else "") if x)
+    return " · ".join(x for x in (severity, f"Criticality: {criticality}" if criticality else "",
+                                  (lambda e: e[:1].upper() + e[1:])(problems.ended_words(r))) if x)
 
 
 def allergy_none(a):

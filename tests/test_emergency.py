@@ -793,6 +793,24 @@ class Problems(unittest.TestCase):
             self.assertEqual(emergency.allergy_line(one(rec("Clinic A", "2020-01-01", criticality=words), rec("Clinic B", "2021-01-01", criticality="Low risk"))),
                              f"Penicillin, criticality {'high risk' if 'risk' in words else 'high'} (also recorded as low risk)")
 
+    def test_an_allergy_active_in_one_record_and_resolved_in_another(self):
+        """The resolved record's severity and reactions are kept beside the active one's, and it's said; one that is
+        resolved everywhere, refuted or entered in error stays out."""
+        rec = lambda src, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "src": src, **k}   # noqa: E731
+        a = rec("Clinic A", date="2015-01-01", status="Active", severity="Mild", reactions=["Rash"])
+        b = rec("Hospital B", date="2023-01-01", status="Resolved", severity="Severe", reactions=["Anaphylaxis"])
+        for rows in ([a, b], [b, a]):
+            ((r,), _, _) = problems.allergies({"problems": rows})
+            self.assertEqual((r["severity"], r["reactions"], r["src"], r["date"]), ("Severe", ["Rash", "Anaphylaxis"], "Hospital B", "2015-01-01"))
+            self.assertEqual(emergency.allergy_line(r), "Penicillin (Rash, Anaphylaxis), severe (also recorded as mild), also recorded as resolved (Hospital B)")
+            self.assertEqual(summary.allergy_level(r), "Severe (Hospital B), Mild (Clinic A) · Also recorded as resolved (Hospital B)")
+        ((r,), _, _) = problems.allergies({"problems": [rec("Clinic A", reactions=[], severity=""), rec("", status="inactive", reactions=[], severity="")]})
+        self.assertEqual((emergency.allergy_line(r), summary.allergy_level(r)), ("Penicillin, also recorded as inactive", "Also recorded as inactive"))
+        for status in ("refuted", "entered-in-error", "Entered in error"):
+            ((r,), _, _) = problems.allergies({"problems": [a, {**b, "status": status}]})
+            self.assertEqual(emergency.allergy_line(r), "Penicillin (Rash), mild", status)
+        self.assertEqual(problems.allergies({"problems": [b, {**b, "src": "Clinic C"}]})[0], [])
+
     def test_none_known_says_what_of(self):
         """A record of no known food (drug, environmental) allergies says that, never "No known allergies"; every one kept; and
         the Overview's count leaves them out."""
