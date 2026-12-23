@@ -35,7 +35,7 @@ from datetime import datetime
 
 from .common import text_results
 from .common import (BOUNDS, Check, NUMBER, NotRead, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
-                     range_part, range_text, report_flag, series_name)
+                     range_part, range_text, report_flag, series_name, unit_norm)
 
 NAME = "csv"
 LABEL = "Lab results spreadsheet (CSV)"
@@ -513,6 +513,25 @@ def refusal(files):
 _VALUE_RE = re.compile(rf"\s*+({BOUNDS})?\s*+({NUMBER})\s*+(.*)$")   # on the cell stripped: group 3 has no trailing space
 _UNIT_RE = re.compile(r"(?=.*[A-Za-z%µμ])[A-Za-zµμ%/^*0-9.\s]+")
 _TRAILING_FLAG = re.compile(r"(?<!\S)(HH|LL|H|L|(?i:high|low))\s*+\*?$")   # a flag after the value or unit, searched for
+
+
+# a unit written after its number, in a file that gives the row none of its own (_is_unit): the units that stand alone,
+# and the parts of one with a slash, in lower case
+_UNITS_ALONE = frozenset("""% g mg mcg ug ng pg fg kg lb lbs l dl ml ul fl mol mmol umol nmol pmol meq mosm iu miu uiu u mu ku
+    units unit sec secs seconds min minutes hr hours mm cm in mmhg bpm ph ratio index titer copies cells ai gpl mpl apl inr""".split()) | {"mm hg", "% of total hgb", "% of total hb", "% of hgb", "% of total"}
+_UNIT_PARTS = _UNITS_ALONE - {"in", "ph", "ratio", "index", "titer", "inr"} | frozenset("""k m thou thousand tho mil million eq osm s h d day
+    kat ukat nkat gm cfu eu au ru hpf lpf field cmm cumm mm3 mm^3 m2 m^2 co wbc rbc hgb hb creat creatinine cr beats breaths""".split()) | {
+    "1.73m2", "1.73 m2", "1.73m^2", "1.73 m^2", "24h", "24 h", "24hr", "24 hr", "24 hours", "100wbc", "100 wbc", "g creat", "g creatinine",
+    "g cr", "g hb", "g hgb", "mmol creat", "mmol creatinine", "ml feu", "l feu", "ml ddu", "log copies", "log iu"}
+_POWER = re.compile(r"x? ?10(?:\^|e)?\d{1,2}", re.ASCII)   # "x10^3", "10E9", "x103"
+
+
+def _is_unit(s):
+    """Whether text after a number is a unit and nothing else: "mg/dL", "x10^3/uL", "mL/min/1.73 m2"; never "O.2 mmol/L",
+    "or 90", or "x10^3", which is part of the number."""
+    s = " ".join(s.lower().replace("µ", "u").replace("μ", "u").split())
+    first, *rest = (p.strip() for p in s.split("/"))
+    return s in _UNITS_ALONE or bool(rest) and all(p in _UNIT_PARTS or _POWER.fullmatch(p) for p in ([first] if first else []) + rest)
 
 
 def _value(s, decimal_comma):
@@ -1001,10 +1020,13 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
         fm = _TRAILING_FLAG.search(rest)
         if fm:                       # "18.1 H", "18.1 g/dL H"
             flag_text, rest = flag_text or fm.group(1), rest[:fm.start()].rstrip() or None
-        if rest and _UNIT_RE.fullmatch(rest):
-            unit = unit or rest      # "5.2 mg/dL" in one cell
+        # "5.2 mg/dL" in one cell: the row's own unit again or, where it has none, a unit; a small l against the number is
+        # as likely a 1 ("1l")
+        if rest and _UNIT_RE.fullmatch(rest) and (unit_norm(rest) == unit_norm(unit) if unit else _is_unit(rest)) and \
+                not re.search(r"\dl(?![A-Za-z])", reported):
+            unit = unit or rest
         elif rest:
-            x = None                 # "1 of 3", "2+ casts": text
+            x = None                 # "1 of 3", "2+ casts", "1O.2", "9 or 90": text, never its first number
     printed = get("range")   # kept as reported in the result row, even when unreadable
     # by the one parser of a range as text (common.range_text, #850: "=>60" was read as a high, "< OR = 5" and "less than
     # or equal to 5" not at all), with the file's decimal commas
