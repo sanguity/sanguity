@@ -133,7 +133,7 @@ python tests/test_demo_mode.py         # public demo mode (#1176): route verdict
 python tests/test_phone_mode.py        # phone mode, the engine inside the phone app: only a caller in its own process is answered, on a few routes, the start checks, no outside contact
 python tests/test_phone_key.py         # phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; the copy before an update
 python tests/test_phone_backup.py      # the phone app's backup: one encrypted file its ten recovery words open, whole or not there; when it's asked for
-python tests/test_phone_restore.py     # the phone app's data folder at another path: every document still opens, no file is swept
+python tests/test_phone_restore.py     # the phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures

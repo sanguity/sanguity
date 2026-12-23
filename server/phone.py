@@ -136,9 +136,15 @@ def check_install():
 
 
 def holds_records():
-    """Whether the data folder has a profile, or may: a database that can't be read, or an empty or missing one with
-    records beside it (_records_beside). The phone app makes a new key only where this says no. Needs no key, and writes
-    nothing."""
+    """Whether the phone has a profile, or may: one in the data folder (folder_holds), or data moved aside for a restore
+    that hasn't opened yet. The phone app makes a new key only where this says no. Needs no key, and writes nothing."""
+    from . import phone_backup
+    return folder_holds() or os.path.lexists(phone_backup.REPLACED)
+
+
+def folder_holds():
+    """Whether the data folder itself has a profile, or may: a database that can't be read, or an empty or missing one with
+    records beside it (_records_beside)."""
     try:
         if not _size(config.DB_PATH):
             return _records_beside("-wal", "-journal")
@@ -304,7 +310,8 @@ def follow_folder(db):
 
 def on_start(db):
     """The lifespan's call: in phone mode, the built-in person made if they aren't there yet, their password random and
-    never kept or shown. Checked again in the same transaction that the data is nobody else's."""
+    never kept or shown. Checked again in the same transaction that the data is nobody else's. Last of all, with the
+    data open, what a restore replaced is deleted (phone_backup.opened)."""
     if not config.PHONE:
         return
     with dbm.transaction(db):
@@ -312,6 +319,8 @@ def on_start(db):
             raise SystemExit(NOT_OWN_SAID)
         if not db.execute("SELECT 1 FROM users").fetchone():
             dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
+    from . import phone_backup
+    phone_backup.opened()
 
 
 def session(db):

@@ -2375,6 +2375,17 @@ plain on purpose (`AtRest`).
   ten words can read it all, and nobody can with only one of them. It's made in the app's temporary folder (mode 700,
   the file 600), read back whole before it's offered, and deleted once the app says whether it was saved, or cleared by
   the next one. While it's made, the archive is there too, its fields and files sealed as in the data folder.
+- **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere and the words as typed, with the
+  engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is decrypted, the
+  archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/` are written,
+  as plain files, into a new folder beside the data (mode 700). A database with a trigger or table the engine doesn't
+  make, before or after it's brought up to date, with any account but the built-in one, or that the file's keys don't
+  open is refused. Too little room is said first. What's said names no word, key or path; what's logged is an error's
+  kind. A refused file leaves the data here and the keys in use as they were.
+- **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
+  (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
+  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. A database the keys
+  don't open is cleared only when it has no profile (`phone.folder_holds`).
 - **The recovery phrase:** 128 random bits, made once, kept sealed with the data key (`offsite.recovery`) after two of
   its words are typed back; before that in memory only. The words are in two answers, the one that makes them and
   `GET /api/phone/backup/phrase`, with no fresh check behind the second: the phone's own lock is in front of the app.

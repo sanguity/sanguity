@@ -225,7 +225,7 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_phone_backup.py
 
-      - name: "The phone app's data folder at another path: every document still opens, no file is swept"
+      - name: "The phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path"
         if: matrix.shard == 3
         run: python tests/test_phone_restore.py
 
