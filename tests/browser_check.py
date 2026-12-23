@@ -25419,6 +25419,99 @@ def doc_reading_1401_check(check, browser, base, cookies):
     return errs
 
 
+def doc_signed_out_1400_check(check, browser, base, cookies):
+    """(#1400) The sign-in ended (its cookie taken away) while something is chosen or typed: each action says what to do,
+    with a link that opens the sign-in in a new tab, and keeps what's there; signed in again, it goes through. On a new
+    profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Xan 1400 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    mine = [c for c in cookies if c["name"] == "sg_session"]
+    ctx.add_cookies(mine)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    link = "(x => x && [x.getAttribute('href'), x.target, x.textContent])"
+
+    def said(box):
+        page.wait_for_function(f"(document.querySelector('{box}')?.textContent || '').includes('sign-in has ended')", timeout=10000)
+        return js(f"[document.querySelector('{box}').textContent, {link}(document.querySelector('{box} a'))]")
+    go = ["login.html", "_blank", "Sign in again in a new tab"]
+    want = lambda rest: [f"Your sign-in has ended. Sign in again in a new tab, then {rest}", go]   # noqa: E731
+    try:
+        pid = docs1401_profile(page, base, name, ["letter signed 1400"], held)
+        page.click("#docAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.set_input_files("#docAddPick", files=[{"name": "later 1400.pdf", "mimeType": "application/pdf", "buffer": pdf1400("A later fictional letter")}])
+        ctx.clear_cookies()
+        page.click("#docAddGo")
+        got = said("#docAddMsg")
+        kept = js("[docAddUI.files.map(f => f.name), location.pathname.endsWith('login.html')]")
+        fits = []
+        page.set_viewport_size({"width": 320, "height": 700})
+        page.wait_for_timeout(200)
+        fits += phone_fits(page, "Add documents, the sign-in ended, 320 px") + axe_check(page, "Add documents, the sign-in ended")[0]
+        page.set_viewport_size({"width": 1400, "height": 900})
+        guard = js("(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()")
+        check("Add documents with the sign-in ended: it says what to do, with a link opening the sign-in in a new tab, the files "
+              "still chosen, and leaving the page asks first (#1400)",
+              got == want("press Add again: the files are still here.") and kept == [["later 1400.pdf"], False] and guard and not fits,
+              [got, kept, guard, fits])
+        ctx.add_cookies(mine)
+        page.click("#docAddGo")
+        page.wait_for_function("!docAddUI && docRows().length === 2", timeout=30000)
+        check("…signed in again, Add adds them (#1400)", True)
+
+        page.locator("#docList .doc-pick").first.check()
+        ctx.clear_cookies()
+        page.click("#docBulkFile")
+        bulk = said(".doc-bulk-msg")
+        ctx.add_cookies(mine)
+        page.click("#docBulkClear")
+        ctx.clear_cookies()
+        page.locator("#docList .doc-file").first.click()
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes('sign-in has ended')", timeout=10000)
+        ctx.add_cookies(mine)
+        page.locator("#docList .doc-row").first.click()
+        page.wait_for_selector("#drawer.open #docEdit", timeout=15000)
+        page.click("#docEdit")
+        page.fill("#docNote", "Fictional note kept")
+        ctx.clear_cookies()
+        page.click("#docCatForm button:text-is('Save')")
+        details = said("#docCat .edit-msg")
+        typed = js("document.getElementById('docNote').value")
+        check("…the bulk bar, a row's Mark filed and a document's Details say the same, the note typed still there (#1400)",
+              bulk == want("try again.") and details == want("press Save again: what you typed is still here.") and typed == "Fictional note kept",
+              [bulk, details, typed])
+        ctx.add_cookies(mine)
+        page.click("#docCatForm button:text-is('Cancel')")
+
+        for card, new, field, button in (("docrules", "#drNew", "#drWords", "#drForm button:text-is('Save rule')"),
+                                         ("doctags", None, "#docTagName", "#doctagsBody form button:text-is('Add')")):
+            page.goto(base + f"/sharing.html?profile={pid}#{card}")
+            page.wait_for_selector(new or field, timeout=20000)
+            if new:
+                page.click(new)
+                page.fill("#drFrom", "Fictional Sender")
+            page.fill(field, "harbor")
+            ctx.clear_cookies()
+            page.click(button)
+            got = said(f"#{card}Msg")
+            kept = js(f"[document.querySelector('{field}')?.value, location.pathname.endsWith('sharing.html')]")
+            check(f"…{card}: its Save says what to do, what's typed kept, the page not left (#1400)",
+                  got[1] == go and got[0].startswith("Your sign-in has ended. ") and kept == ["harbor", True], [got, kept])
+            ctx.add_cookies(mine)
+            page.click("#setBar button:text-is('Discard')") if new else page.fill(field, "")
+    except Exception as e:
+        check("What the Documents actions say once the sign-in has ended (#1400) ran", False, stopped(e))
+    finally:
+        ctx.add_cookies(mine)
+        if held.get("pid"):
+            page.goto(base + "/sources.html")
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -47526,6 +47619,8 @@ def main():
             check("…and no script fails in what a rule's form and Apply say (#1401)", not errs_doc_rule_words_1401_check, errs_doc_rule_words_1401_check)
             errs_doc_reading_1401_check = doc_reading_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails while Documents reads a new document (#1401)", not errs_doc_reading_1401_check, errs_doc_reading_1401_check)
+            errs_doc_signed_out_1400_check = doc_signed_out_1400_check(check, browser, base, page.context.cookies())
+            check("…and no script fails once the sign-in has ended on Documents (#1400)", not errs_doc_signed_out_1400_check, errs_doc_signed_out_1400_check)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
