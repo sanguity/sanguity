@@ -413,6 +413,32 @@ class Costs(unittest.TestCase):
             return o["bills"][0]["claim"], o["years"][0]["notPaid"]
         self.assertEqual([lined(80.0, 500), lined(80.0, 95), lined(0.0, 500, 0.0)], [(None, 520.0), (1, 20.0), (1, 0.0)])
 
+    def test_5i_a_claims_share_paid_in_parts_or_by_its_bill(self):
+        """A share paid in instalments that add up to it, or by the amount of the bill lined up with it, is paid: counted once,
+        as the payments, and no longer not yet paid. A sum short of it pays none of it, as before, and a payment said to
+        pay no claim never does."""
+        clinic = "Pine Ridge Clinic"
+
+        def c(owe, i=1, d="2026-04-10"):
+            return {"id": i, "d": d, "owe": owe, "billed": 1000.0, "prov": clinic}
+
+        def b(amount):
+            return [{"service": "2026-04-10", "provider": clinic, "amount": amount}]
+        parts = [("2026-05-01", clinic, 100.0), ("2026-06-01", clinic, 150.0)]
+        for costs, pays, bills, want in (([c(250.0)], parts, [], (250.0, 0.0)), ([c(250.0)], parts, b(250), (250.0, 0.0)),
+                                         ([c(120.0)], [("2026-05-01", clinic, 125.0)], b(125), (125.0, 0.0)),
+                                         ([c(200.0)], parts, b(250), (250.0, 0.0)),
+                                         ([c(250.0)], parts[:1], [], (350.0, 250.0)), ([c(250.0)], [parts[0], ("2026-06-01", "Oak Dental", 150.0)], [], (500.0, 250.0)),
+                                         ([c(0.0)], parts, b(250), (250.0, 0.0)),
+                                         ([c(250.0), c(100.0, 2)], parts, [], (500.0, 250.0))):
+            with self.subTest(costs=costs, bills=bills):
+                o = self.alone(costs, pays, bills=bills)
+                self.assertEqual((o["years"][0]["outOfPocket"], o["years"][0]["notPaid"]), want)
+                if bills:
+                    self.assertEqual((o["bills"][0]["paid"], sorted(o["bills"][0]["payments"])), (sum(p[2] for p in pays), list(range(len(pays)))))
+        o = self.alone([c(250.0)], parts, {"p:0": {"claim": ""}})
+        self.assertEqual((o["claims"][0]["by"], o["years"][0]["notPaid"]), ([], 250.0))
+
     def job(self, up):
         """An upload read into its preview, as the page's import does: the job's id and what it says."""
         r = self.robin.post(f"/api/profiles/{self.pid}/uploads/{up}/import", json={}, headers=H)
@@ -857,7 +883,7 @@ def _crowd(n_pays, n_claims, n_bills, came="one"):
     costplan.bills = lambda db, pid: kept
     events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(n_claims)]
     costs = [{"id": j, "d": "2025-01-01", "owe": 50.0, "billed": 50.0, "prov": CLINIC, "status": "Paid"} for j in range(n_claims)]
-    pays = [{"d": "2025-01-01", "amount": 50.0, "payee": CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
+    pays = [{"d": "2025-01-01", "amount": 7.0 if came == "short" else 50.0, "payee": CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
             for j in range(n_pays)]
     data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
     o = oop.annotate(None, 1, data, list(range(n_pays)) if came == "own" else [1] * n_pays)["oop"]
@@ -898,6 +924,9 @@ class Crowded(unittest.TestCase):
 
     def test_bills_and_claims(self):
         self.assertEqual(self.run_bounded(0, 10000, 4000), (0, 0, 0, 4000), "each bill one claim's")
+
+    def test_payments_that_add_up_to_no_claim(self):
+        self.assertEqual(self.run_bounded(6000, 6000, 0, "short"), (0, 0, 0, 0), "$7 payments never add up to $50")
 
     def test_payments_and_bills(self):
         self.assertEqual(self.run_bounded(40000, 0, 4000), (0, 0, 8000, 0), "two $50 payments for each $100 bill")
