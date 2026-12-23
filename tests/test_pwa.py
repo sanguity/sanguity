@@ -1324,6 +1324,15 @@ class ServerAway(unittest.TestCase):
         src = page_js(run, ["../sw.js"], "var self = {addEventListener() {}, registration: {scope: 'https://sanguity.example.test/'}, location: {href: 'https://sanguity.example.test/sw.js'}}, fetch, caches, location = self.location;")
         self.assertEqual(src, ["kept", "kept", "kept", 502, 500, 200])
 
+    def test_another_page_says_when_it_cant_start(self):
+        said = "return HAD.banner.map(b => b.text())"
+        for status in (500, 502, 503):
+            with self.subTest(status):
+                self.assertEqual(away_page("SERVER.me = %d; await get('me'); %s" % (status, said), ["offline-page.js"]),
+                                 ["Sanguity can't be reached just now. Try again"])
+        for run in ("await get('me'); SERVER.me = 502; await get('me');", "SERVER.me = 401; await get('me');"):   # started already; the sign-in page's
+            self.assertEqual(away_page(run + said, ["offline-page.js"]), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
