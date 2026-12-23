@@ -70,7 +70,7 @@ class N {
   get textContent() { return this.nodeType === 3 ? this.data : this.kids.map(k => k.textContent).join(""); }
   set textContent(v) { this.kids = []; if (v !== "") this.append(String(v)); }
   take(xs) { return xs.map(x => { const n = x && x.nodeType ? x : new N(null, String(x)); if (n.parentNode) n.remove(); n.parentNode = this; return n; }); }
-  append(...xs) { this.kids.push(...this.take(xs)); } prepend(...xs) { this.kids.unshift(...this.take(xs)); } appendChild(x) { this.append(x); return x; }
+  append(...xs) { const n = this.take(xs); this.kids.push(...n); } prepend(...xs) { const n = this.take(xs); this.kids.unshift(...n); } appendChild(x) { this.append(x); return x; }
   replaceChildren(...xs) { for (const k of this.kids) k.parentNode = null; this.kids = []; this.append(...xs); }
   remove() { if (this.parentNode) this.parentNode.kids = this.parentNode.kids.filter(k => k !== this); this.parentNode = null; }
   replaceWith(...xs) { const p = this.parentNode, i = p.kids.indexOf(this); this.remove(); p.kids.splice(i, 0, ...p.take(xs)); }
