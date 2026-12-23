@@ -39,10 +39,12 @@ whole choice is remembered. A file is read with only those keys of the remembere
 written. QIF remembers its categories and its words, never a file ticked as all care or how its dates read; the
 payments spreadsheet its categories and words, never "Every row is care".
 
-`reads(files) -> set` (optional, #1671): the paths of this format's own export among the upload's: what `parse` reads
-and what the export leaves beside it. Every other file that some importer would read by itself is named to the person as
-not read (`importers.unread`), at the review and in Import history. Without it, a file is this format's when
-`detect` finds it alone to be. An importer that reads one file of its kind, or a whole export folder, needs it.
+`reads(files) -> set` (optional, #1671): the paths `parse` reads of the upload, plus, for an export, what it leaves
+beside them. An upload is read by one importer; what was chosen (a zip, a loose file, a dropped export's folder) that
+it read nothing of, and that some importer would read by itself, is named to the person (`importers.unread`). Without
+`reads`, a thing is this format's when `detect` finds it to be. An importer whose `parse` takes files its `detect`
+scores 0, or reads only one file of its kind, needs it. `EXPORT = True` (with `reads`): `reads` is an export's files,
+which are one thing where a folder was dropped.
 
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and

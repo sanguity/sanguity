@@ -66,6 +66,7 @@ from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#18
 
 NAME = "apple-health"
 LABEL = "Apple Health (export.xml)"
+EXPORT = True   # reads() is one export's files (importers.unread)
 READS_CYCLE = True   # parse(files, cycle=True) reads cycle records too (jobs.py, only while tracking is on; #223)
 
 HEAD_BYTES = 256 * 1024   # Apple's DTD is ~10 KB; the <HealthData root follows it
@@ -168,17 +169,14 @@ def _export_file(files):
 
 
 def reads(files):
-    """(importers.unread) The export's folder: export.xml and all beside it (the clinical document, the ECGs). At the
-    upload's top, only what an export holds, so a file chosen beside export.xml is still named."""
+    """(importers.unread) What an export holds: export.xml, the clinical document beside it, and its folders."""
     path = _export_file(files)
     rel = next((r for r, p in files.items() if p == path), None)
     if rel is None:
         return set()
-    folder = rel.rpartition("/")[0]
-    if folder:
-        return {p for p in files if p.startswith(folder + "/")}
-    return {p for p in files if p in (rel, "export_cda.xml")
-            or p.split("/")[0] in ("electrocardiograms", "workout-routes", "clinical-records")}
+    folder = rel[:rel.rfind("/") + 1]
+    held = ("electrocardiograms/", "workout-routes/", "clinical-records/")
+    return {p for p in files if p == rel or p == folder + "export_cda.xml" or p.startswith(tuple(folder + d for d in held))}
 
 
 def _head(path, n=HEAD_BYTES):

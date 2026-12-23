@@ -272,6 +272,12 @@ def _candidates(files):
 
 
 # ------------------------------------------------------------------ detect
+def reads(files):
+    """(importers.unread) The spreadsheets parse() reads: those whose column names it knows."""
+    return {rel for rel, path in _candidates(files)
+            if (h := _header(_read_text(path, limit=HEAD_BYTES).split("\n"))) and all(f in h.cols for f in REQUIRED)}
+
+
 def detect(files):
     """How sure we are (0 to 1) that the upload is a lab-results spreadsheet, from header rows only.
 

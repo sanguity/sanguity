@@ -49,6 +49,7 @@ from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, 
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
+EXPORT = True   # reads() is the files of exports (importers.unread)
 
 ROOT = r"^(?P<root>(?:[^/]+/)*?)"
 PARTS = {   # what marks an export folder, and where its root is
@@ -83,8 +84,9 @@ def _roots(files):
 
 
 def reads(files):
-    """(importers.unread) Everything in each export's folder."""
-    return {p for root in _roots(files) for p in files if p.startswith(root)}
+    """(importers.unread) Each export's own folders and visit list, under its root."""
+    held = ("test-results/", "messages/", "letters/", "documents/", "visit-records/", "admissions.json")
+    return {p for root in _roots(files) for p in files if p.startswith(tuple(root + d for d in held))}
 
 
 def _looks_json(path):

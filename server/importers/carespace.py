@@ -32,6 +32,7 @@ from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_da
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
+EXPORT = True   # reads() is one export's files (importers.unread)
 DEFAULT_ORG = "CareSpace clinic"
 
 RESULTS, PANELS = "api/lab_results.json", "api/lab_panels.json"
@@ -72,9 +73,11 @@ def _root(files):
 
 
 def reads(files):
-    """(importers.unread) Everything in the export's folder."""
+    """(importers.unread) The export's own folders and visit records, under its root."""
     root = _root(files)
-    return set() if root is None else {p for p in files if p.startswith(root)}
+    if root is None:
+        return set()
+    return {p for p in files if p.startswith((root + "api/", root + "documents/")) or p in [root + c for c in CCDS]}
 
 
 def _head(path, n=4096):
