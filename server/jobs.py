@@ -393,7 +393,7 @@ def _import(db, j, options=None):
             report = _report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"))
             if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -658,7 +658,7 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
+        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"))}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
@@ -1386,7 +1386,7 @@ def decide(db, pid, jid, uid, body):
         labs, units = _plans(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         old = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
         report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
-                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units), "scan": scan}
+                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units, held.get("people")), "scan": scan}
         summary = crypto.enc(json.dumps(report))
         # the warnings made again (fix round 1): the read's own as they were, the build's and a date ahead as they are now
         warnings = crypto.enc(json.dumps(list(held.get("read_warnings") or []) + built + registry.ahead_of_today(data)))
@@ -2100,9 +2100,6 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         read_warnings = _without(out["warnings"], built)   # the read's own (pages, lines not read), kept for each decision
         out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
-    if pid and (said := preview.withdrawn(db, pid, out.get("withdrawn"))):   # (shown open)
-        warnings.append(said)
-        out["check"] = [*(out.get("check") or []), said]
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")
@@ -2127,6 +2124,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                         and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
                         and isinstance(x[2], str)],
              "unchecked": [p for p in out.get("unchecked") or [] if p in files],
+             "withdrawn": preview.withdrawn(db, pid, out.get("withdrawn")) if pid else None,   # (names records here: for the review, never kept)
              "people": _people.distinct(out.get("people")),   # (whose records it says they are: for the review, never kept)
              "check": [w for w in out.get("check") or [] if w in warnings]}   # (#1383) warnings the review shows open
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
@@ -2177,6 +2175,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
         summary = {"counts": summary.get("counts"), "links_dropped": summary.get("links_dropped"),   # (#1899: the links an export left out)
                    "prepOwn": summary.get("prepOwn")}   # (visit-prep 8) told to its uploader alone, below
+    withdrew = [summary["withdrawn"]] if summary.get("withdrawn") and r["state"] == "preview" else []   # (shown open)
     out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
             # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
             "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
@@ -2195,9 +2194,9 @@ def describe(r, stamp=None, uid=None, aside=None):
             "csv_columns": _matched(summary.get("csv_columns")),   # (#1383) columns chosen by hand for this preview
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
             "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
-            "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
+            "warnings": (json.loads(crypto.dec(r["warnings"])) if r["warnings"] else []) + withdrew,
             "people": summary.get("people") if r["state"] == "preview" else None,   # whose records it says they are
-            "check": summary.get("check") or [],   # (#1383) those of them the review shows open
+            "check": (summary.get("check") or []) + withdrew,   # (#1383) those of them the review shows open
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
             "created": r["created"], "started": r["started"], "finished": r["finished"], "aside": aside}
     if stamp is not None and r["state"] == "preview":

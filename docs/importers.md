@@ -108,6 +108,11 @@ Returns `{"data": <records>, "warnings": [str, ...]}`.
 - **`data`** is the shape build.py writes to data.json and the app loads (below).
 - **`warnings`** are short sentences for the person importing: what was skipped and why, such as "3 results had no
   date and were left out." Don't list every item; count them. An empty list is fine.
+- Call **`common.whose(name, birth_date)`** for each person the file says its records are about, as the file writes
+  them. The import's review says who they are, and plainly where they differ from the profile's or name two people;
+  nothing of it is saved, so don't put it in the records or a warning.
+- Leave out a result or report its source marks as cancelled, withdrawn or entered in error, and say how many
+  (`common.withdrawn_said`).
 - For input you can't read at all, **raise `ValueError`** with a plain-language message, such as "This file isn't
   a FHIR bundle: it has no "resourceType"." It's shown as it is, so don't put stack traces, file-system paths
   outside the upload, or record contents in it.

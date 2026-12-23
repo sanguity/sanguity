@@ -1482,6 +1482,13 @@ class Preview(unittest.TestCase):
         self.assertIn(said, j["warnings"])
         self.assertIn(said, j["check"])
         self.assertFalse(j["new"])
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+        db = dbm.connect()   # cancelled, it names nothing any more
+        try:
+            left = [crypto.dec(x) for r in db.execute("SELECT summary, warnings FROM jobs WHERE id=?", (j["id"],)) for x in r if x]
+        finally:
+            db.close()
+        self.assertNotIn("Asthma", json.dumps(left))
         j, _ = self.previewed(pid, later("2026-03-01T12:00:00Z"))
         self.assertEqual([w[:21] for w in j["warnings"] if "already here" in w], ["1 record already here"], "the newer result isn't")
         j, _ = self.previewed(pid, {"b.json": later("2026-04-05T12:00:00Z")["portal.json"].replace("portal.example", "other.example")})
