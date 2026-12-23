@@ -83,7 +83,27 @@ class Registry(unittest.TestCase):
         two = _people.said([ann, bob], "", "")
         self.assertEqual((two["text"], two["differs"]), (["This upload holds records of 2 people: Ann Roe, born Apr 2, 1980; Bob Roe, born Jan 1, 1950. "
                                                          "Adding it puts them all in this profile."], True))
-        self.assertIn("more than 10 people", _people.said(_people.distinct([{"name": chr(97 + i) * 3} for i in range(20)]), "", "")["text"][0])
+        B = "1980-04-02"
+        same = lambda *xs: _people.distinct([{"name": n, "born": b} for n, b in xs])   # noqa: E731
+        for xs in ((("Robin Q Example", B), ("Robin Quentin Example", B)), (("Ann O'Brien", B), ("ANN OBRIEN", B)), (("Søren Kjær", B), ("Soren Kjaer", B)),
+                   (("", B), ("Example, Robin", "")), (("Example, Robin", ""), ("", B)), (("Robin Example", ""), ("", B), ("Robin Example", B))):
+            self.assertEqual([p["born"] for p in same(*xs)], [B], xs)
+        self.assertFalse(_people.same_name("Ann Roe", "Amy Roe"))
+        self.assertFalse(_people.same_name("Ann A Roe", "Amy B Roe"))
+        self.assertEqual(_people.said(same(("Ann Smith", B), ("Ann Jones", B)), "Ann Jones", B),
+                         {"text": ["This upload gives more than one name: Ann Smith; Ann Jones, born Apr 2, 1980. If they aren't one person, adding it puts "
+                                   "them all in this profile."], "differs": True})
+        self.assertIn("records of 2 people: Ann Smith or Ann Jones, born Apr 2, 1980; Bob Roe, born", _people.said(
+            same(("Ann Smith", B), ("Ann Jones", B), ("Bob Roe", "1950-01-01")), "", "")["text"][0])
+        self.assertEqual(_people.said(same(("", B)), "Ann", B)["text"], ["This upload says its records are of someone born Apr 2, 1980."])
+        self.assertIn("more than 10 people", _people.said(_people.distinct([{"name": chr(97 + i) * 3, "born": f"19{50 + i}-01-01"} for i in range(20)]), "", "")["text"][0])
+        for xs, want in (((("Ann Smith", ""), ("Ann Jones", "")), "Ann Smith; Ann Jones. If"),   # with one birth date or none, no one is counted
+                         ((("", B), ("Smith, Ann", ""), ("Jones, Ann", "")), "Smith, Ann; Jones, Ann, and the birth date Apr 2, 1980. If")):
+            got = _people.said(same(*xs), "", "")
+            self.assertTrue(got["differs"])
+            self.assertTrue(got["text"][0].startswith("This upload gives more than one name: " + want), got)
+        self.assertIn("at least 2 people: Ann Roe, born Apr 2, 1980; Bob Roe, born Jan 1, 1950; Kim Other.", _people.said(
+            same(("Ann Roe", B), ("Bob Roe", "1950-01-01"), ("Kim Other", "")), "", "")["text"][0])
 
     def test_spreadsheets_nothing_reads_are_refused_in_the_lab_spreadsheets_words(self):   # #1383
         d = tempfile.mkdtemp(prefix="sanguity-refusal-")

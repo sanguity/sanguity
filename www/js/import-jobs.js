@@ -1364,15 +1364,17 @@
     const n = e.lab_matches || 0, typed = e.origin === "manual", upd = (e.counts || {}).updated || 0;   // (#869: results updated in place)
     const chg = (e.counts || {}).changed || 0;   // (#920: records updated in place)
     const what = [importCounts({...e.counts, updated: 0, changed: 0}, false), e.cycle && plural(e.cycle, EXTRA.find(x => x[0] === "cycle")[1])].filter(w => w && w !== "No records").join(", ");
-    const also = [["results", ["lab result", "lab results"]], ["records", ["other record", "other records"]]]
-      .filter(([k]) => (e.also || {})[k]).map(([k, w]) => plural(e.also[k], k === "records" && !e.also.results ? ["record", "records"] : w)).join(" and ");
+    const had = e.also || {}, only = Object.values(had).filter(Boolean).length === 1;   // (allergies first)
+    const parts = [["allergies", ["allergy", "allergies"]], ["results", ["lab result", "lab results"]], ["problems", ["problem", "problems"]],
+      ["records", only ? ["record", "records"] : ["other record", "other records"]]].filter(([k]) => had[k]).map(([k, w]) => plural(had[k], w));
+    const also = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts.join("");
     return `Everything this ${typed ? "typed-in" : e.label} import brought is removed${what ? ": " + what.toLowerCase() : ""}` +
       (e.upload != null ? ", and the files uploaded for it" : "") + "." +
       (upd ? ` The ${plural(upd, ["lab result", "lab results"])} it updated ${upd === 1 ? "gets" : "get"} back the value, range and flag ${upd === 1 ? "it" : "they"} had.` : "") +
       (chg ? ` The ${plural(chg, ["record", "records"])} it updated ${chg === 1 ? "gets" : "get"} back what ${chg === 1 ? "it" : "they"} said before.` : "") +
       (!n ? "" : n === 1 ? " The lab-name match made for it is forgotten too: the next import of that name asks about it again."
        : ` The ${n.toLocaleString("en-US")} lab-name matches made for it are forgotten too: the next import of those names asks about them again.`) +
-      (also ? ` The file of a later import had ${also} of these too, left out then as already here: they go as well, and importing that file again brings them back.` : "") +
+      (also ? ` The file of a later import had ${also} of these too: they go as well, and importing that file again brings them back.` : "") +
       ` This can't be reversed; you can ${typed ? "type them in" : "import the files"} again.`;
   }
   /* an import saved or undone, told to the page (#508) as document's "sg:imports", detail {pid, id, undone, wait(p),

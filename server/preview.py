@@ -49,7 +49,7 @@ One rule for a result already here (#868), an upload's, a sync's and Type them i
     updated in place ("updates"), its range and flag (#877: its value too) and its row as the source gives them now
     (update(), with what each was kept, so undoing the import puts them back). A re-pull or a re-sent FHIR Observation
     with its range corrected added a copy, one result shown twice beside a drawer row reading the other's flag
-  - never by an older version (_age: each result's lastUpdated, else the dates of the two uploads): it's left as it is
+  - never by an older version (_age: each result's lastUpdated, else when the two uploads say they were made): it's left as it is
     ("older"), said, with a box to update it all the same. Where nothing tells which is newer the review says so too
     ("unsure"), and each one updated has a box to leave it
 
@@ -515,12 +515,24 @@ def _age(a, b):
     return None
 
 
+def _row_age(a, b):
+    """_age of two results' versions: when each was last changed, or, where one doesn't say, when its upload says it was
+    made. None too where the uploads' own dates say it's the other way round."""
+    x, y = a.get("at") or a.get("of"), b.get("at") or b.get("of")
+    age = _age({"at": x}, {"at": y})
+    if bool(a.get("at")) != bool(b.get("at")) and (made := _age({"of": a.get("of")}, {"of": b.get("of")})) and made != age:
+        return None
+    return age
+
+
 def _row_ver(body, own, r):
     """The version of row r of a lab event (its body): the row's own record's (own, its key; else by its place) in VER's
-    "rows", else the date of the upload the event came in."""
+    "rows", with the date its upload says it was made (the row's own, "" for none, where a later upload updated it). Only what a source states: not a date alone, the latest an upload
+    holds (_own_date), which says what it covers (one visit's file, downloaded after a full export, isn't the older)."""
     v = body.get(VER) if isinstance(body, dict) and isinstance(body.get(VER), dict) else {}
     mine = (v.get("rows") or {}).get(own or f"#{r}") if isinstance(v.get("rows"), dict) else None
-    return {**({"of": v["of"]} if v.get("of") else {}), **(mine if isinstance(mine, dict) else {})}
+    v = {"of": v.get("of"), **(mine if isinstance(mine, dict) else {})}
+    return {k: v[k] for k in ("at", "of") if isinstance(v.get(k), str) and (k == "at" or len(v[k]) > len("2026-01-01"))}
 
 
 def _own_date(data):
@@ -532,44 +544,58 @@ def _own_date(data):
     return max(days) if days else None
 
 
+def _same_words(x):
+    return " ".join(str(x or "").split()).casefold()
+
+
 def withdrawn(db, pid, gone):
     """The review's note on the records here that the upload says were entered in error, cancelled or withdrawn (gone:
-    [{"key", "server", "at"}] of an importer; from a child, so anything else is dropped), or None. They're named, never
-    taken out: a file can't delete. Not one a newer version than the upload's put here, nor another source's."""
-    vers = {}
+    [{"key", "server", "at", "what": [its names]}] of an importer; from a child, so anything else is dropped), or None.
+    They're named, never taken out: a file can't delete. Not one a newer version than the upload's put here, nor another
+    source's, nor, where a server isn't known for both, another thing's than it says (two hospitals' records can have
+    one id). One with no name here isn't in it."""
+    vers = collections.defaultdict(list)
     for g in gone if isinstance(gone, list) else []:
         if isinstance(g, dict) and isinstance(g.get("key"), str) and _record_key(g["key"]):
             v = {k: g[k] for k in ("server", "at") if isinstance(g.get(k), str)}
-            vers[g["key"]] = v
+            v["what"] = {_same_words(x) for x in (g["what"] if isinstance(g.get("what"), list) else []) if isinstance(x, str)}
+            vers[g["key"]].append(v)
             if v.get("server") and _plain(g["key"]):
-                vers[_named(g["key"], common.stable_source(v["server"]))] = v
+                vers[_named(g["key"], common.stable_source(v["server"]))].append(v)
     if not vers:
         return None
     bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i LEFT JOIN connections c ON c.id = i.connection_id
                                                WHERE i.profile_id=?""", (pid,))}
     found = []   # (its day, what it is)
 
-    def met(key, x, imp, here, t, what):
-        a, b = _source({VER: vers[key]}), _source(x, bases.get(imp))
-        if not (a and b and a != b) and _age(vers[key], here) != "older":
-            found.append((str(t or "")[:10], what))
+    def met(key, x, imp, here, t, what, *names):
+        b = _source(x, bases.get(imp))
+        for v in vers[key]:
+            a = _source({VER: v})
+            if what.strip() and not (a and b and a != b) and _age(v, here) != "older" and \
+                    (a and b or v["what"] & {_same_words(y) for y in names}):
+                found.append((str(t or "")[:10], what))
     hashes = records.key_hashes(db, vers)
     for h in records._chunks(sorted(set(hashes.values()))):
         for r in db.execute(f"SELECT import_id, body FROM events WHERE profile_id=? AND key_hash IN ({','.join('?' * len(h))})", (pid, *h)):
             x = records._dec(r["body"]) or {}
             if x.get("key") in vers and x.get("k") not in ("lab", "labitem"):
-                met(x["key"], x, r["import_id"], x.get(VER) or {}, x.get("t"), str(x.get("title") or ""))
+                met(x["key"], x, r["import_id"], x.get(VER) or {}, x.get("t"), *[str(x.get("title") or "")] * 2)
     if any("/" in k for k in vers):   # a result is found by its row's own record
         for e in records.labitems_of(db, pid, set(bases)):
             d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
             for n, k in enumerate(d.get("keys") or []):
                 if k in vers and n < len(d.get("rows") or []):
-                    met(k, e, e.get("imp"), _row_ver(e, k, n), e.get("t"), " ".join(str(x) for x in d["rows"][n][:3] if x))
+                    met(k, e, e.get("imp"), _row_ver(e, k, n), e.get("t"), " ".join(str(x) for x in d["rows"][n][:3] if x),
+                        *d["rows"][n][:1])
     for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (pid,)):
         for items in _meta_lists(records._dec(r["meta"]) or {}).values():
             for x in items:
                 if isinstance(x, dict) and isinstance(x.get("key"), str) and x["key"] in vers:
-                    met(x["key"], x, r["id"], x.get(VER) or {}, x.get("date") or x.get("t"), str(x.get("name") or x.get("title") or ""))
+                    kin = x.get("relation")   # (a relative's family history, by who it is)
+                    met(x["key"], x, r["id"], x.get(VER) or {}, x.get("date") or x.get("t"),
+                        f"Family history: {kin}" if kin else str(x.get("name") or x.get("title") or ""),
+                        x.get("name"), x.get("title"), x.get("substance"), kin)
     found = sorted(set(found))
     if not found:
         return None
@@ -756,7 +782,7 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
     second only asked about where their row, its own record's (an Observation's), is in a labitem new to the profile
     (an upload's)."""
     dups["updates"], known = {}, dups.setdefault("known", {})
-    dups["was"], dups["older"], own_date = {}, {}, None if whole else _own_date(data)
+    dups["was"], dups["older"] = {}, {}
     if not olds:
         return
     src = whole or data
@@ -834,8 +860,8 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
             # an older version never takes a newer one's place: what's here stays, and the review says so. A pull's is
             # its source's own as it is now
             at = [keyed[u["event"]] for u, _ in found]
-            ver = _row_ver(_versioned(events.get(row[0]) or {}, own_date), rec[1], row[1])
-            ages = ["newer" if whole else _age(ver, _row_ver(e, _row_record(e, e.get("detail"), u["row"])[1], u["row"]))
+            ver = _row_ver(events.get(row[0]) or {}, rec[1], row[1])
+            ages = ["newer" if whole else _row_age(ver, _row_ver(e, _row_record(e, e.get("detail"), u["row"])[1], u["row"]))
                     for (u, _), e in zip(found, at)]
             dups["was"].setdefault(i, {})[n] = (next(q for _, q in found if _point(q) != _point(p) or crossmatch.said(q) != crossmatch.said(p)),
                                                 None in ages)
@@ -1012,8 +1038,9 @@ def keep(data, dups, refs):
             path, n = r[2:].rsplit("#", 1)
             (c.get("meta") or {}).get(path, set()).discard(int(n))
             (c.get("entries") or {}).pop((path, int(n)), None)
-        elif (m := re.fullmatch(r"x:r(\d{1,9})-(\d{1,9})", r)) and (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None):
+        elif (m := re.fullmatch(r"x:r(\d{1,9})-(\d{1,9})", r)) and (us := (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
             dups["points"].setdefault(int(m[1]), set()).add(int(m[2]))   # a result left as it is here
+            dups.setdefault("older", {}).setdefault(int(m[1]), {})[int(m[2])] = us
         elif (m := re.fullmatch(r"u:r(\d{1,9})-(\d{1,9})", r)) and (us := (dups.get("older") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
             dups["points"].get(int(m[1]), set()).discard(int(m[2]))   # one this file is the older for, updated all the same
             dups["updates"].setdefault(int(m[1]), {})[int(m[2])] = us
@@ -1053,27 +1080,52 @@ def keep(data, dups, refs):
 
 
 def held_by(db, pid, data, dups):
-    """{import id: [results, other records]}: the imports whose records here are why some of data's are left out as
-    duplicates. An import of data goes on needing them: undoing one takes them although data's file had them too, which
-    Import history's Undo says (history.entries)."""
-    out = collections.defaultdict(lambda: [0, 0])
-    changed = (dups.get("changed") or {}).get("events") or ()
-    kinds = {e["key"]: str(e.get("k")) for e in data.get("events") or [] if isinstance(e, dict) and isinstance(e.get("key"), str)
-             and str(e.get("id")) in dups["events"] and str(e.get("id")) not in changed and not e.get("hidden")}
-    for e in records.events_with_keys(db, pid, [k for k, kind in kinds.items() if kind not in ("lab", "labitem")]):
-        out[e["imp"]][1] += 1
-    labs = {i: s for i, s in enumerate(data.get("labs") or []) if isinstance(s, dict) and (dups["points"].get(i) or dups["txt"].get(i))}
+    """{import id: {"allergies", "results", "problems", "records" (any other): how many}}: the records here that data has
+    too, by the one import that holds each: left out as here already, or updated in place. An import of data goes on
+    needing them: undoing that one takes them although data's file had them, which Import history's Undo says
+    (history.entries)."""
+    out = collections.defaultdict(collections.Counter)
+
+    def held(imps, kind):
+        if len(imps) == 1:   # (one that two imports hold stays by the other)
+            out[next(iter(imps))][kind] += 1
+    dup = {e["key"] for e in data.get("events") or [] if isinstance(e, dict) and isinstance(e.get("key"), str)
+           and str(e.get("id")) in dups["events"] and not e.get("hidden") and e.get("k") not in ("lab", "labitem")}
+    here = collections.defaultdict(set)
+    for e in records.events_with_keys(db, pid, dup):
+        here[e.get("key")].add(e["imp"])
+    for imps in here.values():
+        held(imps, "records")
+    labs = {i: s for i, s in enumerate(data.get("labs") or []) if isinstance(s, dict)
+            and any((dups.get(k) or {}).get(i) for k in ("points", "txt", "updates"))}
     hashes = records.key_hashes(db, [s.get("key") for s in labs.values()])
     known = records.known_series(db, pid, hashes.values())
     of = {sid: h for h, sids in known.items() for sid in sids}
-    here = collections.defaultdict(set)   # (its series' key, a result) -> the imports with it
-    for _, sid, imp, _, q in records.series_results(db, pid, of):
-        here[(of[sid], _point(q))].add(imp)
+    by, has = {}, collections.defaultdict(set)   # result id -> its import; (its series' key, a result) -> the imports with it
+    for rid, sid, imp, _, q in records.series_results(db, pid, of):
+        by[rid] = imp
+        has[(of[sid], _point(q))].add(imp)
+    for sid, imp, txt in records.series_texts(db, pid, of):
+        for t in txt:
+            has[(of[sid], _text(t))].add(imp)
     for i, s in labs.items():
-        for n in dups["points"].get(i, ()):
-            for imp in here.get((hashes.get(s.get("key")), _point(s["pts"][n])), ()):
-                out[imp][0] += 1
-    return {imp: n for imp, n in out.items() if imp is not None}
+        h, same = hashes.get(s.get("key")), {**((dups.get("older") or {}).get(i) or {}), **((dups.get("updates") or {}).get(i) or {})}
+        for n in {*dups["points"].get(i, ()), *same}:
+            held({by[u["result"]] for u in same[n] if u["result"] in by} if n in same else has.get((h, _point(s["pts"][n])), ()), "results")
+        for n in dups["txt"].get(i, ()):
+            held(has.get((h, _text(s["txt"][n])), ()), "results")
+    lists, have = _meta_lists(data), collections.defaultdict(set)
+    if any(dups["meta"].values()):
+        for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (pid,)):
+            for path, items in _meta_lists(records._dec(r["meta"]) or {}).items():
+                for x in items:
+                    have[(path, _entry(x))].add(r["id"])
+    for path, ns in dups["meta"].items():
+        for n in ns:
+            x = lists[path][n]
+            held(have.get((path, _entry(x))) or have.get((path, _entry_before(x)), ()),
+                 "records" if path != "problems" else "allergies" if isinstance(x, dict) and x.get("type") == "Allergy" else "problems")
+    return {imp: dict(n) for imp, n in out.items() if imp is not None}
 
 
 def trim(data, dups):
@@ -1133,8 +1185,7 @@ def trim(data, dups):
             holder[name] = [x for n, x in enumerate(holder[name]) if n not in drop]
     # (#955) each record saved says the date of the upload it came in where its importer says none (VER's "of")
     own = _own_date(data)
-    rowed = lambda x: any(map(_record_key, (held.get(str(x.get("id"))) or {}).get("keys") or []))   # noqa: E731
-    mine = lambda x: isinstance(x, dict) and x.get("k") != "lab" and (_record_key(x.get("key")) or x.get("k") == "labitem" and rowed(x))   # noqa: E731
+    mine = lambda x: isinstance(x, dict) and _record_key(x.get("key")) and x.get("k") not in ("lab", "labitem")   # noqa: E731
     out["events"] = [_versioned(e, own) if mine(e) else e for e in out["events"]]
     for items in _meta_lists(out).values():
         items[:] = [_versioned(x, own) if mine(x) else x for x in items]
@@ -1379,7 +1430,6 @@ def update(db, pid, iid, data, dups, rows=True):
     labs = data.get("labs") or []
     details = {str(k): d for k, d in (data.get("details") or {}).items()}
     sent_by = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and "id" in e}
-    own_date = _own_date(data)
     by_event, n = collections.defaultdict(list), 0
     for i, us in (dups.get("updates") or {}).items():
         for k, ul in us.items():
@@ -1404,8 +1454,8 @@ def update(db, pid, iid, data, dups, rows=True):
             if sent and u["at"][1] < len(sent) and isinstance(after, dict) and u["row"] < len(after.get("rows") or []):
                 after["rows"][u["row"]] = copy.deepcopy(sent[u["at"][1]])
                 ev = sent_by.get(u["at"][0]) or {}
-                got = _row_ver(_versioned(ev, own_date), _row_record(ev, details.get(u["at"][0]), u["at"][1])[1], u["at"][1])
-                vers[_row_record(body, detail, u["row"])[1] or f"#{u['row']}"] = got
+                got = _row_ver(ev, _row_record(ev, details.get(u["at"][0]), u["at"][1])[1], u["at"][1])
+                vers[_row_record(body, detail, u["row"])[1] or f"#{u['row']}"] = {"of": "", **got}   # (never the first upload's date)
         if not before:
             continue
         had = db.execute("SELECT id, previous FROM sync_changes WHERE import_id=? AND event_id=?", (iid, eid)).fetchone()

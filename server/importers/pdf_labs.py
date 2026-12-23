@@ -330,10 +330,18 @@ _DOB = re.compile(r"\bDOB:\s*(\d{2})/(\d{2})/(\d{4})", re.I | re.ASCII)
 
 
 def _whose(pages):
-    """Notes whose report it says it is (common.whose): the name and birth date printed above its results."""
+    """Notes whose reports it says they are (common.whose): each name printed as the patient's, with the birth date nearest
+    after it (before it, where the file names one alone). A name isn't one word nor starts small ("Patient: fasting")."""
     text = "\n".join("\n".join(_lines(p)) for p in pages if p)
-    name, born = _PATIENT.search(text) or _PATIENT_UNDER.search(text), _DOB.search(text)
-    whose(name[1] if name else "", f"{born[3]}-{born[1]}-{born[2]}" if born else "")
+    name = lambda m: len(m[1].split()) > 1 and not m[1][0].islower()   # noqa: E731
+    found = [m for m in _PATIENT.finditer(text) if name(m)] or [m for m in _PATIENT_UNDER.finditer(text) if name(m)]
+    births = list(_DOB.finditer(text))
+    date = lambda b: f"{b[3]}-{b[1]}-{b[2]}" if b else ""   # noqa: E731
+    if not found:
+        whose("", date(births[0]) if births else "")
+    for m, then in zip(found, [*found[1:], None]):
+        born = next((b for b in births if b.start() >= m.end(1) and (then is None or b.start() < then.start())), None)
+        whose(m[1], date(born or (births[0] if births and len(found) == 1 else None)))
 
 
 # ------------------------------------------------------------------ parse
