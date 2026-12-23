@@ -818,7 +818,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
+                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "costPlansLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -1006,8 +1006,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["supply"] += 1
     # (#1127, #1128) the plan years and bills typed in on Costs: one the same as one here is left
     for part, table, kind in (("costPlans", "cost_plans", "plan"), ("costBills", "cost_bills", "bill")):
-        ids = []
-        added, here = costplan._restore(db, table, pid, got[part], _who, ids)
+        ids, left = [], []
+        added, here = costplan._restore(db, table, pid, got[part], _who, ids, left)
+        n["costPlansLeft"] += len(left)   # plan years that overlap one here
         for x, rid in ids:
             mapped(kind, x, rid)
         n[part] += added

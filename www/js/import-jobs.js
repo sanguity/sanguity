@@ -564,6 +564,9 @@
     return n > 0 ? node("p", {class: "hint", text: `${plural(n, ["question or note for a visit was", "questions and notes for visits were"])
       } left out` + (most > 0 ? `: a profile keeps at most ${most.toLocaleString("en-US")} of them.` : ".")}) : null;
   }
+  // an export's plan years that overlap one here, left out: on its result
+  const plansLeftLine = r => (n => n > 0 ? node("p", {class: "hint", text: `${plural(n, ["plan year", "plan years"])} from the export left out, as ${
+    n === 1 ? "it overlaps one" : "they overlap ones"} this profile has: plan years can't overlap.`}) : null)((r || {}).costPlansLeft);
   // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
   function droppedLine(n) {
     if (!(n > 0)) return null;
@@ -1221,6 +1224,7 @@
       j.import_id > 0 && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
       restoredLine(j.restored, true),
       prepLeftLine(j.restored, j.prepMost),
+      plansLeftLine(j.restored),
       ...ownLine(j),
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,

@@ -82,10 +82,11 @@ def _drop(db, table, pid, eid, kind):
     return bool(gone)
 
 
-def _restore(db, table, pid, bodies, who_of, ids=None):
+def _restore(db, table, pid, bodies, who_of, ids=None, left=None):
     """Put back an export's entries (export.restore): one the same as one here is left. Returns (added, here). ids, when
     given, a list each entry's (x, the id of the row written for it or the one here it's the same as) is added to, so a
-    document's link to it is put back on that row (documents 3b). PlanError when they'd take the profile past MAX_PLANS
+    document's link to it is put back on that row (documents 3b). A plan year that overlaps one here is left out, as typing
+    it in is refused, and added to the list left, when given. PlanError when they'd take the profile past MAX_PLANS
     or MAX_BILLS: refused whole, as the transaction is undone."""
     rows = _rows(db, table, pid)
     have = {}
@@ -94,13 +95,21 @@ def _restore(db, table, pid, bodies, who_of, ids=None):
     if ids is None:
         ids = []
     cap, what = {"cost_plans": (MAX_PLANS, "plan years"), "cost_bills": (MAX_BILLS, "bills")}[table]
-    added = here = 0
+    added, here, held = 0, 0, [b for _, b in rows]
     for x, body in bodies:
         k = json.dumps(body, sort_keys=True)
         if k in have:
             ids.append((x, have[k]))
             here += 1
             continue
+        if table == "cost_plans":
+            try:
+                _overlap(body, held)
+            except PlanError:
+                if left is not None:
+                    left.append(x)
+                continue
+            held.append(body)
         if len(rows) + added >= cap:   # as typing one in is refused: thousands made every read of the profile slow
             raise PlanError(f"A profile keeps at most {cap:,} {what}, and this export would bring it past that. Remove some "
                             f"{what} here or in the profile it came from, then load it again.")
