@@ -16,6 +16,8 @@ let DT_P = null, DT_AT = 0;   // the profile drawn; where the row acted on was
 
 async function dtCall(path, method = "GET", body) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
+  // (#1400) a change refused because the sign-in ended: said, the page kept with what's typed; a read has nothing to keep
+  if (r.status === 401 && method !== "GET") throw Object.assign(new Error("Your sign-in has ended."), {status: 401});
   if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
@@ -45,9 +47,13 @@ async function drawDocTags(p, focus) {
   const here = () => PID === p.id, again = f => here() ? drawDocTags(p, f) : null, theirs = () => here() ? "" : `${p.name}: `;
   const say = (text, bad) => { if (here()) sayIn(msg, text, bad); else toast(theirs() + text); };
   // a change: made, the list drawn again as it is now, and only then said (what's said is what's shown)
-  const act = async (f, run) => {
+  const act = async (f, run, redo = "try again.") => {
     let got, err = null;
-    try { got = await run(); } catch (e) { err = e.message; }
+    try { got = await run(); } catch (e) {
+      // (#1400) not drawn again: that would read the tags, and leave the page with what's typed
+      if (e.status === 401) { if (here()) sayIn(msg, signedOutSaid(redo), true); else signedOutToast(); return null; }
+      err = e.message;
+    }
     await again(f);
     if (err) say(err, true);
     return err ? null : got;
@@ -111,7 +117,7 @@ async function drawDocTags(p, focus) {
       await act("new", async () => {
         await dtCall(`profiles/${p.id}/doc-tags`, "POST", {name: want, colour: +colour.value});
         say("Saved.");
-      });
+      }, "press Add again: what you typed is still here.");
     }},
       el("h3", {class: "sub", id: "docTagNewHd", text: "New tag"}),
       el("div", {class: "row"},

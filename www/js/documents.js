@@ -507,6 +507,7 @@ async function docFile(doc, btn) {
   let r, j;
   try { r = await api(`profiles/${pid}/documents/${encodeURIComponent(doc)}/details`, {method: "PUT", body: JSON.stringify({filed: true})}); j = await r.json().catch(() => ({})); }
   catch (err) { undo(); toast("Couldn't reach the server: " + err.message); return; }
+  if (r.status === 401) { undo(); signedOutToast(); return; }
   if (!r.ok) { undo(); toast(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`); return; }
   if (PROFILE?.id !== pid) return;   // another profile since: its page is drawn already
   if (!j?.records) { location.reload(); return; }
@@ -544,6 +545,7 @@ async function docSuggest(r, use, btn) {
   let res, j;
   try { res = await api(`profiles/${pid}/documents/${encodeURIComponent(doc)}/details`, {method: "PUT", body: JSON.stringify(body)}); j = await res.json().catch(() => ({})); }
   catch (err) { undo(); toast("Couldn't reach the server: " + err.message); return; }
+  if (res.status === 401) { undo(); signedOutToast(); return; }
   if (!res.ok) { undo(); toast(typeof j.detail === "string" ? j.detail : `Couldn't save it (${res.status}).`); return; }
   if (PROFILE?.id !== pid) return;   // another profile since: its page is drawn already
   if (!j?.records) { location.reload(); return; }
