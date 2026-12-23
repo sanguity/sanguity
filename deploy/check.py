@@ -25,7 +25,7 @@ its root supervisor needs.
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
                         a prerelease's (X.Y.Z-rc.N) templates name the release it previews, X.Y.Z
 --truenas-lib DIR       also render the TrueNAS app with TrueNAS's app library: DIR is library/ of a
-                        github.com/truenas/apps checkout (check.yml pins the commit), whose newest library app.yaml's
+                        github.com/truenas/apps checkout (deploy/catalogs.env gives the commit), whose newest library app.yaml's
                         lib_version must be, with its hash; as their CI does, compare the rendered compose file
 
 The CasaOS AppStore's own validator (.github/actions/validate-compose in github.com/IceWhaleTech/CasaOS-AppStore)
@@ -42,7 +42,7 @@ is checked whole (UPDATER): the only service given the Docker socket, with no ne
 and the app's, out of web's and receiver's reach; compose.yaml and CasaOS's have none.
 
 (#1758) The TrueNAS app follows its catalog's conventions (CONTRIBUTIONS.md and .github/scripts/ in
-github.com/truenas/apps, at the commit check.yml pins): one category, health; default ports in 30000-40000, each its
+github.com/truenas/apps, at the commit deploy/catalogs.env gives): one category, health; default ports in 30000-40000, each its
 own, which no test values file uses; setup as the library's one-shot helper (setup_as_helper), on no network, and app,
 web and receiver on an internal network of the app's and no other; the labels' container list naming exactly app,
 web and receiver; no legacy question; the first steps in the app's notes; item.yaml a copy of app.yaml's fields; the
@@ -101,11 +101,12 @@ ROOT_CAPS = {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
 # ROOT_CAPS, then starts the rest as PUID:PGID (SETUID, SETGID) and stops them: a root sender with no CAP_KILL can't
 # signal another user's process, so without KILL a stop ends in a PermissionError and an exit code of 1
 ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
-# (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit check.yml pins: CONTRIBUTIONS.md,
+# (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit deploy/catalogs.env gives: CONTRIBUTIONS.md,
 # .github/scripts/generate_metadata.py and port_validation.py)
 TRUENAS_CATEGORY = "health"
-# where port_validation.py hands out default ports, each one app's; questions.yaml's are 30681-30684, free at the pin
-# (owner OK 2026-12-18, #1758 Q4 and Q5: were 8730, 8731 and 8443; 30684 is the sharing port, #1339)
+# where port_validation.py hands out default ports, each one app's. questions.yaml's are 38730, 38731, 38443 and 38732
+# (sharing, #1339): this app's own numbers, well past the ones it hands out next, which go within days (owner OK
+# 2026-12-22, #1757 slices 5-8 Q1: were 30681-30684, free on 2026-12-18 and all taken by 2026-12-21)
 TRUENAS_PORTS = range(30000, 40001)
 TRUENAS_SERVICES = {"app", "web", "receiver"}   # the long-running ones: setup and permissions restart on failure only
 TRUENAS_PICTURES = ("https://media.sys.truenas.net/apps/sanguity/", "https://raw.githubusercontent.com/sanguity/sanguity/")
@@ -610,6 +611,8 @@ def release_shape():
     sources = {target(v): source(v) for svc in compose["services"].values() for v in svc.get("volumes", [])}
     check("compose.release.yaml: the key folder is a folder of its own (AUTH_DIR), not inside DATA_DIR",
           sources.get(key, "").startswith("${AUTH_DIR"), sources.get(key))
+    # (compose only: in the all-in-one container, Unraid's and CasaOS's, the app can write the key folder too, so setup reaches
+    # it by its handle and never follows a link below it)
     check("compose.release.yaml: only setup can write the key folder",
           all(m["mounts"].get(key, True) is (n != "setup") or key not in m["mounts"] for n, m in s.items()))
     return compose, s
@@ -676,7 +679,7 @@ def render_truenas(app_dir, lib_dir, values_file):
 
 
 def truenas_library(app, lib_dir):
-    """(#1758) app.yaml's lib_version is the newest library at the catalog commit check.yml pins (lib_dir/hashes.yaml),
+    """(#1758) app.yaml's lib_version is the newest library at the catalog commit deploy/catalogs.env gives (lib_dir/hashes.yaml),
     and lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in. The library's folder, or None."""
     path = os.path.join(lib_dir, "hashes.yaml")
     hashes = (load_yaml(path) or {}) if os.path.isfile(path) else {}
@@ -867,12 +870,25 @@ def truenas(want, lib_dir):
 
 # ---------------------------------------------------------------- Unraid
 
+# (#1759) the template's own address in the repository Community Applications reads, which release.yml fills
+UNRAID_TEMPLATE = "https://raw.githubusercontent.com/sanguity/unraid-templates/main/templates/sanguity.xml"
+
+
 def unraid_plain(root):
     """(#1757) Overview and Requires are plain text: in CA's policy anything like an HTML tag breaks them (deploy/
     stores.py writes both from deploy/store.yaml, which refuses < and > too)."""
     for k in ("Overview", "Requires"):
         text = root.findtext(k) or ""
         check(f"unraid: {k} is plain text, no < or > (CA's policy; #1757)", not re.search(r"[<>]", text), text[:80])
+
+
+def unraid_ports(configs):
+    """(#2019) The template's Port fields: the web app's and the receiver's only. Unraid passes Docker every Port field, and
+    one left empty is published on a port Docker picks, so built-in HTTPS and the sharing port have none."""
+    ports = {c.get("Target"): c.get("Default") for c in configs if c.get("Type") == "Port"}
+    check("unraid: publishes the web app on 8730 and the receiver on 8731, and no other port, not even an empty field (#2019)",
+          ports == {"8080": "8730", "8081": "8731"}, ports)
+    return ports
 
 
 def unraid(want):
@@ -887,6 +903,7 @@ def unraid(want):
     for k in ("Name", "Repository", "Registry", "Network", "Support", "Project", "Overview", "Category", "WebUI",
               "TemplateURL", "Icon"):
         check(f"unraid: has {k}", (root.findtext(k) or "").strip() != "")
+    check("unraid: TemplateURL is the file in sanguity/unraid-templates (#1759)", root.findtext("TemplateURL") == UNRAID_TEMPLATE, root.findtext("TemplateURL"))
     image_ok("unraid", root.findtext("Repository"))
     unraid_plain(root)
     check("unraid: runs the image's default command (the all-in-one container)", not (root.findtext("PostArgs") or "").strip())
@@ -908,17 +925,12 @@ def unraid(want):
     for t, ro in needed.items():
         if t in paths:
             check(f"unraid: {t} is {'read-only' if ro else 'writable'}", (paths[t] == "ro") == ro, paths[t])
-    ports = {int(c.get("Target")): int(c.get("Default")) for c in configs if c.get("Type") == "Port" and c.get("Default")}
-    check("unraid: publishes the web app on 8730 and the receiver on 8731", ports == {8080: 8730, 8081: 8731}, ports)
-    https = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8443"), None)
-    check("unraid: a built-in HTTPS port field (8443), empty (not published) by default (#1159)",
-          https is not None and https.get("Default") == "" and https.get("Required") == "false", https is not None and https.attrib)
-    sharing = next((c for c in configs if c.get("Type") == "Port" and c.get("Target") == "8444"), None)
-    check("unraid: a sharing port field (8444), empty (not published) by default (#1339)",
-          sharing is not None and sharing.get("Default") == "" and sharing.get("Required") == "false", sharing is not None and sharing.attrib)
+    ports = unraid_ports(configs)
+    requires = root.findtext("Requires") or ""
+    check("unraid: Requires says how to publish built-in HTTPS (8443) and the sharing port (8444) (#2019)", "8443" in requires and "8444" in requires)
     rp = next((c for c in configs if c.get("Type") == "Variable" and c.get("Target") == "RECEIVER_PORT"), None)
     check("unraid: the app gets the receiver's published port, the same default, for the phone upload address (#1007)",
-          rp is not None and rp.get("Default") == str(ports.get(8081)) and rp.get("Required") == "true", rp is not None and rp.attrib)
+          rp is not None and rp.get("Default") == ports.get("8081") and rp.get("Required") == "true", rp is not None and rp.attrib)
     variables = {c.get("Target") for c in configs if c.get("Type") == "Variable"}
     check("unraid: sets PUID, PGID and TZ", {"PUID", "PGID", "TZ"} <= variables, sorted(variables))
     check("unraid: sets only the container's own variables, and the legacy fields (#1158)", variables <= TEMPLATE_ENV | LEGACY,

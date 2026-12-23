@@ -126,10 +126,11 @@ def flagged(data, rcfg, ids, today):
     has it), one dated ahead, and one an older import has too: a "Same result" link already left the newer out
     (crossmatch.apply); a copy not linked, which the page shows once (crossmatch.copies), is listed from the oldest
     import that has it, and once where that import holds it twice (under two panels, or a row repeated), as
-    summary._series makes them one. rcfg: ranges.config()."""
-    from . import summary as vs
+    summary._series makes them one. A result given in words is listed where its own report flags it, "words" True
+    (#1236, crossmatch.word_flags), by the same rules. rcfg: ranges.config()."""
+    from . import ranges, summary as vs
     after = (today + timedelta(days=1)).isoformat()
-    oldest, on_day, mine, ahead = {}, set(), [], 0
+    oldest, on_day, mine, worded, ahead = {}, set(), [], {}, 0
     for s in data.get("labs") or []:
         if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"] or s.get("watch") \
                 or not isinstance(s.get("imp"), int):
@@ -154,7 +155,19 @@ def flagged(data, rcfg, ids, today):
                 on_day.add(key)   # (#950) on a lab day while any copy is, as summary._series puts its copies together
             if new and p["d"] <= after:
                 mine.append((key, imp, name, unit, p, judged, test))
-    out, taken = [], set()
+        for n, x in enumerate(s.get("txt") or []):   # (#1236) a result given in words, where its own report flags it
+            text = " ".join(str(x[1] or "").split()) if isinstance(x, (list, tuple)) and len(x) >= 2 else ""
+            if not text or not (day := vs._day(x[0])):
+                continue
+            key, (f, rng) = ("words", name, x[0], text), vs.text_flag(s, n)
+            oldest[key] = min(oldest.get(key, imp), imp)
+            if not unlisted.get("t" + str(n)):
+                on_day.add(key)
+            if f in FLAGS and day <= after:
+                worded.setdefault(key, {"series": name, "unit": "", "t": x[0], "day": day, "value": text, "v": None, "flag": f, "lo": None, "hi": None,
+                                        "edge": "", "range": rng, "source": ranges.REPORT, "words": True})
+    # (each from the oldest import that has it, whichever's report flags it)
+    out, taken = [{**e, "imp": oldest[key]} for key, e in worded.items() if key in on_day and (ids is None or oldest[key] in ids)], set()
     for key, imp, name, unit, p, judged, test in mine:
         if oldest[key] != imp or key in taken or key not in on_day:
             continue   # an older import has it, or this one twice (two panels, a row repeated): the page shows it once;
@@ -323,6 +336,8 @@ def _flagged_per_import(db, pid, uid, today, held=None):
     else:
         body = records.cached_body(pid, key[:2])
         data = json.loads(body) if body else (records.assemble(db, pid) or {})
+        if held is not None:
+            held.update(key=key[:2], data=data)   # (#1671) for the count of what's waiting to read too
     per = dict(collections.Counter(e["imp"] for e in flagged(data, rcfg, None, today)[0]))
     with _lock:
         kept = {k: v for k, v in (_kept.get(pid) or {}).items() if k[:2] == key[:2]}   # the records as they are now only

@@ -324,6 +324,29 @@ class Views(RouteCase):
         self.assertEqual(self.put("robin", [{**VIEW, "pin": False}]).status_code, 200)
         self.assertEqual(set(self.stored_views("robin")), {uid_of(self.pid)})
 
+    def test_views_of_a_profile_are_gone_when_access_ends_or_the_profile_is_deleted(self):
+        p = self.new_profile("Robin's fifth (fictional)")
+        with dbm.transaction(db):
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (UID["vera"], p))
+        for who in ("robin", "vera"):
+            self.assertEqual(self.put(who, [VIEW], pid=p).status_code, 200)
+            self.assertEqual(self.put(who, [VIEW]).status_code, 200)
+        with dbm.transaction(db):   # vera's access to it ends
+            db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["vera"], p))
+            accounts.end_lost_access(db)
+        self.assertEqual(set(self.stored_views("vera")), {uid_of(self.pid)})
+        self.assertEqual(set(self.stored_views("robin")), {uid_of(p), uid_of(self.pid)})
+        gone = uid_of(p)
+        prof.delete_profile(db, p)   # deleted: nobody's keeps it, an account with no other left has no row
+        self.assertEqual(set(self.stored_views("robin")), {uid_of(self.pid)})
+        self.assertNotIn(gone, json.dumps(self.stored_views("robin")))
+        with dbm.transaction(db):
+            db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["vera"], self.pid))
+            accounts.end_lost_access(db)
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (UID["vera"], self.pid))
+        self.assertEqual(self.stored_views("vera"), {})
+        self.assertIsNone(db.execute("SELECT 1 FROM settings WHERE key='documents.views' AND user_id=?", (UID["vera"],)).fetchone())
+
     def test_sealed_and_logged_as_the_accounts_own(self):
         before = db.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0]
         mine = {**VIEW, "name": "Mine (fictional)", "q": "crown (fictional)", "pin": False}

@@ -194,6 +194,8 @@ const flagCell = x => atCell([x.flag ? `${x.value} ${flagWord(x.flag)}` : x.valu
   x.date, x.flag ? "flag" : null);
 /* (#1540) what was reported, beside a result shown in its test's first series' unit: " (reported 131 g/L)" */
 const sumReported = x => x.reported ? el("span", {class: "sum-at muted"}, " (reported ", el("span", {class: "nw", text: x.reported}), ")") : null;
+/* an out-of-range row's range (server/summary.py range_said): "not known" where whose it is can't be told (#1236) */
+const sumRange = r => r.range || (r.range_unknown ? "not known" : "not given");
 /* a range kept whole, never broken at its dash (#514: "13.5– / 17.5" in the pane; summary.css makes room for it) */
 const rangeCell = t => el("td", {}, el("span", {class: "nw", text: t || ""}));
 function table(heads, rows, cls = "") {   // a region that can be scrolled from the keyboard on a narrow screen (#225's wider tables)
@@ -240,6 +242,9 @@ function trendCell(r) {
 const nOf = (n, one, many = one + "s") => `${n ? n.toLocaleString("en-US") : "no"} ${n === 1 ? one : many}`;
 const andList = xs => xs.length < 2 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
 const midLabel = t => /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+/* the out-of-range rows' flags for the words over them (server/summary.py flags_said): a result given in words is flagged on
+   its report, a High one too, as it has no range to be outside of (#1236) */
+const sumFlags = rows => rows.map(r => r.words ? "Flagged" : r.flag);
 /* (#1567) with no lab results since the "since" day, and a results section ticked, the summary says so first, as the
    PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
 const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
@@ -249,9 +254,10 @@ function sumFind(s, since, labels) {
   let find;
   if (none) find = [none];
   else if (!oor) find = [`A summary since ${since}`];
-  else if (!oor.length) find = [`Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
+  else if (!oor.length) find = [s.not_judged ? `${NONE_IN_NUMBERS} since ${since} is ${FLAGGED_FORMS.its.join("")}; ${wordsNotJudged(s.not_judged)}`
+    : `Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
   else {
-    const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = oor.map(r => r.flag);
+    const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = sumFlags(oor);
     find = [el("span", {class: "sum-n-out", text: nOf(res, "result")}),
       res === oor.length ? ` since ${since} ${res === 1 ? "is" : "are"} ${flaggedWords(flags, res === 1 ? "its" : "count")}`
         : ` since ${since}, in ${nOf(oor.length, "test")}, are ${flaggedWords(flags)}`];
@@ -299,7 +305,7 @@ function renderPreview(s) {
     } else if (id === "conditions") {   // (#1373) current first, then those not active under their own heading (an h4)
       const c = s.conditions, n = c.current.length + c.other.length + c.more;
       const rows = xs => table(["Condition", "Status", "Since", "Source"], xs.map(r => el("tr", {},
-        cell(r.name, "wrap"), cell(r.status || "not given"), cell(sinceDay(r.since)), cell(r.source))));
+        cell(r.name, "wrap"), cell(r.status || "not given", "wrap"), cell(sinceDay(r.since)), cell(r.source))));
       parts.push(el("h3", {text: `Conditions (${n})`}));
       if (!n) { parts.push(none("No conditions in the records.")); continue; }
       if (c.current.length) parts.push(rows(c.current));
@@ -307,10 +313,12 @@ function renderPreview(s) {
       if (c.more) parts.push(el("p", {class: "hint", text: `and ${c.more} more in the records`}));
       parts.push(said("conditions"));
     } else if (id === "out_of_range") {
-      parts.push(el("h3", {text: `${capFirst(flaggedWords(s.out_of_range.map(r => r.flag), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
+      parts.push(el("h3", {text: `${capFirst(flaggedWords(sumFlags(s.out_of_range), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
-        rangeCell(r.range || "not given"), cell(fmtDay(r.date)), cell(r.source)))) : none("No results since then are outside the reference range on their own report."), said("out_of_range"));
+        rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.not_judged
+          ? `No results given in numbers since then are outside the reference range on their own report. ${wordsNotJudged(s.not_judged)}.`   // (server/summary.py none_out)
+          : "No results since then are outside the reference range on their own report."), said("out_of_range"));
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
       parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},

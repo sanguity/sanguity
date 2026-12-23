@@ -94,14 +94,15 @@ def check_key(db):
             raise SystemExit(f"{e} This install's records are encrypted, and can't be read without the key they were "
                              f"written with. Put that key file back at {config.KEY_FILE} (or set SANGUITY_KEY_FILE).")
         try:
-            crypto.make_key_file(config.KEY_FILE)
+            made = crypto.make_key_file(config.KEY_FILE)
         except OSError:
             raise SystemExit(f"{e} In Docker the setup service makes it (docker compose up); otherwise set "
                              "SANGUITY_KEY_FILE to a file outside the data folder and start again.") from None
         crypto.keyring.reset()
         crypto.keyring.load()
-        print(f"Made a new encryption key at {config.KEY_FILE}. Back it up somewhere other than the data: "
-              "without it, the records and backups can't be read.", flush=True)
+        if made:
+            print(f"Made a new encryption key at {config.KEY_FILE}. Back it up somewhere other than the data: "
+                  "without it, the records and backups can't be read.", flush=True)
     sample = db.execute("SELECT path FROM documents WHERE path LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
     sample = sample["path"] if sample else dbm.meta_get(db, "pepper")
     try:

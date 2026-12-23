@@ -12,6 +12,7 @@ nothing reaches the app behind nginx before then.
 
 (#1339) With a sharing port set (SHARING_PORT, and its address), a third uvicorn server serves sharing.sharing_app(app)
 on it, in a thread of its own once the first has started, as built-in HTTPS's; healthy then needs it serving too."""
+import logging
 import threading
 import time
 
@@ -49,6 +50,12 @@ class HeadInTime(H11Protocol):
     SEND_SECONDS in which it takes none of it closes the connection at once; each time it takes some, timed again.
     And a connection past MOST_CONNECTIONS is closed as it's made, without an answer, as nginx past its
     worker_connections."""
+    def __init__(self, config, *a, **kw):
+        super().__init__(config, *a, **kw)
+        if config.ws == "none":   # the sharing port's (sharing_server): it logs to a logger of its own, which answers only
+            # errors, so what the internet sends there (an upgrade, a request that doesn't parse) is refused without a line
+            self.logger = logging.getLogger(SHARING_LOG)
+
     head_timer = None
     body_timer = None
     body_deadline = None
@@ -209,15 +216,36 @@ def https_server(app, files, port):
                                          http=HeadInTime, limit_concurrency=MOST_CONNECTIONS + 1))
 
 
+SHARING_LOG = "uvicorn.error.sharing"
+
+
+def plain_server(app, opts, demo):
+    """The plain port's listener for app (main.app) and opts (server_settings.uvicorn_options). Behind nginx its limits
+    are nginx's. Demo mode's visitors reach it with no nginx in front: there it has the same limits as built-in
+    HTTPS's (the size of a body, the time to send a head and a body, a cap on connections), so a large or slow request
+    holds nothing the app would answer with."""
+    served = server_settings.asgi_app(https_guard.Limits(app) if demo else app, opts["forwarded_allow_ips"])
+    return uvicorn.Server(uvicorn.Config(served, host=opts["host"], port=opts["port"], proxy_headers=False,
+                                         server_header=False, access_log=False,
+                                         **({"http": HeadInTime, "limit_concurrency": MOST_CONNECTIONS + 1} if demo else {})))
+
+
 def sharing_server(app, port, files=None):
     """(#1339) The sharing port's listener, built as https_server is (no forwarded header believed by uvicorn: the
     app's sharing.Peer reads its trusted proxies'; a request head and body in time; a cap on connections), plain HTTP
     for a tunnel or proxy in front, or HTTPS with built-in HTTPS's certificate (files). No WebSocket: with ws "none"
     an upgrade is answered as a plain request, which Only refuses."""
     tls = {"ssl_certfile": files[0], "ssl_keyfile": files[1]} if files else {}
-    return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, proxy_headers=False, server_header=False,
+    server = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, proxy_headers=False, server_header=False,
                                          access_log=False, lifespan="off", http=HeadInTime, ws="none",
                                          limit_concurrency=MOST_CONNECTIONS + 1, **tls))
+    # after the Config: its logging set-up (uvicorn's dictConfig) puts every logger under "uvicorn.error" back to its parent's level
+    from . import main
+    own = logging.getLogger(SHARING_LOG)   # an error on the sharing port is still logged, as quietly as any
+    own.setLevel(logging.ERROR)
+    if not any(isinstance(f, main.QuietTracebacks) for f in own.filters):
+        own.addFilter(main.QuietTracebacks())
+    return server
 
 
 def sharing_listener(app):
@@ -277,14 +305,12 @@ if __name__ == "__main__":
     refuse_newer_database()
     server_settings.start()
     opts = server_settings.uvicorn_options()
-    from . import main, net
+    from . import config, main, net
     main.set_log_level()
     # whose X-Forwarded-For/-Proto to believe (FORWARDED_ALLOW_IPS: the page's setting; the environment's was copied into it once, on first start): only
     # a proxy on this machine unless told otherwise (every template sets "*": there only nginx can reach the app, and it
     # overwrites the header). uvicorn's own middleware, as proxy_headers=True adds it, with each request's peer kept
-    served = server_settings.asgi_app(main.app, opts["forwarded_allow_ips"])
-    server = uvicorn.Server(uvicorn.Config(served, host=opts["host"], port=opts["port"], proxy_headers=False,
-                                           server_header=False, access_log=False))
+    server = plain_server(main.app, opts, config.DEMO)
     https = None
     if (files := server_settings.https_files()):
         https = https_server(https_guard.https_app(main.app), files, server_settings.value("HTTPS_PORT"))

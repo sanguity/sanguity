@@ -147,7 +147,7 @@ a command stores in today's terms (`manage import` of an export made now, before
 filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at start-up (and before a `manage` command
 that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
 (`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
-be moved keeps them in its setting, named in the log by number.
+be moved keeps them in its setting, named in the log by number. Two marks of one file with different legal kinds: the first record's is kept as the document's, and the other is added to the document's note ("Also marked as ...") where the note has room; the log says by number that one was put in a note.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.
@@ -187,10 +187,12 @@ result by result, a row each, all of one answer with one batch (in `value`, encr
 listed and who answered); Undo and Ask again take the whole batch, and a result added to that day later is asked about
 on its own. **csv_maps** (the same step, `server/csvmap.py`; read from needs-a-look 7 on, #1383) are a lab
 spreadsheet's columns matched by hand, found by a keyed hash of its header row evened out (`lookup`: letters in any
-script kept), the header row and columns encrypted (`mapping`). One an import's review made notes the import
+script kept), the header row and columns encrypted (`mapping`); a file is read with them only when its header row is
+exactly the one kept. One an import's review made notes the import
 (`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo, unless another import
-was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK (for
-needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id is given again (#588).
+was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK
+(used by `edits.add_result_day_batch` to move a lab result's day, #1671), every row and id copied and its
+`sqlite_sequence` count carried over, so no id is given again (#588).
 
 **unit_choices** (schema version 77, LOOK-2, #1648, `server/unitchoices.py`) are a person's choice for a test's results
 in a unit Sanguity can't convert to its chart's: kept apart, or the same unit written another way (charted with it by a
@@ -765,7 +767,8 @@ filters, q, sort, pin}]}`: at most 20 views a profile, at most 3 pinned, 32,000 
 profile's `uid` (version 59), never its number. `GET â€¦/settings` gives a page this profile's list alone
 (`settings.of_profile`); `GET /api/settings/user` and the Settings screen leave it out, and only `PUT
 /api/profiles/{pid}/doc-views` writes it (the settings routes answer 404). Entries of profiles the account is no longer
-on are unread, and are dropped when it next saves its views. A backup restores the backup's, as it does every account's
+on are unread, and are dropped when its access ends or the profile is deleted (`docviews.drop_without_access`, from
+`accounts.end_lost_access` and `profiles.delete_profile`), and when it next saves its views. A backup restores the backup's, as it does every account's
 settings; Export everything carries none.
 
 Reference ranges from settings (#44, `server/ranges.py`) are an ordinary profile setting, sealed: `ranges.overrides`
@@ -1216,7 +1219,7 @@ The settings are the install's, section `offsite`, changed only under Settings â
 holds `offsite.secret` (the storage's sign-in), `offsite.recovery` (the recovery phrase), `offsite.keys` (older data
 keys a copy still needs) and `offsite.hostkey` (an SFTP server's pinned key), sealed with the data key and sealed again
 after a key rotation (`atrest.seal_everything`), and `offsite.uid` (this install's random id, the key envelope's
-writer) and `offsite.lockMost`, plain. `offsite.lockMost` is JSON `{"days", "until"}`: the longest lock a copy (or a key
+writer) and `offsite.lockMost` and `offsite.envelopes`, plain. `offsite.envelopes` is JSON `{"asked", "tried", "left", "known"}` (`known`: while a phrase is kept, this install's own envelopes at each target, as last listed; they become `left` when it is forgotten): when the recovery phrase was turned off while it is still kept (and when its envelopes were last tried to be deleted), and, by target, the key envelopes this install wrote that are known to be still at the storage (their names and when the storage last changed them), so they stay named, and are tried again, after the runs that named them are gone. `offsite.lockMost` is JSON `{"days", "until"}`: the longest lock a copy (or a key
 envelope) was sent under while its locks last, and when the last of them ends (`offsite.note_lock`), so lowering "Lock
 each copy for" never lets a copy the storage still locks be chosen for deleting; one that can't be read keeps every copy
 from the last 365 days.
@@ -1319,7 +1322,8 @@ It has no numbered steps: each table is made if missing (`CREATE TABLE IF NOT EX
 what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table); a table whose
 shape changed is brought up to date then, its rows kept (#1944: `totals`, a day's steps, distance and calories, one row
 a day before, is one row a day per sender, `health_connect` for the Android app's, and the rows from before are the
-Android app's). The app reads the
+Android app's, but for those an iPhone's upload still in `raw/` sent, by day, sequence and figures: they are made the
+iPhone's, once, at the next start, #2043). The app reads the
 daily summary it writes (`daily.json`), and, for backups (#227), the receiver's folder read-only (`config.WATCH_STORE`).
 An upload is folded in whole or not at all (#1577). A `watch.db` that can't be read (SQLite can't open it, or its seal
 fails its check with a key the key file has, an older one included) is moved aside in its folder as
@@ -1480,9 +1484,9 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, appeals of claims and disputes of bills, calendar feeds, share links, undo history, the documents' catalogue, tags, links and rules, Waiting for you's answers and matched spreadsheet columns, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
-| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched unless another import used them since | edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, appeals of claims, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766; an appeal whose claim is gone lists no claim until a re-import brings it back, #1673) |
-| A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, appeals of claims and disputes of bills, calendar feeds, share links, undo history, the documents' catalogue, tags, links and rules, Waiting for you's answers, matched spreadsheet columns and unit choices, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says; copies at a place copies no longer go to, or left there by turning off, stay until deleted at that storage, since Sanguity deletes only where it sends, and the delete-a-profile dialog says so), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched and the unit choices its review made, each unless another import used it since | edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, appeals of claims, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766; an appeal whose claim is gone lists no claim until a re-import brings it back, #1673) |
+| A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file, and the upload copy that reading its lab results made (which goes when those results are saved; Delete, and undoing its import in Import history, wait while such a read is open and take the copy otherwise); its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections other than its corrected title and date (those go with it, #1398); a link to it from another document goes too; the activity log stays as it is: the entries that named it (opening it, its Delete) keep the title they were written with |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own, a journal entry or an appeal of a claim or dispute of a bill (its Delete or Remove, #1766, #1673) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to; a bill's disputes, listed with their bill removed (#1673) |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |

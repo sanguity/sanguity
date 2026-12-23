@@ -1525,5 +1525,152 @@ class Api(unittest.TestCase):
         self.assertNotIn("settings_note", s)
 
 
+# the page around the functions under test: el() as text, the rest of the page's globals they reach
+SAY_PAGE = """var DAY = 864e5, SERIES = [], EV = [], MILESTONES = [], DATA = {labNames: {}}, EXPLAIN = {},
+  CFG = {overview: {keyLabs: ["Vitamin D, 25-OH", "C. difficile toxin"]}, labNicknames: {}, units: {}}, DEFAULT_SETTINGS = {overview: {keyLabs: []}},
+  el = (tag, attrs, ...kids) => { const x = {tag, a: attrs || {}, k: kids.flat(Infinity).filter(c => c != null), dataset: {}};
+    x.append = (...c) => x.k.push(...c.flat(Infinity).filter(y => y != null)); return x; },
+  said = x => x == null ? "" : typeof x !== "object" ? String(x) : (x.a.text ?? "") + x.k.map(said).join(""),
+  icon = () => null, nice = n => n, ckLast = pts => pts.filter(p => p.ts === pts.at(-1).ts), primaryMs = () => null, explainTermsButton = () => null, explainButton = () => null,
+  aboutWords = () => null, shownTabs = () => ["labs"];
+  document.querySelector = document.getElementById = () => null; document.querySelectorAll = () => [];
+  document.documentElement = {dataset: {}, classList: {add() {}, toggle() {}}}; var location = {hash: "", search: ""}, window = globalThis,
+  matchMedia = () => ({matches: false, addEventListener() {}}), addEventListener = () => {};"""
+SAY_FILES = ["dates.js", "ranges.js", "units.js", "util-app.js", "lab-ledger.js", "same.js", "overview.js"]
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+class OverviewSaysTrue(unittest.TestCase):
+    """The Overview's Key labs over a test in two units (#1648: a series named for its unit) and a result given in words."""
+    NAME = "Vitamin D, 25-OH"
+    NMOL = {"name": NAME + " (nmol/L)", "unit": "nmol/L", "imp": 2, "unitAsk": {"test": NAME, "to": "ng/mL"}}
+    NG = {"name": NAME, "unit": "ng/mL", "imp": 1}
+
+    def says(self, *labs, keys=None):
+        """[Key labs' sentences, its tiles' series, the headline], on Dec 17 with the latest draw on Dec 14."""
+        labs = [{"txt": [], "pts": [], **s} for s in labs]
+        js = """(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-17T12:00:00Z"); if (%s) CFG.overview.keyLabs = %s;
+          labTile = s => el("i", {tile: s.name}); labGroups = xs => [{panel: "", labs: xs}];
+          const L = %s; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]);
+          SERIES.splice(0, SERIES.length, ...joinSeries(L)); const at = zParse("2026-12-14T08:00:00"), c = ovKeyLabs(at)[0], tiles = [];
+          (function walk(x) { if (!x || typeof x !== "object") return; if (x.a.tile) tiles.push(x.a.tile); x.k.forEach(walk); })(c);
+          const flags = []; (function walk(x) { if (!x || typeof x !== "object") return; if (/ov-out-say|ov-row/.test(x.a.class || "")) flags.push(said(x)); else x.k.forEach(walk); })(c);
+          return [flags, tiles, drawFinding(at, {upTo: ovTodayEnd()})]; })()"""
+        k = json.dumps(keys)
+        return page_js(js % (k, k, json.dumps(labs)), SAY_FILES, SAY_PAGE)
+
+    def test_a_low_in_the_other_unit_is_the_tests_latest(self):
+        flags, tiles, _ = self.says({**self.NG, "pts": [["2025-11-17T08:00:00", 41, 30, 100, "", "41"]]},
+                                    {**self.NMOL, "pts": [["2026-10-18T08:00:00", 31, 75, 250, "L", "31"]]},
+                                    {"name": "Sodium", "unit": "mmol/L", "imp": 3, "pts": [["2026-12-14T08:00:00", 140, 135, 145, "", "140"]]})
+        self.assertEqual(flags[0], "Outside its reference range at its latest result (1):")
+        self.assertIn("31 nmol/L", flags[1])
+        self.assertIn("Low on Oct 18, 2026, not repeated since", flags[1])
+        self.assertEqual((len(flags), tiles), (2, [self.NMOL["name"]]))
+
+    def test_a_low_repeated_in_the_other_unit_isnt_said_to_be_the_latest(self):
+        flags, tiles, _ = self.says({**self.NG, "pts": [["2025-11-17T08:00:00", 12, 30, 100, "L", "12"]]},
+                                    {**self.NMOL, "pts": [["2026-12-14T08:00:00", 110, 75, 250, "", "110"]]})
+        self.assertEqual((flags, tiles), (["Nothing outside its reference range at its latest result."], [self.NMOL["name"]]))
+
+    def test_both_units_at_one_draw_say_the_flagged_one(self):
+        flags, tiles, _ = self.says({**self.NG, "pts": [["2026-12-14T08:00:00", 32, 30, 100, "", "32"]]},
+                                    {**self.NMOL, "pts": [["2026-12-14T08:00:00", 31, 75, 250, "L", "31"]]})
+        self.assertEqual(len(flags), 2, flags)
+        self.assertIn("31 nmol/L", flags[1])
+
+    def test_a_run_of_flags_is_broken_by_the_other_units_result(self):
+        flags, _, _ = self.says({**self.NG, "pts": [["2026-11-17T08:00:00", 41, 30, 100, "", "41"]]},
+                                {**self.NMOL, "pts": [["2026-10-18T08:00:00", 30, 75, 250, "L", "30"], ["2026-12-14T08:00:00", 31, 75, 250, "L", "31"]]})
+        self.assertIn("Low on Dec 14, 2026", flags[1])
+
+    def test_both_picked_each_has_its_tile(self):
+        got = self.says({**self.NG, "pts": [["2025-11-17T08:00:00", 41, 30, 100, "", "41"]]},
+                        {**self.NMOL, "pts": [["2026-12-14T08:00:00", 110, 75, 250, "", "110"]]}, keys=[self.NAME, self.NMOL["name"]])
+        self.assertEqual(got[1], [self.NAME, self.NMOL["name"]])
+
+    def test_a_result_in_words_its_report_flags_is_said(self):
+        words = lambda f: {"name": "C. difficile toxin", "unit": "", "imp": 3, "txt": [["2026-12-14T08:00:00", "Detected"]],   # noqa: E731
+                           **({"txtFlags": {"0": {"flag": f, "range": ""}}} if f else {})}
+        sodium = {"name": "Sodium", "unit": "mmol/L", "imp": 3, "pts": [["2026-12-14T08:00:00", 140, 135, 145, "", "140"]]}
+        for f, word in (("A", "Flagged"), ("H", "High")):
+            flags, _, head = self.says(words(f), sodium)
+            self.assertEqual(flags[0], "Outside its reference range or flagged on its report at its latest result (1):")
+            self.assertIn("Detected", flags[1])
+            self.assertIn(f"{word} on Dec 14, 2026", flags[1])
+            self.assertEqual(head, "Nothing from the Dec 14 draw is outside its reference range; 1 is flagged on its report")
+        flags, _, head = self.says(words(None), sodium)
+        self.assertEqual((flags, head), (["Nothing outside its reference range at its latest result."], "Nothing from the Dec 14 draw is outside its reference range"), "never judged")
+
+    TOXIN = {"name": "C. difficile toxin", "unit": "", "imp": 3}
+    NA = {"name": "Sodium", "unit": "mmol/L", "imp": 3, "pts": [["2026-12-14T08:00:00", 140, 135, 145, "", "140"]]}
+
+    def test_an_older_flagged_word_result_is_counted_as_a_number_is(self):
+        old = {**self.TOXIN, "txt": [["2026-11-14T08:00:00", "Detected"]], "txtFlags": {"0": {"flag": "A", "range": ""}}}
+        flags, _, _ = self.says(old, self.NA, keys=["Sodium"])
+        self.assertEqual(flags, ["Nothing outside its reference range at its latest result.", "1 other lab is outside its reference range or flagged by its report at its latest result."])
+        flags, _, _ = self.says(old, self.NA, keys=["Sodium", "C. difficile toxin"])   # a key lab with results in words alone
+        self.assertEqual((flags[0], len(flags)), ("Outside its reference range or flagged on its report at its latest result (1):", 2))
+        self.assertIn("Flagged on Nov 14, 2026", flags[1])
+
+    def test_a_word_result_whose_flag_cant_be_told_is_said_so(self):
+        lab = {**self.TOXIN, "txt": [["2026-12-14T08:00:00", "Detected"]], "txtFlags": {"0": {"unknown": 1}}}
+        flags, _, head = self.says(lab, self.NA)
+        self.assertEqual(flags, ["No result given in numbers is outside its reference range at its latest result; C. difficile toxin: given in words, not judged here."])
+        self.assertEqual(head, "No result given in numbers from the Dec 14 draw is outside its reference range; C. difficile toxin: given in words, not judged here")
+
+    def test_the_overview_names_unjudged_words_only_where_its_headline_covers_them(self):
+        """Years old and no key lab: the headline is of the key labs and the latest draws, so its words are too."""
+        old = lambda n, t: {"name": n, "unit": "", "imp": 3, "txt": [[t, "Hemolyzed"]], "txtFlags": {"0": {"unknown": 1}}}   # noqa: E731
+        flags, _, head = self.says(old("Hemolyzed Index", "2019-03-01T08:00:00"), self.NA)
+        self.assertEqual((flags, head), (["Nothing outside its reference range at its latest result."], "Nothing from the Dec 14 draw is outside its reference range"))
+        flags, _, _ = self.says(old("Hemolyzed Index", "2026-12-14T08:00:00"), self.NA)
+        self.assertEqual(flags, ["No result given in numbers is outside its reference range at its latest result; Hemolyzed Index: given in words, not judged here."])
+
+    def test_a_shared_link_with_words_not_judged_says_so(self):
+        d = {"sections": [{"id": "results"}], "results": [{"label": "Sodium", "results": [{"t": "2026-12-14T08:00:00", "value": "140", "flag": None}]},
+             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected"}]}], "notJudged": ["C. difficile toxin"]}
+        self.assertEqual(self.share_find(d)[0], "1 test, the latest drawn Dec 14, 2026; no result given in numbers is outside its reference range or flagged on its report at its latest result; "
+                                                "C. difficile toxin: given in words, not judged here. " + self.ONLY)
+
+    ONLY = "This counts only the results on this page, each in the unit shown."
+
+    def test_a_shared_pages_times_say_their_offset(self):
+        with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
+            share = f.read()
+        fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^const shWhen = [^\n]*", r"^function shDated\(.*?^}")]
+        got = page_js("(() => { %s; useDates('America/New_York', 'mdy'); return [shWhen('2026-12-23T16:30:00', 'UTC\u22128'), shWhen('2026-12-23T16:30:00'), shWhen('2026-12-23'), "
+                      "said(shDated('2026-12-23T16:30:00', null, 'UTC\u22128'))]; })()" % ";\n".join(fns), ["dates.js", "util-app.js"], SAY_PAGE)
+        self.assertEqual(got[:3], ["Dec 23, 2026, 4:30\u00a0PM UTC\u22128", "Dec 23, 2026, 4:30\u00a0PM", "Dec 23, 2026"])
+        self.assertEqual(got[3].count("4:30\u00a0PM UTC\u22128"), 2, "its badge on a phone, and its words")
+
+    def test_the_settings_preview_shows_the_tests_newest_result(self):
+        with open(os.path.join(ROOT, "www", "js", "settings.js"), encoding="utf-8") as f:
+            line = re.search(r"^const labLatest = .*?;$", f.read(), re.S | re.M).group()
+        labs = [{**self.NG, "pts": [["2025-11-17T08:00:00", 41, 30, 100, "", "41"]]}, {**self.NMOL, "pts": [["2026-12-14T08:00:00", 31, 75, 250, "L", "31"]]}]
+        got = page_js("(() => { const L = %s; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]); const labsRead = () => L; %s; const a = %s, b = %s; "
+                      "return [labLatest(a, [a]).unit, labLatest(a, [a, b]).unit, labLatest(b, [b]).unit]; })()"
+                      % (json.dumps(labs), line, json.dumps(self.NAME), json.dumps(self.NMOL["name"])), ["dates.js", "ranges.js", "units.js"], "var DAY = 864e5;")
+        self.assertEqual(got, ["nmol/L", "ng/mL", "nmol/L"])
+
+    def share_find(self, d):
+        with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
+            share = f.read()   # (the page itself asks for its link as it loads: its headline's functions alone)
+        fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^function shFind\(.*?^}")]
+        return page_js("(() => { %s; useDates('UTC', 'mdy'); Date.now = () => Date.parse('2026-12-17T12:00:00Z'); return shFind(%s).map(said); })()"
+                       % (";\n".join(fns), json.dumps(d)), ["dates.js", "ranges.js", "units.js", "util-app.js"], SAY_PAGE)
+
+    def test_a_shared_links_headline_counts_a_flagged_word_result(self):
+        d = {"sections": [{"id": "results"}], "results": [{"label": "Sodium", "results": [{"t": "2026-12-14T08:00:00", "value": "140", "flag": None}]},
+             {"label": "C. difficile toxin", "results": [], "texts": [{"t": "2026-12-14T08:00:00", "value": "Detected", "flag": "High"}]}]}
+        with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
+            share = f.read()   # (the page itself asks for its link as it loads: its headline's functions alone)
+        fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^function shFind\(.*?^}")]
+        got = page_js("(() => { %s; useDates('UTC', 'mdy'); Date.now = () => Date.parse('2026-12-17T12:00:00Z'); return shFind(%s).map(said); })()"
+                      % (";\n".join(fns), json.dumps(d)), ["dates.js", "ranges.js", "units.js", "util-app.js"], SAY_PAGE)
+        self.assertEqual(got[0], "2 tests, the latest drawn Dec 14, 2026; 1 is outside its reference range or flagged on its report at its latest result. " + self.ONLY)
+        self.assertIn("C. difficile toxin ▲ High", got[1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

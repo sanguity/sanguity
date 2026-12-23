@@ -48,15 +48,37 @@ const docWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 function docLoad() {
   const pid = PROFILE && PROFILE.id;
-  if (pid == null || docList && docList.pid === pid) return;
+  if (pid == null || docList && docList.pid === pid && !docList.failed) return;   // (one that failed: asked again when next needed, #1398)
   if (!DATA || !(DATA.events || []).length) { docList = {pid, docs: []}; return; }   // no record, so no document: said at once (#199)
   const mine = docList = {pid, loading: true};   // the records changing, or another profile, while it's on its way: its answer dropped
   mine.drawn = api(`profiles/${pid}/documents`).then(r => r.ok ? r.json() : Promise.reject())   // (drawn: docFocusFirst waits for it)
-    .then(j => { if (docList === mine) docList = {pid, docs: j.docs || []}; }, () => { if (docList === mine) docList = {pid, failed: true}; })
+    .then(j => { if (docList === mine) docList = {pid, docs: j.docs || [], rev: j.rev}; }, () => { if (docList === mine) docList = {pid, failed: true}; })
     .finally(() => {
       if (docList?.pid === pid && !docList.loading && state.tab === "documents" && docUI?.wrap.isConnected) keepFocus(docDraw);
       docDrawerAgain(pid);
+      docReadAgain(pid);
     });
+}
+/* (#1402) what the list says of a document's Kind, From and the rest (cat) is newer than what the records the page holds
+   say (a Document rule run once its text was read): the records read again and drawn in place, and the drawer showing one
+   of them too (drawerKeep: not over words typed in it). Not drawn once another tab is shown, or over records that came
+   meanwhile; once per revision of the records, so a difference that stays isn't asked for again and again. One not
+   read, or come too late, drops the list (still drawn, of no profile to docLoad), so Documents, shown again, asks */
+let docReadRev = null;
+async function docReadAgain(pid) {
+  const list = docList, was = DATA, rev = `${pid}:${list?.rev}`;
+  if (PROFILE?.id !== pid || !list?.docs || list.pid !== pid || docReadRev === rev) return;
+  const old = list.docs.some(d => d.cat && d.events.some(id => byId.get(id)?.doc && JSON.stringify(byId.get(id).doc) !== JSON.stringify(d.cat)));
+  if (!old) return;
+  const data = await api(`profiles/${pid}/data`).then(r => r.status === 200 ? r.json() : null).catch(() => null);
+  if (!data || PROFILE?.id !== pid || state.tab !== "documents" || DATA !== was) {
+    if (docList === list) docList = {...list, pid: null};
+    return;
+  }
+  docReadRev = rev;
+  storeRecords(data);
+  const e = drawer.classList.contains("open") && state.selEv != null ? byId.get(state.selEv) : null;
+  if (e?.doc) drawerKeep(() => openEvent(e));
 }
 /* (documents 2, #1400) the list come after the drawer was drawn on a document of this tab: drawn again in place
    (drawerKeep: not over words typed in it), now with its Delete or the line saying why not (drawer.js docDeletePart) */

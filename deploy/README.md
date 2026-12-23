@@ -3,8 +3,8 @@
 One-click installs from the self-hosting app catalogs. Every template runs the published image,
 `ghcr.io/sanguity/sanguity` (built by [`release.yml`](../.github/workflows/release.yml) from a version tag), and sets the
 same things [`compose.release.yaml`](../compose.release.yaml) does: the data folder, the web port and the
-phone-upload port (8730 and 8731; the TrueNAS app's defaults are 30681 and 30682, free in its catalog), the optional
-built-in HTTPS port (8443 inside; TrueNAS 30683) and sharing port (8444 inside, 8732 published; TrueNAS 30684; both off
+phone-upload port (8730 and 8731; the TrueNAS app's defaults are 38730 and 38731, in its catalog's range), the optional
+built-in HTTPS port (8443 inside; TrueNAS 38443) and sharing port (8444 inside, 8732 published; TrueNAS 38732; both off
 until published), the time zone,
 the user and group the app runs as, and a folder for the encryption key kept apart from the data and its backups.
 
@@ -68,6 +68,9 @@ attaches them to the published release:
 Nothing is sent to any store: each submission is made by hand, from these files (each folder's README says how). The
 `templates` job runs the same command on every pull request and before every release, with a made-up digest.
 
+Release.yml's last job, `unraid-templates`, copies `unraid/` into our own repository of the Unraid template,
+[sanguity/unraid-templates](https://github.com/sanguity/unraid-templates) (#1759).
+
 ## Checks
 
 `python3 deploy/check.py` (run by the `templates` job in [`check.yml`](../.github/workflows/check.yml)):
@@ -109,12 +112,22 @@ Nothing is sent to any store: each submission is made by hand, from these files 
   `receiver`; no legacy question; the first steps in the app's notes; `item.yaml` a copy of `app.yaml`'s fields;
   the icon and screenshots on TrueNAS's media host or this repository's.
 
-With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library at the commit `check.yml` pins
-(`lib_version` must be the newest library there, with its hash) and compares the rendered compose file. It then runs
+With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library at the commit in
+[`catalogs.env`](catalogs.env) (`lib_version` must be the newest library there, with its hash) and compares the rendered compose file. It then runs
 TrueNAS's own `check_metadata.py` on a copy of the app at that commit (the metadata their script generates must be
 what's committed) and `port_validation.py` (no other app's default port taken). The `release-image` job runs the
 image both ways, as `compose.release.yaml`'s services and as the all-in-one container, through the same smoke test
 as the Docker install.
 
-What only a real install can show: that each catalog's UI accepts the template and the app comes up to its setup
-page. That needs the published image, so it can be checked after the first tag.
+After each release, [`deploy-test.yml`](../.github/workflows/deploy-test.yml) runs each store's files from
+`store-files-X.Y.Z.tar.gz` with the published image, then a first run on each (setup, sign-in, records, uploads):
+
+- TrueNAS: their own `ci.py`, at the commit in `catalogs.env`, starts the app with each of its test values;
+- Unraid: the command Unraid makes of the template (`python3 deploy/stores.py unraid-run` prints it), which the
+  `release-image` job also runs on every pull request that changes the image;
+- CasaOS: the AppStore's own checks and `build_dist.sh`, every architecture's image pinned by digest, and what it built.
+
+Before a release, run the stores' part by hand on `dev`, whose templates name X.Y.Z, with an image that's published
+already: `gh workflow run deploy-test.yml --ref dev -f version=X.Y.Z -f image=X.Y.Z-rc.1`.
+
+What only a real install can show: that each catalog's own pages accept the template.

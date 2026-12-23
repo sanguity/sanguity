@@ -276,6 +276,13 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
             if why:
                 raise Refused(why)
+            from . import jobs   # (#1398) a document's lab results read from it: refused while one is open, else its copies go too
+            docs = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
+            if docs and jobs.reading_jobs(db, pid, docs):   # one pass for the import's every document
+                raise Refused("The lab results of one of its documents are being read: finish or discard that under Sources, Waiting for you, "
+                              "then undo this.")
+            for u in jobs.read_copies(db, pid, docs) if docs else ():
+                uploads.take_out(db, pid, u)
             ups = [r[0] for r in db.execute("SELECT DISTINCT upload_id FROM jobs WHERE import_id=?", (iid,))]
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)

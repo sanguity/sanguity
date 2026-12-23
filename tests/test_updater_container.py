@@ -540,7 +540,7 @@ class Commands(unittest.TestCase):
                 if healthy or c != "a":
                     site.fake.on(" ".join(argv), out=c * 64 + "\n")
             site.fake.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}",
-                         out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}))
+                         out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1", "mounts": APP_MOUNTS}))
             put(os.path.join(site.mbox, "started.json"), json.dumps(
                 {"protocol": 1, "id": RUN, "version": "9.0.1", "schema": 74, "at": int(time.time())}))
 
@@ -608,6 +608,13 @@ class Commands(unittest.TestCase):
 
 CID, HOST = "c" * 64, "c" * 12   # the updater's container
 APP_CID, RUNNER_CID, NEW_CID, OLD_CID = "a" * 64, "e" * 64, "f" * 64, "d" * 64
+# the app container's mounts as compose.release.yaml gives them (Docker's .Mounts), none of them holding an install's folder
+APP_MOUNTS = [{"Type": "bind", "Source": "/srv/data", "Destination": "/data", "RW": True},
+              {"Type": "bind", "Source": "/srv/backups", "Destination": "/backups", "RW": True},
+              {"Type": "bind", "Source": "/srv/watch", "Destination": "/watch", "RW": False},
+              {"Type": "bind", "Source": "/srv/watch/keys", "Destination": "/watch/keys", "RW": True},
+              {"Type": "bind", "Source": "/srv/auth", "Destination": "/run/secrets/sanguity", "RW": True},
+              {"Type": "bind", "Source": "/srv/config", "Destination": "/config", "RW": False}]
 NEW_APP_CID = "9" * 64   # the new version's app container, stopped or not (ps -a)
 IMG_UPD, IMG_APP, IMG_APP_NEW, IMG_UPD_NEW = ("sha256:" + c * 64 for c in "1234")
 IMAGE = "ghcr.io/sanguity/sanguity"
@@ -663,7 +670,7 @@ class Site:
         self.me()
         f.on("ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app "
              "--filter status=running --format {{.ID}}", out=APP_CID + "\n")
-        f.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0"}))
+        f.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0", "mounts": APP_MOUNTS}))
         f.on(f"image inspect --format {u.IMAGE_FORMAT} {IMG_APP}", out=image_doc(IMG_APP, [IMAGE + "@sha256:" + "9" * 64], "9.0.0"))
         f.on("run --rm * check *", out='{"ready": true, "why_not": null}\n')
         f.on("ps -q --no-trunc --filter label=org.sanguity.updater.run* --filter status=running", out="")
@@ -690,7 +697,7 @@ class Site:
         f.on("compose * up -d --wait *", side={os.path.join(self.mbox, "started.json"): json.dumps(
             {"protocol": 1, "id": RUN, "version": "9.0.1", "schema": 74, "at": int(time.time())})},
              after=[{"pattern": f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", "code": 0, "tar": None,
-                     "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}), "sleep": 0, "side": None,
+                     "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1", "mounts": APP_MOUNTS}), "sleep": 0, "side": None,
                      "envfile": None, "after": []}])
         f.on("compose * exec -T app printenv SANGUITY_IMAGE_VERSION", out="9.0.1\n")
 
@@ -707,7 +714,7 @@ class Site:
         old = [rule(f"compose * exec -T app printenv SANGUITY_IMAGE_VERSION", out=version + "\n")] if version else []
         if image:
             old.append(rule(f"inspect --type container --format {self.u.APP_FORMAT} {APP_CID}",
-                            out=json.dumps({"image": image, "name": IMAGE + ":9.0.0"})))
+                            out=json.dumps({"image": image, "name": IMAGE + ":9.0.0", "mounts": APP_MOUNTS})))
         side = {os.path.join(self.mbox, "started.json"): json.dumps(
             {"protocol": 1, "id": RUN, "version": "9.0.0", "schema": 74, "at": int(time.time())})} if started else None
         up = rule("compose * up -d --wait *", code=old_up, side=side, after=old)
@@ -794,7 +801,7 @@ class Labels(unittest.TestCase):
 
         def app_inspect(**kw):
             return lambda site: site.fake.on(f"inspect --type container --format {site.u.APP_FORMAT} {APP_CID}",
-                                             out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0", **kw}))
+                                             out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0", "mounts": APP_MOUNTS, **kw}))
 
         def version_label(v):
             return lambda site: site.fake.on(f"image inspect --format {site.u.IMAGE_FORMAT} {IMG_APP}", out=image_doc(IMG_APP, [], v))
@@ -861,6 +868,38 @@ class Labels(unittest.TestCase):
         site.me()
         inst = self.u.labels(HOST)
         self.assertEqual((inst.env, inst.files), (site.d + "/.env", [site.d + "/compose.yaml", site.d + "/compose.override.yaml"]))
+
+    def test_an_install_folder_the_app_can_write_is_not_ready(self):
+        """The compose file and .env are run as the updater's own, so the folder they're in must be one Sanguity can't
+        write: not the data, backup or watch folder, nor one that holds them, nor one inside them."""
+        u0 = load()
+        for what, folder, mounts in (
+                ("the data folder itself", "/srv/data", None), ("inside the data folder", "/srv/data/install", None),
+                ("the backup folder", "/srv/backups", None),
+                ("the watch folder, whose keys folder the app writes", "/srv/watch", None),
+                ("inside the key folder", "/srv/auth/x", None),
+                ("a mount that isn't read-only is all that counts", "/srv/config", "rw")):
+            with self.subTest(what):
+                site = self.site()
+                site.labels.update({COMPOSE_LABEL + "project.working_dir": folder,
+                                    COMPOSE_LABEL + "project.config_files": folder.rstrip("/") + "/compose.yaml",
+                                    COMPOSE_LABEL + "project.environment_file": folder.rstrip("/") + "/.env"})
+                site.me()
+                if mounts == "rw":
+                    site.fake.on(f"inspect --type container --format {site.u.APP_FORMAT} {APP_CID}", out=json.dumps(
+                        {"image": IMG_APP, "name": IMAGE + ":9.0.0", "mounts": [{**m, "RW": True} for m in APP_MOUNTS]}))
+                inst, why = self.u.ready_socket()
+                self.assertEqual(why, u0.W_WRITABLE, what)
+        # a folder that holds the data folders (the default layout, ./data in it) is ready: the app can't write the folder
+        site = self.site()
+        site.labels.update({COMPOSE_LABEL + "project.working_dir": "/srv", COMPOSE_LABEL + "project.config_files": "/srv/compose.yaml",
+                            COMPOSE_LABEL + "project.environment_file": "/srv/.env"})
+        site.me()
+        self.assertIsNone(self.u.ready_socket()[1])
+        site = self.site()
+        site.fake.on(f"inspect --type container --format {site.u.APP_FORMAT} {APP_CID}",
+                     out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0"}))
+        self.assertEqual(self.u.ready_socket()[1], u0.W_WRITABLE, "mounts not given: not ready")
 
     def test_odd_characters_as_the_app_has_them(self):
         """PATH_ODD holds the app's ODD (server/updates.py), line and paragraph separators, : and ,; the source writes
@@ -1346,8 +1385,11 @@ class Ticker(unittest.TestCase):
         # weakened: a 60-second tick made 0.02
         with mock.patch.object(u, "STATUS_EVERY", 0.02):
             s = u.Status(RUN)
+            self.addCleanup(s.done.set)
             s.set("applying", "Starting Sanguity 9.0.1")
-            time.sleep(0.1)
+            until = time.monotonic() + 20   # a busy machine gives the ticking thread its turn late: waited for, not timed
+            while s.writes <= 2 and time.monotonic() < until:
+                time.sleep(0.02)
             self.assertGreater(s.writes, 2, "ticking")
             s.end("done")
             writes = s.writes
@@ -1948,7 +1990,7 @@ class GoBack(Applies):
                 ("the old image", lambda site: site.fake.on(up, after=[]), u.A_IMAGE),
                 ("no started.json", lambda site: site.fake.on(up, after=[rule(
                     f"inspect --type container --format {u.APP_FORMAT} {APP_CID}",
-                    out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}))]), u.A_STARTED.format(to="9.0.1"))):
+                    out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1", "mounts": APP_MOUNTS}))]), u.A_STARTED.format(to="9.0.1"))):
             with self.subTest(what):
                 self.setUp()
                 change(self.site)
@@ -2264,7 +2306,7 @@ class Recovery(Applies):
     def new_running(self):
         self.healthy()
         self.site.fake.on(f"inspect --type container --format {self.u.APP_FORMAT} {APP_CID}",
-                          out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}))
+                          out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1", "mounts": APP_MOUNTS}))
         self.started("9.0.1")
 
     def old_running(self):
@@ -2380,7 +2422,7 @@ class Recovery(Applies):
                 self.interrupted(**flags)
                 self.new_running()
                 self.site.fake.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}",
-                                  out=json.dumps({"image": "sha256:" + "7" * 64, "name": IMAGE + ":9.0.3"}))
+                                  out=json.dumps({"image": "sha256:" + "7" * 64, "name": IMAGE + ":9.0.3", "mounts": APP_MOUNTS}))
                 got, out = self.go()
                 st = self.site.read("status.json")
                 self.assertEqual((got, st["state"], st["message"]),
@@ -2922,6 +2964,18 @@ class Watch(unittest.TestCase):
                 self.assertIsNone(w.ran, "not an ending")
                 self.assertIs(self.read_record()["ended"], False)
 
+    def test_a_run_whose_target_the_updater_already_is_ended_and_is_not_recovered(self):
+        """The updater is updated last, after done: running the run's own target version, the run is over, whatever
+        record is put back for it, so no runner starts for it."""
+        u, site = self.u, self.site
+        self.record()
+        site.request()
+        site.status("applying", stage="Starting Sanguity 9.0.1")
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": "9.0.1"}):   # weakened: the updater's own image is the new one
+            w, out = said(u.Watcher)
+        self.assertEqual(site.runner_started(), [], "no recovery for a run that ended")
+        self.assertNotIn("a runner finds out how far it got", out)
+
     def test_rolling_back_too(self):
         u, site = self.u, self.site
         self.record(rolling_back=True, recoveries=1)
@@ -3222,7 +3276,7 @@ class Logs(unittest.TestCase):
         site.fake.on("compose * up -d --wait *", out=noisy, side={os.path.join(site.mbox, "started.json"): json.dumps(
             {"protocol": 1, "id": RUN, "version": "9.0.1", "schema": 74, "at": int(time.time())})},
             after=[{"pattern": f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", "code": 0, "tar": None,
-                    "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}), "sleep": 0, "side": None,
+                    "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1", "mounts": APP_MOUNTS}), "sleep": 0, "side": None,
                     "envfile": None, "after": []}])
         scratch = temp(self)
         # weakened: the runner's /tmp at a temp folder, and the 2-second poll made short

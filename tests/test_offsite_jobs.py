@@ -56,7 +56,7 @@ def write(p, data):
 def reset_install(db):
     """The off-site settings, meta, tables and the activity as a new install has them."""
     settings.clear(db, OFFSITE_KEYS, "install")
-    for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META):
+    for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META, offsite_jobs.ENV_META):
         dbm.meta_set(db, k, None)
     for t in ("offsite_copies", "offsite_runs", "activity", "outside_contacts"):
         db.execute(f"DELETE FROM {t}")
@@ -302,6 +302,21 @@ class Testing(Base):
         self.fake.lock = True
         got = offsite_jobs.test_values(self.db, place(self.fake, lock_days=30), SIGN_IN, self.admin)
         self.assertEqual((got["ok"], got["lock_on"], got["steps"][-1]["lock"]), (True, True, True))
+
+    def test_a_storage_without_object_lock_s_request_can_be_set_up(self):
+        """(off-site 8) As Cloudflare R2, or with a key that may not ask: a pass, but never "lock on"; with a lock asked
+        for it isn't one."""
+        for status, code in ((501, "NotImplemented"), (403, "AccessDenied")):
+            with self.subTest(status=status):
+                offsite_jobs._TESTED.clear()
+                self.fake.fail("GET", "lock", status, code)
+                got = offsite_jobs.test_values(self.db, place(self.fake, lock_days=30), SIGN_IN, self.admin)
+                self.assertEqual((got["ok"], got["lock_on"]), (False, False))
+                self.assertFalse(offsite_jobs.tested(place(self.fake), SIGN_IN))
+                self.fake.fail("GET", "lock", status, code)
+                got = offsite_jobs.test_values(self.db, place(self.fake), SIGN_IN, self.admin)
+                self.assertEqual((got["ok"], got["lock_on"], got["steps"][-1]["lock"]), (True, False, False))
+                self.assertTrue(offsite_jobs.tested(place(self.fake), SIGN_IN))
 
     def test_the_switches_govern_it(self):
         self.addCleanup(settings.forget_saved)
@@ -713,6 +728,31 @@ class Sending(Base):
         obj = self.stored(name)
         self.assertEqual((obj["mode"], obj["lock_until"]), ("COMPLIANCE", t + 30 * DAY))
         self.assertEqual(copies(self.db)[0]["uploaded"], t)
+
+    def test_nothing_is_sent_as_locked_unless_the_storage_says_it_can_be(self):
+        """(#156, off-site 8) The lock can be set after the test (Change how often and how long): where the bucket
+        doesn't say it has object lock, the copy isn't sent, as the lock promised may be ignored there. The fake takes
+        the lock's headers all along, as such a storage might."""
+        self.fake.lock = True
+        self.backups(D1)
+        configure(self.db, self.fake, lockDays=30)
+        off = lambda h, *_a: self.fake._error(h, 404, "ObjectLockConfigurationNotFoundError")   # noqa: E731
+        unsaid = lambda h, *_a: self.fake._error(h, 501, "NotImplemented")   # noqa: E731
+        t = int(time.time())
+        for answer, said in ((unsaid, offsite_s3.LOCK_UNKNOWN_ASKED), (off, offsite_s3.LOCK_OFF_ASKED)):
+            with self.subTest(said=said):
+                self.fake._on_lock = answer
+                r = self.ask("upload", now=t)
+                self.assertEqual((r["state"], r["message"]), ("failed", said))
+                self.assertEqual(self.fake.seen("PUT"), [])
+                self.assertEqual(offsite.lock_days_at(offsite.lock_most(self.db), t), 0, "no lock noted either")
+        del self.fake._on_lock
+        self.assertEqual(self.ask("upload", now=t)["state"], "done")
+        n = len(self.envelope_puts())
+        self.fake._on_lock = unsaid   # (a key envelope written on its own too)
+        r = self.ask("rekey", now=t + 5)
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.LOCK_UNKNOWN_ASKED))
+        self.assertEqual(len(self.envelope_puts()), n)
 
     def test_a_backup_wakes_the_thread(self):
         from server import backup_jobs
@@ -1242,6 +1282,7 @@ class Locks(Base):
 
     def test_kept_by_a_restore(self):
         self.assertIn(offsite.LOCK_META, backup.INSTALL_META)
+        self.assertIn(offsite.ENV_META, backup.INSTALL_META, "a restore keeps what is known of the envelopes there now")
         self.assertEqual(backup.INSTALL_META[-5:], offsite.SEALED_META + (offsite.UID_META,))
         self.assertNotIn(offsite.LOCK_META, offsite.SEALED_META, "plain: it holds no secret")
 
@@ -1601,6 +1642,15 @@ class Status(Base):
             offsite_jobs.Refused.LEASE,
             f"A key envelope at the storage is dated after {day}, so Sanguity won't delete copies there until then. If "
             "no other server uses this folder, check this server's clock."]))
+
+    def test_a_date_kept_past_the_calendar_doesn_t_break_the_status(self):
+        self.ready()
+        self.db.execute("UPDATE offsite_runs SET result=? WHERE id=(SELECT MAX(id) FROM offsite_runs WHERE result IS NOT NULL)",
+                        (json.dumps({"lease": True, "future": 10**13, "keys_unreadable": False, "missing_keys": 0}),))
+        st = offsite_jobs.status(self.db, self.t)
+        self.assertEqual(st["state"], "lease")
+        self.assertIn("is dated after the year 9999", " ".join(st["warnings"]))
+        self.assertIsInstance(offsite_jobs.late(self.db), bool)
 
     def test_keys_that_can_t_be_read_and_keys_gone(self):
         dbm.meta_set(self.db, offsite.KEYS_META, crypto.enc("["))

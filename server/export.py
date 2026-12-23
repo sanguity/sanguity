@@ -404,7 +404,8 @@ To load it into a Sanguity install (into an empty profile, or replacing one's re
 That brings back the records, the corrections made to them (which can still be undone there), the journal and its
 photos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's
 import page instead, the records with their documents, corrections, journal, medication log and reminders are added
-to that profile's, visit prep's too (your Only me ones only for you). Neither brings back the activity log, who the profile is shared with, share links, calendar
+to that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home
+readings. Neither brings back the activity log, who the profile is shared with, share links, calendar
 feeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they
 arrive as one import).
 """
@@ -537,6 +538,12 @@ def _edit(x):
         _str(value.get("title"), edits.TITLE_MAX, "title")
     elif action == "date" and not (isinstance(value.get("t"), str) and edits._TIME.match(value["t"]) and edits._parse(value["t"])):
         raise ValueError("its date isn't one")
+    elif action == "result_day":
+        by, was = edits.result_shift(value), value.get("was")
+        try:
+            edits.shifted(was["t"], *by)
+        except (TypeError, KeyError, ValueError, OverflowError):
+            raise ValueError("it doesn't say when the result was") from None
     elif action in ("kind", edits.RULE) and value.get("k") not in edits.MOVABLE:
         raise ValueError("it moves the record to a category Sanguity doesn't have")
     if action == edits.RULE:
@@ -793,7 +800,11 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             idmap.setdefault((kind, x["id"]), rid)
 
     # corrections, by the keys of the records they change
-    have = {(r["target"], r["action"], r["other"]) for r in db.execute("SELECT target, action, other FROM edits WHERE profile_id=?", (pid,))}
+    # (#937, #2041) two imports' lab events can share a key, each with its own correction, told apart by what each held:
+    # one here is another record's where they held nothing in common
+    have, sent = collections.defaultdict(list), set()
+    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
+        have[(r["target"], r["action"], r["other"])].append(edits._held(_dec(r["value"])))
     events = {}
     for e in data.get("events") or []:
         if isinstance(e, dict):
@@ -801,10 +812,12 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
 
     def add_edit(action, key, other, value, at):
         mark = (edits.target_hash(key), action, edits.target_hash(other) if other else None)
-        if mark in have:
+        held = edits._held(value)
+        same = (mark, None if held is None else frozenset(held))
+        if same in sent or any(not held or not h or held & h for h in have.get(mark, ())):
             n["here"] += 1
             return False
-        have.add(mark)
+        sent.add(same)
         edits._insert(db, pid, None, action, key, value, other, at or dbm.now())
         n["corrections"] += 1
         return True

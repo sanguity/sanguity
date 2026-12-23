@@ -57,6 +57,25 @@ def max_bytes():
     return config.setting("SHL_MAX_MB") * config.MB
 
 
+JSON_BYTES_PER_PART = 64   # what Python holds for each list, object or item a JSON text opens (more than it takes)
+JSON_MEMORY_TIMES = 16   # of SHL_MAX_MB: the most memory reading one JSON text may take
+
+
+def json_cost(data):
+    """What reading a JSON text (bytes or str) would hold in memory, estimated from its size and its count of lists,
+    objects and items, before any of it is read."""
+    parts = sum(data.count(c) for c in ((b"[", b"{", b",") if isinstance(data, (bytes, bytearray)) else ("[", "{", ",")))
+    return len(data) + parts * JSON_BYTES_PER_PART
+
+
+def json_loads(data):
+    """json.loads for what comes from outside a link: refused (413) when reading it would take more memory than
+    SHL_MAX_MB allows for (json_cost), whatever its size on the wire."""
+    if json_cost(data) > JSON_MEMORY_TIMES * max_bytes():
+        raise Refused("This link brings more than Sanguity takes from a link: it is too large once unpacked.", 413)
+    return json.loads(data)
+
+
 FHIR, CARD = "application/fhir+json", "application/smart-health-card"
 FLAGS = {"L": "long-term link", "P": "passcode needed", "U": "a single file"}
 # tests only: a local test server (loopback address, its own certificate). Never set from the environment.
@@ -437,7 +456,7 @@ def fetch(link, passcode=None, permit=None, now=None):
                       "link stops working." if left is not None else ""), 401, left)
     _status_ok(status, link)
     try:
-        man = json.loads(data)
+        man = json_loads(data)
         files = man["files"]
         assert isinstance(files, list)
     except (ValueError, KeyError, TypeError, AssertionError):
@@ -462,6 +481,9 @@ def fetch(link, passcode=None, permit=None, now=None):
         else:
             continue
         plain, inner = decrypt(jwe, link.key, budget[0] + len(jwe))
+        budget[0] -= max(0, len(plain) - len(jwe))   # what it unpacks to counts too, not only what came over the wire
+        if budget[0] < 0:
+            raise Refused("This link holds more than Sanguity takes from a link once unpacked.", 413)
         out.append({"cty": cty or inner, "data": plain})
     if elsewhere:   # with the issuers of the cards fetched so far, so it's asked once for all it knows of
         raise Ask(elsewhere, _unconfirmed(out, permit))
@@ -585,7 +607,7 @@ def check_card(jws, permit=None, jwks_cache=None):
 def read_cards(data, permit=None, jwks_cache=None):
     """The Health Cards in an application/smart-health-card file ({"verifiableCredential": [JWS, ...]})."""
     try:
-        doc = json.loads(data)
+        doc = json_loads(data)
         vcs = doc["verifiableCredential"]
         assert isinstance(vcs, list) and all(isinstance(v, str) for v in vcs)
     except (ValueError, KeyError, TypeError, AssertionError, UnicodeDecodeError):
@@ -600,7 +622,7 @@ def issuers(data):
     """The hosts of the issuers of the Health Cards in an application/smart-health-card file, read without checking
     anything or contacting anyone: where check_card would fetch their keys. Empty for a file that can't be read."""
     try:
-        vcs = json.loads(data)["verifiableCredential"]
+        vcs = json_loads(data)["verifiableCredential"]
     except (ValueError, KeyError, TypeError, UnicodeDecodeError):
         return set()
     out = set()
@@ -639,7 +661,7 @@ def prepare(items, permit=None):
         cty, data = (it.get("cty") or "").split(";")[0].strip().lower(), it["data"]
         if cty == FHIR or (not cty and data.lstrip()[:1] == b"{" and b'"resourceType"' in data[:4096]):
             try:
-                doc = json.loads(data)
+                doc = json_loads(data)
             except (ValueError, UnicodeDecodeError):
                 raise Refused(f"File {n} in this link should be FHIR JSON but can't be read.") from None
             if not isinstance(doc, dict) or not isinstance(doc.get("resourceType"), str):

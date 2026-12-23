@@ -20,7 +20,10 @@ lists each kind's fields and what it becomes. Both lists are optional (a body wi
 has), and one save may hold any mix of them. A document's file isn't in the body (the API's bodies stay under nginx's
 64 KB cap): the page sends it through the upload routes first (routes_uploads.py: nginx's upload route and its
 limits) and names the finished upload and the file in it ("upload", "file"). The file stays where the upload stored
-it, sealed, and is indexed as a document of the import.
+it, sealed, and is indexed as a document of the import. It's checked as a file added on the Documents page is
+(doc_add.check): a check (save false) reads only its size and type; a save opens it, and a picture saved without its
+metadata is written to a new upload of its own, the one sent losing that file, also when its record is left out as a
+duplicate. A file removed while it was being checked refuses the save (409): nothing is saved (_Files).
 
 The readback says, per row and per record: ok, its problems (records also "fields": {field: problem}, for the page to
 mark), notes, what it became (a record's "summary", and "summary_parts": that line split at its own dates, the dates
@@ -56,8 +59,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import (activity, db as dbm, importers as registry, jobs, labmap, manual_items, person, preview, profiles as prof,
-               records, routes_person, unitchoices, unitreview, uploads, watch_store)
+from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, person, preview,
+               profiles as prof, records, routes_person, unitchoices, unitreview, uploads, watch_store)
 from . import clock, lab_pages   # "What is this test?" pages (#163)
 from . import explanations   # what records mean, in plain words (#1520)
 from .importers import common, csv_labs
@@ -183,33 +186,110 @@ def _describe(n, r, problems, notes, matched=None, dup=False, copy=None):
 
 # ---------------------------------------------------------------- the other kinds of record (manual_items.py)
 
-def _uploads(db, pid):
-    """(upload id, file name) -> (the sealed file a typed document names, None) or (None, why it can't be used)."""
-    stored = None
+GONE = "has a file that isn't uploaded any more: choose it again"
 
-    def find(upload_id, name):
-        nonlocal stored
-        if stored is None:
-            stored = {(u, rel): path for u, rel, path in uploads.stored_files(db, pid)}
-        path = stored.get((upload_id, name))
-        if path and os.path.isfile(path):
-            return os.path.realpath(path), None
-        r = db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
-        if r and r["state"] == "receiving":
-            return None, "has a file that's still being uploaded"
-        return None, "has a file that isn't uploaded any more: choose it again"
-    return find
+class _Files:
+    """The files one request's typed records name, checked as the Documents page checks one (doc_add.check). A check
+    (who None) reads each one's size and type. A save (who: the account saving) opens it, and where what's to be stored
+    differs from what was sent (a picture's metadata taken out) writes that to a new upload, receiving. Under the
+    save's write lock, gone() says which files were removed since they were checked, and keep() makes the copies the
+    save uses ready; close() discards the others."""
+
+    def __init__(self, db, pid, who=None):
+        self.db, self.pid, self.who = db, pid, who
+        self.stored, self.seen, self.made, self.kept = None, {}, [], set()
+        self.sources = {}   # the sealed file a record gets -> (the upload sent, its file there, that file's sealed path)
+        self.copies = {}   # new sealed file, of those -> its upload
+        self.documents = None   # the sealed files the profile's documents are stored in, read once (_held)
+        self.deadline = doc_add._monotonic() + doc_add.CHECK_SECONDS
+
+    def find(self, upload_id, name):
+        """((the sealed file a typed record names, its ext), None) or (None, why it can't be used)."""
+        if self.stored is None:
+            self.stored = {(u, rel): path for u, rel, path in uploads.stored_files(self.db, self.pid)}
+        if (upload_id, name) not in self.seen:
+            self.seen[upload_id, name] = self._check(upload_id, name)
+        return self.seen[upload_id, name]
+
+    def _check(self, upload_id, name):
+        gone = None, GONE
+        path = self.stored.get((upload_id, name))
+        if not path or not os.path.isfile(path):
+            r = self.db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, self.pid)).fetchone()
+            if r and r["state"] == "receiving":
+                return None, "has a file that's still being uploaded"
+            return gone
+        path, sent = os.path.realpath(path), []
+
+        def read():
+            if self.who is None:
+                return next(crypto.iter_file(path), b"")[:1024]
+            sent.append(crypto.read_file(path))
+            return sent[0]
+        try:
+            size = crypto.plain_size(path)
+            if size is None:
+                return gone
+            got = doc_add.check(name, size, read, False, self.deadline, full=self.who is not None,
+                                heic=doc_add.HEIC_ATTACHED)
+        except doc_add.Refused as e:
+            return None, "has a file that was refused: " + str(e).rstrip(".")
+        except FileNotFoundError:   # saved from another tab just now
+            return gone
+        stored = path
+        if got.data is not None and got.data != sent[0]:
+            up, stored = doc_add.new_upload(self.db, self.pid, self.who, self.made, name, got.data)
+            self.copies[stored] = up
+        self.sources[stored] = upload_id, name, path
+        return (stored, got.ext), None
+
+    def gone(self, used):
+        """Of the sealed files the save's documents are stored in (used), those whose upload, the one holding it or the
+        one it was copied from, no longer is ready with the file sent: removed while it was being checked."""
+        def there(upload_id, name, path):
+            where = uploads.folder(self.pid, upload_id)
+            return any(e["p"] == name and os.path.realpath(os.path.join(where, e["f"])) == path
+                       for e in uploads.ready_entries(self.db, self.pid, upload_id))
+        return {f for f in used if f in self.sources and not there(*self.sources[f])}
+
+    def keep(self, used):
+        """In the save's transaction: the copies its documents are stored in (used: their sealed files) made ready, and
+        every file copied, its record kept or not, taken out of the upload sent, unless that holds it for something
+        else."""
+        keep = [up for copy, up in self.copies.items() if copy in used]
+        dbm.after_commit(self.db, lambda: self.kept.update(keep))
+        for up in keep:
+            uploads.ready_in(self.db, self.pid, up)
+        for copy in self.copies:
+            sent, name, path = self.sources[copy]
+            if not self._held(sent, path):
+                uploads.take_out(self.db, self.pid, sent, {name})
+
+    def _held(self, upload_id, path):
+        """Whether the upload's file at path stays: an import has read the upload, a loaded export put it back, or a
+        document is stored in that file."""
+        if self.db.execute("""SELECT 1 FROM jobs WHERE upload_id=? UNION ALL
+                              SELECT 1 FROM uploads WHERE id=? AND put_back != 0""", (upload_id, upload_id)).fetchone():
+            return True
+        if self.documents is None:
+            rows = self.db.execute("SELECT path FROM documents WHERE profile_id=? AND path IS NOT NULL", (self.pid,))
+            self.documents = {os.path.realpath(crypto.dec(d["path"])) for d in rows}
+        return path in self.documents
+
+    def close(self):
+        for up in self.made:
+            if up not in self.kept:
+                uploads.discard(self.db, self.pid, up)
 
 
-def read_items(db, pid, items):
-    """[record read (manual_items.read)] for the non-empty items, numbered from 1 as sent."""
+def read_items(db, pid, items, files):
+    """[record read (manual_items.read)] for the non-empty items, numbered from 1 as sent; files: a _Files."""
     cleaned = [(n, it, *manual_items.clean(it)) for n, it in enumerate(items, start=1)]
     cleaned = [c for c in cleaned if not manual_items.is_empty(c[2], c[3])]
     order, guessed = csv_labs.date_order([d for c in cleaned for d in manual_items.dates_of(c[3])])
-    find = _uploads(db, pid)
     out, seen = [], {}
     for n, it, *_ in cleaned:
-        rec = manual_items.read(n, it, order, guessed, find)
+        rec = manual_items.read(n, it, order, guessed, files.find)
         if rec["ok"] and rec.get("ident") is not None:
             if rec["ident"] in seen:
                 rec["problems"].append(f"repeats record {seen[rec['ident']]}")
@@ -365,6 +445,16 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     """Check typed results and records, and with save, store them. A refusal (400) says which and why, and saves
     nothing."""
     need(db, s, pid, "editor")
+    attached = _Files(db, pid, s["id"] if body.save else None)
+    try:
+        return _manual(pid, body, request, s, db, attached)
+    except uploads.UploadError as e:
+        raise HTTPException(e.status, str(e)) from None
+    finally:
+        attached.close()
+
+
+def _manual(pid, body, request, s, db, attached):
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     if any(len(k) > 20 for k in body.units):
         raise HTTPException(400, "Invalid unit choice reference.")
@@ -380,7 +470,7 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     unit_plan = _unit_plan(db, pid, lab)
     unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
     unit_keys = {e["ref"]: _unit_key(e) for e in unit_plan["asked"]}
-    recs = read_items(db, pid, body.items)
+    recs = read_items(db, pid, body.items, attached)
     base = max([e["id"] for e in lab.get("events") or []], default=0)
     found_heights = _heights(db, pid, recs)   # #224, before building: one refused isn't built
     built, origin = manual_items.build([r for r in recs if r["ok"]], base_id=base)
@@ -446,6 +536,17 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     counts["typed"] = dict(sorted(collections.Counter(kinds).items()))
     files, iid = built["files"], None
     with dbm.transaction(db):
+        # the files the documents are stored in, still there now that no upload can be removed; asked before anything
+        # is written, so the answer can be returned from here
+        used = set()
+        if preview.adds_anything(new) or watch:
+            used = {files.get(d.get("url")) for d in new["details"].values() if d.get("type") == "file"}
+        if removed := attached.gone(used):
+            for r, item in zip(recs, items):
+                if removed & set(((r["parts"] or {}).get("files") or {}).values()):
+                    item.update(ok=False, problems=[GONE], fields={"upload": GONE})
+            why = " ".join(f"Record {i['n']} ({i['label'].lower()}) {GONE}." for i in items if i["fields"].get("upload") == GONE)
+            return JSONResponse({"detail": why + " Nothing was saved.", **answer}, status_code=409)
         # the duplicates found again, now that nothing else can save (#592): the same records sent twice at once (two
         # tabs, a double click) were both checked before either was saved, and both saved. Found different, what was
         # shown is no longer what would be saved, so nothing is: the person checks again
@@ -462,6 +563,7 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
             routes_person.apply(db, s, pid, lambda have: {"heights": [h for h in have["heights"] if h["date"] not in days] + heights},
                                 request, {"change": "add", "typed": True})
             counts["heights_set"] = len(heights)   # put in About this person; "heights" is an export's offered ones (#223)
+        attached.keep(used)   # also with no import: a photo whose record was left out goes from the upload sent
         if preview.adds_anything(new) or watch:   # heights alone aren't an import: nothing for undo to take away
             keepdocs, counts["documents"] = prof.index_documents(db, pid, new["details"], lambda url: files.get(url))
             iid = records.store(db, pid, new, NAME, fmt=NAME, by=s["id"])   # who typed it in, for the history (#325)

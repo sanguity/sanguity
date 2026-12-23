@@ -287,6 +287,102 @@ class Preview(unittest.TestCase):
         self.assertEqual([(e["name"], e.get("same")) for e in again["labs"]], [("Zeta marker XR", "Zeta marker XR")], again["labs"])
         self.assertTrue(again["lab_targets"])
 
+    def test_a_reopened_review_asks_about_a_unit_as_a_fresh_one_does(self):
+        head = "Date,Test,Result,Units,Reference Range\n"
+        labs = lambda name, day, value, unit: {"labs.csv": f"{head}{day},{name},{value},{unit},1 - 99\n"}
+        for name, later in (("Zeta marker", "Zeta marker"), ("zQx marker", "ZQX marker")):
+            pid = self.profile(f"Units meanwhile {later}")
+            left, _ = self.previewed(pid, labs(later, "03/15/2025", "47", "U/L"))
+            self.save(pid, self.previewed(pid, labs(name, "03/14/2025", "92", "kat/L"))[0])
+            fresh, _ = self.previewed(pid, labs(later, "03/15/2025", "47", "U/L"))
+            again = self.robin.get(f"/api/profiles/{pid}/jobs/{left['id']}").json()
+            self.assertEqual([(q["kind"], q["name"], q["test"]) for q in fresh["units"]], [("chart", later, name)])
+            self.assertEqual(again["units"], fresh["units"], again)
+            # the names table keeps its row, so what's typed there isn't lost, and says the unit question is asked
+            self.assertEqual([(e["name"], e.get("same"), e.get("asked")) for e in again["labs"]], [(later, name, True)])
+            # a series picked there wins over the unit question
+            r = self.robin.post(f"/api/profiles/{pid}/jobs/{left['id']}/confirm", headers=H,
+                                json={"labs": {"s:0": "Ferritin"}, "units": {again["units"][0]["ref"]: {"choice": "apart"}}})
+            self.assertEqual(r.status_code, 202, r.text)
+            self.assertEqual(self.until(pid, left["id"], ("done", "failed"))["state"], "done")
+            self.assertEqual(sorted(s["name"] for s in assembled(pid)["labs"]), sorted([name, "Ferritin"]))
+
+    def test_a_reopened_review_says_what_was_kept_apart_before(self):
+        pid = self.profile("Kept apart meanwhile")
+        head = "Date,Test,Result,Units,Reference Range\n"
+        labs = lambda day, unit: {"labs.csv": f"{head}{day},Zeta marker,47,{unit},1 - 99\n"}
+        left, _ = self.previewed(pid, labs("03/16/2025", "U/L"))
+        self.save(pid, self.previewed(pid, labs("03/14/2025", "kat/L"))[0])
+        second, _ = self.previewed(pid, labs("03/15/2025", "U/L"))
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{second['id']}/confirm", headers=H,
+                            json={"units": {second["units"][0]["ref"]: {"choice": "apart"}}})
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until(pid, second["id"], ("done",))
+        again = self.robin.get(f"/api/profiles/{pid}/jobs/{left['id']}").json()
+        self.assertEqual(again["units"], [], again)
+        self.assertEqual([(e.get("kept_apart"), e.get("asked")) for e in again["labs"]], [(True, None)], again["labs"])
+
+    def reopened(self, name, later, meanwhile):
+        """A review of rows (name, unit, code) left open while meanwhile's were saved: (pid, the review read again)."""
+        csv = lambda day, rows: {"labs.csv": "Date,Test,Result,Units,LOINC\n" + "".join(f"{day},{n},{4 + i},{u},{c}\n" for i, (n, u, c) in enumerate(rows))}
+        pid = self.profile(name)
+        left, _ = self.previewed(pid, csv("03/15/2025", later))
+        self.save(pid, self.previewed(pid, csv("03/14/2025", meanwhile))[0])
+        return pid, self.robin.get(f"/api/profiles/{pid}/jobs/{left['id']}").json()
+
+    def confirmed(self, pid, jid, **sent):
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", json=sent, headers=H)
+        if r.status_code == 202:
+            self.until(pid, jid, ("done", "failed"))
+        return r.status_code
+
+    def test_a_question_of_two_rows_goes_only_when_both_are_filed_elsewhere(self):
+        pid, again = self.reopened("Two rows", [("ZQX marker", "g/L", ""), ("Zqx MARKER", "g/L", "")], [("zQx marker", "g/dL", "")])
+        self.assertEqual([(q["of"], q["exact"], q["sure"]) for q in again["units"]], [([0, 1], True, False)], again["units"])
+        ref = again["units"][0]["ref"]
+        self.assertEqual(self.confirmed(pid, again["id"], labs={"s:0": "Ferritin"}), 400)   # the second row's still to answer
+        self.assertEqual(self.confirmed(pid, again["id"], labs={"s:0": "Ferritin"}, units={ref: {"choice": "together"}}), 202)
+        self.assertEqual(sorted({s["name"] for s in assembled(pid)["labs"]}), ["Ferritin", "zQx marker"])
+
+    def test_the_series_picked_in_another_letter_case_is_the_one_saved_to(self):
+        pid, again = self.reopened("Letter case", [("ZQX marker", "U/L", "")], [("zQx marker", "U/L", "")])
+        self.assertEqual(self.confirmed(pid, again["id"], labs={"s:0": "zQx marker"}), 202)
+        self.assertEqual({s["name"] for s in assembled(pid)["labs"]}, {"zQx marker"})
+
+    def test_kept_apart_keeps_the_imports_name_whatever_the_box_says(self):
+        pid, again = self.reopened("Apart, typed", [("ZQX marker", "g/L", "")], [("zQx marker", "g/dL", "")])
+        ref = again["units"][0]["ref"]
+        self.assertEqual(self.confirmed(pid, again["id"], labs={"s:0": "zQx marker"}, units={ref: {"choice": "apart"}}), 202)
+        self.assertEqual(sorted((s["name"], s["unit"], s["n"]) for s in assembled(pid)["labs"]),
+                         [("ZQX marker", "g/L", 1), ("zQx marker", "g/dL", 1)])
+
+    def test_a_name_that_wont_join_its_namesake_is_marked(self):
+        saved = [("Zeta marker", "kat/L", "11111-5")]
+        for name, unit, code, own in (("Other code", "U/L", "22222-2", True), ("No code, other unit", "U/L", "", True),
+                                      ("Same unit, other code", "kat/L", "22222-2", None)):
+            with self.subTest(name):
+                pid, again = self.reopened(name, [("Zeta marker", unit, code)], saved)
+                self.assertEqual(again["units"], [])
+                self.assertEqual([e.get("own_chart") for e in again["labs"]], [own], again["labs"])
+                self.assertEqual(self.confirmed(pid, again["id"]), 202)
+                self.assertEqual(len({(s["name"], s["unit"]) for s in assembled(pid)["labs"]}), 2 if own else 1)
+
+    def test_dates_read_either_way_are_marked_to_be_shown(self):   # a spreadsheet's review shows this note open
+        for name, files in (
+                ("Labs either way", {"labs.csv": "Date,Test,Result,Units\n03/11/2026,Ferritin,85,ng/mL\nnot a day,Ferritin,86,ng/mL\n"}),
+                ("Claims either way", {"claims.csv": "Date of service,Provider,Description,Billed,Plan paid,You owe\n"
+                                                     "03/11/2026,Harbor Lab (fictional),Blood test,142.00,61.00,12.00\n"}),
+                ("Payments either way", {"paid.csv": "Date,Paid to,Amount\n03/11/2026,Lakeside Clinic (fictional),40.00\n"})):
+            with self.subTest(name):
+                j, _ = self.previewed(self.profile(name), files)
+                self.assertEqual(j["state"], "preview", j)
+                self.assertEqual(len(j.get("check") or []), 1, j["warnings"])
+                self.assertIn("could be read either way", j["check"][0])
+                self.assertIn(j["check"][0], j["warnings"])
+        j, _ = self.previewed(self.profile("No such dates"), {"labs.csv": "Date,Test,Result,Units\n2026-03-11,Ferritin,85,ng/mL\nnot a day,Ferritin,86,ng/mL\n"})
+        self.assertTrue(j["warnings"])
+        self.assertEqual(j["check"], [])
+
     def test_two_refreshes_of_one_preview_together(self):   # #521: neither fails on the file, both see the new summary
         pid = self.profile("Refreshed together")
         files = {"labs.csv": CSV_HEAD + "03/14/2025,Zeta marker XS,4.2,U/L,1 - 9,,\n"}

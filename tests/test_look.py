@@ -357,6 +357,96 @@ class Look(Profiles):
         self.assertEqual(n, {"total": got["counts"]["total"], "by": {k: got["counts"][k] for k in look.SECTIONS}})
         self.assertGreater(n["total"], 0)
 
+    def test_result_day_hides_and_restores_date_item(self):
+        """Fixing a 2028 lab day's date via POST /look/dates removes it from Waiting for you; undoing the batch brings it back."""
+        self.store({
+            "events": [
+                {"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:2028"},
+                {"id": 2, "t": "2028-03-04T08:00:00", "k": "labitem", "title": "CMP", "sub": "2 results", "key": "li:2028"},
+            ],
+            "details": {
+                "1": {"type": "labday", "ids": [2]},
+                "2": {"type": "result", "order": "CMP", "keys": ["o:1", "o:2"],
+                      "rows": [["Glucose", "95", "mg/dL", "70-99", ""], ["Hemoglobin", "14.2", "g/dL", "13.5-17.5", ""]]},
+            },
+            "labs": [
+                {"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1,
+                 "pts": [["2028-03-04T08:00:00", 95, 70, 99, "", "95", "lab"]]},
+                {"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "key": "s:h", "n": 1,
+                 "pts": [["2028-03-04T08:15:00", 14.2, 13.5, 17.5, "", "14.2", "lab"]]},
+            ],
+            "costs": [],
+        })
+        listed = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(len(listed["dates"]), 1)
+        ref = listed["dates"][0]["ref"]
+        self.assertEqual(listed["dates"][0]["t"], "2028-03-04")
+        self.assertEqual(listed["dates"][0]["n"], 2)
+
+        self.assertEqual(self.kim.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-03-04"}, headers=H).status_code, 403)
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-02-30"}, headers=H).status_code, 400)
+
+        rf = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-03-04"}, headers=H)
+        self.assertEqual(rf.status_code, 201, rf.text)
+        self.assertEqual(rf.json()["n"], 2)
+        eid = rf.json()["id"]
+
+        after = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(after["dates"], [])
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": "2026-03-04"}, headers=H).status_code, 409)
+
+        ru = self.robin.delete(f"/api/profiles/{self.pid}/edits/{eid}", headers=H)
+        self.assertEqual(ru.status_code, 200, ru.text)
+        self.assertEqual(ru.json()["n"], 2)
+        back = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(len(back["dates"]), 1)
+        self.assertEqual(back["dates"][0]["t"], "2028-03-04")
+
+        # A day that can't be right either is refused, the item kept
+        for day in ("2029-01-01", "1899-12-31"):
+            r = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": ref, "day": day}, headers=H)
+            self.assertEqual(r.status_code, 400, (day, r.text))
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"], back["dates"])
+
+        # One result moved to another ahead date (2029-01-01, by an export's edit: the app refuses it), then batch-fixed
+        # to 2026-03-04: original was/t (2028-03-04T08:00:00) is preserved on the re-moved edit.
+        db = dbm.connect()
+        glu = next(s for s in records.assemble(db, self.pid)["labs"] if s["name"] == "Glucose")
+        with dbm.transaction(db):
+            edits.add_result_day(db, self.pid, None, crossmatch.result_key(glu, 0), "2029-01-01",
+                                 {"name": "Glucose", "t": "2028-03-04T08:00:00", "value": "95", "unit": "mg/dL", "imp": glu["imp"]})
+        db.close()
+        listed2 = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        d2029 = next(x for x in listed2["dates"] if x["t"] == "2029-01-01")
+        rf2 = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": d2029["ref"], "day": "2026-03-04"}, headers=H)
+        self.assertEqual(rf2.status_code, 201, rf2.text)
+        data_now = self.robin.get(f"/api/profiles/{self.pid}/data").json()
+        glu = next(s for s in data_now["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu["pts"][0][0], "2026-03-04T08:00:00")
+        self.assertEqual(glu["editedDay"]["0"]["was"], "2028-03-04")
+        self.assertEqual(glu["editedDay"]["0"]["t"], "2028-03-04T08:00:00")
+
+
+    def test_a_day_of_results_with_an_offset_says_when_and_moves_as_the_viewer_sees_it(self):
+        """(#1671) 03:00 UTC is the evening before in New York: the item gives the first result's time, so the page names
+        the day it shows there and sends how far to move it; the day's results move together, as far."""
+        self.store({
+            "events": [
+                {"id": 1, "t": "2028-03-05T03:00:00Z", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:2028"},
+                {"id": 2, "t": "2028-03-05T03:00:00Z", "k": "labitem", "title": "CMP", "sub": "2 results", "key": "li:2028"}],
+            "details": {"1": {"type": "labday", "ids": [2]},
+                        "2": {"type": "result", "order": "CMP", "rows": [["Glucose", "95", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]}},
+            "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1, "pts": [["2028-03-05T03:00:00Z", 95, 70, 99, "", "95", "lab"]]},
+                     {"name": "Culture", "unit": "", "panel": "CMP", "key": "s:c", "n": 0, "pts": [], "txt": [["2028-03-05T15:00:00Z", "Negative"]]}],
+            "costs": []})
+        (x,) = self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"]
+        self.assertEqual((x["t"], x["n"], x["at"]), ("2028-03-05", 2, "2028-03-05T03:00:00Z"))
+        # (the page's dayShift from March 4, 2028 to March 4, 2026 in New York)
+        r = self.robin.post(f"/api/profiles/{self.pid}/look/dates", json={"ref": x["ref"], "day": "2026-03-04", "days": -731, "mins": 0}, headers=H)
+        self.assertEqual((r.status_code, r.json()["n"]), (201, 2), r.text)
+        labs = self.robin.get(f"/api/profiles/{self.pid}/data").json()["labs"]
+        self.assertEqual({p[0] for s in labs for p in (s.get("pts") or []) + (s.get("txt") or [])}, {"2026-03-05T03:00:00Z", "2026-03-05T15:00:00Z"})
+
 
 # ---------------------------------------------------------------- Waiting for you's answers (needs-a-look 2, #1671)
 

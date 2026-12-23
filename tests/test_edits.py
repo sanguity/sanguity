@@ -6,7 +6,8 @@ rest, and corrections.json moving into edits once. Fictional data only.
 
   python3 tests/test_edits.py
 """
-import io, json, os, shutil, sys, tempfile, time, unittest, zipfile
+import io, json, os, re, shutil, sys, tempfile, time, unittest, zipfile
+from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-edits-test-")
@@ -22,7 +23,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, edits, fhir_export, main, profiles as prof, records   # noqa: E402
+from server import accounts, crossmatch, crypto, db as dbm, edits, export, fhir_export, main, profiles as prof, records   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -739,6 +741,646 @@ class Edits(unittest.TestCase):
             self.assertNotIn(plain, raw)
         self.assertRegex(rows[0]["target"], r"^[0-9a-f]{32}$")
 
+    def _seed_result_day_profile(self):
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            kid = db.execute("SELECT id FROM users WHERE username='kim'").fetchone()[0]
+            pid = prof.create_profile(db, "Lab person (fictional)", owner_id=uid)
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (kid, pid))
+            imp = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2028-03-04T08:30:00", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:2028-03-04"},
+                    {"id": 2, "t": "2028-03-04T08:30:00", "k": "labitem", "title": "CMP", "sub": "2 results", "key": "labitem:2028-03-04"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "CMP", "keys": ["obs:glu", "obs:hgb"],
+                          "rows": [["Glucose", "95", "mg/dL", "70-99", ""], ["Hemoglobin", "14.2", "g/dL", "13.5-17.5", ""]]},
+                },
+                "labs": [
+                    {"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "ser:glu", "n": 1,
+                     "pts": [["2028-03-04T08:30:00", 95, 70, 99, "", "95", "lab"]]},
+                    {"name": "Hemoglobin", "unit": "g/dL", "panel": "CBC", "key": "ser:hgb", "n": 1,
+                     "pts": [["2028-03-04T08:30:00", 14.2, 13.5, 17.5, "", "14.2", "lab"]]},
+                ],
+                "costs": [],
+            }, "upload", "csv-labs")
+        db.close()
+
+        def drop():
+            d = dbm.connect()
+            with dbm.transaction(d):
+                d.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            d.close()
+        self.addCleanup(drop)
+        return pid, imp
+
+    def _assembled(self, pid):
+        db = dbm.connect()
+        try:
+            return records.assemble(db, pid)
+        finally:
+            db.close()
+
+    def test_result_day_single_splits_lab_day_and_undo_restores(self):
+        pid, imp = self._seed_result_day_profile()
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        hgb = next(s for s in data["labs"] if s["name"] == "Hemoglobin")
+        self.assertEqual(glu["pts"][0][0], "2026-03-04T08:30:00", "time of day kept")
+        self.assertEqual(hgb["pts"][0][0], "2028-03-04T08:30:00", "other result stays")
+        self.assertEqual(glu[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
+        self.assertEqual(glu[edits.EDITED_DAY]["0"]["id"], eid)
+        self.assertEqual(len(data["edits"]), 1)
+        self.assertTrue(data["edits"][0]["found"])
+        self.assertEqual(data["edits"][0]["action"], "result_day")
+        self.assertEqual(data["edits"][0]["value"]["day"], "2026-03-04")
+        lab_days = sorted((e["t"][:10], e["title"]) for e in data["events"] if e["k"] == "lab")
+        self.assertEqual(lab_days, [("2026-03-04", "1 lab result"), ("2028-03-04", "1 lab result")])
+
+        # Activity log detail never leaks test name or value
+        db = dbm.connect()
+        row = db.execute("SELECT detail, item FROM activity WHERE profile_id=? AND action='edit' ORDER BY id DESC LIMIT 1",
+                         (pid,)).fetchone()
+        db.close()
+        self.assertIsNone(row["item"])
+        self.assertTrue(row["detail"].startswith(crypto.FIELD))
+        self.assertEqual(json.loads(crypto.dec(row["detail"])), {"action": "result_day", "day": "2026-03-04", "n": 1})
+
+        # Re-edit the already moved result preserves original was/key
+        r2 = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": eid, "day": "2026-03-05"}, headers=H)
+        self.assertEqual(r2.status_code, 201, r2.text)
+        eid2 = r2.json()["id"]
+        data2 = self._assembled(pid)
+        glu2 = next(s for s in data2["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu2["pts"][0][0], "2026-03-05T08:30:00")
+        self.assertEqual(glu2[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
+        self.assertEqual(crossmatch.lab_faults(data2), [])
+
+        # Undo restores original date and single lab day
+        ru = self.robin.delete(f"/api/profiles/{pid}/edits/{eid2}", headers=H)
+        self.assertEqual(ru.status_code, 200, ru.text)
+        data3 = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data3), [])
+        glu3 = next(s for s in data3["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu3["pts"][0][0], "2028-03-04T08:30:00")
+        self.assertNotIn(edits.EDITED_DAY, glu3)
+        self.assertNotIn("edits", data3)
+        self.assertEqual([(e["t"][:10], e["title"]) for e in data3["events"] if e["k"] == "lab"], [("2028-03-04", "2 lab results")])
+
+    def test_result_day_batch_and_batch_undo(self):
+        pid, imp = self._seed_result_day_profile()
+        db = dbm.connect()
+        data = records.assemble(db, pid)
+        items = [(crossmatch.point_key(s, s["pts"][0]),
+                  {"name": s["name"], "t": s["pts"][0][0], "value": crossmatch._shown(s["pts"][0]), "unit": s["unit"], "imp": imp})
+                 for s in data["labs"]]
+        with dbm.transaction(db):
+            ids = edits.add_result_day_batch(db, pid, 1, items, "2026-03-04")
+        db.close()
+        self.assertEqual(len(ids), 2)
+        after = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(after), [])
+        self.assertEqual(sorted(s["pts"][0][0] for s in after["labs"]), ["2026-03-04T08:30:00", "2026-03-04T08:30:00"])
+        self.assertEqual([(e["t"][:10], e["title"]) for e in after["events"] if e["k"] == "lab"], [("2026-03-04", "2 lab results")])
+        self.assertEqual(after["edits"][0]["value"]["batch"], after["edits"][1]["value"]["batch"])
+
+        ru = self.robin.delete(f"/api/profiles/{pid}/edits/{ids[0]}", headers=H)
+        self.assertEqual(ru.status_code, 200, ru.text)
+        self.assertEqual(ru.json()["n"], 2)
+        restored = self._assembled(pid)
+        self.assertEqual(sorted(s["pts"][0][0] for s in restored["labs"]), ["2028-03-04T08:30:00", "2028-03-04T08:30:00"])
+        self.assertNotIn("edits", restored)
+
+    def test_result_day_validation_and_roles(self):
+        pid, imp = self._seed_result_day_profile()
+        for bad_day in ("", "2026-02-30", "2026-3-4", "not-a-date"):
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+                "imp": imp, "test": "Glucose", "unit": "mg/dL",
+                "t": "2028-03-04T08:30:00", "value": "95", "day": bad_day,
+            }, headers=H)
+            self.assertEqual(r.status_code, 400, (bad_day, r.text))
+        r = self.kim.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 403, r.text)
+
+    def test_result_day_export_and_restore_round_trip(self):
+        pid, imp = self._seed_result_day_profile()
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        db = dbm.connect()
+        p = export.plan(db, pid)
+        raw_data = p["data"]
+        self.assertEqual(len(raw_data["corrections"]["edits"]), 1)
+        self.assertEqual(raw_data["corrections"]["edits"][0]["action"], "result_day")
+        bad = json.loads(json.dumps(raw_data))
+        bad["corrections"]["edits"][0]["value"]["day"] = "2026-02-30"
+        with self.assertRaises(ValueError):
+            export.check_parts(bad)
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid2 = prof.create_profile(db, "Restored (fictional)", owner_id=uid)
+            records.store(db, pid2, raw_data, "upload", records.FORMAT)
+            res = export.restore(db, pid2, raw_data, lambda _: None, [])
+        self.assertEqual(res["corrections"], 1)
+        restored = records.assemble(db, pid2)
+        with dbm.transaction(db):
+            db.execute("DELETE FROM profiles WHERE id=?", (pid2,))
+        db.close()
+        self.assertEqual(crossmatch.lab_faults(restored), [])
+        glu = next(s for s in restored["labs"] if s["name"] == "Glucose")
+        self.assertEqual(glu["pts"][0][0], "2026-03-04T08:30:00")
+        self.assertEqual(glu[edits.EDITED_DAY]["0"]["was"], "2028-03-04")
+
+    def test_result_day_duplicate_values_same_day_different_times(self):
+        """Two identical-value draws on the same day at different times: moving one moves only its row."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Dup draws (fictional)", owner_id=uid)
+            imp = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "2 lab results", "sub": "CMP", "key": "lab:dup"},
+                    {"id": 2, "t": "2028-03-04T08:00:00", "k": "labitem", "title": "CMP 1", "sub": "1 result", "key": "li:dup1"},
+                    {"id": 3, "t": "2028-03-04T09:00:00", "k": "labitem", "title": "CMP 2", "sub": "1 result", "key": "li:dup2"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2, 3]},
+                    "2": {"type": "result", "order": "CMP 1", "keys": ["obs:1"], "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]},
+                    "3": {"type": "result", "order": "CMP 2", "keys": ["obs:2"], "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]},
+                },
+                "labs": [
+                    {"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "ser:glu", "n": 2,
+                     "pts": [["2028-03-04T08:00:00", 95, 70, 99, "", "95", "lab"],
+                             ["2028-03-04T09:00:00", 95, 70, 99, "", "95", "lab"]]},
+                ],
+                "costs": [],
+            }, "upload", "csv-labs")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL",
+            "t": "2028-03-04T08:00:00", "value": "95", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        self.assertEqual([p[0] for p in glu["pts"]], ["2026-03-04T08:00:00", "2028-03-04T09:00:00"])
+        lab_days = sorted((e["t"][:10], e["title"]) for e in data["events"] if e["k"] == "lab")
+        self.assertEqual(lab_days, [("2026-03-04", "1 lab result"), ("2028-03-04", "1 lab result")])
+        # Verify synthetic split labitem/labday are excluded from similar()
+        synth_ids = [e["id"] for e in data["events"] if e.get("synthetic")]
+        for sid in synth_ids:
+            self.assertEqual(self.robin.get(f"/api/profiles/{pid}/edits/similar?event={sid}").status_code, 404)
+
+    def test_result_day_txt_and_same_results_remap(self):
+        """Text result moves with t0 editedDay mark; same_results dropping an earlier point remaps editedDay indices."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Txt & remap (fictional)", owner_id=uid)
+            imp1 = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2026-01-10T08:00:00", "k": "lab", "title": "1 lab result", "sub": "Panel", "key": "l:1"},
+                    {"id": 2, "t": "2026-01-10T08:00:00", "k": "labitem", "title": "Panel", "sub": "1 result", "key": "li:1"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "Panel", "keys": ["o:1"], "rows": [["Glucose", "90", "mg/dL", "70-99", ""]]},
+                },
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "Panel", "key": "s:g1", "n": 1,
+                          "pts": [["2026-01-10T08:00:00", 90, 70, 99, "", "90", "lab"]]}],
+                "costs": [],
+            }, "upload", "csv-labs")
+            imp2 = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2026-01-10T08:00:00", "k": "lab", "title": "1 lab result", "sub": "Panel", "key": "l:2"},
+                    {"id": 2, "t": "2026-01-10T08:00:00", "k": "labitem", "title": "Panel", "sub": "1 result", "key": "li:2"},
+                    {"id": 3, "t": "2028-03-04T08:30:00", "k": "lab", "title": "2 lab results", "sub": "Panel", "key": "l:3"},
+                    {"id": 4, "t": "2028-03-04T08:30:00", "k": "labitem", "title": "Panel", "sub": "2 results", "key": "li:3"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "Panel", "keys": ["o:2"], "rows": [["Glucose", "90", "mg/dL", "70-99", ""]]},
+                    "3": {"type": "labday", "ids": [4]},
+                    "4": {"type": "result", "order": "Panel", "keys": ["o:3", "o:4"],
+                          "rows": [["Glucose", "105", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]},
+                },
+                "labs": [
+                    {"name": "Glucose", "unit": "mg/dL", "panel": "Panel", "key": "s:g2", "n": 2,
+                     "pts": [["2026-01-10T08:00:00", 90, 70, 99, "", "90", "lab"],
+                             ["2028-03-04T08:30:00", 105, 70, 99, "", "105", "lab"]]},
+                    {"name": "Culture", "unit": "", "panel": "Panel", "key": "s:c", "n": 0, "pts": [],
+                     "txt": [["2028-03-04T08:30:00", "Negative"]]},
+                ],
+                "costs": [],
+            }, "upload", "fhir")
+            # Link imp1 and imp2's 2026-01-10 Glucose 90 as same result so crossmatch drops index 0 from imp2's series
+            ka = crossmatch.point_key({"name": "Glucose", "unit": "mg/dL", "key": "s:g1"}, ["2026-01-10T08:00:00", 90, 70, 99, "", "90"])
+            kb = crossmatch.point_key({"name": "Glucose", "unit": "mg/dL", "key": "s:g2"}, ["2026-01-10T08:00:00", 90, 70, 99, "", "90"])
+            crossmatch.decide(db, pid, uid, ka, kb, True, [])
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+
+        # Move numeric Glucose 105 and txt Culture Negative from 2028-03-04 to 2026-03-04
+        r1 = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp2, "test": "Glucose", "unit": "mg/dL", "t": "2028-03-04T08:30:00", "value": "105", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r1.status_code, 201, r1.text)
+        r2 = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp2, "test": "Culture", "unit": "", "t": "2028-03-04T08:30:00", "value": "Negative", "day": "2026-03-04",
+        }, headers=H)
+        self.assertEqual(r2.status_code, 201, r2.text)
+
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        g2 = next(s for s in data["labs"] if s["name"] == "Glucose" and s["imp"] == imp2)
+        self.assertEqual(len(g2["pts"]), 1, "earlier duplicate dropped by same_results")
+        self.assertEqual(g2["pts"][0][0], "2026-03-04T08:30:00")
+        self.assertEqual(g2[edits.EDITED_DAY]["0"]["was"], "2028-03-04", "editedDay remapped to index 0")
+        cult = next(s for s in data["labs"] if s["name"] == "Culture")
+        self.assertEqual(cult["txt"][0][0], "2026-03-04T08:30:00")
+        self.assertEqual(cult[edits.EDITED_DAY]["t0"]["was"], "2028-03-04")
+
+    def test_result_day_unitless_offsets_leap_and_merge_lab_day(self):
+        """Unitless vs with-unit disambiguation, Z/-05:00/date-only/leap-year dates, merging onto an existing lab day,
+        no-op 400, non-member 404, and cross-profile edit id 404."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Edge dates (fictional)", owner_id=uid)
+            other_pid = prof.create_profile(db, "Other profile (fictional)", owner_id=uid)
+            imp = records.store(db, pid, {
+                "events": [
+                    {"id": 1, "t": "2024-02-29T08:00:00", "k": "lab", "title": "1 lab result", "sub": "Existing", "key": "l:ex"},
+                    {"id": 2, "t": "2024-02-29T08:00:00", "k": "labitem", "title": "Existing", "sub": "1 result", "key": "li:ex"},
+                    {"id": 3, "t": "2028-03-04T08:00:00Z", "k": "lab", "title": "2 lab results", "sub": "Two", "key": "l:z"},
+                    {"id": 4, "t": "2028-03-04T08:00:00Z", "k": "labitem", "title": "Two", "sub": "2 results", "key": "li:z"},
+                    {"id": 5, "t": "2028-03-05", "k": "lab", "title": "1 lab result", "sub": "Bare", "key": "l:b"},
+                    {"id": 6, "t": "2028-03-05", "k": "labitem", "title": "Bare", "sub": "1 result", "key": "li:b"},
+                    {"id": 7, "t": "2028-03-06T09:15:00-05:00", "k": "lab", "title": "1 lab result", "sub": "Off", "key": "l:o"},
+                    {"id": 8, "t": "2028-03-06T09:15:00-05:00", "k": "labitem", "title": "Off", "sub": "1 result", "key": "li:o"},
+                ],
+                "details": {
+                    "1": {"type": "labday", "ids": [2]},
+                    "2": {"type": "result", "order": "Existing", "keys": ["o:0"], "rows": [["Sodium", "140", "mmol/L", "135-145", ""]]},
+                    "3": {"type": "labday", "ids": [4]},
+                    "4": {"type": "result", "order": "Two", "keys": ["o:1", "o:2"],
+                          "rows": [["Score", "7", "", "", ""], ["Score", "7", "pts", "", ""]]},
+                    "5": {"type": "labday", "ids": [6]},
+                    "6": {"type": "result", "order": "Bare", "keys": ["o:3"], "rows": [["Calcium", "9.2", "mg/dL", "8.5-10.2", ""]]},
+                    "7": {"type": "labday", "ids": [8]},
+                    "8": {"type": "result", "order": "Off", "keys": ["o:4"], "rows": [["Potassium", "4.1", "mmol/L", "3.5-5.1", ""]]},
+                },
+                "labs": [
+                    {"name": "Sodium", "unit": "mmol/L", "panel": "Existing", "key": "s:na", "n": 1,
+                     "pts": [["2024-02-29T08:00:00", 140, 135, 145, "", "140", "lab"]]},
+                    {"name": "Score", "unit": "", "panel": "Two", "key": "s:sc0", "n": 1,
+                     "pts": [["2028-03-04T08:00:00Z", 7, None, None, "", "7", "lab"]]},
+                    {"name": "Score", "unit": "pts", "panel": "Two", "key": "s:sc1", "n": 1,
+                     "pts": [["2028-03-04T08:00:00Z", 7, None, None, "", "7", "lab"]]},
+                    {"name": "Calcium", "unit": "mg/dL", "panel": "Bare", "key": "s:ca", "n": 1,
+                     "pts": [["2028-03-05", 9.2, 8.5, 10.2, "", "9.2", "lab"]]},
+                    {"name": "Potassium", "unit": "mmol/L", "panel": "Off", "key": "s:k", "n": 1,
+                     "pts": [["2028-03-06T09:15:00-05:00", 4.1, 3.5, 5.1, "", "4.1", "lab"]]},
+                ],
+                "costs": [],
+            }, "upload", "csv-labs")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id IN (?, ?)", (pid, other_pid)), d.close()))
+
+        # No-op same-day edit refused with 400
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Calcium", "unit": "mg/dL", "t": "2028-03-05", "value": "9.2", "day": "2028-03-05",
+        }, headers=H).status_code, 400)
+
+        # Unitless Score moved onto existing leap-day lab day 2024-02-29 (with-unit Score stays on 2028-03-04)
+        rz = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Score", "unit": "", "t": "2028-03-04T08:00:00Z", "value": "7", "day": "2024-02-29",
+        }, headers=H)
+        self.assertEqual(rz.status_code, 201, rz.text)
+        eid = rz.json()["id"]
+
+        # Non-member 404 (kim is not a member of pid) and cross-profile edit id 404
+        self.assertEqual(self.kim.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Calcium", "unit": "mg/dL", "t": "2028-03-05", "value": "9.2", "day": "2026-03-05",
+        }, headers=H).status_code, 404)
+        self.assertEqual(self.robin.post(f"/api/profiles/{other_pid}/edits/result-day", json={
+            "edit": eid, "day": "2026-03-05",
+        }, headers=H).status_code, 404)
+
+        # Bare date-only and offset (-05:00) timestamps preserved
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Calcium", "unit": "mg/dL", "t": "2028-03-05", "value": "9.2", "day": "2026-03-05",
+        }, headers=H).status_code, 201)
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Potassium", "unit": "mmol/L", "t": "2028-03-06T09:15:00-05:00", "value": "4.1", "day": "2026-03-06",
+        }, headers=H).status_code, 201)
+
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        sc0 = next(s for s in data["labs"] if s["name"] == "Score" and s["unit"] == "")
+        sc1 = next(s for s in data["labs"] if s["name"] == "Score" and s["unit"] == "pts")
+        self.assertEqual(sc0["pts"][0][0], "2024-02-29T08:00:00Z")
+        self.assertEqual(sc1["pts"][0][0], "2028-03-04T08:00:00Z")
+        ca = next(s for s in data["labs"] if s["name"] == "Calcium")
+        k = next(s for s in data["labs"] if s["name"] == "Potassium")
+        self.assertEqual(ca["pts"][0][0], "2026-03-05")
+        self.assertEqual(k["pts"][0][0], "2026-03-06T09:15:00-05:00")
+        leap_day = next(e for e in data["events"] if e["k"] == "lab" and e["t"].startswith("2024-02-29"))
+        self.assertEqual(leap_day["title"], "2 lab results", "merged onto existing 2024-02-29 lab day")
+        # Split labitem sub counts updated ("1 result" each, not "2 results")
+        sc_items = [e for e in data["events"] if e["k"] == "labitem" and e.get("title") == "Two"]
+        self.assertEqual(sorted(e["sub"] for e in sc_items), ["1 result", "1 result"])
+
+    # ---- (#1671) a result linked as the same as another source's
+
+    def _two_sources(self, day="2025-03-14", other="2025-03-14"):
+        """A profile with Glucose 95 at 08:00 from a spreadsheet (on day) and from a FHIR file (on other), and that
+        file's Hemoglobin of its day -> (its id, the spreadsheet's import, the FHIR file's)."""
+        def file(tag, d, extra=False):
+            rows = [["Glucose", "95", "mg/dL", "70-99", ""]] + ([["Hemoglobin", "14.2", "g/dL", "13.5-17.5", ""]] if extra else [])
+            n = f"{len(rows)} result" + ("s" if extra else "")
+            return {"events": [{"id": 1, "t": f"{d}T08:00:00", "k": "lab", "title": n.replace(" ", " lab "), "sub": "CMP", "key": f"l:{tag}"},
+                               {"id": 2, "t": f"{d}T08:00:00", "k": "labitem", "title": "CMP", "sub": n, "key": f"li:{tag}"}],
+                    "details": {"1": {"type": "labday", "ids": [2]}, "2": {"type": "result", "order": "CMP", "rows": rows}},
+                    "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": f"s:{tag}", "n": 1,
+                              "pts": [[f"{d}T08:00:00", 95, 70, 99, "", "95", "lab"]]}]
+                    + ([{"name": "Hemoglobin", "unit": "g/dL", "panel": "CMP", "key": f"h:{tag}", "n": 1,
+                         "pts": [[f"{d}T08:00:00", 14.2, 13.5, 17.5, "", "14.2", "lab"]]}] if extra else []), "costs": []}
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Two sources (fictional)", owner_id=uid)
+            a = records.store(db, pid, file("csv", day), "upload", "csv-labs")
+            b = records.store(db, pid, file("fhir", other, extra=True), "upload", "fhir")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        return pid, a, b
+
+    def _glucose(self, pid):
+        """[(day, import)] of the Glucose results shown, the records' lab days holding together."""
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        return sorted((p[0][:10], s["imp"]) for s in data["labs"] if s["name"] == "Glucose" for p in s["pts"])
+
+    def _decide(self, pid, same=True):
+        (x,) = self._assembled(pid)["possible"]
+        r = self.robin.post(f"/api/profiles/{pid}/same", json={"ref": x["ref"], "same": same}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def _move_glucose(self, pid, imp, t, day):
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": t, "value": "95", "day": day}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def _undo(self, pid, what, i):
+        r = self.robin.delete(f"/api/profiles/{pid}/{what}/{i}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_a_result_linked_as_the_same_moves_as_one_result(self):   # the drawer's Fix the date…
+        pid, a, b = self._two_sources()
+        link = self._decide(pid)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a)])
+        eid = self._move_glucose(pid, a, "2025-03-14T08:00:00", "2025-03-20")
+        self.assertEqual(self._glucose(pid), [("2025-03-20", a)], "the other source's copy doesn't come back on the old day")
+        self.assertEqual([x["found"] for x in self._assembled(pid)["same"]], [True])
+        self._undo(pid, "edits", eid)   # the date's undone first, then the link
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a)])
+        self._undo(pid, "same", link)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a), ("2025-03-14", b)])
+
+    def test_undoing_the_link_first_shows_both_and_then_the_date_puts_them_back(self):
+        pid, a, b = self._two_sources()
+        link = self._decide(pid)
+        eid = self._move_glucose(pid, a, "2025-03-14T08:00:00", "2025-03-20")
+        self._undo(pid, "same", link)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", b), ("2025-03-20", a)])
+        self._undo(pid, "edits", eid)
+        self.assertEqual(self._glucose(pid), [("2025-03-14", a), ("2025-03-14", b)])
+        self.assertEqual(len(self._assembled(pid)["possible"]), 1, "asked about again, as before")
+
+    def test_a_link_made_after_the_move_outlives_its_undoing(self):
+        """The spreadsheet's day was wrong: moved to the FHIR file's, the two are linked; the link, and a "not the
+        same", is of the two results, whichever day the date fix has them on."""
+        for same in (True, False):
+            pid, a, b = self._two_sources(day="2025-03-02")
+            self.assertNotIn("possible", self._assembled(pid))
+            eid = self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")
+            self._decide(pid, same)
+            both = [("2025-03-14", a)] + ([] if same else [("2025-03-14", b)])
+            self.assertEqual(self._glucose(pid), both)
+            self._undo(pid, "edits", eid)
+            data = self._assembled(pid)
+            self.assertEqual([(x["same"], x["found"]) for x in data["same"]], [(same, True)])
+            self.assertEqual(self._glucose(pid), [("2025-03-02", a)] + ([] if same else [("2025-03-14", b)]))
+            self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")
+            self.assertEqual(self._glucose(pid), both)
+            self.assertNotIn("possible", self._assembled(pid), "not asked again")
+
+    def test_waiting_for_yous_fix_of_a_day_with_a_linked_result_clears_it(self):
+        pid, a, b = self._two_sources(day="2028-03-04", other="2028-03-04")
+        self._decide(pid)
+        listed = lambda: self.robin.get(f"/api/profiles/{pid}/look").json()["dates"]   # noqa: E731
+        ids = []
+        for n in (2, 1):   # each import's day, the older's first: the glucose shown once, and the hemoglobin
+            self.assertEqual(len(listed()), n)
+            r = self.robin.post(f"/api/profiles/{pid}/look/dates", json={"ref": listed()[0]["ref"], "day": "2026-03-04"}, headers=H)
+            self.assertEqual((r.status_code, r.json()["n"]), (201, 1), r.text)
+            ids.append(r.json()["id"])
+        self.assertEqual(listed(), [])
+        self.assertEqual(self._glucose(pid), [("2026-03-04", a)])
+        for i in ids:
+            self._undo(pid, "edits", i)
+        self.assertEqual((len(listed()), self._glucose(pid)), (2, [("2028-03-04", a)]))
+
+    def test_a_date_that_cant_be_right_is_refused(self):   # as Waiting for you lists them (look.dates)
+        pid, imp = self._seed_result_day_profile()
+        today = date.today()
+        body = {"imp": imp, "test": "Glucose", "unit": "mg/dL", "t": "2028-03-04T08:30:00", "value": "95"}
+        for day, words in (((today + timedelta(days=2)).isoformat(), "after today"), ("2999-01-01", "after today"),
+                           ("0001-01-01", "before 1900"), ("1900-01-01", "before 1900")):
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**body, "day": day}, headers=H)
+            self.assertEqual(r.status_code, 400, (day, r.text[:200]))
+            self.assertIn(words, r.json()["detail"])
+        self.robin.put(f"/api/profiles/{pid}/person", json={"birthDate": "1980-05-01"}, headers=H).raise_for_status()
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**body, "day": "1979-12-30"}, headers=H)
+        self.assertEqual((r.status_code, "birth" in r.text), (400, True), r.text[:200])
+        self.assertNotIn("edits", self._assembled(pid))
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**body, "day": (today + timedelta(days=1)).isoformat()}, headers=H)
+        self.assertEqual(r.status_code, 201, "tomorrow: a time zone ahead")
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": r.json()["id"], "day": "2999-01-01"}, headers=H)
+        self.assertEqual(r.status_code, 400, "an edit changed too")
+
+    def test_a_result_moved_back_to_its_own_day_has_no_edit(self):
+        pid, imp = self._seed_result_day_profile()
+        before = self._assembled(pid)
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+            "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": "2028-03-04T08:30:00", "value": "95", "day": "2026-03-04"}, headers=H)
+        db = dbm.connect()   # (by hand: its own day is one the app refuses)
+        self.addCleanup(db.close)
+        data = records.assemble(db, pid)
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        key, was = crossmatch.result_key(glu, 0), data["edits"][0]["was"]
+        with dbm.transaction(db):
+            self.assertIsNone(edits.add_result_day(db, pid, None, key, "2028-03-04", was))
+        self.assertEqual(self._assembled(pid), before)
+        with dbm.transaction(db):   # of several at once, those moved elsewhere keep theirs
+            edits.add_result_day(db, pid, None, key, "2026-03-04", was)
+            hgb = next(s for s in data["labs"] if s["name"] == "Hemoglobin")
+            other = {"name": "Hemoglobin", "t": "2028-03-04T08:30:00", "value": "14.2", "unit": "g/dL", "imp": imp}
+            self.assertEqual(len(edits.add_result_day_batch(db, pid, None, [(key, was), (crossmatch.result_key(hgb, 0), other, (-10, 0))], "2028-03-04")), 1)
+        self.assertEqual([x["was"]["name"] for x in self._assembled(pid)["edits"]], ["Hemoglobin"])
+
+        pid, imp = self._one_glucose("2025-03-15T04:30:00Z")   # and from the drawer
+        self._move_glucose(pid, imp, "2025-03-15T04:30:00Z", "2025-03-01")
+        eid = self._assembled(pid)["edits"][0]["id"]
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": eid, "day": "2025-03-14", "days": 0, "mins": 0}, headers=H)
+        self.assertEqual((r.status_code, r.json()["id"]), (201, None), r.text[:200])
+        self.assertNotIn("edits", r.json()["records"])
+        self.assertNotIn("editedDay", r.json()["records"]["labs"][0])
+        log = self.robin.get(f"/api/profiles/{pid}/activity?action=edit").json()
+        entries = log["entries"] if isinstance(log, dict) else log
+        self.assertEqual(entries[0]["detail"], {"action": "result_day", "undone": True, "n": 1})
+
+    # ---- (#1671) the day chosen is the day shown, in the viewer's zone
+
+    SHOWN_DAY = [   # (the viewer's zone, the result's time as imported, the day it shows, the day chosen, its time moved)
+        ("America/New_York", "2025-03-15T03:00:00+00:00", "2025-03-14", "2025-03-10", "2025-03-11T03:00:00+00:00"),   # their evening
+        ("America/New_York", "2025-03-15T15:00:00Z", "2025-03-15", "2025-03-10", "2025-03-10T15:00:00Z"),
+        ("Asia/Tokyo", "2025-03-14T20:00:00Z", "2025-03-15", "2025-03-10", "2025-03-09T20:00:00Z"),   # their next morning
+        ("America/New_York", "2025-03-15T04:30:00Z", "2025-03-15", "2025-03-01", "2025-03-01T05:30:00Z"),   # half past midnight, over a clock change
+        ("America/New_York", "2025-03-12T04:30:15.5+00:00", "2025-03-12", "2025-03-09", "2025-03-09T05:30:15.5+00:00"),   # onto the day of 23 hours
+        ("America/New_York", "2025-01-10T09:15:00-05:00", "2025-01-10", "2025-07-01", "2025-07-01T09:15:00-05:00"),
+        ("Asia/Tokyo", "2025-03-14T23:30:00", "2025-03-14", "2025-03-09", "2025-03-09T23:30:00"),   # no offset: the clock where it was drawn
+        ("America/New_York", "2025-03-14", "2025-03-14", "2025-03-09", "2025-03-09"),
+    ]
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_store_span)
+    def test_the_day_saved_is_the_day_shown(self):
+        page = lambda zone, expr: page_js(f"(useDates({json.dumps(zone)}), {expr})", ["dates.js"])   # noqa: E731
+        for zone, t, shown, day, want in self.SHOWN_DAY:
+            with self.subTest(zone=zone, t=t, day=day):
+                j = json.dumps
+                self.assertEqual(page(zone, f"isoDay(zParse({j(t)}))"), shown)
+                [days, mins] = page(zone, f"dayShift({j(t)}, {j(day)})")
+                self.assertEqual(edits.shifted(t, days, mins), want)
+                self.assertEqual(page(zone, f"isoDay(zParse({j(want)}))"), day)
+                self.assertEqual(page(zone, f"isoDay(shiftedTs({j(t)}, {days}, {mins}))"), day, "what All edits says")
+                self.assertEqual(page(zone, f"dayShift({j(t)}, {j(shown)})"), [0, 0])
+
+    def _one_glucose(self, t, item=None, day_t=None):
+        """A profile with Glucose 95 at t, its lab event at item and its lab day at day_t (t's, unless given)."""
+        day = t[:10]
+        db = dbm.connect()
+        with dbm.transaction(db):
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Evening draw (fictional)", owner_id=uid)
+            imp = records.store(db, pid, {
+                "events": [{"id": 1, "t": day_t or t, "k": "lab", "title": "1 lab result", "sub": "CMP", "key": "l:" + day},
+                           {"id": 2, "t": item or t, "k": "labitem", "title": "CMP", "sub": "1 result", "key": "li:" + day}],
+                "details": {"1": {"type": "labday", "ids": [2]},
+                            "2": {"type": "result", "order": "CMP", "rows": [["Glucose", "95", "mg/dL", "70-99", ""]]}},
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "CMP", "key": "s:g", "n": 1, "pts": [[t, 95, 70, 99, "", "95", "lab"]]}],
+                "costs": []}, "upload", "fhir")
+        db.close()
+        self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+        return pid, imp
+
+    def test_a_result_is_moved_as_many_days_as_the_viewer_moved_it(self):
+        pid, imp = self._one_glucose("2025-03-15T04:30:00Z")
+        send = {"imp": imp, "test": "Glucose", "unit": "mg/dL", "t": "2025-03-15T04:30:00Z", "value": "95", "day": "2025-03-01"}
+        for days, mins in ((40, 0), (-14, 5000), (10 ** 9, 0)):   # not the day it says
+            r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**send, "days": days, "mins": mins}, headers=H)
+            self.assertEqual(r.status_code, 400, r.text)
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={**send, "days": -14, "mins": 60}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        self.assertEqual({e["t"] for e in data["events"]} | {data["labs"][0]["pts"][0][0]}, {"2025-03-01T05:30:00Z"}, "its lab day with it")
+        (e,) = data["edits"]
+        self.assertEqual((e["value"]["day"], e["value"]["days"], e["value"]["mins"]), ("2025-03-01", -14, 60))
+        # fixed again, counted from its imported day
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"edit": e["id"], "day": "2025-03-10", "days": -5, "mins": 0}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self._assembled(pid)["labs"][0]["pts"][0][0], "2025-03-10T04:30:00Z")
+
+    def test_a_move_over_a_clock_change_never_stops_the_records_loading(self):
+        """The lab day or lab event kept with a bare day, or a time that reads as none, moves with its result by the day."""
+        t, day = "2025-01-15T04:30:00Z", "2025-01-15"
+        for item, day_t in ((t, day), (day, day), (day, t), ("2025-01-15T04", day), ("2025-01-15T0430Z", "2025-01-15T04:3"),
+                            ("2025-01-15T24:61:00Z", "2025-01-15 04:30"), ("2025-01-15Tnoon, or so", "2025-01-15T04:30:00.5+00:00")):
+            with self.subTest(item=item, day_t=day_t):
+                pid, imp = self._one_glucose(t, item, day_t)
+                r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={
+                    "imp": imp, "test": "Glucose", "unit": "mg/dL", "t": t, "value": "95", "day": "2025-07-01", "days": 168, "mins": -60}, headers=H)
+                self.assertEqual(r.status_code, 201, r.text[:200])
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/data").status_code, 200)
+                data = self._assembled(pid)
+                self.assertEqual(crossmatch.lab_faults(data), [])
+                self.assertEqual(data["labs"][0]["pts"][0][0], "2025-07-02T03:30:00Z")
+                self.assertEqual({e["t"][:10] for e in data["events"]}, {"2025-07-02"})
+
+    def test_a_date_fix_that_reads_as_none_is_listed_not_found(self):
+        for value in ([], "x", 7, {}, {"day": "2025-03-01"}, {"day": "2025-03-01", "days": "3"}, {"day": "2025-03-01", "days": 10 ** 9},
+                      {"day": "2025-03-01", "days": 3_900_000}, {"day": "2025-03-01", "days": -900_000, "mins": 60, "was": "?"}):
+            with self.subTest(value=value):
+                pid, _ = self._one_glucose("2025-01-15T04:30:00Z")
+                db = dbm.connect()
+                with dbm.transaction(db):
+                    key = crossmatch.result_key(records.assemble(db, pid)["labs"][0], 0)
+                    edits._insert(db, pid, None, "result_day", key, value)
+                    records._bump(db, pid)
+                db.close()
+                self.assertEqual(self.robin.get(f"/api/profiles/{pid}/data").status_code, 200)
+                data = self._assembled(pid)
+                self.assertEqual([x["found"] for x in data["edits"]], [False])
+                self.assertEqual(data["labs"][0]["pts"][0][0], "2025-01-15T04:30:00Z")
+
+    def test_a_loaded_exports_date_fix_says_how_far(self):
+        pid, imp = self._one_glucose("2025-03-15T04:30:00Z")
+        self._move_glucose(pid, imp, "2025-03-15T04:30:00Z", "2025-03-01")
+        db = dbm.connect()
+        data = export.plan(db, pid)["data"]
+        db.close()
+        export.check_parts(data)
+        for wrong in ({"days": None}, {"days": "3"}, {"days": True}, {"days": 10 ** 9}, {"mins": 5000}):
+            bad = json.loads(json.dumps(data))
+            bad["corrections"]["edits"][0]["value"].update(wrong)
+            with self.assertRaises(ValueError, msg=wrong):
+                export.check_parts(bad)
+        for was in (None, "2025-03-15", {}, {"t": None}, {"t": 5}, {"t": "last spring"}, {"t": "2025-13-45T04:30:00Z"}, {"t": "0001-01-02T04:30:00Z"}):
+            bad = json.loads(json.dumps(data))   # (the last: a day it can't be moved to)
+            bad["corrections"]["edits"][0]["value"]["was"] = was
+            with self.assertRaisesRegex(ValueError, "it doesn't say when the result was", msg=was):
+                export.check_parts(bad)
+
+    def test_an_import_linked_in_its_review_to_a_moved_result_stays_linked(self):
+        pid, a, b = self._two_sources(day="2025-03-02")
+        eid = self._move_glucose(pid, a, "2025-03-02T08:00:00", "2025-03-14")
+        db = dbm.connect()
+        labs = [{"name": "Glucose", "unit": "mg/dL", "key": "s:third", "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95", "lab"]]}]
+        (x,) = [x for x in crossmatch.for_preview(db, pid, {"labs": labs}, {}) if x["other"]["imp"] == a]
+        db.close()
+        self.assertIn("2025-03-02T08:00:00", x["other_key"], "kept by the result as imported")
+        self._undo(pid, "edits", eid)
+
     def test_z_corrections_json_moves_once(self):   # last: it changes what the build shows
         db = dbm.connect()
         self.assertIsNone(dbm.meta_get(db, edits.MIGRATED), "nothing to move while there's no corrections.json")
@@ -761,6 +1403,55 @@ class Edits(unittest.TestCase):
         self.assertEqual([x["found"] for x in d["edits"]], [True, True, True, False])
         self.assertEqual(d["edits"][3]["was"], {"k": "stay", "t": "2026-06-01", "title": "Hospital stay"})
         self.assertEqual(self.ev("Outpatient CT", self.rebuild())["k"], "visit")
+
+
+with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+    DRAWER = f.read()
+
+
+def drawer_js(*names):
+    """The named functions of www/js/drawer.js (its other parts need the page), as code."""
+    return "".join(re.search(rf"^(?:function {n}\(.*?^\}}|const {n} = [^\n]*)\n", DRAWER, re.S | re.M).group(0) for n in names)
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_store_span)
+class FixTheDateOnThePage(unittest.TestCase):
+    """(needs-a-look 8, #1671) Which result a drawer row's Fix the date… moves, as the page works it out (drawer.js)."""
+
+    def moves(self, labs, events, zone="America/New_York"):
+        """For each event ({"t", "imp", "rows"}), the time of the result each of its rows' Fix the date… would move, or None."""
+        pre = drawer_js("rowSaid", "rowResult") + "var DATA = {labs: %s};" % json.dumps(labs)
+        return page_js("(useDates(%s), DATA.labs.forEach(s => (s.pts || []).forEach(p => { p.ts = zParse(p[0]); })),"
+                       " %s.map(e => e.rows.map((_, i) => rowResult({rows: e.rows, series: e.series, rowsFrom: e.rowsFrom}, i, {...e, ts: zParse(e.t)})?.p[0] ?? null)))"
+                       % (json.dumps(zone), json.dumps(events)), ["dates.js", "ranges.js"], pre)
+
+    def test_two_equal_draws_in_a_day_each_move_their_own(self):
+        glucose = {"name": "Glucose", "unit": "mg/dL", "imp": 1, "txt": [],
+                   "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95"], ["2025-03-14T20:00:00", 95, 70, 99, "", "95"]]}
+        culture = {"name": "Culture", "unit": "", "imp": 1, "pts": [],
+                   "txt": [["2025-03-14T08:00:00", "Negative"], ["2025-03-14T20:00:00", "Negative"]]}
+        rows = [["Glucose", "95", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]
+        got = self.moves([glucose, culture], [{"t": f"2025-03-14T{h}:00:00", "imp": 1, "rows": rows} for h in ("08", "20")])
+        self.assertEqual(got, [["2025-03-14T08:00:00"] * 2, ["2025-03-14T20:00:00"] * 2])
+
+    def test_a_row_never_moves_another_days_or_another_value(self):
+        culture = {"name": "Culture", "unit": "", "imp": 1, "pts": [], "txt": [["2025-06-14T15:00:00+00:00", "Negative"]]}
+        # (in New York the row's day reads June 14, as the other draw's)
+        self.assertEqual(self.moves([culture], [{"t": "2025-06-15T03:00:00+00:00", "imp": 1, "rows": [["Culture", "Negative"]]}]), [[None]])
+        glucose = {"name": "Glucose", "unit": "mg/dL", "imp": 1, "txt": [], "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95"]]}
+        self.assertEqual(self.moves([glucose], [{"t": "2025-03-14T08:00:00", "imp": 1, "rows": [["Glucose", "101", "mg/dL"]]}]), [[None]])
+
+    def test_a_row_that_may_be_either_of_two_offers_none(self):
+        glucose = {"name": "Glucose", "unit": "mg/dL", "imp": 1, "txt": [],
+                   "pts": [["2025-03-14T08:00:00", 95, 70, 99, "", "95"], ["2025-03-14T20:00:00", 95, 70, 99, "", "95"]]}
+        self.assertEqual(self.moves([glucose], [{"t": "2025-03-14T00:00:00", "imp": 1, "rows": [["Glucose", "95", "mg/dL"]]}]), [[None]])
+
+    def test_the_one_result_with_the_value_whatever_its_time_or_the_one_with_the_unit(self):
+        hgb = {"name": "Hemoglobin", "unit": "g/dL", "imp": 1, "txt": [], "pts": [["2025-03-14T08:15:00", 14.2, None, None, "", "14.2"]]}
+        score = [{"name": "Score", "unit": u, "imp": 1, "txt": [], "pts": [["2025-03-14T08:00:00" + ("" if u else "Z"), 7, None, None, "", "7"]]} for u in ("", "pts")]
+        self.assertEqual(self.moves([hgb, *score], [{"t": "2025-03-14T08:00:00", "imp": 1,
+                                                     "rows": [["Hemoglobin", "14.2", "g/dL"], ["Score", "7", "pts"], ["Score", "7", ""]]}]),
+                         [["2025-03-14T08:15:00", "2025-03-14T08:00:00", "2025-03-14T08:00:00Z"]])
 
 
 if __name__ == "__main__":

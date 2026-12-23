@@ -34,7 +34,8 @@ by a route that already exists, and is gone from the list once it is.
   dates     a record or a day of lab results dated where no record can be: ahead of today (after today and a day's
             slack for a time zone ahead, as importers.ahead_of_today), before the person's birth date (a day's slack,
             only with a birth date), or on or before 1900-01-01 (a placeholder like 0001-01-01 or 1900-01-01).
-            1970-01-01 is never one: it's the day a missing time reads as, and a real day too. One item per record and
+            A day of results whose first carries an offset says when that is ("at"): its viewer may see it on the day
+            beside. 1970-01-01 is never one: it's the day a missing time reads as, and a real day too. One item per record and
             per (import, day) of lab results, never per result; corrected with an edit (edits.py) or the import undone,
             or answered "The date is right" (needs-a-look 2, #1671: say(), kept in lookmarks.py): a record by its key
             (edits.key_of), a day of results result by result (each by its point key, crossmatch.point_key), so an
@@ -206,10 +207,9 @@ def _results(s):
     return (p for k in ("pts", "txt") if isinstance(s.get(k), list) for p in s[k] if isinstance(p, list) and p)
 
 
-def dates(data, birth, today, said=frozenset()):
-    """Each record, and each import's day of lab results, dated where none can be (the module's docstring), oldest
-    first. birth: the birth date ("" for none); today: a date; said: the answers "the date is right" (lookmarks.said's
-    targets), whose records and results are left out (a day whose results all are, with them)."""
+def _why(birth, today):
+    """Why no record can have a day, as a function of the day: "too_early", "before_birth", "ahead", or None (the
+    module's docstring). birth: the birth date ("" for none); today: a date."""
     after = (today + timedelta(days=1)).isoformat()
     before = None
     if _day(birth):
@@ -226,6 +226,24 @@ def dates(data, birth, today, said=frozenset()):
         if before and d < before:
             return "before_birth"
         return "ahead" if d > after else None
+    return why
+
+
+WRONG_DAY = {"too_early": "That date is before 1900.", "before_birth": "That date is before the birth date.",
+             "ahead": "That date is after today."}
+
+
+def check_day(db, pid, uid, day):
+    """edits.EditError where a result's date can't be fixed to day (#1671): not a date, or one dates() would list."""
+    if w := _why(person.of(settings.merged(db, pid, uid))["birthDate"], date.today())(edits.valid_day(day)):
+        raise edits.EditError(WRONG_DAY[w])
+
+
+def dates(data, birth, today, said=frozenset()):
+    """Each record, and each import's day of lab results, dated where none can be (the module's docstring), oldest
+    first. birth: the birth date ("" for none); today: a date; said: the answers "the date is right" (lookmarks.said's
+    targets), whose records and results are left out (a day whose results all are, with them)."""
+    why = _why(birth, today)
 
     def imp_of(imp):
         return {"id": imp, "label": _label(data, imp)}
@@ -241,16 +259,19 @@ def dates(data, birth, today, said=frozenset()):
         if (w := why(d)) and (r := ref("date", edits.key_of(e))) not in said:
             out.append({"ref": r, "kind": e.get("k"), "title": e.get("title"), "t": d, "n": 1,
                         "why": w, "event": e.get("id"), "imp": imp_of(e.get("imp"))})
-    results = collections.Counter()
+    results, at = collections.Counter(), {}   # at: a day's first result with an offset (its viewer may see it on the day beside)
     for s in data.get("labs") or []:
-        if not isinstance(s, dict):
+        if not isinstance(s, dict) or s.get("watch"):
             continue
         for p in _results(s):
             if (d := _day(p[0])) and why(d) and not (said and lookmarks.target("result", crossmatch.point_key(s, p)) in said):
-                results[(s.get("imp"), d)] += 1
+                k = (s.get("imp"), d)
+                results[k] += 1
+                if edits._OFFSET.search(str(p[0])):
+                    at[k] = min(at.get(k, str(p[0])), str(p[0]))
     for (imp, d), n in results.items():
         out.append({"ref": ref("date-lab", imp, d), "kind": "lab", "title": "Lab results", "t": d, "n": n, "why": why(d),
-                    "event": lab_days.get((imp, d)), "imp": imp_of(imp)})
+                    "event": lab_days.get((imp, d)), "imp": imp_of(imp), **({"at": at[(imp, d)]} if (imp, d) in at else {})})
     out.sort(key=lambda x: (x["t"], x["ref"]))
     return out
 
@@ -260,7 +281,7 @@ def points(data, imp, day, said=frozenset()):
     in order, once each: what "the date is right" of that day answers."""
     out = {}
     for s in data.get("labs") or []:
-        if isinstance(s, dict) and s.get("imp") == imp:
+        if isinstance(s, dict) and not s.get("watch") and s.get("imp") == imp:
             for p in _results(s):
                 if _day(p[0]) == day and (k := crossmatch.point_key(s, p)) not in out and lookmarks.target("result", k) not in said:
                     out[k] = None
@@ -319,29 +340,37 @@ def records_part(db, pid, uid):
     got = records.page(db, pid)
     if got is None:
         return {"rev": "", "units": [], "same": [], "dates": [], "counts": {"units": 0, "same": 0, "dates": 0}, "said": _said(db, pid)}
-    birth = person.of(settings.merged(db, pid, uid))["birthDate"]
-    today = date.today()
-    key = (got[1], lookmarks.rev(db, pid), birth, today.isoformat())
+    key, birth, today = _key(db, pid, uid, got[1])
     with _cache_lock:
         hit = _cache.get(pid)
         if hit and hit["key"] == key:
             _cache[pid] = _cache.pop(pid)   # most recently used last
             return hit["part"]
-    data = json.loads(got[0])
-    said = lookmarks.said(db, pid)
-    results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
-    visits = same_visits(data, said.get("not_same_visit", frozenset()))
-    found = dates(data, birth, today, said.get("date_ok", frozenset()))
-    asked = unit_items(data)   # (needs-a-look 4, #1648)
-    part = {"rev": got[1], "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
-            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
-            "said": _said(db, pid)}
+    part = _found(db, pid, json.loads(got[0]), got[1], birth, today)
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = {"key": key, "part": part}
         while len(_cache) > records.CACHED_PROFILES:
             _cache.pop(next(iter(_cache)))
     return part
+
+
+def _key(db, pid, uid, rev):
+    """(what a list found in the records is kept by, the birth date, today) for the records at revision rev."""
+    birth, today = person.of(settings.merged(db, pid, uid))["birthDate"], date.today()
+    return (rev, lookmarks.rev(db, pid), birth, today.isoformat()), birth, today
+
+
+def _found(db, pid, data, rev, birth, today):
+    """records_part's answer, worked out from the records data at revision rev."""
+    said = lookmarks.said(db, pid)
+    results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
+    visits = same_visits(data, said.get("not_same_visit", frozenset()))
+    found = dates(data, birth, today, said.get("date_ok", frozenset()))
+    asked = unit_items(data)   # (needs-a-look 4, #1648)
+    return {"rev": rev, "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
+            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
+            "said": _said(db, pid)}
 
 
 # ---------------------------------------------------------------- answers
@@ -402,6 +431,44 @@ def say(db, pid, who, kind, ref):
     return mid, n, lookmarks._cut(x["title"], lookmarks.TITLE_MAX)   # (as kept: the activity log's title)
 
 
+def fix_date(db, pid, who, ref, day, days=None, mins=None):
+    """Fix the day of all lab results of a Waiting for you date item (kind 'lab'), creating one result_day edit per
+    result under one batch (needs-a-look 8, #1671): day, the day they're to show on; days, mins: how far that is from
+    the item's time ("at"), as its viewer sees both (dates.js dayShift; edits.day_shift). They move together, as far
+    each. Call inside the transaction that writes them. Returns
+    (first edit's id, edit ids (none for a result back on its own day), results moved, day); raises edits.EditError, Gone or TooMany."""
+    check_day(db, pid, who["id"], day)
+    part = records_part(db, pid, who["id"])
+    x = next((x for x in part["dates"] if x["ref"] == ref), None)
+    if x is None or x.get("kind") != "lab":
+        raise Gone()
+    data = records.assemble(db, pid) or {}
+    imp, old_day = x["imp"]["id"], x["t"]
+    said_ok = lookmarks.said(db, pid).get("date_ok", frozenset())
+    days, mins = edits.day_shift(x.get("at") or old_day, day, days, mins)
+    items, seen = [], set()
+    for s in data.get("labs") or []:
+        if not isinstance(s, dict) or s.get("watch") or s.get("imp") != imp:
+            continue
+        for field in ("pts", "txt"):
+            for idx, p in enumerate(s.get(field) or []):
+                if not (isinstance(p, list) and p) or _day(p[0]) != old_day:
+                    continue
+                orig_t, k = str(crossmatch.imported(s, idx, field)[0]), crossmatch.result_key(s, idx, field)
+                if k in seen or lookmarks.target("result", k) in said_ok:
+                    continue
+                seen.add(k)
+                was = {"name": units.test_of(s), "t": orig_t, "value": crossmatch._shown(p),
+                       "unit": s.get("unit") or "", "imp": imp}
+                items.append((k, was, edits.moved_by(orig_t, edits.shifted(p[0], days, mins))))
+    if not items:
+        raise Gone()
+    if len(items) > lookmarks.MOST:
+        raise TooMany()
+    ids = edits.add_result_day_batch(db, pid, who["id"], items, day)
+    return ids[0] if ids else None, ids, len(items), day
+
+
 def forget(db, import_id):
     """What an import's Undo forgets of Waiting for you's (history.undo, inside its transaction): the spreadsheet
     columns its review matched (csvmap.forget) and the unit choices it made (unitchoices.forget, needs-a-look 4, #1648),
@@ -455,6 +522,7 @@ def nothing(job):
     watch = dup.get("watch") if isinstance(dup.get("watch"), dict) else {}
     scan = job.get("scan") if isinstance(job.get("scan"), dict) else {}
     return (job.get("new") is False and not job.get("stale") and not job.get("choices") and not job.get("possible")
+            and not job.get("columns")   # (#1383) a lab spreadsheet waiting for column matching
             and not scan.get("rows") and not scan.get("unread")   # (#1672) a scanned read's values and lines not read are to check
             and not any(dup.get(k) for k in ("events", "results", "other"))
             and not any(isinstance(n, (int, float)) and n > 0 for n in watch.values()))
@@ -465,17 +533,18 @@ def _connections(db, pid):
     return connections.for_profile(db, pid) if settings.connected_sources() else []
 
 
-def imports(db, pid, conns=None):
+def imports(db, pid, conns=None, until=None):
     """The imports left at their preview, newest first, not those with nothing in it: each job as GET .../jobs gives it,
     with "question": "review" and "conn": {id, source} of the live connection whose first pull it is, or None.
-    conns: the profile's connections as _connections gives them (read here when not given)."""
+    conns: the profile's connections as _connections gives them (read here when not given). until: jobs.recent's."""
     live = [c for c in (_connections(db, pid) if conns is None else conns) if c["state"] != "disconnected"]
     out = []
-    for job in jobs.recent(db, pid, state="preview"):
+    for job in jobs.recent(db, pid, state="preview", until=until):
         if nothing(job):
             continue
         c = next((c for c in live if c["first_job"] == job["id"]), None)
-        out.append({**job, "question": "review", "conn": {"id": c["id"], "source": c["source"]} if c else None})
+        out.append({**job, "question": "columns" if job.get("columns") else "review",
+                    "conn": {"id": c["id"], "source": c["source"]} if c else None})
     return out
 
 
@@ -510,6 +579,48 @@ def listing(db, pid, uid):
 
 
 def count(db, pid, uid):
-    """How many are waiting: {"total", "by": {each section}}, listing()'s own counts (Add's badge; Household's, F3)."""
+    """How many are waiting: {"total", "by": {each section}}, listing()'s own counts (Add's badge)."""
     counts = listing(db, pid, uid)["counts"]
     return {"total": counts["total"], "by": {k: counts[k] for k in SECTIONS}}
+
+
+# Household's (#1671): a number a profile, kept until what it's worked out from changes. Never in records' 4-profile cache
+# nor in _cache (as household's digest and whats_new's counts): opening Household mustn't push out the profile someone
+# has open.
+_totals = {}   # pid -> (_key's, {"units", "same", "dates"}), under _cache_lock
+
+
+def total(db, pid, uid, held=None, until=None):
+    """count()'s total, for Household. held: the records Household put together just now, if it did ({"key": (records_rev,
+    created), "data"}): used while they're as they were then, rather than put together a second time. The waiting imports
+    are read as the list reads them (jobs.recent: one read before the records changed is read again, once), but none is
+    read again after until (a time.monotonic()): one not read again yet counts as waiting, though it may have nothing
+    in it by now (nothing()), so the number can be too high until the list is opened or Household loads again."""
+    with records._snapshot(db):
+        r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+        at = (r["records_rev"], r["created"])
+        key, birth, today = _key(db, pid, uid, records._rev(at))
+        with _cache_lock:
+            kept = _totals.get(pid)
+        if kept and kept[0] == key:
+            counts = kept[1]
+        else:
+            if held and held.get("key") == at:
+                data = held["data"]
+            else:
+                body = records.cached_body(pid, at)
+                data = json.loads(body) if body else (records.assemble(db, pid) or {})
+            counts = _found(db, pid, data, key[0], birth, today)["counts"]
+            with _cache_lock:
+                _totals[pid] = (key, counts)
+    conns = _connections(db, pid)
+    return sum(counts.values()) + len(imports(db, pid, conns, until)) + len(portals(db, pid, conns))
+
+
+def forget_total(pid=None):
+    """Drop what's kept for a profile (records.forget calls it), or for all."""
+    with _cache_lock:
+        if pid is None:
+            _totals.clear()
+        else:
+            _totals.pop(pid, None)

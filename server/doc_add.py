@@ -86,11 +86,18 @@ def _too_long():
     return Refused("These files took too long to check, so nothing was added: add fewer at once.")
 
 
-def check(name, size, read, one, deadline=None):
+# what a HEIC photo's refusal says to do: on the Documents page, and where a file is attached to a record typed in
+HEIC_PAGE = "add it with Scan pages, or choose it from the browser's own picker, which sends a JPEG."
+HEIC_ATTACHED = "save it as a JPEG and attach that."
+
+
+def check(name, size, read, one, deadline=None, full=True, heic=HEIC_PAGE):
     """Checked(name, ext, the bytes as they'll be stored, the page's rotation) for one file of an Add, or Refused. size
     is the manifest's, checked before read() is called; one: the file is a page of one document of photos; deadline:
-    the time.monotonic() by which a PDF's count must be in (an Add's CHECK_SECONDS), None for ocr.pdf_count's own."""
-    return _check(shown(name), size, read, one, deadline)._replace(name=name)
+    the time.monotonic() by which a PDF's count must be in (an Add's CHECK_SECONDS), None for ocr.pdf_count's own.
+    full False: only its size and type (read() may give just its first 1024 bytes), nothing opened or stripped, the
+    data None."""
+    return _check(shown(name), size, read, one, deadline, full, heic)._replace(name=name)
 
 
 def kind_of(head):
@@ -108,7 +115,7 @@ def kind_of(head):
     return None
 
 
-def _check(name, size, read, one, deadline):
+def _check(name, size, read, one, deadline, full, heic):
     if size == 0:
         raise Refused(uploads.empty(name))
     if size > max_bytes():
@@ -119,6 +126,8 @@ def _check(name, size, read, one, deadline):
     if len(data) > max_bytes():   # the manifest said less than the file holds
         raise Refused(f"{name} is too big: a document can be at most {max_bytes() // config.MB} MB.", 413)
     kind = kind_of(data)
+    if kind and not full:
+        return Checked(name, kind, None, 0)
     if kind == "jpg":
         if not ocr._jpeg(data):   # its start says so, its frame header is missing
             raise _broken_picture(name)
@@ -134,8 +143,7 @@ def _check(name, size, read, one, deadline):
             raise Refused("PDFs can't be joined into one document: add them as documents of their own.")
         return _pdf(name, data, deadline)
     if journal_photos.is_heic(data):
-        raise Refused(f"{name} is a HEIC or AVIF photo: add it with Scan pages, or choose it from the browser's own "
-                      "picker, which sends a JPEG.")
+        raise Refused(f"{name} is a HEIC or AVIF photo: {heic}")
     raise Refused(f"{name} isn't a PDF, a JPEG photo or a PNG picture, so it can't be added as a document.")
 
 
@@ -279,7 +287,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     leaves as it is) or UploadError (no such upload in the profile);
     then nothing is added and the upload sent is kept. Once added, the upload sent is discarded, and the Add logged in
     its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it).
-    link (documents 3b, #1766: an Add from a record's drawer): the record ({type, id}, as POST …/documents/{doc}/links
+    The person's access is asked again by dbm.transaction under the write lock (#1398: a 403 or 404 adds nothing and
+    leaves the upload sent); link (documents 3b, #1766: an Add from a record's drawer): the record ({type, id}, as POST …/documents/{doc}/links
     takes it) each document added is linked to in the same transaction, and with skip_known each one already here
     too (owner question 7); checked before any file is read, and again under the write lock (a record not the
     profile's 404, what isn't a record 400, a link past doccat's caps 400: nothing added). The reply then also has
@@ -435,12 +444,19 @@ def _written(db, pid, who, made, file, title, ext, data, t, sha=None):
               "details": {"1": {"type": "file", "url": rel, "ext": ext, "src": LABEL}}, "labs": [], "costs": []}
     if registry.check({"data": record, "warnings": []}):   # a bug, not the person's doing
         raise Refused("The document came out in a shape Sanguity can't load. Nothing was added.", 500)
-    up = uploads.create(db, pid, who["id"])
+    up, path = new_upload(db, pid, who["id"], made, rel, data)
+    return {"file": file, "title": title, "ext": ext, "sha": sha, "rel": rel, "upload": up, "path": path,
+            "data_json": record}
+
+
+def new_upload(db, pid, user_id, made, rel, data):
+    """data sealed as the file rel of a new upload, receiving until the caller's save makes it ready (uploads.ready_in):
+    (its id, added to made at once, so a refusal after this discards it; the sealed file's path)."""
+    up = uploads.create(db, pid, user_id)
     made.append(up)
     uploads.add_file(db, pid, up, rel, io.BytesIO(data))
     f = db.execute("SELECT file FROM upload_files WHERE upload_id=?", (up,)).fetchone()["file"]
-    return {"file": file, "title": title, "ext": ext, "sha": sha, "rel": rel, "upload": up,
-            "path": os.path.realpath(os.path.join(uploads.folder(pid, up), f)), "data_json": record}
+    return up, os.path.realpath(os.path.join(uploads.folder(pid, up), f))
 
 
 def _a_page(c):
@@ -549,6 +565,10 @@ def _deletable(db, pid, doc):
     listed = (records.document_list(db, pid) or (None, {}))[1]
     if row is None or row["import_id"] is None or doc not in listed:
         return Refused("No such document.", 404)
+    from . import jobs
+    if jobs.reading_job(db, pid, doc):
+        return Refused("Its lab results are being read: finish or discard that under Sources, Waiting for you, then "
+                       "delete it.", 409)
     why = why_not(db, pid, {doc: listed[doc]}).get(doc)
     if why == "bill":
         return Refused(BILL_WORDS, 409)
@@ -567,7 +587,8 @@ def _drop_catalogue(db, pid, iid):
     That check is blind for a keyless record (one found by its content key, edits.key_of; events.key_hash is '' for
     it): two typed-in letters of different imports with the same kind, time and title share one row, and a Delete of
     one takes the other's catalogue too. (documents 3b, owner question 3) The document's links (doc_links by its
-    doc_hash, the same key's hash) go with its catalogue row, kept by the same check."""
+    doc_hash, the same key's hash) go with its catalogue row, kept by the same check. (#1398) So do its corrected
+    title and date (its rename and date edits), and the links other documents have to it as a record (by its rec_hash)."""
     keys = set()
     for r in db.execute("SELECT body FROM events WHERE profile_id=? AND import_id=?", (pid, iid)):
         body = records._dec(r["body"])
@@ -577,14 +598,18 @@ def _drop_catalogue(db, pid, iid):
         if db.execute("SELECT 1 FROM events WHERE profile_id=? AND key_hash=? AND import_id<>?", (pid, h, iid)).fetchone():
             continue
         db.execute("DELETE FROM doc_catalog WHERE profile_id=? AND key_hash=?", (pid, h))
+        db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action IN ('rename', 'date')",
+                   (pid, edits.target_hash(k)))   # (#1398) its corrected title and date, as the catalogue row
         doccat.drop_links(db, pid, doc_key=k)
+        doccat.drop_links(db, pid, ref={"type": "event", "key": k})   # (#1398) a link to it from another document
 
 
 def delete(db, pid, doc, who, ip=None):
     """Delete document doc of profile pid with every copy of it (who: the account's row): its import undone
     (history.undo), logged as "documents" {"change": "delete", "count": 1} in place of the undo's entry, no title in it.
     {"deleted": doc}. Refused: no such document listed for the profile (404: one no record shown links to isn't
-    offered either), or it isn't its import's alone (409, in why_not's words), asked again under the undo's lock."""
+    offered either), or it isn't its import's alone (409, in why_not's words), asked again under the undo's lock, where
+    dbm.transaction asks the person's access again first (#1398)."""
     iid = _deletable(db, pid, doc)
     if isinstance(iid, Refused):
         raise iid

@@ -32,8 +32,8 @@ def decide(pid: int, body: Decision, request: Request, s=Depends(user), db=Depen
             raise HTTPException(409, "These two results aren't flagged as possibly the same any more. Reload the page.")
         found = []
         for side in (hit["a"], hit["b"]):
-            found.append(next(((se, p) for se in data.get("labs") or [] if se.get("imp") == side["imp"]
-                               and units.test_of(se) == side["name"] for p in se.get("pts") or []   # (its test's, #1648)
+            found.append(next(((se, n) for se in data.get("labs") or [] if se.get("imp") == side["imp"]
+                               and units.test_of(se) == side["name"] for n, p in enumerate(se.get("pts") or [])   # (its test's, #1648)
                                if isinstance(p, list) and p and p[0] == side["t"] and crossmatch._shown(p) == side["value"]), None))
         keys = crossmatch.pair_keys(*found[0], *found[1]) if None not in found else (None, None)   # (#810) by import too
         if None in keys or crossmatch.pair_hash(*keys) != body.ref:

@@ -36,7 +36,7 @@ In demo mode (#1176, `config.DEMO`) every one of these refuses with `DEMO_SAID` 
 Each host is recorded once per permit and purpose (record(host, purpose)), before anything is sent to it, so an
 attempt that fails is listed too. Only the host is recorded: never a path, query, token or anything else sent.
 """
-import base64, http.client, ipaddress, socket, ssl, time, urllib.parse
+import base64, http.client, ipaddress, re, socket, ssl, time, urllib.parse
 
 from . import config
 
@@ -408,9 +408,24 @@ class _Until(ssl.SSLSocket):
         return super().recv_into(buffer, nbytes, flags)
 
 
+class _Response(http.client.HTTPResponse):
+    """Every outside answer is read through this: the size of a chunk must be hex digits and nothing
+    else (no sign, prefix or separator), so a body can't go on past the size a caller allows."""
+    def _read_next_chunk_size(self):
+        line = self.fp.readline(http.client._MAXLINE + 1)
+        if len(line) > http.client._MAXLINE:
+            raise http.client.LineTooLong("chunk size")
+        size = line.split(b";", 1)[0].strip()
+        if not re.fullmatch(rb"[0-9A-Fa-f]{1,16}", size):
+            raise ValueError("chunk size")   # (read as an incomplete answer, http.client's own)
+        return int(size, 16)
+
+
 class _Conn(http.client.HTTPSConnection):
     """HTTPS to host (at an address checked beforehand, when given), through the outbound proxy unless bypassed; the
     certificate is checked for host."""
+    response_class = _Response
+
     def __init__(self, host, port, ip, timeout, context, deadline=None):
         super().__init__(host, port, timeout=timeout, context=context)
         self._ip, self._deadline = ip, deadline
@@ -431,6 +446,8 @@ class _Conn(http.client.HTTPSConnection):
 
 class _ConnHTTP(http.client.HTTPConnection):
     """Plain HTTP to host, as _Conn; the Host header still names host."""
+    response_class = _Response
+
     def __init__(self, host, port, ip, timeout):
         super().__init__(host, port, timeout=timeout)
         self._ip = ip

@@ -55,7 +55,7 @@ class LinkIn(BaseModel):
 def state(pid: int, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "owner")
     prof.sync_build(db, pid)
-    return {"links": links.listing(db, pid), "labs": links.lab_names(db, pid, s["id"]), "max_hours": links.MAX_HOURS,
+    return {"links": links.listing(db, pid, s["id"]), "labs": links.lab_names(db, pid, s["id"]), "max_hours": links.MAX_HOURS,
             "sections": links.offered(db, pid, s["id"]),   # a measure only when there's some (#225)
             "sharing": server_settings.sharing_state()}   # (#1339) the sharing address while one is on, else None
 

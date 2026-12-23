@@ -100,6 +100,13 @@ class WithFake(unittest.TestCase):
         return path
 
 
+class Dates(unittest.TestCase):
+    def test_a_time_past_the_calendar_isn_t_a_time(self):
+        self.assertEqual(offsite_webdav._when("Tue, 01 Dec 2026 10:00:00 GMT"), 1796119200)
+        for bad in ("9999-12-31T23:59:59-23:59", "Fri, 31 Dec 9999 23:59:59 GMT", "Thu, 01 Jan 1970 00:00:00 GMT", "x"):
+            self.assertIsNone(offsite_webdav._when(bad), bad)
+
+
 class AddressAndSecurity(unittest.TestCase):
     def test_bad_addresses_refused_before_request(self):
         for bad in (
@@ -699,7 +706,8 @@ class PlainServer(WithFake):
                     self.addCleanup(setattr, self.fake, "_put", self.fake._put)
 
                     def slow(handler, path, was=self.fake._put, send=self.fake._send):   # (the proxy gave up waiting; the server hadn't)
-                        self.fake._send = lambda h, status, *a, **k: send(h, 504, b"", **k)
+                        # only this PUT's answer: the client's next request can come before _send is put back
+                        self.fake._send = lambda h, status, *a, **k: send(h, 504, b"", **k) if h is handler else send(h, status, *a, **k)
                         try:
                             was(handler, path)
                         finally:

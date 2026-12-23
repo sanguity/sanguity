@@ -10,7 +10,7 @@ Fictional keys and fictional data only.
 
   python3 tests/test_offsite_s3.py
 """
-import ast, contextlib, hashlib, http.client, os, re, stat, sys, tempfile, time, unittest
+import ast, contextlib, hashlib, http.client, json, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -213,6 +213,23 @@ def fictional(n, seed=b"zq7"):
         out += hashlib.sha256(seed + i.to_bytes(8, "big")).digest()
         i += 1
     return bytes(out[:n])
+
+
+class Dates(unittest.TestCase):
+    def test_a_time_past_the_calendar_isn_t_a_time(self):
+        self.assertEqual(offsite_s3._when("2026-12-01T10:00:00.000Z"), 1796119200)
+        for bad in ("9999-12-31T23:59:59-23:59", "0001-01-01T00:00:00+23:59", "1970-01-01T00:00:00Z", "x"):
+            self.assertIsNone(offsite_s3._when(bad), bad)
+
+
+class Nesting(unittest.TestCase):
+    def test_an_answer_nested_deeper_than_any_real_one_is_unreadable(self):
+        deep = lambda n: b"<a>" * n + b"x" + b"</a>" * n   # noqa: E731
+        self.assertEqual(offsite_s3._xml(deep(offsite_s3.XML_DEEPEST))[-1][1], "")
+        with self.assertRaises(offsite_s3._Unreadable):
+            offsite_s3._xml(deep(offsite_s3.XML_DEEPEST + 1))
+        with self.assertRaises(offsite_s3._Unreadable):
+            offsite_s3._xml(deep(20000))
 
 
 class Address(unittest.TestCase):
@@ -916,6 +933,50 @@ class Test(WithFake):
                                      "said": "Object lock isn't on for this bucket, so copies can't be locked. Turn it on "
                                              "when making a bucket, or set the lock to 0 days."})
 
+    def test_a_storage_that_won_t_say_about_object_lock(self):
+        """(#156, off-site 8) R2 has no such request, and a key given only what copies need may not ask: with no lock
+        asked for the test still passes, saying it couldn't tell. With one asked for it fails: copies couldn't be locked."""
+        for status, code in ((501, "NotImplemented"), (403, "AccessDenied"), (400, "InvalidRequest"), (405, "MethodNotAllowed"),
+                             (404, "NotFound")):
+            with self.subTest(status=status):
+                self.fake.fail("GET", "lock", status, code)
+                self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": True, "said": offsite_s3.LOCK_UNKNOWN})
+                self.fake.fail("GET", "lock", status, code)
+                self.assertEqual(make(self.fake).test(lock_days=30)[-1],
+                                 {"step": "lock", "ok": False, "said": offsite_s3.LOCK_UNKNOWN_ASKED})
+        self.assertEqual(offsite_s3.LOCK_UNKNOWN,
+                         "Couldn't tell whether this bucket has object lock: the storage doesn't say, or the key isn't allowed "
+                         "to ask. Sanguity won't lock copies there.")
+        self.assertEqual(offsite_s3.LOCK_UNKNOWN_ASKED,
+                         "Couldn't tell whether this bucket has object lock, so copies can't be locked. Set the lock to 0 days, "
+                         "or let the key read the bucket's object lock.")
+
+    def test_a_storage_that_answers_the_lock_question_with_something_else(self):
+        """One that ignores ?object-lock and lists the bucket hasn't said there's no lock."""
+        query = {"list-type": "2", "prefix": "sanguity/"}
+        self.fake._on_lock = lambda h, method, bucket, key, _query, body: self.fake._on_list(h, method, bucket, key, query, body)
+        self.assertIsNone(make(self.fake).lock_on())
+        self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": True, "said": offsite_s3.LOCK_UNKNOWN})
+        self.assertEqual(make(self.fake).test(lock_days=30)[-1]["said"], offsite_s3.LOCK_UNKNOWN_ASKED)
+
+    def test_a_lock_question_that_only_failed_is_never_a_pass(self):
+        """A bucket that may well have a lock: one question that failed (not answering, asked to slow down, another
+        refusal's own reason, an answer from something before the storage) still fails the test, in its own words."""
+        self.fake.lock = True
+        for status, code, times, said in ((503, None, 3, E.UNAVAILABLE.format(status=503)), (503, "SlowDown", 3, E.SLOW_DOWN),
+                                          (500, "InternalError", 3, E.UNAVAILABLE.format(status=500)),
+                                          (520, None, 1, E.UNAVAILABLE.format(status=520)),
+                                          (429, "TooManyRequests", 1, E.OTHER.format(status=429)),
+                                          (403, "SignatureDoesNotMatch", 1, E.WRONG_SECRET),
+                                          (403, "RequestTimeTooSkewed", 1, E.SKEWED), (404, "NoSuchBucket", 1, E.NO_BUCKET)):
+            with self.subTest(status=status, code=code):
+                self.fake.fail("GET", "lock", status, code, times=times)
+                self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": False, "said": said})
+        for status in (200, 403):   # (a page of a proxy's, not the storage's)
+            with self.subTest(html=status):
+                self.fake._on_lock = lambda h, *_a, status=status: self.fake._send(h, status, b"<html><p>zq7 not closed</html>")
+                self.assertEqual(make(self.fake).test()[-1], {"step": "lock", "ok": False, "said": E.NOT_S3})
+
     def test_the_first_failing_step_ends_it(self):
         self.fake.fail("PUT", "object", 403, "AccessDenied")
         self.assertEqual(make(self.fake).test(), [{"step": "write", "ok": False, "said": E.ACCESS_DENIED}])
@@ -964,6 +1025,40 @@ class Stale(WithFake):
         self.assertEqual(make(self.fake).abort_stale(), 1)
         self.assertEqual(sorted(self.fake.uploads), ["deep", "new", "odd", "other"])
         self.assertEqual([r[2]["uploadId"] for r in self.fake.seen("DELETE", "abort")], ["old"])
+
+
+class Guides(unittest.TestCase):
+    """docs/off-site-storage.md (off-site 8): each provider's settings, checked against its own pages and dated; the
+    Amazon policy is what the requests above need; no prices, and nobody recommended."""
+    PROVIDERS = {"Amazon S3": "docs.aws.amazon.com", "Backblaze B2": "www.backblaze.com", "Cloudflare R2": "developers.cloudflare.com",
+                 "Hetzner Storage Box": "docs.hetzner.com", "Nextcloud": "docs.nextcloud.com", "Wasabi": "docs.wasabi.com"}
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "docs", "off-site-storage.md"), encoding="utf-8") as f:
+            self.doc = f.read()
+
+    def test_each_provider_in_order_checked_and_linked(self):
+        parts = re.split(r"^## (.+)$", self.doc, flags=re.M)
+        self.assertEqual(parts[1::2], ["What every storage needs", *self.PROVIDERS, "Other storage"])
+        self.assertEqual(list(self.PROVIDERS), sorted(self.PROVIDERS))
+        for name, text in zip(parts[1::2], parts[2::2]):
+            if name in self.PROVIDERS:
+                with self.subTest(provider=name):
+                    self.assertRegex(text, r"Checked against [^\n]+ on \d{4}-\d{2}-\d{2}: \[")
+                    self.assertIn(f"](https://{self.PROVIDERS[name]}/", text)
+
+    def test_the_amazon_policy_is_what_the_requests_need(self):
+        block, = re.findall(r"^  ```json\n(.+?)^  ```$", self.doc, flags=re.M | re.S)
+        policy = json.loads(block)
+        actions = [a for s in policy["Statement"] for a in ([s["Action"]] if isinstance(s["Action"], str) else s["Action"])]
+        self.assertEqual(sorted(actions), sorted([
+            "s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:GetBucketObjectLockConfiguration", "s3:GetObject",
+            "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]))
+        self.assertEqual({s["Effect"] for s in policy["Statement"]}, {"Allow"})
+
+    def test_no_prices_and_nobody_recommended(self):
+        for word in ("$", "€", "cheap", "recommend"):
+            self.assertNotIn(word, self.doc.lower())
 
 
 if __name__ == "__main__":

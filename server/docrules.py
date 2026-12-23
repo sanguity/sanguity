@@ -147,7 +147,7 @@ def run(rules, body, prep, known, only=None):
     - a document in the Inbox (filed false) has nothing a person set: every change a person makes files it;
     - otherwise a field is a person's when the rule's recorded value isn't the field's value now, or when the field is
       there with nothing recorded;
-    - a Key document's Kind is never changed (nor its legal kind, nor filed, by anything here);
+    - a Key document's Kind is never changed (nor its legal kind, nor filed, by anything here), nor is Appeal's;
     - a field held by a rule earlier in the order (on or off, matching now or not) isn't replaced by a later one; one
       held by a later rule, or a deleted one, may be;
     - a tag a rule added that is missing now was taken off by a person: it's never added again.
@@ -162,7 +162,8 @@ def run(rules, body, prep, known, only=None):
     inbox, did, set_now = out.get("filed") is False, {"kind": False, "from": False, "tags": []}, set()
 
     def free(f, r):
-        if f == "kind" and out.get("kind") == "key":
+        if f == "kind" and (out.get("kind") == "key" or out.get("kind") == "appeal"   # (#1398) an appeal's letter stays an Appeal, in the Inbox too,
+                            and not (_held(ruled.get("kind")) and ruled["kind"][1] == "appeal")):   # unless a rule set it
             return False
         h = ruled.get(f) if _held(ruled.get(f)) else None
         if h and h[0] in place and (place[h[0]], h[0]) < (r["position"], r["id"]):

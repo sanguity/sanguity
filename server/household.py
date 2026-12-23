@@ -2,8 +2,9 @@
 routes_household.py). For each profile the account is a member of, and only those (main._profiles_for, read in the
 same request; an admin's answer is their own memberships' too): today's scheduled medication doses with the dose logged
 for each (typed, and the phone's), the As needed medications, the next few appointments, the follow-ups not done whose
-date has passed or is within FOLLOWUP_DAYS, the account's role there, and what's new there since the account last looked
-(whats_new.count: counts only, null when nothing is). It reads only what each profile holds.
+date has passed or is within FOLLOWUP_DAYS, the account's role there, what's new there since the account last looked
+(whats_new.count: counts only, null when nothing is), and how many things wait for an owner or editor there (look.total;
+null for a viewer). It reads only what each profile holds.
 
 The doses are worked out as the profile's own Today works them out on the page, so the two agree:
   - which medications: meds.js:327 mrStarted (current, its latest span started by today);
@@ -17,18 +18,37 @@ A schedule line's times are wall-clock times of its own (med_reminders): "08:00"
 It says what a schedule gives and what was logged; it never says a dose should be taken, or that one was missed.
 Each profile's inputs are kept in memory (digest), never written, and nothing of them goes to a log line.
 """
-import json, logging, threading
+import json, logging, threading, time
 from datetime import date, timedelta
 
 from . import clock, med_log
 
 MOST_DOSES = 20        # a profile's scheduled doses listed; the rest counted (doses_more)
 HOUSEHOLD_MOST = 30    # profiles in one answer; the rest counted (more)
+LOOK_SECONDS = 1.5     # how long one answer reads waiting imports again, over all its profiles (look.total, #1671): one lab
+                       # name matched on any profile makes every waiting import stale (jobs._stamp)
 FOLLOWUP_DAYS = 14     # follow-ups dated up to this many days ahead (and every one whose date has passed)
 APPOINTMENTS = 3       # the next appointments of each profile
 DOSE_DAYS = 3          # typed doses kept in a digest: the server's day and this many either side (the phone's: one more)
 
 log = logging.getLogger("sanguity.household")   # a profile that can't be read: its id, never its message (main.QuietTracebacks)
+
+
+def _also(doses, need, logged, iso):
+    """(#1669) {medication's key: [that day's doses of it on none of its rows]}, oldest first, for the medications listed:
+    one far from any scheduled time, or on a row past MOST_DOSES. As _logged, a typed one with who logged it ("by"), so
+    the page draws every dose of the day that a log from it says it knew of."""
+    drawn = [(x["med"], x["logged"]) for x in doses if x["logged"]] + [(x["med"], d) for x in need for d in x["logged"]]
+    out = {}
+    for x in sorted(logged, key=lambda d: str(d.get("t") or "")):
+        if str(x.get("t") or "")[:10] != iso or not any(r["med"] == x["med"] for r in (*doses, *need)):
+            continue
+        d = _logged(x)
+        if (x["med"], d) in drawn:
+            drawn.remove((x["med"], d))   # (the phone's have no id: two alike are two)
+            continue
+        out.setdefault(x["med"], []).append({**d, **({"by": x["by"]} if x.get("by") else {})})
+    return out
 
 
 def started(m, day):
@@ -159,7 +179,7 @@ def _read(db, pid, key, held=None):
         phone = [r for r in rows if isinstance(r, list) and r and lo <= str(r[0])[:10] <= hi]
     lo, hi = near(DOSE_DAYS)
     doses = [{"id": d["id"], "med": d["med"], "t": d["t"], "status": d["status"], "slot": d["slot"], "asneeded": d["asneeded"],
-              "amount": d["amount"], "unit": d["unit"]}
+              "amount": d["amount"], "unit": d["unit"], "by": d["by"]}
              for d in med_log.listing(db, pid) if lo <= str(d["t"] or "")[:10] <= hi]
     fus = [{"id": f["id"], "text": f.get("text") or "", "due": f["due"],
             "about": {"id": f["about"].get("id"), "title": f["about"].get("title") or ""} if isinstance(f.get("about"), dict) else None}
@@ -219,14 +239,16 @@ def part(db, p, day, zone, held=None):
     doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day)
     last = (day + timedelta(days=FOLLOWUP_DAYS)).isoformat()
     iso = day.isoformat()
+    also = _also(doses[:MOST_DOSES], need, dg["doses"] + phone, iso)
     fus = sorted((f for f in dg["followups"] if f["due"] <= last), key=lambda f: (f["due"], f["id"]))
     return {"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")),
             "doses": doses[:MOST_DOSES], "doses_more": max(0, len(doses) - MOST_DOSES), "asneeded": need,
+            "also": also,
             "appointments": [{"day": a["day"].isoformat(), "at": _hm(a["at"], zone), "title": a["title"], "where": a["where"],
                               "who": a["who"], "source": a["source"]}
                              for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],
             "followups": [{**f, "passed": f["due"] < iso} for f in fus],
-            "news": None, "look": None}   # (whats-new 4) news: build's, the caller's own marker; look: Needs a look's (household 5)
+            "news": None, "look": None}   # build's: news the caller's own marker's (whats-new 4), look for owners and editors (#1671)
 
 
 def opens_first(db, uid, profiles):
@@ -243,7 +265,7 @@ def build(db, s, profiles, ip):
     in this request, and nothing else is read: never a profile not among them, whoever s is (an admin's are their own
     memberships too). household.left's ids not among them are ignored. Each part built is logged in its profile's
     activity as looked at on Household, once a session."""
-    from . import activity, config, demo, med_reminders, settings, whats_new
+    from . import activity, config, demo, look, med_reminders, settings, whats_new
     mine = settings.effective(db, None, s["id"])
     name = mine["dates.timeZone"][0]
     zone = med_reminders._zone(name)
@@ -255,7 +277,7 @@ def build(db, s, profiles, ip):
         did = None if config.DEMO else demo.profile_id(db)   # (in demo mode the demo profile is all there is)
         left = {did} if did is not None else set()
     shown = [p for p in profiles if p["id"] not in left]
-    out = []
+    out, until = [], time.monotonic() + LOOK_SECONDS
     for p in shown[:HOUSEHOLD_MOST]:
         held = {}   # the profile's records, if its digest puts them together: once for the doses and the news (#1670)
         try:
@@ -269,6 +291,11 @@ def build(db, s, profiles, ip):
             got["news"] = news if news["imports"] else None
         except Exception:   # weakened: a count that fails leaves news null; the profile's doses still answer (#1670)
             log.exception("household: what's new on profile %s couldn't be counted", p["id"])
+        if p["role"] in ("owner", "editor"):   # (#1671) how many are waiting for you there: theirs alone, as the list is
+            try:
+                got["look"] = look.total(db, p["id"], s["id"], held, until)
+            except Exception:   # weakened: a count that fails leaves look null; the profile's doses still answer (#1671)
+                log.exception("household: what's waiting on profile %s couldn't be counted", p["id"])
         activity.once(db, s, p["id"], "view", ip, {"on": "household"}, key="household")
         out.append(got)
     return {"day": day.isoformat(), "zone": name or None, "profiles": out, "more": max(0, len(shown) - HOUSEHOLD_MOST),

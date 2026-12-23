@@ -61,12 +61,15 @@ own. A source is an import's origin and format ("connection:3|fhir", "upload|epi
 again, or the next export uploaded, is the same source.
 """
 import hashlib, json, os, re, secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from . import config, crypto, db as dbm, security as sec
 from .importers import common
 
-ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind")
+ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind", "result_day")
+EDITED_DAY = "editedDay"   # sparse map on a series: {str(idx) / "t"+str(idx): {"id", "was", "t"}} for result_day edits (was, t: its day and time as imported)
+DAYS_MOST, MINS_MOST = 4_000_000, 24 * 60   # how far a result_day edit may move a result, in days and the minutes of a clock change
+SYNTH_BASE = 1_000_000_000   # synthetic split-out labitem/labday ids (disjoint from real ids, journal <0, cycle 5e8, watch >2e9)
 UNLISTED = "_unlisted"   # (#950) apply()'s lab events hidden, for records._assemble to pop (never served)
 HIDDEN = "_hiddenKeys"   # (#1905) apply()'s events hidden by hand: the keys a mark finds each by (marked_keys), for
                          # doccat._links to pop (never served): a link to one is "hidden", not gone
@@ -79,6 +82,75 @@ CONTENT, DAY = "build:h:", "build:d:"
 MIGRATED = "corrections_migrated"     # meta: when corrections.json was loaded into edits
 TITLE_MAX = 300
 _TIME = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_CLOCK = re.compile(r"^.{10}[T ]([01]\d|2[0-3]):[0-5]\d", re.I)   # a time with an hour and a minute
+_OFFSET = re.compile(r"T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$", re.I)   # a time with its offset (as dates.js zParse reads one)
+
+
+def valid_day(day):
+    """Validate a YYYY-MM-DD real calendar date string, or raise EditError."""
+    s = str(day or "").strip()
+    if not _DAY.match(s):
+        raise EditError("Give the date as YYYY-MM-DD.")
+    try:
+        date.fromisoformat(s)
+    except ValueError:
+        raise EditError("That date doesn't exist.") from None
+    return s
+
+
+def _move_day(t, day):
+    """Replace the YYYY-MM-DD prefix of t with day, keeping any time-of-day/offset suffix."""
+    s = str(t or "")
+    return day + s[10:] if len(s) >= 10 else day
+
+
+def shifted(t, days, mins=0):
+    """The ISO time (or bare day) t moved by whole days, its time of day and offset kept as written; mins, those of a
+    clock change (dates.js dayShift), move its clock too, where it has one to read: a bare day moves by the days alone.
+    ValueError or OverflowError where there's no such day."""
+    s, by = str(t or ""), timedelta(days=days)
+    day = date.fromisoformat(s[:10])
+    if not mins or not _CLOCK.match(s):
+        return (day + by).isoformat() + s[10:]
+    at = datetime.fromisoformat(s[:16]) + by + timedelta(minutes=mins)
+    return at.date().isoformat() + s[10] + at.strftime("%H:%M") + s[16:]
+
+
+def day_shift(t, day, days=None, mins=None):
+    """(days, minutes) a result imported with the time t moves to be on day. A time with an offset shows on its viewer's
+    day, which may be the one beside the day it's written with (03:00Z is the evening before in New York), so the page
+    says how far (dates.js dayShift); without that, and for a time without an offset, whose day is the one written for
+    everyone, from the day written to day. EditError where it can't be, or isn't about day."""
+    try:
+        if days is None or not _OFFSET.search(str(t)):
+            return (date.fromisoformat(day) - date.fromisoformat(str(t)[:10])).days, 0
+        mins = mins or 0
+        # a day shown is at most the 26 hours between two zones from the one written
+        if abs(days) <= DAYS_MOST and abs(mins) <= MINS_MOST \
+                and abs((date.fromisoformat(shifted(t, days, mins)[:10]) - date.fromisoformat(day)).days) <= 2:
+            return days, mins
+    except (ValueError, OverflowError):
+        pass
+    raise EditError("This result's date can't be changed to that.")
+
+
+def moved_by(t, to):
+    """(days, minutes) from the time t to the time to, the same but for its day and its clock (as shifted() moves one)."""
+    days = (date.fromisoformat(to[:10]) - date.fromisoformat(t[:10])).days
+    if t[10:16] == to[10:16]:
+        return days, 0
+    off = datetime.fromisoformat(to[:16]) - datetime.fromisoformat(shifted(t, days)[:16])
+    return days, int(off.total_seconds() // 60)
+
+
+def result_shift(value):
+    """(days, minutes) of a result_day edit's value, or EditError."""
+    valid_day(value.get("day"))
+    days, mins = value.get("days"), value.get("mins", 0)
+    if type(days) is not int or type(mins) is not int or abs(days) > DAYS_MOST or abs(mins) > MINS_MOST:
+        raise EditError("How far to move the result isn't a number of days.")
+    return days, mins
 
 
 # ---------------------------------------------------------------- keys
@@ -239,6 +311,362 @@ def source_of(imp):
     return f"{imp.get('origin') or ''}|{imp.get('format') or ''}"
 
 
+def _apply_result_days(rd_rows, events, details, labs, days):
+    """Apply result_day edits to labs, events and details before normal event edits, merges, crossmatch and lab days.
+    Moves each matching point by its edit's days (shifted: its time of day kept) and moves its drawer row into a labitem/lab day
+    on the target day (updating in place when all rows of a labitem/lab day move together, splitting otherwise).
+    Returns (listed_entries, changed_any_event_time)."""
+    from . import crossmatch
+    rd_map = {}   # original point_key -> (row, value)
+    bad = []
+    for r, value in rd_rows:
+        try:
+            key = crypto.dec(r["target_key"])
+            by = result_shift(value)
+        except (EditError, TypeError, ValueError, KeyError):
+            bad.append((r, value))
+            continue
+        rd_map[key] = (r, value, by)
+    if not rd_map:
+        return [_rd_entry(r, value, [], False) for r, value in bad], False
+
+    # A same_results link or "not the same" holds through a move: crossmatch.py keys a moved result by the time it was
+    # imported with (EDITED_DAY's "t", result_key), and moves EDITED_DAY's indexes when it leaves a linked point out.
+    # Match points in labs against original point_keys and move them
+    point_moves = []   # (series_dict, orig_p, to, edit_id); to: (its new day as written, its edit's (days, minutes))
+
+    def moved_to(t, to):   # the time of the event a result is in, moved as far as it, onto its day as written
+        try:
+            return _move_day(shifted(t, *to[1]), to[0])
+        except (ValueError, OverflowError):   # (an event whose own time isn't one: on the day alone)
+            return _move_day(t, to[0])
+
+    matched_edits = {}   # edit_id -> (r, value)
+    edit_events = {}   # edit_id -> list of event ids (lab day first)
+
+    for s in labs:
+        if not isinstance(s, dict) or s.get("watch"):
+            continue
+        changed_fields = set()
+        marks_add = {}
+        for field in ("pts", "txt"):
+            items = s.get(field)
+            if not isinstance(items, list) or not items:
+                continue
+            prefix = "" if field == "pts" else "t"
+            old_marks = s.get(EDITED_DAY) if isinstance(s.get(EDITED_DAY), dict) else {}
+            pairs = []
+            field_changed = False
+            for idx, p in enumerate(items):
+                existing_mark = old_marks.get(prefix + str(idx))
+                if isinstance(p, list) and p and (hit := rd_map.get(crossmatch.point_key(s, p))) is not None:
+                    r, value, by = hit
+                    orig_t = str(p[0])
+                    try:
+                        new_t = shifted(orig_t, *by)
+                    except (ValueError, OverflowError):   # no such day: the edit is listed as not found
+                        pairs.append((p, existing_mark))
+                        continue
+                    point_moves.append((s, p, (new_t[:10], by), r["id"]))
+                    matched_edits[r["id"]] = (r, value)
+                    edit_events.setdefault(r["id"], [])
+                    moved_p = [new_t, *p[1:]]
+                    mark = {"id": r["id"], "was": orig_t[:10], "t": orig_t}
+                    pairs.append((moved_p, mark))
+                    field_changed = True
+                else:
+                    pairs.append((p, existing_mark))
+            if field_changed:
+                pairs.sort(key=lambda x: str(x[0][0]) if isinstance(x[0], list) and x[0] else "")
+                s[field] = [x[0] for x in pairs]
+                for n, (_, m) in enumerate(pairs):
+                    if m is not None:
+                        marks_add[prefix + str(n)] = m
+                changed_fields.add(field)
+        if changed_fields:
+            drop_txt = "txt" in changed_fields
+            drop_pts = "pts" in changed_fields
+            kept = {k: v for k, v in (s.get(EDITED_DAY) or {}).items()
+                    if (k.startswith("t") and not drop_txt) or (not k.startswith("t") and not drop_pts)}
+            s[EDITED_DAY] = {**kept, **marks_add}
+
+    if not point_moves:
+        return [_rd_entry(r, value, [], False) for r, value in rd_rows], False
+
+    # Move drawer rows in labitem and lab day events
+    ev_by_id = {e["id"]: e for e in events if isinstance(e, dict) and "id" in e}
+    used_ids = set(ev_by_id)
+    any_moved = False
+
+    def fresh_id(base):
+        nid = base
+        while nid in used_ids:
+            nid += 2
+        used_ids.add(nid)
+        return nid
+
+    def _abn(rows_list):
+        return sum(1 for row in rows_list if isinstance(row, list) and len(row) > 4 and row[4])
+
+    def _slice_detail(d, idxs):
+        rows_list = d.get("rows") or []
+        sub_rows = [rows_list[i] for i in idxs]
+        out_d = {k: v for k, v in d.items() if k not in ("rows", "keys", ROWS_FROM, "fixed", "series")}
+        out_d["rows"] = sub_rows
+        for f in ("keys", ROWS_FROM):
+            if isinstance(d.get(f), list) and len(d[f]) == len(rows_list):
+                out_d[f] = [d[f][i] for i in idxs]
+        if isinstance(d.get("fixed"), dict):
+            names = {row[0] for row in sub_rows if isinstance(row, list) and row}
+            f_sub = {k: v for k, v in d["fixed"].items() if k in names}
+            if f_sub:
+                out_d["fixed"] = f_sub
+        return out_d
+
+    # Map labitem -> parent lab day event id and index lab days by (imp, day)
+    parent = {}
+    labdays_by = {}   # (imp, day) -> [lab day event]
+    for e in events:
+        if e.get("k") == "lab":
+            d = details.get(str(e["id"]))
+            labdays_by.setdefault((e.get("imp"), str(e.get("t") or "")[:10]), []).append(e)
+            if isinstance(d, dict) and isinstance(d.get("ids"), list):
+                for cid in d["ids"]:
+                    parent.setdefault(cid, e["id"])
+
+    # Build row lookup from un-moved events/details
+    lab_rows = crossmatch._rows({"events": events, "details": details})
+    _RES_SUB = re.compile(r"^(\d+) results?$")
+
+    def _sub_for(sub, n):
+        if isinstance(sub, str) and _RES_SUB.match(sub.strip()):
+            return f"{n} result{'s' if n != 1 else ''}"
+        return sub
+
+    def _pick_rows(candidates, s, orig_p):
+        if len(candidates) <= 1:
+            return candidates
+        # Disambiguate same-name same-value rows with different units (e.g. unitless vs "pts")
+        want_u = common.unit_key(s.get("unit"))
+        by_u = [(eid, ridx) for eid, ridx in candidates
+                if isinstance(r := (details.get(str(eid)) or {}).get("rows", [None])[ridx], list)
+                and common.unit_key(r[2] if len(r) > 2 else "") == want_u]
+        if by_u:
+            candidates = by_u
+        if len(candidates) <= 1:
+            return candidates
+        # Disambiguate duplicate-value draws on the same day at different times using labitem timestamp
+        pt_t = str(orig_p[0] or "")
+        for width in (len(pt_t), 16):
+            if width >= 16:
+                by_t = [(eid, ridx) for eid, ridx in candidates
+                        if str(ev_by_id.get(eid, {}).get("t") or "")[:width] == pt_t[:width]]
+                if by_t:
+                    return by_t
+        return candidates
+
+    row_moves = {}   # labitem_id -> {row_idx: (to, edit_id)}
+    for s, orig_p, to, edit_id in point_moves:
+        for eid, ridx in _pick_rows(crossmatch._at(lab_rows, s, orig_p), s, orig_p):
+            row_moves.setdefault(eid, {})[ridx] = (to, edit_id)
+
+    moved_items = {}   # labitem_id -> (imp, orig_day, to, [edit_ids])
+    new_items = []     # (new_item_id, imp, orig_ld_id, new_day, its time now, [edit_ids])
+
+    for eid, rmap in list(row_moves.items()):
+        e = ev_by_id.get(eid)
+        d = details.get(str(eid))
+        if e is None or not isinstance(d, dict) or not isinstance(d.get("rows"), list):
+            continue
+        rows_list = d["rows"]
+        orig_day = str(e.get("t") or "")[:10]
+        orig_t = str(e.get("t") or "")
+        by_day, first = {}, {}   # first: new day -> its first row's "to", which the labitem goes by
+        for ridx, (to, ed_id) in rmap.items():
+            by_day.setdefault(to[0], []).append((ridx, ed_id))
+            first.setdefault(to[0], to)
+        keep = [i for i in range(len(rows_list)) if i not in rmap]
+
+        if not keep and len(by_day) == 1:
+            # All rows of this labitem move to the same target day: move in place
+            new_day, pairs = next(iter(by_day.items()))
+            e["t"] = moved_to(orig_t, first[new_day])
+            any_moved = True
+            ed_ids = sorted({ed for _, ed in pairs})
+            if new_day != orig_day:
+                moved_items[eid] = (e.get("imp"), orig_day, first[new_day], ed_ids)
+            else:
+                ld_id = parent.get(eid)
+                for ed in ed_ids:
+                    if ld_id is not None:
+                        edit_events[ed].append(ld_id)
+                    edit_events[ed].append(eid)
+            continue
+
+        # Split rows across days (some kept on orig_day, or moved to multiple days)
+        day_groups = sorted(by_day.items())
+        for gidx, (new_day, pairs) in enumerate(day_groups):
+            idxs = sorted(r for r, _ in pairs)
+            ed_ids = sorted({ed for _, ed in pairs})
+            if not keep and gidx == 0:
+                # Reuse original labitem for the first moved group
+                new_d = _slice_detail(d, idxs)
+                details[str(eid)] = new_d
+                e["t"] = moved_to(orig_t, first[new_day])
+                if "sub" in e:
+                    e["sub"] = _sub_for(e["sub"], len(new_d["rows"]))
+                abn = _abn(new_d["rows"])
+                if abn:
+                    e["abn"] = abn
+                else:
+                    e.pop("abn", None)
+                any_moved = True
+                if new_day != orig_day:
+                    moved_items[eid] = (e.get("imp"), orig_day, first[new_day], ed_ids)
+                else:
+                    ld_id = parent.get(eid)
+                    for ed in ed_ids:
+                        if ld_id is not None:
+                            edit_events[ed].append(ld_id)
+                        edit_events[ed].append(eid)
+            else:
+                # Create a synthetic labitem event for this moved group
+                nid = fresh_id(SYNTH_BASE + min(ed_ids) * 2 + 1)
+                new_d = _slice_detail(d, idxs)
+                new_e = {k: v for k, v in e.items() if k not in ("key", "orig", IDENT)}
+                new_e["id"] = nid
+                new_e["t"] = moved_to(orig_t, first[new_day])
+                new_e["synthetic"] = True
+                if "sub" in new_e:
+                    new_e["sub"] = _sub_for(new_e["sub"], len(new_d["rows"]))
+                new_e[IDENT] = [f"result_day:{nid}"]
+                abn = _abn(new_d["rows"])
+                if abn:
+                    new_e["abn"] = abn
+                else:
+                    new_e.pop("abn", None)
+                events.append(new_e)
+                ev_by_id[nid] = new_e
+                details[str(nid)] = new_d
+                new_items.append((nid, e.get("imp"), parent.get(eid), new_day, new_e["t"], ed_ids))
+                any_moved = True
+
+        if keep:
+            kept_d = _slice_detail(d, keep)
+            details[str(eid)] = kept_d
+            if "sub" in e:
+                e["sub"] = _sub_for(e["sub"], len(kept_d["rows"]))
+            abn = _abn(kept_d["rows"])
+            if abn:
+                e["abn"] = abn
+            else:
+                e.pop("abn", None)
+            if (ld_id := parent.get(eid)) is not None:
+                days.add(str(ld_id))
+
+    # Update parent lab day events for moved and newly split labitems
+    item_labday = {}   # labitem_id -> final lab day id
+    emptied_days = set()
+
+    def _ensure_labday(imp, new_day, t, first_edit):
+        existing = labdays_by.get((imp, new_day))
+        if existing:
+            return existing[0]
+        ld_id = fresh_id(SYNTH_BASE + first_edit * 2)
+        ld_e = {"id": ld_id, "k": "lab", "imp": imp, "t": t,
+                "title": common.lab_day_title(0), "sub": "", "synthetic": True, IDENT: [f"result_day_day:{ld_id}"]}
+        events.append(ld_e)
+        ev_by_id[ld_id] = ld_e
+        details[str(ld_id)] = {"type": "labday", "ids": []}
+        labdays_by.setdefault((imp, new_day), []).append(ld_e)
+        return ld_e
+
+    # Check which lab days have ALL their items moving to the exact same new_day
+    old_day_targets = {}
+    for eid, (imp, orig_day, to, _) in moved_items.items():
+        ld_id = parent.get(eid)
+        if ld_id is not None:
+            old_day_targets.setdefault(ld_id, []).append((eid, to))
+
+    moved_whole_days = {}
+    for ld_id, items_list in old_day_targets.items():
+        ld_e = ev_by_id.get(ld_id)
+        ld_d = details.get(str(ld_id)) if ld_e else None
+        if not ld_e or not isinstance(ld_d, dict) or not isinstance(ld_d.get("ids"), list):
+            continue
+        target_days = {to[0] for _, to in items_list}
+        all_ids = [i for i in ld_d["ids"] if i in ev_by_id]
+        if (len(target_days) == 1 and len(items_list) == len(all_ids)
+                and not labdays_by.get((ld_e.get("imp"), next(iter(target_days))))):
+            nd = next(iter(target_days))
+            old_key = (ld_e.get("imp"), str(ld_e.get("t") or "")[:10])
+            if old_key in labdays_by:
+                labdays_by[old_key] = [x for x in labdays_by[old_key] if x["id"] != ld_id]
+            ld_e["t"] = moved_to(ld_e.get("t"), items_list[0][1])
+            labdays_by.setdefault((ld_e.get("imp"), nd), []).append(ld_e)
+            days.add(str(ld_id))
+            moved_whole_days[ld_id] = nd
+            any_moved = True
+            for eid, _ in items_list:
+                item_labday[eid] = ld_id
+
+    for eid, (imp, orig_day, (new_day, _), ed_ids) in moved_items.items():
+        old_ld_id = parent.get(eid)
+        if old_ld_id in moved_whole_days:
+            target_ld_id = old_ld_id
+        else:
+            if old_ld_id is not None and str(old_ld_id) in details:
+                old_d = details[str(old_ld_id)]
+                if isinstance(old_d.get("ids"), list):
+                    old_d["ids"] = [i for i in old_d["ids"] if i != eid]
+                    days.add(str(old_ld_id))
+                    if not old_d["ids"]:
+                        emptied_days.add(old_ld_id)
+            target_ld = _ensure_labday(imp, new_day, ev_by_id[eid].get("t"), min(ed_ids))
+            td = details[str(target_ld["id"])]
+            if eid not in td["ids"]:
+                td["ids"].append(eid)
+            days.add(str(target_ld["id"]))
+            target_ld_id = target_ld["id"]
+        item_labday[eid] = target_ld_id
+        for ed in ed_ids:
+            edit_events[ed].extend([target_ld_id, eid])
+
+    for nid, imp, old_ld_id, new_day, t, ed_ids in new_items:
+        target_ld = _ensure_labday(imp, new_day, t, min(ed_ids))
+        td = details[str(target_ld["id"])]
+        if nid not in td["ids"]:
+            td["ids"].append(nid)
+        days.add(str(target_ld["id"]))
+        item_labday[nid] = target_ld["id"]
+        for ed in ed_ids:
+            edit_events[ed].extend([target_ld["id"], nid])
+
+    if emptied_days:
+        events[:] = [e for e in events if e["id"] not in emptied_days]
+        for ld_id in emptied_days:
+            details.pop(str(ld_id), None)
+
+    out = [_rd_entry(r, value, [], False) for r, value in bad]
+    bad_ids = {r["id"] for r, _ in bad}
+    for r, value in rd_rows:
+        if r["id"] in bad_ids:
+            continue
+        if r["id"] in matched_edits:
+            _, mv = matched_edits[r["id"]]
+            hits = list(dict.fromkeys(edit_events.get(r["id"]) or []))
+            out.append(_rd_entry(r, mv, hits, True))
+        else:
+            out.append(_rd_entry(r, value, [], False))
+    return out, any_moved
+
+
+def _rd_entry(r, value, hits, found):
+    v = {k: x for k, x in (value or {}).items() if k not in ("was", "by")}
+    return {"id": r["id"], "action": r["action"], "found": found, "ids": hits, "value": v,
+            "was": (value or {}).get("was"), "by": r["username"] or (value or {}).get("by"), "at": r["at"]}
+
+
 def apply(db, pid, data):
     """Apply the profile's edits to its assembled records (the page's shape, see records.py) and list them under
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
@@ -249,13 +677,22 @@ def apply(db, pid, data):
     data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them
     if not rows:
         return data
-    events, details, costs = data.get("events") or [], data.get("details") or {}, data.get("costs") or []
+    events, details, costs = list(data.get("events") or []), data.get("details") or {}, data.get("costs") or []
+    labs = data.get("labs") or []
+    hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
+    days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
+
+    rd_rows = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in rows if r["action"] == "result_day"]
+    event_rows = [r for r in rows if r["action"] != "result_day"]
+    if rd_rows:
+        rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days)
+        listed.extend(rd_listed)
+        moved = moved or rd_moved
+
     index = {}
     for e in events:
         for k in keys_of(e):
             index.setdefault(k, []).append(e)
-    hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
-    days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
 
     def entry(r, value, hits, found):
         v = {k: x for k, x in (value or {}).items() if k not in ("was", "by")}
@@ -307,7 +744,7 @@ def apply(db, pid, data):
                     e["title"] = value["title"]
         listed.append(entry(r, value, hits, bool(hits)))
 
-    for r in sorted(rows, key=lambda r: (r["action"] == "merge", r["id"])):
+    for r in sorted(event_rows, key=lambda r: (r["action"] == "merge", r["id"])):
         value = _dec(r["value"]) or {}
         if r["action"] == RULE:
             rules.append((r, value))
@@ -381,7 +818,7 @@ def apply(db, pid, data):
     common.lab_days_counted(events, details, days)   # (#889) a lab day said for what it lists now
     if moved:
         events.sort(key=lambda e: str(e.get("t") or ""))
-    data.update(events=events, details=details, costs=costs, edits=sorted(listed, key=lambda x: x["id"]))
+    data.update(events=events, details=details, labs=labs, costs=costs, edits=sorted(listed, key=lambda x: x["id"]))
     return data
 
 
@@ -601,6 +1038,39 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
     return eid, e
 
 
+def _day_value(day, by, was, batch=None):
+    days, mins = by or day_shift(was["t"], day)
+    return {"day": day, "days": days, **({"mins": mins} if mins else {}), "was": was, **({"batch": batch} if batch else {})}
+
+
+def add_result_day(db, pid, uid, key, day, was, by=None):
+    """Record a result_day edit for the lab result identified by its original point_key `key`: day, the day it's to show
+    on; by, how far that is from its time as imported (day_shift; None: from the day that's written with).
+    Replaces any existing result_day edit for the same key. Call inside a transaction. Returns the edit's id, or None
+    for a result moved back to its own day: no edit is left."""
+    eid = _put_result_day(db, pid, uid, key, _day_value(valid_day(day), by, was))
+    _bump(db, pid)
+    return eid
+
+
+def _put_result_day(db, pid, uid, key, value):
+    """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit)."""
+    db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, target_hash(key)))
+    return _insert(db, pid, uid, "result_day", key, value) if value["days"] or value.get("mins") else None
+
+
+def add_result_day_batch(db, pid, uid, items, day):
+    """Record result_day edits for several results [(point_key, was) or (point_key, was, by), ...] at once under one
+    batch id, each as add_result_day. Call inside a transaction. Returns the ids of the edits there are."""
+    day = valid_day(day)
+    if not items:
+        raise EditError("No results to move.")
+    batch = secrets.token_hex(8) if len(items) > 1 else None
+    ids = [_put_result_day(db, pid, uid, key, _day_value(day, by[0] if by else None, was, batch)) for key, was, *by in items]
+    _bump(db, pid)
+    return [i for i in ids if i is not None]
+
+
 def add_batch(db, pid, uid, action, event_id, also=(), title=None, k=None, rule=False):
     """A rename or a change of category made to the open event and, at once, to the similar entries chosen (`also`,
     ids from similar()), and, for a change of category with `rule`, kept for new imports from that source. One undo
@@ -637,13 +1107,14 @@ def similar(db, pid, event_id):
     data = records.assemble(db, pid) or {}
     events = data.get("events") or []
     e = next((x for x in events if x.get("id") == int(event_id)), None)
-    if e is None:
+    if e is None or e.get("synthetic"):
         raise EditError("There's no such event in this profile's records.")
     imps = data.get("imports") or {}
     imp = imps.get(str(e.get("imp"))) or {}
     src, title = source_of(imp), str(e.get("title") or "").strip().casefold()
     items = [{"id": x["id"], "t": x.get("t"), "title": x.get("title")} for x in events
-             if x is not e and x.get("k") == e.get("k") and str(x.get("title") or "").strip().casefold() == title
+             if x is not e and not x.get("synthetic") and x.get("k") == e.get("k")
+             and str(x.get("title") or "").strip().casefold() == title
              and source_of(imps.get(str(x.get("imp"))) or {}) == src]
     return {"event": {"k": e.get("k"), "title": e.get("title")}, "source": src,
             "label": imp.get("name") or imp.get("label") or "", "items": items}

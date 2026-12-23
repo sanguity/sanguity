@@ -9,6 +9,7 @@ needs no change here: add its module and a fixture folder.
 
   python -m unittest discover -s tests -p "test_importer*.py" -v
 """
+import unittest.mock
 import glob, json, os, re, shutil, subprocess, sys, tempfile, types, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,12 +62,17 @@ class Registry(unittest.TestCase):
                 f.write(body.encode() if isinstance(body, str) else body)
             return path
 
-        files = {"lab 1383.csv": write("lab 1383.csv", "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")}
+        files = {"lab 1383.csv": write("lab 1383.csv", "Date,Lab test\n2025-03-14,Hemoglobin (fictional)\n")}
         seen = []
         with self.assertRaises(ValueError) as cm:
             reg.read(seen.append, None, files, False)
         self.assertEqual((seen, str(cm.exception)), (["csv"], csv_labs.refusal(files)))
         self.assertIn("no column for the result value", str(cm.exception))
+        near = {"near 1383.csv": write("near 1383.csv", "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")}
+        seen = []
+        got = reg.read(seen.append, None, near, False)
+        self.assertEqual((seen, got["importer"], got["problems"]), (["csv"], "csv", []))
+        self.assertIn("near 1383.csv", got["columns"])
         files["photo.jpg"] = write("photo.jpg", b"\xff\xd8not records")   # not spreadsheets alone: nothing answers
         seen = []
         self.assertIsNone(reg.read(seen.append, None, files, False))
@@ -125,6 +131,18 @@ class Registry(unittest.TestCase):
         o["data"]["problems"] = [{"name": "A", "key": "x:p1"}, {"name": "B", "key": "x:p1"}]
         o["data"]["upcoming"] = [{"t": "2026-12-01", "key": "x:1"}, {"t": "2026-12-02", "key": ""}]
         self.assertEqual(reg.check(o), ["problems 1: key 'x:p1' is used twice", "upcoming 1: key must be a non-empty string"])
+
+    def test_a_key_is_shared_only_between_an_exports_imports(self):   # #2041
+        """check(…, imports=True), a Sanguity export's: records of two imports may share a key, two of one never; every
+        other importer's never, whatever import its records say."""
+        v = lambda i, imp: {"id": i, "t": "2026-01-01", "k": "visit", "title": "V", "key": "x:1", "imp": imp}   # noqa: E731
+        out = lambda *imps: {"data": {"events": [v(i, x) for i, x in enumerate(imps, 1)], "details": {}, "costs": [],   # noqa: E731
+                                      "labs": [{"name": "L", "pts": [], "key": "loinc:1", "imp": x} for x in imps]}}
+        self.assertEqual(reg.check(out(1, 2), imports=True), [])
+        twice = ["event 2: key 'x:1' is used twice", "lab series 'L': key 'loinc:1' is used twice"]
+        self.assertEqual(reg.check(out(1, 1), imports=True), twice)
+        self.assertEqual(reg.check(out(1, 2)), twice)
+        self.assertEqual([m.NAME for m in reg.importers() if getattr(m, "IMPORTS", False)], ["sanguity"])
 
     def test_long_titles_names_and_units(self):
         """(#1186) a title, a lab series' name or unit over MAX_NAME is refused: a visit titled 50,000 spaces and "a"
@@ -803,6 +821,33 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         with open(os.path.join(FIXTURES, "build", "expected-all.json"), "rb") as f:
             self.assertEqual(self.build("all-sources.json", wrapper), f.read())
 
+    def test_a_file_that_cant_be_opened_stops_the_build(self):
+        """An export's file the disk can't read stops the build with a message, and the last build stays: one without that
+        file's records would have taken its place."""
+        wrapper = """
+import builtins, errno, runpy, sys
+real = builtins.open
+def failing(path, *a, **k):
+    if "otherclinic" in str(path) and str(path).endswith("_raw.json"):
+        raise OSError(errno.EIO, "Input/output error", str(path))
+    return real(path, *a, **k)
+builtins.open = failing
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "data.json")
+            with open(out, "w") as f:
+                f.write("the last build")
+            r = subprocess.run([sys.executable, "-I", "-c", wrapper, os.path.join(ROOT, "build.py"), "--config",
+                                os.path.join(FIXTURES, "build", "sources.json"), "--out", out], capture_output=True, text=True,
+                               env={k: v for k, v in os.environ.items() if k != "RECORDS_ROOT"})
+            self.assertEqual(r.returncode, 1)
+            self.assertRegex(r.stderr, r"otherclinic-20261020: a file couldn't be opened or read, so nothing was built: .*Input/output")
+            self.assertNotIn("Traceback", r.stderr)
+            with open(out) as f:
+                self.assertEqual(f.read(), "the last build")
+
 
 class BuildVitals(unittest.TestCase):
     """Clinic vitals from Epic visit records through build.py: a reading repeated in two exports counts once, but two
@@ -840,6 +885,17 @@ class BuildVitals(unittest.TestCase):
         bp = next(s for s in data["labs"] if s["name"] == "Blood pressure, systolic")
         self.assertEqual(bp["panel"], "Vitals")
         self.assertEqual([p[:2] for p in bp["pts"]], [["2026-04-01T09:15:00", 128], ["2026-04-01T18:40:00", 128]])
+
+
+class ChildEnvironment(unittest.TestCase):
+    def test_the_child_gets_the_paths_it_needs_and_none_of_the_servers_secrets(self):
+        from server import sandbox
+        secrets = {"SANGUITY_TEST_TOKEN": "t", "SMTP_PASSWORD": "p", "HTTPS_PROXY": "http://proxy.invalid:3128", "OIDC_CLIENT_SECRET": "s"}
+        keep = {"SANGUITY_KEY_FILE": "/run/secrets/sanguity/data_key", "SANGUITY_DATA": "/data", "TZ": "UTC"}
+        with unittest.mock.patch.dict(os.environ, {**secrets, **keep}):
+            got = sandbox.run("tests.sandbox_probe:environment")
+        self.assertEqual({k: v for k, v in got.items() if k in secrets}, {}, "no secret reaches the child")
+        self.assertEqual({k: v for k, v in got.items() if k in keep}, keep, "the paths it opens its files by do")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ with them, so a typed result gets the same keys, names, ranges and flags as the 
 import codecs
 import collections
 import csv
+import difflib
 import hashlib
 import io
 import os
@@ -33,7 +34,7 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, NUMBER, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
+from .common import (BOUNDS, Check, NUMBER, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
                      range_part, range_text, report_flag, series_name)
 
 NAME = "csv"
@@ -42,7 +43,8 @@ SOURCE = "CSV"   # source tag on lab points and lab-day events
 
 EXTENSIONS = (".csv", ".tsv", ".txt")
 MAX_BYTES = 50 * 1024 * 1024
-HEADER_SCAN = 10   # a title or export note may sit above the header row
+HEAD_BYTES = 16384   # what's read of a file to recognise it, or to match its columns
+HEADER_SCAN = 10   # a title or export note may sit above the header row: rows with anything in them, looked through for it
 
 # field -> header spellings, compared after lower-casing and turning punctuation into spaces
 FIELDS = {
@@ -161,21 +163,108 @@ def _delimiter(line):
     return max("\t;,", key=lambda c: (counts[c], c == "\t", c == ";"))
 
 
+# (#1383) a header row: its line (0-based), the line after it (a quoted cell may hold line breaks), the delimiter, its
+# cells, {field: column index} of those recognised, and whether it's only the file's first row, as no row above its
+# results holds column names
+Header = collections.namedtuple("Header", "line end delim cells cols unnamed")
+_SEP_LINE = re.compile(r'\s*+"?sep=([;,\t|])"?[;,\t| ]*+$', re.I)   # Excel's own first line, "sep=;": the file's delimiter
+MIN_COLS = 3   # the date, the test and the value: a row of column names nobody recognises has as many
+
+
+def _sep_line(lines):
+    """(its index, the delimiter) of a "sep=;" line, the file's first with anything in it; (None, None) without one."""
+    for i, line in enumerate(lines):
+        if line.strip():
+            m = _SEP_LINE.match(line)
+            return (i, m.group(1)) if m else (None, None)
+    return None, None
+
+
+def _record(lines, i, delim=None):
+    """The row that starts at a line: (the line after it, its delimiter, its cells). A quoted cell may hold line breaks;
+    a quote mark not closed within HEADER_SCAN lines is a stray one, and the row that line alone."""
+    n, odd = 1, lines[i].count('"') % 2
+    while odd and n < HEADER_SCAN and i + n < len(lines):
+        odd ^= lines[i + n].count('"') % 2
+        n += 1
+    text = lines[i] if odd else "\n".join(lines[i:i + n])
+    delim = delim or _delimiter(text)
+    reader = csv.reader(io.StringIO(text), delimiter=delim)
+    try:
+        cells = next(reader, [])
+    except csv.Error:   # (a cell longer than csv takes)
+        return i + 1, delim, []
+    return i + max(1, reader.line_num), delim, cells
+
+
+def _date_at(cells):
+    """The first column of a row that holds a date, or None. (A longer cell than any date is a note.)"""
+    return next((k for k, c in enumerate(cells) if len(c) <= 80 and _date_parts(c)), None)
+
+
+def _holds_data(cells):
+    """Whether a cell of a row reads as a date or as a number alone, as a result's do and a column's name doesn't."""
+    if _date_at(cells) is not None:
+        return True
+    hits = (_VALUE_RE.match(c.strip()) for c in cells if len(c) <= 80)
+    return any(m and not m.group(3) for m in hits)
+
+
 def _header(lines):
-    """(index, delimiter, cells, columns) of the best header row among the first lines."""
-    best = None
-    for i, line in enumerate(lines[:HEADER_SCAN]):
-        if not line.strip():
+    """The Header of a spreadsheet's lines, or None when they hold nothing. The first row among HEADER_SCAN naming every
+    REQUIRED column; else (#1383), of the rows above the first result, never a row that holds a date or a number (_holds_data:
+    "low" or "Normal" in a result is a column's name too): the one naming most of them where one names two, else the first
+    of at least MIN_COLS names that a row under it is as wide as, a title above it left out; else the file's first row,
+    `unnamed` where every row that could be one holds data. What's above it is for the caller to say (_rows)."""
+    at, sep = _sep_line(lines)
+    i, rows = 0 if at is None else at + 1, []
+    while i < len(lines) and len(rows) < HEADER_SCAN:
+        if not lines[i].strip():
+            i += 1
             continue
-        d = _delimiter(line)
-        cells = next(csv.reader([line], delimiter=d), [])
-        cols = _columns(cells)
-        score = sum(f in cols for f in REQUIRED) * 10 + len(cols)
-        if best is None or score > best[0]:
-            best = (score, i, d, cells, cols)
-        if all(f in cols for f in REQUIRED):
-            break
-    return best[1:] if best else None
+        end, d, cells = _record(lines, i, sep)
+        if any(_shown(c) for c in cells):
+            rows.append(Header(i, end, d, cells, _columns(cells), False))
+            if all(f in rows[-1].cols for f in REQUIRED):
+                return rows[-1]
+        i = end
+    if not rows:
+        return None
+    filled = [sum(bool(_shown(c)) for c in r.cells) for r in rows]
+    # the results' rows: those with a date in the column where the last of them has one (a title's "Date of birth" aside)
+    dated = [(n, _date_at(r.cells)) for n, r in enumerate(rows) if filled[n] >= MIN_COLS]
+    dated = [(n, k) for n, k in dated if k is not None]
+    first = next((n for n, k in dated if k == dated[-1][1]), len(rows))
+    named = [n for n in range(first) if not _holds_data(rows[n].cells)]
+
+    def required(n):
+        return sum(f in rows[n].cols for f in REQUIRED)
+
+    best = max(named, key=lambda n: (required(n), len(rows[n].cols)), default=None)
+    if best is not None and required(best) >= 2:
+        return rows[best]
+    for least in (MIN_COLS, 2):   # (2: a column or more without a name)
+        wide = [n for n in named if len(rows[n].cells) >= MIN_COLS and filled[n] >= least]
+        for n in wide:
+            if any(len(_record(lines, r.line, rows[n].delim)[2]) == len(rows[n].cells) for r in rows[n + 1:]):
+                return rows[n]
+        if wide:
+            return rows[wide[0]]
+    if best is not None:
+        return rows[best]
+    return rows[0]._replace(unnamed=True)
+
+
+def lookup_headers(cells):
+    """(#1383) A header row's cells as a matched layout keeps them: _shown, each at most MAX_HEADER characters."""
+    return [_shown(c)[:MAX_HEADER] for c in cells]
+
+
+def same_headers(kept, headers):
+    """(#1383) Whether a remembered layout's header row is exactly this file's (lookup_headers of each): a sign left out by
+    even_header may be all that tells two columns apart ("Result %", "Result #"). Not where a name was cut at MAX_HEADER,
+    as what follows isn't known."""
+    return list(kept) == list(headers) and all(len(h) < MAX_HEADER for h in headers)
 
 
 def _candidates(files):
@@ -190,13 +279,13 @@ def detect(files):
     best = 0.0
     for _, path in _candidates(files):
         try:
-            text = _read_text(path, limit=16384)
+            text = _read_text(path, limit=HEAD_BYTES)
         except OSError:
             continue
         h = _header(text.split("\n"))
         if not h:
             continue
-        cols = h[3]
+        cols = h.cols
         if not all(f in cols for f in REQUIRED):
             score = 0.1 if sum(f in cols for f in REQUIRED) == 2 else 0.0   # close enough to offer the mapper
         else:
@@ -207,10 +296,112 @@ def detect(files):
 
 
 
+def even_header(h):
+    """A header evened out for comparing header rows across uploads: letters, marks and digits in any script
+    (Unicode categories L, M and N; NFKC, case folded), each run of the rest (spaces, punctuation, symbols,
+    underscores) one space."""
+    kept = (c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFKC", h or "").casefold())
+    return " ".join("".join(kept).split())
+
+
+def sniff(files):
+    """(#1383) Header cells, sample data rows and column guesses for an upload of unrecognised spreadsheets.
+
+    Returns {rel: {"headers": [...], "lookup_headers": [...], "files": {rel: its header row's line, 0-based}, "sample":
+    [[...]], "guess": {str(idx): {"field": f, "guessed": bool}}}}, one entry (its first file's) for the files with exactly
+    the same header row, when every
+    kept file is in EXTENSIONS and has a header row of at least SNIFF_MIN_COLS cells (at most SNIFF_MAX_COLS) and at
+    least one data row; else None so refusal() still handles files that can't be a lab spreadsheet. parse is
+    given lookup_headers and each file's line back (header_rows), and reads with that row alone. Headers are cut to
+    SNIFF_HEADER_CHARS and sample cells to SNIFF_CELL_CHARS, with control and direction characters stripped (_shown)."""
+    if not only_spreadsheets(files):
+        return None
+    cands = _candidates({r: p for r, p in files.items() if _kept(r)})
+    if not cands:
+        return None
+    out, by_row = {}, {}
+    for rel, path in cands:
+        try:
+            text = _head(path)
+        except (OSError, UnicodeError):
+            return None
+        lines = text.split("\n")
+        h = _header(lines)
+        if not h:
+            return None
+        raw_cells, delim = h.cells, h.delim
+        if h.unnamed or len(raw_cells) < SNIFF_MIN_COLS or len(raw_cells) > SNIFF_MAX_COLS:
+            return None   # (unnamed: its first result would be taken for the column names, and lost)
+        full = lookup_headers(raw_cells)
+        headers = [name[:SNIFF_HEADER_CHARS] for name in full]
+        body = "\n".join(lines[h.end:])
+        sample = []
+        try:
+            for cells in csv.reader(io.StringIO(body), delimiter=delim):
+                cleaned = [_shown(cells[j])[:SNIFF_CELL_CHARS] if j < len(cells) else "" for j in range(len(headers))]
+                if not any(cleaned):
+                    continue
+                sample.append(cleaned)
+                if len(sample) >= SNIFF_SAMPLE_ROWS:
+                    break
+        except csv.Error:
+            return None
+        if not sample:
+            return None
+        one = by_row.get(tuple(full))
+        if one:   # matched once, with the first of them
+            one["files"][rel] = h.line
+            one["sample"] += sample[:SNIFF_SAMPLE_ROWS - len(one["sample"])]
+            continue
+        guess, used = {}, set()
+        for j, cell in enumerate(raw_cells):
+            f = _field(cell)
+            if f and f not in used:
+                guess[str(j)] = {"field": f, "guessed": False}
+                used.add(f)
+        for j, cell in enumerate(raw_cells):
+            if str(j) in guess or len(cell) > MAX_HEADER:
+                continue
+            n = _norm(cell)
+            if not n:
+                continue
+            hits = difflib.get_close_matches(n, _LOOKUP, n=3, cutoff=SNIFF_FUZZ)
+            if not hits:
+                b = bare_header(cell)
+                if b:
+                    hits = difflib.get_close_matches(b, _LOOKUP, n=3, cutoff=SNIFF_FUZZ)
+            for match in hits:
+                f = _LOOKUP[match]
+                if f not in used:
+                    guess[str(j)] = {"field": f, "guessed": True}
+                    used.add(f)
+                    break
+        out[rel] = by_row[tuple(full)] = {"headers": headers, "lookup_headers": full, "files": {rel: h.line},
+                                          "sample": sample, "guess": guess}
+    return out or None
+
+
+MAX_LAYOUTS = 10   # different header rows matched in one upload
+
+
+def too_many(n):
+    """(#1383) An upload with more different header rows than are matched at once (MAX_LAYOUTS), refused in these words."""
+    return (f"These spreadsheets have {n} different rows of column names, and at most {MAX_LAYOUTS} can be matched at a time. "
+            f"Upload fewer of them together: spreadsheets with the same column names are matched once.")
+
+
+def header_rows(sniffed):
+    """(#1383) parse's header_rows for every file of what sniff() returned (or of what was matched from it)."""
+    return {rel: {"line": line, "headers": x["lookup_headers"]} for x in sniffed.values() for rel, line in x["files"].items()}
+
+
 # ------------------------------------------------------------------ refused (#1383)
 # An upload of spreadsheets alone that no importer recognises is refused as a lab spreadsheet, saying what it lacks,
 # not as unknown (importers.read asks an importer's refusal when nothing matches). It reads what detect reads (the first
 # 16 KB of each), in the child; what it names is bounded, as it's the job's message.
+SNIFF_MIN_COLS, SNIFF_MAX_COLS = MIN_COLS, 500
+SNIFF_HEADER_CHARS, SNIFF_CELL_CHARS, SNIFF_SAMPLE_ROWS = 80, 60, 5
+SNIFF_FUZZ = 0.85
 NEEDS = ("A lab spreadsheet needs a column for the date, the test name and the result value (headers such as “Date”, "
          "“Test” and “Value”), and can have the unit and the reference range too.")
 SAID_FILES, SAID_COLUMNS, SAID_CHARS = 3, 12, 40   # at most: spreadsheets named, columns found in one, characters of a name
@@ -233,6 +424,7 @@ def only_spreadsheets(files):
 def _shown(text):
     """(#1383) A file's or a column's name as the refusal says it: no controls, line separators or direction controls (a
     right-to-left override would turn the words after it round, #1747; ZWJ/ZWNJ kept, as ecard's), spaces collapsed."""
+    text = text.replace("\n", " ").replace("\t", " ")   # (a column's name on two lines, #1383)
     return " ".join("".join(c for c in text if c not in _DIRECTION and unicodedata.category(c) not in ("Cc", "Zl", "Zp")).split())
 
 
@@ -242,7 +434,7 @@ def _file(rel):
     return name if len(name) <= SAID_PATH else "…" + name[-SAID_PATH:]
 
 
-def _head(path, limit=16384):
+def _head(path, limit=HEAD_BYTES):
     """(#1383) What detect reads of a file (16 KB), decoded as _read_text does."""
     return _read_text(path, limit=limit)
 
@@ -278,14 +470,17 @@ def refusal(files):
             h = _header(_head(path).split("\n"))
         except (OSError, UnicodeError):   # unreadable, or a UTF-16 mark before what isn't UTF-16: no column names
             h = None
-        lacks = [DESCRIBE[f] for f in REQUIRED if not h or f not in h[3]]
+        lacks = [DESCRIBE[f] for f in REQUIRED if not h or f not in h.cols]
         if not lacks:   # (detect would have matched it: here only when detect failed on another file)
             continue
-        if not h or not any(_shown(c) for c in h[2]):
+        if not h:
             said.append(f"{_file(rel)} has nothing Sanguity could read as column names.")
+        elif h.unnamed:   # (#1383) never its first result said as "Columns found"
+            said.append(f"{_file(rel)} has no row of column names above its results, so it can't be read as a lab "
+                        f"spreadsheet.")
         else:
             said.append(f"{_file(rel)} has no column for {_either(lacks)}, so it can't be read as a lab spreadsheet. "
-                        f"Columns found: {_named(h[2])}.")
+                        f"Columns found: {_named(h.cells)}.")
     if not said:   # (only when detect failed on a file this reads whole: today's words, not NEEDS alone)
         return None
     if more:
@@ -459,7 +654,10 @@ class _Warnings:
             # a value that isn't a number at all ("Negative", or a typo such as "abc"), as Type them in's note says it
             # (routes_manual.read, #1356: the review counted "abc" as a result and said nothing)
             "text": lambda n: f"{n} value{'s' if n != 1 else ''} {'aren' if n != 1 else 'isn'}'t a number, so "
-                              f"{'they were' if n != 1 else 'it was'} kept as a text result, not charted"}
+                              f"{'they were' if n != 1 else 'it was'} kept as a text result, not charted",
+            # (#1383) a whole number, digits in the cell after it that a comma without quote marks may have cut off
+            "comma": lambda n: f"{n} value{'s' if n != 1 else ''} may go on after the comma, but {'were' if n != 1 else 'was'} "
+                               f"read as {'whole numbers' if n != 1 else 'a whole number'}: check {'them' if n != 1 else 'it'}"}
 
     def __init__(self):
         self.plain, self.kinds, self.unread = [], collections.OrderedDict(), collections.OrderedDict()
@@ -503,53 +701,193 @@ def _resolve_mapping(header, mapping):
     return cols
 
 
-def _missing_message(rel, header, cols):
+def _missing_message(rel, h, cols):
     missing = [f for f in REQUIRED if f not in cols]
     names = " and ".join(DESCRIBE[f] for f in missing)
     examples = "; ".join(f"{DESCRIBE[f]}: " + ", ".join(repr(s.title()) for s in FIELDS[f][:3]) for f in missing)
-    found = ", ".join(h.strip() for h in header if h.strip()) or "nothing"
+    found = ", ".join(c.strip() for c in h.cells if c.strip()) or "nothing"
+    alone = ", or upload it on its own to choose its columns by hand" if len(h.cells) >= MIN_COLS and not h.unnamed else ""
     return (f"{rel} has no column for {names}. Name the column{'s' if len(missing) > 1 else ''} with a header "
-            f"such as {examples}, or choose the columns by hand. Columns found: {found}.")
+            f"such as {examples}{alone}. Columns found: {found}.")
 
 
-def _rows(rel, path, mapping):
-    """(cells of each data row with its line number, columns, delimiter) for one file."""
+_END = "\x1eend of the file\x1e"   # a row put after the last: read inside another, a quote mark was never closed
+
+
+def _rows(rel, path, mapping, exact=False, header_row=None):
+    """(cells of each data row with its line number, columns, the Header, lines above it to say, lines read
+    inside a quote mark left open) for one file, lines as 1-based numbers. header_row (#1383): {"line", "headers"}, the
+    row sniff() found and its lookup_headers: read with that row, and no other; ValueError when the file's isn't it."""
     text = _read_text(path)
     lines = text.split("\n")
-    h = _header(lines)
+    if header_row is not None:
+        at, sep = header_row["line"], _sep_line(lines)[1]
+        end, delim, cells = _record(lines, at, sep) if at < len(lines) else (at, ",", [])
+        if lookup_headers(cells) != header_row["headers"]:
+            raise ValueError(f"{rel}'s column names aren't the ones its columns were matched to.")
+        h = Header(at, end, delim, cells, _columns(cells), False)
+    else:
+        h = _header(lines)
     if not h:
         raise ValueError(f"{rel} is empty.")
-    i, delim, header, cols = h
+    cols, delim = h.cols, h.delim
     if mapping:
-        cols = {**cols, **_resolve_mapping(header, mapping)}
+        mapped = _resolve_mapping(h.cells, mapping)
+        cols = mapped if exact else {**cols, **mapped}
     if any(f not in cols for f in REQUIRED):
-        raise ValueError(_missing_message(rel, header, cols))
-    body = "\n".join(lines[i + 1:])
-    out = []
-    reader = csv.reader(io.StringIO(body), delimiter=delim)
+        raise ValueError(_missing_message(rel, h, cols))
+    sep_at = _sep_line(lines)[0]
+    # above the header row: every line of a file matched by hand, whose row may be the wrong one; under names known for
+    # sure, only one that could be a result, not a title
+    above = [i + 1 for i in range(h.line) if i != sep_at and lines[i].strip(" \t;,|") and
+             (header_row is not None or sum(bool(c.strip()) for c in _record(lines, i, h.delim)[2]) >= MIN_COLS)]
+    out, inside, start = [], [], h.end
+    reader = csv.reader(io.StringIO("\n".join(lines[h.end:] + [_END])), delimiter=delim)
     try:
         for cells in reader:
-            out.append((i + 1 + reader.line_num, cells))
+            end = h.end + reader.line_num   # the line after this row
+            is_open = end > len(lines) and cells != [_END]
+            if end > len(lines) and not is_open:
+                break
+            if is_open:   # up to the end of the file
+                cells[-1] = cells[-1].removesuffix(_END).rstrip("\n")
+                inside += [i + 1 for i in range(start + 1, len(lines)) if lines[i].strip()]
+            elif end - start > 1:   # line breaks in a cell are a note's, unless what's in them are results
+                inside += [i + 1 for i in range(start + 1, end) if _looks_like_a_result(lines[i], delim, cols)]
+            out.append((min(end, len(lines)), cells))
+            start = end
     except csv.Error as e:
-        raise ValueError(f"{rel} couldn't be read as a spreadsheet near line {i + 1 + reader.line_num}: {e}.") from None
-    return out, cols, delim
+        raise ValueError(f"{rel} couldn't be read as a spreadsheet near line {h.end + reader.line_num}: {e}.") from None
+    return out, cols, h, above, inside
 
 
-def parse(files, mapping=None):
+def _looks_like_a_result(line, delim, cols):
+    """(#1383) Whether a line read inside another row's cell is a result of its own: a date, a test and a value."""
+    try:
+        cells = next(csv.reader([line], delimiter=delim), [])
+    except csv.Error:
+        return False
+    get = [cells[cols[f]].strip() if cols[f] < len(cells) else "" for f in REQUIRED]
+    return bool(all(get) and _date_parts(get[0]))
+
+
+def _names_again(cells, header, cols):
+    """(#1383) Whether a row names the columns again: True where each column read has its own name there, or none (a file put
+    together from several, or one printed in pages), "moved" where one has another (a second table, its columns in another
+    order), else False. A row with a date where the date is read is a result."""
+    at = [cells[k] if k < len(cells) else "" for k in (cols[f] for f in REQUIRED)]
+    if _date_parts(at[0]):
+        return False
+    row = {even_header(c) for c in cells if len(c) <= MAX_HEADER} - {""}
+    names = [n for n in (even_header(header[cols[f]]) for f in REQUIRED) if n]
+    known = _columns(cells)
+    if not (len(names) >= 2 and row.issuperset(names)) and not all(f in known for f in REQUIRED):
+        return False
+    for f, k in cols.items():
+        name = even_header(cells[k]) if k < len(cells) else ""
+        if name and name != even_header(header[k]) and _field(cells[k]) != f:
+            return "moved"
+    return True
+
+
+_WHOLE = re.compile(rf"\s*+(?:{BOUNDS})?\s*+[-+]?\d++\s*+", re.ASCII)
+# what's left of "4,1", "18,1 H", "4,1 mmol/L", "1,250" or "1,234.5" past its comma (never "2 h after a meal")
+_AFTER_COMMA = re.compile(r"(?:\d{3}\.\d++|\d{1,4})(?:\s*+%|\s*+[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++)?"
+                          r"(?:\s*+(?:HH|LL|H|L|(?i:high|low)))?\s*+\*?", re.ASCII)
+_UNIT_ALONE = re.compile(r"%|[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++", re.ASCII)
+
+
+class _Commas:
+    """(#1383) A comma-delimited file's values written with a comma and no quote marks around them, which split them in two
+    ("4,1" as 4 and 1), told by what the rest of its rows hold."""
+
+    def __init__(self, rows, header, cols):
+        self.cols, self.width, self.next = cols, len(header), cols["value"] + 1
+        self.named = next((f for f, k in cols.items() if k == self.next), None)   # the field read from the cell after the value
+        rows = [c for c in rows if any(x.strip() for x in c)]
+        # a comma ending every row is none of its values'
+        self.ends = bool(rows) and all(len(c) > self.width and not c[-1].strip() for c in rows)
+        self.sure = any(not self._halves(c) for c in rows)   # (not where each may be a value split in two, its last cell blank)
+        rows = [self._cells(c) for c in rows]
+        value = [c[self.next - 1] for c in rows if len(c) >= self.next]
+        self.points = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d++\.\d++\s*+", v) for v in value)   # it writes 4.1, never 4,1
+        self.unnamed, self.digits, self.words = 0, False, set()
+        for c in rows:
+            after = c[self.next].strip() if self.next < len(c) else ""
+            if len(c) <= self.width:   # the column after the value holds digits of its own, as a sample's number
+                self.digits = self.digits or bool(_AFTER_COMMA.fullmatch(after))
+            elif not self._halves(c):   # cells past the last name that no comma made: a column without one
+                self.unnamed = max([self.unnamed] + [k + 1 for k in range(self.width, len(c)) if c[k].strip()])
+            if after and not _AFTER_COMMA.fullmatch(after):   # what the column after the value holds ("mmol/L")
+                self.words.add(after)
+
+    def _cells(self, cells):
+        return cells[:-1] if self.ends else cells
+
+    def _halves(self, cells):
+        return self.next < len(cells) and bool(_WHOLE.fullmatch(cells[self.next - 1]) and _AFTER_COMMA.fullmatch(cells[self.next].strip()))
+
+    def _fits(self, cells, back=1):
+        """Whether the cells after the value, moved back by one as after a split value (or 0), can be what their columns hold."""
+        for f, k in self.cols.items():
+            s = cells[k + back].strip() if k + back < len(cells) else ""
+            if k > self.next - 1 and s and (f in ("low", "high") and number_text(s) is None or f == "date" and not _date_parts(s)
+                                            or f == "unit" and not re.search(r"[A-Za-z%µμ]", s)):
+                return False
+        return True
+
+    def read(self, cells):
+        """"split": the row's value is the first half of one; "maybe": it can be, or the digits after it are a column's own;
+        None: neither."""
+        cells = self._cells(cells)
+        if not self._halves(cells):
+            return None
+        after, longer = cells[self.next].strip(), len(cells) > self.width
+        then = cells[self.next + 1].strip() if self.next + 1 < len(cells) else ""
+        moved = then in self.words   # what the other rows hold one column before
+        if self.named == "unit":   # no unit is a number, but "1", a ratio's
+            if after != "1" or self._fits(cells) and (longer or moved or _UNIT_ALONE.fullmatch(then)):
+                return "split"
+            return None if self.points else "maybe"
+        if not self._fits(cells) or self.points and not re.match(r"\d{3}(?!\d)", after):
+            return None
+        if not (longer or moved):
+            return None if self._fits(cells, 0) and (self.sure or not self.ends) else "maybe"
+        if moved:
+            return "split"
+        if len(cells) <= self.unnamed or (self.digits and self.named not in ("low", "high")) or \
+                (self.named in ("low", "high") and not any(c.strip() for c in cells[self.width:])):
+            return "maybe"
+        return "split"
+
+
+def _said(text):
+    """(#1383) A cell as a warning says it, quoted, at most SAID_PATH characters of it."""
+    return repr(text if len(text) <= SAID_PATH else text[:SAID_PATH - 1] + "…")
+
+
+def parse(files, mapping=None, header_rows=None):
     """Lab results from every spreadsheet in the upload, as {"data": data.json shape, "warnings": [...]}.
 
-    mapping: optional {field: header text or column index} for files whose headers aren't recognised, with
-    fields date, time, test, value, unit, range, low, high, flag, panel and lab. Raises ValueError with a
-    plain-language message when no file can be read."""
+    mapping: optional {field: header text or column index} for files whose headers aren't recognised, or
+    {relative path: {field: header text or column index}} for per-file explicit column maps (fields date, time, test,
+    value, unit, range, low, high, flag, panel, lab and loinc). header_rows (#1383): {relative path: {"line", "headers"}},
+    the header row sniff() found in each mapped file: it's read with that row or not at all (_rows). Every line of a file
+    with anything in it becomes a result or is said in the warnings: above the header row (but for a title over names
+    known), the header again, one that can't be read (read_row), one whose value a comma split in two (_Commas), one
+    inside a quote mark left open, one after a second table's names (_names_again), one that appeared twice. Raises
+    ValueError with a plain-language message when no file can be read."""
+    per_file = isinstance(mapping, dict) and bool(mapping) and all(isinstance(v, dict) for v in mapping.values())
     warn = _Warnings()
     found, errors = [], []
     for rel, path in _candidates(files):
+        file_map = mapping.get(rel) if per_file else mapping
         try:
-            rows, cols, delim = _rows(rel, path, mapping)
+            read = _rows(rel, path, file_map, per_file and file_map is not None, (header_rows or {}).get(rel))
         except ValueError as e:
             errors.append(str(e))
             continue
-        found.append((rel, rows, cols, delim))
+        found.append((rel, *read))
     if not found:
         if errors:
             raise ValueError(errors[0] if len(errors) == 1 else " ".join(errors))
@@ -558,7 +896,21 @@ def parse(files, mapping=None):
         warn.add(f"Not read: {e}")
 
     results = []   # dicts per row, across files
-    for rel, rows, cols, delim in found:
+    for rel, rows, cols, header, above, inside in found:
+        delim = header.delim
+        again = [_names_again(cells, header.cells, cols) for _, cells in rows]
+        moved = again.index("moved") if "moved" in again else None
+        if moved is not None:   # a second table: its results would be read from the wrong columns
+            at, n = rows[moved][0], sum(any(c.strip() for c in cells) for _, cells in rows[moved + 1:])
+            warn.add(f"{rel}: line {at} names the columns again in another order, so it and the {n} row{'s' if n != 1 else ''} "
+                     f"after it weren't read. Upload them as a file of their own.")
+            rows, inside = rows[:moved], [i for i in inside if i < at]
+        if above:
+            n, more = len(above), len(above) - warn.SHOW
+            warn.add(f"{rel}: {n} line{'s' if n != 1 else ''} above the column names {'weren' if n != 1 else 'wasn'}'t read "
+                     f"(line{'s' if n != 1 else ''} {', '.join(str(i) for i in above[:warn.SHOW])}{f' and {more} more' if more > 0 else ''}).")
+        for line in inside:
+            warn.row('inside a quote mark (") left open on an earlier line', f"{rel} line {line}")
         decimal_comma = delim != ","
         if delim == ",":   # a comma-delimited file with decimal commas has them quoted: "4,5", "0,500" (#859: no
             vals = [c[cols["value"]] for _, c in rows if len(c) > cols["value"]]   # thousands follow a leading 0)
@@ -568,24 +920,35 @@ def parse(files, mapping=None):
         order, guessed = _date_order(get(c, "date") for _, c in rows)
         for sep in sorted(guessed):
             how = "day/month" if order[sep] else "month/day"
-            warn.add(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                     f"settles it, so they were read as {how}. Check the dates if that's wrong.")
+            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
+                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
         if any(v is None for v in order.values()):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")
         bounds = "low" in cols or "high" in cols
-        for line, cells in rows:
+        commas = _Commas([c for (_, c), named in zip(rows, again) if not named], header.cells, cols) if delim == "," else None
+        for (line, cells), named in zip(rows, again):
             if not any(c.strip() for c in cells):
                 continue
             where = f"{rel} line {line}"
+            if named:
+                warn.row("repeating the column names", where)
+                continue
+            comma = commas and commas.read(cells)
+            printed = f"{where} ({_said(','.join(cells[cols['value']:cols['value'] + 2]))})"
+            if comma == "split":
+                warn.row('with a comma in the value and no quote marks around it ("4,1")', printed)
+                continue
             r, why = read_row(lambda f: get(cells, f), decimal_comma, order, bounds)
             if why:
                 warn.row(why[0], where + why[1])
                 continue
+            if comma:
+                warn.kept("comma", printed)
             for part, said in r["unread"]:   # kept, and said (#859)
-                warn.kept(part, f"{where} ({said!r})")
+                warn.kept(part, f"{where} ({_said(said)})")
             if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
-                warn.kept("text", f"{where} ({r['reported']!r})")
+                warn.kept("text", f"{where} ({_said(r['reported'])})")
             results.append({**r, "file": rel})
     results, dupes = dedupe(results)
     if dupes:
@@ -614,7 +977,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
         return None, ("with no date", "")
     t = _timestamp(raw_date, get("time"), order or {})
     if not t:
-        return None, ("with a date that couldn't be read", f" ({raw_date!r})")
+        return None, ("with a date that couldn't be read", f" ({_said(raw_date)})")
     if not reported:
         return None, ("with no value", "")
     unit = get("unit")

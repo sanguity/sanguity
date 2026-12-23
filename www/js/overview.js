@@ -144,18 +144,35 @@ function openUpcoming(u) {
    person said aren't the same), so no change is worked out between them. Of those, the latest is the flagged one
    (same.js joinSeries) */
 const ovPrev = s => s.pts.findLast(p => p.ts < s.pts.at(-1).ts);
-/* each lab's series with its latest result: a lab kept in two units is two series of one name (#438), and its tile, its
-   flag and the featured trend are the one with the latest result (#451), the earlier first on a tie. A result dated after
-   today is left out, so it's never a tile's latest or the featured trend's end (#1356): Labs says it's dated ahead of
-   today. -> Map name to series (a copy without those results where it has any) */
-function ovNewest() {
+/* each lab's series with its latest result: a lab kept in two units is two series of one test (#438; #1648: the second
+   named for its unit, units.js testOf), and its tile, its flag and the featured trend are the one with the latest result
+   (#451), the earlier first on a tie, but a flagged one before one that isn't. A result dated after today is left out, so
+   it's never a tile's latest or the featured trend's end (#1356): Labs says it's dated ahead of today. of: the series
+   looked at. -> Map test to series (a copy without those results where it has any) */
+function ovNewest(of = SERIES) {
   const m = new Map(), end = ovTodayEnd();
-  for (const s0 of SERIES) {
+  for (const s0 of of) {
     if (s0.watch) continue;
-    const pts = s0.pts.filter(p => p.ts < end), s = pts.length === s0.pts.length ? s0 : {...s0, pts};
-    if (pts.length && !(m.get(s.name)?.pts.at(-1).ts >= pts.at(-1).ts)) m.set(s.name, s);
+    const pts = s0.pts.filter(p => p.ts < end), s = pts.length === s0.pts.length ? s0 : {...s0, pts}, last = pts.at(-1), was = m.get(testOf(s))?.pts.at(-1);
+    if (last && (!was || last.ts > was.ts || last.ts === was.ts && last[4] && !was[4])) m.set(testOf(s), s);
   }
   return m;
+}
+/* (#1236) each test's latest result given in words ("Detected", "No growth"), up to today, with its series: of two at one
+   time, a flagged one. -> Map test to {s, p, ts} */
+function ovWords() {
+  const m = new Map(), end = ovTodayEnd();
+  for (const s of SERIES) if (!s.watch) for (const p of s.txt || []) {
+    const ts = zParse(p[0]), was = m.get(testOf(s));
+    if (ts < end && (!was || ts > was.ts || ts === was.ts && p.flag && !was.p.flag)) m.set(testOf(s), {s, p, ts});
+  }
+  return m;
+}
+/* the key labs' series: a pick is its test, so the newest of its units' (#1648), less a unit's own series picked beside
+   it, which is a pick of its own; a pick of that alone, that one */
+function ovKeySeries(keys) {
+  const at = n => [...ovNewest(SERIES.filter(s => s.name === n || testOf(s) === n && !keys.includes(s.name))).values()][0];
+  return [...new Set(keys.map(at).filter(Boolean))];
 }
 /* a key lab's tile: its latest value, the status only when it's outside its range, the change since the result before
    (its date only when it isn't the one the header says), and its trend over the page's period */
@@ -198,37 +215,61 @@ function labTile(s, since, lastDraw) {
 }
 /* Key labs: the header says the latest draw, the date the changes are from (once), and what's outside its range at its
    latest result: every key lab, however long ago it was last tested ("not repeated since"), and any other lab in the
-   last two weeks of draws. Then the tiles, in the person's order, grouped by panel (labGroups, trends.js: #279). from:
+   last two weeks of draws; the labs outside theirs that the list leaves out are counted under it (#1268). Then the tiles, in the person's order, grouped by panel (labGroups, trends.js: #279). from:
    the start of the page's period (a time; -Infinity for All), each row's trend over it, headed "Trend in period"; the
    last 6 months without one */
 function ovKeyLabs(lastDraw) {
   const keyLabs = keyLabTiles(CFG.overview.keyLabs, SERIES, JSON.stringify(CFG.overview.keyLabs) === JSON.stringify(DEFAULT_SETTINGS.overview.keyLabs));
-  // a lab kept in two units is two series of one name (#438): its tile is the one with the latest result (#451)
-  const newest = ovNewest(), shown = keyLabs.map(n => newest.get(n)).filter(Boolean);
+  // a lab kept in two units is two series of one test (#438): its tile is the one with the latest result (#451)
+  const newest = ovNewest(), shown = ovKeySeries(keyLabs);
   const tally = new Map();
   for (const s of shown) { const p = ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
   const since = [...tally].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] || null;   // the date most tiles compare with
   const out = [];
   for (const s of newest.values()) {   // a unit superseded by a later result in another isn't "its latest" (#438)
-    const last = s.pts.at(-1), key = keyLabs.includes(s.name);
+    const last = s.pts.at(-1), key = keyLabs.includes(s.name) || keyLabs.includes(testOf(s));
     if (!last[4] || !(key || lastDraw && last.ts >= lastDraw - 14 * DAY)) continue;
-    let i = s.pts.length - 1; while (i > 0 && s.pts[i - 1][4] === last[4]) i--;
-    out.push({s, last, key, since: s.pts[i].ts, streak: s.pts.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
+    // its run of one flag, over the test's results in every unit (#1648: another unit's between two ends it)
+    const run = SERIES.filter(x => !x.watch && testOf(x) === testOf(s)).flatMap(x => x.pts).filter(p => p.ts <= last.ts).sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
+    let i = run.length - 1; while (i > 0 && run[i - 1][4] === last[4]) i--;
+    out.push({s, last, key, since: run[i].ts, streak: run.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
   }
-  out.sort((a, b) => (b.key - a.key) || b.s.n - a.s.n);
+  // (#1236) a test whose latest result is given in words ("Detected") and flagged by its own report: listed in its words;
+  // one with words since its numbers isn't "not repeated since"
+  const unsure = [];   // the tests looked at here whose latest is in words that may be flagged or not
+  for (const [t, {s, p, ts}] of ovWords()) {
+    const n = newest.get(t)?.pts.at(-1).ts, picks = [...keyLabs, ...CFG.overview.keyLabs], key = picks.includes(s.name) || picks.includes(t), was = out.find(o => testOf(o.s) === t);
+    if (was && ts > was.last.ts) was.old = false;
+    if (n > ts || !(key || lastDraw && ts >= lastDraw - 14 * DAY)) continue;
+    if (p.unknown) unsure.push(nice(s.name));
+    if (!p.flag) continue;
+    if (was && ts > was.last.ts) out.splice(out.indexOf(was), 1);   // (its latest is the words)
+    out.push({s, words: p, last: {ts}, key});
+  }
+  out.sort((a, b) => (b.key - a.key) || (b.s.n || 0) - (a.s.n || 0));
   const ovInfo = explainTermsButton("overview-keylabs");
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
   const outSay = el("p", {class: "ov-out-say", text: out.length
-    ? `${capFirst(flaggedWords(out.map(o => o.last[4]), "its"))} at its latest result (${out.length}):` : "Nothing outside its reference range at its latest result."});
+    ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
+    : unsure.length ? `${NONE_IN_NUMBERS} is outside its reference range at its latest result; ${wordsNotJudged(unsure)}.` : "Nothing outside its reference range at its latest result."});
   const flags = el("div", {class: "ov-out", id: "ovOut"}, ovInfo ? el("div", {class: "ov-out-hd"}, outSay, ovInfo) : outSay);   // (#819)
   for (const o of out.slice(0, 14)) {
+    if (o.words) {   // (not a press: Labs charts numbers)
+      const f = FLAG_OF(o.words.flag);
+      flags.append(el("div", {class: "ov-row still"}, el("span", {class: "n", text: nice(o.s.name)}),
+        el("span", {class: "v"}, `${o.words[1]} `, el("span", {class: "st " + f.cls, text: flagWord(o.words.flag)})),
+        o.words.range ? el("span", {class: "r", text: `ref ${o.words.range}`}) : null, el("span", {class: "s", text: `${f.word} on ${fmtD(o.last.ts)}`})));
+      continue;
+    }
     const st = statusOf(o.last), word = FLAG_OF(o.last[4]).word;
     flags.append(el("div", {class: "ov-row", ...pressable(() => goSeries(o.s.name))},
       el("span", {class: "n", text: nice(o.s.name)}), el("span", {class: "v"}, `${o.last[5] || fmtNum(o.last[1])} ${o.s.unit} `, el("span", {class: "st " + st.cls, text: st.text}), ucOrig(o.s, o.last) ? el("span", {class: "orig", text: " reported " + ucOrig(o.s, o.last)}) : null),
       el("span", {class: "r", text: refText(o.last)}),
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.old ? ", not repeated since" : "")})));
   }
+  if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsure) + "."}));
   if (out.length > 14) flags.append(el("p", {class: "hint", text: `${out.length - 14} more in Labs.`}));
+  flags.append(...present(ovLeftOut(out)));
   const groups = labGroups(shown);   // the series themselves, each looked up by itself (#438)
   // one line of hint, the dates; the rest behind its ⓘ (#280, #460). The year said once, at the end, when both dates
   // share it, as the header says the draw: the hint's type (#1270) took two lines for both at 390 px
@@ -243,6 +284,25 @@ function ovKeyLabs(lastDraw) {
   }
   parts.push(el("p", {class: "range-note", text: RANGE_NOTE + (RANGES_USED ? RANGE_NOTE_SETTINGS : "")}));
   return [el("div", {class: "card ov-card", id: "ovKeyLabs"}, ...parts)];
+}
+
+/* (#1268) under Key labs' list: how many labs it leaves out are outside their range at their latest result, counted as
+   Labs' Latest counts them (each series; its results at its latest time, up to today, #1356), in its words, as a link to
+   it on everything on file, where they all are; null for none. Not a unit's series whose test has a later result in
+   another (#1648): its own latest isn't the test's */
+function ovLeftOut(listed) {
+  const end = ovTodayEnd(), key = s => s.name + "\n" + s.unit, had = new Set(listed.map(o => key(o.s)));
+  const newest = ovNewest(), inWords = ovWords(), past = s => s.pts.findLast(p => p.ts < end)?.ts < newest.get(testOf(s))?.pts.at(-1).ts;
+  const later = s => { const w = inWords.get(testOf(s)); return w?.p.flag && w.ts >= newest.get(testOf(s))?.pts.at(-1).ts; };
+  const rest = SERIES.filter(s => !s.watch && !had.has(key(s)) && !past(s) && !later(s)).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
+  // (#1236) a test whose latest is in words its report flags, counted as one flagged by its report: once, by those
+  const flaggedIn = [...inWords].filter(([t, w]) => w.p.flag && !listed.some(o => testOf(o.s) === t) && !(newest.get(t)?.pts.at(-1).ts > w.ts)).map(([t]) => t);
+  const k = rest.length + flaggedIn.length, outside = rest.filter(last => last.some(p => flagOut(p[4]))).length;
+  const words = k && shownTabs().includes("labs") && labsOutWords(k, outside, k - outside, n => `at ${n > 1 ? "their" : "its"} latest result${n > 1 ? "s" : ""}`, true);
+  if (!words) return null;
+  return el("p", {class: "ov-out-say"}, el("a", {href: "#labs-latest", text: words + ".", onclick: ev => {
+    if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button)) periodVisit("all");   // for this visit: the saved period stays
+  }}));
 }
 
 /* ---- the Overview's headline, in the page header (app.js tabHead, #1270): the latest draw in one sentence, what's
@@ -336,7 +396,7 @@ function ovFeatKey(s, pts, steps, spans, a, b) {
 }
 function ovFeatured() {
   const keys = keyLabTiles(CFG.overview.keyLabs, SERIES, JSON.stringify(CFG.overview.keyLabs) === JSON.stringify(DEFAULT_SETTINGS.overview.keyLabs));
-  const newest = ovNewest(), cands = keys.map(n => newest.get(n)).filter(s => s && s.pts.length > 2).slice(0, 4);   // its latest unit, never an older one's stale trend
+  const cands = ovKeySeries(keys).filter(s => s.pts.length > 2).slice(0, 4);   // its latest unit, never an older one's stale trend
   if (!cands.length) return [];
   if (!cands.some(s => s.name === ovFeat)) ovFeat = cands[0].name;
   const s = cands.find(c => c.name === ovFeat), end = s.pts.at(-1).ts;

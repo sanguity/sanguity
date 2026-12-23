@@ -56,7 +56,7 @@ One rule for a result already here (#868), an upload's, a sync's and Type them i
   update(db, pid, iid, data, dups) -> how many results here it updated, once import iid is saved
   change(db, pid, iid, data, dups, stored) -> how many records here it updated (#920), once import iid is saved
 """
-import collections, copy, json, re
+import collections, functools, copy, json, re
 from datetime import datetime, timezone
 
 from . import crossmatch, oop, ranges, records
@@ -148,18 +148,31 @@ def _meta_lists(data):
     return out
 
 
+def _said_here(pts):
+    """What the copies here of one result (pts, their points) say of its range and flag (crossmatch.said), for _brings
+    to ask without reading each again: {(their range (low, high, edge) or None: any; whether flagged): one saying so}."""
+    out = {}
+    for o in dict.fromkeys(map(crossmatch.said, pts)):
+        of = (o[0], o[1], o[3])
+        out.setdefault((of, bool(o[2])), o)
+        if o[:2] != (None, None):
+            out.setdefault((None, bool(o[2])), o)
+    return out
+
+
 def _brings(here, p):
     """What point p, a copy of a result already here, says of its range and flag that none of its copies here (here:
-    their points) says (crossmatch.said), or None: "range" where it gives a range and each of them has none (read as one
-    with it, ranges.copies, it would have that range) or another (it's another result, its report's range not theirs,
+    _said_here's) says, or None: "range" where it gives a range and each of them has none (read as one with it,
+    ranges.copies, it would have that range) or another (it's another result, its report's range not theirs,
     ranges.agree, #847); else "flag" where read as one with them it would change their flag."""
     if not isinstance(p, list):
         return None
-    mine, theirs = crossmatch.said(p), [crossmatch.said(o) for o in here]
-    if any(ranges.agree(o, mine) and ranges.copies(o, mine) == o for o in theirs):
+    mine = crossmatch.said(p)
+    of, ranged = (mine[0], mine[1], mine[3]), mine[:2] != (None, None)
+    alike = [here[k] for at in ((of,) if ranged else (of, None)) for f in (True, False) if (k := (at, f)) in here]
+    if any(ranges.agree(o, mine) and ranges.copies(o, mine) == o for o in alike):   # (no other's could: another range)
         return None
-    ranged = lambda x: x[:2] != (None, None)
-    return "range" if ranged(mine) and all(not ranged(o) or not ranges.agree(o, mine) for o in theirs) else "flag"
+    return "range" if ranged and not alike else "flag"
 
 
 def _drawer(data):
@@ -188,6 +201,7 @@ def find(db, pid, fmt, data, whole=None, source=None):
     hashes = records.key_hashes(db, keyed.values())
     known = records.known_event_keys(db, pid, hashes.values())
     dup = {i for i, k in keyed.items() if hashes[k] in known}
+    dup -= _others(db, pid, data, {i: k for i, k in keyed.items() if i in dup}, hashes)
 
     labs = [s for s in data.get("labs") or []]
     keyless = [e for e in events if str(e["id"]) not in keyed]
@@ -205,41 +219,50 @@ def find(db, pid, fmt, data, whole=None, source=None):
     renamed = _coded_since(db, pid, fmt, [s for s in labs if isinstance(s, dict) and s_hashes.get(s.get("key"))
                                           and s_hashes[s["key"]] not in s_known])
     points, txt, empty, copies, brings, olds = {}, {}, set(), {}, {}, {}
+    read = {}   # (#2041) what's here of a series, read once however many of the upload's share its key
+
+    def stored(k, get):
+        if k not in read:
+            old_pts, old_txt = get()
+            have_p = collections.defaultdict(list)
+            for p in old_pts:   # each result here, its copies
+                have_p[_point(p)].append(p if isinstance(p, list) else [])
+            # (#874) a text result here that a point reads as is that result (its reading changed, #870), and a text
+            # result a point here reads as
+            read[k] = {"pts": have_p, "txt": {_text(t) for t in old_txt}, "said": {k: _said_here(ps) for k, ps in have_p.items()},
+                       "all said": {k: {crossmatch.said(p) for p in ps} for k, ps in have_p.items()},
+                       "read_t": set().union(*map(_text_read, old_txt)), "at": {str(p[0]) for p in old_pts if isinstance(p, list) and p},
+                       "read_p": functools.cache(lambda: set().union(*map(_point_read, old_pts)))}
+        return read[k]
     for i, s in enumerate(labs):
         if not isinstance(s, dict):
             continue
         h = s_hashes.get(s.get("key"))
         if h and h not in s_known and renamed.get(id(s)):
-            old_pts, old_txt = records.series_points(db, pid, renamed[id(s)])
+            ids = tuple(renamed[id(s)])
+            old = stored(ids, lambda: records.series_points(db, pid, ids))   # noqa: B023 (called now)
         elif h:
             if h not in s_known:
                 continue
-            old_pts, old_txt = records.series_points(db, pid, s_known[h])
+            old = stored(h, lambda: records.series_points(db, pid, s_known[h]))   # noqa: B023
             olds[i] = s_known[h]
         else:
-            same = by_name.get((str(s.get("name")), str(s.get("unit"))))
-            if not same:
+            named = (str(s.get("name")), str(s.get("unit")))
+            if not (same := by_name.get(named)):
                 continue
-            old_pts = [p for o in same for p in o.get("pts") or []]
-            old_txt = [t for o in same for t in o.get("txt") or []]
-        have_p, have_t = collections.defaultdict(list), {_text(t) for t in old_txt}
-        for p in old_pts:   # each result here, its copies
-            have_p[_point(p)].append(p if isinstance(p, list) else [])
+            old = stored(named, lambda: ([p for o in same for p in o.get("pts") or []], [t for o in same for t in o.get("txt") or []]))   # noqa: B023
+        have_p, have_t, read_t = old["pts"], old["txt"], old["read_t"]
         here = {n for n, p in enumerate(s.get("pts") or []) if _point(p) in have_p}
-        said = {n: what for n in here if (what := _brings(have_p[_point(s["pts"][n])], s["pts"][n]))}
+        said = {n: what for n in here if (what := _brings(old["said"][_point(s["pts"][n])], s["pts"][n]))}
         copies[i], brings[i] = set(said), said   # (#846) kept with what it says
-        # (#874) a text result here that a point reads as is that result (its reading changed, #870), and a text
-        # result a point here reads as
-        read_t = set().union(*map(_text_read, old_txt)) if old_txt else set()
-        read_p = set().union(*map(_point_read, old_pts)) if s.get("txt") else set()
-        points[i] = (here - copies[i]) | {n for n, p in enumerate(s.get("pts") or []) if n not in here and old_txt
+        read_p = old["read_p"]() if s.get("txt") else set()
+        points[i] = (here - copies[i]) | {n for n, p in enumerate(s.get("pts") or []) if n not in here and have_t
                                           and (_point(p) in have_t or _point_read(p) & read_t)}
         if i in olds:   # (#869) those saying something else of their range and flag than a copy here: sent again? (#877)
             # and those at the time of a result here with another value: the same record amended in value?
-            at = {str(p[0]) for p in old_pts if isinstance(p, list) and p}
-            amended = {n for n, p in enumerate(s.get("pts") or []) if n not in here and isinstance(p, list) and p and str(p[0]) in at}
+            amended = {n for n, p in enumerate(s.get("pts") or []) if n not in here and isinstance(p, list) and p and str(p[0]) in old["at"]}
             olds[i] = (olds[i], here | amended,
-                       {n for n in here if any(crossmatch.said(o) != crossmatch.said(s["pts"][n]) for o in have_p[_point(s["pts"][n])])} | amended)
+                       {n for n in here if old["all said"][_point(s["pts"][n])] != {crossmatch.said(s["pts"][n])}} | amended)
         txt[i] = {n for n, t in enumerate(s.get("txt") or []) if _text(t) in have_t or _text(t) in have_p or _text_read(t) & read_p}
         if not (s.get("pts") or s.get("txt")):
             empty.add(i)
@@ -255,6 +278,51 @@ def find(db, pid, fmt, data, whole=None, source=None):
     _settle(data, dups, set())
     dups["changed"] = _changed(db, pid, data, dups)
     return dups
+
+
+def _repeated(data):
+    """(#2041) {source key: [event id]} of the upload's events whose key more than one has, not all saying the same: an
+    export's, two imports' records of one key (lab days and lab events apart, which have their own rule: #885, #887)."""
+    by = collections.defaultdict(list)
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and isinstance(e.get("key"), str) and e["key"].strip() and e.get("k") not in ("lab", "labitem"):
+            by[e["key"]].append(e)
+    many = {k: es for k, es in by.items() if len(es) > 1}
+    if not many:
+        return {}
+    said = _sayings(data)
+    return {k: [str(e["id"]) for e in es] for k, es in many.items() if len({said(e) for e in es}) > 1}
+
+
+def _sayings(data):
+    """What an event of the upload says, whole, to compare with one here: said(event)."""
+    details = {str(k): d for k, d in (data.get("details") or {}).items()}
+    costs = {}
+    for c in data.get("costs") or []:
+        if isinstance(c, dict) and c.get("id") is not None:
+            costs.setdefault(str(c["id"]), c)
+    return lambda e: _saying(e, details.get(str(e["id"])), costs.get(str(e["id"])))
+
+
+def _saying(body, detail, cost):
+    return _canon([_bare(body), _comparable(detail), {k: v for k, v in cost.items() if k != "id"} if isinstance(cost, dict) else cost])
+
+
+def _others(db, pid, data, dup, hashes):
+    """(#2041) Of the upload's events whose key a record here has (dup: {event id: key}), those that are another record
+    of that key (_repeated) and say what none here does: added beside it. Which of them is the one here can't be told,
+    so none is taken for its newer version either (_changed): nothing here is overwritten, nothing sent is left out."""
+    many = {k: ids for k, ids in _repeated(data).items() if any(i in dup for i in ids)}
+    if not many:
+        return set()
+    here = collections.defaultdict(set)
+    for h in records._chunks(sorted({hashes[k] for k in many})):
+        q = f"SELECT key_hash, body, detail, cost FROM events WHERE profile_id=? AND key_hash IN ({','.join('?' * len(h))})"
+        for r in db.execute(q, (pid, *h)):
+            here[r["key_hash"]].add(_saying(records._dec(r["body"]) or {}, records._dec(r["detail"]),
+                                            records._dec(r["cost"]) if r["cost"] is not None else None))
+    events, said = {str(e["id"]): e for e in data["events"] if isinstance(e, dict)}, _sayings(data)
+    return {i for k, ids in many.items() for i in ids if said(events[i]) not in here[hashes[k]]}
 
 
 def _coded_since(db, pid, fmt, fresh):
@@ -508,6 +576,10 @@ def _changed(db, pid, data, dups):
     own = _own_date(data)
     keyed = {i: events[i]["key"] for i in dups["events"] if i in events and _record_key(events[i].get("key"))
              and events[i].get("k") not in ("lab", "labitem")}
+    apart, first = {i for ids in _repeated(data).values() for i in ids}, {}
+    for i, k in keyed.items():   # (#2041) of one key: said apart, each here already as it is (_others); the same, once
+        first.setdefault(k, i)
+    keyed = {i: k for i, k in keyed.items() if i not in apart and first[k] == i}
     bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i JOIN connections c ON c.id = i.connection_id
                                                WHERE i.profile_id=?""", (pid,))}   # (a connection's records: its server)
     hashes = records.key_hashes(db, keyed.values())
@@ -637,18 +709,20 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
                 want[(i, n)] = (row, rec)
     if not want:
         return
-    by = collections.defaultdict(list)   # (series id, point) -> [(result id, its series as the records have it, point)]
-    by_t = collections.defaultdict(list)   # (series id, time) -> the same, for a value amended (#877)
-    for rid, sid, imp, body, q in records.series_results(db, pid, {x for i, _ in want for x in olds[i][0]}):
-        if isinstance(q, list) and q:
-            by[(sid, _point(q))].append((rid, {**body, "imp": imp}, q))
-            by_t[(sid, str(q[0]))].append((rid, {**body, "imp": imp}, q))
-    # each result here at the point's time and value, else (#877) at its time with another value
-    results = {(i, n): [r for sid in olds[i][0] for r in by.get((sid, _point(p))) or by_t.get((sid, str(p[0]))) or []]
-               for i, n in want for p in [labs[i]["pts"][n]]}
+    # the results here at each time asked about, (their series' ids, time) -> [(result id, series id, its series as the
+    # records have it, point)]: those of an upload's point are the ones with its value, else (#877), of a series here with
+    # none, the ones with another
+    group = {i: tuple(sorted(olds[i][0])) for i, _ in want}
+    of, asked = {sid: g for g in group.values() for sid in g}, {(group[i], str(labs[i]["pts"][n][0])) for i, n in want}
+    by_t, has = collections.defaultdict(list), collections.defaultdict(set)
+    for rid, sid, imp, body, q in records.series_results(db, pid, set(of)):
+        if isinstance(q, list) and q and (k := (of[sid], str(q[0]))) in asked:
+            by_t[k].append((rid, sid, {**body, "imp": imp}, q))
+            has[(of[sid], _point(q))].add(sid)
     here = records.events_with_keys(db, pid, {rec[0] for _, rec in want.values()})
     rows = crossmatch._rows({"events": here, "details": {str(e["id"]): e["detail"] for e in here}})
-    away = {s["imp"] for (i, n), (_, rec) in want.items() if rec[1] for _, s, q in results[(i, n)] if not crossmatch._row_of(rows, s, q)}
+    owned = {(group[i], str(labs[i]["pts"][n][0])) for (i, n), (_, rec) in want.items() if rec[1]}
+    away = {s["imp"] for k in owned for _, _, s, q in by_t.get(k, ()) if not crossmatch._row_of(rows, s, q)}
     if away:   # (#879) a row here under another labitem key than the upload's: in its result's import
         had = {e["id"] for e in here}
         here += [e for e in records.labitems_of(db, pid, away) if e["id"] not in had]
@@ -656,14 +730,38 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
     keyed = {e["id"]: e for e in here}
     bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i JOIN connections c ON c.id = i.connection_id
                                                WHERE i.profile_id=?""", (pid,))}   # (#970: a connection's records, its server)
+    says = lambda p: _canon([_point(p), crossmatch.said(p)])   # noqa: E731
+    sent = collections.defaultdict(set)   # (#2041) (a series' ids here, what a result says) -> the series with it, two at most
+    for i, g in ((i, tuple(sorted(o[0]))) for i, o in olds.items()):
+        for q in labs[i].get("pts") or []:
+            if isinstance(q, list) and q and len(who := sent[(g, says(q))]) < 2:
+                who.add(i)
+    pools = _pools(by_t, rows, keyed, says, sent)
+    given = set()   # (a record here, its source, what's said of it) an upload's result has taken
     for (i, n), (row, rec) in want.items():
-        p, found = labs[i]["pts"][n], []
-        for rid, s, q in results[(i, n)]:
-            at = crossmatch._row_of(rows, s, q)
-            if at and _same_record(rec, _row_record(keyed[at[0]], keyed[at[0]].get("detail"), at[1])) \
-                    and _same_lab_source(events.get(row[0]), keyed[at[0]], bases.get(keyed[at[0]]["imp"]), source):
-                found.append(({"result": rid, "event": at[0], "row": at[1], "at": None if whole else row}, q))
-        if not found:
+        p, g = labs[i]["pts"][n], group[i]
+        said, src, found, twice = says(p), _source(events.get(row[0]) or {}), [], False
+        for k in ([("own", rec[1]), ("bare", rec[0])] if rec[1] else [("item", rec[0])]):
+            pool = pools.get((g, str(p[0]), *k))
+            if pool is None or k[0] != "own" and not _record_key(rec[0]):
+                continue
+            if (id(pool), src, said) in given:   # another of the upload's says the same of it
+                twice = True
+                continue
+            took = set()
+            # (#2041) two of an export's imports have the record, each its own version: no other's place is taken by one
+            # whose upload has the one here too ("of": by which series), nor one another took
+            for c in [*pool["as"].get(said, ()), *pool["open"], *pool["of"].get(i, ())]:
+                if c["rid"] in took or c["taken"] or c["point"] != _point(p) and c["sid"] in has.get((g, _point(p)), ()):
+                    continue
+                if _same_lab_source(events.get(row[0]), keyed[c["at"][0]], bases.get(keyed[c["at"][0]]["imp"]), source):
+                    found.append(({"result": c["rid"], "event": c["at"][0], "row": c["at"][1], "at": None if whole else row}, c["q"]))
+                    took.add(c["rid"])
+                    c["taken"] = True
+            if took:
+                pool["open"] = [c for c in pool["open"] if not c["taken"]]
+                given.add((id(pool), src, said))
+        if not found and not twice:
             continue
         dups["copies"].get(i, set()).discard(n)
         dups["brings"].get(i, {}).pop(n, None)
@@ -674,6 +772,41 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
             dups["updates"].setdefault(i, {})[n] = [u for u, _ in found]
         else:   # (#879) the same record saying the same: a duplicate
             dups["points"].setdefault(i, set()).add(n)
+
+
+def _pools(by_t, rows, keyed, says, sent):
+    """The results here an upload's may be sent again of (_same_records), each with its row, by the record that row is
+    (_same_record: its own, "own"; else its labitem's, "bare" where the row has none of its own, "item" for a row sent
+    with none), so each is looked at once however many the upload sends: {(series' ids, time, which, key): {"as": {what
+    one says: [those]}, "of": {the one series of the upload that has it as it is: [those]}, "open": [those none has]}}."""
+    out, at_row = {}, collections.defaultdict(list)
+    for (g, t), results in by_t.items():
+        for rid, sid, s, q in results:
+            if at := crossmatch._row_of(rows, s, q):
+                at_row[at].append({"rid": rid, "sid": sid, "q": q, "at": at, "point": _point(q), "says": says(q), "taken": False, "g": g, "t": t})
+    for at, cs in at_row.items():
+        e, sure = keyed[at[0]], True
+        if len({c["says"] for c in cs}) > 1:   # (#2041) two sources' results, one import's now: the one its row says
+            r = e["detail"]["rows"][at[1]]
+            told = [c for c in cs if _as_row(c["q"], r)]
+            sure = len({c["says"] for c in told}) == 1   # (can't be told: only one saying the same is it, none is updated)
+            cs = told if sure else cs
+        k, own = _row_record(e, e.get("detail"), at[1])
+        for c in cs:
+            for which in ([("own", own), ("item", k)] if own else [("bare", k), ("item", k)]):
+                pool = out.setdefault((c["g"], c["t"], *which), {"as": collections.defaultdict(list), "of": collections.defaultdict(list), "open": []})
+                pool["as"][c["says"]].append(c)
+                who = sent.get((c["g"], c["says"])) or ()
+                if sure and len(who) < 2:
+                    (pool["of"][next(iter(who))] if who else pool["open"]).append(c)
+    return out
+
+
+def _as_row(q, row):
+    """Whether result q has a range and a flag where its drawer row does, and none where it has none."""
+    has = lambda n: len(row) > n and bool(str(row[n] if row[n] is not None else "").strip())   # noqa: E731
+    said = crossmatch.said(q)
+    return (said[:2] != (None, None), bool(str(q[4] if len(q) > 4 and q[4] is not None else "").strip())) == (has(3), has(4))
 
 
 def _row(drawer, s, p):

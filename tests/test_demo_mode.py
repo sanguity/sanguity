@@ -54,7 +54,7 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, main, net, records, route_policy as rp, security as sec, server_settings, taxreport, visitprep, whats_new  # noqa: E402
+from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, look, main, net, records, route_policy as rp, security as sec, server_settings, taxreport, visitprep, whats_new  # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -141,14 +141,14 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 335)   # unit choices: POST …/look/units and DELETE …/look/units/{cid} (HIDDEN, editors') (needs-a-look 4, #1648)  # owner OK 2026-12-18; refill 4 (#1667): …/medications/supply's read (ALLOW) and its three writes (HIDDEN)  # owner OK 2026-12-18; one-click update's four, HIDDEN (updater 2, #1598)  # owner OK 2026-12-18; a saved view of Documents (READ_ONLY) (documents 5, #1402)  # owner OK 2026-12-18; 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven  # visit-prep 5 (#1668): PUT …/summary/questions removed (the drafts moved into visit prep), owner OK 2026-12-17  # visit prep's candidates: what may be pulled in since the last visit, a viewer's read (visit-prep 6, #1668)  # owner OK 2026-12-17  # visit prep after the visit: the visits offered (ALLOW), carry (READ_ONLY), a follow-up from an item (HIDDEN) (visit-prep 7, #1668)  # owner OK 2026-12-17  # what's new since the last import: what others' imports brought, all and one import's (ALLOW), Done's marker (READ_ONLY) (whats-new 1, #1670)  # owner OK 2026-12-18  # Waiting for you's answers: POST …/look/marks and DELETE …/look/marks/{mid} (HIDDEN, editors') (needs-a-look 2, #1671)  # owner OK 2026-12-18  # documents 4 (#1402): the rules' list (ALLOW), make, change, delete, apply and its undo (HIDDEN), owner OK 2026-12-18  # appeals of claims: the list (ALLOW), add, change, remove (HIDDEN) (claim appeals 1, #1673)  # owner OK 2026-12-18  # the lab spreadsheet template, HIDDEN as the upload limits: no uploads in demo (spreadsheet columns 1, #1383)  # owner OK 2026-12-18  # off-site copies' eleven, HIDDEN: an admin's, and nothing leaves the demo (off-site 4, #156)  # owner OK 2026-12-18
+        self.assertEqual(len(rp.DEMO), 337)   # result_day: POST …/edits/result-day and POST …/look/dates (HIDDEN, editors') (needs-a-look 8, #1671)  # owner OK 2026-12-22; unit choices: POST …/look/units and DELETE …/look/units/{cid} (HIDDEN, editors') (needs-a-look 4, #1648)  # owner OK 2026-12-18; refill 4 (#1667): …/medications/supply's read (ALLOW) and its three writes (HIDDEN)  # owner OK 2026-12-18; one-click update's four, HIDDEN (updater 2, #1598)  # owner OK 2026-12-18; a saved view of Documents (READ_ONLY) (documents 5, #1402)  # owner OK 2026-12-18; 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven  # visit-prep 5 (#1668): PUT …/summary/questions removed (the drafts moved into visit prep), owner OK 2026-12-17  # visit prep's candidates: what may be pulled in since the last visit, a viewer's read (visit-prep 6, #1668)  # owner OK 2026-12-17  # visit prep after the visit: the visits offered (ALLOW), carry (READ_ONLY), a follow-up from an item (HIDDEN) (visit-prep 7, #1668)  # owner OK 2026-12-17  # what's new since the last import: what others' imports brought, all and one import's (ALLOW), Done's marker (READ_ONLY) (whats-new 1, #1670)  # owner OK 2026-12-18  # Waiting for you's answers: POST …/look/marks and DELETE …/look/marks/{mid} (HIDDEN, editors') (needs-a-look 2, #1671)  # owner OK 2026-12-18  # documents 4 (#1402): the rules' list (ALLOW), make, change, delete, apply and its undo (HIDDEN), owner OK 2026-12-18  # appeals of claims: the list (ALLOW), add, change, remove (HIDDEN) (claim appeals 1, #1673)  # owner OK 2026-12-18  # the lab spreadsheet template, HIDDEN as the upload limits: no uploads in demo (spreadsheet columns 1, #1383)  # owner OK 2026-12-18  # off-site copies' eleven, HIDDEN: an admin's, and nothing leaves the demo (off-site 4, #156)  # owner OK 2026-12-18
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
         self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 49: refill 4's …/medications/supply read (#1667)  # owner OK 2026-12-18; the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17; visit prep's candidates (visit-prep 6, #1668)  # owner OK 2026-12-17; visit prep's visits offered, GET …/prep/{prep_id}/match (visit-prep 7, #1668)  # owner OK 2026-12-17; what's new, GET …/news and …/news/import/{iid} (whats-new 1, #1670)  # owner OK 2026-12-18; the document rules read, GET …/doc-rules (documents 4, #1402)  # owner OK 2026-12-18; the appeals of claims read, GET …/appeals (claim appeals 1, #1673)  # owner OK 2026-12-18
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 26 (documents 5, #1402: PUT …/doc-views; owner OK 2026-12-18) (visit-prep 5, #1668: the drafts' PUT removed; owner OK 2026-12-17; whats-new 1, #1670: PUT …/news/seen; owner OK 2026-12-18; claim appeals 2, #1673: PUT …/appeals/{aid}/show; owner OK 2026-12-18)
-        self.assertEqual(len(by(rp.HIDDEN)), 253)   # unit choices: POST …/look/units and DELETE …/look/units/{cid}, editors' (needs-a-look 4, #1648)  # owner OK 2026-12-18; refill 4 (#1667): …/medications/supply's PUT and its counts' POST and DELETE  # owner OK 2026-12-18; one-click update's four, HIDDEN (updater 2, #1598)  # owner OK 2026-12-18; documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766), a visit prep moved or removed (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): two HIDDEN prep routes  # a follow-up from a visit prep item (visit-prep 7, #1668)  # owner OK 2026-12-17  # Waiting for you's answers: POST …/look/marks and DELETE …/look/marks/{mid} (HIDDEN, editors') (needs-a-look 2, #1671)  # owner OK 2026-12-18  # documents 4 (#1402): the rules' list (ALLOW), make, change, delete, apply and its undo (HIDDEN), owner OK 2026-12-18  # an appeal of a claim added, changed or removed: an editor's (claim appeals 1, #1673)  # owner OK 2026-12-18  # the lab spreadsheet template, HIDDEN as the upload limits: no uploads in demo (spreadsheet columns 1, #1383)  # owner OK 2026-12-18  # off-site copies' eleven, HIDDEN: an admin's, and nothing leaves the demo (off-site 4, #156)  # owner OK 2026-12-18
+        self.assertEqual(len(by(rp.HIDDEN)), 255)   # result_day: POST …/edits/result-day and POST …/look/dates, editors' (needs-a-look 8, #1671); unit choices: POST …/look/units and DELETE …/look/units/{cid}, editors' (needs-a-look 4, #1648)  # owner OK 2026-12-18; refill 4 (#1667): …/medications/supply's PUT and its counts' POST and DELETE  # owner OK 2026-12-18; one-click update's four, HIDDEN (updater 2, #1598)  # owner OK 2026-12-18; documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766), a visit prep moved or removed (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): two HIDDEN prep routes  # a follow-up from a visit prep item (visit-prep 7, #1668)  # owner OK 2026-12-17  # Waiting for you's answers: POST …/look/marks and DELETE …/look/marks/{mid} (HIDDEN, editors') (needs-a-look 2, #1671)  # owner OK 2026-12-18  # documents 4 (#1402): the rules' list (ALLOW), make, change, delete, apply and its undo (HIDDEN), owner OK 2026-12-18  # an appeal of a claim added, changed or removed: an editor's (claim appeals 1, #1673)  # owner OK 2026-12-18  # the lab spreadsheet template, HIDDEN as the upload limits: no uploads in demo (spreadsheet columns 1, #1383)  # owner OK 2026-12-18  # off-site copies' eleven, HIDDEN: an admin's, and nothing leaves the demo (off-site 4, #156)  # owner OK 2026-12-18
         self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count"),
                               ("POST", "/api/profiles/{pid}/look/marks"), ("DELETE", "/api/profiles/{pid}/look/marks/{mid}"),
                               ("POST", "/api/profiles/{pid}/look/units"), ("DELETE", "/api/profiles/{pid}/look/units/{cid}")}, by(rp.HIDDEN),   # (needs-a-look 4, #1648) owner OK 2026-12-18
@@ -1112,6 +1112,26 @@ def section(path, heading):
     return "\n".join(out)
 
 
+class WaitingForYou(unittest.TestCase):
+    """The generated demo includes one unconvertible unit item, one duplicate payment, and one message dated ahead so an
+    owner viewing the demo profile sees Waiting for you populated (while the demo visitor still gets 404 on /look)."""
+    def test_demo_has_waiting_for_you_items(self):
+        db = dbm.connect()
+        try:
+            owner_id = int(dbm.meta_get(db, demo.OWNER_META))
+            got = look.listing(db, PID, owner_id)
+        finally:
+            db.close()
+        self.assertEqual(got["counts"], {"imports": 0, "portals": 0, "units": 1, "same": 1, "dates": 1, "total": 3})
+        (unit,) = got["units"]
+        self.assertEqual((unit["test"], unit["unit"], unit["to_unit"], unit["may_alias"]),
+                         ("Total Bilirubin", "umol/L", "mg/dL", False))
+        (same,) = got["same"]
+        self.assertEqual((same["kind"], same["counted_once"]), ("payment", True))
+        (dt,) = got["dates"]
+        self.assertEqual((dt["kind"], dt["why"]), ("auto_msg", "ahead"))
+
+
 class Docs(unittest.TestCase):
     def test_the_security_review_names_every_verdict(self):
         s = section(os.path.join(ROOT, "docs", "security-review.md"), "### Public demo mode (#1176)")
@@ -1135,6 +1155,83 @@ class Docs(unittest.TestCase):
             text = f.read()
         for key in ("demo_visitor", "demo_owner", demo.BUILT_META):
             self.assertIn(f"`{key}`", text)
+
+
+class PlainPort(unittest.TestCase):
+    """Demo mode's plain port is reached by visitors with no nginx in front: it has built-in HTTPS's limits (the size of
+    a body, the time to send it), so a large or unfinished body reaches no route and holds no render slot."""
+    OPTS = {"host": "127.0.0.1", "forwarded_allow_ips": "127.0.0.1", "port": 0}
+
+    def serve(self, demo_on):
+        import socket, threading
+        from starlette.responses import PlainTextResponse
+        from server import __main__ as M
+        reached = []
+
+        async def behind(scope, receive, send):
+            reached.append((scope["method"], scope["path"]))
+            await PlainTextResponse("behind")(scope, receive, send)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = M.plain_server(behind, {**self.OPTS, "port": port}, demo_on)
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        deadline = time.time() + 20
+        while not server.started and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(server.started)
+        self.addCleanup(lambda: (setattr(server, "should_exit", True), thread.join(10)))
+        return server, port, reached
+
+    @staticmethod
+    def send(port, raw, wait=5):
+        import socket
+        with socket.create_connection(("127.0.0.1", port), timeout=wait) as c:
+            c.sendall(raw)
+            c.settimeout(wait)
+            try:
+                return c.recv(65536)
+            except OSError:   # weakened: a connection closed without an answer is the answer
+                return b""
+
+    def test_a_large_body_is_refused_before_any_route(self):
+        server, port, reached = self.serve(True)
+        body = b'{"q":"x","junk":[' + b"[]," * (22 * 1024) + b"[]]}"   # more than 64 KB
+        raw = (b"POST /api/profiles/1/documents/search HTTP/1.1\r\nHost: d\r\nX-Sanguity: 1\r\nContent-Type: application/json\r\n"
+               b"Content-Length: %d\r\n\r\n" % len(body)) + body
+        self.assertIn(b" 413 ", self.send(port, raw).split(b"\r\n", 1)[0] + b" ")
+        self.assertEqual(reached, [])
+
+    def test_a_body_that_never_finishes_reaches_no_route(self):
+        server, port, reached = self.serve(True)
+        import socket
+        held = []
+        for _ in range(2):   # two that are sent a little of and then left
+            c = socket.create_connection(("127.0.0.1", port), timeout=5)
+            c.sendall(b"POST /api/profiles/1/documents/search HTTP/1.1\r\nHost: d\r\nX-Sanguity: 1\r\nContent-Type: application/json\r\n"
+                      b"Content-Length: 60\r\n\r\n{")
+            held.append(c)
+        time.sleep(0.5)
+        for c in held:
+            self.addCleanup(c.close)
+        self.assertEqual(reached, [], "a body not all here is no request yet")
+        self.assertIn(b"200", self.send(port, b"GET /api/healthz HTTP/1.1\r\nHost: d\r\n\r\n").split(b"\r\n", 1)[0])
+        self.assertEqual(reached, [("GET", "/api/healthz")], "another visitor is answered meanwhile")
+
+    def test_the_listener_has_the_time_limits_of_built_in_https(self):
+        from server import __main__ as M
+        server, _, _ = self.serve(True)
+        self.assertIs(server.config.http, M.HeadInTime)
+        self.assertEqual(server.config.limit_concurrency, M.MOST_CONNECTIONS + 1)
+
+    def test_outside_demo_nginx_is_the_limit(self):   # behind nginx, the plain port is as it was
+        from server import __main__ as M
+        server, port, reached = self.serve(False)
+        self.assertIsNot(server.config.http, M.HeadInTime)
+        body = b"x" * (70 * 1024)
+        raw = (b"POST /api/profiles/1/documents/search HTTP/1.1\r\nHost: d\r\nContent-Length: %d\r\n\r\n" % len(body)) + body
+        self.assertIn(b" 200 ", self.send(port, raw).split(b"\r\n", 1)[0] + b" ")
 
 
 if __name__ == "__main__":

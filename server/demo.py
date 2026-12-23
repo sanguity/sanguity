@@ -101,8 +101,9 @@ def profile_id(db):
 def _generate(out, end=None):
     """The demo, written by its generator into out (data.json, settings.json, files/), its watch summary into
     out/watch/daily.json; each file sealed with the app's key, as the profile's folder keeps them. end (a date): its
-    records' last day (the generator's --end); without, the generator's own today."""
-    r = subprocess.run([sys.executable, "-I", GENERATOR, out, "--watch", os.path.join(out, "watch")]
+    records' last day (the generator's --end); without, the generator's own today. With the result Waiting for you asks
+    about the unit of (--unit-question, #1671), which the setup build's demo hasn't."""
+    r = subprocess.run([sys.executable, "-I", GENERATOR, out, "--unit-question", "--watch", os.path.join(out, "watch")]
                        + (["--end", end.isoformat()] if end is not None else []),
                        capture_output=True, text=True, timeout=300)
     if r.returncode:
@@ -198,7 +199,8 @@ def add(db, owner_id, end=None):
     with _lock:
         if (pid := profile_id(db)) is not None:
             return pid
-        pid = prof.create_profile(db, NAME, owner_id=owner_id)
+        with dbm.transaction(db):   # the admin's access asked again under the lock, before anything is made
+            pid = prof.create_profile(db, NAME, owner_id=owner_id)
         base = prof.imported_dir(pid)
         os.makedirs(base, mode=0o700, exist_ok=True)
         new = os.path.join(base, prof.UNPACKING + secrets.token_hex(4))

@@ -110,6 +110,8 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
     _check(data)
     shown = {str(e.get("id")) for e in data["events"] if isinstance(e, dict)}
     data["details"] = {k: v for k, v in (data.get("details") or {}).items() if str(k) in shown}   # what the page can open
+    from . import one_import
+    one_import.join(data)   # (#2041) an export's lab days of one date, from several imports: one, as an upload has it
     os.makedirs(profile_dir(pid), exist_ok=True)
     folder, gone = src_dir, []
     try:
@@ -398,6 +400,8 @@ def delete_profile(db, pid):
             from . import labmap   # the lab-name matches its reviews made (#591), while its imports are there
             matches = labmap.forget_profile(db, pid)
             db.execute("DELETE FROM profiles WHERE id=?", (pid,))   # cascades: records, memberships, documents, activity
+            from . import docviews   # the members' saved Documents views of it
+            docviews.drop_without_access(db)
             if p["linked_build"]:   # don't bring it back from the build on the next start
                 dbm.meta_set(db, "build_unlinked", "1")
     except BaseException:
@@ -561,17 +565,19 @@ def link_build(db, pid):
 
 def create_profile(db, name, owner_id=None, linked_build=False, watch_file=None):
     """A new profile, its id never one a profile had (AUTOINCREMENT, schema version 39) nor one a folder or receiver
-    slot left on disk is named by (#588): that profile's phone data would be the new one's."""
+    slot left on disk is named by (#588): that profile's phone data would be the new one's. Saved whole, with its owner,
+    or not at all: one cut off between the two would be nobody's, seen and deleted by no one in the app."""
     from . import watch_keys, whats_new
-    if (top := watch_keys.leftover_ids(db)):
-        _count_past(db, top)
-    cur = db.execute("INSERT INTO profiles(name, created, linked_build, watch_file) VALUES(?, ?, ?, ?)",
-                     (bidi.strip(name), dbm.now(), int(linked_build), watch_file))   # (#1818) shown as typed
-    pid = cur.lastrowid
-    if owner_id is not None:
-        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (owner_id, pid))
-        whats_new.start(db, owner_id, pid)   # (#1670) its marker, at 0: what's imported into it after is news to them
-    os.makedirs(profile_dir(pid), exist_ok=True)
+    with contextlib.nullcontext() if db.in_transaction else dbm.transaction(db):
+        if (top := watch_keys.leftover_ids(db)):
+            _count_past(db, top)
+        cur = db.execute("INSERT INTO profiles(name, created, linked_build, watch_file) VALUES(?, ?, ?, ?)",
+                         (bidi.strip(name), dbm.now(), int(linked_build), watch_file))   # (#1818) shown as typed
+        pid = cur.lastrowid
+        if owner_id is not None:
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (owner_id, pid))
+            whats_new.start(db, owner_id, pid)   # (#1670) its marker, at 0: what's imported into it after is news to them
+        os.makedirs(profile_dir(pid), exist_ok=True)
     return pid
 
 

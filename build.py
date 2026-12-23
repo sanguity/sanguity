@@ -130,6 +130,8 @@ for label, d, prefix, mod, opts in SOURCES:
             sys.exit(f"{d}: {e}")
         print(f"{d}: left out: {e}", file=sys.stderr)
         continue
+    except OSError as e:   # a disk's error, not the export's: the last build stays, whole
+        sys.exit(f"{d}: a file couldn't be opened or read, so nothing was built: {e}")
     for w in out.get("warnings") or []:
         print(f"{d}: {w}", file=sys.stderr)
     join(out["data"], label, prefix)

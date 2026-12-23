@@ -9,14 +9,16 @@ information or a secret (one that could, private, would be logged by name only).
 page made from the one it read is sent with that one, its version ("was", #923), and refused (409) if the setting
 holds another by then: a change made since in another tab, or by someone else, is never lost under it. A setting kept by
 profile (documents.views, documents 5) has its own route (routes_doccat.py), and these refuse it (404)."""
-import functools
+import functools, logging, os, secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import accounts, activity, config, db as dbm, general, main, presets, server_settings, settings, updater
-from .main import _client_ip, admin, fresh, get_db, need, user
+from .main import _client_ip, admin, fresh, get_db, need, note_admin, user
+
+log = logging.getLogger("sanguity.settings")
 
 router = APIRouter()
 OWN_PAGE = "That setting is saved from its own page."
@@ -37,6 +39,8 @@ def _check(db, s, pid, setting, role):
                                   "install": "Only an admin can change this."}[setting.scope])
     if setting.scope == "install" and accounts.admin_needs_second_factor(db, s):
         raise HTTPException(403, "admin_two_factor_required")
+    if setting.scope == "install":
+        note_admin(db, s)   # the admin's access asked again where it's written
 
 
 def _held(db, d):
@@ -528,9 +532,10 @@ def updates_seen(body: UpdateSeen | None = None, s=Depends(admin), db=Depends(ge
     """(#1597) "Updated to X.Y.Z" read (nav.js): not said again until a newer version, and (#1598) the shown
     went-back or stuck notice, only when body.run names it and it is still the latest."""
     from . import updater, updates
-    updates.seen(db)
-    if body and body.run is not None:
-        updater.dismiss(db, body.run)
+    with dbm.transaction(db):
+        updates.seen(db)
+        if body and body.run is not None:
+            updater.dismiss(db, body.run)
     return {"updated": None}
 
 
@@ -725,6 +730,29 @@ def restart_state(s=Depends(admin)):
     return _restart_state()
 
 
+def _file_bytes(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _put_file_back(path, data):
+    """The file as it was (data; None: there was none), written under a fresh name and renamed over it."""
+    try:
+        if data is None:
+            if os.path.lexists(path):
+                os.remove(path)
+            return
+        tmp = f"{path}.back-{secrets.token_hex(4)}"
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:   # (the app's alone, as the file is)
+            f.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        log.warning("%s couldn't be put back as it was", path)
+
+
 @router.put("/api/settings/install/restart/values")
 def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=Depends(get_db)):
     """Save values ({name: value, or null for the default}) for the next start: each checked against its bounds
@@ -747,18 +775,26 @@ def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=D
     if "OUTBOUND_PROXY" in body.values:
         from . import outside
         outside.keep_env_password(db)
+    earlier = wrote = None
     try:
-        changed = server_settings.change(body.values, by=s["username"])
-    except server_settings.Refused as e:
-        raise HTTPException(400, str(e))
-    except LookupError as e:
-        raise HTTPException(409, str(e))
-    except OSError as e:
-        raise HTTPException(500, f"Not saved: {server_settings.path()} couldn't be written ({type(e).__name__}).")
-    with dbm.transaction(db):
-        for name, old, new in changed:
-            _log(db, s, None, "install", {"setting": name, "label": _restart_label(name) + ", at the next restart",
-                                          "from": old, "to": new}, request)
+        with dbm.transaction(db):   # the admin asked again before the file is written, and its log with it
+            earlier = _file_bytes(server_settings.path())   # (under the lock: another's change saved while this waited is in it)
+            try:
+                changed = server_settings.change(body.values, by=s["username"])
+            except server_settings.Refused as e:
+                raise HTTPException(400, str(e))
+            except LookupError as e:
+                raise HTTPException(409, str(e))
+            except OSError as e:
+                raise HTTPException(500, f"Not saved: {server_settings.path()} couldn't be written ({type(e).__name__}).")
+            wrote = _file_bytes(server_settings.path()) if changed else None
+            for name, old, new in changed:
+                _log(db, s, None, "install", {"setting": name, "label": _restart_label(name) + ", at the next restart",
+                                              "from": old, "to": new}, request)
+    except BaseException:   # the log or the commit failed: the file is as it was, so what is kept is what was logged
+        if wrote is not None and _file_bytes(server_settings.path()) == wrote:   # (only what this request wrote)
+            _put_file_back(server_settings.path(), earlier)
+        raise
     return _restart_state()
 
 

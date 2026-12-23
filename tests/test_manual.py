@@ -9,7 +9,8 @@ records the profile has already are flagged and left out. Fictional data only.
 
   python3 tests/test_manual.py
 """
-import os, re, sys, tempfile, time, unittest
+import os, re, struct, sys, tempfile, time, unittest, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-manual-test-")
@@ -22,9 +23,11 @@ sys.path.insert(0, ROOT)
 
 import io, json, logging   # noqa: E402
 
+import pypdf   # noqa: E402
+
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crypto, db as dbm, main, profiles as prof, uploads   # noqa: E402
+from server import accounts, activity, crypto, db as dbm, journal_photos, main, ocr, pdfdoc, profiles as prof, records, uploads   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -446,8 +449,8 @@ class Manual(unittest.TestCase):
 
     def test_mixed_kinds_one_import_and_undo_removes_all(self):
         pid = self.mixed_pid
-        pdf = b"%PDF-1.4\n% A fictional letter\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
-        up = self.upload(pid, "letter.pdf", pdf)
+        letter = pdf("A fictional letter")
+        up = self.upload(pid, "letter.pdf", letter)
         before = count(pid)
         r = self.items([{"kind": "visit", "date": "2026-07-01", "title": "Annual exam", "where": "Lakeside Clinic (fictional)"},
                         {"kind": "home", "date": "2026-07-02", "steps": "5000"},
@@ -464,7 +467,7 @@ class Manual(unittest.TestCase):
         d = data["details"][str(doc["id"])]
         self.assertEqual((d["type"], d["ext"]), ("file", "pdf"))
         got = self.robin.get("/" + d["url"])
-        self.assertEqual((got.status_code, got.content, got.headers["content-type"]), (200, pdf, "application/pdf"))
+        self.assertEqual((got.status_code, got.content, got.headers["content-type"]), (200, letter, "application/pdf"))
         # the file is kept sealed on disk, as the upload stored it
         db = dbm.connect()
         try:
@@ -874,6 +877,328 @@ class Manual(unittest.TestCase):
         r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"items": item, "save": True})   # no X-Sanguity
         self.assertEqual(r.status_code, 403)
         self.assertEqual(count(self.pid), before)
+
+
+with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.jpg"), "rb") as _f:
+    SCAN = _f.read()
+with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png"), "rb") as _f:
+    PNG = _f.read()
+_GPS = (b"MM\x00*" + struct.pack(">IH", 8, 1) + struct.pack(">HHII", 0x8825, 4, 1, 26) + b"\0\0\0\0"
+        + struct.pack(">H", 1) + struct.pack(">HHII", 0x0001, 2, 2, 0x4E000000) + b"\0\0\0\0" + b"GPS 51.5N fictional")
+GPS_JPEG = SCAN[:2] + b"\xff\xe1" + struct.pack(">H", len(_GPS) + 8) + b"Exif\x00\x00" + _GPS + SCAN[2:]
+
+
+def pdf(words, password=None):
+    d = pdfdoc.Document(title=words)
+    d.page().text(50, 740, words, size=12)
+    out = d.output()
+    if password:
+        w, got = pypdf.PdfWriter(clone_from=io.BytesIO(out)), io.BytesIO()
+        w.encrypt(password, algorithm="RC4-128")
+        w.write(got)
+        out = got.getvalue()
+    return out
+
+
+GIF = bytes.fromhex("47494638396101000100800000000000ffffff2c00000000010001000002024401003b")
+HEIC = b"\x00\x00\x00\x18ftypheic" + b"\x00" * 40
+
+
+class AttachedFiles(unittest.TestCase):
+    """A file attached to a record typed in (a bill's, a payment's receipt, a letter) is checked and stored as the
+    Documents page stores one (doc_add.check): a picture without its metadata, a PDF as sent, and what the page
+    refuses refused in its words, nothing kept. Fictional data only."""
+
+    @classmethod
+    def setUpClass(cls):
+        # weakened: only the app's thread that reads documents isn't started: it would read what these tests count and look at
+        with mock.patch.object(ocr, "start"):
+            cls.ctx = client().__enter__()
+        cls.db = dbm.connect()
+        password = "maple ferry quiet lantern"   # an account of its own: Manual makes the others
+        cls.uid = accounts.create(cls.db, "attach", password=password)[0]
+        cls.robin = client()
+        assert cls.robin.post("/api/login", json={"username": "attach", "password": password}, headers=H).status_code == 200
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        self.pid = prof.create_profile(self.db, f"Robin {self._testMethodName} (fictional)", owner_id=self.uid)
+
+    def upload(self, files):
+        base = f"/api/profiles/{self.pid}/uploads"
+        up = self.robin.post(base, headers=H).json()["id"]
+        for name, data in files.items():
+            r = self.robin.put(f"{base}/{up}/files", params={"path": name}, content=data, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.robin.post(f"{base}/{up}/finish", headers=H).status_code, 200)
+        return up
+
+    def letter(self, up, name, title="Bill: Harbor Imaging (fictional)"):
+        return {"kind": "document", "date": "2026-07-01", "title": title, "upload": str(up), "file": name}
+
+    def receipt(self, up, name, amount="60"):
+        return {"kind": "payment", "date": "2026-07-01", "payee": "Lakeside Clinic (fictional)", "amount": amount,
+                "upload": str(up), "file": name}
+
+    def save(self, items, status=200, save=True, **more):
+        r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"items": items, "save": save, **more}, headers=H)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def ups(self):
+        """{upload id: its files' names} of the uploads not discarded; each has a folder, and no discarded one does."""
+        out = {}
+        for r in self.db.execute("SELECT id, state FROM uploads WHERE profile_id=?", (self.pid,)).fetchall():
+            there = os.path.isdir(uploads.folder(self.pid, r["id"]))
+            self.assertEqual(there, r["state"] != "discarded", (r["id"], r["state"]))
+            if there:
+                self.assertEqual(r["state"], "ready", r["id"])
+                self.assertEqual(len(os.listdir(uploads.folder(self.pid, r["id"]))), len(uploads.manifest(self.db, self.pid, r["id"])))
+                out[r["id"]] = uploads.manifest(self.db, self.pid, r["id"])
+        return out
+
+    def stored(self, iid):
+        """[(the bytes the document's route gives, its ext, its sealed file)] of the import's documents."""
+        data, out = whole(self.robin, self.pid), []
+        for e in data["events"]:
+            d = data["details"].get(str(e["id"])) or {}
+            if e.get("imp") == iid and d.get("type") == "file":
+                got = self.robin.get("/" + d["url"])
+                self.assertEqual(got.status_code, 200)
+                doc = d["url"].split("/documents/")[1].split("/")[0].split(".")[0].split("#")[0]
+                path = crypto.dec(self.db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchone()["path"])
+                out.append((got.content, d["ext"], path))
+        return out
+
+    def check_stripped(self, item_of):
+        up = self.upload({"photo.jpg": GPS_JPEG})
+        j = self.save([item_of(up, "photo.jpg")])
+        ((got, ext, path),) = self.stored(j["import_id"])
+        self.assertNotIn(b"GPS", got)
+        self.assertNotIn(b"Exif", got)
+        self.assertEqual((ext, ocr.dimensions(got)), ("jpg", ocr.dimensions(GPS_JPEG)))
+        self.assertEqual(crypto.read_file(path), got)
+        self.assertTrue(crypto.file_is_encrypted(path))
+        ((new, names),) = self.ups().items()   # the upload sent, with the location, is gone
+        self.assertNotEqual(new, up)
+        self.assertEqual(names, ["photo.jpg"])
+        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{self.pid}/export").content))
+        self.assertEqual({n: z.read(n) for n in z.namelist() if n.startswith("uploads/")}, {f"uploads/{new}/photo.jpg": got})
+        return j["import_id"]
+
+    def test_a_bills_photo_loses_its_location_and_the_bill_finds_it(self):
+        iid = self.check_stripped(self.letter)
+        r = self.robin.post(f"/api/profiles/{self.pid}/costs/bills", headers=H, json={
+            "service": "2026-07-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": iid})
+        self.assertEqual(r.status_code, 201, r.text)
+        data = whole(self.robin, self.pid)
+        (bill,) = data["oop"]["bills"]
+        doc = next(e for e in data["events"] if e.get("imp") == iid)
+        self.assertEqual(bill["file"], doc["id"])
+
+    def test_a_receipts_photo_loses_its_location(self):
+        self.check_stripped(self.receipt)
+
+    def test_a_good_pdf_is_stored_byte_for_byte_in_the_upload_sent(self):
+        good = pdf("A fictional bill")
+        up = self.upload({"bill.pdf": good})
+        j = self.save([self.letter(up, "bill.pdf")])
+        self.assertEqual([x[:2] for x in self.stored(j["import_id"])], [(good, "pdf")])
+        self.assertEqual(self.ups(), {up: ["bill.pdf"]})
+
+    def test_the_bytes_say_the_type_not_the_name(self):
+        up = self.upload({"scan.jpg": PNG})
+        j = self.save([self.letter(up, "scan.jpg")])
+        ((got, ext, _),) = self.stored(j["import_id"])
+        self.assertEqual((got[:8], ext), (PNG[:8], "png"))
+
+    def test_what_the_documents_page_refuses_is_refused_and_nothing_kept(self):
+        end = "so it can't be added"
+        for name, data, said, cheap in (
+                ("cut.jpg", SCAN[:40], "cut.jpg is damaged or isn't a whole picture, " + end + ".", False),
+                ("broken.pdf", b"%PDF-1.7\nnot one", "broken.pdf is damaged or isn't a whole PDF, " + end + ".", False),
+                ("notes.pdf", b"fictional words", "notes.pdf isn't a PDF, a JPEG photo or a PNG picture, " + end + " as a document.", True),
+                ("moving.png", GIF, "moving.png isn't a PDF, a JPEG photo or a PNG picture, " + end + " as a document.", True),
+                ("locked.pdf", pdf("A locked fictional bill", "fictional-pass"),
+                 "locked.pdf is protected by a password, so it can't be added: save a copy without the password and add that.", False),
+                ("phone.jpg", HEIC, "phone.jpg is a HEIC or AVIF photo: save it as a JPEG and attach that.", True)):
+            for item_of in (self.letter, self.receipt):
+                with self.subTest(name=name, kind=item_of.__name__):
+                    up = self.upload({name: data})
+                    before, had = count(self.pid), self.ups()
+                    why = "has a file that was refused: " + said[:-1]
+                    checked = self.save([item_of(up, name)], save=False)["items"][0]
+                    self.assertEqual(checked["fields"], {"upload": why} if cheap else {})
+                    j = self.save([item_of(up, name)], 400)
+                    self.assertEqual(j["items"][0]["fields"], {"upload": why})
+                    self.assertIn(said[:-1], j["detail"])
+                    self.assertEqual((count(self.pid), self.ups()), (before, had))
+
+    def test_a_gif_by_name_is_refused_saying_what_to_attach(self):
+        up = self.upload({"moving.gif": GIF})
+        (got,) = self.save([self.letter(up, "moving.gif")], save=False)["items"]
+        self.assertEqual(got["problems"], ["has a file Sanguity can't show (moving.gif): attach a PDF or a picture (PNG or JPEG)"])
+
+    def test_checking_reads_no_whole_picture_or_pdf(self):
+        up = self.upload({"photo.jpg": GPS_JPEG, "bill.pdf": pdf("A fictional bill")})
+        with mock.patch.object(journal_photos, "strip", side_effect=AssertionError("stripped at a check")), \
+                mock.patch.object(ocr, "pdf_count", side_effect=AssertionError("opened at a check")):
+            j = self.save([self.letter(up, "photo.jpg"), self.receipt(up, "bill.pdf")], save=False)
+        self.assertEqual([x["ok"] for x in j["items"]], [True, True])
+        self.assertEqual(self.ups(), {up: ["photo.jpg", "bill.pdf"]})
+
+    def test_one_file_refused_keeps_nothing_and_the_retry_leaves_no_orphan_after_undo(self):
+        photo, bad = self.upload({"photo.jpg": GPS_JPEG}), self.upload({"cut.jpg": SCAN[:40]})
+        self.save([self.letter(photo, "photo.jpg"), self.receipt(bad, "cut.jpg")], 400)
+        self.assertEqual(self.ups(), {photo: ["photo.jpg"], bad: ["cut.jpg"]})
+        good = self.upload({"receipt.jpg": GPS_JPEG})
+        j = self.save([self.letter(photo, "photo.jpg"), self.receipt(good, "receipt.jpg")])
+        self.assertEqual(sorted(n for ns in self.ups().values() for n in ns), ["cut.jpg", "photo.jpg", "receipt.jpg"])
+        self.assertFalse({photo, good} & set(self.ups()))
+        r = self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.ups(), {bad: ["cut.jpg"]})
+
+    def test_delete_takes_the_stripped_copy_with_it(self):
+        up = self.upload({"photo.jpg": GPS_JPEG})
+        j = self.save([self.letter(up, "photo.jpg", "A fictional letter")])
+        doc = self.db.execute("SELECT id FROM documents WHERE import_id=?", (j["import_id"],)).fetchone()["id"]
+        r = self.robin.delete(f"/api/profiles/{self.pid}/documents/{doc}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.ups(), {})
+
+    def test_the_other_files_of_the_upload_stay(self):
+        up = self.upload({"photo.jpg": GPS_JPEG, "other.pdf": pdf("Another fictional letter")})
+        self.save([self.letter(up, "photo.jpg")])
+        self.assertEqual(sorted(self.ups().values()), [["other.pdf"], ["photo.jpg"]])
+        self.assertEqual(self.ups()[up], ["other.pdf"])
+
+    def test_a_record_left_out_as_a_duplicate_keeps_no_copy(self):
+        first = self.upload({"photo.jpg": GPS_JPEG})
+        self.save([self.letter(first, "photo.jpg")])
+        (kept,) = self.ups()
+        again = self.upload({"photo.jpg": GPS_JPEG})
+        self.save([self.letter(again, "photo.jpg")], 400)   # everything here is in this profile already
+        self.assertEqual(set(self.ups()), {kept, again})
+        self.save([self.letter(again, "photo.jpg"), {"kind": "visit", "date": "2026-07-02", "title": "A fictional visit"}])
+        self.assertEqual(set(self.ups()), {kept})   # the save that left it out takes the file sent, location and all
+        third = self.upload({"photo.jpg": GPS_JPEG})   # and one that saves no import at all: a height alone
+        self.save([self.letter(third, "photo.jpg"), {"kind": "height", "date": "2026-07-02", "height": "170"}])
+        self.assertEqual(set(self.ups()), {kept})
+
+    def test_a_file_a_document_is_stored_in_stays_where_it_is(self):   # stored before: left as it is
+        up = self.upload({"photo.jpg": GPS_JPEG})
+        keep, _ = prof.index_documents(self.db, self.pid, {"1": {"type": "file", "url": "x"}},
+                                       lambda url: os.path.join(uploads.folder(self.pid, up),
+                                                                uploads.ready_entries(self.db, self.pid, up)[0]["f"]))
+        j = self.save([self.letter(up, "photo.jpg")])
+        ((got, _, _),) = self.stored(j["import_id"])
+        self.assertNotIn(b"GPS", got)
+        self.assertEqual(self.ups()[up], ["photo.jpg"])
+        self.assertEqual(len(self.ups()), 2)
+
+    def elsewhere(self, do):
+        """do(db) on a connection of its own, as another request would, from inside a save's check."""
+        d = dbm.connect()
+        try:
+            do(d)
+        finally:
+            d.close()
+
+    def during(self, module, name, do):
+        """module.name patched to run do() once, before its first call goes on as it is."""
+        real, ran = getattr(module, name), []
+
+        def first(*args, **kw):
+            if not ran:
+                ran.append(1)
+                do()
+            return real(*args, **kw)
+        return mock.patch.object(module, name, first)
+
+    def test_an_upload_removed_while_its_file_is_checked_saves_nothing(self):
+        gone = "has a file that isn't uploaded any more: choose it again"
+        for name, data, module, fn in (("bill.pdf", pdf("A fictional bill"), ocr, "pdf_count"),
+                                       ("photo.jpg", GPS_JPEG, journal_photos, "strip")):
+            with self.subTest(name):
+                up = self.upload({name: data})
+                before = count(self.pid)
+                remove = lambda: self.elsewhere(lambda d: uploads.discard(d, self.pid, up, asked=True))   # noqa: E731
+                with self.during(module, fn, remove):
+                    j = self.save([self.letter(up, name)], 409)
+                self.assertEqual(j["items"][0]["fields"], {"upload": gone})
+                self.assertEqual(j["detail"], f"Record 1 (document) {gone}. Nothing was saved.")
+                self.assertEqual((count(self.pid), self.ups()), (before, {}))
+
+    def test_a_second_save_of_the_same_photo_landing_first_leaves_one_record(self):
+        up = self.upload({"photo.jpg": GPS_JPEG})
+        items = [self.letter(up, "photo.jpg")]
+        with self.during(journal_photos, "strip", lambda: self.save(items, keep_duplicates=True)):
+            self.save(items, 409, keep_duplicates=True)
+        self.assertEqual(count(self.pid)["imports"], 1)
+        self.assertEqual(list(self.ups().values()), [["photo.jpg"]])
+
+    def test_a_save_that_fails_after_the_copy_was_made_leaves_none(self):
+        up = self.upload({"photo.jpg": GPS_JPEG})
+        before = count(self.pid)
+        with mock.patch.object(records, "store", side_effect=RuntimeError("fictional failure")):
+            with self.assertRaises(RuntimeError):
+                self.save([self.letter(up, "photo.jpg")])
+        self.assertEqual((count(self.pid), self.ups()), (before, {up: ["photo.jpg"]}))
+
+    def test_access_removed_while_a_file_is_checked_saves_nothing(self):
+        first, second = self.upload({"photo.jpg": GPS_JPEG}), self.upload({"receipt.jpg": GPS_JPEG})
+        real, calls = journal_photos.strip, []
+
+        def strip(data):
+            calls.append(1)
+            if len(calls) == 2:   # the first one's copy is made
+                self.elsewhere(lambda d: d.execute("DELETE FROM memberships WHERE profile_id=?", (self.pid,)))
+            return real(data)
+        with mock.patch.object(journal_photos, "strip", strip):
+            self.save([self.letter(first, "photo.jpg"), self.receipt(second, "receipt.jpg")], 404)
+        self.assertEqual(self.ups(), {first: ["photo.jpg"], second: ["receipt.jpg"]})
+
+    def test_an_upload_an_import_read_or_an_export_put_back_keeps_its_file(self):
+        for why, hold in (("a job", "INSERT INTO jobs(profile_id, upload_id, state, importer, created) VALUES(?, ?, 'done', 'csv', 0)"),
+                          ("put back", "UPDATE uploads SET put_back=1 WHERE profile_id=? AND id=?")):
+            with self.subTest(why):
+                up = self.upload({"photo.jpg": GPS_JPEG})
+                self.db.execute(hold, (self.pid, up))
+                j = self.save([self.letter(up, "photo.jpg", f"A fictional letter, {why}")])
+                ((got, _, _),) = self.stored(j["import_id"])
+                self.assertNotIn(b"GPS", got)
+                self.assertEqual(self.ups()[up], ["photo.jpg"])
+
+    def test_an_upload_refusal_during_a_save_is_said_not_a_500(self):
+        up = self.upload({"photo.jpg": GPS_JPEG})
+        with mock.patch.object(uploads, "ready_in", side_effect=uploads.UploadError("This upload was discarded.", 409)):
+            j = self.save([self.letter(up, "photo.jpg")], 409)
+        self.assertEqual(j["detail"], "This upload was discarded.")
+        self.assertEqual(self.ups(), {up: ["photo.jpg"]})
+
+    def test_a_save_reads_the_documents_paths_once(self):
+        ups = [self.upload({"photo.jpg": GPS_JPEG}) for _ in range(3)]
+        stored = self.upload({"old.pdf": pdf("A fictional old letter")})
+        self.save([self.letter(stored, "old.pdf", "An old fictional letter")])
+        (path,) = [r["path"] for r in self.db.execute("SELECT path FROM documents WHERE profile_id=?", (self.pid,))]
+        real, reads = crypto.dec, []
+
+        def dec(value):
+            reads.extend([1] if value == path else [])
+            return real(value)
+        items = [self.letter(u, "photo.jpg", f"A fictional letter {u}") for u in ups]
+        with mock.patch.object(crypto, "dec", dec):
+            self.save(items)
+        once = len(reads)
+        reads.clear()
+        with mock.patch.object(crypto, "dec", dec):
+            self.save([self.letter(self.upload({"photo.jpg": GPS_JPEG}), "photo.jpg", "One more")])
+        self.assertEqual(once, len(reads))   # three photos read it as often as one
 
 
 class ManualUnits(unittest.TestCase):

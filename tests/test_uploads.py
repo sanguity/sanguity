@@ -22,12 +22,15 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, export, jobs, main, profiles as prof, sync, uploads   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, export, jobs, main, pdfdoc, profiles as prof, sync, uploads   # noqa: E402
 from server import route_policy   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+_doc = pdfdoc.Document(title="A fictional scan")   # a real one-page PDF: a file attached is checked as a document's is
+_doc.page().text(50, 740, "A fictional scan", size=12)
+SCAN_PDF = _doc.output()
 H = {"X-Sanguity": "1"}
 PW = {"edna": "edna keeps a long passphrase", "vera": "vera views with a passphrase", "stan": "stan is a stranger here"}
 LAB_CSV = b"date,test,value,unit\n2026-01-05,Hemoglobin,13.9,g/dL\n2026-03-02,Hemoglobin,14.1,g/dL\n"
@@ -258,6 +261,59 @@ class Uploads(unittest.TestCase):
         with self.assertRaises(uploads.UploadError):
             uploads.clean_path("a/../b")
         self.assertEqual(uploads.clean_path("./a/b/"), "a/b")
+
+    def test_a_zip_packed_in_an_unusual_way_is_refused_in_words(self):
+        """Entries stored or deflated (or bzip2, whose reads are bounded) are opened; any other packing is refused, and
+        the words say what to do."""
+        for how, name in ((zipfile.ZIP_LZMA, "lzma"),):
+            u, r = self.upload({"export.zip": zip_bytes({"a.csv": LAB_CSV}, how)})
+            self.assertEqual(r.status_code, 400, name)
+            self.assertIn("make it again as an ordinary zip", r.json()["detail"], name)
+        for how in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2):
+            u, r = self.upload({"export.zip": zip_bytes({"a.csv": LAB_CSV}, how)})
+            self.assertEqual(r.status_code, 200, (how, r.text))
+
+    def test_a_small_bzip2_entry_cannot_take_hundreds_of_megabytes_to_read(self):
+        """A bzip2 entry that unpacks to far more than its size is refused as the other packings are, and reading it
+        holds only a piece at a time: this Python's bz2 reads are bounded, and the image's Python isn't pinned."""
+        import tracemalloc
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_BZIP2) as zf, zf.open("a.csv", "w", force_zip64=True) as w:
+            for _ in range(300):
+                w.write(bytes(1 << 20))
+        self.assertLess(len(buf.getvalue()), 1 << 20)
+        tracemalloc.start()
+        try:
+            u, r = self.upload({"export.zip": buf.getvalue()})
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(r.status_code, 413, r.text)
+        self.assertIn("zip bomb", r.json()["detail"])
+        self.assertLess(peak, 100 * 1024 ** 2)
+
+    def test_a_zip_whose_own_list_is_too_long_is_refused_before_the_list_is_read(self):
+        """A zip says in its last bytes how long its list of files is: more than uploads.MAX_ZIP_LISTING, or more
+        entries than the upload may hold, is refused without reading the list."""
+        from unittest import mock
+        big = zip_bytes({f"f{i}.txt": b"x" for i in range(30)})
+        for what, patch in (("bytes", {"MAX_ZIP_LISTING": 100}), ("entries", {"MAX_ZIP_ENTRIES": 10})):
+            with mock.patch.multiple(uploads, **patch), \
+                    mock.patch.object(zipfile.ZipFile, "infolist", side_effect=AssertionError("its list was read")):   # weakened: only to prove it isn't read
+                u, r = self.upload({"export.zip": big})
+            self.assertEqual(r.status_code, 413, (what, r.text))
+            self.assertIn("lists far more files", r.json()["detail"])
+
+    def test_a_zip_of_twenty_thousand_files_is_still_opened(self):
+        z = zip_bytes({f"portal/{i % 100}/r{i}.txt": b"x" for i in range(20000)}, zipfile.ZIP_STORED)
+        self.assertLess(len(z) // 1024 ** 2, uploads.MAX_ZIP_LISTING // 1024 ** 2)
+        path = os.path.join(TMP, "twenty-thousand.zip")
+        with open(path, "wb") as f:
+            f.write(z)
+        end = uploads.zip_listing(path)
+        self.assertEqual(end[0], 20000)
+        self.assertLess(end[1], uploads.MAX_ZIP_LISTING)
+        self.assertLess(end[0], uploads.MAX_ZIP_ENTRIES)
 
     def test_an_empty_zip_says_so(self):
         """(#1437) A zip with nothing in it, or an empty file sent as one, is said to be empty, not met by the long
@@ -668,7 +724,7 @@ class Uploads(unittest.TestCase):
         """A file sent for a record typed in that was never saved (the page closed, or Leave chosen) is an upload no job
         reads: at the first start a day on it goes, as one still receiving does, and is no longer in Export everything
         or a backup. Kept: one a saved record holds, one put back from an export, and one sent within the day."""
-        pdf = b"%PDF-1.4\n% a fictional scan\n%%EOF\n"
+        pdf = SCAN_PDF
         left, _ = self.upload({"scan.pdf": pdf})   # the page sends the file at once (import-records.js send)
         saved, _ = self.upload({"letter.pdf": pdf})
         r = self.c["edna"].post(f"/api/profiles/{self.pid}/manual", headers=H, json={"save": True, "items": [
@@ -701,7 +757,7 @@ class Uploads(unittest.TestCase):
         """DELETE of an upload removed its files whatever used them; only the page guarded it. The server refuses (409,
         saying why) one a saved record's document is stored in, or one an import job uses (queued, being read, in
         review), its files kept; one nothing uses is removed as before."""
-        pdf = b"%PDF-1.4\n% a fictional scan\n%%EOF\n"
+        pdf = SCAN_PDF
         saved, _ = self.upload({"letter.pdf": pdf})
         r = self.c["edna"].post(f"/api/profiles/{self.pid}/manual", headers=H, json={"save": True, "items": [
             {"kind": "document", "date": "2026-07-02", "title": "Letter (fictional)", "doctype": "letter",
@@ -726,7 +782,7 @@ class Uploads(unittest.TestCase):
         an upload made by none for one of them: a file attached to a record typed in that was never saved, its account
         removed within the day (its maker NULL since), was kept for good. Now an upload put back from an export says so
         (uploads.put_back), and every other one no job read and no record holds goes a day on, whoever made it."""
-        pdf = b"%PDF-1.4\n% a fictional scan\n%%EOF\n"
+        pdf = SCAN_PDF
         db = self.db
         temp = accounts.create(db, "temp-944", password="a temporary account's long passphrase")[0]
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (temp, self.pid))
@@ -757,7 +813,7 @@ class Uploads(unittest.TestCase):
         """Undoing an export loaded with server.manage import removed its records, but the uploads it put back, the
         original portal files holding them, stayed on disk and in every later export. Now they go with it, but one
         holding a document saved since (a letter typed in with its file there), which stays with that record."""
-        pdf = b"%PDF-1.4\n% a fictional letter\n%%EOF\n"
+        pdf = SCAN_PDF
         db = self.db
         pid = prof.create_profile(db, "Undone (fictional)", owner_id=self.uid["edna"])
         src = os.path.join(TMP, "export-1533.zip")

@@ -43,7 +43,11 @@ payments spreadsheet its categories and words, never "Every row is care".
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
 its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone
 (`.csv`, `.tsv`, `.txt`, hidden files aside) is refused saying which of the date, test and value columns each lacks,
-and the columns it has.
+and the columns it has. It's asked only once their columns can't be matched by hand: `csv_labs.sniff(files)` finds each
+file's header row (at least three columns, with a result under it), the job waits for the profile's choice or takes
+the one remembered for exactly that header row (`server/csvmap.py`), and `parse(files, mapping, header_rows)` reads
+each file with that row or not at all. At most ten different header rows are matched in one upload. Every row that
+doesn't become a result is in `parse`'s warnings.
 
 ### `files`
 
@@ -80,7 +84,8 @@ Rough scale, so that scores from different importers compare fairly:
 The registry picks the highest score at or above `THRESHOLD` (0.2). If every importer returns 0 (or less than
 the threshold), nothing matched: an importer's `refusal` may still say why (spreadsheets alone get the lab
 spreadsheet's words, #1383); otherwise the person is told which formats Sanguity can read. On a tie the importer
-whose `NAME` sorts first wins, and a warning says which other formats the files also looked like. So if your
+whose `NAME` sorts first wins, and a warning says which other formats the files also looked like. (One
+exception, `own`: an Export everything zip that holds another format's upload is read by the `sanguity` importer, #2042.) So if your
 format is a more specific case of another's (a portal's CSV variant, say), score a little higher than the general
 one when you see what makes it specific.
 
@@ -325,7 +330,10 @@ are made comparable by exact conversions only (each value read by `common.value_
 by itself; the person's "same result" shows it once, with both sources. For it to work, give each point the time as
 the source wrote it (a bare date as noon, `common.iso`), the value as reported in `pts[5]`, and the series' unit.
 `check()` refuses a key that isn't a non-empty string, or that is used twice within one import: among the events,
-among the lab series, among `problems` and among `upcoming` (each list separately). It doesn't check the prefix: the
+among the lab series, among `problems` and among `upcoming` (each list separately). An Export everything zip holds the
+records of several imports: the `sanguity` importer (`IMPORTS = True`) says which each event and lab series came from,
+and two imports' may share a key (#2041), up to 5,000 of them (`KEY_SHARED`); their lab days of one date become one, but
+those the person moved, renamed, merged or hid (`server/one_import.py`). It doesn't check the prefix: the
 `sanguity` importer passes keys through unchanged, so a re-imported export keeps the keys the original importer gave,
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).
@@ -408,6 +416,19 @@ To add a new payments format:
 2. Add its source label to `oop.FILE_SOURCES`, `SRC_LABELS`, `costs.js` `OOP_SRC`, and `taxreport.SRC`.
 3. Add its `NAME` to `diagnostic.IMPORT_FORMATS` and its `CHOOSES` key to `diagnostic.PAYMENT_KINDS`.
 4. Add fictional fixtures under `tests/fixtures/importers/<NAME>/`.
+
+### Lab spreadsheets: matched columns, refusal and template (#1383)
+
+`csv_labs.py` (`NAME = "csv"`) reads lab result spreadsheets (`.csv`, `.tsv`, `.txt`) when the header names the date,
+test and value columns (`REQUIRED = ("date", "test", "value")`). One whose column names it doesn't know waits in the
+import's review for its columns to be matched by hand, or is read with those remembered for exactly that header row
+(`csv_maps`, `server/csvmap.py`; see [docs/database.md](database.md)), forgotten with the import's Undo unless another
+import was read with them since. Only where the columns can't be matched does `csv_labs.refusal(files)` say why
+("`refusal(files)`" above).
+
+`GET /api/import/templates/lab-results.csv` (`server/routes_uploads.py`, signed-in accounts only; hidden in public
+demo mode) serves `csv_labs.TEMPLATE` as a download, `lab-results.csv`. The upload failure card links to it alongside
+**Sources → Type records in**.
 
 ### PDF lab reports: layouts
 
@@ -543,7 +564,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 | `scores(files)` | `[(score, module)]`, best first. |
 | `match(files)` | `{"importer": module or None, "score", "tied": [modules with the same score]}`. |
 | `run(files, name=None)` | Parse with the named importer or the best match and check the result: `{"importer", "label", "data", "warnings"}`, or `ValueError`. |
-| `check(out, files=None)` | Problems with a `parse()` result, as sentences; `[]` when it keeps to the contract. |
+| `check(out, files=None, imports=False)` | Problems with a `parse()` result, as sentences; `[]` when it keeps to the contract. `imports`: an `IMPORTS` importer's, whose keys are unique within each `imp`. |
 
 ## Importing from the browser: `server/jobs.py`
 

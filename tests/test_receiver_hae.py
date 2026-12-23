@@ -5,7 +5,7 @@ written for these tests.
 
   python tests/test_receiver_hae.py
 """
-import hashlib, hmac, importlib.util, json, os, shutil, socket, sys, tempfile, threading, unittest, urllib.error, urllib.request, weakref
+import hashlib, hmac, importlib.util, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, weakref
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -1303,6 +1303,169 @@ class SaysWhenItReceived(Base):
             rx.received_start(self.store)
         self.assertIn("summary written: first profile", out.getvalue())
         self.assertNotIn("Traceback", out.getvalue())
+
+
+class Limits(unittest.TestCase):
+    """The receiver's connections, the room an upload needs on disk and the memory its parse would take."""
+    KEY = b"fictional-limits-secret"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp(prefix="rx-limits-", dir=TMP)
+        rx.DATA = cls.dir
+        rx.SECRET_FILE = os.path.join(cls.dir, "no-install-secret")
+        rx.KEYS_FILE = os.path.join(cls.dir, "keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(rx.KEYS_FILE))
+        crypto.write_file(rx.KEYS_FILE, json.dumps({"legacy": False, "profiles": [
+            {"profile": 1, "slot": "", "secret": cls.KEY.decode()}]}).encode())
+
+    def serve(self, **patches):
+        from unittest import mock
+        for k, v in patches.items():
+            p = mock.patch.object(rx, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        srv = rx.Server(("127.0.0.1", 0), rx.H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+        return srv.server_address[1]
+
+    def health(self, port):
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as c:
+            c.sendall(b"GET /healthz HTTP/1.1\r\nHost: receiver\r\nConnection: close\r\n\r\n")
+            return int(c.recv(64).split()[1])
+
+    def test_no_more_connections_than_the_most_are_held_open(self):
+        port = self.serve(MOST_CONNECTIONS=3)
+        held = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(3)]
+        try:
+            for c in held:   # each is taken by its own thread once it has said something
+                c.sendall(b"GET /healthz HTTP/1.1\r\n")
+            time.sleep(0.3)
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as extra:
+                try:
+                    extra.sendall(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n")
+                    first = extra.recv(64)
+                except OSError:
+                    first = b""
+                self.assertEqual(first, b"", "a fourth connection was answered")
+            held.pop().close()
+            for _ in range(50):   # its place is given back once its thread ends
+                try:
+                    if self.health(port) == 204:
+                        break
+                except (OSError, IndexError, ValueError):
+                    pass
+                time.sleep(0.1)
+            else:
+                self.fail("a place given up was never given to another")
+        finally:
+            for c in held:
+                c.close()
+
+    def test_a_head_sent_a_byte_at_a_time_is_cut_off_within_the_head_time(self):
+        port = self.serve(HEAD_SECONDS=1)
+        started, closed = time.monotonic(), False
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+            c.settimeout(0.2)
+            for _ in range(40):   # a byte every 0.2 s, never silent for IDLE
+                try:
+                    c.sendall(b"G")
+                    if c.recv(64) == b"":
+                        closed = True
+                        break
+                except (socket.timeout, TimeoutError):
+                    continue
+                except OSError:
+                    closed = True
+                    break
+        self.assertTrue(closed, "the head was still being waited for")
+        self.assertLess(time.monotonic() - started, 4)
+
+    def test_a_slow_body_after_its_head_is_still_paced_by_the_body_rules(self):
+        """The head's time ends with the head: a body sent over longer than HEAD_SECONDS still arrives."""
+        port = self.serve(HEAD_SECONDS=1)
+        b = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+            c.sendall(("POST /ingest HTTP/1.1\r\nHost: r\r\nContent-Length: %d\r\nAuthorization: Bearer %s\r\n\r\n"
+                       % (len(b), self.KEY.decode())).encode())
+            time.sleep(1.5)
+            c.sendall(b)
+            self.assertEqual(int(c.recv(64).split()[1]), 200)
+
+    def test_connections_refused_for_the_most_are_logged_once_in_a_while_not_each(self):
+        import contextlib, io
+        port = self.serve(MOST_CONNECTIONS=1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            first = socket.create_connection(("127.0.0.1", port), timeout=5)
+            first.sendall(b"GET /healthz HTTP/1.1\r\n")
+            time.sleep(0.2)
+            for _ in range(20):
+                socket.create_connection(("127.0.0.1", port), timeout=5).close()
+            time.sleep(0.3)
+        first.close()
+        lines = [x for x in out.getvalue().splitlines() if "too many connections" in x]
+        self.assertEqual(len(lines), 1, lines)
+
+    def post(self, port, b, wait=5):
+        with socket.create_connection(("127.0.0.1", port), timeout=wait) as c:
+            c.sendall(("POST /ingest HTTP/1.1\r\nHost: r\r\nContent-Length: %d\r\nAuthorization: Bearer %s\r\n\r\n"
+                       % (len(b), self.KEY.decode())).encode() + b)
+            return c.recv(2048).decode("latin-1")
+
+    def test_an_upload_is_refused_503_when_the_disk_is_nearly_full(self):
+        from unittest import mock
+        port = self.serve()
+        before = len(rx.raw_files(""))
+        full = shutil._ntuple_diskusage(100 * 1024 ** 3, 100 * 1024 ** 3 - 1024, 1024)
+        with mock.patch.object(rx.shutil, "disk_usage", return_value=full):   # weakened: the real disk's free room isn't ours to fill
+            answer = self.post(port, body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]}))
+        self.assertTrue(answer.startswith("HTTP/1.0 503") or answer.startswith("HTTP/1.1 503"), answer[:40])
+        self.assertIn("Retry-After", answer)
+        self.assertEqual(len(rx.raw_files("")), before, "kept though the disk was full")
+
+    def test_an_upload_whose_parse_would_take_too_much_memory_is_refused_before_it_is_parsed(self):
+        from unittest import mock
+        port = self.serve()
+        big = b'{"daily_totals":[' + b"[]," * 5_000_000 + b"[]]}"   # few bytes, very many objects
+        before = len(rx.raw_files(""))
+        with mock.patch.object(rx.json, "loads", side_effect=AssertionError("parsed")), \
+                mock.patch.object(rx, "strict_json", side_effect=AssertionError("parsed")):   # weakened: only to prove nothing parses it
+            answer = self.post(port, big, wait=30)
+        self.assertRegex(answer, r"^HTTP/1\.[01] 413", answer[:60])
+        self.assertEqual(len(rx.raw_files("")), before)
+
+    def test_a_large_upload_of_real_readings_is_still_taken(self):
+        port = self.serve()
+        rows = [{"uuid": f"u{i}", "bpm": 60 + i % 40, "time": "2026-12-01T10:00:00Z"} for i in range(60000)]   # about 4 MB
+        answer = self.post(port, body({"source": "health_connect", "timezone": "UTC", "heart_rate": rows}), wait=30)
+        self.assertRegex(answer, r"^HTTP/1\.[01] 200", answer[:60])
+
+    def test_the_largest_uploads_of_real_readings_are_taken(self):
+        """Health Auto Export's minute heart rates and the Life Dashboard apps' heart rate samples, each as large as an
+        upload may be: the memory estimate counts about 20 times their size, the real peak is 5 to 9 times."""
+        port = self.serve()
+        hae, n, size = [], 0, 0
+        while size < rx.MAX_BODY - 1_000_000:
+            hae.append('{"Min":%d,"Max":%d,"Avg":%d,"date":"2024-%02d-%02d %02d:%02d:00 -0500","source":"Fictional Watch"}'
+                       % (58 + n % 9, 61 + n % 9, 60 + n % 9, 1 + n // 43200 % 12, 1 + n // 1440 % 28, n // 60 % 24, n % 60))
+            size += len(hae[-1]) + 1
+            n += 1
+        b = ('{"data":{"metrics":[{"name":"heart_rate","units":"count/min","data":[' + ",".join(hae) + "]}]}}").encode()
+        self.assertGreater(len(b), 31 * 1024 ** 2)
+        self.assertLessEqual(rx.importers_common.json_cost_bytes(b), rx.PARSE_MEMORY)
+        self.assertRegex(self.post(port, b, wait=120), r"^HTTP/1\.[01] 200")
+        rows, i, size = [], 0, 0
+        while size < rx.MAX_BODY - 1_000_000:
+            rows.append('{"uuid":"hr-%d","bpm":%d,"time":"2024-%02d-%02dT%02d:%02d:00Z","source":"Fictional Watch"}'
+                        % (i, 60 + i % 40, 1 + i // 43200 % 12, 1 + i // 1440 % 28, i // 60 % 24, i % 60))
+            size += len(rows[-1]) + 1
+            i += 1
+        b = ('{"source":"health_connect","timezone":"UTC","heart_rate":[' + ",".join(rows) + "]}").encode()
+        self.assertGreater(len(b), 31 * 1024 ** 2)
+        self.assertLessEqual(rx.importers_common.json_cost_bytes(b), rx.PARSE_MEMORY)
+        self.assertRegex(self.post(port, b, wait=120), r"^HTTP/1\.[01] 200")
 
 
 class QuietLog(Base):

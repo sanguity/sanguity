@@ -24,7 +24,8 @@
   DELETE /api/profiles/{pid}/doc-tags/{tid}             editors and up: a tag deleted, taken off every document; the
                                                         reply's "undo" is what its restore takes
   POST   /api/profiles/{pid}/doc-tags/{tid}/restore     editors and up: a deleted tag back, {undo}, with its id, on the
-                                                        documents it was on (201; 409 when its name or id is taken since;
+                                                        documents it was on (201; 409 when its name is taken since, or its id
+                                                        by a tag of this profile; 404 for an id another profile holds;
                                                         400 for an undo whose "sig" isn't delete's own, #1880)
                                                         Each tag write is refused in words (400; 404 for a tag not the
                                                         profile's), logged as a count ({"change": "tag", "count": 1})
@@ -87,7 +88,9 @@ class Details(BaseModel):
     kind: Optional[str] = Field(None, max_length=40)
     keyKind: Optional[str] = Field(None, max_length=40)
     from_: Optional[str] = Field(None, alias="from", max_length=doccat.FROM_MOST * 2)
-    tags: Optional[List[int]] = Field(None, max_length=1000)   # (as F8) doccat.clean says its 50 in words
+    tags: Optional[List[int]] = Field(None, max_length=1000)   # (as F8) doccat.clean says its 50 in words; the whole list, from an older page
+    add_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)   # (#1398) ticked, and unticked: applied to the row as it is
+    remove_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)
     note: Optional[str] = Field(None, max_length=doccat.NOTE_MOST * 2)
     kept: Optional[str] = Field(None, max_length=doccat.KEPT_MOST * 2)
     filed: Optional[Literal[True]] = None
@@ -116,6 +119,7 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
     quiet = sent == {"suggest": False} and title is None and date is None   # (documents 4) Not these: neither filed nor logged
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed since the first look
             e = doccat.first_event(db, pid, doc)
             ip = _client_ip(request)
             if title is not None:
@@ -152,6 +156,7 @@ def bulk(pid: int, body: Bulk, request: Request, s=Depends(user), db=Depends(get
     docs = sent.pop("docs")
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock
             got = doccat.bulk(db, pid, docs, sent, s["id"])
             if got["changed"]:
                 activity.log(db, "documents", s, pid, {"change": "bulk", "count": got["changed"]}, _client_ip(request))
@@ -189,6 +194,7 @@ def _tag_write(db, s, pid, request, do):
     409 for one that can't come back)."""
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock
             got = do()
             activity.log(db, "documents", s, pid, {"change": "tag", "count": 1}, _client_ip(request))
     except doccat.TagConflict as x:
@@ -246,6 +252,7 @@ def doc_views(pid: int, body: DocViews, request: Request, s=Depends(user), db=De
     need(db, s, pid, "viewer")
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "viewer")   # again, inside the write lock: still a member
             views, changed = docviews.save(db, pid, s["id"], body.value, body.was, "was" in body.model_fields_set)
             if changed:   # the account's own, as any of its own settings (routes_settings._log): the label alone
                 activity.log(db, "settings.user", s, None, {"setting": docviews.KEY, "label": docviews.LABEL}, _client_ip(request))
@@ -324,6 +331,7 @@ def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(use
     need(db, s, pid, "editor")
     try:
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock
             key = edits.key_of(doccat.first_event(db, pid, doc))
             ref = doccat.ref_of(db, pid, body.rec.model_dump())
             h = doccat.rec_hash(db, ref)
@@ -344,6 +352,7 @@ def unlink_doc(pid: int, doc: str, rec_hash: str, request: Request, s=Depends(us
     try:
         doccat.check_rec_hash(rec_hash)   # (before the document's looked up: NO_LINK, as unlink says it)
         with dbm.transaction(db):
+            need(db, s, pid, "editor")   # again, inside the write lock
             key = edits.key_of(doccat.first_event(db, pid, doc))
             hid = doccat.unlink(db, pid, key, rec_hash, _made(db, pid, doc, rec_hash), s["id"])
             activity.log(db, "documents", s, pid, {"change": "unlink", "count": 1, **({"import": True} if hid else {})},

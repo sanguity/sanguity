@@ -7,6 +7,8 @@ responses, the request record, and Epic-style dynamic registration. Fictional pa
   python3 tests/test_fakefhir.py
 """
 import base64, json, os, sys, time, unittest, urllib.error, urllib.parse, urllib.request
+from http.server import ThreadingHTTPServer
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -121,6 +123,21 @@ class ClientFlowExample(Base):
         self.assertEqual(status, 200)
         self.assertEqual(self.search(tok2["access_token"], "Observation")[0], 401)
         self.assertEqual(self.refresh(tok2["refresh_token"])[0], 400)
+
+
+class Ports(unittest.TestCase):
+    def test_a_port_is_never_given_twice(self):
+        """A stopped server's port the system gives again is passed over (the app keeps its source: a 409)."""
+        real, first = ThreadingHTTPServer.__init__, FakeFHIR().start()
+        port, given = first.port, []
+        first.stop()
+
+        def again(server, address, handler):   # weakened: the port the system would pick, made the used one the first time
+            given.append(1)
+            real(server, (address[0], port if len(given) == 1 else 0), handler)
+        with mock.patch.object(ThreadingHTTPServer, "__init__", again), FakeFHIR() as fake:
+            self.assertNotEqual(fake.port, port)
+        self.assertEqual(len(given), 2)
 
 
 class Discovery(Base):

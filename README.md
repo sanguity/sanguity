@@ -42,12 +42,12 @@ person's records appear in this repository.
 | Overview | A headline sentence with what the latest lab draw found and the next appointment; a featured trend of one key lab with the milestones over it; key labs as a ledger, each latest value with its place in its reference range, its last 6 months and its change; the watch's, the scale's and home readings as tiles with trend lines, and a year of steps as a calendar; today's medication doses and what's up next; active problems, allergies, immunizations, family history, what's recent and costs since a milestone; what's new since you last looked: what others' imports brought and the results their report flags, until you say Done |
 | Body and activity | Watch, sleep and smart-scale data: weight and body composition, sleep stages, steps and workouts (with heart rate zones from the age or a measured maximum), heart rate and HRV; blood pressure, body temperature, blood oxygen and respiratory rate taken at home beside the readings taken at visits; cardio fitness (VO2 max) as the watch estimates it; blood glucose from a meter or a continuous glucose monitor (CGM), with time in the standard ranges; BMI over time; a child's growth charts (WHO and CDC percentiles) |
 | Timeline | Every visit, stay, lab draw, report, immunization, message, document and claim on one zoomable timeline, with a searchable list; each medication as spans from its start through dose changes to its stop, with pharmacy fills marked |
-| Documents | Every document in the records (letters, scans, reports), by kind, year and source, found by a word in its title or in the text read from a scan; each opens beside the list and downloads named by its date and title; add your own (Add → Document): several files at once, or photos of a paper letter as one PDF, and a file that's already here is refused; and keep them in order: a Kind, who they're from, tags, a note and where the paper is kept; new ones wait in an Inbox until filed; and link them to the visits, bills and other records they're about; the text read from a document is used only to find it and, for one you added, to suggest its date, who it's from and a title (used only when you choose Use these); and Document rules that tag and file documents by the words in their text or file name; and saved views of your own (Save this view…), seen only by you, up to three of them pinned to the Overview as a card of their five newest documents |
+| Documents | Every document in the records (letters, scans, reports), by kind, year and source, found by a word in its title or in the text read from a scan; each opens beside the list and downloads named by its date and title; add your own (Add → Document): several files at once, or photos of a paper letter as one PDF, and a file that's already here is refused; and keep them in order: a Kind, who they're from, tags, a note and where the paper is kept; new ones wait in an Inbox until filed; and link them to the visits, bills and other records they're about; the text read from a document is used only to find it and, for one you added, to suggest its date, who it's from and a title (used only when you choose Use these); and Document rules that add tags and set a Kind and who it's from by the words in a document's text or file name (a rule never marks a document filed: one waiting in the Inbox stays there); and saved views of your own (Save this view…), seen only by you, up to three of them pinned to the Overview as a card of their five newest documents |
 | Words in your records | Every built-in explanation on one page to search: the words beside results, panels, labs (this profile's, or every one with Show all labs), units, U.S. health insurance's words in Costs, and the Timeline's record kinds; each about the word in general, never about a result in the records |
 | Medications | Every medication in the records and those you add yourself, current and past, with its doses, dose changes and pharmacy fills; Stopped taking (a day and, if you like, why) moves one to Past with its history and ends its schedule, and Started again takes it up again; a schedule for each (times and amounts on the days you choose, or as needed), Today's doses to log, a log of the doses taken, taken late or skipped, and Supply, which counts fills, schedules and logged doses to estimate when each current medication's supply ends (not a prescription or refills remaining) |
 | Labs | Lab results against reference ranges: first each lab's latest result (Latest, where Labs opens till you pick another view; its Show picks Everything, with results new since you last looked tagged New, only what's new since you last looked, or the latest draw day with a link to that day's results, kept for your account); as charts over time (each with a table of its values), with procedures, imaging and your milestones marked, and saved views of the labs you chart together; or as a heatmap of every draw, one row per lab; a name filter beside the list of labs narrows either; built-in explanations cover labs, panels, units and the marks and words beside a result (a "?" beside a lab opens what the test measures, why it's done and its unit in words, with a "Read more" link to MedlinePlus where there is one, or links straight to MedlinePlus) — they explain terms in general, never anyone's individual results, and never contact outside services |
 | Costs | A summary of one plan or calendar year (your share of claims, what you paid for care, premiums on a line of their own, what's not yet paid, the deductible and out-of-pocket max, HSA and FSA totals); insurance claims by month or year, type of care and provider; payments and bills, matched to claims and counted once, with a tax-year report; your own records of appealing a claim or disputing a provider's bill, each date only from the rule you picked or the days you gave, never advice. Payments are typed in or uploaded: a spreadsheet (an Actual Budget export reads as one), a Firefly III export, or an OFX, QFX or QIF file, keeping only what you choose as care. Sanguity doesn't connect to banks, cards or HSA accounts |
-| Household | One screen for caregivers, for an account that looks after two or more profiles: for each profile it can see, today's doses to log and the next appointments and follow-ups, and what's new there since you last looked; an optional start page |
+| Household | One screen for caregivers, for an account that looks after two or more profiles: for each profile it can see, today's doses to log and the next appointments and follow-ups, what's new there since you last looked, and how many things are waiting for you; an optional start page |
 
 ![Labs: blood counts dipping through treatment cycles, with milestone markers](docs/screenshots/trends.png)
 
@@ -124,7 +124,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, dates that can't be right (answered there: **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, dates that can't be right (answered there: **Fix the date…** for lab results, **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.
@@ -135,8 +135,8 @@ Switching the **profile** in its menu switches it on every page.
 - **Several people, one install.** Each person who signs in has their own account, and each person whose health is
   tracked has a **profile**. One account can look after several profiles (a parent and a child), and a profile can
   be shared with several accounts (a caregiver), each as **owner**, **editor** or **viewer**.
-- **Household**: one screen for caregivers, with today's doses, the next appointments and follow-ups, and what's new
-  since you last looked, for each profile the account can see. Doses can be logged and follow-ups marked done there (by owners and editors), you
+- **Household**: one screen for caregivers, with today's doses, the next appointments and follow-ups, what's new
+  since you last looked, and how many things are waiting for you (for owners and editors), for each profile the account can see. Doses can be logged and follow-ups marked done there (by owners and editors), you
   choose which profiles it lists, and it can optionally be your start page.
 - **Share links**: a read-only, expiring link to chosen parts of a profile for a clinician or relative, revocable
   any time, every view logged ([Share links](#share-links)).
@@ -285,7 +285,7 @@ checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it i
 is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
 of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-and Unraid templates, a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
+template, a port to add on Unraid ([how](deploy/unraid/README.md)), a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
 keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
 a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
 connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
@@ -526,6 +526,13 @@ release's upgrade notes ask for something by hand, on an install built from a ch
 or an import runs: the page says why, and the steps by hand above still work. To take the updater out, remove the
 line from `.env`, then run `docker compose --profile updater rm -sf updater`.
 
+Where the install's folder may be: the updater runs `compose.yaml` and `.env` with the Docker socket, so they must be in
+a folder Sanguity itself can't write. **Don't keep them inside `DATA_DIR`, `BACKUP_DIR` or `WATCH_DIR`, and don't point
+one of those at the install's own folder** (`DATA_DIR=.`, for example, or a folder above the install's with the data
+in it). When they are, the updater says it isn't ready and why, and **Update now** isn't offered. An absolute
+`DATA_DIR` elsewhere, or the default `./data` beside `compose.yaml`, is fine. TrueNAS, Unraid and CasaOS don't use the
+updater, so this doesn't apply there; they update from their own pages.
+
 ### Upgrading to a release
 
 To move a checkout install onto the published image, keeping its data, key and settings:
@@ -702,9 +709,14 @@ card follows it from Sending to Saved. Each file streams to the server on its ow
 import's original files: they're included in **Export everything** and in backups, and go when the profile is
 deleted. A payments file is the exception (#1164): only the payments you choose as care are kept, and the file itself is deleted once the import is saved; while its review waits it's kept encrypted, left out of **Export everything**, and discarded after 7 days. What you chose is remembered for the next file of that kind and shown on **Profile → Dashboard → Costs**, where you can change or forget it. A zip is unpacked on the server, never in the browser; zips inside it stay zips. The upload is then read in
 the background: its format is detected, a preview shows what's new and what's already in the profile, and nothing
-is saved until you confirm. A lab spreadsheet whose column names Sanguity doesn't know is refused saying which columns
+is saved until you confirm. A lab spreadsheet whose column names Sanguity doesn't know asks which column holds the date,
+the test, the value and the rest; your choices are remembered for spreadsheets with exactly the same column names, whose
+review offers **Match again**. The review also says every row that wasn't read as a result, and why. A spreadsheet that
+can't be matched (fewer than three columns, no row of column names, or nothing under it) is refused saying which columns
 it lacks and which it has, with a template to download (lab-results.csv) and the way to **Sources → Type records in**,
-where rows copied from a spreadsheet can be pasted (#1383).
+where rows copied from a spreadsheet can be pasted (#1383). When an import has a lab result in a unit Sanguity can't
+convert to the profile's chart for that test (or a test in two units within one file), the review asks how to handle it
+before anything is saved (#1648; see Units below).
 
 Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
 `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload
@@ -769,10 +781,15 @@ same**. Owners and editors fix them in the event's panel (click it on the timeli
 **Rename**, **Fix date**, **Not a hospital stay** (for stays) or **Merge with…** another event within a week, which
 folds that event into the open one: the open one keeps its own title, date and details, gains the details it was
 missing, and takes over the other's cost row. A lab draw merges only with another lab draw, and a lab result only
-with another lab result (#1023). An edited event says **Edited**, with what changed and who changed
+with another lab result (#1023). A lab result's date can also be corrected (**Fix the date…** in the result's drawer,
+or from **Sources → Waiting for you** for all results of an import's day at once, `result_day`): it moves the result's
+day (keeping its time of day) and its row on the lab day as an undoable edit in **All edits** (#1671). An edited event
+says **Edited**, with what changed and who changed
 it, to everyone who can see the profile; owners and editors can undo it there, and **All edits** lists every edit,
 including those whose event is no longer in the records ("not found in the current records": its import was
-undone, or the source changed it). Each edit and undo is in the profile's activity log.
+undone, or the source changed it). A fixed result date goes with the result's time and value as imported: when its
+source sends the result again with a corrected value, that one is on the source's date and **All edits** says the fix
+isn't found, so its date is to be fixed again. Each edit and undo is in the profile's activity log.
 
 Edits belong to the profile, not to an import: undoing an import, importing the same records again, or rebuilding
 the setup build keeps them, and they apply again to the same events. They find an event by its source key (see
@@ -832,9 +849,11 @@ server doesn't answer; one that never goes through is in Install activity, witho
 account, such as a clinician or a relative. You choose the sections (visits and stays, lab results, medications,
 procedures and imaging, upcoming appointments, the journal and, ticked on its own, its photos, costs), which labs, and a date range, and the form says
 plainly what anyone holding the link will see: the profile's name and those records, nothing else (no documents,
-report text, settings or other profiles, and nothing can be changed). Its page lists each lab's latest result,
+report text, settings or other profiles, and nothing can be changed). Its page lists each lab's latest result, in the unit shown,
 by the names you give labs, with its history (a chart of it over a table) a click away, has a bar to go to each
-section, and prints cleanly.
+section, and prints cleanly. A test with results in two units that can't be converted is ticked for each unit, and a
+link shows only what you ticked: if a test on a link has results in another unit, your list of links says so, and the
+link doesn't.
 A link stops working when it expires (an hour to 90 days), when any owner revokes it, or when the owner who made it stops being one (for good: it doesn't open again if they're made an owner again). Every time it's opened is
 logged in the profile's activity, with the address it came from. The link is shown once; Sanguity keeps only a hash
 of its token, which sits after the `#` so it never reaches a server log. The person you send it to needs to reach
@@ -876,15 +895,16 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   container use `8444`, the port every template can publish) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
   port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
   `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
-  or `deploy/casaos/Sanguity/docker-compose.yml`, or enable the optional **Sharing port** field in the TrueNAS (default
-  host port `30684`, off until published) or Unraid (empty by default) template. With **Sharing port's HTTPS** off, that
+  or `deploy/casaos/Sanguity/docker-compose.yml`, enable the optional **Sharing port** field in the TrueNAS template (default
+  host port `38732`, off until published), or add the port to the Unraid container
+  ([how](deploy/unraid/README.md)). With **Sharing port's HTTPS** off, that
   port serves plain HTTP: when your tunnel or reverse proxy runs on the same host, bind
   `127.0.0.1:${SHARING_PUBLISHED_PORT:-8732}:8444` (or restrict the port with a firewall) rather than exposing plain HTTP
   to the network.
 - **Cloudflare Tunnel example:** set **Sharing address** to `https://share.example.org`, then point that public hostname
   at the sharing port only — `http://app:8444` on the compose network or `http://127.0.0.1:8732` on the host (on
-  TrueNAS, `30684` by default) — never at one of the other ports above.
-- **Caddy example** (with **Sharing address** set to `https://share.example.org`; replace `8732` with `30684` on TrueNAS
+  TrueNAS, `38732` by default) — never at one of the other ports above.
+- **Caddy example** (with **Sharing address** set to `https://share.example.org`; replace `8732` with `38732` on TrueNAS
   if you keep its default):
   ```caddyfile
   share.example.org {
@@ -964,7 +984,8 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   questions and notes and your own Only me ones, documents, settings, watch data and uploaded files; the activity log
   only in an owner's, #589) under **Profile → Sharing → Export everything**, and load
   it into another install with `server.manage create-profile` and `import`, or upload it on a profile's import page:
-  the corrections come back undoable. Uploaded, it's kept without its activity log, and without its cycle records
+  the corrections come back undoable. Uploaded, its settings, watch data and home readings aren't added (the command
+  brings them), and it's kept without its activity log, and without its cycle records
   unless cycle tracking is on there (#918). Visit prep comes back shared as it was, and your own Only me items only for
   the account that uploads it, on the import page (the command line leaves them out). Or, there, as **FHIR R4** (#205): a standard bundle other health apps can
   read, of the kinds of records ticked, as the app shows them (every correction made, #916), with the documents' files
@@ -1253,7 +1274,13 @@ file's checksum, the database's row counts, that this install's key opens it, th
 and document the database names is in it), says whether it's good, and deletes
 the copy; the live data isn't touched. The backups go to `BACKUP_DIR`, so copy that folder off this machine too. The
 row counts are sealed with the encryption key: a backup made where the key file can't be read (a cron job without it)
-is written without them, says so, and Check a backup reports it.
+is written without them and without its seal, says so, and Check a backup reports it as not good.
+A backup is sealed with the encryption key, so Check a backup and a restore notice when it isn't as it was made. A backup
+made by 0.3.7 or an earlier version has no seal: Check says it can't tell whether it was changed, and a restore asks you to
+type yes (`--unsealed` answers it in a script). A backup a later version made without one (the key couldn't be read, or a
+development copy made it before backups were sealed) is not good: Check says so, a restore says so before it asks, and the
+way to put it right is a new backup. The one-click update's own way back takes only a sealed backup, as every backup the
+update makes is.
 
 **The phone and watch data** (#227) is in every backup: for each profile, the watch receiver's database (`watch.db`,
 copied as the receiver last saved it, still encrypted) and every upload it archived (`raw/`), so readings that came
@@ -1347,8 +1374,9 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 - **Setting up** takes three steps. *Where:* for S3, the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
   `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
   writes, lists and reads a small test file, deletes it too (unless “My storage does” is chosen), and says whether
-  the bucket has object lock; nothing is saved until a test of those values has passed (a test with "My storage
-  does" counts only for saving that). For WebDAV, the folder's URL, a folder within it, a user name and a password. An S3
+  the bucket has object lock, or that it couldn't tell (Sanguity then won't lock copies there); nothing is saved
+  until a test of those values has passed (a test with "My storage does" counts only for saving that). For WebDAV,
+  the folder's URL, a folder within it, a user name and a password. An S3
   key needs permission to write, list, read and delete in that folder, or no
   permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
   if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
@@ -1359,22 +1387,37 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; once it's
   confirmed, the key envelope is written under it and this server keeps only the new one. Envelopes the storage still
   holds under the old phrase (still locked, older versions the storage keeps, or any with “My storage does”) open with
-  the old phrase until they're deleted. Choosing to keep the key file yourself leaves nothing at the
-  storage that holds the key: the key file is then the only way to open the copies.
+  the old phrase until they're deleted. Choosing to keep the key file yourself first deletes this server's key
+  envelopes from the storage, then forgets the phrase. Until the deleting has finished the phrase stays kept, the card
+  says so, and it's tried again every hour; any envelope that is still locked, or left because the storage deletes
+  old copies itself, is named on the card with the reason, tried again at each look, and still opens with the old phrase
+  until it is gone. Once none is left, the key file is the only way to open the copies. If the storage can't be reached
+  any more, **Change where** is allowed after that, and the card says the envelopes stay at the earlier place. If someone may hold both an envelope and the words, rotate the key (below, Rotate the key).
 - **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
   7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
   storage does", where Sanguity never deletes a copy there: set a lifecycle rule at the storage and give Sanguity a
-  key without permission to delete, which keeps copies safe even from someone who takes over this server (S3; for
-  WebDAV, below). **Lock each
+  key without permission to delete in a bucket that keeps older versions (such a key can still write over a copy),
+  which keeps copies safe even from someone who takes over this server (S3; for WebDAV, below). **Lock each
   copy for (days):** object lock, on a bucket made with it on (S3 only); a locked copy can't be deleted by anyone
   until its lock ends.
 - **Checks.** Monthly by default (or weekly, or never), the newest copy is downloaded and test-restored into a
   temporary folder; **Check** beside a copy does it now. **Bring back** puts a copy back as a backup on this server.
   The card says when a send failed, a check found a copy not good, or a copy has gone from the storage, and
   "late" shows beside Backups in the sidebar.
-- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on; or deletes
-  every copy and this server's key envelope there, except what's still locked, and forgets both (not offered with "My
-  storage does"). Locked copies and envelopes stay until their lock ends.
+- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on (the copies stay at that
+  storage, named in the dialog, and Sanguity no longer deletes old ones there); or deletes
+  every copy and this server's key envelopes there, except what's still locked, and forgets both (not offered with "My
+  storage does"). Locked copies and envelopes stay until their lock ends, and the card says how many are left. **Change where** doesn't delete what is at the
+  earlier place either: the page says how many copies are still there, and the delete-a-profile dialog says records stay in them
+  until they're deleted at that storage. Where the storage keeps older
+  versions of files (Backblaze B2 does unless told not to), a deleted copy or key envelope stays there as an older version
+  until the storage's own rule removes it.
+
+#### Settings by provider
+
+[docs/off-site-storage.md](docs/off-site-storage.md) has the address, the permissions and the deletion rule for Amazon S3,
+Backblaze B2, Cloudflare R2, Hetzner Storage Box, Nextcloud and Wasabi, each checked against the provider's own pages.
+They're listed because people use them. Sanguity has no tie to any of them.
 
 #### A WebDAV folder
 
@@ -1389,11 +1432,11 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   once it's whole, so an upload cut short never replaces a good copy. **Test connection** tries each of these, but with a
   small file.
 - **Upload size limit:** each copy is sent as one upload. The server, and any reverse proxy before it, must take a file as
-  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; PHP's limits for
-  Nextcloud). A refused or broken upload is said on the card.
+  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; for
+  Nextcloud, PHP's and the web server's time limits). A refused or broken upload is said on the card.
 - **No object lock:** WebDAV has none, so copies can't be locked. With "My storage does" the server needs a rule of its own
   that deletes old copies, and old key envelopes with them. An account that can rename files can usually delete them too, so
-  unlike an S3 key without permission to delete, this doesn't protect copies from someone who takes over this server.
+  unlike an S3 key without permission to delete in a bucket that keeps older versions, this doesn't protect copies from someone who takes over this server.
 - **The trash bin:** what Sanguity deletes on Nextcloud or ownCloud goes to the account's trash bin and counts toward its
   space until it's emptied. That includes key envelopes under an old recovery phrase, which the old phrase still opens:
   after changing the phrase because someone else may have it, empty the trash bin too.

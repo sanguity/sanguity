@@ -106,10 +106,10 @@ function rqLetterView(r) {
   const body = drawerHead("letter", "The letter", `To ${r.to}`), text = rqLetter(r), msg = el("p", {class: "hint edit-msg", role: "status"});
   drawerStill = () => !!rqById(r.id);
   const file = `records-request-${r.sent}.txt`;
-  body.append(el("p", {class: "hint", text: "Built from this request and About this person. Copy it into an email or your portal's message, or download or print it."}),
+  body.append(...present(el("p", {class: "hint", text: "Built from this request and About this person. Copy it into an email or your portal's message, or download or print it."}),
     el("div", {class: "jfield"}, el("textarea", {readonly: true, rows: Math.min(24, text.split("\n").length + 1), "aria-label": "The letter", text})),
     letterActs(text, file, msg, () => openRequest(r.id)), msg,
-    personOf().birthDate ? null : el("p", {class: "hint", text: "No date of birth is set: add it in Profile → About this person, or write it in."}));
+    personOf().birthDate ? null : el("p", {class: "hint", text: "No date of birth is set: add it in Profile → About this person, or write it in."})));
   showDrawer();
 }
 
@@ -143,9 +143,9 @@ function rqLinkPick(id) {
   const open = rqAll().filter(rqIsOpen);
   if (open.length === 1) return rqLinkView(open[0], id);
   const body = drawerHead("letter", "Link the import to a request", "Which request brought these records?");
-  body.append(...open.map(r => el("div", {class: "ov-row", ...pressable(() => rqLinkView(r, id))},
+  body.append(...present(...open.map(r => el("div", {class: "ov-row", ...pressable(() => rqLinkView(r, id))},
     el("span", {class: "n", text: `Records request to ${r.to}`}), el("span", {class: "r", text: `Sent ${rqD(r.sent)}`}))),
-    open.length ? null : el("p", {text: "No records request is waiting."}));
+    open.length ? null : el("p", {text: "No records request is waiting."})));
   showDrawer();
 }
 

@@ -3,7 +3,7 @@
    dose should be taken; reads no profile's records; plain script, one global scope. This part: a profile's part of the
    answer made into the inputs doseList draws. Household 4: the Choose profiles dialog (which profiles it lists, written
    to the person's own household.left) and the line saying which are left off. What's new's line (whats-new 4, #1670): the
-   answer's news, with a link to the profile's Overview. */
+   answer's news, with a link to the profile's Overview. Waiting for you's line (#1671): its look, with a link to Sources. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
 const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0};
@@ -34,9 +34,16 @@ const hhAsNeeded = p => p.asneeded.map(x => ({med: hhMed(p, x), dose: {amount: x
 const hhApptWhen = a => fmtD(dayTs(a.day)) + (a.at ? " · " + mrTime(a.at) : "");
 const hhFollowWhen = f => "by " + fmtD(dayTs(f.due)) + (f.passed ? " · date passed" : "");
 
+/* (#1669) the ids of a medication's typed doses that a profile's section draws, on its rows or as Also logged today: what
+   a dose logged from it says the person was shown */
+const hhSeen = (p, med) => [...p.doses.filter(x => x.med === med).map(x => x.logged), ...p.asneeded.filter(x => x.med === med).flatMap(x => x.logged || []),
+  ...(p.also?.[med] || [])].map(d => d?.id).filter(id => id != null);
+
 /* the log dialog's send for profile pid: POSTs the dose; while one is on its way a second call sends nothing (doseSheet
-   has no hold of its own), so a double submit logs one dose. done(reply) after a saved one */
-function hhSender(pid, {done}) {
+   has no hold of its own), so a double submit logs one dose. done(reply) after a saved one. knew (doserow.js doseKnew): what
+   the person had been shown as it opened (#1669); refused for another dose, it says so, what was typed kept, and
+   Household is read again behind it; pressed again, it's logged */
+function hhSender(pid, {done, knew = null}) {
   let busy = false;
   return async (out, msg) => {
     if (busy) return;
@@ -44,9 +51,13 @@ function hhSender(pid, {done}) {
     try {
       sayIn(msg, "Saving…");
       let r, j;
-      try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(out)}); j = await r.json().catch(() => ({})); }
+      try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(knew ? {...out, seen: knew.seen(out.t.slice(0, 10))} : out)}); j = await r.json().catch(() => ({})); }
       catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-      if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true); return; }
+      if (!r.ok) {
+        sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true);
+        if (r.status === 409 && Array.isArray(j.unseen)) { knew?.named(j.unseen); hhLoad(); }
+        return;
+      }
       done(j);
     } finally { busy = false; }
   };
@@ -67,6 +78,15 @@ function hhNews(p) {
   return el("div", {class: "hh-news", id: "hh-news-" + p.id},
     el("p", {text: `What's new since you last looked: ${imports}${flagged}.`}),
     el("a", {class: "btn small", href: hhLink(p, "#overview"), text: "See What's new", "aria-label": `See What's new for ${p.name}`}));
+}
+
+/* (#1671) Waiting for you's line: how many things wait for this person on the profile (GET api/household's look, owners'
+   and editors' alone: look.total), with a link to the list on Sources. null when nothing waits */
+function hhWaits(p) {
+  if (!p.look) return null;
+  return el("div", {class: "hh-news", id: "hh-look-" + p.id},
+    el("p", {text: `${p.look.toLocaleString("en-US")} ${p.look === 1 ? "thing is" : "things are"} waiting for you.`}),
+    el("a", {class: "btn small", href: `sources.html?profile=${p.id}#waiting`, text: "See what's waiting", "aria-label": `See what's waiting for you on ${possessive(p.name)} profile`}));
 }
 
 /* one profile's section: its heading (a button opening and closing it), then, in order, a link to its own page, why
@@ -90,13 +110,16 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   if (!edits) body.append(el("p", {class: "hint", text: `You can view ${possessive(p.name)} profile only, so its owners and editors log its doses and mark its follow-ups done.`}));
   const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
     open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
-    sheet: (m, preset) => hhSheet(p, m, preset), saved: () => hhLoad(), newDay: () => { toast(HH_NEW_DAY); hhLoad(); }});
-  const news = hhNews(p);
+    sheet: (m, preset) => hhSheet(p, m, preset), newDay: () => { toast(HH_NEW_DAY); hhLoad(); },
+    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key)});
+  const news = [hhNews(p), hhWaits(p)].filter(Boolean);
   const empty = !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
-  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...(news ? [news] : []), L.msg); return sec; }
+  if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...news, L.msg); return sec; }
   body.append(el("h3", {text: "Today's medication doses"}));
-  const rows = [...hhDoses(p).map(x => L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})),
-                ...hhAsNeeded(p).map(x => L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d))))];
+  const made = [...hhDoses(p).map(x => ({key: x.med.key, button: !x.d, li: L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})})),
+                ...hhAsNeeded(p).map(x => ({key: x.med.key, button: true, li: L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d)))}))];
+  doseAlso(made, Object.fromEntries(Object.entries(p.also || {}).map(([k, ds]) => [k, ds.map(hhLogged)])));
+  const rows = made.map(x => x.li);
   body.append(rows.length ? el("ul", {class: "doselist today"}, ...rows) : el("p", {class: "hint", text: "None scheduled today."}));
   if (p.doses_more > 0) body.append(el("p", {class: "hint"}, el("a", {href: hhLink(p, "#medications"), text: `and ${p.doses_more} more on Medications`})));
   body.append(el("h3", {text: "Next appointments"}));
@@ -110,7 +133,7 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
       edits ? el("button", {class: "btn small needs-server", type: "button", text: "Mark done", "aria-label": `Mark done: ${f.text}, for ${p.name}`,
         onclick: () => hhMark(p, f, L.msg)}) : null)))
     : el("p", {class: "hint", text: "None with a date in the next 14 days."}));
-  body.append(...(news ? [news] : []), L.msg);
+  body.append(...news, L.msg);
   return sec;
 }
 
@@ -135,8 +158,10 @@ async function hhMark(p, f, msg) {
 function hhSheet(p, med, preset) {
   const d = el("dialog", {class: "sheet hh-dlg", "aria-labelledby": "hhDlgT"});
   const close = () => d.close();
-  const sheet = doseSheet({med, preset, today: HH.answer.day, cancel: close,
-    send: hhSender(p.id, {done: () => { close(); announce("Dose logged."); hhLoad(); }})});
+  // (#1669) what's drawn as it opens; of another day Household shows nothing, so the server says what's logged there, once
+  const today = HH.answer.day, held = hhSeen(p, med.key);
+  const sheet = doseSheet({med, preset, today, cancel: close,
+    send: hhSender(p.id, {knew: doseKnew(day => day === today ? held : []), done: j => { doseSaved(p.id, j); close(); announce("Dose logged."); hhLoad(); }})});
   d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhDlgT", text: "Log a dose"}),
       el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),
     el("p", {class: "hint", text: `${med.shown} for ${p.name}`}), sheet.form);
@@ -267,12 +292,13 @@ function hhDraw(answer) {
   to?.focus({preventScroll: true});
 }
 
-async function hhLoad() {
+// own: asked by the page on its own, not its person (util-app.js background, #1063)
+async function hhLoad(own = false) {
   const msg = document.getElementById("hhMsg");
   const seq = ++HH.seq;   // loads can answer out of order: only the latest one's answer, or failure, is said or drawn
   let r, answer;
   try {
-    r = await api("household");
+    r = await api("household", own ? background() : {});
     if (r.status === 401) { if (seq === HH.seq) location.replace("login.html"); return; }
     if (!r.ok) { if (seq === HH.seq) sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
     answer = await r.json();
@@ -304,6 +330,7 @@ async function hhStart() {
   const pick = document.getElementById("profile");
   if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + encodeURIComponent(pick.value); });
   await hhLoad();
+  onShownAgain(() => HH.answer && !document.querySelector("dialog[open]"), () => hhLoad(true));   // (#1669) not under a dialog
   setInterval(() => { if (HH.seen && zToday() !== HH.seen) hhLoad(); }, 30000);
 }
 document.addEventListener("DOMContentLoaded", hhStart);

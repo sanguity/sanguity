@@ -58,6 +58,7 @@ async function loadOffsite() {
 function ofsWhat(run) {
   const at = ofsWhen(run.file);
   if (ofsOwn[run.id] === "off") return "Turning off";
+  if (ofsOwn[run.id] === "envelopes" && run.kind === "prune") return "Deleting the key envelopes";
   return {upload: run.file ? `Sending the backup from ${at}` : "Sending the newest backup", check: `Checking the copy from ${at}`,
     fetch: `Bringing back the copy from ${at}`, list: "Listing the copies", rekey: "Rewriting the key envelope",
     prune: run.file ? `Deleting the copy from ${at}` : "Deleting old copies"}[run.kind] || "Working";
@@ -85,6 +86,7 @@ function drawOffsite(v) {
 function ofsNotSetUp(v) {
   return [
     ...(v.paused ? [ofsWarns([v.paused_said])] : []),
+    ...(v.earlier || v.envelopes_earlier ? [ofsEarlier(v)] : []),
     el("p", {text: "Not set up. A copy of every backup somewhere other than this server protects your records from a dead disk, a fire or a " +
       "theft. Each copy is encrypted again before it leaves: the storage sees only file names (the backup's date and time), sizes and when they arrived."}),
     el("p", {class: "hint", text: "Works with S3-compatible storage (Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO), or a WebDAV folder (Nextcloud, ownCloud, a NAS)."}),
@@ -98,6 +100,20 @@ function ofsWarns(list) {
     el("p", {class: "ofs-warn-h"}, icon("triangle-alert"), " ", el("b", {text: "Off-site copies need attention"})),
     ...list.map(w => el("p", {text: w})));
 }
+/* where copies are, in words: the storage's address, then its bucket and folder (or the WebDAV folder) */
+function ofsPlaceName(s) {
+  let host = s.endpoint || "";
+  try { host = new URL(s.endpoint).host; } catch { /* (shown as typed) */ }
+  return s.kind === "webdav" ? `${host}${s.prefix ? "/" + s.prefix : ""}` : `${host}, ${s.bucket ? s.bucket + "/" : ""}${s.prefix || ""}`;
+}
+/* copies sent earlier to a place no longer in use: Sanguity deletes only where it sends, so they stay until deleted there */
+const ofsEarlier = v => {
+  const k = v.envelopes_earlier || 0, n = v.earlier || 0, one = k === 1;
+  const keys = !k ? "" : n ? `${one ? "A key envelope Sanguity wrote is" : k + " key envelopes Sanguity wrote are"} there too, and ${one ? "it stays" : "they stay"} until deleted. `
+    : `${one ? "A key envelope Sanguity wrote is" : k + " key envelopes Sanguity wrote are"} still at a storage copies no longer go to, and ${one ? "it stays" : "they stay"} until deleted there. `;
+  return el("p", {class: "hint", id: "ofsEarlier", text: (n ? `${ofsCopies(n)} sent earlier ${n === 1 ? "is" : "are"} still at the storage ${n === 1 ? "it was" : "they were"} sent to. ` : "") + keys +
+    "Sanguity no longer looks there, so this doesn't change: delete them at that storage."});
+};
 function ofsRunning(v) {
   const st = v.status, now = Date.now() / 1000, t = st.target;
   const warns = [...(v.paused ? [v.paused_said] : []), ...st.warnings];
@@ -117,6 +133,7 @@ function ofsRunning(v) {
     out.push(el("p", {class: "hint", text: "Off-site copies hold every profile on this server."}));
     out.push(ofsList(v));
   }
+  if (v.earlier || v.envelopes_earlier) out.push(ofsEarlier(v));
   out.push(el("div", {class: "row ofs-acts"},
     t ? ofsBtn("send", "Send the newest now", ofsSendNow) : null,
     ofsBtn("where", "Change where", () => ofsSetup("change-where")),
@@ -180,6 +197,7 @@ function ofsFinished(run, was) {
   else if (ok && run.kind === "check") { said = `Checked the copy from ${at}: ${run.ok ? "good." : "not good. " + (run.message || "")}`.trim(); bad = !run.ok; }
   else if (ok && run.kind === "fetch") said = "Brought it back. " + run.message;
   else if (ok && run.kind === "prune" && ofsOwn[run.id] === "off") said = ofsOffSaid(res);
+  else if (ok && run.kind === "prune" && ofsOwn[run.id] === "envelopes") said = ofsPhraseOffSaid(res);
   else if (ok && run.kind === "prune" && run.file) said = `Deleted the copy from ${at}.`;
   else if (ok && run.kind === "rekey" && ofsOwn[run.id] === "phrase") {
     const left = (res.retired || []).length;
@@ -190,6 +208,13 @@ function ofsFinished(run, was) {
   delete ofsOwn[run.id];
   say("#ofsMsg", said, bad);
   if ([null, document.body].includes(document.activeElement) || !document.activeElement?.isConnected) $("#ofsMsg").focus({preventScroll: true});
+}
+/* the phrase turned off: the key envelopes deleted from the storage first, any still there named */
+function ofsPhraseOffSaid(res) {
+  const e = res.envelopes || 0, k = (res.retired || []).length;
+  return "Saved. The recovery phrase is forgotten." + (e ? ` Deleted ${e === 1 ? "the key envelope" : e + " key envelopes"} from the storage.` : "") +
+    (k ? ` ${k === 1 ? "A key envelope is" : k + " key envelopes are"} still at the storage (locked, or the storage deletes old copies itself), and the old phrase still opens ${k === 1 ? "it" : "them"} until ${k === 1 ? "it's" : "they're"} deleted.` : "") +
+    " Anyone who has both an envelope and the words can read the key: if that may be so, rotate the key (README, Rotate the key).";
 }
 /* turned off with the copies deleted: how many, and what's locked there still */
 function ofsOffSaid(res) {
@@ -428,7 +453,7 @@ function ofsWhere(st, s, v) {
     helpHead.textContent = isDav ? "What the account needs" : "What permissions the key needs";
     helpText.textContent = isDav
       ? "Sanguity creates, lists, reads, renames and deletes files in this folder: each file is sent under a temporary name and renamed once it's whole. Each copy is sent as one upload, so check your server's upload size limit for large backups."
-      : "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission to delete, which is safer: this server then can't delete copies. README → Off-site copies names each provider's settings.";
+      : "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission to delete, which is safer: this server then can't delete copies. README → Off-site copies → Settings by provider has each provider's settings.";
     if (changed && st.lastKind !== isDav) {
       if (isDav) {
         if (st.inputs.bucket) st.inputs.bucket.value = "";
@@ -443,7 +468,11 @@ function ofsWhere(st, s, v) {
   st.applyKind = applyKind;
   kindRadios.addEventListener("change", () => applyKind(true));
   const epField = ofsField(st, "endpoint", "Address", ofsText(s.endpoint, {inputmode: "url", placeholder: null}), endpointHint);
+  const here = OFS.settings.kind !== "off" && st.mode === "change-where"
+    ? el("p", {class: "hint", id: "ofsLeftHere", text: `Copies already at ${ofsPlaceName(OFS.settings)} stay there. Once copies go to a new place, Sanguity doesn't delete those from there: ` +
+      "to remove them, use Turn off, Delete every copy, first, or delete them at that storage."}) : null;
   return [
+    here,
     kindRadios,
     epField,
     ofsField(st, "prefix", "Folder within it", ofsText(s.prefix || "sanguity")),
@@ -470,14 +499,14 @@ async function ofsTest(st) {
   st.passed = r.ok ? key : null;
   st.lockOn = r.lock_on;
   const failed = r.steps.find(x => !x.ok);
-  st.testOut.replaceChildren(
+  st.testOut.replaceChildren(...present(
     el("ul", {class: "ofs-steps", id: "ofsSteps"}, ...r.steps.map(x => el("li", {class: x.ok ? "good" : "bad"},
       icon(x.ok ? "check" : "x"), " ", el("b", {text: x.ok ? "Passed:" : "Failed:"}), " ", x.said))),
     el("p", {id: "ofsTestSaid", class: r.ok ? "good" : "bad", text: r.ok ? "Passed. Nothing is saved until you start sending." : "The test stopped at this step. Nothing was saved."}),
     failed && failed.step === "delete" && st.mode === "setup" && st.form.elements.deletes?.value !== "storage"
       ? el("p", {class: "hint"}, `${v.kind === "webdav" ? "An account" : "A key"} without permission to delete works with “My storage does”. `,
         el("button", {class: "btn small", type: "button", text: "Test with “My storage does”", onclick: () => {
-          st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null);
+          st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null));
   if (failed && ofsFieldOf(failed.said, st)) ofsErr(st, ofsFieldOf(failed.said, st), failed.said);
   else announce(st.testOut.querySelector("#ofsTestSaid").textContent, {error: !r.ok});
 }
@@ -585,7 +614,7 @@ function ofsHow(st, s, v) {
     st.inputs[k].addEventListener("input", said);
     return f;
   });
-  st.lockNote = el("p", {class: "hint", id: "ofsLockNote", hidden: true, text: "This bucket has no object lock, so copies can't be locked."});
+  st.lockNote = el("p", {class: "hint", id: "ofsLockNote", hidden: true, text: "The test didn't find object lock on for this bucket, so copies can't be locked."});
   const out = [
     ofsRadios(st, "send", "Send", [["every", "Every backup"], ["daily", "The newest, once a day"], ["weekly", "The newest, once a week"]], s.send),
     el("fieldset", {class: "ofs-radios ofs-keep"}, el("legend", {text: "Keep"}), el("div", {class: "ofs-counts"}, ...counts), est),
@@ -601,7 +630,8 @@ function ofsHow(st, s, v) {
 }
 const OFS_STORAGE_DELETES = {
   s3: "Sanguity then never deletes anything there: set a lifecycle rule at the storage, and give Sanguity a key without permission to " +
-    "delete. That keeps copies safe even from someone who takes over this server.",
+    "delete. Keep older versions on in the bucket too: such a key can still write over a copy. Together they keep copies safe even from " +
+    "someone who takes over this server, for as long as the rule keeps older versions.",
   webdav: "Sanguity then never deletes a copy or a key envelope there, only a temporary file of its own left by a broken upload. Your server " +
     "needs a rule that deletes old copies. An account that can rename files can usually delete them too, so this doesn't keep copies safe " +
     "from someone who takes over this server."};
@@ -617,7 +647,7 @@ function ofsLockOffered(st) {
   if (st.lockNote) {
     st.lockNote.textContent = isDav
       ? "WebDAV doesn't support object lock, so copies aren't locked."
-      : "This bucket has no object lock, so copies can't be locked.";
+      : "The test didn't find object lock on for this bucket, so copies can't be locked.";
     st.lockNote.hidden = !off;
   }
   if (off) { lock.value = 0; lock.readOnly = true; lock.setAttribute("aria-disabled", "true");
@@ -686,6 +716,7 @@ async function ofsSave(st) {
   const first = st.mode === "setup";
   st.d.close();
   drawOffsite(r);
+  if (!how && body.escrow === false && r.forgets && r.id != null) { ofsOwn[r.id] = "envelopes"; ofsStarted(r.id, {kind: "prune"}); return; }
   say("#ofsMsg", first ? "Off-site copies are on." + (r.id != null ? " The newest backup is on its way." : "") : "Saved.");
   if (!$("#ofsBody").contains(document.activeElement)) $("#ofsMsg").focus();
 }
@@ -705,12 +736,14 @@ async function ofsNewPhrase() {
    both: a run, followed on the card. Deleting isn't offered while the storage's own rule deletes */
 async function ofsTurnOff() {
   const mine = (OFS.status.deletes || OFS.settings.deletes) === "sanguity";
-  const keep = `Keep the copies at the target. You can still recover from them with ${OFS.settings.escrow ? "the key file or the recovery phrase" : "the key file"}; ` +
+  const place = ofsPlaceName(OFS.settings);
+  const keep = `Keep the copies at ${place}, where they stay until deleted there: Sanguity no longer deletes old ones once it's off. You can still recover from them with ${OFS.settings.escrow ? "the key file or the recovery phrase" : "the key file"}; ` +
     `${OFS.settings.escrow ? "the storage's sign-in and the phrase stay" : "the storage's sign-in stays"} kept here, so turning it on again carries on.`;   // (M4: no phrase while the key file is kept instead)
   const radio = (v, text, on) => el("label", {class: "ofs-radio"}, el("input", {type: "radio", name: "ofsOff", value: v, id: "ofsOff-" + v, checked: on}), " ", text);
   const first = mine ? radio("keep", keep, true) : null;
   const pick = mine ? el("fieldset", {class: "ofs-radios ofs-off", "aria-label": "The copies at the target"}, first,
-    radio("delete", "Delete every copy and this server's key envelope there now, except what's still locked, and forget the storage's sign-in and the phrase.", false)) : el("p", {text: keep});
+    radio("delete", `Delete every copy and this server's key envelope at ${place} now, except what's still locked, and forget the storage's sign-in and the phrase.` +
+      (OFS.earlier ? " Copies sent earlier to another place stay there." : ""), false)) : el("p", {text: keep});
   if (!await ask({title: "Stop sending copies?", message: [pick], action: "Turn off", danger: true, field: mine ? first.querySelector("input") : null,
       cls: "ofs-off-ask"})) return;
   const del = mine && pick.querySelector("input[value=delete]").checked;

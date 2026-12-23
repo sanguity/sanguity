@@ -4,8 +4,9 @@ away, and its review says so.
 
 Each is found by lookup(), a keyed hash (security.pepper_mac) of its header row evened out (letter case, width, spaces
 and punctuation aside; letters in any script kept), in the file's order; the profile is in the table's unique index, not
-the hash. The mapping is sealed (atrest.FIELDS): the header row as kept (each cell at most csv_labs.MAX_HEADER
-characters), the columns matched ({"<index>": field}, a field csv_labs.parse reads), and who matched them, by name.
+the hash. A file is read with one only when its header row is exactly the one kept (csv_labs.same_headers). The mapping
+is sealed (atrest.FIELDS): the header row as kept (each cell at most csv_labs.MAX_HEADER characters), the columns matched
+({"<index>": field}, a field csv_labs.parse reads), and who matched them, by name.
 
 A map remembered at an import's review notes the import (import_id; no foreign key, as import ids are never given
 again, version 37): undoing that import forgets it (history.undo, through look.forget), unless another import has been
@@ -17,7 +18,6 @@ the database nor the pepper (it runs in the importer's sandboxed child, export.c
 rows with this install's pepper, the maps noting no import (no Undo takes them).
 """
 import json
-import unicodedata
 
 from . import crypto, db as dbm, security as sec
 from .importers import csv_labs
@@ -27,12 +27,8 @@ BY_MAX = 200   # export.BY_MAX's
 
 
 def _even(h):
-    """A header evened out for lookup(): its letters, marks and digits in any script (Unicode categories L, M and N;
-    NFKC, case folded), each run of the rest (spaces, punctuation, symbols, underscores) one space. Not csv_labs._norm,
-    which keeps only a-z and 0-9 for the English spellings it matches, and so would leave a Cyrillic or Japanese header
-    row empty, and all of them the same (review I1)."""
-    kept = (c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFKC", h).casefold())
-    return " ".join("".join(kept).split())
+    """A header evened out for lookup(): csv_labs.even_header, shared with the sandboxed child."""
+    return csv_labs.even_header(h)
 
 
 def lookup(headers):
@@ -110,6 +106,16 @@ def find(db, pid, headers):
         return None
     m = json.loads(crypto.dec(r[1]))
     return {"id": r[0], "headers": m["headers"], "columns": {int(i): f for i, f in m["columns"].items()}, "created": r[2]}
+
+
+def all_for_profile(db, pid):
+    """All remembered column maps for profile pid, for matching in the sandboxed child without reading uploaded bytes
+    outside it (#1186): [{"id", "headers", "columns": {int: field}, "created"}]."""
+    out = []
+    for mid, mapping, created in db.execute("SELECT id, mapping, created FROM csv_maps WHERE profile_id=? ORDER BY id", (pid,)):
+        m = json.loads(crypto.dec(mapping))
+        out.append({"id": mid, "headers": m["headers"], "columns": {int(i): f for i, f in m["columns"].items()}, "created": created})
+    return out
 
 
 def used(db, ids):

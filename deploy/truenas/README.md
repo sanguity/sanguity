@@ -8,7 +8,7 @@
 | `app.yaml` | The catalog entry: name, version, the image's `app_version`, the app library version, run-as user, and what TrueNAS's metadata script fills in (`lib_version_hash`, `run_as_context`, `risks`), committed as it writes them |
 | `item.yaml` | Categories, icon and screenshots for the catalog page |
 | `ix_values.yaml` | The image (`ghcr.io/sanguity/sanguity:<version>`) and the container names |
-| `questions.yaml` | The install form: time zone, user and group, the four ports (web 30681, phone uploads 30682, built-in HTTPS 30683 and sharing port 30684, both off until published), the six storage locations, labels, resources |
+| `questions.yaml` | The install form: time zone, user and group, the four ports (web 38730, phone uploads 38731, built-in HTTPS 38443 and sharing port 38732, both off until published), the six storage locations, labels, resources |
 | `templates/docker-compose.yaml` | Renders the four services with TrueNAS's app library, plus its `permissions` container |
 | `templates/test_values/basic-values.yaml` | Values TrueNAS's CI renders and starts the app with |
 
@@ -27,7 +27,7 @@ over it). Storage defaults to ixVolumes (datasets TrueNAS creates); each one can
 | Record Exports | `/srv/records` | read-only; for `sources.json`; can stay empty |
 | Config | `/config` | read-only; `sources.json`, `settings.json`, `corrections.json`; can stay empty |
 
-Each container's `/tmp` is a tmpfs, in memory: 64 MiB, but the app's is half its memory limit (1 GiB of the 2 GiB
+Each container's `/tmp` is a tmpfs, in memory: 64 MiB, but the app's and setup's are half the memory limit (1 GiB of the 2 GiB
 default), as an import reads its upload decrypted there and nowhere on a disk. To import an upload larger than that
 (an Apple Health export unpacks to several times its zip), raise **Memory** under Resources; one that won't fit is
 refused, saying how much it needs. nginx passes large answers (Export everything) on without its temporary files.
@@ -50,12 +50,13 @@ The owner does this, in their own words: nothing in this repository posts to tru
    fork it and copy `truenas/sanguity/` from the release's `store-files-X.Y.Z.tar.gz` (see
    [`../README.md`](../README.md)) to `ix-dev/community/sanguity/`. Its image is already pinned by digest, the way the
    other apps' are (`"1.2.0@sha256:..."`), and `app_version` is the release.
-3. Keep `version` at `1.0.0`. `lib_version` and `lib_version_hash` are the newest library at the commit `check.yml`
-   pins; if their `library/hashes.yaml` has a newer one by then, bump both and the pin here first.
-4. In the fork (it needs Docker): `python3 .github/scripts/check_metadata.py --train community --app sanguity` finds
-   nothing to change; `python3 .github/scripts/port_validation.py` finds no default taken (if one is, take the next
-   free ones it prints, here first); `python3 .github/scripts/ci.py --app sanguity --train community --test-file
-   basic-values.yaml` starts the app.
+3. Keep `version` at `1.0.0`. The catalog moves daily, so on the day, before copying: if their `library/hashes.yaml`
+   has a newer library than `app.yaml`'s `lib_version`, or `python3 .github/scripts/port_validation.py` finds one of
+   our default ports taken, change it here first (`lib_version` and `lib_version_hash`, or the port in
+   `questions.yaml`; and in [`../catalogs.env`](../catalogs.env) `TRUENAS_APPS` to their newest commit, with
+   `TRUENAS_VALIDATION`'s digest), then build the files again as in step 5.
+4. The release's deploy test ran their `ci.py` on this folder with each test values file, and the `templates` job their
+   `check_metadata.py` and `port_validation.py`: link that run in the pull request.
 5. Open a draft pull request linking the issue, and attach `docs/stores/icon-1024.png` and the five
    `docs/stores/gallery-N-2160x1350.png`, in order. Their reviewer uploads them to `media.sys.truenas.net`, where
    `app.yaml` already links them (`icons/icon.png`, `screenshots/screenshot1.png` to `screenshot5.png`, in that

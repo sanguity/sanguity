@@ -2597,12 +2597,19 @@ def offsite_check(browser, base, cookies, check, db_path):
             for k, val in (("endpoint", url), ("region", REGION156), ("bucket", BUCKET156), ("prefix", "sanguity-bc"),
                            ("access_key_id", KEY156), ("secret", SECRET156)):
                 page.fill("#ofsF-" + k, val)
+            fake.fail("GET", "lock", 501, "NotImplemented")
             page.click("#ofsTest")
             page.wait_for_function("document.getElementById('ofsTestSaid')?.textContent.startsWith('Passed')", timeout=30000)
+            r2_step = js("[...document.querySelectorAll('#ofsSteps li')].at(-1).textContent.trim()")
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsPhraseKept", state="visible", timeout=10000)
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
             page.wait_for_selector("#ofsEstimate", state="visible", timeout=10000)
+            r2_note = js("""[document.getElementById('ofsLockNote').hidden, document.getElementById('ofsLockNote').textContent,
+              document.getElementById('ofsF-lock_days').getAttribute('aria-disabled'), document.getElementById('ofsF-lock_days').value]""")
+            check("…storage that doesn't say whether it has object lock (as Cloudflare R2) passes the test; step 3 holds the lock at 0 and says why (#156, off-site 8)",
+                  r2_step.startswith("Passed: Couldn't tell whether this bucket has object lock")
+                  and r2_note == [False, "The test didn't find object lock on for this bucket, so copies can't be locked.", "true", "0"], [r2_step, r2_note])
             s3_rule = js("document.getElementById('ofsH-deletes-storage').textContent")
             stale()
             page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
@@ -6870,7 +6877,7 @@ def news_card_check(browser, base, cookies, check):
         # ---- A: their own imports aren't news; /news asked for once, after /data has answered
         seen = []
         pg.on("request", lambda r: seen.append("ask") if re.search(rf"/api/profiles/{pid}/news$", r.url) else None)
-        pg.on("requestfinished", lambda r: seen.append("data") if re.search(rf"/api/profiles/{pid}/data(\?|$)", r.url) else None)
+        pg.on("response", lambda r: seen.append("data") if re.search(rf"/api/profiles/{pid}/data(\?|$)", r.url) else None)   # (as it answers, the records put together: early.js, #1321)
         pg.goto("about:blank")
         pg.goto(base + f"/?profile={pid}#overview")
         pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
@@ -8253,7 +8260,8 @@ def lazy_tabs_check(browser, base, cookies, check):
     while they load again, then draws the tab, focus on its link; (4) every tab script refused: the page is ready and
     the Overview drawn, tabsAllIn stays false, each waiting tab says it couldn't load, and (once Body and activity
     waits) a vital tile on the Overview and an exercise's "Body and activity around this day" show Body's line. Returns
-    the page's script errors (pageerror: a refused file's console line isn't one)."""
+    the page's script errors (pageerror: a refused file's console line isn't one). A page opened with scripts held isn't
+    waited for till "load": they're asked for as soon as the page is ready, and "load" waits for them."""
     errs = []
     ctx, pg, gate = lazy_page(browser, base, cookies, errs)
     try:
@@ -8269,7 +8277,7 @@ def lazy_tabs_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups[t], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             tab_click(pg, f"#tab-{t}")
             pg.wait_for_selector(f"#view-{t} > .tab-wait", timeout=10000)
@@ -8291,7 +8299,7 @@ def lazy_tabs_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups[a] + groups[b], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             tab_click(pg, f"#tab-{a}")
             tab_click(pg, f"#tab-{b}")
@@ -8309,7 +8317,7 @@ def lazy_tabs_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups[t], "abort")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             tab_click(pg, f"#tab-{t}")
             pg.wait_for_function("t => document.querySelector('#view-' + t + ' > .tab-wait button')", arg=t, timeout=20000)
@@ -8334,7 +8342,7 @@ def lazy_tabs_check(browser, base, cookies, check):
     ctx, pg, gate = lazy_page(browser, base, cookies, errs)
     try:
         gate.set({f for fs in groups.values() for f in fs}, "abort")
-        pg.goto(base + "/?profile=1#overview")
+        pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
         pg.wait_for_function(LAZY_BOOTED + " && performance.getEntriesByName('sanguity:ready').length > 0", timeout=20000)
         pg.wait_for_timeout(1000)
         ready = pg.evaluate("() => [state.tab, document.querySelectorAll('#view-overview .card').length > 0, tabsAllIn]")
@@ -8416,7 +8424,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["costs"], "hold")
-            pg.goto(base + "/?profile=1#costs", wait_until="load")
+            pg.goto(base + "/?profile=1#costs", wait_until="domcontentloaded")
             pg.wait_for_timeout(2500)
             held = pg.evaluate(f"() => [{ready}, typeof booted !== 'undefined' && booted]")
             gate.release()
@@ -8447,7 +8455,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["labs"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             found = palette(pg, lab[1], lab[1], "result")
             pg.wait_for_selector("#view-labs > .tab-wait", timeout=10000)
@@ -8462,7 +8470,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["costs"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             found = palette(pg, "insurance card", "Insurance card at the desk")
             pg.wait_for_selector("dialog.ins-desk[open]", timeout=10000)
@@ -8498,7 +8506,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             journal(pg)
             pg.click("#tab-health")
@@ -8522,7 +8530,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["labs"], "hold")
-            pg.goto(base + "/?profile=1#costs")
+            pg.goto(base + "/?profile=1#costs", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED + " && !!document.querySelector('#view-costs .card')", timeout=20000)
             journal(pg)
             pg.click("#tab-labs")
@@ -8537,7 +8545,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; renderAll(); }")
             journal(pg)
@@ -8560,7 +8568,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; renderAll(); }")
             pg.click("#view-overview .home-tile[data-home=bp]")
@@ -8579,7 +8587,7 @@ def lazy_ways_in_check(browser, base, cookies, check):
         ctx, pg, gate = lazy_page(browser, base, cookies, errs)
         try:
             gate.set(groups["health"], "hold")
-            pg.goto(base + "/?profile=1#overview")
+            pg.goto(base + "/?profile=1#overview", wait_until="domcontentloaded")
             pg.wait_for_function(LAZY_BOOTED, timeout=20000)
             at = pg.evaluate("() => { const e = EV.find(e => e.k === 'exercise' && !e.hidden); openEvent(e); return e.ts; }")
             go = pg.locator("#drawer button", has_text="Body and activity around this day")
@@ -8769,7 +8777,8 @@ def early_requests_check(browser, base, cookies, check):
     from collections import Counter
     errs = []
     EARLY = {"settings/user", "me", "profiles/{pid}/data", "profiles/{pid}/settings", "profiles/{pid}/watch",
-             "profiles/{pid}/latest/seen", "profiles/{pid}/cycle", "explanations", "lab-test-pages"}
+             "profiles/{pid}/latest/seen", "profiles/{pid}/cycle", "profiles/{pid}/news", "profiles/{pid}/visit-workouts",   # (these two: owner OK 2026-12-22)
+             "explanations", "lab-test-pages"}
 
     def norm(url):
         p = url.split("/api/", 1)[1].split("?", 1)[0]
@@ -14667,7 +14676,6 @@ def explain_check(check, browser, base, cookies):
               hm_p == [True, True], hm_p)
 
         # 4. Drawer lab day panel heading (info BEFORE details.res in DOM order, not inside <summary>) + switching + standalone result + phone sheet at 390 px
-        js("setWide(true)")   # use the wide drawer at 1400 px; docked 560 px drawer hits #1994 (.res-wrap col-1 collapse)
         try:
             js(HGB_DRAW)
             page.wait_for_function(f"!!document.querySelector('#drawer {CBC_INFO}')", timeout=10000)
@@ -17941,6 +17949,196 @@ def household_check(check, browser, base, cookies):
     return errs
 
 
+def household_double_check(check, browser, base, cookies):
+    """(#1669) A dose isn't logged twice because a page was old: the owner and a second account, an editor (removed
+    after), both have Household open. The owner logs the 0:00 dose; the editor's page, not showing it, is refused: said
+    at the row tapped, which now shows the dose, focus on its medication, one dose in the log. The page shown again
+    reads Household again, once, focus, scroll and those words kept, not with a dialog open. Two scheduled at one time,
+    tapped quickly, are both saved; a double tap on one row saves one. A dose on no row is named with its medication. As
+    needed's dialog and the medication drawer's Log a dose stay when refused, what was typed kept, and a second press, not
+    a double click's (a second after), logs. Returns script errors."""
+    from server import db as dbm, security
+    errs, made, keys, other, sdb, c2 = [], {"own": [], "rem": []}, [], None, None, None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    send = """([path, method, body]) => fetch('api/profiles/1/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    mine = lambda path, method="GET", body=None: page.evaluate(send, [path, method, body])   # noqa: E731
+    try:
+        page.goto(base + "/household.html")
+        page.wait_for_selector("#hh-1", timeout=20000)
+        tz = page.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone")
+        for name in ("Double 1669", "Twin 1669", "Double as needed 1669"):
+            own = mine("medications/own", "POST", {"name": name, "start": "2026-01-01", "dose": "1 tablet"})
+            made["own"].append(own["id"])
+            keys.append(own["key"])
+        a, twin, o = keys
+        line = {"days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False, "tz": tz}
+        for body in ({"med": a, "times": ["00:00"]}, {"med": twin, "times": ["00:00", "00:00"]}, {"med": o, "times": [], "asneeded": True}):
+            made["rem"].append(mine("medications/reminders", "POST", {**line, **body})["id"])
+        sdb = dbm.connect()
+        name, pw = "hh1669double", "household double passphrase 1669"
+        other = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (name, security.hash_password(pw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'editor')", (other,))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 500}, bypass_csp=True)
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        p2.goto(base + "/login.html")
+        p2.fill("#u", name)
+        p2.fill("#p", pw)
+        p2.click("#b")
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
+        logged = lambda k: [d for d in mine("medications/doses")["doses"] if d["med"] == k]   # noqa: E731
+        row = lambda k, n="": f"#hh-1 [data-dose-row='{k} 00:00{n}']"   # noqa: E731
+        shown = "document.dispatchEvent(new Event('visibilitychange'))"
+
+        # ---- both pages open; one logs, then the other
+        page.reload()
+        p2.goto(base + "/household.html")
+        for p in (page, p2):
+            p.wait_for_selector(row(a) + " .dose-quick", timeout=20000)
+        page.click(row(a) + " .dose-quick button:text-is('Mark taken')")
+        page.wait_for_selector(row(a) + ".logged", timeout=10000)
+        p2.evaluate("""() => { announce(''); window.said1669 = []; const b = document.getElementById('sgAlert');
+            if (b) new MutationObserver(() => said1669.push(b.textContent)).observe(b, {childList: true, characterData: true, subtree: true}); }""")
+        p2.click(row(a) + " .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_selector(row(a) + ".logged .dose-told", timeout=10000)
+        p2.wait_for_timeout(300)
+        at_row = """k => { const r = document.querySelector(`#hh-1 [data-dose-row="${k} 00:00"]`);
+            return [r.querySelector('.dose-told')?.textContent || '', document.activeElement === r.querySelector('.dose-med'), document.querySelector('.sg-toast')?.textContent || '']; }"""
+        got, heard = p2.evaluate(at_row, a), p2.evaluate("said1669.find(t => t) || ''")
+        by = logged(a)[0]["by"]
+        said = f"Not logged. {by} logged a dose of this (12:00 AM, taken), which this page didn't show."
+        check("Household: a dose someone else logged since the page was shown isn't logged again: said at the row tapped and announced, with where another can be logged, focus on its medication (#1669)",
+              len(logged(a)) == 1 and got == [said + " If you gave another, log it on its medication's page.", True, ""] and heard == got[0], [got, heard, len(logged(a))])
+
+        # ---- shown again
+        mine(f"medications/doses/{logged(a)[0]['id']}", "DELETE")
+        p2.evaluate("k => scrollTo(0, document.querySelector(`#hh-1 [data-dose-row='${k} 00:00']`).getBoundingClientRect().top + scrollY - 200)", a)
+        y = p2.evaluate("scrollY")
+        reads = []
+        p2.on("request", lambda r: reads.append(r.url) if r.url.endswith("/api/household") else None)
+        p2.evaluate(shown + "; dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})); " + shown)
+        p2.wait_for_selector(row(a) + ":not(.logged) .dose-quick", timeout=10000)
+        p2.wait_for_timeout(300)
+        got = [p2.evaluate("scrollY"), *p2.evaluate(at_row, a)[:2], len(reads)]
+        check("…the page shown again reads Household again, once, focus and scroll kept, and what was refused still said there (#1669)",
+              y > 0 and got == [y, said + " If you gave another, log it again.", True, 1], [y, got])
+
+        # ---- quick taps: two at one time are two, a double tap on one row is one
+        p2.route("**/api/profiles/1/medications/doses", lambda r: (p2.wait_for_timeout(400), r.continue_()) and None)
+        way = p2.evaluate("""k => { const at = n => document.querySelector(`#hh-1 [data-dose-row="${k} 00:00${n}"]`);
+            for (const n of ['', ' 2']) at(n).querySelector('.dose-quick button').click();
+            return ['', ' 2'].map(n => at(n).querySelector('.dose-way')?.textContent || ''); }""", twin)
+        for n in ("", " 2"):
+            p2.wait_for_selector(row(twin, n) + ".logged", timeout=10000)
+        toast2 = p2.evaluate("document.querySelector('.sg-toast .sg-toast-text')?.textContent || ''")
+        check("…two scheduled at one time, tapped quickly: each row says it's on its way, both are saved, and the refusal said before is gone (#1669)",
+              way == ["Saving…", "Saving…"] and len(logged(twin)) == 2 and "second of 2" in toast2 and p2.evaluate(at_row, a)[0] == "", [way, len(logged(twin)), toast2])
+        p2.dblclick(row(a) + " .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_selector(row(a) + ".logged", timeout=10000)
+        p2.unroute("**/api/profiles/1/medications/doses")
+        check("…a double tap on one row logs one (#1669)", len(logged(a)) == 1, len(logged(a)))
+        mine(f"medications/doses/{logged(a)[0]['id']}", "DELETE")
+
+        # ---- As needed's dialog
+        p2.click(f"#hh-1 [data-dose-row='{o} '] button:text-is('Log a dose')")
+        p2.wait_for_selector("dialog[open] form.jform", timeout=5000)
+        p2.fill("dialog[open] textarea", "Kept note (fictional)")
+        reads.clear()
+        p2.evaluate(shown)
+        p2.wait_for_timeout(500)
+        still = len(reads)
+        day = p2.evaluate("HH.answer.day")
+        mine("medications/doses", "POST", {"med": o, "t": day + "T00:01", "status": "taken", "asneeded": True})
+        mine("medications/doses", "POST", {"med": twin, "t": day + "T00:02", "status": "late"})
+        p2.click("dialog[open] button[type=submit]")
+        p2.wait_for_function("document.querySelector('dialog[open] .edit-msg')?.textContent.startsWith('Not logged. ')", timeout=10000)
+        p2.wait_for_selector("dialog[open] button[type=submit]:not([data-sending])", timeout=5000)
+        got = [still, p2.input_value("dialog[open] textarea"), len(logged(o))]
+        p2.wait_for_timeout(1100)
+        p2.click("dialog[open] button[type=submit]")
+        p2.wait_for_selector("dialog[open]", state="detached", timeout=10000)
+        check("…As needed's dialog: not read again under it, refused with what was typed kept, a second press logs (#1669)",
+              got == [0, "Kept note (fictional)", 1] and len(logged(o)) == 2, [got, len(logged(o))])
+        p2.wait_for_selector(row(twin, " 2") + " .dose-also", timeout=10000)
+        also = p2.inner_text(row(twin, " 2") + " .dose-also")
+        wide = {}
+        for w in (412, 1400):
+            p2.set_viewport_size({"width": w, "height": 900})
+            wide[w] = p2.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        check("…a dose that's on no row is named with its medication, and nothing scrolls sideways (#1669)",
+              also == f"Also logged today: 12:02\u00a0AM, taken late, by {by}" and all(wide.values()), [also, wide])
+
+        # ---- the medication drawer's Log a dose
+        p2.goto(base + "/?profile=1#medications")
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
+        p2.evaluate("k => doseForm(MEDS.find(m => m.key === k), null)", a)
+        p2.fill("#dbody textarea", "Kept note (fictional)")
+        mine("medications/doses", "POST", {"med": a, "t": day + "T00:00", "status": "taken", "slot": "00:00"})
+        p2.click("#dbody form.jform button[type=submit]")
+        p2.wait_for_function("document.querySelector('#dbody .edit-msg')?.textContent.startsWith('Not logged. ')", timeout=10000)
+        p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 1", arg=a, timeout=10000)
+        p2.wait_for_selector("#dbody form.jform:not([data-saving]) button[type=submit]:not([data-sending])", timeout=5000)
+        got = [p2.input_value("#dbody textarea"), len(logged(a))]
+        p2.wait_for_timeout(1100)
+        p2.click("#dbody form.jform button[type=submit]")
+        p2.wait_for_function("k => DATA.doses.filter(d => d.med === k).length === 2", arg=a, timeout=10000)
+        check("…the medication drawer's Log a dose: refused with what was typed kept, a second press logs (#1669)",
+              got == ["Kept note (fictional)", 1] and len(logged(a)) == 2, [got, len(logged(a))])
+
+        # ---- Today on the records page, shown again
+        p2.evaluate("closeDrawer({force: true})")
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00'].logged", timeout=10000)
+        for d in logged(a):
+            mine(f"medications/doses/{d['id']}", "DELETE")
+        p2.evaluate(shown)
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00']:not(.logged) .dose-quick", timeout=10000)
+        check("…and Today's doses on the records page are read again when it's shown again (#1669)", p2.evaluate("k => !DATA.doses.some(d => d.med === k)", a))
+        p2.route("**/api/profiles/1/medications/doses", lambda r: (p2.wait_for_timeout(400), r.continue_()) and None)
+        p2.click(f"#medToday [data-dose-row='{a} 00:00'] .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_function("() => document.getElementById('sgStatus').textContent === 'Saving…'", timeout=5000)
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00'].logged", timeout=10000)
+        p2.wait_for_timeout(300)
+        left = p2.evaluate("document.getElementById('sgStatus').textContent")
+        check("…and one logged there, however slowly it's saved, leaves nothing saying “Saving…” to a screen reader (#1669)", "Saving" not in left, left)
+        p2.unroute("**/api/profiles/1/medications/doses")
+        for d in logged(a):
+            mine(f"medications/doses/{d['id']}", "DELETE")
+        p2.reload()
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00']:not(.logged) .dose-quick", timeout=10000)
+        mine("medications/doses", "POST", {"med": a, "t": day + "T00:00", "status": "taken", "slot": "00:00"})   # (the owner, this page not knowing)
+        p2.click(f"#medToday [data-dose-row='{a} 00:00'] .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00'].logged .dose-told", timeout=10000)
+        told = p2.inner_text(f"#medToday [data-dose-row='{a} 00:00'] .dose-told")
+        check("…and Today's doses on the records page: one someone else logged since it was shown isn't logged again, and is said at its row (#1669)",
+              told == said + " If you gave another, log it on its medication's page." and len(logged(a)) == 1, [told, len(logged(a))])
+    finally:
+        def tidy(what, f, *a):
+            try:
+                return f(*a)
+            except Exception as e:
+                print(f"  household_double_check: couldn't {what}: {e}")
+        for d in (tidy("list the doses", mine, "medications/doses") or {}).get("doses", []):
+            if d["med"] in keys:
+                tidy("remove a dose", mine, f"medications/doses/{d['id']}", "DELETE")
+        for r in made["rem"]:
+            tidy("remove a schedule line", mine, f"medications/reminders/{r}", "DELETE")
+        for i in made["own"]:
+            tidy("remove a medication", mine, f"medications/own/{i}", "DELETE")
+        if c2:
+            c2.close()
+        if other is not None:
+            tidy("remove the second account", lambda: (sdb.execute("DELETE FROM memberships WHERE user_id=?", (other,)),
+                                                       sdb.execute("DELETE FROM users WHERE id=?", (other,)), sdb.commit()))
+        ctx.close()
+    return errs
+
+
 def household_menu_check(check, browser, base, cookies):
     """(household 3, #1669) Household's way in: the profile menu's first item, then a separator, for an account on two or
     more profiles that aren't the demo, its icon the sprite's `house`; on a phone at the top of the profile sheet; the
@@ -18304,6 +18502,117 @@ def household_start_check(check, browser, base, cookies):
         if c2 is not None:
             c2.close()
         ctx.close()
+    return errs
+
+
+def res_reported_1994_check(check, browser, base, cookies):
+    """(#1994) the docked drawer's results with lab units chosen (SI): "Reported 12.5 g/dL, ref 13.5–17.5" wraps under its
+    value, so at 1280 and 1400 px, and on a large phone (430 px), each test's name keeps 100 px or more and its ? is inside
+    the table and takes a click; at 390 px (stacked) the line isn't squeezed to the value's width. The units go back in finally. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    put = """v => fetch('api/settings/user/units', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify({value: v})}).then(r => r.status)"""
+    READ = """() => { const w = [...document.querySelectorAll('#dbody .res-wrap')].find(x => x.checkVisibility() && x.querySelector('td:nth-child(2) > .orig'));
+      const o = w.querySelector('td:nth-child(2) > .orig'), q = w.querySelector('tbody .tq'), l = w.getBoundingClientRect().left;
+      q.scrollIntoView({block: 'center'});
+      const b = q.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      return {name: Math.round(w.querySelector('tbody td').getBoundingClientRect().width), q: b.left >= l && (hit === q || q.contains(hit)),
+              orig: Math.round(o.getBoundingClientRect().width), said: o.textContent}; }"""
+    was = None
+    try:
+        pg.goto(base + "/?profile=1#timeline")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        was = pg.evaluate("fetch('api/settings/user').then(r => r.json()).then(j => j.units)")
+        got = {"put": pg.evaluate(put, {"lab": "si", "weight": "reported", "temperature": "reported", "height": "reported"})}
+        pg.reload()
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.evaluate("openEvent(EV.filter(e => e.k === 'lab' && !e.hidden && (e.res || []).some(([s, p]) => p.orig)).at(-1))")
+        pg.wait_for_selector("#dbody .res-wrap td:nth-child(2) > .orig", timeout=10000)
+        for w in (1280, 1400, 430, 390):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(300)
+            got[w] = pg.evaluate(READ)
+        check("The docked drawer's results with lab units chosen (#1994): each name keeps its room and its ? takes a click at 1280, 1400 and 430 px, "
+              "the reported line wrapped under the value; at 390 px that line has the row's room",
+              got["put"] == 200 and all(got[w]["name"] >= 100 and got[w]["q"] for w in (1280, 1400, 430)) and got[390]["q"] and got[390]["orig"] >= 150, got)
+    finally:
+        if was is not None:
+            pg.evaluate(put, was)
+        ctx.close()
+    return errs
+
+
+def household_look_check(check, browser, base, cookies):
+    """(#1671) Household's Waiting for you line. As the owner whose cookies are given: a profile of their own, with none;
+    then a day of lab results dated 2099 on it: "1 thing is waiting for you.", as GET …/look/count says; the keyboard
+    reaches See what's waiting, axe light and dark, at 390 px nothing scrolls sideways and the link is 44 px tall; it opens
+    Sources' Waiting for you on that profile, the day listed; answered (The date is right), Household has no line. The
+    profile goes in finally. Returns script errors."""
+    import json as json2
+    from server import db as dbm2, records as rec2
+    NAME, errs, pid = "Household waiting 1671 (fictional)", [], None
+    sdb = dbm2.connect()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    send = """([path, body, method]) => fetch(path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    LINE = """id => { const n = document.getElementById('hh-look-' + id), a = n?.querySelector('a');
+      return n ? [n.querySelector('p').textContent, a.textContent, a.getAttribute('href'), a.getAttribute('aria-label')] : null; }"""
+
+    def household():
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector(f"#hh-{pid}", timeout=20000)
+        return js(LINE, pid)
+    try:
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector("#hhList > section", timeout=20000)
+        pid = js(send, ["api/profiles", {"name": NAME}, "POST"])[1]["id"]
+        check("Household's Waiting for you (#1671): no line while nothing waits", household() is None, js(LINE, pid))
+        t = "2099-03-04T08:00:00"
+        with dbm2.transaction(sdb):
+            rec2.store(sdb, pid, {"events": [{"id": 1, "t": t, "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                                  "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [], "pts": [[t, 41, 15, 150, "", "41"]]}]}, "manual")
+        line, n = household(), js(f"fetch('api/profiles/{pid}/look/count').then(r => r.json()).then(j => j.total)")
+        check("…a day of results dated 2099: 1 thing is waiting, as Add's count says, See what's waiting beside it",
+              line == ["1 thing is waiting for you.", "See what's waiting", f"sources.html?profile={pid}#waiting", f"See what's waiting for you on {NAME}'s profile"] and n == 1, [line, n])
+        pg.focus(f"#hh-{pid} .hh-toggle")
+        reached = False
+        for _ in range(40):
+            pg.keyboard.press("Tab")
+            if js(f"document.activeElement === document.querySelector('#hh-look-{pid} a')"):
+                reached = True
+                break
+        check("…the keyboard reaches See what's waiting", reached)
+        serious = axe_check(pg, "Household's Waiting for you line, light")[0]
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(pg, "Household's Waiting for you line, dark")[0]
+        js("delete document.documentElement.dataset.theme")
+        check("…axe, light and dark: no serious finding", not serious, serious)
+        pg.set_viewport_size({"width": 390, "height": 844})
+        fit = js(f"[document.documentElement.scrollWidth - innerWidth, document.querySelector('#hh-look-{pid} a').getBoundingClientRect().height]")
+        check("…at 390 px nothing scrolls sideways and See what's waiting is 44 px tall", fit[0] <= 0 and fit[1] >= 44, fit)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.click(f"#hh-look-{pid} a")
+        pg.wait_for_selector("button:text-is('The date is right')", timeout=20000)
+        check("…it opens Waiting for you on that profile, the day listed", pg.url.endswith(f"sources.html?profile={pid}#waiting"), pg.url)
+        pg.click("button:text-is('The date is right')")
+        pg.wait_for_selector("button:text-is('The date is right')", state="detached", timeout=10000)
+        check("…answered there, Household has no line for it", household() is None, js(LINE, pid))
+    finally:
+        try:
+            if pid:
+                js(f"fetch('api/profiles/{pid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json2.dumps(NAME)}}})}}).then(r => r.status)")
+        except Exception:   # weakened: clean-up only; the checks above have said what failed
+            pass
+        ctx.close()
+        sdb.close()
     return errs
 
 
@@ -19212,6 +19521,167 @@ def period_words_1682_check(check, browser, base, cookies, devices):
         check("The period bar's words (#1682) ran", False, stopped(e))
     finally:
         ctx.close()
+    return errs
+
+
+def fictional_labs(name, labs):
+    """A profile of the browser check's own account with these lab results alone, a lab day for each date: labs is
+    {name: (unit, [(day, value, low, high, flag)])}. -> its id"""
+    from server import db as dbm, profiles as prof, records as rec
+    days = sorted({p[0] for _, pts in labs.values() for p in pts})
+    db = dbm.connect()
+    pid = prof.create_profile(db, name, owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+    with dbm.transaction(db):
+        rec.store(db, pid, {"source": "fictional", "details": {}, "costs": [], "upcoming": [],
+                            "events": [{"id": i + 1, "t": f"{d}T12:00:00", "k": "lab", "title": "1 lab result"} for i, d in enumerate(days)],
+                            "labs": [{"name": n, "unit": u, "panel": "", "n": len(pts), "txt": [],
+                                      "pts": [[f"{d}T12:00:00", v, lo, hi, f, str(v), "Typed in"] for d, v, lo, hi, f in pts]}
+                                     for n, (u, pts) in labs.items()]}, "upload", fmt="csv")
+    db.close()
+    return pid
+
+
+def fictional_gone(*pids):
+    from server import db as dbm, profiles as prof
+    db = dbm.connect()
+    for pid in pids:
+        prof.delete_profile(db, pid)
+    db.close()
+
+
+def lab_ahead_1671_check(check, browser, base, cookies):
+    """(#1671) One lab result dated 2031 beside two real ones: the usual periods still end at the latest result up to
+    today, so Labs, its Latest list and the Timeline keep the real ones; All still runs to the one dated ahead.
+    Returns script errors."""
+    from server import clock
+    errs, pid = [], None
+    ctx = page_clock(browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        d200, d30 = [(clock.today() - dt1751.timedelta(days=n)).isoformat() for n in (200, 30)]
+        pid = fictional_labs("A date ahead (fictional)", {"LDL Cholesterol": ("mg/dL", [(d200, 130.5, None, 100, "H"), (d30, 118.5, None, 100, "H"),
+                                                                                        ("2031-01-01", 99, None, 100, "")])})
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
+        got = js("""() => { const out = {span: [state.preset, isoDay(state.max), isoDay(state.last)]};
+            out.today = isoDay(dayTs(zToday()) + DAY - 1);
+            out.overview = document.getElementById('tabHead').textContent;
+            switchTab('labs', 'latest'); out.labs = document.getElementById('tabHead').textContent;
+            out.latest = [...document.querySelectorAll('#ltRows .lt-day')].map(x => x.textContent);
+            out.want = fmtD(dayTs(%s)).replace(/, \\d{4}$/, '').replace(' ', '\\u00a0');
+            switchTab('timeline', 'timeline'); out.rows = document.querySelectorAll('#list .tl-row').length;
+            applyPreset('all'); out.allRows = document.querySelectorAll('#list .tl-row').length;
+            switchTab('labs', 'latest'); out.all = [...document.querySelectorAll('#ltRows .lt-day')].map(x => x.textContent);
+            return out; }""" % json.dumps(d30))
+        check("one lab result dated 2031 (#1671): the period ends today, not at it, so Labs' headline and Latest and the "
+              "Timeline keep the real results; All still runs to the one dated ahead, said as dated ahead of today",
+              got["span"] == ["2y", got["today"], "2031-01-01"] and got["want"] in got["labs"] and got["want"] in got["overview"]
+              and len(got["latest"]) == 1 and "2031" not in got["latest"][0] and got["rows"] == 2 and got["allRows"] == 3
+              and len(got["all"]) == 1 and "dated ahead of today" in got["all"][0], got)
+    except Exception as e:
+        check("one lab result dated 2031 (#1671) ran", False, stopped(e))
+    finally:
+        ctx.close()
+        if pid:
+            fictional_gone(pid)
+    return errs
+
+
+def overview_left_out_1268_check(check, browser, base, cookies):
+    """(#1268) Labs outside their range that Key labs' list leaves out (not a key lab, and not tested within two weeks
+    of the latest draw) are counted under it, as a link to Labs' Latest on everything on file, whose headline counts
+    them; nothing new where there are none. Returns script errors."""
+    from server import clock
+    errs, pids = [], []
+    ctx = page_clock(browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+
+    def overview(pid):
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#ovOut')", timeout=20000)
+        return js("""() => [document.querySelector('#ovOut .ov-out-say').textContent, [...document.querySelectorAll('#ovOut .ov-row .n')].map(x => x.textContent),
+            [...document.querySelectorAll('#ovOut a')].map(a => [a.textContent, a.getAttribute('href')])]""")
+    try:
+        d900, d200, d30 = [(clock.today() - dt1751.timedelta(days=n)).isoformat() for n in (900, 200, 30)]
+        # six of the default key labs, so the tiles aren't filled up with the others (util-app.js keyLabTiles)
+        fine = {n: ("g/dL", [(d30, 14.0, 13.5, 17.5, "")]) for n in ("Hemoglobin", "Platelet Count", "WBC", "ALT", "AST", "Magnesium")}
+        pids.append(fictional_labs("Left out of Key labs (fictional)", {
+            **fine, "Creatinine": ("mg/dL", [(d200, 1.9, 0.6, 1.3, "H")]),
+            "Alkaline Phosphatase": ("U/L", [(d200, 180, 40, 130, "H")]), "Ferritin": ("ng/mL", [(d900, 12, 30, 400, "L")])}))
+        pids.append(fictional_labs("Nothing left out (fictional)", fine))
+        got = overview(pids[0])
+        line = "2 other labs are outside their reference range at their latest results."
+        check("Key labs counts the labs outside their range that its list leaves out (#1268), in Labs' words, as a link to Labs' Latest",
+              got[1] == ["Creatinine"] and got[2] == [[line, "#labs-latest"]], got)
+        page.locator("#ovOut a").click()
+        page.wait_for_function("state.tab === 'labs' && state.labsView === 'latest' && !!document.querySelector('#ltFind').textContent", timeout=20000)
+        there = js("[state.preset, document.getElementById('ltFind').textContent]")
+        check("…which opens Labs' Latest on everything on file, its headline counting them beside the one listed",
+              there == ["all", "3 of 9 labs are outside their reference range at their latest results."], there)
+        got = overview(pids[1])
+        check("…and with none left out there's no such line", got == ["Nothing outside its reference range at its latest result.", [], []], got)
+    except Exception as e:
+        check("Key labs' count of the labs left out (#1268) ran", False, stopped(e))
+    finally:
+        ctx.close()
+        if pids:
+            fictional_gone(*pids)
+    return errs
+
+
+def search_medications_273_check(check, browser, base, cookies):
+    """(#273) Search records finds the profile's medications by name, current ones before stopped ones, each opening it on
+    the Medications tab, from the records page and from another page. Returns script errors."""
+    errs, pid = [], None
+    ctx = page_clock(browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    found = """() => [...document.querySelectorAll('#palList [role=group]')].filter(g => g.firstChild.textContent === 'Medications')
+        .flatMap(g => [...g.querySelectorAll('.pal-t')].map(x => x.textContent))"""
+    opened = "n => state.tab === 'medications' && !!drawer.dataset.med && document.getElementById('drawer').textContent.includes(n)"
+
+    def search(words):
+        page.keyboard.press("Control+k")
+        page.wait_for_selector("#palQ", state="visible", timeout=10000)
+        page.fill("#palQ", words)
+        page.wait_for_function("() => !document.querySelector('.pal-note')?.textContent.includes('Looking through')", timeout=20000)
+        return js(found)
+    try:
+        pid = fictional_labs("Medicine cabinet (fictional)", {"Hemoglobin": ("g/dL", [("2026-05-04", 14.0, 13.5, 17.5, "")])})
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
+        added = js("""async pid => (await Promise.all([{name: 'Metoprolol', start: '2025-01-06', stop: '2025-06-02'}, {name: 'Metformin', start: '2026-02-02'}]
+            .map(m => api(`profiles/${pid}/medications/own`, {method: 'POST', body: JSON.stringify(m)})))).map(r => r.status)""", pid)
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
+        here = search("met")
+        check("Search records finds the profile's medications by name (#273), the current one before the stopped one",
+              here == ["Metformin", "Metoprolol"], [added, here])
+        page.locator("#palList .pal-opt:has(.pal-t:text-is('Metoprolol'))").click()
+        page.wait_for_function(opened, arg="Metoprolol", timeout=10000)
+        check("…and one chosen opens it on the Medications tab", True)
+        page.goto(base + f"/sharing.html?profile={pid}")
+        page.wait_for_load_state("networkidle")
+        there = search("metformin")
+        check("…and on another page it's found too", there == ["Metformin"], there)
+        page.locator("#palList .pal-opt:has(.pal-t:text-is('Metformin'))").click()
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function(opened, arg="Metformin", timeout=10000)
+        check("…and opens it on the records page's Medications tab", True)
+    except Exception as e:
+        check("Search records finds a medication by name (#273)", False, stopped(e))
+    finally:
+        ctx.close()
+        if pid:
+            fictional_gone(pid)
     return errs
 
 
@@ -20455,7 +20925,7 @@ def doc_catalog_1401_check(check, browser, base, cookies):
         check("…Save sends what changed, and the drawer's list then says Kind Letter, From, the tag, the note (its line break kept) and Filed (a "
               "save files it) (documents 3, #1401)",
               saved[0] == [["Kind", "Letter"], ["From", frm], ["Tags", tag], ["Note", note], ["Filed", "Filed"]]
-              and len(sent) == 1 and sorted(sent[0]) == ["from", "kind", "note", "tags", "title"], [saved, sent])
+              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22
         check("…after Save, focus is on Details' Edit (documents 3, #1401)", saved[1:] == ["docEdit", "false"], saved[1:])
         js("closeDrawer({force: true})")
         page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (2)'", timeout=10000)
@@ -23359,12 +23829,12 @@ def lab_sheet_refusal_1383_check(check, browser, base, cookies):
         page.goto(base + "/sources.html")
         page.wait_for_function("typeof api === 'function'", timeout=20000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
-        up("lab 1383.csv", "text/csv", b"Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n",
+        up("lab 1383.csv", "text/csv", b"Date,Lab test\n2025-03-14,Hemoglobin (fictional)\n",
            f" && !!{last_card}.querySelector('.imp-sheet')")
         said = js(f"{last_card}.querySelector('p').textContent")
         check("Upload files (#1383): a CSV with two of the three columns is refused as a lab spreadsheet, saying it has no column for the result value and the columns it has, then what one needs",
               said == "Not imported. lab 1383.csv has no column for the result value, so it can't be read as a lab spreadsheet. "
-                      "Columns found: Date, Lab test, Number, Unit. " + csv1383.NEEDS + " Nothing was saved.", said)
+                      "Columns found: Date, Lab test. " + csv1383.NEEDS + " Nothing was saved.", said)
         helps = js(f"""(c => [c.querySelector('.imp-sheet-words')?.textContent,
             [...c.querySelectorAll('.imp-sheet a')].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('download')]),
             c.querySelector('.imp-stuck')?.textContent,
@@ -23424,6 +23894,143 @@ def lab_sheet_refusal_1383_check(check, browser, base, cookies):
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:   # weakened: reported as a failed check
                 check("…(#1383) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def csv_mapper_1383_check(check, browser, base, cookies):
+    """(#1383, #1671) lab spreadsheet column matching on a fresh profile (deleted after): upload a 4-column CSV with
+    unfamiliar Date/Value headers -> Waiting for you lists it as 'Columns to match' with 'Match columns' -> open it,
+    pick Date and Value by keyboard, read, review, save -> Labs shows results -> upload a 2nd file with the same headers
+    -> read automatically with 'Match again' -> phone width (375 px) fits and axe-core is clean -> three files, two with
+    the same header row, matched in two tables, 320 px. Returns script errors."""
+    errs, name, pid = [], "Sam Mapper 1383 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errs.append(f"console error: {m.text}"))
+    js = page.evaluate
+    body1 = b"Drawn on,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"
+    body2 = b"Drawn on,Lab test,Number,Unit\n2025-04-02,Hemoglobin (fictional),13.9,g/dL\n"
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+
+        # 1. Upload unrecognised 4-col CSV -> column-matching card appears
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[{"name": "drawn 1383.csv", "mimeType": "text/csv", "buffer": body1}])
+        page.wait_for_function(f"!!{last_card} && !!{last_card}.querySelector('.imp-cols')", timeout=30000)
+        state = js(f"[{last_card}.querySelector('.imp-state')?.textContent, {last_card}.querySelector('.imp-cols-status')?.textContent, "
+                   f"{last_card}.querySelector('.imp-actions .primary')?.disabled, "
+                   f"[...{last_card}.querySelectorAll('.imp-cols-table select')].map(s => s.value)]")
+        check("Column matching (#1383): 4-col CSV opens the column-matching card with Test and Unit filled and Read disabled",
+              state[0] == "Columns to match" and "date" in state[1] and "value" in state[1] and state[2] is True
+              and state[3][1] == "test" and state[3][3] == "unit", state)
+
+        # Axe & phone width on column-matching card
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(200)
+            found += axe_check(page, f"Column matching (#1383), {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 375, "height": 812})
+        page.wait_for_timeout(200)
+        found += phone_fits(page, "Column matching (#1383), 375 px")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious on column matching in light and dark; fits 375 px (#1383)", not found, found)
+
+        # 2. Waiting for you lists it as "Columns to match" with [Match columns]
+        page.goto(base + f"/sources.html?profile={pid}#waiting")
+        page.wait_for_selector("#lookImports", state="visible", timeout=20000)
+        row_info = js("[document.querySelector('#srcWait .src-wait-row p')?.textContent, document.querySelector('#srcWait .src-wait-row button.primary')?.textContent]")
+        check("…Waiting for you lists it as Columns to match with Match columns (#1383)",
+              bool(row_info[0] and row_info[0].startswith("Columns to match")) and row_info[1] == "Match columns", row_info)
+        page.locator("#srcWait .src-wait-row button.primary").first.click()
+        page.wait_for_selector("#srcReview .imp-cols", state="visible", timeout=20000)
+
+        # 3. Pick date and value by keyboard and read
+        date_sel = page.locator("#srcReview .imp-cols-table select[data-col='0']")
+        date_sel.focus()
+        date_sel.press("ArrowDown")   # Not used -> Date
+        val_sel = page.locator("#srcReview .imp-cols-table select[data-col='2']")
+        val_sel.focus()
+        val_sel.press("ArrowDown")    # Not used -> Date
+        val_sel.press("ArrowDown")    # -> Time
+        val_sel.press("ArrowDown")    # -> Test
+        val_sel.press("ArrowDown")    # -> Value
+        page.wait_for_function("!document.querySelector('#srcReview .imp-actions .primary').disabled", timeout=10000)
+        words = "document.querySelector('#srcReview .imp-cols-status')?.textContent"
+        unit_sel = page.locator("#srcReview .imp-cols-table select[data-col='3']")
+        said = [js(words)]
+        unit_sel.select_option("")
+        said.append(js(words))
+        unit_sel.select_option("unit")
+        said.append(js(words))
+        ready = "Ready to read with these columns."
+        check("…with no column for the unit it says results are saved without one, and can still be read (#1383)",
+              said == [ready, ready + " No column is chosen for the unit, so results are saved without one.", ready]
+              and not js("document.querySelector('#srcReview .imp-actions .primary').disabled"), said)
+        page.locator("#srcReview .imp-actions .primary").click()
+        page.wait_for_function("document.querySelector('#srcReview .imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        page.locator("#srcReview .imp-actions .primary").click()
+        page.wait_for_function("document.querySelector('#srcReview .import-job')?.textContent.startsWith('Imported.')", timeout=30000)
+
+        # 4. Labs shows the saved result
+        page.goto(base + f"/index.html?profile={pid}#labs")
+        page.wait_for_function("document.body.textContent.includes('Hemoglobin (fictional)') && document.body.textContent.includes('14.2')", timeout=20000)
+        check("…after matching, reviewing and saving, Labs shows the result (#1383)", True)
+
+        # 5. Upload 2nd file with same headers -> read automatically with Match again
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[{"name": "drawn 2.csv", "mimeType": "text/csv", "buffer": body2}])
+        page.wait_for_function(f"{last_card}?.querySelector('.imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        used_info = js(f"[{last_card}.querySelector('.imp-cols-used')?.textContent, {last_card}.querySelector('.imp-cols-used button')?.textContent]")
+        check("…2nd upload with the same headers is read automatically with Match again (#1383)",
+              bool(used_info[0] and used_info[0].startswith("Read with the columns you matched on")) and used_info[1] == "Match again", used_info)
+        page.locator(".import-job").last.locator(".imp-cols-used button").click()
+        page.wait_for_function(f"{last_card}?.querySelector('.imp-state')?.textContent === 'Columns to match'", timeout=30000)
+        pre = js(f"[...{last_card}.querySelectorAll('.imp-cols-table select')].map(s => s.value)")
+        check("…Match again re-enters column matching with previous choices preselected (#1383)",
+              pre == ["date", "test", "value", "unit"], pre)
+
+        # 6. Several files: one table for those with the same column names, at 320 px too
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[
+            {"name": f"{n} 1383.csv", "mimeType": "text/csv", "buffer": head + b"\n2025-05-02,Hemoglobin " + n.encode() + b" (fictional),13.9,low\n"}
+            for n, head in (("a", b"Datum,Analyse,Ergebnis,Urteil"), ("b", b"Datum,Analyse,Ergebnis,Urteil"), ("c", b"Tag,Test,Wert,Urteil"))])
+        page.wait_for_function(f"!!{last_card}?.querySelector('.imp-cols')", timeout=30000)
+        many = js(f"(c => [c.querySelector('.imp-title').textContent, [...c.querySelectorAll('.imp-cols-name')].map(h => h.textContent), "
+                  f"[...c.querySelectorAll('.imp-cols-table')].map(t => [...t.querySelectorAll('tbody td:first-child b')].map(b => b.textContent).join())])({last_card})")
+        check("…files with the same column names are matched in one table, never with a result's row as the names (#1383)",
+              many == ["3 spreadsheets", ["a 1383.csv and 1 more with the same column names", "c 1383.csv"],
+                       ["Datum,Analyse,Ergebnis,Urteil", "Tag,Test,Wert,Urteil"]], many)
+        for sel, value in (("0", "date"), ("1", "test"), ("2", "value")):
+            for table in (0, 1):
+                page.locator(".import-job").last.locator(".imp-cols-table").nth(table).locator(f"select[data-col='{sel}']").select_option(value)
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(200)
+        fits = phone_fits(page, "Column matching (#1383), several files, 320 px")
+        check("…and fit 320 px (#1383)", not fits, fits)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.locator(".import-job").last.locator(".imp-actions .primary").click()
+        page.wait_for_function(f"{last_card}?.querySelector('.imp-state')?.textContent === 'Ready to import'", timeout=30000)
+        check("…and every file's results are read (#1383)", "3 lab results" in js(f"{last_card}.textContent"), js(f"{last_card}.textContent")[:600])
+    except Exception as e:   # weakened: reported as a failed check
+        check("column matching (#1383) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:   # weakened: reported as a failed check
+                check("…(#1383) mapper profile deleted", False, stopped(e))
         ctx.close()
     return errs
 
@@ -23917,6 +24524,319 @@ def phone_words_1686_check(check, browser, base, cookies):
     return errs
 
 
+def null_words_1766_check(check, browser, base, cookies):
+    """(#1766) No dialog or list says the word "null" for a part it hasn't, and Link a record's words stand off the
+    dialog's edge: on a new profile of the owner's (deleted after) with one fictional PDF, Link a record from its drawer;
+    then, with what they read stubbed in the page, a records request's letter for someone with a date of birth, Link an
+    import's choice between two open requests, and an off-site copies test that passed. Returns script errors."""
+    errs, name, pid, held = [], "Noa 1766 (fictional)", None, {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    stray = "e => [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent === 'null').length"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter null 1766"], held)
+        page.click("#docList .doc-row")
+        page.wait_for_selector("#drawer.open #docLinkAdd", timeout=15000)
+        page.click("#docLinkAdd")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        dlg = js(f"""(d => [({stray})(d), ...['h2', 'input[type=search]'].map(s => Math.round(d.querySelector(s).getBoundingClientRect().left
+            - d.getBoundingClientRect().left)), d.scrollWidth <= d.clientWidth])(document.querySelector('dialog.rec-pick-dlg'))""")
+        check("Link a record says no “null”, and its title and search box stand off the dialog's edge (#1766)",
+              dlg[0] == 0 and dlg[1] >= 16 and dlg[2] >= 16 and dlg[3], dlg)
+        page.keyboard.press("Escape")
+        letter = js(f"""() => {{ window.personOf = () => ({{birthDate: '1970-01-01'}});
+            const rq = n => ({{id: n, to: 'Riverside Clinic (fictional)', sent: '2026-01-31', status: 'waiting', rule: 'hipaa', kinds: '', format: ''}});
+            rqLetterView(rq(1)); const one = ({stray})(document.getElementById('dbody'));
+            DATA.requests = [rq(1), rq(2)]; rqLinkPick(1); return [one, ({stray})(document.getElementById('dbody'))]; }}""")
+        check("…nor a records request's letter, nor Link an import's choice of requests", letter == [0, 0], letter)
+        page.route("**/api/offsite/test", lambda r: r.fulfill(json={"ok": True, "steps": [{"ok": True, "step": "put", "said": "A file was written."}]}))
+        page.goto(base + "/settings.html")
+        page.wait_for_function("typeof ofsTest === 'function' && typeof el === 'function'", timeout=20000)
+        passed = js(f"""async () => {{ const lock = el('input', {{name: 'lock_days', value: '0'}});
+            const st = {{testOut: el('div'), testBtn: el('button'), form: el('form', {{}}, el('input', {{name: 'deletes', value: 'sanguity'}}), lock),
+                inputs: {{lock_days: lock}}, d: el('div', {{}}, el('p', {{id: 'ofsDlgMsg'}})), mode: 'setup'}};
+            document.body.append(st.testOut); await ofsTest(st); return [({stray})(st.testOut), st.testOut.querySelectorAll('li').length]; }}""")
+        check("…nor an off-site copies test that passed", passed == [0, 1], passed)
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_panel_now_1402_check(check, browser, base, cookies):
+    """(#1402) A document's panel says what its list says: on a new profile of the owner's (deleted after) with one
+    fictional PDF added, the document's Kind, From and a tag set on the server after the page read its records (as a
+    Document rule does once the text is read), the list asked again, then the document opened. Returns script errors."""
+    errs, name, pid, held = [], "Ida 1402 (fictional)", None, {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    try:
+        pid = docs1401_profile(page, base, name, ["letter now 1402"], held)
+        doc = js("docRows()[0].doc")
+        hdr = {"X-Sanguity": "1", "Content-Type": "application/json"}
+        r = page.request.post(f"{base}/api/profiles/{pid}/doc-tags", headers=hdr, data=json.dumps({"name": "Claims (fictional)", "colour": 2}))
+        tag = r.json()["tag"]["id"]
+        r = page.request.put(f"{base}/api/profiles/{pid}/documents/{doc}/details", headers=hdr,
+                             data=json.dumps({"kind": "insurance", "from": "Harbor Lantern (fictional)", "tags": [tag]}))
+        before = js("[docRows()[0].kind, docRows()[0].e.doc.kind || 'other']")
+        js("() => { docList = null; docLoad(); }")
+        page.wait_for_function("!!docList && !!docList.docs && docList.docs[0].kind === 'insurance'", timeout=15000)
+        page.wait_for_timeout(1500)
+        page.click("#docList .doc-row")
+        page.wait_for_selector("#drawer.open #docCat dl", timeout=15000)
+        said = [js(DOCS1401_ROWS), js("docRows()[0].from"), dict(js(DOCS1401_DL))]
+        check("a document changed since the page read its records, then listed again: its panel says the Kind, From and tag "
+              "it has now (#1402)", r.ok and before == ["other", "other"] and said[1] == "Harbor Lantern (fictional)"
+              and said[2].get("Kind") == "Insurance" and said[2].get("From") == "Harbor Lantern (fictional)"
+              and said[2].get("Tags") == "Claims (fictional)", [before, said])
+
+        # ---- the records asked again: another tab by the time they come, then not reached at all
+        js("closeDrawer()")
+        held_r, asked = [], []
+
+        def wait_data(route):
+            asked.append(1)
+            held_r.append(route)
+        page.route(f"**/api/profiles/{pid}/data", wait_data)
+
+        def changed(kind):
+            page.request.put(f"{base}/api/profiles/{pid}/documents/{doc}/details", headers=hdr, data=json.dumps({"kind": kind}))
+            js("() => { switchTab('documents'); window.was1402 = DATA; docList = null; docLoad(); }")
+            for _ in range(100):
+                if held_r:
+                    return
+                page.wait_for_timeout(100)
+
+        def asked_for(n):   # waits for the records to be asked for the nth time
+            for _ in range(100):
+                if len(asked) >= n and held_r:
+                    break
+                page.wait_for_timeout(100)
+            return len(asked)
+
+        def kind():
+            return js("docRows()[0].e.doc.kind")
+
+        changed("bill")
+        js("switchTab('timeline')")
+        held_r.pop().continue_()
+        page.wait_for_timeout(1500)
+        kept = js("DATA === window.was1402")
+        check("…records that come once another tab is shown aren't drawn over it (#1402)", kept is True, kept)
+        js("switchTab('documents')")
+        n = asked_for(2)
+        if held_r:
+            held_r.pop().continue_()
+        page.wait_for_timeout(1500)
+        check("…and are asked again on coming back to Documents (#1402)", [n, kind()] == [2, "bill"], [n, kind()])
+        changed("report")
+        asked_for(3)
+        held_r.pop().abort()
+        page.wait_for_timeout(2000)
+        once = [len(asked), js("document.querySelectorAll('#docList .doc-row').length")]
+        js("() => { switchTab('timeline'); switchTab('documents'); }")
+        n = asked_for(4)
+        if held_r:
+            held_r.pop().continue_()
+        page.wait_for_timeout(1500)
+        got = [once, n, len(asked), kind()]
+        check("…records not reached are asked again on coming back, once, not in a loop, the list staying shown meanwhile (#1402)",
+              got == [[3, 1], 4, 4, "report"], got)
+        page.unroute(f"**/api/profiles/{pid}/data")
+        errs[:] = [e for e in errs if "net::ERR_FAILED" not in e]   # (the request aborted on purpose)
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_list_again_1398_check(check, browser, base, cookies):
+    """(#1398) A list of documents that couldn't be read is asked for again the next time it's needed, not only after a
+    reload: on a new profile of the owner's (deleted after) with one fictional PDF, the list's request refused (503),
+    then asked by the tab opened again and by the document's drawer on the Timeline, once each and never by itself; then the server
+    back: the drawer and the tab show what's there. Returns script errors."""
+    errs, name, held = [], "Oda 1398 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))   # (the console's errors: the requests refused on purpose)
+    js, asked = page.evaluate, []
+    said = "document.getElementById('view-documents').innerText.includes(\"The list of documents couldn't be loaded.\")"
+    links = "document.getElementById('docLinks')?.innerText || ''"
+
+    def refused(route):
+        asked.append(1)
+        route.fulfill(status=503, content_type="application/json", body='{"detail": "fictional outage"}')
+    try:
+        pid = docs1401_profile(page, base, name, ["letter again 1398"], held)
+        event, rows = js("docRows()[0].e.id"), js(DOCS1401_ROWS)
+        address = f"**/api/profiles/{pid}/documents"
+        page.route(address, refused)
+        js("() => { docList = null; docLoad(); }")
+        page.wait_for_function(said, timeout=15000)
+        page.wait_for_timeout(1500)
+        first = len(asked)
+        js("switchTab('timeline')")
+        js("switchTab('documents')")
+        page.wait_for_function(f"docList?.failed && {said}", timeout=15000)
+        page.wait_for_timeout(1500)
+        tab = len(asked)
+        js("switchTab('timeline')")   # (beside Documents, the drawer opening draws the tab again too: two needs, two requests)
+        js(f"openEvent(byId.get({event}))")
+        page.wait_for_function(f"({links}).includes(\"couldn't be read just now\")", timeout=15000)
+        page.wait_for_timeout(1500)
+        drawer = len(asked)
+        check("a list of documents that couldn't be read is asked for again by the tab opened again and by a document's "
+              "drawer, once each, not in a loop while the server is down (#1398)", [first, tab, drawer] == [1, 2, 3], [first, tab, drawer])
+        page.unroute(address)
+        js(f"openEvent(byId.get({event}))")
+        page.wait_for_function(f"!!docList?.docs && !/couldn't|Loading/.test({links}) && !!document.querySelector('#docLinks')", timeout=15000)
+        js("closeDrawer()")
+        js("switchTab('documents')")
+        page.route(address, refused)
+        js("() => { docList = null; docLoad(); }")
+        page.wait_for_function(said, timeout=15000)
+        page.unroute(address)
+        js("switchTab('timeline')")
+        js("switchTab('documents')")
+        page.wait_for_selector("#docList .doc-row", timeout=15000)
+        check("…and once the server answers, the drawer and the tab show what's there, with no reload (#1398)",
+              len(rows) == 1 and js(DOCS1401_ROWS) == rows and not js(said), [rows, js(DOCS1401_ROWS)])
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def import_review_said_check(check, browser, base, cookies):
+    """(#497, #1383) An import's review says what Add will do and shows what to look at, on a new profile of the owner's
+    (deleted after): a spreadsheet whose dates read either way has that note in the open, its others collapsed; a review
+    left open while the same test was saved in a unit with no conversion asks the unit question, its names table saying
+    so, and a series typed there wins over that question. Returns script errors."""
+    errs, name, pid = [], "Rae 1383 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    last = "[...document.querySelectorAll('#importer .import-job')].at(-1)"
+    first = "document.querySelector('#importer .import-job')"
+
+    def upload(n, rows):
+        page.set_input_files("#pickFiles", files=[{"name": f"said-{n}.csv", "mimeType": "text/csv",
+                                                   "buffer": ("Date,Test,Result,Units\n" + rows).encode()}])
+        page.wait_for_function(f"document.querySelectorAll('#importer .import-job').length === {n} && /^Ready to import/.test({last}.textContent)",
+                               timeout=30000)
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible", timeout=10000)
+        upload(1, "03/11/2026,Zeta marker,47,U/L\nnot a day,Zeta marker,48,U/L\n")
+        said = js(f"""(c => [[...c.querySelectorAll('.imp-check')].map(p => p.textContent), !!c.querySelector('.imp-check')?.closest('details'),
+            [...c.querySelectorAll('details li')].map(li => li.textContent)])({first})""")
+        check("an import's review shows in the open that dates could be read either way, its other notes collapsed (#1383)",
+              len(said[0]) == 1 and "read either way" in said[0][0] and not said[1] and said[2] and not any("either way" in x for x in said[2]), said)
+        upload(2, "2026-03-09,Zeta marker,92,kat/L\n")
+        js(f"{last}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({last}.textContent) && !!{first}.querySelector('.imp-units')", timeout=30000)
+        again = js(f"(c => [c.querySelector('.imp-labs .why').textContent, c.querySelectorAll('.imp-units fieldset').length])({first})")
+        check("…a review left open while that test was saved in another unit asks what the results are, its names table saying so (#497)",
+              again == ["This profile has a series of this name now (Zeta marker), in another unit: say what these results are below, "
+                        "or pick another series here.", 1], again)
+        js(f"(c => {{ c.querySelector('details.imp-labs').open = true; const i = c.querySelector('.imp-labs input[list]'); i.value = 'Ferritin'; "
+           f"i.dispatchEvent(new Event('change')); c.querySelector('.imp-actions .primary').click(); }})({first})")
+        page.wait_for_function(f"/^Imported/.test({first}.textContent)", timeout=30000)
+        names = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.map(s => s.name).sort())")
+        check("…a series picked there is where the results go", names == ["Ferritin", "Zeta marker"], names)
+
+        card = lambda jid: f"document.querySelector('.import-job[data-job=\"{jid}\"]')"
+
+        def sheet(rows):   # a spreadsheet uploaded, its review ready: -> its card's job
+            n = js("document.querySelectorAll('#importer .import-job').length") + 1
+            page.set_input_files("#pickFiles", files=[{"name": f"said-{n}.csv", "mimeType": "text/csv",
+                                                       "buffer": ("Date,Test,Result,Units,LOINC\n" + rows).encode()}])
+            page.wait_for_function(f"document.querySelectorAll('#importer .import-job').length === {n} && /^Ready to import/.test({last}.textContent)",
+                                   timeout=30000)
+            return js(f"{last}.dataset.job")
+
+        def add(jid, fill=None):   # the names typed (by row), then Add; -> what was sent
+            for i, v in (fill or {}).items():
+                js(f"(c => {{ c.querySelector('details.imp-labs').open = true; const x = c.querySelectorAll('.imp-labs input[list]')[{i}]; "
+                   f"x.value = {json.dumps(v)}; x.dispatchEvent(new Event('change')); }})({card(jid)})")
+            with page.expect_request(lambda r: r.url.endswith(f"/jobs/{jid}/confirm")) as sent:
+                js(f"{card(jid)}.querySelector('.imp-actions .primary').click()")
+            page.wait_for_function(f"/^Imported/.test({card(jid)}.textContent)", timeout=30000)
+            return sent.value.post_data_json
+
+        def drawn(jid, what):   # the review left open, drawn again once another Add changed the records
+            page.wait_for_function(f"!!{card(jid)}.querySelector({json.dumps(what)})", timeout=30000)
+
+        def charts():
+            return js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => [...new Set(j.labs.map(s => s.name))].sort())")
+
+        # a suggestion nobody typed: not in the box of a row the unit question is asked beside
+        add(sheet("2026-01-05,Other entirely,40,U/L,11111-5\n"))
+        left = sheet("2026-01-06,Beta marker,47,U/L,11111-5\n")
+        add(sheet("2026-01-07,Beta marker,92,kat/L,11111-5\n"), {0: ""})
+        drawn(left, ".imp-units")
+        box = js(f"{card(left)}.querySelector('.imp-labs input[list]').value")
+        js(f"{card(left)}.querySelector('.imp-units input[value=apart]').click()")
+        add(left)
+        got = [box, charts()]
+        check("…a row the unit question is asked beside has an empty box, so the suggestion nobody typed doesn't take the results (#497)",
+              got == ["", ["Beta marker", "Beta marker (U/L)", "Ferritin", "Other entirely", "Zeta marker"]], got)
+        # one question, two rows: the first filed elsewhere, the second still answered
+        left = sheet("2026-01-08,ZQX marker,120,g/L,\n2026-01-08,Zqx MARKER,130,g/L,\n")
+        add(sheet("2026-01-09,zQx marker,13,g/dL,\n"))
+        drawn(left, ".imp-units")
+        js(f"{card(left)}.querySelector('.imp-units input[value=together]').click()")
+        sent = add(left, {0: "Creatinine"})
+        got = [list((sent.get("units") or {}).values()), [n for n in charts() if n.lower() == "zqx marker" or n == "Creatinine"]]
+        check("…a unit question of two rows, one filed elsewhere, still sends its answer for the other (#497)",
+              got == [[{"choice": "together"}], ["Creatinine", "zQx marker"]], got)
+        # two charts whose names differ in letter case only: each is picked as typed
+        left = sheet("2026-02-01,Delta one,1,U/L,\n2026-02-01,Delta two,2,U/L,\n")
+        add(sheet("2026-02-02,qRs marker,3,U/L,\n"))
+        add(sheet("2026-02-03,QRS marker,4,U/L,\n"))
+        page.wait_for_function(f"[...{card(left)}.querySelectorAll('.imp-labs datalist option')].some(o => o.value === 'QRS marker')", timeout=30000)
+        sent = add(left, {0: "qRs marker", 1: "QRS marker"})
+        check("…two series whose names differ in letter case only are each sent as typed (#497)",
+              sent.get("labs") == {"s:0": "qRs marker", "s:1": "QRS marker"}, sent)
+        # the very name saved meanwhile, beside a sure suggestion of the same code: the words say what the box does
+        left = sheet("2026-02-04,Eta marker,47,U/L,11111-5\n")
+        add(sheet("2026-02-05,Eta marker,48,U/L,\n"))
+        page.wait_for_function(f"/series of this name now/.test({card(left)}.querySelector('.imp-labs .why')?.textContent)", timeout=30000)
+        row = js(f"(c => [c.querySelector('.imp-labs input[list]').value, c.querySelector('.imp-labs .why').textContent])({card(left)})")
+        add(left)
+        others = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.filter(s => s.name === 'Other entirely').reduce((n, s) => n + s.n, 0))")
+        check("…a row said to go to its namesake has an empty box, so no suggestion takes the results (#497)",
+              row == ["", "This profile has a series of this name now (Eta marker): left empty, its results go there."] and others == 1,
+              [row, others])
+        # the same name with another code, in a unit nothing converts: said to stay its own chart
+        left = sheet("2026-03-01,Gamma marker,47,U/L,22222-2\n")
+        add(sheet("2026-03-02,Gamma marker,92,kat/L,33333-3\n"))
+        page.wait_for_function(f"/series of this name now/.test({card(left)}.querySelector('.imp-labs .why')?.textContent)", timeout=30000)
+        why = js(f"{card(left)}.querySelector('.imp-labs .why').textContent")
+        check("…a name that won't join its namesake is said to stay its own chart (#497)",
+              why == "This profile has a series of this name now (Gamma marker): left empty, these results stay their own chart.", why)
+    finally:
+        if pid:
+            docs1401_gone(page, base, pid, name)
+        ctx.close()
+    return errs
+
+
 def unit_review_check(check, browser, base, cookies):
     """(needs-a-look 5, #1648, #1671) an import's review asks about a test in another unit than its chart's and about a
     test in two units within one file: Another test with no test picked refused with focus moved, Chart together and
@@ -24090,6 +25010,110 @@ def unit_review_check(check, browser, base, cookies):
             except Exception as e:
                 check("…(needs-a-look 5) its profile deleted", False, stopped(e))
         ctx.close()
+    return errs
+
+
+def words_flagged_1236_check(check, browser, base, cookies):
+    """(#1236) A result given in words that its own report flags ("Detected", High), from a stored report, is said where
+    the page says what's flagged: the Overview's Key labs and headline, Labs' Latest with Flagged only, and the visit
+    summary's preview; at 375 px its Overview row and Latest fit, axe-core clean. A share link of it counts it, says an
+    appointment's offset and no time zone's name, and the owner's list says when its test has results in a unit the link
+    doesn't show, which the link never does (#1648, #1671). Returns script errors."""
+    from server import db as dbm_w, profiles as prof_w, records as rec_w
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    page, errs, pid, name = ctx.new_page(), [], None, "Words flagged 1236 (fictional)"
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js, day = page.evaluate, "2026-12-08T08:00:00"   # (three days before the run's clock, CHECK_NOW)
+    try:
+        db = dbm_w.connect()
+        try:
+            pid = prof_w.create_profile(db, name, owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+            with dbm_w.transaction(db):
+                rec_w.store(db, pid, {"costs": [], "events": [
+                    *({"id": n, "t": day, "k": "labitem", "title": t, "sub": "", "hidden": 1} for n, t in ((1, "C. difficile toxin"), (2, "Sodium"))),
+                    {"id": 3, "t": day, "k": "lab", "title": "2 lab results", "sub": ""}],
+                    "details": {"1": {"type": "result", "name": "C. difficile toxin", "rows": [["C. difficile toxin", "Detected", "", "Not detected", "H"]]},
+                                "2": {"type": "result", "name": "Sodium", "rows": [["Sodium", "140", "mmol/L", "135-145", ""]]},
+                                "3": {"type": "labday", "ids": [1, 2]}},
+                    "upcoming": [{"t": "2026-12-20T17:00:00Z", "title": "Office visit (fictional)", "who": "", "where": ""}],
+                    "labs": [{"name": "C. difficile toxin", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [[day, "Detected"]]},
+                             {"name": "Sodium", "unit": "mmol/L", "panel": "", "n": 1, "pts": [[day, 140, 135, 145, "", "140"]], "txt": []}]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        text = "s => (document.querySelector(s)?.textContent || '').replace(/\\s+/g, ' ').trim()"
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovOut .ov-row')", timeout=20000)
+        got = [js(text, s) for s in ("#ovOut .ov-out-say", "#ovOut .ov-row", "#tabHead")]
+        check("The Overview lists a result given in words that its report flags, in its words with its flag, and its headline counts it (#1236)",
+              got[0].startswith("Outside its reference range or flagged on its report") and "Detected ▲ High" in got[1] and "1 is flagged on its report" in got[2], got)
+        bad, serious = [], []
+        for tab in ("overview", "labs-latest"):
+            if tab != "overview":
+                page.set_viewport_size({"width": 1400, "height": 900})
+                js("pickTab('labs')")
+                page.click("#labsView button[data-view=latest]")
+                js("ltF.flagged = true, renderLatest()")
+                rows = [js(text, s) for s in ("#ltWords li", "#ltFind", "#ltQn")]
+                check("…Labs' Latest keeps it with Flagged only, and doesn't say that no lab is outside or flagged (#1236)",
+                      "Detected ▲ High" in rows[0] and "or flagged by its report" in rows[1] and rows[2].startswith("1 of 2"), rows)
+                js("ltF.flagged = false, ltSeen = {seen: {import: 0, at: 1}, new: new Set(SERIES.filter(s => s.txt?.length).flatMap(s => s.imps))}, "
+                   "document.querySelector('#ltShow input[value=new]').click()")
+                new = [js(text, s) for s in ("#ltSays", "#ltWords li")]
+                check("…and New since you last looked lists it (#1236)", "Nothing new" not in new[0] and "Detected ▲ High" in new[1], new)
+            page.set_viewport_size({"width": 375, "height": 800})
+            page.wait_for_timeout(300)
+            bad += phone_fits(page, tab)
+            serious += axe_check(page, tab)[0]
+        check("…both fit 375 px, axe-core clean", not bad and not serious, (bad + serious)[:6])
+        with page.expect_response(lambda r: r.url.endswith("settings/user/latest.show") and r.request.method == "PUT"):
+            js("document.querySelector('#ltShow input[value=all]').click()")   # (the account's own choice, which the checks after this one would open on)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.goto(base + f"/summary.html?profile={pid}")
+        page.wait_for_selector("#prevBody h3", timeout=20000)
+        said = js(text, "#prevBody")
+        check("…and the visit summary's preview lists it, never “No results since” (#1236)",
+              "Detected" in said and "Out of range or flagged since" in said and "No results since" not in said, said[:900])
+        made = js("""async p => (await (await fetch(`api/profiles/${p}/links`, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({sections: ['results', 'appointments'], labs: ['C. difficile toxin', 'Sodium'], hours: 1})})).json()).path""", pid)
+        page.goto("about:blank")
+        page.goto(base + "/" + made)
+        page.wait_for_selector("#share-results", timeout=15000)
+        head = js(text, "#shareHead")
+        ups = js(text, "#share-appointments .share-said")
+        check("…and a share link's headline counts it and says what it counts; an appointment's time says its offset, and no time zone is named (#1236, #1671)",
+              "1 is outside its reference range or flagged on its report" in head and "only the results on this page, each in the unit shown" in head
+              and "time zone" not in head and re.search(r" [AP]M UTC([+\u2212]\d+)?$", ups), [head, ups])
+        page.set_viewport_size({"width": 375, "height": 800})
+        page.wait_for_timeout(300)
+        bad, serious, was = phone_fits(page, "share link"), axe_check(page, "share link")[0], js(text, "main")
+        db = dbm_w.connect()
+        try:
+            with dbm_w.transaction(db):
+                rec_w.store(db, pid, {"costs": [], "events": [], "details": {}, "labs": [
+                    {"name": "Sodium", "unit": "mg/L", "panel": "", "loinc": "", "n": 1, "pts": [[day, 3000, 3100, 3300, "L", "3000"]], "txt": []}]}, "upload", fmt="fhir")
+        finally:
+            db.close()
+        page.goto("about:blank")
+        page.goto(base + "/" + made)
+        page.wait_for_selector("#share-results", timeout=15000)
+        now = js(text, "main")
+        page.goto(base + f"/sharing.html?profile={pid}#links")
+        page.wait_for_selector("#links .share-links tbody tr[data-link]", timeout=15000)
+        row = js(text, "#links .share-links tbody tr[data-link]")
+        check("…and once a test on it has results in a unit it doesn't show, the owner's list says so and the link says what it did (#1648)",
+              "Sodium has results in mg/L that this link doesn't show. To show them, make a new link." in row and now == was, [row, now[:600]])
+        bad += phone_fits(page, "share links list")
+        serious += axe_check(page, "share links list")[0]
+        check("…both fit 375 px, axe-core clean (the link's page and the list)", not bad and not serious, (bad + serious)[:6])
+    finally:
+        ctx.close()
+        if pid:
+            db = dbm_w.connect()
+            try:
+                prof_w.delete_profile(db, pid)
+            finally:
+                db.close()
     return errs
 
 
@@ -30138,8 +31162,9 @@ def main():
             js("CFG.units = window._u181; G = undefined; renderHealth()")
             settle(200)
             check("…no lab glucose to show alongside in the demo: no option for it", js("!document.querySelector('#h-glucose input[type=checkbox]')"))
+            # both results well inside the last 30 days, which end at the latest record: the demo's message dated ahead (#1671)
             js("""SERIES.push({name: 'Glucose, Fasting', unit: 'mg/dL', watch: false, n: 2, txt: [], key: 'browser-check-181', pts: [['2026-11-03T08:10:00', 104, 70, 99, 'H', '104'],
-                   ['2026-10-20T08:05:00', 92, 70, 99, '', '92']].map(p => Object.assign(p, {ts: zParse(p[0])}))}); G = undefined; renderHealth()""")
+                   ['2026-10-27T08:05:00', 92, 70, 99, '', '92']].map(p => Object.assign(p, {ts: zParse(p[0])}))}); G = undefined; renderHealth()""")
             settle(300)
             lab_dots = "document.querySelectorAll('#h-glucose svg circle[fill=\"var(--surface)\"]').length"
             off = [js("!!document.querySelector('#h-glucose input[type=checkbox]') && !document.querySelector('#h-glucose input[type=checkbox]').checked"), js(lab_dots)]
@@ -34433,8 +35458,10 @@ def main():
                 check("…Taken tapped twice before the answer is in: held (aria-disabled) while it's on its way, one POST with its key, one dose (#1206)",
                       held1206 == ["true"] and len(posts1206) == 1 and posts1206[0] and js("(DATA.doses || []).length") == n1206 + 1, [held1206, posts1206])
                 posts1206.clear()
-                js("window.sgNow1206 = Date.now; Date.now = () => window.sgNow1206() + 86400000")   # the person's next day, the list still drawn
-                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first.locator(".dose-quick button:text-is('Mark taken')").click()
+                # the person's next day, the list still drawn: moved and tapped at once, or the page's own look at the day (every
+                # 30 seconds) can come between and draw the new day's list first
+                page.locator("#ovDoses .dose-today", has=page.locator(".dose-quick")).first.locator(".dose-quick button:text-is('Mark taken')").evaluate(
+                    "b => { window.sgNow1206 = Date.now; Date.now = () => window.sgNow1206() + 86400000; b.click(); }")
                 settle(400)
                 day1206 = js("""(() => ({toast: [...document.querySelectorAll('.sg-toast')].map(t => t.textContent).join(' '), day: DOSE_DAY, today: zToday(),
                     n: (DATA.doses || []).length}))()""")
@@ -43280,7 +44307,7 @@ def main():
             # import back, so the bill saved then has one document, not three
             live1228 = "api(`profiles/${PROFILE.id}/imports`).then(r => r.json()).then(j => j.imports.filter(i => i.state !== 'undone').length)"
             n1228 = [js(live1228)]
-            page.set_input_files("#bill-file", files=[{"name": "bill.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fictional bill"}])
+            page.set_input_files("#bill-file", files=[{"name": "bill.pdf", "mimeType": "application/pdf", "buffer": pdf1400("A fictional bill")}])
             page.click("#billEdit button:text-is('Save')")
             page.wait_for_function("/amount/.test(document.getElementById('billMsg')?.textContent || '')", timeout=10000)
             settle(500)
@@ -43931,11 +44958,11 @@ def main():
                 document.querySelector('#srcNav [aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
                 [...document.querySelectorAll('#waiting > section:not([hidden]) h2')].map(h => h.textContent), {ROWS_LOOK}('#lookDates')]""")
             check("Waiting for you is a group of its own, second in Sources' sidebar after All sources, shown by its address, with "
-                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today”, with Open and The date is right (needs-a-look 1)",
+                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today”, with Fix the date…, Open and The date is right (needs-a-look 1, 8)",
                   typed_look == 200 and first_look[:3] == [["overview", "waiting"], "waiting", "Waiting for you"]
                   and first_look[3] == ["Possibly the same (3)", "Dates that can't be right (1)"]
                   and len(first_look[4]) == 1 and "1 result" in first_look[4][0][1] and "after today" in first_look[4][0][1]
-                  and first_look[4][0][2] == ["Open", "The date is right"], [typed_look, first_look])   # (needs-a-look 2, #1671: The date is right; owner OK 2026-12-18)
+                  and first_look[4][0][2] == ["Fix the date…", "Open", "The date is right"], [typed_look, first_look])   # (needs-a-look 2, 8, #1671)
             # Same result, by keyboard: the row goes, the toast says it's linked, focus on the next item's first button
             # (a payment's), then the toast's Undo brings the row back
             result_li = "[...document.querySelectorAll('#lookSame li[data-ref]')].find(li => li.querySelector('button')?.textContent === 'Same result')"
@@ -44108,6 +45135,38 @@ def main():
             again_ok = js("""[[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop(),
                 document.querySelector('#lookDates h2').textContent, document.getElementById('lookSaid').hidden, document.activeElement === document.getElementById('groupTitle')]""")
             check("…Ask again lists it again", again_ok == ["Asked again.", "Dates that can't be right (1)", True, True], again_ok)
+            # (needs-a-look 8, #1671) Fix the date… on the ahead-dated lab day moves it to 2026, says Edited in the drawer, and Undo restores it
+            fix_btn = "#lookDates li[data-ref] button:text-is('Fix the date…')"
+            page.click(fix_btn)
+            page.fill("#lookDates li[data-ref] input[type='date']", "2026-03-04")
+            page.click("#lookDates li[data-ref] button:text-is('Save')")
+            page.wait_for_function("document.getElementById('lookDates').hidden", timeout=10000)
+            fix_toast = js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()")
+            check("…Fix the date… moves the lab day off Waiting for you and offers Undo",
+                  fix_toast.startswith("Date updated for "), fix_toast)
+            page.goto(base + f"/?profile={pidL}#timeline")
+            page.wait_for_function("typeof DATA !== 'undefined' && DATA.events && DATA.events.some(e => e.k === 'lab' && e.t.startsWith('2026-03-04'))", timeout=15000)
+            ev_fixed = js("DATA.events.find(e => e.k === 'lab' && e.t.startsWith('2026-03-04'))?.id")
+            js(f"openEvent(EV.find(e => e.id === {ev_fixed}))")
+            page.wait_for_selector("#dbody .edited", timeout=10000)
+            has_edited = js("[document.querySelector('#dbody .edited')?.textContent || '', !!document.querySelector('#dbody .res-edited'), !!document.querySelector('#dbody .res-day-btn')]")
+            check("…the moved lab day shows Edited and Fix the date… in the drawer",
+                  "changed" in has_edited[0] and has_edited[1:] == [True, True], has_edited)
+            # Cancel and Escape in the drawer's inline date picker close only the picker and return focus to Fix the date…
+            page.click("#dbody .res-day-btn")
+            page.wait_for_selector("#dbody .res-day-box input[type='date']", timeout=5000)
+            page.click("#dbody .res-day-box button:text-is('Cancel')")
+            cancel_focus = js("document.activeElement?.classList.contains('res-day-btn') && !document.querySelector('#dbody .res-day-box form') && drawer.classList.contains('open')")
+            page.click("#dbody .res-day-btn")
+            page.wait_for_selector("#dbody .res-day-box input[type='date']", timeout=5000)
+            page.keyboard.press("Escape")
+            esc_focus = js("document.activeElement?.classList.contains('res-day-btn') && !document.querySelector('#dbody .res-day-box form') && drawer.classList.contains('open')")
+            check("…Cancel and Escape in the drawer's Fix the date… close only the picker and return focus",
+                  cancel_focus and esc_focus, [cancel_focus, esc_focus])
+            # Undo from the drawer restores it to the ahead year
+            page.click("#dbody .edited button:text-is('Undo')")
+            page.wait_for_function(f"DATA.events.some(e => e.k === 'lab' && e.t.startsWith('{ahead_look}-03-04'))", timeout=10000)
+            check("…Undo in the drawer restores the lab day's original date", True, None)
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             # (review M3) an answer with no day (as a hand-made export may bring): Your answers leaves the day out
             from server import lookmarks as lm1671
@@ -44482,6 +45541,8 @@ def main():
             check("…and no script fails in the import review's unit question (needs-a-look 5, #1648)", not errs1648r, errs1648r)
             errs1648m = manual_unit_check(check, browser, base, page.context.cookies())
             check("…and no script fails in typing in's unit question (needs-a-look 6, #1648)", not errs1648m, errs1648m)
+            errs1236 = words_flagged_1236_check(check, browser, base, page.context.cookies())
+            check("…and no script fails where a flagged result in words is said (#1236)", not errs1236, errs1236)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one
@@ -46279,6 +47340,14 @@ def main():
             # ---- (documents 3b, #1766) a record's drawer: Documents, Attach a document (one already here or a new one), a viewer's view
             errs1766 = doc_links_record_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)
+            errs1766 = null_words_1766_check(check, browser, base, page.context.cookies())
+            check("…and no script fails where a part not there was said as “null” (#1766)", not errs1766, errs1766)
+            errs1402p = doc_panel_now_1402_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a document's panel after a change (#1402)", not errs1402p, errs1402p)
+            errs1398 = doc_list_again_1398_check(check, browser, base, page.context.cookies())
+            check("…and no script fails when the list of documents couldn't be read (#1398)", not errs1398, errs1398)
+            errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
             errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
@@ -46305,6 +47374,8 @@ def main():
             # ---- (#1383) a lab spreadsheet with other column names: what it lacks, the template, Type records in, Still stuck?
             errs1383 = lab_sheet_refusal_1383_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a lab spreadsheet's refusal (#1383)", not errs1383, errs1383)
+            errs1383m = csv_mapper_1383_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in lab spreadsheet column matching (#1383)", not errs1383m, errs1383m)
 
         except Skip:   # #1029: a part this run leaves out
             pass
@@ -48164,7 +49235,7 @@ def main():
             ev = js("(async () => { await loadDetails(DATA.events.map(e => e.id)); return EV.find(e => e.k === 'lab' && (DATA.details[e.id]?.ids || []).some(i => (DATA.details[i]?.rows || []).some(r => r[0] === 'Creatinine')))?.id; })()")
             js("id => openEvent(byId.get(id))", ev)
             page.wait_for_selector("#drawer.open #dbody td small.orig", timeout=10000)
-            row = js("[...document.querySelectorAll('#dbody tr')].map(r => [...r.cells].map(c => c.textContent)).find(c => c[0].replace(/[✎?]/g, '').trim() === 'Creatinine')")   # the ✎ and "What is this test?" (#163) beside the name
+            row = js("[...document.querySelectorAll('#dbody tr')].map(r => [...r.cells].map(c => c.textContent)).find(c => c[0].replace(/[✎?]|Fix the date…/g, '').trim() === 'Creatinine')")   # the ✎, "What is this test?" (#163) and Fix the date… (#1671) beside the name
             check("drawer: the result in µmol/L, its range converted, the reported value and range under it",
                   row and re.match(r"[\d.]+\sµmol/LReported [\d.]+ mg/dL, ref 0\.7", row[1]) and re.match(r"61\.9–115", row[2]), row)
             page.set_viewport_size({"width": 375, "height": 800})
@@ -53420,12 +54491,13 @@ def main():
               document.querySelector('#ltHd h2').textContent, document.getElementById('ltSays').textContent, document.activeElement.id || document.activeElement.value || document.activeElement.tagName]"""
             SEEN1259 = f"fetch('api/profiles/{pid1259}/latest/seen').then(r => r.json())"
 
-            def open1259():
+            def open1259(first=False):
                 p1259.goto(base + f"/?profile={pid1259}#labs-latest")
-                p1259.reload()   # (from another of its addresses the same page: loaded again)
+                if not first:
+                    p1259.reload()   # (from another of its addresses the same page: loaded again)
                 p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1259} && state.labsView === 'latest'", timeout=20000)
                 p1259.wait_for_timeout(400)
-            open1259()
+            open1259(first=True)   # loaded once: a page drawn before it's loaded again has been looked at
             first1259 = [p1259.evaluate(SHOW1259), p1259.evaluate(SEEN1259)]
             p1259.focus("#ltShow input[value=all]")
             with p1259.expect_response(lambda r: r.url.endswith("/api/settings/user/latest.show") and r.request.method == "PUT"):
@@ -54608,6 +55680,12 @@ def main():
             errs1321s = page_sheets_check(browser, base, page.context.cookies(), check,
                                           pages=("index.html",))   # (#1321, cold-load 2b) the records page's stylesheet (the others: pages-3 and sharing)
             check("…and no script fails in page_sheets_check (index.html) (#1321)", not errs1321s, errs1321s)
+            errs1671 = lab_ahead_1671_check(check, browser, base, page.context.cookies())
+            check("…and no script fails with a lab result dated ahead (#1671)", not errs1671, errs1671)
+            errs1268 = overview_left_out_1268_check(check, browser, base, page.context.cookies())
+            check("…and no script fails counting the labs Key labs leaves out (#1268)", not errs1268, errs1268)
+            errs273 = search_medications_273_check(check, browser, base, page.context.cookies())
+            check("…and no script fails finding a medication in Search records (#273)", not errs273, errs273)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
@@ -55671,6 +56749,8 @@ def main():
             check("…and no script fails there (#1676)", not errs1676, errs1676)
             errs1669h = household_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
+            errs1669d = household_double_check(check, browser, base, page.context.cookies())
+            check("…and no script fails when a dose was logged since the page was shown (#1669)", not errs1669d, errs1669d)
             errs1669m = household_menu_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3's way in, #1669)", not errs1669m, errs1669m)
             errs1677 = switch_alone_check(check, browser, base, page.context.cookies())   # (#1677) no other profile shared
@@ -55683,6 +56763,10 @@ def main():
             check("…and no script fails there (household 4's start, #1669)", not errs1669t, errs1669t)
             errs1670h = household_news_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (whats-new 4's Household line, #1670)", not errs1670h, errs1670h)
+            errs1994 = res_reported_1994_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1994)", not errs1994, errs1994)
+            errs1671h = household_look_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (Household's Waiting for you line, #1671)", not errs1671h, errs1671h)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked

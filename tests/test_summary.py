@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
+from server import accounts, clock, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -128,7 +128,7 @@ COND = {"type": "Diagnosis"}
 PROBLEMS = {"built": day(0), "source": "fictional", "events": [], "details": {}, "costs": [], "upcoming": [],
             "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "n": 1, "txt": [], "pts": [[day(-5), 250, 20, 200, "H", "250"]]}],
             "problems": [
-                {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Maple Street Clinic"},
+                {**COND, "name": "Hodgkin lymphoma", "status": "In remission", "date": "2015-04-02", "src": "Maple Street Clinic"},   # (owner OK 2026-12-23: was Active; records that disagree have their own test)
                 {**COND, "name": "hodgkin lymphoma", "status": "In remission", "date": "2019-06-01", "src": "Riverside Oncology"},
                 {**COND, "name": "Hypothyroidism", "status": "Active", "date": "2018", "src": "Maple Street Clinic"},
                 {**COND, "name": "Psoriasis", "status": "", "src": "Maple Street Clinic"},
@@ -1162,6 +1162,18 @@ class Summary(unittest.TestCase):
         self.assertIn("Conditions (2)", text)
         self.assertNotIn("Psoriasis", text)
 
+    def test_a_condition_whose_records_disagree(self):   # #1373: each status with its source, under the current ones, on the page and the PDF
+        rows = [{**COND, "name": "Asthma", "status": "Resolved", "date": "2021-05-01", "src": "Riverside Oncology"},
+                {**COND, "name": "asthma", "status": "Active", "date": "2010-06-01", "src": "Maple Street Clinic"}]
+        pid, said = self.problems_profile("Two statuses (fictional)", rows), "Active (Maple Street Clinic), Resolved (Riverside Oncology)"
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/summary").json()["conditions"], [{"name": "Asthma", "status": said}])
+        c = self.preview_of(pid, sections=["conditions"])["conditions"]
+        self.assertEqual(([(x["name"], x["status"], x["since"]) for x in c["current"]], c["other"]), ([("Asthma", said, "2010-06-01")], []))
+        text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=self.opts(appointment=None, sections=["conditions"]), headers=H).content)[1]
+        for want in (said, "Conditions (1)"):
+            self.assertIn(want, " ".join(text.split()))
+        self.assertNotIn("Not active, as recorded", text)
+
     def test_allergies_none_and_none_known_in_the_pdf(self):   # #1373
         text = text_of(self.c["robin"].post(f"/api/profiles/{self.problems_profile('No problems PDF (fictional)', [])}/summary/pdf",
                                             json=self.opts(appointment=None, sections=["allergies", "conditions"]), headers=H).content)[1]
@@ -1444,6 +1456,406 @@ class TypedOnce(unittest.TestCase):
         rows = measures.blocks(measures.Ctx(w, {}, {}), ["home_bp"], lambda x: True)["home_bp"]["rows"]
         self.assertEqual([r[0] for r in rows], ["2026-11-02T21:40", "2026-11-02T07:10"])
         self.assertEqual(rows[1][3], "Fictional Cuff (Health Connect)")
+
+
+class SayTrue(unittest.TestCase):
+    """What the summary says of a test in two units, of days in the person's own time zone and of results in words."""
+    NG = {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "panel": "Vitamins", "loinc": "1989-3", "txt": [],
+          "pts": [["2026-08-01T08:00:00", 41, 30, 100, ""], ["2026-10-01T08:00:00", 38, 30, 100, ""]]}
+    NMOL = {**NG, "unit": "nmol/L", "pts": [["2026-12-15T08:00:00", 31, 75, 250, "L"]]}
+    K = {"name": "Potassium", "unit": "mmol/L", "panel": "BMP", "txt": [], "pts": [["2026-12-15T08:00:00", 4.1, 3.5, 5.1, ""]]}
+    VISIT = {"id": 1, "t": "2026-11-12T09:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": ""}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        cls.db = dbm.connect()
+        n = cls.db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        cls.uid = accounts.create(cls.db, f"sayer{n}", password="harbour lantern pebble crow")[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        clock.start("2026-12-17T12:00:00+00:00")
+        self.addCleanup(clock.start, None)
+        self.zone("UTC")
+
+    def zone(self, z):
+        with dbm.transaction(self.db):
+            settings.put(self.db, "dates.timeZone", z, uid=self.uid)
+
+    def profile(self, *files):
+        pid = prof.create_profile(self.db, "Sam (fictional)", owner_id=self.uid)
+        with dbm.transaction(self.db):
+            for f in files:
+                records.store(self.db, pid, {"events": [], "details": {}, "costs": [], "labs": [], **f}, "upload", fmt="fhir")
+        return pid
+
+    def build(self, pid, sections=("out_of_range", "trends", "appointments"), **opts):
+        s = summary.build(self.db, pid, self.uid, "Sam (fictional)", {"sections": list(sections), **opts})
+        return s, " ".join(text_of(summary.render(s)[0])[1].split())
+
+    # ---- a pick is its test (#1648)
+    def test_a_picked_lab_and_a_key_lab_bring_each_units_series(self):
+        pid = self.profile({"events": [self.VISIT], "labs": [self.NG, self.K]}, {"labs": [self.NMOL]})
+        want = [("Vitamin D, 25-OH", "ng/mL", "38", None), ("Vitamin D, 25-OH (nmol/L)", "nmol/L", None, "31")]
+        rows = lambda s: [(r["name"], r["unit"], (r["then"] or {}).get("value"), (r["now"] or {}).get("value")) for r in s["trends"]]   # noqa: E731
+        self.assertEqual(rows(self.build(pid, labs=["Vitamin D, 25-OH"])[0]), want)
+        self.assertEqual(rows(self.build(pid, labs=["Vitamin D, 25-OH (nmol/L)"])[0]), want[1:], "the unit's own series alone")
+        with dbm.transaction(self.db):
+            settings.put(self.db, "overview.keyLabs", ["Vitamin D, 25-OH"], pid=pid)
+        s, _ = self.build(pid)
+        self.assertEqual(rows(s), want)
+        self.assertEqual([(r["name"], r["key"]) for r in s["out_of_range"]], [("Vitamin D, 25-OH (nmol/L)", True)])
+        self.assertEqual(summary.options(self.db, pid, self.uid)["keyLabs"], [w[0] for w in want])
+
+    # ---- the person's own days
+    def test_appointments_and_results_are_on_the_persons_day(self):
+        up = lambda t: {"t": t, "title": "Cardiology visit (fictional)", "who": "", "where": ""}   # noqa: E731
+        lab = lambda t: {**self.K, "pts": [[t, 5.9, 3.5, 5.1, "H"]]}   # noqa: E731
+        #    zone, now, the appointment, its day, the draw, its day
+        for zone, now, t, on, drawn, day_ in (
+                ("Australia/Sydney", "2026-12-22T21:00:00+00:00", "2026-12-22T23:00:00Z", "2026-12-23", "2026-12-20T22:00:00Z", "2026-12-21"),
+                ("America/Los_Angeles", "2026-12-23T18:00:00+00:00", "2026-12-24T00:30:00Z", "2026-12-23", "2026-12-19T01:00:00Z", "2026-12-18"),
+                # both ends of a day
+                ("Australia/Sydney", "2026-12-22T13:00:00+00:00", "2026-12-23T12:59:00Z", "2026-12-23", "2026-12-21T13:00:00Z", "2026-12-22"),
+                ("America/Los_Angeles", "2026-12-23T08:00:00+00:00", "2026-12-24T07:59:00Z", "2026-12-23", "2026-12-23T07:59:00Z", "2026-12-22"),
+                # the day the clocks change: 23:30 is UTC-7 on Oct 31, UTC-8 on Nov 1
+                ("America/Los_Angeles", "2026-11-01T20:00:00+00:00", "2026-11-02T07:30:00Z", "2026-11-01", "2026-11-01T06:30:00Z", "2026-10-31"),
+                ("Australia/Sydney", "2026-10-03T20:00:00+00:00", "2026-10-04T12:30:00Z", "2026-10-04", "2026-10-03T13:30:00Z", "2026-10-03"),
+                # a day without a time is that day everywhere
+                ("Australia/Sydney", "2026-12-22T21:00:00+00:00", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-20"),
+                ("America/Los_Angeles", "2026-12-23T18:00:00+00:00", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-20")):
+            with self.subTest(zone=zone, t=t):
+                clock.start(now)
+                self.zone(zone)
+                pid = self.profile({"labs": [lab(drawn)], "upcoming": [up(t)]})
+                self.assertEqual([u["date"] for u in summary.options(self.db, pid, self.uid)["upcoming"]], [on])
+                s, text = self.build(pid, appointment=0)
+                self.assertEqual((s["for"]["date"], s["appointments"][0]["date"], s["out_of_range"][0]["date"]), (on, on, day_))
+                self.assertIn(f"For: Cardiology visit (fictional) on {summary.fmt_date(on)}", text)
+
+    def test_an_appointment_past_on_the_persons_day_isnt_upcoming(self):
+        clock.start("2026-12-24T09:00:00+00:00")   # 01:00 on Dec 24 in Los Angeles
+        self.zone("America/Los_Angeles")
+        pid = self.profile({"upcoming": [{"t": "2026-12-24T07:00:00Z", "title": "Late visit (fictional)", "who": "", "where": ""}]})
+        self.assertEqual(self.build(pid)[0]["appointments"], [], "it was at 23:00 on Dec 23")
+
+    def test_the_last_visit_is_on_the_persons_day(self):
+        self.zone("America/Los_Angeles")
+        pid = self.profile({"events": [{**self.VISIT, "t": "2026-11-13T00:30:00Z"}], "labs": [self.K]})
+        self.assertEqual(self.build(pid)[0]["since"]["date"], "2026-11-12")
+
+    # ---- results given in words
+    def words(self, value, flag, name="C. difficile toxin", t="2026-12-15T08:00:00", rng="Not detected"):
+        """A result in words as an import brings it: its series, and its report's row in a lab event."""
+        return {"events": [{"id": 1, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1}],
+                "details": {"1": {"type": "result", "name": name, "rows": [[name, value, "", rng, flag]]}},
+                "labs": [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value]]}]}
+
+    def test_a_result_in_words_its_report_flags_is_listed(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
+        s, text = self.build(pid)
+        self.assertEqual(s["results"], {"since": 1, "all": 1})
+        self.assertEqual([(r["name"], r["value"], r["unit"], r["flag"], r["range"], r["date"], r["out"], r["of"]) for r in s["out_of_range"]],
+                         [("C. difficile toxin", "Detected", "", "Flagged", "Not detected", "2026-12-15", 1, 1)])
+        self.assertNotIn("No results since", text)
+        self.assertNotIn("No results since then are outside", text)
+        self.assertIn("Out of range or flagged since Nov 12, 2026 (1)", text)
+        self.assertIn("A result given in words is listed where its own report flags it.", text)
+
+    def test_a_word_result_flagged_high_isnt_said_to_be_outside_a_range(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Large", "H"))
+        s, text = self.build(pid)
+        self.assertEqual((s["out_of_range"][0]["value"], s["out_of_range"][0]["flag"]), ("Large", "High"), "its words, its flag")
+        self.assertIn("Out of range or flagged since", text)
+
+    def test_a_result_in_words_not_flagged_is_counted_and_never_judged(self):
+        for flag in ("", "N"):
+            pid = self.profile({"events": [self.VISIT]}, self.words("Detected", flag))
+            s, text = self.build(pid)
+            self.assertEqual((s["results"], s["out_of_range"]), ({"since": 1, "all": 1}, []), flag)
+            self.assertNotIn("No results since Nov", text)
+
+    def test_one_word_result_from_two_imports_counts_once(self):
+        pid = self.profile({"events": [self.VISIT]}, self.words("Detected", ""), self.words("Detected", "A"))
+        s, _ = self.build(pid)
+        self.assertEqual((s["results"], [(r["flag"], r["of"]) for r in s["out_of_range"]]), ({"since": 1, "all": 1}, [("Flagged", 1)]))
+
+    def test_a_flagged_word_result_whose_report_is_hidden_is_listed(self):
+        """Hidden by hand from the Timeline, a result stays in summaries (the drawer says so): its report's flag too."""
+        from server import crossmatch
+        w = self.words("Detected", "A")
+        data = {"events": [], "details": {}, "labs": [{**w["labs"][0], "imp": 1}]}
+        crossmatch.word_flags(data, {"events": [{**w["events"][0], "imp": 1}], "details": w["details"]})
+        self.assertEqual(data["labs"][0]["txtFlags"], {"0": {"flag": "A", "range": "Not detected"}})
+
+    def report(self, eid, t, *rows):
+        """A result event dated t with these report rows, and its details."""
+        return ({"id": eid, "t": t, "k": "labitem", "title": rows[0][0], "sub": "", "hidden": 1}, {"type": "result", "name": rows[0][0], "rows": list(rows)})
+
+    def said_by(self, texts, *reports):
+        """The summary over results in words [(name, time, words)] and report events, its flagged ones and its text."""
+        pid = self.profile({"events": [self.VISIT]}, {
+            "events": [e for e, _ in reports], "details": {str(e["id"]): d for e, d in reports},
+            "labs": [{"name": n, "unit": "", "panel": "", "pts": [], "txt": [[t, w]]} for n, t, w in texts]})
+        s, text = self.build(pid)
+        return [(r["name"], r["flag"]) for r in s["out_of_range"]], text
+
+    def test_a_word_results_flag_is_its_own_reports_whatever_its_day(self):
+        d14, d15 = "2026-12-14T08:00:00", "2026-12-15T08:00:00"
+        got, text = self.said_by([("Blood culture", d14, "Detected")], self.report(1, d15, ["Blood culture", "Detected", "", "", "A"]))
+        self.assertEqual(got, [("Blood culture", "Flagged")], "its report is dated the day after it was drawn")
+        # never another test's: Rh Factor's own row, on its report's day, has none
+        got, text = self.said_by([("Rh Factor", d14, "Positive"), ("Influenza A", d14, "Positive")],
+                                 self.report(1, d15, ["Rh Factor", "Positive", "", "", ""]), self.report(2, d14, ["Influenza A", "Positive", "", "", "A"]))
+        self.assertEqual(got, [("Influenza A", "Flagged")])
+        self.assertNotIn("judged here", text)
+
+    def test_a_word_result_charted_by_its_code_takes_the_only_row_it_can_be(self):
+        """FHIR's "HEP C AB" is charted as Hepatitis C Virus Antibody by its code: its report's row has the other name."""
+        from server.importers import fhir
+        obs = {"resourceType": "Observation", "id": "a", "status": "final", "effectiveDateTime": "2026-12-14T08:00:00Z", "valueString": "Reactive",
+               "code": {"text": "HEP C AB", "coding": [{"system": "http://loinc.org", "code": "16128-1"}]},
+               "category": [{"coding": [{"code": "laboratory"}]}], "interpretation": [{"coding": [{"code": "A"}]}]}
+        path = os.path.join(TMP, "hcv.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": obs}]}, f)
+        s, text = self.build(self.profile({"events": [self.VISIT]}, fhir.parse({"hcv.json": path})["data"]))
+        self.assertEqual([(r["name"], r["value"], r["flag"]) for r in s["out_of_range"]], [("Hepatitis C Virus Antibody", "Reactive", "Flagged")])
+        self.assertNotIn("not judged here", text)
+
+    def fhir(self, *results):
+        """The importer's reading of results in words [((test, LOINC code), day drawn, day reported, flag, range)], each in a report
+        of its own, or in none (None: not in a DiagnosticReport); a day alone is at 08:00, "14T09" at 09:00."""
+        from server.importers import fhir
+        out, path = [], os.path.join(TMP, "late.json")
+        at = lambda d: f"2026-12-{d if 'T' in str(d) else f'{d}T08'}:00:00Z"   # noqa: E731
+        for i, ((name, code), day, reported, flag, *rng) in enumerate(results):
+            o = {"resourceType": "Observation", "id": f"o{i}", "status": "final", "effectiveDateTime": at(day),
+                 "valueString": "Reactive", "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]},
+                 "category": [{"coding": [{"code": "laboratory"}]}], **({"referenceRange": [{"text": rng[0]}]} if rng and rng[0] else {})}
+            out += [{**o, "interpretation": [{"coding": [{"code": flag}]}]} if flag else o]
+            if reported is not None:
+                out += [{"resourceType": "DiagnosticReport", "id": f"r{i}", "status": "final", "code": {"text": name},
+                         "effectiveDateTime": at(reported), "result": [{"reference": f"Observation/o{i}"}]}]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in out]}, f)
+        return fhir.parse({"late.json": path})["data"]
+
+    def test_a_report_dated_a_day_late_gives_no_other_result_its_flag(self):
+        """Charted by their codes, as FHIR reads them: each result's row is on its report's day, the next one's drawn."""
+        hbv, hcv, late = ("HBSAG SCR", "5196-1"), ("HEP C AB", "16128-1"), {13: 14, 14: 15}
+        for why, results, listed, named in (
+                ("another test's, flagged", [(hbv, 13, late[13], "A"), (hcv, 14, late[14], "")], [], ["Hepatitis B", "Hepatitis C"]),
+                ("its own of the day before, not flagged", [(hcv, 13, late[13], ""), (hcv, 14, late[14], "A")], [], ["Hepatitis C"]),
+                ("its own of the day before, flagged", [(hcv, 13, late[13], "A"), (hcv, 14, late[14], "")], [], ["Hepatitis C"]),
+                ("the row of the day before's own day is a third test's", [(("RPR", ""), 13, 13, ""), (hbv, 13, late[13], "A"), (hcv, 14, late[14], "")],
+                 [], ["Hepatitis B", "Hepatitis C"]),
+                ("each on its own day", [(hbv, 13, 13, ""), (hcv, 14, 14, "A")], ["Hepatitis C Virus Antibody"], [])):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, self.fhir(*results[::turn]))
+                    s, text = self.build(pid)
+                    self.assertEqual([r["name"] for r in s["out_of_range"]], listed)
+                    self.assertEqual([" ".join(n.split()[:2]) for n in s.get("not_judged") or []], named)
+                    for x in records.assemble(self.db, pid)["labs"]:
+                        if any(x["name"].startswith(n) for n in named):
+                            self.assertEqual(x.get("txtFlags"), {str(n): {"unknown": 1} for n in range(len(x["txt"]))}, x["name"])
+                    self.assertEqual("not judged here" in text, bool(named))
+                    self.assertNotIn("No results since then are outside", text)
+
+    def test_a_late_report_with_the_tests_own_name_gives_no_other_result_its_flag(self):
+        """The same where the rows have the test's name: a row on a result's day may be the one of the result before."""
+        name, code = "Hepatitis C Virus Antibody", "16128-1"
+        hcv, coded, unknown, a = (name, code), ("HEP C AB", code), {"unknown": 1}, {"flag": "A", "range": ""}
+        early, late = [(hcv, 10, 10, ""), (hcv, 11, 11, "A")], [(hcv, 13, 14, "A"), (hcv, 14, 15, "")]
+        for why, files, want in (   # want: each import's flags, by day drawn (none: not flagged)
+                ("the first flagged", [late], [{13: unknown, 14: unknown}]),
+                ("the second flagged", [[(hcv, 13, 14, ""), (hcv, 14, 15, "A")]], [{13: unknown, 14: unknown}]),
+                ("both flagged", [[(hcv, 13, 14, "A"), (hcv, 14, 15, "A")]], [{13: a, 14: a}]),
+                ("neither flagged", [[(hcv, 13, 14, ""), (hcv, 14, 15, "")]], [{}]),
+                ("the day's row is the one before's, its own has another name", [[(hcv, 13, 14, "A"), (coded, 14, 15, "")]], [{13: unknown, 14: unknown}]),
+                ("each on its own day", [early], [{11: a}]),
+                ("one, reported late", [[(hcv, 13, 14, "A")]], [{13: a}]),
+                ("two imports, one late", [late, early], [{13: unknown, 14: unknown}, {11: a}]),
+                ("two imports, a day apart", [[(hcv, 13, 14, "A")], [(hcv, 14, 15, "")]], [{13: a}, {}])):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, *(self.fhir(*f[::turn]) for f in files))
+                    got = [{int(x["txt"][int(n)][0][8:10]): m for n, m in (x.get("txtFlags") or {}).items()}
+                           for x in sorted(records.assemble(self.db, pid)["labs"], key=lambda x: x["imp"])]
+                    self.assertEqual(got, want)
+                    s, text = self.build(pid)
+                    marks = [m for w in want for m in w.values()]
+                    self.assertEqual([r["name"] for r in s["out_of_range"]], [name] if a in marks else [])
+                    self.assertEqual("not judged here" in text, unknown in marks)
+                    self.assertEqual("No results since then are outside" in text, not marks)
+        # a result whose report has no row, beside one that may be the other's
+        d = "2026-12-{}T08:00:00".format
+        for flag in ("A", ""):
+            got, text = self.said_by([(name, d(13), "Reactive"), (name, d(14), "Reactive")], self.report(1, d(14), [name, "Reactive", "", "", flag]))
+            self.assertEqual(got, [])
+            self.assertIn("not judged here", text)
+
+    def test_results_of_one_day_keep_only_their_own_reports_flag(self):
+        """Two results of a test with the same words on one day: whose row is whose is told by their times, where those are
+        the same, each once. Else they're told only by what all the day's rows say."""
+        bc, a, unknown = ("Blood culture", "600-7"), {"flag": "A", "range": ""}, {"unknown": 1}
+        lost = {"flag": "A", "range": "", "rangeUnknown": 1}
+        for why, results, want in (
+                ("in no report: both rows at the first's time", [(bc, "14T08", None, "A"), (bc, "14T09", None, "")], {8: unknown, 9: unknown}),
+                ("the second flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "A")], {8: unknown, 9: unknown}),
+                ("reported at the next one's time", [(bc, "14T08", "14T10", ""), (bc, "14T10", "14T12", "A")], {8: unknown, 10: unknown}),
+                ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
+                ("each at its report's time", [(bc, "14T08", "14T08", "", "Reactive"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
+                ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
+                 {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
+                ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),
+                ("both flagged, one range", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "A", "No growth")],
+                 {h: {"flag": "A", "range": "No growth"} for h in (8, 9)}),
+                ("both flagged, two ranges", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "A", "None seen")], {8: lost, 9: lost}),
+                ("two flags", [(bc, "14T08", None, "A", "No growth"), (bc, "14T09", None, "H", "No growth")], {8: lost, 9: lost}),
+                ("two flags, no range printed", [(bc, "14T08", None, "A"), (bc, "14T09", None, "H")], {8: a, 9: a}),
+                ("two flags, reported a day late", [(bc, 13, 14, "A", "No growth"), (bc, "14T09", "15T09", "H", "None seen")], {8: lost, 9: lost}),
+                ("neither flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "")], {})):
+            for turn in (1, -1):
+                with self.subTest(why, turn=turn):
+                    pid = self.profile({"events": [self.VISIT]}, self.fhir(*results[::turn]))
+                    x, = records.assemble(self.db, pid)["labs"]
+                    self.assertEqual({int(x["txt"][int(n)][0][11:13]): m for n, m in (x.get("txtFlags") or {}).items()}, want)
+                    s, text = self.build(pid)
+                    flagged = [m for m in want.values() if "unknown" not in m]
+                    self.assertEqual([r["flag"] for r in s["out_of_range"]], ["Flagged"] if flagged else [])
+                    self.assertEqual("not judged here" in text, any("unknown" in m for m in want.values()))
+                    self.assertEqual("No results since then are outside" in text, not want)
+                    if flagged:   # a range that can't be told is said so, never as one its report didn't give
+                        rng = max(want.items())[1]
+                        self.assertEqual(("not known" in text, "not given" in text), (rng == lost, rng == a), text)
+                        self.assertEqual(bool(s["out_of_range"][0].get("range_unknown")), rng == lost)
+        # one result with two rows on its day: as both flag it, else not known (a row may be another's, brought again without its result)
+        for flags, want in (("AA", [("Culture", "Flagged")]), (("", "A"), [])):
+            got, text = self.said_by([("Culture", "2026-12-14T08:00:00", "Growth")], *(self.report(n, f"2026-12-14T{n + 7:02}:00:00", ["Culture", "Growth", "", "", f])
+                                                                                     for n, f in enumerate(flags, 1)))
+            self.assertEqual((got, "not judged here" in text), (want, not want))
+
+    def test_a_row_brought_again_in_a_second_upload_gives_no_new_result_its_flag(self):
+        """The second file's report holds a result already here and a new one: the first isn't saved twice, its row comes with the report."""
+        from server import preview
+        from server.importers import ccda, fhir
+
+        def fhir_file(obs, reports):   # obs: [(id, day and hour, flag)]; reports: [(id, day and hour, ids)]
+            at = "2026-12-{}:00:00Z".format
+            rs = [{"resourceType": "Observation", "id": i, "status": "final", "effectiveDateTime": at(t), "valueString": "Growth",
+                   "code": {"text": "Blood culture", "coding": [{"system": "http://loinc.org", "code": "600-7"}]}, "category": [{"coding": [{"code": "laboratory"}]}],
+                   **({"interpretation": [{"coding": [{"code": f}]}]} if f else {})} for i, t, f in obs]
+            rs += [{"resourceType": "DiagnosticReport", "id": i, "status": "final", "code": {"text": "Blood culture"}, "effectiveDateTime": at(t),
+                    "result": [{"reference": f"Observation/{x}"} for x in ids]} for i, t, ids in reports]
+            return fhir, "again.json", json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": x} for x in rs]})
+
+        def ccda_file(*organizers):   # each (id, [(hour, flag)])
+            one = lambda h, f: (f'<component><observation classCode="OBS" moodCode="EVN"><code code="600-7" codeSystem="2.16.840.1.113883.6.1" displayName="Blood culture"/>'   # noqa: E731
+                                f'<statusCode code="completed"/><effectiveTime value="20261214{h}0000"/><value xsi:type="ST">Growth</value>'
+                                + (f'<interpretationCode code="{f}" codeSystem="2.16.840.1.113883.5.83"/>' if f else "") + "</observation></component>")
+            orgs = "".join(f'<entry><organizer classCode="BATTERY" moodCode="EVN"><id root="2.16.840.1.113883.19.5.7" extension="{i}"/>'
+                           f'<code code="600-7" codeSystem="2.16.840.1.113883.6.1" displayName="Blood culture"/><statusCode code="completed"/>'
+                           f'<effectiveTime value="20261214{obs[0][0]}0000"/>{"".join(one(*o) for o in obs)}</organizer></entry>' for i, obs in organizers)
+            return ccda, "again.xml", ('<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                                       '<typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/><id root="2.16.840.1.113883.19.5" extension="doc-1"/>'
+                                       '<code code="34133-9" codeSystem="2.16.840.1.113883.6.1"/><effectiveTime value="20261214"/><component><structuredBody><component>'
+                                       '<section><code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/><title>Results</title>'
+                                       f'{orgs}</section></component></structuredBody></component></ClinicalDocument>')
+        a, unknown = {"flag": "A", "range": ""}, {"unknown": 1}
+        p = ("p", "14T08", ["a"])
+        for name, build, later in (
+                ("FHIR, one day", lambda x, y, t: (fhir_file([("a", "14T08", x)], [p]), fhir_file([("a", "14T08", x), ("b", t, y)], [p, ("r", t, ["a", "b"])])), "14T10"),
+                ("FHIR, a day later", lambda x, y, t: (fhir_file([("a", "14T08", x)], [p]), fhir_file([("a", "14T08", x), ("b", t, y)], [p, ("r", t, ["a", "b"])])), "15T10"),
+                ("FHIR, first in no report", lambda x, y, t: (fhir_file([("a", "14T08", x)], []), fhir_file([("a", "14T08", x), ("b", t, y)], [("r", t, ["a", "b"])])), "14T10"),
+                ("C-CDA", lambda x, y, t: (ccda_file(("p", [("08", x)])), ccda_file(("r", [("08", x), ("10", y)]))), "14T10")):
+            for x, y, want in (("A", "", unknown), ("", "A", unknown), ("A", "A", a), ("", "", None)):
+                with self.subTest(name, first=x, new=y):
+                    pid = self.profile({"events": [self.VISIT]})
+                    for mod, path, body in build(x, y, later):
+                        full = os.path.join(TMP, path)
+                        with open(full, "w", encoding="utf-8") as f:
+                            f.write(body)
+                        data = mod.parse({path: full})["data"]
+                        with dbm.transaction(self.db):
+                            records.store(self.db, pid, preview.trim(data, preview.find(self.db, pid, mod.NAME, data)), "upload", fmt=mod.NAME)
+                    got = {(s["imp"], t[8:13]): (s.get("txtFlags") or {}).get(str(n)) for s in records.assemble(self.db, pid)["labs"] for n, (t, _) in enumerate(s["txt"])}
+                    self.assertEqual([m for _, m in sorted(got.items(), key=lambda q: q[0])], [a if x else None, want], got)
+                    s, text = self.build(pid)
+                    self.assertEqual((len(s["out_of_range"]), "not judged here" in text), (1 if x or want == a else 0, want == unknown))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, as test_share_links' (in CI a missing node fails)
+    def test_the_page_says_a_range_not_known_apart_from_one_not_given(self):
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "$ = () => stub; document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}};")
+        self.assertEqual(page_js("[{range: 'No growth'}, {range: ''}, {range: '', range_unknown: true}].map(sumRange)", ["ranges.js", "summary.js"], page),
+                         ["No growth", "not given", "not known"])
+
+    def test_a_word_result_never_takes_another_tests_row(self):
+        d, hcv, shown = "2026-12-14T08:00:00", "Hepatitis C Virus Antibody", "Hepatitis C antibody"   # (its name in the records, and as Sanguity says it)
+        row = self.report(1, d, ["HEP C AB", "Reactive", "", "", "A"])
+        for why, texts, reports in (
+                ("a series has the row's name", [(hcv, d, "Reactive"), ("HEP C AB", "2026-12-01T08:00:00", "Nonreactive")], [row]),
+                ("another result could be the row's", [(hcv, d, "Reactive"), ("Syphilis screen", d, "Reactive")], [row]),
+                ("two rows it could be", [(hcv, d, "Reactive")], [row, self.report(2, d, ["RPR", "Reactive", "", "", ""])]),
+                ("a result of the day before has no row left that day", [("RPR", "2026-12-13T08:00:00", "Reactive"), ("RPR", "2026-12-13T09:00:00", "Reactive"),
+                                                                         (hcv, d, "Reactive")], [row, self.report(2, "2026-12-13", ["RPR", "Reactive", "", "", ""])]),
+                ("another day's row", [(hcv, "2026-12-13T08:00:00", "Reactive")], [row])):
+            with self.subTest(why):
+                got, text = self.said_by(texts, *reports)
+                self.assertEqual(got, [])
+                self.assertIn(shown, text[text.index("on their own report."):text.index("given in words, not judged here")])
+        # the row's test is known from another import
+        pid = self.profile({"events": [self.VISIT], "labs": [{"name": "HEP C AB", "unit": "", "panel": "", "pts": [], "txt": [["2026-10-01T08:00:00", "Nonreactive"]]}]},
+                           {"events": [row[0]], "details": {"1": row[1]}, "labs": [{"name": hcv, "unit": "", "panel": "", "pts": [], "txt": [[d, "Reactive"]]}]})
+        s, _ = self.build(pid)
+        self.assertEqual((s["out_of_range"], s["not_judged"]), ([], [shown]))
+
+    def test_word_results_whose_flag_cant_be_told_are_named(self):
+        d = "2026-12-14T08:00:00"
+        flu = self.report(1, d, ["Influenza A", "Positive", "", "", "A"])
+        got, text = self.said_by([("Rh Factor", d, "Positive"), ("Influenza A", d, "Positive")], flu)
+        self.assertEqual(got, [("Influenza A", "Flagged")])
+        self.assertIn("Rh Factor: given in words, not judged here.", text)
+        got, text = self.said_by([("Rh Factor", d, "Positive")])
+        self.assertEqual(got, [])
+        self.assertIn("No results given in numbers since then are outside the reference range on their own report. Rh Factor: given in words, not judged here.", text)
+        self.assertNotIn("No results since then are outside", text)
+        two = self.report(1, "2026-12-13", ["Culture", "Growth", "", "", "A"]), self.report(2, "2026-12-12", ["Culture", "Growth", "", "", ""])
+        self.assertIn("Culture: given in words, not judged here", self.said_by([("Culture", d, "Growth")], *two)[1], "two reports of it, which one unknown")
+        _, text = self.said_by([(f"Marker {x}", d, "Seen") for x in "EDCBA"])
+        self.assertIn("Marker A, Marker B, Marker C and 2 more: given in words, not judged here.", text)
+
+    def test_a_newer_result_in_words_is_a_trends_now(self):
+        """Never an older number, whichever side of the last visit's day it's on."""
+        w = self.words("Detected", "A", name="Hepatitis C RNA")
+        w["labs"][0].update(unit="IU/mL", pts=[["2026-11-20T08:00:00", 12, 0, 15, ""]])
+        s, text = self.build(self.profile({"events": [self.VISIT]}, w), labs=["Hepatitis C RNA"])
+        r = s["trends"][0]
+        self.assertEqual((r["now"]["value"], r["now"]["date"], r["now"]["flag"], r["change"], r["since"]), ("Detected", "2026-12-15", "Flagged", None, 2))
+        w["labs"][0]["pts"] = [["2026-12-16T08:00:00", 12, 0, 15, ""]]
+        s, _ = self.build(self.profile({"events": [self.VISIT]}, w), labs=["Hepatitis C RNA"])
+        self.assertEqual((s["trends"][0]["now"]["value"], s["trends"][0]["now"]["date"]), ("12", "2026-12-16"), "a newer number is")
+
+    def test_results_of_one_day_are_in_the_persons_own_time(self):
+        self.zone("America/Los_Angeles")
+        for a in ("2026-12-15T20:00:00", "2026-12-15T20:00:00-08:00"):   # after 17:00 there, written 01:00Z the next day
+            pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [[a, 5.9, 3.5, 5.1, "H"], ["2026-12-16T01:00:00Z", 4.0, 3.5, 5.1, ""]]}]})
+            self.assertEqual(self.build(pid, labs=["Potassium"])[0]["trends"][0]["now"]["value"], "5.9", a)
+
+    def test_a_trend_with_only_words_since_says_them(self):
+        pid = self.profile({"events": [self.VISIT], "labs": [{**self.K, "pts": [["2026-11-01T08:00:00", 4.1, 3.5, 5.1, ""]]}]},
+                           self.words("Hemolyzed", "", name="Potassium", rng=""))
+        s, text = self.build(pid, labs=["Potassium"])
+        self.assertEqual((s["trends"][0]["now"]["value"], s["trends"][0]["since"], s["trends"][0]["change"]), ("Hemolyzed", 1, None))
+        self.assertNotIn("no new result", text)
 
 
 if __name__ == "__main__":

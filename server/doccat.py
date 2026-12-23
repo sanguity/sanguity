@@ -155,6 +155,15 @@ def key_hash(db, key):
     return got
 
 
+def scan_key(db, pid, doc):
+    """(#1398) The key of the document's first record (edits.key_of), kept beside its id in the details of results read from
+    it, so they find it again when the documents get new ids; None when no record of the profile holds it."""
+    try:
+        return edits.key_of(first_event(db, pid, doc))
+    except NotFound:
+        return None
+
+
 def first_event(db, pid, doc):
     """The stored body (edits._event, as imported) of the document's first record, the lowest id of the profile's
     records linking to it (records.document_events), with its "id": what its Title and Date corrections and its
@@ -170,6 +179,42 @@ def first_event(db, pid, doc):
     return {**e, "id": ids[0]}
 
 
+def _tag_moves(said, was, known):
+    """(#1398) The tags a change names as add_tags and remove_tags (taken out of said), applied to the tags of the row as it
+    is now: said["tags"] is then the whole list. A tag not of the profile's is refused, in words. -> (added, taken off)."""
+    add, drop = said.pop("add_tags", None) or [], said.pop("remove_tags", None) or []
+    for t in add:
+        if not isinstance(t, int) or isinstance(t, bool) or t not in known:
+            raise CatalogError(NO_TAG)
+    drop = [t for t in drop if isinstance(t, int) and not isinstance(t, bool) and t in known]   # one deleted since, or not this profile's: nothing to take off
+    if add or drop:
+        held = [t for t in was.get("tags") or [] if t in known]
+        said["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
+    return add, drop
+
+
+def _personal(body, said, added=()):
+    """(#1398) A person's change that names a Kind or From, or adds a tag, is theirs even where it equals a rule's: that
+    field's or tag's "ruled" entry is dropped from body (a copy), so a rule's Undo or a later Apply leaves it as chosen."""
+    ruled = body.get("ruled")
+    if not isinstance(ruled, dict):
+        return body
+    ruled = dict(ruled)
+    for f in ("kind", "from"):
+        if f in said:
+            ruled.pop(f, None)
+    if isinstance(ruled.get("tags"), dict):
+        held = {t: v for t, v in ruled["tags"].items() if not (t.isdigit() and int(t) in set(added))}
+        if held:
+            ruled["tags"] = held
+        else:
+            ruled.pop("tags")
+    out = {k: v for k, v in body.items() if k != "ruled"}
+    if ruled:
+        out["ruled"] = ruled
+    return out
+
+
 def change(db, pid, key, change, by):
     """The row of the record key changed: change(was) gives the change (clean()'s keys) from the row's body now ({}
     when none), cleaned over it and kept (put). A document becoming a key document is refused past keydocs.MOST of
@@ -177,7 +222,14 @@ def change(db, pid, key, change, by):
     refused for it). Returns the body kept. Call inside a transaction; raises CatalogError, writing nothing."""
     have = row(db, pid, key)
     was = have["body"] if have else {}
-    body = clean(change(was), {t["id"] for t in tags(db, pid)}, was)
+    known = {t["id"] for t in tags(db, pid)}
+    said = dict(change(was))
+    add, _ = _tag_moves(said, was, known)   # (#1398) ticked and unticked tags, applied to the row as it is now
+    body = clean(said, known, was)
+    from . import docrules
+    ruled, have = was.get("ruled") if isinstance(was.get("ruled"), dict) else {}, set(was.get("tags") or [])
+    same = {f for f in ("kind", "from") if f in said and docrules._held(ruled.get(f)) and body.get(f) == ruled[f][1]}
+    body = _personal(body, same, [t for t in body.get("tags") or [] if t in add or t not in have])   # (#1398) a choice equal to a rule's is the person's
     if body.get("kind") == "key" and was.get("kind") != "key":
         if sum(b.get("kind") == "key" for b in rows(db, pid).values()) >= keydocs.MOST:
             raise CatalogError(f"At most {keydocs.MOST} key documents.")
@@ -315,7 +367,7 @@ NO_TAG = "That tag isn't one of this profile's."
 
 
 class TagConflict(CatalogError):
-    """A tag that can't come back (restore_tag): its name or its id taken since (409)."""
+    """A tag that can't come back (restore_tag): its name taken since, or its id held by a tag of this profile (409)."""
 
 
 def _tag_name(v):
@@ -353,8 +405,8 @@ def _tag(db, pid, tid):
 
 def make_tag(db, pid, name, colour, tid=None):
     """A new tag of the profile, {"id", "name", "colour"}: its name folded and unique on the profile ignoring case, its
-    colour 0-11, at most MAX_TAGS. tid: restore_tag's, the id it had, refused (TagConflict) when a tag of any profile
-    holds it or its name is taken since. Moves the records' revision. Call inside a transaction; raises CatalogError,
+    colour 0-11, at most MAX_TAGS. tid: restore_tag's, the id it had (never one another profile's tag holds:
+    restore_tag refuses that first), refused (TagConflict) when a tag holds it or its name is taken since. Moves the records' revision. Call inside a transaction; raises CatalogError,
     in words, writing nothing."""
     name, colour = _tag_name(name), _colour(colour)
     if tid is not None:
@@ -470,18 +522,20 @@ def _undo_docs(db, pid, undo):
 
 def restore_tag(db, pid, undo):
     """A deleted tag made again from delete_tag's undo, with its id, name and colour (TagConflict, writing nothing, when
-    a tag named so was made since or its id is held), and put back, last, on those of undo's rows still the profile's
+    a tag named so was made since or one of the profile's holds its id), and put back, last, on those of undo's rows still the profile's
     (a row gone since skipped, as one holding TAGS_MOST tags already); CatalogError(NO_TAG) for an id
-    no tag ever had, CatalogError(UNDO_FORGED) for an undo not signed by delete_tag for this profile, or one whose
+    no tag ever had or another profile's tag holds, whatever the name, CatalogError(UNDO_FORGED) for an undo not signed by delete_tag for this profile, or one whose
     docs name a row of the profile it doesn't (#1880; rows not the profile's are skipped, as before). Returns the tag.
     Call inside a transaction."""
     if not isinstance(undo, dict) or not isinstance(undo.get("docs"), list):
         raise CatalogError("There's nothing to change.")
     tid = undo.get("id")
     seq = db.execute("SELECT seq FROM sqlite_sequence WHERE name='doc_tags'").fetchone()
-    if not _an_id(tid) or not seq or tid > seq[0]:
+    if not _an_id(tid) or not seq or tid > seq[0] \
+            or db.execute("SELECT 1 FROM doc_tags WHERE id=? AND profile_id<>?", (tid, pid)).fetchone():
         # an id AUTOINCREMENT never handed out was never a deleted tag's: made with it, a made-up undo would move the
-        # table's sequence (to its end, 2**63-1, and no profile could make a tag again)
+        # table's sequence (to its end, 2**63-1, and no profile could make a tag again). Another profile's tag's id
+        # reads the same, before the name is looked at, so it says nothing of that profile
         raise CatalogError(NO_TAG)
     t = make_tag(db, pid, undo.get("name"), undo.get("colour"), tid=tid)
     # (#1880) checked after make_tag's refusals, which say why a tag can't come back whatever the undo; a refusal
@@ -599,6 +653,7 @@ def _links(db, pid, data, events, details, files, first, by_id):
     if not docs:
         return
     made = {d: [] for d in docs}   # doc: [(reference, link)]
+    by_key = None   # the key of each record holding a file: its document (built when a scanned result needs it)
     for e in events:
         eid = e.get("id")
         doc = files.get(eid)
@@ -607,6 +662,17 @@ def _links(db, pid, data, events, details, files, first, by_id):
         d = details.get(str(eid))
         scan = d.get("scan") if isinstance(d, dict) else None
         sdoc = scan.get("doc") if isinstance(scan, dict) else None
+        if isinstance(scan, dict) and not (isinstance(sdoc, str) and sdoc in made) and isinstance(scan.get("key"), str):
+            # (#1398) the document's id changed (an export, an import undone and loaded again): found by its first record's key
+            if by_key is None:
+                by_key = {}
+                for x in events:
+                    if x.get("id") in files:
+                        k = edits.key_of(x)
+                        by_key[k] = files[x["id"]] if by_key.get(k, files[x["id"]]) == files[x["id"]] else None   # a key naming two documents names none
+            sdoc = by_key.get(scan["key"])
+            if isinstance(sdoc, str) and sdoc in made:
+                details[str(eid)] = {**d, "scan": {**scan, "doc": sdoc}}   # the drawer opens what is resolved here
         if isinstance(sdoc, str) and sdoc in made and sdoc != doc:
             made[sdoc].append(({"type": "event", "key": edits.key_of(e)}, {"type": "event", "id": eid}))
     oop = data.get("oop") if isinstance(data.get("oop"), dict) else {}
@@ -751,7 +817,7 @@ def bulk(db, pid, docs, change, by):
         if add or drop:
             held = was.get("tags") or []
             step["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
-        made[h] = (key, clean(step, known, was))
+        made[h] = (key, _personal(clean(step, known, was), step, add))
     for key, body in made.values():
         put(db, pid, key, body, by)
     return {"changed": len(docs) - len(missing), "missing": missing}
@@ -1339,6 +1405,23 @@ def _kept_under(db, pid, marks):
     return {k: out.get(k, k) for k in marks}, {k for k in marks if later.get(k)}
 
 
+def _also_marked(body, marks):
+    """(#1398) body with a line added to its note for each of marks, the key document marks that a document's one legal kind
+    couldn't hold ("Also marked as <the kind's words> (kept at <place>) before this version."), each only where the note
+    stays within NOTE_MOST (the person's own words are never cut) and doesn't say it already. -> (body, put in, left out)."""
+    note, put_in, left = body.get("note") or "", 0, 0
+    for m in marks:
+        line = f"Also marked as {keydocs.KINDS.get(m.get('kind'), m.get('kind'))}" + (f" (kept at {m['kept']})" if m.get("kept") else "") + " before this version."
+        if line in note.split("\n"):
+            continue
+        more = f"{note}\n{line}" if note else line
+        if len(more) > NOTE_MOST:
+            left += 1
+        else:
+            note, put_in = more, put_in + 1
+    return ({**body, "note": note} if note else body), put_in, left
+
+
 def move_profile(db, pid, marks=None, merge_later=False):
     """The profile's keyDocs setting (marks: its value, keydocs.check's; else read) made rows of the catalogue, each
     {"kind": "key", "keyKind", "kept", "filed": true}, and the setting put to {}. A key that has a row already keeps
@@ -1353,27 +1436,35 @@ def move_profile(db, pid, marks=None, merge_later=False):
     if not marks:
         return 0
     under, later = _kept_under(db, pid, marks)
-    made, merge = {}, set()   # merge: keys made only by a later record's mark (one holding the file, not the first)
+    made, merge, also = {}, set(), {}   # merge: keys made only by a later record's mark (one holding the file, not the first)
     for k in sorted(marks, key=lambda k: k != under[k]):   # a mark under the record's own key before one found otherwise
         m = marks[k]
         if under[k] not in made:
             made[under[k]] = clean({"kind": "key", "keyKind": m.get("kind"), "kept": m.get("kept") or "", "filed": True}, set())
             if k in later:
                 merge.add(under[k])
-    new = {}
+        elif (m.get("kind"), m.get("kept") or "") != (made[under[k]]["keyKind"], made[under[k]].get("kept") or ""):
+            also.setdefault(under[k], []).append(m)   # (#1398) a document has one legal kind: this mark goes in its note
+    new, noted, unplaced = {}, 0, 0
     for key, body in made.items():
         have = row(db, pid, key)
         if have is None:
+            body, put_in, left = _also_marked(body, also.get(key) or [])
             new[key] = body
+            noted, unplaced = noted + put_in, unplaced + left
         elif merge_later and key in merge and have["body"].get("kind") != "key":
             # (coordinator ruling) a later record's mark is never lost: the first record's row (an Add's Inbox row, say)
             # becomes the key document, its legal kind and Kept at the mark's, filed (a person made it), the rest kept.
             # A row of Kind "key" already is the first record's own mark, which wins: the later one adds nothing.
             new[key] = clean(body, {t["id"] for t in tags(db, pid)}, have["body"])
+            new[key], put_in, left = _also_marked(new[key], also.get(key) or [])
+            noted, unplaced = noted + put_in, unplaced + left
     if new and sum(b.get("kind") == "key" for b in rows(db, pid).values()) + len(new) > keydocs.MOST:
         raise CatalogError(f"At most {keydocs.MOST} key documents.")   # (the setting's own cap, now that it's emptied each time)
     for key, body in new.items():
         put(db, pid, key, body, None)
+    if noted or unplaced:
+        print(f"Profile {pid}: {noted} key document mark(s) put in a note, {unplaced} left out for want of room in it.", flush=True)
     settings.put(db, "keyDocs", {}, "profile", pid)   # empty: settings.put moves nothing more
     return len(new)
 

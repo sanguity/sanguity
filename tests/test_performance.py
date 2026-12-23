@@ -61,6 +61,7 @@ BUDGETS = {
     "household_cold_s": 2.5,            # GET /api/household right after the records changed (#1669): the big profile's medications put together once
     "household_s": 0.25,                # GET /api/household again, nothing changed (each profile's digest kept)
     "household_news_cold_s": 2.5,       # household_cold_s with news on the big profile too (#1670): its records still put together once
+    "household_waiting_s": 3.0,         # GET /api/household with 30 waiting imports on six more profiles to read again (#1671): household.LOOK_SECONDS and one more
     "supply_cold_s": 2.5,               # GET …/medications/supply right after the records changed (#1667, refill 5): put together once, then counted
     "supply_s": 0.5,                    # the same again, nothing changed: the kept records parsed, the watch file read, each count worked out
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
@@ -88,7 +89,7 @@ BUDGETS = {
     "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
     "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
                                         # Household and Help (the issue's, since slice 2b; 776 ms on 3b)
-    "cold_ready_ms": 4700,              # the Overview's sanguity:ready (the issue's goal: 4,000; owner OK 2026-12-21: was 5,400 in 3a, 6,700 before)
+    "cold_ready_ms": 4000,              # the Overview's sanguity:ready (the issue's, owner OK 2026-12-21; was 4,700 in 3b, 5,400 in 3a, 6,700 before; 3,781 ms on slice 4)
     "signin_sent_bytes": 38_000,        # the stylesheets and scripts a page links, as the image sends them (#1321,
     "records_sent_bytes": 489_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
                                         # page's; the measured +10%, to the next 1,000 (owner OK 2026-12-21: was 71,000 and 780,000; 3b adds early.js)
@@ -96,7 +97,7 @@ BUDGETS = {
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
 
-from server import atrest, config, db as dbm, demo, main, profiles as prof, records, security, sync   # noqa: E402
+from server import atrest, config, crypto, db as dbm, demo, household, jobs, main, profiles as prof, records, security, sync   # noqa: E402
 from tests.fakefhir import FakeFHIR   # noqa: E402
 import logging   # noqa: E402
 
@@ -146,11 +147,18 @@ def slim_copies():
     return SLIM_COPIES
 
 
+def nginx_level(path):
+    """the gzip level nginx.conf sends path at: its location's gzip_comp_level (/css/ and /js/, #1321), else nginx's default, 1"""
+    with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+        levels = dict(re.findall(r"^\s*location (/\w+/) \{ gzip_comp_level (\d); \}$", f.read(), re.M))
+    return next((int(n) for loc, n in levels.items() if path.startswith(loc)), 1)
+
+
 class NginxGzip:
     """main.app as the published image's nginx sends it (#1321), for a cold load's requests only (the sg-cold cookie),
     so every other budget measures the app as before: comment-free copies of the scripts and stylesheets (tools/slim.py,
     docker/app.Dockerfile's pages stage), the types gzip_types names and the page itself (text/html, which nginx always
-    compresses), 1 KB and more (gzip_min_length), at level 1 (nginx's default). The app names a script text/javascript,
+    compresses), 1 KB and more (gzip_min_length), each at its location's level (nginx_level). The app names a script text/javascript,
     nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for both, as #328's
     and #1319's measurements sent the scripts compressed."""
     JS = {"text/javascript", "application/javascript"}
@@ -184,7 +192,7 @@ class NginxGzip:
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
             kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
             if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
-                data = gzip.compress(data, 1)
+                data = gzip.compress(data, nginx_level(scope["path"]))
                 headers += [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")]
             await send({**start, "headers": headers + [(b"content-length", str(len(data)).encode())]})
             await send({"type": "http.response.body", "body": data})
@@ -528,6 +536,43 @@ class ServerBudgets(unittest.TestCase):
             records.forget(1)
             db.close()
 
+    def test_household_api_with_waiting_imports(self):
+        """(#1671) Six more profiles with five waiting imports each, every one read before the records changed (as after a
+        lab name matched on any profile: jobs._stamp): Household reads them again for household.LOOK_SECONDS at most,
+        the rest left for the next load. The profiles go after it."""
+        db, pids = dbm.connect(), []
+        uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        whole = json.loads(CLIENT.get("/api/profiles/1/data").content)
+        data = {"events": whole["events"], "details": {}, "costs": [], "labs": whole["labs"]}
+        try:
+            for n in range(6):
+                pids.append(pid := prof.create_profile(db, f"Waiting {n} (fictional)", owner_id=uid))
+                with dbm.transaction(db):
+                    records.store(db, pid, data, "dataset")
+                labs, unit = jobs._plans(db, pid, "sanguity", data)
+                sealed = jobs._sealed("sanguity", data, None, [], labs, unit, {}).encode()
+                for _ in range(5):
+                    with dbm.transaction(db):
+                        up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+                        jid = db.execute("INSERT INTO jobs(profile_id, upload_id, state, importer, summary, created) VALUES(?, ?, 'preview', 'sanguity', ?, 0)",
+                                         (pid, up, crypto.enc(json.dumps({"new": True, "stamp": "before"})))).lastrowid
+                    os.makedirs(os.path.dirname(jobs.preview_path(pid, jid)), exist_ok=True)
+                    crypto.write_file(jobs.preview_path(pid, jid), sealed)
+            # not counted: each profile's records put together and kept, no waiting import read again
+            with mock.patch.object(household, "LOOK_SECONDS", 0):   # weakened: only so that the load timed is the one that reads them
+                CLIENT.get("/api/household")
+            t = time.perf_counter()
+            got = CLIENT.get("/api/household").json()
+            self.assertBudget("household_waiting_s", time.perf_counter() - t)
+            self.assertEqual([p["look"] for p in got["profiles"] if p["id"] in pids], [5] * 6)
+            measure("household_waiting_left", sum(json.loads(crypto.dec(r[0]))["stamp"] == "before" for r in db.execute(
+                "SELECT summary FROM jobs WHERE state='preview' AND profile_id IN (SELECT value FROM json_each(?))", (json.dumps(pids),))))
+        finally:
+            for pid in pids:
+                prof.delete_profile(db, pid)
+                records.forget(pid)
+            db.close()
+
     def test_supply_api(self):
         """(#1667, refill 5) GET …/medications/supply, which the Overview asks for once Today's doses is drawn, after its
         records: right after the records changed (put together once, then each current medication counted) and again
@@ -650,7 +695,7 @@ class StaticBudgets(unittest.TestCase):
 
     def test_what_a_page_sends_first(self):
         """(#1321) what each page's markup links, its stylesheets and scripts, as the published image's nginx sends
-        them (comment-free copies from tools/slim.py, gzip level 1 at 1 KB or more): all of it arrives before the page
+        them (comment-free copies from tools/slim.py, gzip at nginx_level's level at 1 KB or more): all of it arrives before the page
         is ready, the stylesheets before it paints. Sign-in's (the larger of sign-in's and setup's) and the records
         page's have budgets: the smallest and the largest. sent_source_bytes_by_page keeps the checkout's sizes."""
         slim = slim_copies()
@@ -668,7 +713,7 @@ class StaticBudgets(unittest.TestCase):
                     b = f.read()
                 raw_total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
                 sb = slim.get("/" + rel, b)
-                total += len(gzip.compress(sb, 1)) if len(sb) >= 1024 else len(sb)
+                total += len(gzip.compress(sb, nginx_level("/" + rel))) if len(sb) >= 1024 else len(sb)
             sent[page[:-5]] = total
             source[page[:-5]] = raw_total
         measure("sent_bytes_by_page", sent)

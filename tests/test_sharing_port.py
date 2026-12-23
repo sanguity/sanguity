@@ -495,6 +495,55 @@ class Listener(unittest.TestCase):
                     pass
             self.assertEqual(closed.exception.code, 1008)
 
+    def test_a_profile_id_that_is_no_number_is_the_bare_404(self):   # a feed's address needs a whole profile id
+        for pid in ("abc", "9" * 30, "-1", "1.5", "\u0661"):
+            for m in ("GET", "HEAD"):
+                r = self.c.request(m, f"/api/profiles/{pid}/calendar.ics", params={"token": self.feed})
+                nothing = self.c.request(m, "/api/nothing/here")   # what any address the port doesn't serve answers
+                self.assertEqual((r.status_code, r.content, dict(r.headers)), (nothing.status_code, nothing.content, dict(nothing.headers)), (m, pid))
+                self.assertEqual((r.status_code, r.content), (404, b"" if m == "HEAD" else b"Not found.\n"), (m, pid))
+
+    def test_what_the_internet_sends_leaves_no_warning_in_the_log(self):
+        """An upgrade request, or one that doesn't parse, sent to the port itself: refused with no line at Warning
+        (the sharing port's connections log to a logger of their own that answers only errors, as quietly as any)."""
+        import socket, threading
+        from server import __main__ as M
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = M.sharing_server(self.app, port)
+        server.config.host = "127.0.0.1"
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        deadline = time.time() + 20
+        while not server.started and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(server.started)
+        self.addCleanup(lambda: (setattr(server, "should_exit", True), thread.join(10)))
+        said = []
+
+        class Catch(logging.Handler):
+            def emit(self, record):
+                said.append((record.levelno, record.name))
+        catch = Catch()
+        root = logging.getLogger("uvicorn.error")
+        root.addHandler(catch)
+        self.addCleanup(root.removeHandler, catch)
+        upgrade = (b"GET /x HTTP/1.1\r\nHost: share.example.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                   b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+        for raw in (upgrade, b"\0junk\r\n\r\n", b"GET / HTTP/1.1\r\nHost\r\n\r\n"):
+            for _ in range(3):
+                with socket.create_connection(("127.0.0.1", port), timeout=5) as c:
+                    c.sendall(raw)
+                    c.settimeout(3)
+                    try:
+                        c.recv(65536)
+                    except OSError:   # weakened: a refused or malformed request may be closed without an answer
+                        pass
+        self.assertEqual([x for x in said if x[0] >= logging.WARNING], [], "nothing at Warning or above for what is only refused")
+        self.assertIs(server.config.http, M.HeadInTime)
+        self.assertEqual(logging.getLogger(M.SHARING_LOG).level, logging.ERROR)
+
     def test_a_refusal_logs_its_method_alone_at_debug(self):
         with self.assertLogs("sanguity.sharing", logging.DEBUG) as said, self.assertNoLogs("sanguity.security", logging.INFO):
             self.c.post(f"/api/profiles/{self.pid}/calendar.ics?token={self.feed}", headers=H)

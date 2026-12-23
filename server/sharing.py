@@ -157,6 +157,10 @@ class Only:
         if path.startswith("/api/"):
             route = route_policy.route_of({**scope, "app": self.routes})
             if route_policy.verdict(route_policy.SHARING_MODE, method, route and route[1]) is route_policy.Verdict.ALLOW:
+                # a profile id that isn't a number a profile could have is no address here: the bare 404, not a validation error
+                if any(t == "{pid}" and not (p.isascii() and p.isdigit() and len(p) <= 18)
+                       for t, p in zip(route[1].split("/"), path.split("/"))):
+                    return None
                 return "api"
         return None
 

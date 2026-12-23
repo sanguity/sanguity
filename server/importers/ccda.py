@@ -686,7 +686,7 @@ def _problems(doc, out):
         if v.get("code"):
             p["code"] = v.get("code")
             p["system"] = CODE_SYSTEMS.get(v.get("codeSystem"), v.get("codeSystem"))
-        key = (name.lower(), p["date"])
+        key = (name.lower(), p["date"], (status or "").lower())   # (#1373) two documents may give two statuses: both kept
         if key not in out.seen_problems:
             out.seen_problems.add(key)
             p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "problem", p.get("code") or name),

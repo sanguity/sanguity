@@ -14,8 +14,6 @@ process).
 |---|---|---|
 | Web UI port | 8080 | 8730 |
 | Watch receiver port | 8081 | 8731 |
-| Built-in HTTPS port (advanced, off until set) | 8443 | (empty) |
-| Sharing port (advanced, off until set, #1339) | 8444 | (empty) |
 | Watch receiver port, for the upload address (the same number again: the app gives it in the phone's upload address, #1007) | `RECEIVER_PORT` | 8731 |
 | Data | `/data` | `/mnt/user/appdata/sanguity/data` |
 | Encryption key | `/run/secrets/sanguity` | `/mnt/user/appdata/sanguity-key` |
@@ -25,6 +23,19 @@ process).
 | Config files (advanced, read-only) | `/config` | `/mnt/user/appdata/sanguity/config` |
 | Time zone | `TZ` | `UTC` |
 | PUID / PGID (advanced) | | 99 / 100 |
+
+**Built-in HTTPS and the sharing port** (#1159, #1339) aren't published, and have no field in the template: Unraid hands
+Docker every port field, and one left empty is published on a port Docker picks (#2019). To publish one:
+
+1. In Sanguity, turn it on under **Settings → Install → General**: Built-in HTTPS under Host, or the sharing port, with the
+   number 8444.
+2. In Unraid: Docker → Sanguity's icon → Edit → **Add another Path, Port, Variable, Label or Device**.
+3. **Config Type** Port, **Container Port** 8443 (built-in HTTPS) or 8444 (the sharing port), **Host Port** a free port of
+   the server, **Connection Type** TCP. Click Save, then Apply.
+
+To stop publishing it, remove that port and click Apply. A container made from an earlier template keeps its own copy of the
+fields: if its **Built-in HTTPS port** or **Sharing port** is empty, remove it the same way (Edit, Show more settings,
+Remove, Apply).
 
 The key has its own appdata folder, `sanguity-key`, not one inside `sanguity/`. A backup of `appdata/sanguity`
 (for example with the Appdata Backup plugin) then doesn't carry the key along with the data. Keep a copy of
@@ -57,17 +68,28 @@ Docker → Add Container, pick **Sanguity** under Template, check the paths and 
 
 ## Submitting it to Community Applications
 
-1. Tag a release first (the image must exist), and make the GHCR package public (see [`../README.md`](../README.md)).
-   The template uses `:latest`, so it follows releases. If you change that to a version tag, bump it with each
-   release.
-2. CA reads templates from a GitHub repository that holds only templates. Either point CA at this repository's
-   `deploy/unraid/` folder, if its maintainers accept a subfolder, or copy `sanguity.xml` to a templates
-   repository of its own (e.g. `sanguity/unraid-templates`). Then update `<TemplateURL>`, which Unraid uses for
-   template updates, to the file's raw URL there. The release's `store-files-X.Y.Z.tar.gz` (see
-   [`../README.md`](../README.md)) holds `unraid/`, that repository's layout: `LICENSE`, `ca_profile.xml` and
-   `templates/sanguity.xml`.
-3. Open a support thread for Sanguity in the Docker Containers section of the Unraid forums and set `<Support>`
-   to it. CA expects one per application.
-4. Submit the repository to CA as its current policy describes (the "Community Applications" policies and
-   submission thread on the Unraid forums). CA's maintainers check templates themselves; there is no lint to run
-   beforehand beyond the XML parsing and the checks in `deploy/check.py`.
+Community Applications (CA) reads the template from a repository that holds nothing else,
+[sanguity/unraid-templates](https://github.com/sanguity/unraid-templates): `LICENSE`, `ca_profile.xml` and
+`templates/sanguity.xml`, which `<TemplateURL>` names. Release.yml's `unraid-templates` job copies the release's `unraid/`
+folder there (see [`../README.md`](../README.md)), with the `UNRAID_TEMPLATES_TOKEN` secret, a token that can write only
+that repository. Without the secret, the job says so and changes nothing; with one that has expired, the
+job fails and the release stands: renew it and re-run the job. Change the template here, never there.
+
+The secret is in this repository's `unraid-templates` environment on GitHub, not among the repository's
+own secrets: the environment's **Deployment branches and tags** allow tags matching `v*` only, so a workflow on a branch or
+a pull request can't read it. The first release that finds no such environment makes an empty one with no rules: add the
+`v*` rule before the secret. That rule looks only at the tag's name, so the tag ruleset (step 2 below) comes before the
+secret too: with it, only repository admins can make or move a `v*` tag, and they are who can start a run that uses the
+token.
+
+The owner does this once, in their own words: nothing in this repository posts to Unraid.
+
+1. Turn on two-factor authentication for the GitHub organisation (CA's policy).
+2. On GitHub, in this repository's settings, add a tag ruleset, active, for `v*`: restrict creations, updates and
+   deletions, with repository admins on its bypass list.
+3. Then the `unraid-templates` environment: its rule for `v*` tags first, the `UNRAID_TEMPLATES_TOKEN` secret last.
+4. Open a support thread for Sanguity in the forums' Docker Containers section, and put its address in
+   [`../store.yaml`](../store.yaml) as `stores.unraid.support`: `python3 deploy/stores.py` writes it as `<Support>`, and
+   the next release puts it in the templates repository, in `ca_profile.xml`'s `<Forum>` too.
+5. After a release has filled the templates repository: at [ca.unraid.net/submit](https://ca.unraid.net/submit), give that
+   repository, run Validate, then Scan, and submit it for review once every scan check passes.

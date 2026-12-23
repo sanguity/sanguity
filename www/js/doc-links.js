@@ -245,9 +245,9 @@ function linkDialog({id, title, label, action, extra = null, draw, first = null}
       if (byPointer) go.focus();
       byPointer = false;
     });
-    d.append(el("h2", {id: id + "T", text: title}), extra ? extra.node : null,
+    d.append(...present(el("h2", {id: id + "T", text: title}), extra?.node,
       el("div", {class: "rec-pick-find", id: id + "F"}, el("label", {for: q.id, text: label}), q, results), msg,
-      el("div", {class: "row rec-pick-acts"}, go, cancel));
+      el("div", {class: "row rec-pick-acts"}, go, cancel)));
     d.addEventListener("close", () => {
       d.remove();
       if (!done) resolve(null);
@@ -352,20 +352,21 @@ async function docPicker({day = "", exclude = []} = {}) {
    with Undo in a toast (none for a gone one), and + Link a record (recPicker, the document's day and From or source
    first), with Undo (each Undo sent to the profile it was made on; none for a record the page can't show). None left:
    "Not linked to any record". While the list loads, "Loading linked records…", this section drawn again in its place
-   once it's in. -> {part}, or null (not a document's file) */
-function docLinksPart(e, d) {
+   once it's in; a list that couldn't be read is asked for again (#1398), but not by that second draw (asked).
+   -> {part}, or null (not a document's file) */
+function docLinksPart(e, d, asked = false) {
   if (d?.type !== "file" || !d.url) return null;
   const doc = docOf(d.url);
   if (!doc) return null;
   const sect = el("section", {class: "doc-links", id: "docLinks", "aria-labelledby": "docLinksHead"}, el("h4", {id: "docLinksHead", text: "Linked records"}));
   const pid = PROFILE?.id;
-  if (!docList || docList.pid !== pid || docList.loading) {
+  if (!docList || docList.pid !== pid || docList.loading || docList.failed && !asked) {
     sect.append(el("p", {class: "hint", text: "Loading linked records…"}));
     // once the list is in: this section alone drawn again in its place (the rest of the drawer, forms and all, untouched)
     const fill = () => docListNow().then(() => {
       if (!sect.isConnected || PROFILE?.id !== pid) return;
       if (docList?.loading) return fill();
-      const again = docLinksPart(e, d);
+      const again = docLinksPart(e, d, true);
       if (again) sect.replaceWith(...again.part);
     });
     fill();
@@ -460,20 +461,20 @@ function docLinksPart(e, d) {
    the list loads, "Loading documents…" (an editor's), this section drawn again in its place once it's in.
    opts: {also: [refs], attach (the ref attached to: ref), day (ISO, the picker's first), again() (the drawer drawn
    again, as recDocsPart's caller draws it), listed(eventIds) (told the documents' records once listed: a visit's
-   Documents from that day leaves them out)} -> {part}, or null */
+   Documents from that day leaves them out)}; asked: as docLinksPart's -> {part}, or null */
 let recDocsNext = null;   // {pid, doc, say}: once the section is drawn with the list, focus on doc's row, say in its line
-function recDocsPart(ref, opts = {}) {
+function recDocsPart(ref, opts = {}, asked = false) {
   const {also = [], attach = ref, day = "", again = null, listed = null} = opts;
   const refs = [ref, ...also], edit = canEdit(), pid = PROFILE?.id;
   if (!ref || pid == null) return null;
   const sect = el("section", {class: "doc-links rec-docs", id: "recDocs", "aria-labelledby": "recDocsHead"}, el("h4", {id: "recDocsHead", text: "Documents"}));
-  if (!docList || docList.pid !== pid || docList.loading) {
+  if (!docList || docList.pid !== pid || docList.loading || docList.failed && !asked) {
     if (edit) sect.append(el("p", {class: "hint", text: "Loading documents…"})); else sect.hidden = true;
     // once the list is in: this section alone drawn again in its place (the rest of the drawer, forms and all, untouched)
     const fill = () => docListNow().then(() => {
       if (!sect.isConnected || PROFILE?.id !== pid) return;
       if (docList?.loading) return fill();
-      const now = recDocsPart(ref, opts);
+      const now = recDocsPart(ref, opts, true);
       if (now) sect.replaceWith(...now.part); else sect.remove();
     });
     fill();

@@ -964,7 +964,7 @@ def _assemble(db, pid, raw=False):
     joined = {} if raw else labmap.listed(db, pid, refiled, saved)
     shown = {**refiled, **joined}   # (labmap.charted's)
     labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
-             **({"name": shown[sid]} if sid in shown else {}),
+             **({"name": shown[sid], units.SAVED_AS: b["name"]} if sid in shown else {}),
              **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
             for sid, iid, _, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
@@ -981,6 +981,9 @@ def _assemble(db, pid, raw=False):
         crossmatch.copies(out, crossmatch.not_same(db, pid))   # one result twice, not linked: each copy with the one
                                                                # result's range and flag (#825), never two said not the same (#833)
         crossmatch.unlisted(out, hidden)   # their results, on no lab day (#950)
+        crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
+        for s in out.get("labs") or []:
+            s.pop(units.SAVED_AS, None)
         _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
@@ -1152,6 +1155,19 @@ def _row_series(data):
                 if by[e["id"]].get(r):
                     names[(imp, t)].add(by[e["id"]][r])
             e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in e[edits.FOLDED]]
+    # (#2041) and of two lab days with lab events of one import and day (an export's, one of them corrected, so not made
+    # one as it was loaded: one_import.py), each lab event the same way: its results are the lab day's that lists it
+    at, own = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and e.get("k") == "labitem"}, collections.defaultdict(dict)
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and e.get("k") == "lab":
+            ids = (details.get(str(e["id"])) or {}).get("ids")
+            for x in (at[str(i)] for i in ids if str(i) in at) if isinstance(ids, list) else ():
+                own[(x.get("imp"), str(x.get("t") or "")[:10])].setdefault(e["id"], []).append(x)
+    for e in (x for of in own.values() if len(of) > 1 for xs in of.values() for x in xs):
+        came = edits.rows_from(e, details.get(str(e["id"])))
+        names = {n for r, n in by[e["id"]].items() if n and r < len(came) and came[r] == (e.get("imp"), e.get("t"))}
+        if names:
+            e[edits.FOLDED] = [*(e.get(edits.FOLDED) or []), [e.get("imp"), e.get("t"), sorted(names)]]
 
 
 # the page asks for a profile's records on every load; putting them together decrypts every row, so the result
@@ -1214,6 +1230,9 @@ def _entry(db, pid):
         for d, x in doc_list.items():
             x["links"] = links.get(d, [])
             x["made"] = made.get(d, frozenset())   # (documents 3b) the import's links, hidden ones too: never listed
+        cats = {e.get("id"): e.get("doc") for e in data.get("events") or [] if isinstance(e, dict)}
+        for x in doc_list.values():   # (#1402) its catalogue as these records serve it: the page tells its copy is older
+            x["cat"] = cats.get(x["events"][0])
         entry["doc_list"] = doc_list
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
@@ -1361,6 +1380,7 @@ def forget(pid=None):
             _cache.clear()
         else:
             _cache.pop(pid, None)
-    from . import household, whats_new
+    from . import household, look, whats_new
+    look.forget_total(pid)   # (#1671) and how many are waiting there
     household.forget(pid)   # (#1669) and what Household kept of it
     whats_new.forget(pid)   # (#1670) and the flagged counts What's new kept of it

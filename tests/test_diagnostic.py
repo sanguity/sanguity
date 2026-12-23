@@ -348,6 +348,11 @@ class Profiles(People):
         self.assertEqual((p["imports.origin.dataset"], p["imports.format.sanguity-data"]), (1, 1))
         self.assertFalse(p["phone_watch"]); self.assertNotIn("phone_watch_days", p)
 
+    def test_only_an_owners_report_counts_share_links(self):
+        got = {p["role"]: p for p in diagnostic.build(self.db, self.session("vic"))["profiles"]}
+        self.assertEqual(got["owner"]["share_links"], 1)
+        self.assertNotIn("share_links", got["viewer"])
+
     def test_prep_counts_leave_out_others_private_items(self):   # visit-prep 2 (#1668), F6
         from server import visitprep
         db, uid = self.db, {r["username"]: r["id"] for r in self.db.execute("SELECT id, username FROM users")}
@@ -642,7 +647,10 @@ class Words(unittest.TestCase):
         self.assertNotIn("settings.html#report", html[html.index('id="step-view"'):])   # Ruling 5: the end step only
 
     def test_the_changelog_says_so(self):
-        with open(os.path.join(ROOT, "changelog.d", "1118.added.md"), encoding="utf-8") as f:
+        path = os.path.join(ROOT, "changelog.d", "1118.added.md")
+        if not os.path.exists(path):   # a release folded it into CHANGELOG.md
+            path = os.path.join(ROOT, "CHANGELOG.md")
+        with open(path, encoding="utf-8") as f:
             text = f.read()
         self.assertIn("Report a problem", text)
         self.assertIn("(#1118)", text)

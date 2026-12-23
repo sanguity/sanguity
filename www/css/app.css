@@ -926,7 +926,7 @@ table.data tr.link:hover td{background:var(--hover)}
 .res-wrap :is(td,th):nth-child(3){grid-area:1/3/3/6}
 .res-wrap :is(td,th):nth-child(4){grid-area:2/2/3/3;text-align:right;white-space:nowrap}
 .res-wrap td.rng{display:grid;grid-template-columns:subgrid;align-items:center}
-@container (width < 28em){
+@container (width < 34em){
   .res-wrap :is(thead,.data td:empty){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .res-wrap table{grid-template-columns:auto minmax(32px,1fr) 64px}
   .res-wrap tr{row-gap:var(--sp-1)}
@@ -992,6 +992,8 @@ table.data tr.link:hover td{background:var(--hover)}
 /* similar entries offered with a rename or a change of category (#237) */
 .edits .edit-form label.check{flex-direction:row;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-1) 0;color:var(--ink)}
 .edits .edit-form label.check input{margin-top:3px;flex:none}
+.res-edited,.res-day-btn{margin-left:var(--sp-2)}
+.res-day-box:empty{display:none}
 .edits .similar details{margin:2px 0 var(--sp-2) var(--sp-5)}
 .edits .similar summary{cursor:pointer;color:var(--ink2)}
 .edits .similar-list label.check{margin:2px 0}
@@ -1203,7 +1205,7 @@ dialog.ins-desk:not([open]){display:none}
 .up-what{margin:0;max-width:34rem;font-size:var(--fs-2);color:var(--muted)}
 .up-msg{margin:0;font-size:var(--fs-3)}
 .up-msg:empty{display:none}
-.up-msg.bad,:is(#ovNews,#histNews) .news-msg.bad{color:var(--crit)}   /* (and What's new's Done refused, What it brought's read failing, #1670) */
+.up-msg.bad,.dose-told,:is(#ovNews,#histNews) .news-msg.bad{color:var(--crit)}   /* (and What's new's Done refused, What it brought's read failing, #1670; a dose not logged, #1669) */
 .up-jobs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .up-jobs:empty{display:none}
 /* (#1680) uploads left at their review, above the drop target: a line, then a row each (Waiting for you's .src-wait-row) */
@@ -1249,12 +1251,28 @@ dialog.ins-desk:not([open]){display:none}
 /* (#1863) an upload's PDFs and pictures no importer reads, offered as documents: a box as .up-waiting's, its button at the start */
 .import-job .imp-aside{display:grid;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid var(--grid);border-radius:var(--r-lg)}
 .import-job .imp-aside p{margin:0;overflow-wrap:anywhere}
+.import-job .imp-check{margin:var(--sp-3) 0;padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);border-left:3px solid var(--warn);overflow-wrap:anywhere}
 .import-job .imp-aside .btn{justify-self:start}
 /* (#1383) a lab spreadsheet refused: the template and Type records in, then Still stuck? */
 .import-job :is(.imp-sheet-words,.imp-stuck){margin:var(--sp-3) 0 0;overflow-wrap:anywhere}
 .import-job .imp-sheet{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}   /* (as .acct .row, which a drop's dialog on another page isn't in) */
 .import-job .imp-sheet .btn{max-width:100%}
 .import-job .imp-stuck{font-size:var(--fs-3);color:var(--ink2)}
+/* (#1383) lab spreadsheet column matching: table of headers, samples and selects, live status, template links */
+.imp-cols{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0;container-type:inline-size}
+.imp-cols-lead,.imp-cols-status,.imp-cols-used{margin:0}
+.imp-cols-name{margin:0 0 var(--sp-1);font-size:var(--fs-3);overflow-wrap:anywhere}
+.imp-cols-table{font-size:var(--fs-3);width:100%}
+.imp-cols-table.data th{position:static}
+.imp-cols-table td{overflow-wrap:anywhere;vertical-align:top}
+.imp-cols-table select{width:100%;max-width:100%}
+.imp-cols-guess{margin-left:var(--sp-1);font-size:var(--fs-1);font-weight:var(--fw-semibold);color:var(--ink2)}
+.imp-cols-samples{color:var(--muted);font-size:var(--fs-2);overflow-wrap:anywhere}
+.imp-cols-status{font-size:var(--fs-3);color:var(--ink2)}
+.imp-cols-help{margin-top:0}
+.imp-cols-used{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--fs-3);color:var(--ink2)}
+@container (width < 35rem){ .imp-cols-table td:last-child{flex-basis:100%} }
+@media (max-width:640px),(pointer:coarse){ .imp-cols-sel{min-height:44px} }
 /* (#1164) a payments file chosen from: lists to tick, a flag, payee word chips; stacked, wrapping, nothing wider than 320 px */
 .imp-choose{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
 .imp-choose-lead,.imp-choose .hint{margin:0}
@@ -1317,7 +1335,7 @@ dialog.ins-desk:not([open]){display:none}
 .import-job .imp-units ul{list-style:none;margin:var(--sp-2) 0 0;padding:0;font-size:var(--fs-3)}
 .import-job .imp-units li{border-top:1px solid var(--grid);padding:var(--sp-2) 0;overflow-wrap:anywhere}
 .imp-labs .before{font-weight:var(--fw-semibold)}
-.imp-labs .err{color:var(--crit)}
+.imp-labs .err,.imp-cols-status.err{color:var(--crit)}
 @container (width < 35rem){ .imp-labs td:last-child{flex-basis:100%} }   /* with .stack's switch (35rem): the Series box a line of its own */
 .import-job :is(.imp-dups,.imp-same,.imp-changes) ul{list-style:none;margin:var(--sp-2) 0 0;padding:0;font-size:var(--fs-3)}
 .import-job :is(.imp-dups,.imp-same,.imp-changes) li{border-top:1px solid var(--grid);padding:var(--sp-1) 0;overflow-wrap:anywhere}
@@ -1849,6 +1867,7 @@ table.data.doseweeks td,table.data.doseweeks th{text-align:right}
 .dose-got,.dose-quick{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 .dose-got .btn,.dose-quick .btn{margin:0}   /* the row's gap spaces them (#256) */
 .dose-done{display:inline-flex;gap:var(--sp-1);align-items:center;font-weight:var(--fw-medium);cursor:default}   /* a dose logged: a state, plain text with its mark (and ✓ when taken), never drawn as a button (#1676) */
+.dose-today>:is(.dose-also,.dose-told){flex:1 1 100%;margin:0}   /* (#1669) under the row: the day's doses on no row, and why one wasn't logged */
 .few .dose-slot{flex-basis:64px}
 @media (max-width:359px){ .few :not(.logged)>.dose-slot{flex-basis:auto} .few :not(.logged)>.dose-quick{flex-basis:min-content;flex-wrap:nowrap} }   /* (#1676) at 320 px, Mark taken (longer than Taken was) two lines in its button, the row still one line (#440) */
 .few :not(.logged)>.dose-med{flex-basis:min-content}   /* the Overview's, one line each (#440): Mark taken and its ⋯ beside the name, which wraps; at large text, where the name's longest word doesn't fit beside them, it goes on a line of its own (#1365); with doses logged, they wrap under it, as on the Medications tab (#468) */
@@ -1958,6 +1977,10 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-wait-t p,.src .src-wait-none{margin:2px 0 0;font-size:var(--fs-3);color:var(--ink2)}
 .src .src-wait-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 @media (max-width:640px){.src .src-wait-acts{flex-basis:100%}}
+.src .src-date-box{flex-basis:100%}
+.src .src-date-box:empty{display:none}
+.src .src-date-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2);margin-top:var(--sp-2)}
+.src .src-date-form label{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-2);color:var(--ink2)}
 /* (needs-a-look 4 and 5, #1648) a unit row's choices under its words, one a line, each radio beside its words; Another test's
    list beside its words, under them where there's no room; 44 px to tap on a phone (Waiting for you and an import's review) */
 :is(.src,.import-job) .src-unit-pick{border:0;margin:var(--sp-2) 0 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
@@ -2745,6 +2768,7 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-links>ul>li+li{border-top:1px solid var(--grid)}
 .link-row>.icon{flex:none;color:var(--muted)}
 .doc-links .edit-msg:empty{display:none}
+.rec-pick-dlg.sg-dlg-center{padding:var(--sp-4) var(--sp-5)}
 .rec-pick-dlg>h2{margin:0 0 var(--sp-3)}
 .rec-pick h3{margin:var(--sp-2) 0 var(--sp-1);font-size:var(--fs-3)}
 .rec-pick ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}

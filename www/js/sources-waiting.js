@@ -33,6 +33,9 @@
      POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok" | "not_same_visit"}: The date is right, Not the
                                                     same of a visit twice; DELETE .../look/marks/{id} undoes it (the
                                                     toast's Undo, Your answers' Ask again)
+     POST   api/profiles/{pid}/look/dates           {ref, day: "YYYY-MM-DD", days, mins} (dates.js dayShift): Fix the date…
+                                                    for a lab day (needs-a-look 8);
+                                                    DELETE .../edits/{id} undoes the batch
      POST   api/profiles/{pid}/look/units           {ref, choice: "apart" | "alias" | "other", target?}: Save choice;
                                                     DELETE .../look/units/{id} undoes a kept one (the toast's Undo, Ask
                                                     again), POST .../labmaps/undo/{change} another test's */
@@ -130,14 +133,14 @@
     focusAfter("imports", at);   // the next thing waiting, else the heading
   }
   function importRow(job) {
-    const conn = job.conn, r = job.range;
-    const said = [job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
-      r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
+    const conn = job.conn, r = job.range, cols = job.question === "columns";
+    const said = [cols ? "Columns to match" : job.new === false && !job.stale ? "All in the profile already" : "Ready to review",   // (stale: read before the profile changed, #490)
+      !cols && r ? (r.from === r.to ? `records from ${fmtD(dayTs(r.from))}` : `records from ${fmtD(dayTs(r.from))} to ${fmtD(dayTs(r.to))}`) : null,
       `${conn ? "pulled" : "uploaded"} ${ago(job.created)}`].filter(Boolean).join(" · ");
     const li = el("li", {class: "src-wait-row", "data-job": job.id}, icon(conn ? "plug" : "upload"),
       el("div", {class: "src-wait-t"}, el("b", {text: conn ? `${conn.source}: its first pull` : job.label || "An import"}), el("p", {text: said})));
     li.append(el("div", {class: "src-wait-acts"},
-      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "review" + job.id, onclick: () => open(job)}, "Review"),
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "review" + job.id, onclick: () => open(job)}, cols ? "Match columns" : "Review"),
       el("button", {class: "btn small needs-server", type: "button", "data-key": "cancel" + job.id, onclick: () => cancel(job, conn, li)}, "Cancel import…")));
     return li;
   }
@@ -162,7 +165,7 @@
     catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return false; }
     if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return false; }
     const j = await r.json().catch(() => ({}));
-    toast(said, {action: "Undo", onAction: async () => {
+    toast(typeof said === "function" ? said(j) : said, j.id === null ? {} : {action: "Undo", onAction: async () => {
       let u;
       try { u = await undo(j); } catch (e) { toast("Not undone: the server can't be reached."); return; }
       if (!u.ok) { toast(await detail(u, "Not undone")); return; }
@@ -266,20 +269,57 @@
   /* ---------------------------------------------------------------- dates that can't be right */
   const WHY = {ahead: "after today", before_birth: "before the birth date", too_early: "before 1900"};
   function dateRow(x) {
-    const pid = SgSources.pid(), when = day(x.t), title = x.title || "A record";
+    const pid = SgSources.pid(), title = x.title || "A record";
+    // the day it shows here: a day of results whose first carries an offset (x.at) may be written with the day beside (#1671)
+    const at = x.at && x.t >= "1000" && isFinite(zParse(x.at)) ? isoDay(zParse(x.at)) : x.t, when = day(at);
     const said = [[x.kind === "lab" ? plural(x.n || 0, "result", "results") : null, x.imp && x.imp.label ? `from “${x.imp.label}”` : null]
       .filter(Boolean).join(", "), WHY[x.why]].filter(Boolean).join(" · ");
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("calendar"),
       el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})));
+    const fixBox = el("div", {class: "src-date-box"});
+    const openFix = () => {
+      if (fixBox.firstChild) { fixBox.firstChild.querySelector("input")?.focus(); return; }
+      const input = el("input", {type: "date", "aria-label": `New date for ${title}, ${when}`, value: typeof at === "string" && at >= "1000" ? at : ""});
+      const saveBtn = el("button", {class: "btn primary small needs-server", type: "submit"}, "Save");
+      let busy = false;
+      const close = () => { sayIn(msg, ""); fixBox.replaceChildren(); li.querySelector(`[data-key="fix${x.ref}"]`)?.focus(); };
+      const form = el("form", {class: "src-date-form",
+        onkeydown: ev => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(); } },
+        onsubmit: async ev => {
+          ev.preventDefault();
+          if (busy) return;
+          const d = input.value.trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { sayIn(msg, "Give the date as YYYY-MM-DD.", true); input.focus(); return; }
+          const [days, mins] = dayShift(x.at || x.t, d);
+          busy = true;
+          saveBtn.disabled = true;
+          try {
+            await answer("dates", li,
+              () => api(`profiles/${pid}/look/dates`, {method: "POST", body: JSON.stringify({ref: x.ref, day: d, days, mins})}),
+              j => `Date updated for ${plural(j.n ?? x.n ?? 1, "result", "results")}.`,
+              j => api(`profiles/${pid}/edits/${j.id}`, {method: "DELETE"}));
+          } finally {
+            busy = false;
+            saveBtn.disabled = false;
+          }
+        }},
+      el("label", {}, el("span", {text: "New date"}), input),
+      saveBtn,
+      el("button", {class: "btn small", type: "button", onclick: close}, "Cancel"));
+      fixBox.replaceChildren(form);
+      input.focus();
+    };
     // (needs-a-look 2) the person's own answer: nothing in the record changes, it's only not asked about again
     const right = () => answer("dates", li,
       () => api(`profiles/${pid}/look/marks`, {method: "POST", body: JSON.stringify({ref: x.ref, kind: "date_ok"})}),
       "Noted: the date is right; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
     li.append(el("div", {class: "src-wait-acts"},
+      x.kind === "lab" ? el("button", {class: "btn primary small needs-server", type: "button", "data-key": "fix" + x.ref, "aria-label": `Fix the date: ${title}, ${when}`,
+                                       onclick: openFix}, "Fix the date…") : null,
       x.event != null ? el("button", {class: "btn small", type: "button", "data-key": "open" + x.ref, "aria-label": `Open: ${title}, ${when}`,
                                       onclick: () => SgPalette.openEvent(x.event)}, "Open") : null,
       el("button", {class: "btn small needs-server", type: "button", "data-key": "ok" + x.ref, "aria-label": `The date is right: ${title}, ${when}`,
-                    onclick: right}, "The date is right")));
+                    onclick: right}, "The date is right")), fixBox);
     return li;
   }
 

@@ -7,7 +7,8 @@ build.py's output. The differences allowed are listed in BuildComparison; everyt
 
   python -m unittest tests.test_importer_epic_mychart -v
 """
-import collections, copy, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import collections, copy, errno, io, json, os, shutil, sys, tempfile, unittest, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "tests", "fixtures", "build")
@@ -428,6 +429,43 @@ class Parse(Tmp):
         self.assertIn("DOCTYPE or ENTITY", w)
         self.assertIn("cut.xml is not well-formed XML", w)
         self.assertEqual(len([e for e in out["data"]["events"] if e["k"] == "visit"]), 2)   # the good ones still read
+
+    def test_a_file_that_cant_be_opened_stops_the_import(self):
+        """A file of the export that's there but can't be opened or read (a disk error, too many files open, gone since) is
+        no damaged file to leave out: a short import would pass for the whole export. It stops, and nothing is saved."""
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        with open(os.path.join(d, "visit-records", "loose.xml"), "w") as f:
+            f.write("<other/>")
+        files = reg.files_in(d)
+        self.assertTrue(epic.parse(files)["data"]["events"])
+        read = [r for r in files if r.endswith((".json", ".xml", ".zip"))]
+        self.assertEqual(len(read), 7, read)
+        for rel in read:
+            with self.subTest(rel), self.assertRaises(FileNotFoundError):
+                epic.parse({**files, rel: files[rel] + ".gone"})
+        with mock.patch.object(zipfile, "_EndRecData", side_effect=OSError(errno.EIO, "Input/output error")):   # a zip's last bytes
+            with self.assertRaisesRegex(OSError, "Input/output"):
+                epic.parse(files)
+        # nor does the C-CDA importer take the visit records alone when the results are what can't be opened
+        files = reg.files_in(os.path.join(BUILD, "mychart-20261101"))
+        rel = next(r for r in files if r.endswith("test_results_raw.json"))
+        with mock.patch.object(reg.log, "exception"), self.assertRaises(FileNotFoundError):
+            reg.run({**files, rel: files[rel] + ".gone"})
+
+    def test_a_zip_damaged_inside_is_skipped_with_a_warning(self):
+        """Damaged bzip2 data fails to unpack with an OSError, as a disk does, but one with no errno: left out, and said."""
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        p = os.path.join(d, "visit-records", "damaged.zip")
+        with zipfile.ZipFile(p, "w", zipfile.ZIP_BZIP2) as z:
+            z.writestr("DOC.XML", os.urandom(5000))
+        with open(p, "r+b") as f:
+            f.seek(60)
+            f.write(b"x" * 30)
+        with zipfile.ZipFile(p) as z, self.assertRaises(OSError):
+            z.read("DOC.XML")
+        out = epic.parse(reg.files_in(d))
+        self.assertIn("damaged.zip couldn't be unpacked", " ".join(out["warnings"]))
+        self.assertEqual(len([e for e in out["data"]["events"] if e["k"] == "visit"]), 2)
 
     def test_a_zip_inside_is_held_to_the_zip_bomb_rule(self):
         """(#1186) visit-records/*.zip is a zip inside the upload, kept as a file and unpacked here: a 40 KB export whose

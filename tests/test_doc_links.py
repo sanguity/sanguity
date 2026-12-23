@@ -5,7 +5,7 @@ keyed hash of it (doccat.rec_hash), a person's link made and taken off, a link t
 
   python3 tests/test_doc_links.py
 """
-import contextlib, io, json, os, sys, tempfile, unittest, zipfile
+import contextlib, io, json, os, sys, tempfile, time, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -995,6 +995,20 @@ class Deletion(unittest.TestCase):
         self.assertEqual(self.rows(rec_hash=doccat.rec_hash(db, {"type": "followup", "id": fu})), 1, "the follow-up's other link stays")
         self.assertEqual(self.rows(), 1)
 
+    def test_a_link_to_a_deleted_document_goes_from_the_other_document(self):   # (#1398)
+        up = uploads.create(db, self.pid, ROBIN["id"])
+        uploads.add_file(db, self.pid, up, "target.pdf", io.BytesIO(letter_pdf("A fictional letter others link to")))
+        uploads.finish(db, self.pid, up)
+        got = doc_add.add(db, self.pid, ROBIN, up, ["target.pdf"])["added"][0]
+        ref = {"type": "event", "key": edits.event_key(db, self.pid, got["event"])}
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, LONE, ref, ROBIN["id"], made=False)
+        h = doccat.rec_hash(db, ref)
+        self.assertEqual(self.rows(rec_hash=h), 1)
+        doc_add.delete(db, self.pid, got["doc"], ROBIN)
+        self.assertEqual(self.rows(rec_hash=h), 0)
+        self.assertEqual([x for x in self.links(self.lone_doc) if x.get("gone")], [], "no \"no longer here\" left")
+
     def test_an_import_undone_keeps_them(self):
         visit = {"type": "event", "key": "fhir:Encounter/jo-1"}
         data = {"events": [{"id": 1, "t": DAY + "T15:00:00", "k": "visit", "title": "Dental visit", "key": visit["key"]}], "details": {}}
@@ -1167,6 +1181,140 @@ class ExportRestore(unittest.TestCase):
         view = json.dumps(share_links.build(db, share_links.find(db, token), today=DAY))
         for word in ('"links"', "docLinks", "_docLinks", doccat.MADE, "/documents/", "Scan 0100"):
             self.assertNotIn(word, view)
+
+
+def _upload(pid, name, data):
+    from server import uploads
+    up = uploads.create(db, pid, ROBIN["id"])
+    uploads.add_file(db, pid, up, name, io.BytesIO(data))
+    uploads.finish(db, pid, up, unzip=True)
+    return up
+
+
+class ScannedResultsFollow(unittest.TestCase):
+    """(#1398) Results read from a document keep its first record's key beside its id, so they keep their document when an
+    Export is loaded or an import undone and loaded again gives the documents new ids."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.pid = prof.create_profile(db, "Kit (fictional)", owner_id=ROBIN["id"])
+        cls.events = [{"id": 1, "t": DAY + "T11:00:00", "k": "document", "title": "Lab report scan", "key": REPORT},
+                      {"id": 2, "t": DAY + "T07:00:00", "k": "labitem", "title": "Lipid panel", "key": "scan-labs:quest:lipid"},
+                      {"id": 3, "t": DAY + "T07:00:00", "k": "lab", "title": "1 result", "key": "scan-labs:labday:" + DAY}]
+        cls.files = {"report.pdf": b"%PDF-1.4 a fictional lab report"}
+        cls.folder = os.path.join(TMP, "scanned-set")
+        prof.import_dataset(db, cls.pid, dataset(cls.folder, cls.events[:1], cls.files))
+        cls.doc = cls.doc_of(cls.pid)
+        cls.key = doccat.scan_key(db, cls.pid, cls.doc)
+        scan = {"doc": cls.doc, "key": cls.key}
+        prof.import_dataset(db, cls.pid, dataset(cls.folder, cls.events, cls.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": dict(scan)}, 3: {"type": "labday", "ids": [2], "scan": dict(scan)}}))
+        cls.c = TestClient(main.app)
+        assert cls.c.post("/api/login", json={"username": "robin", "password": PW}, headers=H).status_code == 200
+
+    @staticmethod
+    def doc_of(pid):
+        e = next(e for e in served(pid)["events"] if e.get("key") == REPORT)
+        return documents.DOC_URL.search(json.loads(records.details(db, pid, [e["id"]])[0])["details"][str(e["id"])]["url"]).group(1)
+
+    def seen(self, pid):
+        """(the report's document id, its links' record titles, the scan.doc each result's details now say)."""
+        doc = self.doc_of(pid)
+        evs = {e["id"]: e for e in served(pid)["events"]}
+        links = {d["doc"]: d["links"] for d in documents.listing(db, pid)["docs"]}[doc]
+        said = {evs[i]["title"]: json.loads(records.details(db, pid, [i])[0])["details"][str(i)]["scan"]["doc"] for i in evs if evs[i]["k"] != "document"}
+        return doc, sorted(evs[x["id"]]["title"] for x in links if x.get("id") in evs), said
+
+    def test_the_key_is_the_first_records(self):
+        self.assertEqual(self.key, REPORT)
+        self.assertIsNone(doccat.scan_key(db, self.pid, "no-such-document"))
+        self.assertEqual(self.seen(self.pid)[1], ["1 result", "Lab report scan", "Lipid panel"])
+
+    def test_an_export_loaded_into_a_new_profile_keeps_every_link(self):
+        r = self.c.get(f"/api/profiles/{self.pid}/export", headers=H)
+        self.assertEqual(r.status_code, 200)
+        new = prof.create_profile(db, "Kit again (fictional)", owner_id=ROBIN["id"])
+        export.import_archive(db, new, io.BytesIO(r.content))
+        doc, titles, said = self.seen(new)
+        self.assertNotEqual(doc, self.doc, "the document has a new id")
+        self.assertEqual(titles, ["1 result", "Lab report scan", "Lipid panel"])
+        self.assertEqual(set(said.values()), {doc}, "the drawer's Open the document is given the document here")
+
+    def test_an_import_undone_and_loaded_again_keeps_every_link(self):
+        pid = prof.create_profile(db, "Kit undone (fictional)", owner_id=ROBIN["id"])
+        scan = {"doc": "an-older-id", "key": REPORT}
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "scanned-again"), self.events, self.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": dict(scan)}, 3: {"type": "labday", "ids": [2], "scan": dict(scan)}}))
+        doc, titles, said = self.seen(pid)
+        self.assertEqual(titles, ["1 result", "Lab report scan", "Lipid panel"])
+        self.assertEqual(set(said.values()), {doc})
+
+    def test_results_saved_before_have_no_key_and_work_as_they_did(self):
+        pid = prof.create_profile(db, "Kit old (fictional)", owner_id=ROBIN["id"])
+        folder = os.path.join(TMP, "scanned-old")
+        prof.import_dataset(db, pid, dataset(folder, self.events[:1], self.files))
+        doc = self.doc_of(pid)
+        prof.import_dataset(db, pid, dataset(folder, self.events, self.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": doc}}, 3: {"type": "labday", "ids": [2], "scan": {"doc": doc}}}))
+        self.assertEqual(self.seen(pid)[1], ["1 result", "Lab report scan", "Lipid panel"])
+
+    def test_a_key_naming_nothing_here_resolves_to_nothing(self):
+        pid = prof.create_profile(db, "Kit other (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "scanned-other"), self.events, self.files, {
+            2: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": "gone-id", "key": "fhir:DocumentReference/not-here"}},
+            3: {"type": "labday", "ids": [2], "scan": {"doc": "gone-id", "key": "fhir:DocumentReference/not-here"}}}))
+        doc, titles, said = self.seen(pid)
+        self.assertEqual(titles, ["Lab report scan"])
+        self.assertEqual(set(said.values()), {"gone-id"})
+
+    def test_two_documents_sharing_a_key_resolve_to_none(self):
+        pid = prof.create_profile(db, "Kit twin (fictional)", owner_id=ROBIN["id"])
+        events = [{"id": 1, "t": DAY + "T11:00:00", "k": "document", "title": "One", "key": REPORT},
+                  {"id": 2, "t": DAY + "T12:00:00", "k": "document", "title": "Two", "key": REPORT},
+                  {"id": 3, "t": DAY + "T07:00:00", "k": "labitem", "title": "Lipid panel", "key": "scan-labs:quest:lipid"}]
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "scanned-twin"), events, {"a.pdf": b"%PDF-1.4 a", "b.pdf": b"%PDF-1.4 b"},
+                                             {3: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": "gone", "key": REPORT}}}))
+        evs = {e["title"]: e["id"] for e in served(pid)["events"]}
+        links = [x for d in documents.listing(db, pid)["docs"] for x in d["links"] if x.get("id") == evs.get("Lipid panel")]
+        self.assertEqual(links, [])
+
+    def test_a_read_saved_through_the_job_carries_the_key(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
+        from server import jobs
+        pid = prof.create_profile(db, "Kit read (fictional)", owner_id=ROBIN["id"])
+        pdf = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf")
+        with open(pdf, "rb") as f:
+            added = doc_add.add(db, pid, ROBIN, _upload(pid, "report.pdf", f.read()), ["report.pdf"])["added"][0]
+        doc = added["doc"]
+        p = mock.patch.object(jobs, "_q", None)   # weakened: each job run here, in turn (run), not on the worker queue too
+        p.start()
+        self.addCleanup(p.stop)
+        jid = jobs.read_results(db, pid, doc, ROBIN["id"])
+        def reach(want):   # run here or by the app's own worker, whichever takes it first
+            jobs.run(jid)
+            for _ in range(600):
+                state = db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()["state"]
+                if state not in ("queued", "running"):
+                    break
+                time.sleep(0.05)
+            self.assertEqual(state, want)
+        reach("preview")
+        jobs.confirm(db, pid, jid, ROBIN["id"])
+        reach("done")
+        key = doccat.scan_key(db, pid, doc)
+        self.assertTrue(key)
+        found = [d["scan"] for d in json.loads(records.details(db, pid, [e["id"] for e in served(pid)["events"]])[0])["details"].values()
+                 if isinstance(d, dict) and d.get("scan")]
+        self.assertTrue(found)
+        self.assertTrue(all(x == {"doc": doc, "key": key} for x in found), found)
+
+    def test_a_saved_read_gets_the_key(self):
+        from server import jobs
+        data = {"details": {"1": {"type": "result", "scan": {"doc": self.doc}}, "2": {"type": "labday", "scan": {"doc": "no-such"}}, "3": {"type": "x"}}}
+        jobs._keyed_scan(db, self.pid, data)
+        self.assertEqual(data["details"]["1"]["scan"], {"doc": self.doc, "key": REPORT})
+        self.assertEqual(data["details"]["2"]["scan"], {"doc": "no-such"})
 
 
 class KeyMoves(unittest.TestCase):

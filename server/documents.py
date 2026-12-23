@@ -172,7 +172,7 @@ def disposition(name):
 
 
 def listing(db, pid):
-    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size", "delete",
+    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "cat", "ext", "pages", "text", "size", "delete",
     "links"}]}, newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its
     own, "ok", or why not ("import", "bill"; doc_add.why_not, documents 2). links: its linked records (documents 3b,
     #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?, "hidden"?}]), kept with the records. One query for the rows and their text's state, and a file's
@@ -195,7 +195,7 @@ def listing(db, pid):
             continue
         path = crypto.dec(r["path"])
         text = ocr.text_state(r["ext"], r["state"], r["tries"])
-        out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "ext": r["ext"],
+        out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "cat": x["cat"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,
                     "size": crypto.plain_size(path) if path else None, "delete": why.get(doc, "import"),
                     "links": [dict(link) for link in x.get("links") or []], "_t": x["t"] or ""})

@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, main, med_reminders, profiles, records,   # noqa: E402
+from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, jobs, look, main, med_reminders, profiles, records,   # noqa: E402
                     route_policy, watch_store, whats_new)
 import logging   # noqa: E402
 
@@ -212,6 +212,8 @@ NEWS_LABS = {"events": [{"id": 1, "t": "2026-12-09T08:00:00", "k": "lab", "title
              "labs": [{"name": n, "unit": u, "panel": "", "n": 1, "txt": [], "pts": [["2026-12-09T08:00:00", v, lo, hi, f, str(v)]]}
                       for n, u, v, lo, hi, f in (("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L"), ("Platelets", "K/uL", 455, 150, 450, ""),
                                                  ("Sodium", "mmol/L", 140, 135, 145, ""))]}
+AHEAD_LABS = {"events": [{"id": 1, "t": "2099-03-04T08:00:00", "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],   # (#1671) fictional
+              "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [], "pts": [["2099-03-04T08:00:00", 41, 15, 150, "", "41"]]}]}
 EVERY = list(med_reminders.DAYS)
 
 
@@ -459,6 +461,93 @@ class Answer(unittest.TestCase):
             store(pid, {**NEWS_LABS, "events": [], "labs": NEWS_LABS["labs"][:1]})   # a newer state is never counted from the earlier one's
             self.assertEqual((self.part("robin", pid)["news"]["results_flagged"], times()), (self.news_of(pid), 3))
 
+    def test_what_waits_is_counted_for_owners_and_editors(self):   # (#1671) look.count's total; a viewer's null
+        pid = self.own("Waits (fictional)", times=None, data=None)      # robin's, pat its editor
+        sql("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", UID["kim"], pid)
+        self.assertEqual(self.part("robin", pid)["look"], 0)
+        store(pid, AHEAD_LABS)                                          # a day of results dated where none can be
+        for who in ("robin", "pat"):
+            listed = self.c[who].get(f"/api/profiles/{pid}/look").json()
+            self.assertEqual((self.part(who, pid)["look"], listed["counts"]["total"]), (1, 1), who)
+        self.assertIsNone(self.part("kim", pid)["look"], "a viewer's: null, as the list is refused them")
+        r = self.c["robin"].post(f"/api/profiles/{pid}/look/marks", json={"ref": listed["dates"][0]["ref"], "kind": "date_ok"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.part("pat", pid)["look"], 0, "answered: an answer doesn't move the records' revision")
+
+    def test_news_and_what_waits_put_the_records_together_once(self):   # (#1671) no schedule line: the digest puts nothing together
+        pid = self.own("Once more (fictional)", times=None, data=None)
+        store(pid, {**NEWS_LABS, "labs": NEWS_LABS["labs"] + AHEAD_LABS["labs"]})
+        records.forget()
+        # weakened: assemble wrapped (still run) only to count the times these records are put together
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as built:
+            times = lambda: sum(1 for c in built.call_args_list if c.args[1] == pid)   # noqa: E731
+            p = self.part("robin", pid)
+            self.assertEqual((p["news"]["results_flagged"], p["look"], times()), (2, 1, 1))
+            self.part("robin", pid)
+            self.assertEqual(times(), 1, "nothing changed: kept")
+        self.assertNotIn(pid, records._cache)                           # never the 4 profiles' cache
+
+    def stale_previews(self, pid):
+        """Two imports left at their preview, each read before the records changed since: one with nothing left
+        in it by now (look.nothing), then a newer one with a result of its own. Their job ids."""
+        db, ids = dbm.connect(), []
+        try:
+            for data in ({"events": [], "details": {}, "costs": [], "labs": []}, AHEAD_LABS):
+                with dbm.transaction(db):
+                    up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+                    jid = db.execute("INSERT INTO jobs(profile_id, upload_id, state, importer, summary, created) VALUES(?, ?, 'preview', 'sanguity', ?, 0)",
+                                     (pid, up, crypto.enc(json.dumps({"new": True, "stamp": "before"})))).lastrowid
+                path = jobs.preview_path(pid, jid)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                labs, unit = jobs._plans(db, pid, "sanguity", data)
+                crypto.write_file(path, jobs._sealed("sanguity", data, None, [], labs, unit, {}).encode())
+                ids.append(jid)
+        finally:
+            db.close()
+        return ids
+
+    def unread(self, ids):
+        """Those of the previews still as they were read before the records changed."""
+        return [i for i in ids if json.loads(crypto.dec(self.db.execute("SELECT summary FROM jobs WHERE id=?", (i,)).fetchone()[0]))["stamp"] == "before"]
+
+    def test_waiting_imports_are_read_again_for_a_while_only(self):   # (#1671) household.LOOK_SECONDS
+        pid = self.own("Left waiting (fictional)", times=None, data=None)
+        store(pid, NEWS_LABS)
+        ids = self.stale_previews(pid)
+        # weakened: the time set to 0, so that nothing may be read again is exact
+        with mock.patch.object(household, "LOOK_SECONDS", 0):
+            self.assertEqual(self.part("robin", pid)["look"], 2, "neither read again: both count")
+        self.assertEqual(self.unread(ids), ids)
+        self.assertEqual(self.part("robin", pid)["look"], 1, "a usual load reads both: one has nothing in it by now")
+        self.assertEqual(self.unread(ids), [])
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/look/count").json()["total"], 1)
+
+    def test_the_next_load_reads_the_waiting_imports_left(self):   # (#1671) what's been read stays read
+        pid = self.own("Left waiting too (fictional)", times=None, data=None)
+        store(pid, NEWS_LABS)
+        ids, at, real = self.stale_previews(pid), [0.0], jobs.freshen
+
+        def slow(db, p, jid):
+            if p == pid and jid in self.unread(ids):
+                at[0] += household.LOOK_SECONDS
+            return real(db, p, jid)
+        # weakened: the clock is a stand-in each read again moves on by the whole of the time (it still runs)
+        with mock.patch.object(jobs, "freshen", slow), mock.patch.object(household, "time", mock.Mock(monotonic=lambda: at[0])), \
+                mock.patch.object(jobs, "time", mock.Mock(monotonic=lambda: at[0])):
+            self.assertEqual((self.part("robin", pid)["look"], self.unread(ids)), (2, ids[:1]), "the newest first")
+            self.assertEqual((self.part("robin", pid)["look"], self.unread(ids)), (1, []))
+
+    def test_a_waiting_count_that_fails_leaves_the_rest(self):   # (#1671)
+        pid = self.own("Uncounted too (fictional)")
+        # weakened: the count made to fail, to show the profile's doses still answer and the log keeps no health word
+        with mock.patch.object(look, "total", side_effect=ValueError("Hemoglobin unreadable")), \
+                self.assertLogs("sanguity.household", "ERROR") as said:
+            p = self.part("robin", pid)
+        self.assertNotIn("error", p)
+        self.assertEqual(([d["at"] for d in p["doses"]], p["look"], p["news"]), (["08:00", "20:00"], None, {"imports": 1, "results_flagged": 0}))
+        self.assertNotIn("Hemoglobin", " ".join(r.getMessage() for r in said.records))
+        self.assertEqual(self.part("robin", pid)["look"], 0, "counted the next time")
+
     def news_of(self, pid):
         """the flagged count worked out with nothing kept or handed on"""
         whats_new.forget(pid)
@@ -554,6 +643,54 @@ class Answer(unittest.TestCase):
         self.assertIsNone(self.part("robin", pid)["doses"][1]["logged"])
         log_dose(self.c["pat"], pid, "2026-12-11T11:50", status="skipped", slot="20:00")
         self.assertEqual(self.part("robin", pid)["doses"][1]["logged"]["status"], "skipped")
+
+    def test_a_dose_on_no_row_is_listed_with_its_medication(self):
+        """also: the day's doses of the medications listed that no row of the answer has, typed and the phone's, with who
+        logged them, so a log says it knew only of doses the page drew"""
+        pid = self.own()
+        watch_summary(pid, [["2026-12-11T19:00:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]])
+        log_dose(self.c["pat"], pid, "2026-12-10T03:00")                        # yesterday's
+        a = log_dose(self.c["pat"], pid, "2026-12-11T08:12", slot="08:00")
+        b = log_dose(self.c["pat"], pid, "2026-12-11T03:00", amount=2, unit="tablets")
+        log_dose(self.c["pat"], pid, "2026-12-11T09:00", med="examplol")        # its medication isn't listed here
+        got = self.part("robin", pid)
+        self.assertEqual(got["doses"][0]["logged"]["id"], a)
+        self.assertEqual(got["also"], {"fictionamide": [{"id": b, "status": "taken", "t": "2026-12-11T03:00", "amount": 2, "unit": "tablets", "by": "pat"},
+                                                        {"id": None, "status": "taken", "t": "2026-12-11T14:00", "app": "Apple Health", "dose": "1 tablet"}]})
+        self.assertNotIn("seen", got)
+
+    def test_a_dose_on_a_row_past_the_most_listed_is_listed_with_its_medication(self):
+        pid = self.own(times=None)
+        add_line(self.c["robin"], pid, "fictionamide", [f"{h:02d}:00" for h in range(24)])
+        a = log_dose(self.c["pat"], pid, "2026-12-11T23:00", slot="23:00")
+        got = self.part("robin", pid)
+        self.assertEqual((got["doses_more"], [d["id"] for d in got["also"]["fictionamide"]]), (4, [a]))
+
+    def test_as_needed_lists_its_own(self):
+        pid = self.own(times=None)
+        add_line(self.c["robin"], pid, "ondamplex", [], asneeded=True)
+        a = log_dose(self.c["pat"], pid, "2026-12-11T06:40", med="ondamplex", asneeded=True)
+        got = self.part("robin", pid)
+        self.assertEqual(([d["id"] for d in got["asneeded"][0]["logged"]], got["also"]), ([a], {}))
+
+    def test_a_phones_dose_is_matched_with_its_own_medications(self):   # #1669
+        """Two medications' alike doses from the phone, which have no id: the one on no row is named, not the other's"""
+        d = {"status": "taken", "t": "2026-12-11T08:00", "app": "Apple Health", "dose": "1 tablet"}
+        rows = [{"med": "b", "logged": household._logged(d)}, {"med": "a", "logged": None}]
+        self.assertEqual(list(household._also(rows, [], [{**d, "med": "a"}, {**d, "med": "b"}], "2026-12-11")), ["a"])
+
+    def test_two_carers_with_the_same_page_log_a_dose_once(self):
+        """Robin and Pat both have Household open; Robin logs the 8:00 dose, then Pat, whose page doesn't show it"""
+        pid = self.own()
+        self.assertEqual([self.part(w, pid)["doses"][0]["logged"] for w in ("robin", "pat")], [None, None])
+        post = lambda who, seen: self.c[who].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={   # noqa: E731
+            "med": "fictionamide", "t": "2026-12-11T08:00", "day": "2026-12-11", "status": "taken", "slot": "08:00", "seen": seen})
+        a = post("robin", [])
+        self.assertEqual(a.status_code, 201)
+        r = post("pat", [])
+        self.assertEqual((r.status_code, r.json()["unseen"]), (409, [a.json()["id"]]))
+        self.assertEqual(r.json()["said"], "Not logged. robin logged a dose of this (8:00 AM, taken), which this page didn't show.")
+        self.assertEqual(len(self.c["pat"].get(f"/api/profiles/{pid}/medications/doses").json()["doses"]), 1)
 
     def test_hidden_or_gone_medication_gives_none(self):
         pid = self.own()

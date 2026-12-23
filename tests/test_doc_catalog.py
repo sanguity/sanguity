@@ -1008,6 +1008,34 @@ class DetailsRoute(unittest.TestCase):
             self.assertEqual(self.served_id(e["id"], pid)["keyDoc"], {"kind": "dnr", "kept": "fridge door"}, e["title"])
         self.assertEqual([x["line"] for x in keydocs.on_card(json.loads(records.served(db, pid)))], ["DNR order: on file (kept at fridge door)"])
 
+    def test_two_marks_of_one_file_keep_the_second_in_a_note(self):   # (#1398) a document has one legal kind
+        pid, visit, letter_ = self.shared_file("key-two")
+        with dbm.transaction(db):
+            old_marks(db, pid, {edits.key_of(visit): {"kind": "poa", "kept": "safe"}, edits.key_of(letter_): {"kind": "dnr", "kept": "fridge door"}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(doccat.move_keydocs(db), 1)
+        self.assertEqual(doccat.row(db, pid, edits.key_of(visit))["body"],
+                         {"kind": "key", "keyKind": "poa", "kept": "safe", "filed": True,
+                          "note": "Also marked as DNR order (kept at fridge door) before this version."})
+        self.assertIn(f"Profile {pid}: 1 key document mark(s) put in a note", out.getvalue())
+        self.assertNotIn("fridge", out.getvalue(), "the log holds no words of the records")
+        self.assertEqual([x["line"] for x in keydocs.on_card(json.loads(records.served(db, pid)))], ["Healthcare power of attorney: on file (kept at safe)"])
+        before = doccat.row(db, pid, edits.key_of(visit))["body"]
+        dbm.meta_set(db, doccat.MOVE, "1")   # a second start
+        self.assertEqual(doccat.move_keydocs(db), 0)
+        self.assertEqual(doccat.row(db, pid, edits.key_of(visit))["body"], before, "nothing added twice")
+
+    def test_a_mark_with_no_place_and_no_room_for_its_note(self):   # (#1398)
+        body, put_in, left = doccat._also_marked({"kind": "key", "note": "Mine."}, [{"kind": "organ", "kept": ""}])
+        self.assertEqual((body["note"], put_in, left), ("Mine.\nAlso marked as Organ donation before this version.", 1, 0))
+        same, put_in, left = doccat._also_marked(body, [{"kind": "organ", "kept": ""}])
+        self.assertEqual((same, put_in, left), (body, 0, 0), "a line already there isn't added again")
+        mine = "x" * (doccat.NOTE_MOST - 5)
+        full, put_in, left = doccat._also_marked({"kind": "key", "note": mine}, [{"kind": "dnr", "kept": "fridge"}])
+        self.assertEqual((full["note"], put_in, left), (mine, 0, 1), "the person's own words are never cut")
+
     def test_an_imports_later_mark_changes_no_row_here(self):   # (final review) only the start-up move merges
         """An import's keyDocs (an older export's settings, an old page) marking a later record holding the file never
         changes the first record's row already here: an import adds rows, it never changes one (docs/security-review.md)."""
@@ -1326,9 +1354,12 @@ class Tags(unittest.TestCase):
         for method, path, body in (("PUT", f"/doc-tags/{sid}", {"name": "Taken"}), ("DELETE", f"/doc-tags/{sid}", None)):
             r = self.call("robin", method, path, body)
             self.assertEqual((r.status_code, r.json()["detail"]), (404, "That tag isn't one of this profile's."), method)
-        r = self.post("robin", f"/doc-tags/{sid}/restore", {"undo": {"id": sid, "name": "Guess", "colour": 9, "docs": []}})
+        for name in ("Guess", "DENTAL", ""):   # a fresh name, one this profile has, and none: all as an id never handed out
+            r = self.post("robin", f"/doc-tags/{sid}/restore", {"undo": {"id": sid, "name": name, "colour": 9, "docs": []}})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That tag isn't one of this profile's."), name)   # owner OK 2026-12-22
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": {**undo, "name": "Guess"}})
         self.assertEqual((r.status_code, r.json()["detail"]), (409, "A tag named Guess was made since, so this one can't come back."),
-                         "another profile's tag on that id: refused in the undo's own words, never its name")
+                         "an id this profile's own tag holds")
         self.assertEqual(doccat.tags(db, self.theirs), [{"id": sid, "name": "Stan's own", "colour": 9}], "left as it was")
         self.assertEqual(self.put("robin", "/doc-tags/no-such", {"name": "x"}).status_code, 422)
 

@@ -12,6 +12,10 @@ The contract (docs/importers.md has the full version, with an example):
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
+                                     from ("imp"), and two imports' may share a key (check(imports=True))
+        def own(files) -> set        optional (#2042): the files that are an export of its own, uploads of other formats among
+                                     them; with a tie, it's the importer where no other matches the rest as well (match)
         def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
                                      files are its kind
 
@@ -37,6 +41,10 @@ MAX_NAME = 4096
 # ... and any other text a record holds (a visit's sub, a letter's body, a detail's fields), at most: the longest a
 # portal writes is a note of some kilobytes, and what the child sends back is unpickled whole in the server
 MAX_TEXT = 1024 ** 2
+# how many of an export's imports may share one source key (#2041). A person's own can be many: each lab typed in and each
+# connected source's pull with a new result is an import, all with that test's key, so a save or a pull of one test every day
+# for 13 years still loads; a file made by hand with more is refused before it's compared with what's here
+KEY_SHARED = 5_000
 _LARGEST = sys.float_info.max   # an int past it can't be a float (1e999 written as 400 digits, #1217)
 
 
@@ -114,12 +122,18 @@ def scores(files, modules=None):
 
 def match(files, modules=None, threshold=THRESHOLD):
     """The importer for these files: {"importer": module or None, "score": float, "tied": [other modules with the
-    same best score]}. With a tie the first by NAME wins, so the outcome never depends on file-system order."""
+    same best score]}. With a tie the first by NAME wins, so the outcome never depends on file-system order; but an
+    importer whose own export holds what another matched (own(), #2042: an Apple Health upload in an Export everything
+    zip) wins over it, and the other isn't one of the tied."""
     ranked = scores(files, modules)
     if not ranked or ranked[0][0] < threshold or ranked[0][0] == 0.0:
         return {"importer": None, "score": ranked[0][0] if ranked else 0.0, "tied": []}
     best = ranked[0][0]
-    return {"importer": ranked[0][1], "score": best, "tied": [m for s, m in ranked[1:] if s == best]}
+    ties = [m for s, m in ranked if s == best]
+    if (mod := next((m for m in ties if callable(getattr(m, "own", None))), None)) and len(ties) > 1 and (held := mod.own(files)):
+        rest = {p: a for p, a in files.items() if p not in held}
+        ties = [m for m in ties if m is mod or rest and scores(rest, [m])[0][0] == best]
+    return {"importer": ties[0], "score": best, "tied": ties[1:]}
 
 
 def run(files, name=None, modules=None):
@@ -139,7 +153,7 @@ def run(files, name=None, modules=None):
             labels = ", ".join(m.LABEL for m in (importers() if modules is None else modules))
             raise ValueError("None of the importers recognised these files." + (f" Sanguity can read: {labels}." if labels else ""))
     out = mod.parse(files)
-    problems = check(out, files)
+    problems = check(out, files, getattr(mod, "IMPORTS", False))
     if problems:
         raise ValueError(f"The {mod.LABEL} importer returned records Sanguity can't load: " + "; ".join(problems[:5]))
     warnings = [str(w) for w in out.get("warnings") or []]
@@ -165,9 +179,11 @@ def ahead_of_today(data, today=None):
             f"cancel and correct the file: saved, {'they' if n != 1 else 'it'} would be shown as dated ahead of today."]
 
 
-def check(out, files=None):
+def check(out, files=None, imports=False):
     """Problems with what a parse() returned, as plain sentences; [] when it keeps to the contract. Checks the shape
-    the app relies on, not the medical content. With `files`, document links must name a file in the upload."""
+    the app relies on, not the medical content. With `files`, document links must name a file in the upload. imports
+    (#2041, an IMPORTS importer's): each event and lab series says which import it came from ("imp"), and a key is used
+    twice only by two of one import; any other importer's upload is one import, whatever its records say."""
     if not isinstance(out, dict) or not isinstance(out.get("data"), dict):
         return ['parse() must return {"data": {...}, "warnings": [...]}']
     p = []
@@ -182,6 +198,7 @@ def check(out, files=None):
     if p:
         return p
     ids, event_keys, lab_keys = set(), set(), set()
+    shared = collections.Counter()   # (events or lab series, key) -> how many have it
 
     def key_ok(what, x, seen):
         """The optional stable source key: a non-empty string, unique among the events (or among the lab series)."""
@@ -190,9 +207,13 @@ def check(out, files=None):
         k = x["key"]
         if not isinstance(k, str) or not k.strip():
             p.append(f"{what}: key must be a non-empty string")
-        elif k in seen:
+        elif (of := (repr(x.get("imp")) if imports else None, k)) in seen:
             p.append(f"{what}: key {k!r} is used twice")
-        seen.add(k)
+        else:
+            seen.add(of)
+            shared[(id(seen), k)] += 1
+            if shared[(id(seen), k)] == KEY_SHARED + 1:   # (said once)
+                p.append(f"{what}: key {k[:80]!r} is shared by more than {KEY_SHARED:,} imports")
 
     for i, e in enumerate(data["events"]):
         if not isinstance(e, dict) or any(k not in e for k in ("id", "t", "k", "title")):
@@ -263,22 +284,53 @@ def check(out, files=None):
 CHOSE_NOTHING = "it returned payments before anything was chosen"
 
 
-def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None):
+def _match_csv_maps(sniffed, csv_maps):
+    """Match sniffed CSV files against a profile's remembered csv_maps by header row. Pure (no DB/pepper). Returns {rel:
+    map_dict} for every entry of csv_labs.sniff's whose header row is exactly a remembered map's (csv_labs.same_headers)."""
+    if not csv_maps:
+        return {}
+    from . import csv_labs
+    by_hdr = {}
+    for m in csv_maps:
+        if isinstance(m, dict) and isinstance(m.get("headers"), list) and isinstance(m.get("columns"), dict):
+            by_hdr[tuple(m["headers"])] = m
+    matched = {}
+    for rel, info in sniffed.items():
+        m = by_hdr.get(tuple(info["lookup_headers"]))
+        if m and csv_labs.same_headers(m["headers"], info["lookup_headers"]):
+            matched[rel] = m
+    return matched
+
+
+def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None,
+         csv_maps=None, csv_columns=None, match_again=False, csv_rows=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
     labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
     for a first read, and hints, the profile's own care words, #1164; scan, a scanned document's pages as plain
     values, only to an importer that READS_SCAN, #1672; account_key, the profile's key for a payments file's accounts'
-    lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164) and check(), as plain values:
-    {"importer", "problems"} with problems, else
-    {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
-    "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
-    importer's, dicts, else None), and for a READS_SCAN importer "scan" ({"rows", "unread"}, shape-checked by
-    _scan_ok: SCAN_SHAPE the problem when it isn't)}; None when no importer recognises the files and none refuses them as its
-    kind (an importer's optional refusal(files), #1383: spreadsheets alone are the lab spreadsheet importer's, raised as
-    its ValueError after found(its NAME))."""
-    tied = []
+    lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164; csv_maps, the profile's
+    remembered lab spreadsheet column maps, matched inside the child against csv_labs.sniff (#1383); csv_columns,
+    {rel: {field: index}} chosen by hand on reread, and csv_rows, {rel: {"line", "headers"}}, the header row each was
+    chosen for: read with that row alone, csv_labs.parse; match_again, True to re-enter column matching) and check(), as
+    plain values: {"importer", "problems"} with problems, else {"importer", "tied" (NAMEs), "problems": [], "cycle"
+    (whether it was asked to read cycle records), "data", "warnings" (strings), "signs" (a MONEY_OUT importer's, a
+    dict, or None), "choices" and "choice" (a CHOOSES importer's, dicts, else None), and for a READS_SCAN importer
+    "scan" ({"rows", "unread"}, shape-checked by _scan_ok: SCAN_SHAPE the problem when it isn't)}; or {"importer":
+    "csv", "problems": [], "columns": sniffed} when unrecognised spreadsheets go to column matching (#1383), one entry for the files with the
+    same header row (ValueError past csv_labs.MAX_LAYOUTS of them); None when
+    no importer recognises the files and none refuses them as its kind (an importer's optional refusal(files), #1383:
+    spreadsheets alone are the lab spreadsheet importer's, raised as its ValueError after found(its NAME))."""
+    tied, csv_map_used = [], None
+    if match_again:
+        from . import csv_labs
+        found("csv")
+        sniffed = csv_labs.sniff(files)
+        if not sniffed:
+            why = csv_labs.refusal(files)
+            raise ValueError(str(why) if why else "These files can't be matched as a lab spreadsheet.")
+        return {"importer": "csv", "problems": [], "columns": sniffed}
     if name:
         mod = get(name)
         if not mod:
@@ -286,20 +338,44 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     else:
         hit = match(files)
         mod, tied = hit["importer"], hit["tied"]
-        if not mod:   # (#1383) an importer whose kind of file these are says why it can't read them: not "unknown"
-            for m in importers():
-                why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
-                if why:
-                    found(m.NAME)
-                    raise ValueError(str(why))
-            return None
+        if not mod:   # (#1383) unrecognised spreadsheets go to column matching or remembered map, else refusal
+            from . import csv_labs
+            sniffed = csv_labs.sniff(files)
+            if sniffed:
+                matched = _match_csv_maps(sniffed, csv_maps)
+                if len(matched) == len(sniffed):
+                    mod = get("csv")
+                    csv_columns = {rel: {f: int(i) for i, f in matched[first]["columns"].items()}
+                                   for first, x in sniffed.items() for rel in x["files"]}
+                    csv_rows = csv_labs.header_rows(sniffed)
+                    csv_map_used = {rel: {"id": m["id"], "headers": m["headers"],
+                                          "columns": {str(i): f for i, f in m["columns"].items()}, "created": m["created"]}
+                                    for rel, m in matched.items()}
+                else:
+                    if len(sniffed) > csv_labs.MAX_LAYOUTS:
+                        found("csv")
+                        raise ValueError(csv_labs.too_many(len(sniffed)))
+                    for rel, m in matched.items():
+                        sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in m["columns"].items()}
+                    found("csv")
+                    return {"importer": "csv", "problems": [], "columns": sniffed,
+                            **({"matched_maps": {rel: m["id"] for rel, m in matched.items()}} if matched else {})}
+            else:
+                for m in importers():
+                    why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
+                    if why:
+                        found(m.NAME)
+                        raise ValueError(str(why))
+                return None
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
-    from .common import as_reported
+    from .common import Check, as_reported
     with as_reported((reported or {}).get(mod.NAME)):
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
+        if mod.NAME == "csv" and csv_columns:
+            kw.update(mapping=csv_columns, header_rows=csv_rows)
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
             picked = (choose or {}).get(chooses)
@@ -312,7 +388,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     scanned = getattr(mod, "READS_SCAN", False)
     if scanned and not _scan_ok(out.get("scan") if isinstance(out, dict) else None):
         return {"importer": mod.NAME, "problems": [SCAN_SHAPE]}
-    problems = check(out, files)
+    problems = check(out, files, getattr(mod, "IMPORTS", False))
     if chooses and kw["choose"] is None and ((out.get("data") or {}).get("outOfPocket") or {}).get("payments"):
         return {"importer": mod.NAME, "problems": [CHOSE_NOTHING]}
     if problems:
@@ -321,9 +397,11 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
+            "check": [str(w) for w in out.get("warnings") or [] if isinstance(w, Check)],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
             "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
-            **({"scan": out["scan"]} if scanned else {})}
+            **({"scan": out["scan"]} if scanned else {}),
+            **({"csv_map_used": csv_map_used} if csv_map_used else {})}
 
 
 SCAN_SHAPE = "The scan's rows weren't in the expected shape."

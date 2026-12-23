@@ -56,7 +56,7 @@ from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from . import _payments as pay
 from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
-from .common import MAX_MONEY, too_much_money
+from .common import MAX_MONEY, Check, too_much_money
 
 NAME = "payments-csv"
 LABEL = "Payments spreadsheet (CSV)"
@@ -263,8 +263,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         order, guessed = _csv._date_order([get(c, "date") for _, c in rows])
         for sep in sorted(guessed):
             how = "day/month" if order[sep] else "month/day"
-            warn.add(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                     f"settles it, so they were read as {how}. Check the dates if that's wrong.")
+            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
+                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
         # a money-in column counts only where a row holds a number in it (not a Yes/No refund flag)
         inflow = "refund" in cols and any(_claims_csv._money(get(c, "refund"), decimal_comma) for _, c in rows)
         read = []   # (day, payee, amount, paid with, memo, for, hsa, sign settled by the row's own columns, amount as written, chosen,

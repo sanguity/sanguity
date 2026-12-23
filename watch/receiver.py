@@ -88,7 +88,7 @@ encryption, and files sealed with an older key, are re-sealed with the current k
 Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
-import bisect, gzip, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+import bisect, gzip, io, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
 from itertools import accumulate
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -106,6 +106,7 @@ from server import glucose   # noqa: E402  (blood glucose, meters and CGMs, #181
 from server import cycle   # noqa: E402  (menstrual cycle tracking, opt-in, #183)
 from server import ecg   # noqa: E402  (ECG recordings and irregular rhythm notifications, #182)
 from server import hrzones   # noqa: E402  (a workout's heart rate, #197)
+from server.importers import common as importers_common   # noqa: E402  (json_cost_bytes: what a parse would take)
 from server import security   # noqa: E402  (the app's own throttle, for bad signatures, #222)
 
 DATA = os.environ.get("DATA", "/data")
@@ -155,6 +156,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 32 * 1024 * 1024
 BAD_FREE = 10   # bad signatures or secrets an address may send in 15 minutes before it waits (#222)
 IDLE = 30   # (#1221.2) seconds a connection may send nothing before it's closed
+MOST_CONNECTIONS = 256   # connections served at once, each on a thread of its own (the all-in-one container's app needs threads too); the next ones are closed
+HEAD_SECONDS = 60   # a request's head is all here within this, however steadily it comes (a body is read_paced's)
+REFUSED_SAID = 60   # seconds between two log lines about connections closed for the most
+MIN_FREE = 256 * 1024 ** 2   # room a disk keeps before an upload is taken (an upload may need 4 times its own size)
+PARSE_MEMORY = 768 * 1024 ** 2   # most memory an upload's parse is estimated to take (at 32 MB, honest uploads are estimated at 15 to 21 times their size; they take 5 to 9)
 PREAUTH_READS = 4   # (#1221.2) signed bodies read at once before their signature is checked; more are answered 503
 PREAUTH_RATE = 16 * 1024   # (#1221.2's review) bytes a second an unchecked body must average after IDLE's grace, else 408
 AUTH_READS = 4   # (#1482) uploads with a right secret read and parsed at once; more are answered 503
@@ -255,6 +261,8 @@ def reads_held():
     with _reads_lock:
         return sum(_reads.values())
 BUSY = b"Too many uploads are being checked at once. Try again in a minute."
+FULL = b"The server's disk is nearly full, so the upload was not kept. It will be taken once there is room."
+TOO_BIG = b"The upload would take more of the server's memory to read than health data does, so it was not read."
 SLOW = b"The upload came in too slowly, so it was stopped. Try again on a better connection."
 
 
@@ -416,6 +424,19 @@ def sequence(v):
     if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()):
         return None
     return int(v) if 0 <= v <= SEQ_MAX else None
+
+
+def totals_sent(p, kept):
+    """(#2043) The days of kept ({day: (sequence, its four figures)}) a phone app's upload sent just so: with that
+    sequence (0 where an older version kept none, as of 41.0) and those figures. A test upload, never folded in, sent none."""
+    if p.get("test"):
+        return set()
+    seq, days = p.get("sequence"), p.get("daily_totals")
+    seqs = {number(seq) or 0} | (set() if isinstance(seq, int) else {0})
+    return {t["date"] for t in (days if isinstance(days, list) else ())
+            if isinstance(t, dict) and isinstance(t.get("date"), str) and t["date"] in kept
+            and kept[t["date"]][0] in seqs
+            and kept[t["date"]][1] == [number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories")]}
 
 
 # (#1701) A signed upload as the Life Dashboard Protocol reads JSON (R29, R39, R42), before anything of it is kept; and
@@ -816,7 +837,7 @@ class Store:
         n += self._ecg_backfill()   # and its ECGs, once (#182)
         n += self._workout_hr_backfill()   # and its Health Auto Export workouts' heart rate, once (#197)
         n += self._meds_backfill()   # and its medication doses, once (#235)
-        n += self._iphone_backfill()   # and its iPhone's glucose and cycle records made the iPhone's, once (#1966)
+        n += self._iphone_backfill()   # and its iPhone's glucose, cycle records and daily totals made the iPhone's, once (#1966, #2043)
         saved = self.meta("saved")
         if self.loaded and not saved:
             return n   # a database from before snapshots: it was written as uploads came in, so it is current
@@ -1084,6 +1105,7 @@ class Store:
             self.meta("glucose", 1)   # a new database: every upload's glucose is folded in as it comes
             self.meta("glucose_hourly", 1)   # and its summaries have each CGM day's hours from the first (#303)
             self.meta("iphone_rows", 1)   # and an iPhone's readings and cycle records are its own (#1966)
+            self.meta("iphone_totals", 1)   # and its daily totals (#2043)
 
     def _glucose_hc(self, c, p, tz):
         n, skipped = glucose.from_health_connect(c, p, tz, ld_app(sender(p)))   # kept as its sender's (#1966)
@@ -1139,25 +1161,52 @@ class Store:
         """(#1966) A database from before an iPhone's glucose and cycle records were kept as its own: those its uploads in
         raw/ sent are made so, once, or its next ones would count as another phone's, and one sent again corrected would
         stand beside the old. Rows only change hands: none is added (nothing deleted since comes back, whatever is
-        missing from raw/), and one no upload here sent stays as it was. Killed before the snapshot, it's done again.
-        Returns 1 when it read raw/, so the snapshot keeps that it did, else 0."""
-        if not self.loaded or self.meta("iphone_rows") is not None:
+        missing from raw/), and one no upload here sent stays as it was. (#2043) Its daily totals from before #1944 too,
+        in the same read, under a mark of their own: a database may have had the first done already. Killed before the
+        snapshot, it's done again. Returns 1 when it read raw/, so the snapshot keeps that it did, else 0."""
+        if not self.loaded:
             return 0
-        self.meta("iphone_rows", 1)
         c = self.db.cursor()
-        old = c.execute("SELECT EXISTS(SELECT 1 FROM glucose WHERE app='hc') OR EXISTS(SELECT 1 FROM cycle WHERE app='hc')").fetchone()[0]
-        for _, path in raw_files(self.slot) if old else ():
+        rows = self.meta("iphone_rows") is None and c.execute(
+            "SELECT EXISTS(SELECT 1 FROM glucose WHERE app='hc') OR EXISTS(SELECT 1 FROM cycle WHERE app='hc')").fetchone()[0]
+        totals = {} if self.meta("iphone_totals") is not None else {
+            d: (number(seq) or 0, [number(v) for v in vals]) for d, seq, *vals in c.execute(
+                "SELECT day, seq, steps, distance, active_cal, total_cal FROM totals WHERE sender=?", (ANDROID,))}
+        due = bool(rows or totals)
+        placed, others = set(), []   # the days an iPhone's upload sent as they're kept; the uploads that may be Android's
+        for _, path in raw_files(self.slot) if due else ():
             try:
                 body = read_raw(path)
-                if IOS.encode() in body and isinstance(p := json.loads(body), dict) and sender(p) == IOS:
-                    glucose.from_before(c, p)
-                    cycle.from_before(c, p)
+                p = json.loads(body) if IOS.encode() in body else None
+                if isinstance(p, dict) and sender(p) == IOS:
+                    if totals:
+                        placed |= totals_sent(p, totals)
+                    if rows:
+                        glucose.from_before(c, p)
+                        cycle.from_before(c, p)
+                elif totals and b'"daily_totals"' in body:
+                    others.append(path)
             except Exception as e:   # (#1543) not its path: that names the slot; nor that there are cycle records
                 log("skip an archived upload it can't read", type(e).__name__)
+        for path in others if placed else ():   # only with both phones: a day Android's sent just the same is Android's
+            try:
+                p = json.loads(read_raw(path))
+                if isinstance(p, dict) and sender(p) is None:
+                    placed -= totals_sent(p, totals)
+            except Exception as e:
+                log("skip an archived upload it can't read", type(e).__name__)
+        for d in placed:
+            own = c.execute("SELECT seq FROM totals WHERE day=? AND sender=?", (d, IOS)).fetchone()
+            if own is None or (number(own[0]) or 0) < totals[d][0]:
+                c.execute("UPDATE OR REPLACE totals SET sender=? WHERE day=? AND sender=?", (IOS, d, ANDROID))
+            else:   # the iPhone sent the day again since: the newer figure is there
+                c.execute("DELETE FROM totals WHERE day=? AND sender=?", (d, ANDROID))
+        self.meta("iphone_rows", 1)
+        self.meta("iphone_totals", 1)
         self.db.commit()
-        if old:
+        if due:
             log("checked the archived uploads once for what an iPhone sent, kept as the iPhone's now")
-        return old
+        return int(due)
 
     # ------------------------------------------------------------ ECGs and irregular rhythm notifications (#182, server/ecg.py)
     def _ecg_init(self):
@@ -2224,7 +2273,50 @@ def received_start(store):
         log("FAILED to check when", slot or "first profile", "last received an upload", quiet(e))
 
 
+class _InTime(io.RawIOBase):
+    """A connection's bytes. A request's head is read within HEAD_SECONDS in all; once it's here `until` is None and the
+    socket's own timeout is all there is."""
+    def __init__(self, sock):
+        self.sock, self.until = sock, None
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        if self.until is not None:
+            left = self.until - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("the head took too long")
+            self.sock.settimeout(min(IDLE, left))
+        return self.sock.recv_into(b)
+
+
 class Server(ThreadingHTTPServer):
+    def __init__(self, *a, **kw):
+        self.slots = threading.BoundedSemaphore(MOST_CONNECTIONS)
+        self.refused, self.said = 0, None
+        super().__init__(*a, **kw)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):   # all the places are taken: this one is closed, and said now and then
+            self.refused += 1
+            now = time.monotonic()
+            if self.said is None or now - self.said >= REFUSED_SAID:
+                log(f"closed: too many connections open at once ({MOST_CONNECTIONS}); {self.refused} closed since the last line")
+                self.said, self.refused = now, 0
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:   # no thread to answer it: its place given back
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
     def handle_error(self, request, client_address):   # in place of socketserver's traceback on stderr (#592)
         log("FAILED to answer", client_address[0], quiet(sys.exc_info()[1]))
 
@@ -2232,6 +2324,25 @@ class Server(ThreadingHTTPServer):
 class H(BaseHTTPRequestHandler):
     server_version = "watch-receiver"
     timeout = IDLE   # (#1221.2) a socket silent this long is closed (handle_one_request's TimeoutError), its read let go
+
+    def setup(self):
+        super().setup()
+        self.rfile.close()   # (the socket's own reader: its place in the socket's count given back)
+        self.timed = _InTime(self.connection)
+        self.rfile = io.BufferedReader(self.timed)
+
+    def handle_one_request(self):
+        self.timed.until = time.monotonic() + HEAD_SECONDS
+        super().handle_one_request()
+
+    def parse_request(self):
+        ok = super().parse_request()
+        self.timed.until = None   # the head is here: the body is timed by read_paced
+        try:
+            self.connection.settimeout(self.timeout)
+        except OSError:
+            pass
+        return ok
 
     def _send(self, code, msg=b""):
         self.send_response(code)
@@ -2328,6 +2439,10 @@ class H(BaseHTTPRequestHandler):
         # (#1701) signed, as the Life Dashboard Protocol sends, or with X-Signature beside a right bearer secret (it has
         # said it speaks the protocol: lead, 2026-12-18); a bearer one alone is Health Auto Export's
         signed = body is not None or bool((self.headers.get("X-Signature") or "").strip())
+        free = shutil.disk_usage(DATA).free
+        if free < max(MIN_FREE, 4 * n):   # the disk is nearly full: nothing is kept, and the phone tries again later (5xx)
+            log("refused: the disk is nearly full, from", who)
+            return self._refuse(503, 900, FULL)
         if body is None:   # (#1482) paced as an unchecked one is, as its read holds one of AUTH_READS
             try:
                 body = read_paced(self.connection, self.rfile, n, self.timeout)
@@ -2340,6 +2455,9 @@ class H(BaseHTTPRequestHandler):
             if body is None:   # it went before its body was all here
                 self.close_connection = True
                 return
+        if importers_common.json_cost_bytes(body) > PARSE_MEMORY:   # (as an importer's json_cost, before anything parses it)
+            log("refused: an upload too large to read, from", who)
+            return self._refuse(413, 0, TOO_BIG)
         why = refusal(body, signed)   # (#1701) nothing kept of it: nested past 64 levels, not an object, or (signed) not R29's
         if why:
             log(f"refused: an upload {why}, from", who)   # (so an owner whose phone shows failures finds why; no words of it)

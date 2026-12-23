@@ -382,6 +382,8 @@ class Pwa(unittest.TestCase):
         self.assertEqual(({types[e] for e in (".css", ".js", ".json", ".svg")} | {"application/javascript"}) - gzipped, set(),
                          "a type nginx.conf's gzip_types leaves out")
         self.assertRegex(self.nginx, r"(?m)^\s*gzip_min_length 1024;")
+        self.assertEqual(re.findall(r"(?m)^\s*location (\S+) \{ gzip_comp_level (\d); \}$", self.nginx), [("/css/", "5"), ("/js/", "5")],
+                         "(#1321) the stylesheets and scripts at level 5; tests/test_performance.py's nginx_level reads these lines")
 
     def test_the_sign_in_and_setup_forms_post_and_a_too_early_post_is_refused_unlogged(self):
         for page in ("login", "setup"):
@@ -743,7 +745,7 @@ var boot = async () => {   // app.js boot(), the asks alone
   const pid = me.profiles[0].id;
   api('explanations'); api('lab-test-pages');
   await api(`profiles/${pid}/data`);
-  for (const p of ['settings', 'watch', 'latest/seen', 'cycle']) await api(`profiles/${pid}/${p}`);
+  for (const p of ['settings', 'watch', 'latest/seen', 'cycle', 'news']) await api(`profiles/${pid}/${p}`);
   return {status: m.status};
 };
 """
@@ -760,7 +762,7 @@ var boot = async () => {   // app.js boot(), the asks alone
           return {calls: REAL_CALLS, got, left: sgEarlyEnd.left, cancelled: CANCELLED};
         })()"""
         owner = "{user: {}, profiles: [{id: 7, role: 'owner'}]}"
-        records = ["api/profiles/7/" + p for p in ("data", "settings", "watch", "latest/seen", "cycle")]
+        records = ["api/profiles/7/" + p for p in ("data", "settings", "watch", "latest/seen", "cycle", "news")]   # (news: owner OK 2026-12-22, #1321)
         for first in ("true", "false"):
             with self.subTest(me_answers_first=first):
                 out = page_js(run % (owner, 200, first), ["early.js"], pre)
@@ -787,6 +789,44 @@ var boot = async () => {   // app.js boot(), the asks alone
             })()""" % owner, ["early.js"], pre)
             self.assertEqual(sorted(out["cancelled"]), sorted(records[1:] + ["api/explanations", "api/lab-test-pages"]))
             self.assertEqual(out["more"], 0)
+
+    def test_whats_new_and_the_workout_visits_are_asked_early(self):
+        # (#1321) both read the records .../data puts together, so neither is asked before it answers; the visits only once
+        # the settings, before or after the records, say there are workout rules; none after a refused .../data or one with
+        # no records (204: the boot may open the guide). The page's own ask takes each, a failed one too: asked once
+        # weakened: fetch is a stand-in, so which answer comes first is exact; early_requests_check loads the real page
+        from pagejs import page_js
+        pre = r"""
+var CALLS = [], ANSWER = {}, window = {}, location = {search: '', hash: ''};
+var localStorage = {getItem() { return null; }};
+var reply = (body, status = 200) => { const r = {ok: status < 400, status, body: {cancel: async () => {}}, json: async () => body}; r.clone = () => ({...r}); return r; };
+window.fetch = input => { CALLS.push(input); return new Promise(ok => { ANSWER[input] = ok; }); };
+var ticks = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+var later = () => CALLS.filter(c => /news|visit-workouts/.test(c));
+"""
+        run = r"""(async () => {
+          ANSWER['api/me'](reply({user: {}, profiles: [{id: 7, role: 'viewer'}]}));
+          await ticks();
+          const seen = [later()];
+          for (const [part, body, status] of %s) { ANSWER['api/profiles/7/' + part](reply(body, status)); await ticks(); seen.push(later()); }
+          const asked = later(), took = [];
+          for (const path of asked) {
+            ANSWER[path](reply({}, 502));
+            await ticks();
+            took.push((await window.fetch(path, {cache: 'no-store', credentials: 'same-origin', headers: {}})).status);
+          }
+          return {seen, took, again: later().length - asked.length};
+        })()"""
+        news, visits = "api/profiles/7/news", "api/profiles/7/visit-workouts"
+        rules, none = '["settings", {visitWorkouts: [{match: "physical therapy"}]}, 200]', '["settings", {visitWorkouts: []}, 200]'
+        for steps, want in ((f'[["data", {{}}, 200], {rules}]', [[], [news], [news, visits]]),
+                            (f'[{rules}, ["data", {{}}, 200]]', [[], [], [news, visits]]),
+                            (f'[["data", {{}}, 200], {none}]', [[], [news], [news]]),
+                            (f'[{rules}, ["data", {{}}, 502]]', [[], [], []]),
+                            (f'[{rules}, ["data", null, 204]]', [[], [], []]),
+                            (f'[["data", {{}}, 200], ["settings", {{}}, 502]]', [[], [news], [news]])):
+            with self.subTest(steps):
+                self.assertEqual(page_js(run % steps, ["early.js"], pre), {"seen": want, "took": [502] * len(want[-1]), "again": 0})
 
     def test_save_before_restore_leaves_saved_view_alone(self):
         # (#1968) clicking a tab while the page loads can call save() before restore() has read ht-state:<profile>
@@ -1069,6 +1109,22 @@ var $ = stub;
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
         self.assertEqual(got, [c[1] for c in cases], list(zip(cases, got)))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+    def test_el_leaves_direction_controls_out_of_a_tooltip_as_of_every_other_said_word(self):
+        with open(os.path.join(WWW, "js", "util.js"), encoding="utf-8") as f:
+            util = f.read()
+        src = util[util.index("const BIDI_CONTROLS"):util.index("/* the background to a part of a page")]
+        script = """
+        const mk = t => ({a: {}, setAttribute(k, v) { this.a[k] = String(v); }, addEventListener() {}, append() {}, style: {},
+                          set textContent(v) { this.t = v; }});
+        const document = {createElement: mk, createElementNS: (n, t) => mk(t), createTextNode: t => ({nodeType: 3, t})};
+        const el = new Function("document", process.argv[1] + ";return el")(document);
+        const s = "Glucose \u202elamron", e = el("th", {"data-tip": s, "aria-label": s, title: s, text: s});
+        console.log(JSON.stringify([e.t, e.a.title, e.a["aria-label"], e.a["data-tip"]]));"""
+        r = subprocess.run(["node", "-e", script, src], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["Glucose lamron"] * 4)
 
     def test_me_says_when_the_sign_in_ends(self):
         self.assertEqual(self.served["login"], 200)

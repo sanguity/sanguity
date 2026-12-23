@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, clock, config, crypto, db as dbm, diagnostic, doc_add, doccat, docrules, docsuggest, export, main, ocr, pdfdoc  # noqa: E402
+from server import accounts, clock, config, crypto, db as dbm, diagnostic, doc_add, doccat, docrules, docsuggest, documents, export, main, ocr, pdfdoc  # noqa: E402
 from server import profiles as prof, records, uploads  # noqa: E402
 
 db = None
@@ -434,6 +434,16 @@ class Running(unittest.TestCase):
         out, _ = docrules.run([ins_rule()], {"kind": "other", "filed": False, "from": "Someone (fictional)", "tags": [2]}, self.pp, {1, 2})
         self.assertEqual((out["kind"], out["from"], out["tags"]), ("insurance", INSURER, [2, 1]), "nothing in the Inbox is a person's")
 
+    def test_a_letter_of_an_appeal_keeps_its_kind_in_the_inbox(self):
+        out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": False}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"], "kind" in out["ruled"], out["from"], out["tags"]), ("appeal", False, False, INSURER, [1]))
+        out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": True}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"]), ("appeal", False))
+
+    def test_an_appeal_a_rule_set_can_be_corrected_by_that_rule(self):
+        out, did = docrules.run([ins_rule()], {"kind": "appeal", "filed": False, "ruled": {"kind": [10, "appeal"]}}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"]), ("insurance", True))
+
     def test_the_first_rule_wins(self):
         bill = ins_rule(11, 0, kind="bill", tags=[], **{"from": ""})
         out, _ = docrules.run([ins_rule(10, 1), bill], {"filed": True}, self.pp, {1})
@@ -577,6 +587,57 @@ class Served(RouteCase):
         self.assertEqual(doccat.clean({"note": "n"}, set(), was), {**was, "note": "n"}, "ruled and suggest kept by any other change")
         self.assertEqual(doccat.clean({"ruled": {}, "kind": "bill"}, set(), was)["ruled"], was["ruled"], "ruled is never a change's")
 
+
+    def doc_row(self):
+        return doccat.row(db, self.pid, self.KEY)["body"]
+
+    def details(self, **body):
+        return self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{self.doc}/details", body)
+
+    @property
+    def doc(self):
+        e = self.served()[1]
+        return documents.DOC_URL.search(json.loads(records.details(db, self.pid, [e["id"]])[0])["details"][str(e["id"])]["url"]).group(1)
+
+    def test_saving_details_keeps_a_tag_added_since_the_page_loaded(self):
+        a = self.make_rule()
+        self.put({"kind": "insurance", "tags": [self.ins], "filed": True, "ruled": {"kind": [a, "insurance"], "tags": {str(self.ins): a}}})
+        r = self.details(add_tags=[self.den])   # the page loaded before the rule's Insurance was there, and ticks Dental
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.doc_row()["tags"], [self.ins, self.den])
+        self.assertEqual(self.doc_row()["ruled"]["tags"], {str(self.ins): a}, "the rule's tag is still the rule's")
+        self.assertEqual(self.details(remove_tags=[self.den]).status_code, 200)
+        self.assertEqual(self.doc_row()["tags"], [self.ins])
+        self.assertEqual(self.details(remove_tags=[self.den], add_tags=[self.den, self.den]).status_code, 200)   # as the row is now
+        self.assertEqual(self.doc_row()["tags"], [self.ins], "unticked wins")
+        for bad in ({"add_tags": [999999]}, {"add_tags": [True]}):
+            self.assertEqual(self.details(**bad).status_code, 400 if bad != {"add_tags": [True]} else 422, bad)
+        self.assertEqual(self.details(remove_tags=[999999], note="typed").status_code, 200, "a tag deleted since, or another profile's, is nothing to untick")
+        self.assertEqual(self.doc_row()["note"], "typed")
+        self.assertEqual(self.doc_row()["tags"], [self.ins])
+        self.assertEqual(self.details(tags=[self.den]).status_code, 200, "the whole list, from an older page")
+        self.assertEqual(self.doc_row()["tags"], [self.den])
+
+    def test_details_changed_away_and_back_is_the_persons(self):
+        a = self.make_rule()
+        self.put({"kind": "insurance", "from": INSURER, "tags": [self.ins], "filed": True,
+                  "ruled": {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a}}})
+        self.assertEqual(self.details(kind="bill", **{"from": "Me"}, remove_tags=[self.ins]).status_code, 200)
+        self.assertEqual(self.details(kind="insurance", **{"from": INSURER}, add_tags=[self.ins]).status_code, 200)
+        self.assertNotIn("ruled", self.doc_row(), "chosen again by the person: no longer the rule's")
+        self.put({"kind": "insurance", "from": INSURER, "tags": [self.ins], "filed": True,
+                  "ruled": {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a}}})
+        self.assertEqual(self.details(kind="letter", **{"from": "Me"}).status_code, 200)
+        self.assertEqual(self.doc_row()["ruled"]["kind"], [a, "insurance"], "a different value keeps the entry")
+
+    def test_a_choice_that_equals_a_rules_is_the_persons(self):
+        a = self.make_rule()
+        ruled = {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a, str(self.den): a}}
+        body = {"kind": "insurance", "from": INSURER, "tags": [self.ins, self.den], "filed": True, "ruled": ruled}
+        self.put(body)
+        r = self.call("eddie", "POST", f"/api/profiles/{self.pid}/documents/bulk", {"docs": [self.doc], "kind": "insurance", "add_tags": [self.ins]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.doc_row()["ruled"], {"from": [a, INSURER], "tags": {str(self.den): a}})
 
 
 T = datetime.date(2026, 12, 18)
@@ -1057,6 +1118,58 @@ class Applying(RouteCase):
     def docs(self):
         data = json.loads(records.served(db, self.pid))
         return {e["title"]: e["doc"] for e in data["events"]}
+
+    def test_access_ended_or_lowered_as_a_write_starts_writes_nothing(self):   # (#1398) checked again under the write lock
+        roots, doc = f"/api/profiles/{self.pid}", self.doc["Paper 5"]
+        up = uploads.create(db, self.pid, UID["robin"])
+        uploads.add_file(db, self.pid, up, "late.pdf", io.BytesIO(letter("A fictional late letter")))
+        uploads.finish(db, self.pid, up)
+        up2 = uploads.create(db, self.pid, UID["robin"])
+        uploads.add_file(db, self.pid, up2, "mine.pdf", io.BytesIO(letter("A fictional letter to delete")))
+        uploads.finish(db, self.pid, up2)
+        mine = doc_add.add(db, self.pid, {"id": UID["robin"], "username": "robin"}, up2, ["mine.pdf"])["added"][0]["doc"]
+        self.addCleanup(lambda: doc_add.delete(db, self.pid, mine, {"id": UID["robin"], "username": "robin"}))
+        ev = {e["title"]: e["id"] for e in json.loads(records.served(db, self.pid))["events"]}
+        linked = self.call("robin", "POST", f"{roots}/documents/{doc}/links", {"rec": {"type": "event", "id": ev["Paper 9"]}}).json()["links"][-1]["h"]
+        self.assertEqual(self.call("robin", "PUT", roots + "/keydocs", {"event": ev["Paper 8"], "kind": "poa"}).status_code, 200)
+        applied = self.apply(False, who="robin").json()
+        calls = [("POST", f"{self.base}/{self.a}/apply", {"dry": False}), ("POST", f"{self.base}/{self.a}/undo", {"undo": applied["undo"]}),
+                 ("POST", self.base, {**RULE, "tags": [self.ins]}), ("PUT", f"{self.base}/{self.a}", {"on": False}),
+                 ("DELETE", f"{self.base}/{self.a}", None), ("POST", roots + "/doc-tags", {"name": "Late (fictional)", "colour": 1}),
+                 ("PUT", f"{roots}/doc-tags/{self.den}", {"name": "Renamed (fictional)"}), ("DELETE", f"{roots}/doc-tags/{self.den}", None),
+                 ("PUT", f"{roots}/documents/{doc}/details", {"note": "late"}), ("POST", roots + "/documents/bulk", {"docs": [doc], "from": "late"}),
+                 ("POST", roots + "/documents/add", {"upload": up, "files": ["late.pdf"]}),
+                 ("POST", f"{roots}/documents/{doc}/read-results", None), ("DELETE", f"{roots}/documents/{mine}", None),
+                 ("POST", f"{roots}/documents/{doc}/links", {"rec": {"type": "event", "id": ev["Paper 6"]}}),
+                 ("DELETE", f"{roots}/documents/{doc}/links/{linked}", None),
+                 ("PUT", roots + "/keydocs", {"event": ev["Paper 7"], "kind": "poa"}), ("DELETE", f"{roots}/keydocs/{ev['Paper 8']}", None),
+                 ("PUT", roots + "/emergency", {"card": {}}), ("PUT", roots + "/person", {"sex": "female"})]
+        tables = ("doc_rules", "doc_catalog", "doc_tags", "doc_links", "documents", "jobs", "uploads", "activity", "settings")
+        count = lambda: [db.execute(f"SELECT COUNT(*) FROM {t}" + (" WHERE state<>'discarded'" if t == "uploads" else "")).fetchone()[0]
+                                        for t in tables] + \
+            [sorted(crypto.dec(r[0]) for r in db.execute("SELECT body FROM doc_catalog"))]
+        real = dbm.transaction
+        for role, want in (("viewer", 403), (None, 404)):
+            for method, url, body in calls:
+                hit = []
+
+                @contextlib.contextmanager
+                def late(conn):   # weakened: the person's role changes in the moment before the write lock is taken
+                    if not hit:
+                        hit.append(1)
+                        db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["eddie"], self.pid))
+                        if role:
+                            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (UID["eddie"], self.pid, role))
+                    with real(conn) as c:
+                        yield c
+                before = count()
+                try:
+                    with mock.patch.object(dbm, "transaction", late):
+                        r = self.call("eddie", method, url, body)
+                finally:
+                    db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["eddie"], self.pid))
+                    db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (UID["eddie"], self.pid))
+                self.assertEqual((r.status_code, count()), (want, before), (role, method, url, r.text[:120]))
 
     def test_dry_counts_and_writes_nothing(self):
         before, logged = self.bodies(), len(self.logged())

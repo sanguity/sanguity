@@ -31,9 +31,14 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
 
   sections   chosen from SECTIONS; each says plainly what it shows on the owner's form, and the link's page says
              SHORT's one line instead (#1375)
-  labs       for "results": the lab series to show, by name; empty = every lab
+  labs       for "results": the lab series to show, by name; empty = every lab. Those ticked and no
+             other: a test's results in a unit that can't be converted to its chart's are a series of their own, named
+             for it (#1648), offered beside it. The owner's list says where a test shown has some in a unit the link
+             doesn't show (other_units); the link never does (_picked)
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
-             are also only those from the day of the view on.
+             are also only those from the day of the view on. Days and times are those of the owner who made the link
+             (their time zone, #1671), as their pages say them; a time worked out in it says its offset ("UTC−8"),
+             never the zone, whose name can tell the maker's city.
   seenAs     (#1678) the name the link's page is headed by, where its maker gave one other than the profile's;
              without it (as in every link made before it was asked), the profile's name as it reads at the view
 
@@ -52,7 +57,7 @@ the sharing port too; any other answers there as a wrong token does, and opens o
 import json, re, unicodedata
 from datetime import date
 
-from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary
+from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
 from .importers import common
 
 SECTIONS = [   # #576: each line names everything its page shows, and _build sends nothing more (test_share_links.py ties them)
@@ -63,7 +68,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
     ("results", "Lab results", "each test by the profile's name for it and its reports' name, under its panel: each result's "
                 "date, value and unit (or its words, such as Negative), with the reference range printed on its own report and its flag (the report's, or worked out "
                 "against that range where it prints none), how many there are, "
-                "a trend line and a chart of each test's history"),   # (#302; no issue number in the words, #650; #1236: a result in words, no
+                "a trend line and a chart of each test's history, all in the unit shown"),   # (#302; no issue number in the words, #650; #1236: a result in words, no
                 # longer than it was: one more line under the heading moved a printed year's page breaks, #501)
     ("medications", "Medications", "the name and its status in the records, its strength, the instructions, and the dates it was started "
                     "and stopped; each one taken in the dates chosen, so one started before them is listed too"),
@@ -87,7 +92,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
 SECTION_IDS = [s for s, _, _ in SECTIONS]
 SHORT = {   # #1375: the link's page says one plain line under each heading, not the form's long one above (sent as "what")
     "visits": "Each visit and hospital stay, with its details.",
-    "results": "Each test's latest result. A test's name opens its history.",
+    "results": "Each test's latest result, in the unit shown. A test's name opens its history.",
     "medications": "Each medication, with its instructions and dates.",
     "procedures": "Each procedure, imaging study and report, by date and title.",
     "appointments": "Appointments from today on.",
@@ -216,17 +221,64 @@ def _out(db, r, now):
             "views": r["views"], "last_viewed": r["last_viewed"], "state": state, "internet": bool(r["internet"])}
 
 
-def listing(db, pid):
-    """The profile's links, newest first, working or ended within KEEP_ENDED_DAYS (never their tokens)."""
+def listing(db, pid, uid=None):
+    """The profile's links, newest first, working or ended within KEEP_ENDED_DAYS (never their tokens); a working one
+    with "otherUnits" where there are some (other_units), by the names uid, the owner asking, sees labs by."""
     stop_unowned(db, pid)
-    now = dbm.now()
-    return [_out(db, r, now) for r in db.execute("SELECT * FROM share_links WHERE profile_id=? ORDER BY id DESC", (pid,))]
+    now, data, out = dbm.now(), None, []
+    for r in db.execute("SELECT * FROM share_links WHERE profile_id=? ORDER BY id DESC", (pid,)).fetchall():
+        x = _out(db, r, now)
+        if x["state"] == "active" and x["labs"] and "results" in x["sections"]:
+            data = data if data is not None else json.loads(records.served(db, pid) or "{}")
+            if (more := other_units(db, r, data, settings.merged(db, pid, uid).get("labNicknames") or {})):
+                x["otherUnits"] = more
+        out.append(x)
+    return out
+
+
+def other_units(db, link, data, nick):
+    """(#1648) For the owner's list, never the link: the tests a link shows that also have results, in its dates, in a
+    unit's series it doesn't show: [{"lab": the test's name as shown, "unit"}], so the owner can make another."""
+    scope, day = json.loads(crypto.dec(link["scope"])), summary.days(db, link["created_by"])
+    labs, out = [s for s in data.get("labs") or [] if isinstance(s, dict) and not s.get("watch")], {}
+    here = _picked(db, link["profile_id"], scope, labs)
+    shown, tests = {id(s) for s in here}, {units.test_of(s) for s in here}   # (the series themselves: two codes' can be in one unit)
+    for s in labs:
+        test = units.test_of(s)
+        if id(s) not in shown and test in tests \
+                and any(isinstance(p, list) and p and _in(day(p[0]), scope) for p in [*(s.get("pts") or []), *(s.get("txt") or [])]):
+            out.setdefault((test, common.unit_key(s.get("unit"))),
+                           {"lab": _text(common.display_name(test, nick, data.get("labNames") or {}), 200), "unit": _text(units.said(s.get("unit")), 50)})
+    return list(out.values())
 
 
 # (#1695) a link made since lab-aliases.json's "learned" spellings are charted as their lab: its labs picked by the names
 # they're charted under then (ALT: every result charted as ALT). One made before has none: its labs are matched against
 # the names its results were charted under before ("ALT (SGPT)", "ALT"), so it keeps showing only what it showed
 LABS_AS, CHARTED = "labsAs", "charted"
+# (#1648) a link made since a test's results in a unit that can't be converted to its chart's are a series named for it
+# ("Vitamin D, 25-OH (nmol/L)", units.name_apart), offered in the form beside the test's own: exactly the series ticked,
+# by name. One made before had no such choice: its picks bring each unit's, as they did then
+TICKED = "ticked"
+
+
+def _picked(db, pid, scope, labs):
+    """The lab series a link shows: every one, or those it picks (scope's "labs"), by the name each went by as the link
+    was made (LABS_AS)."""
+    pick, as_ = set(scope["labs"]), scope.get(LABS_AS)
+    if not pick:
+        return labs
+    labs = [s for s in labs if isinstance(s, dict)]
+    if as_ is None:
+        # (#1695) a link made before: each series by the name it was charted under then (a series of "ALT (SGPT)"
+        # charted as ALT since is "ALT (SGPT)"'s), so it shows only what it showed, by the name it's charted under now
+        return [s for s in labs if (s.get(labmap.JOINED_FROM) or units.test_of(s)) in pick]
+    if any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
+        # (#1695) a link made since that picked a name charted as its lab since ("ALT (SGPT)", picked while it was the
+        # only ALT): that lab, as a link made since picks it, so it isn't left blank
+        joined = labmap.joined_names(db, pid)
+        pick |= {joined[n] for n in pick if n in joined}
+    return [s for s in labs if (units.test_of(s) if as_ == CHARTED else s.get("name")) in pick]
 
 
 def working(db, pid, now=None):
@@ -238,7 +290,7 @@ def working(db, pid, now=None):
 def create(db, pid, who, label, scope, hours, internet=False):
     """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row. internet
     (#1339): it may be opened through the sharing port."""
-    scope = {**scope, LABS_AS: CHARTED}   # (#1695)
+    scope = {**scope, LABS_AS: TICKED}   # (#1695, #1648)
     _prune(db, pid)
     now = dbm.now()
     if working(db, pid, now) >= MAX_ACTIVE:
@@ -326,8 +378,8 @@ def photo(db, link, photo_id):
     scope = json.loads(crypto.dec(link["scope"]))
     if "journal_photos" not in scope["sections"] or "journal" not in scope["sections"]:
         return None
-    pid = link["profile_id"]
-    if not any(p.get("id") == photo_id for j in journal.listing(db, pid) if _in(summary._day(j.get("t")), scope)
+    pid, day = link["profile_id"], summary.days(db, link["created_by"])   # (as _build's)
+    if not any(p.get("id") == photo_id for j in journal.listing(db, pid) if _in(day(j.get("t")), scope)
                for p in j.get("photos") or []):
         return None
     return journal_photos.get(db, pid, photo_id)
@@ -388,6 +440,9 @@ def _build(db, link, today, section):
     scope, pid = json.loads(crypto.dec(link["scope"])), link["profile_id"]
     if section:   # only that section's records are read and built
         scope = {**scope, "sections": [section]}
+    day, tz = summary.days(db, link["created_by"]), summary.time_zone(db, link["created_by"])   # (#1671) its maker's days
+    at = lambda t: _text(summary.local_time(t, tz), 25)   # noqa: E731
+    when = lambda t: {"t": at(t), **({"offset": o} if (o := summary.utc_offset(t, tz)) else {})}   # noqa: E731 (where the page says a time of day)
     today = today or settings.local_now(db, link["created_by"]).date().isoformat()
     body = records.served(db, pid)
     data = json.loads(body) if body else {}
@@ -398,9 +453,9 @@ def _build(db, link, today, section):
     want = set(scope["sections"])
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)
-        got = [{"t": _text(e.get("t"), 25), "kind": e.get("k"), "title": _text(e.get("title"), 300),
-                **({"end": _text(e.get("end"), 25) or None, "sub": _text(e.get("sub"), 300)} if more else {})}
-               for e in events if e.get("k") in kinds and _in(summary._day(e.get("t")), scope)]
+        got = [{**(when(e.get("t")) if more and not e.get("end") else {"t": at(e.get("t"))}), "kind": e.get("k"), "title": _text(e.get("title"), 300),
+                **({"end": at(e.get("end")) or None, "sub": _text(e.get("sub"), 300)} if more else {})}
+               for e in events if e.get("k") in kinds and _in(day(e.get("t")), scope)]
         return sorted(got, key=lambda r: r["t"], reverse=True)
 
     if "visits" in want:
@@ -429,29 +484,16 @@ def _build(db, link, today, section):
         return cfg
 
     if "results" in want:   # (#289) each lab by the profile's name for it (Settings → Names, else Sanguity's: #1332), with its panel; v: the number, lo and hi its range's, for a sparkline (#299)
-        rdata, pick, nick, shown = data, set(scope["labs"]), owners().get("labNicknames") or {}, data.get("labNames") or {}
-        if pick and scope.get(LABS_AS) != CHARTED:
-            # (#1695) a link made before: each series by the name it was charted under then (a series of "ALT (SGPT)"
-            # charted as ALT since is "ALT (SGPT)"'s), so it shows only what it showed, by the name it's charted under now
-            then = lambda s: s.get(labmap.JOINED_FROM) or s.get("name")   # noqa: E731
-            kept = [s for s in data.get("labs") or [] if isinstance(s, dict) and then(s) in pick]
-            rdata, pick = {**data, "labs": kept}, {s["name"] for s in kept if s.get("name")}
-            pick = pick or {""}   # (none of them charted now: nothing, not every lab)
-        elif any(isinstance(n, str) and " ".join(n.split()).lower() in common.learned_alias() for n in pick):
-            # (#1695) a link made since that picked a name charted as its lab since ("ALT (SGPT)", picked while it was the
-            # only ALT): that lab, as a link made since picks it, so it isn't left blank
-            joined = labmap.joined_names(db, pid)
-            pick |= {joined[n] for n in pick if n in joined}
+        nick, shown = owners().get("labNicknames") or {}, data.get("labNames") or {}
+        rdata = {**data, "labs": _picked(db, pid, scope, data.get("labs") or [])}
         panel = {}
         for s in rdata.get("labs") or []:
             if isinstance(s, dict) and s.get("name") and s.get("panel") and not s.get("watch"):
                 panel.setdefault(s["name"], _text(s["panel"], 120))
         labs = []
-        for s in summary.each(summary._series(rdata)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
+        for s in summary.each(summary._series(rdata, day=day)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
-            if pick and name not in pick:
-                continue
-            pts = [{"t": _text(p["t"], 25), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
+            pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
                     "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
                     **({"reported": _text(p["reported"], 120)} if p.get("reported") else {})}   # (#1540: shown in another unit)
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
@@ -462,32 +504,38 @@ def _build(db, link, today, section):
         # (#1236) each test's results given in words ("Negative", "No growth": a series' txt, [time, words]) in the
         # link's dates, newest first: with its results above, or a test of its own where it has none (a profile of
         # such results alone said "No lab results in this range")
-        words = {}
+        words, unsure = {}, []
         for s in rdata.get("labs") or []:
-            if not isinstance(s, dict) or not s.get("name") or s.get("watch") or (pick and s["name"] not in pick):
+            if not isinstance(s, dict) or not s.get("name") or s.get("watch"):
                 continue
-            for x in s.get("txt") or []:
-                if isinstance(x, list) and len(x) >= 2 and _in(summary._day(x[0]), scope) and _text(x[1]):
-                    words.setdefault(s["name"], []).append({"t": _text(x[0], 25), "value": _text(x[1])})
+            for n, x in enumerate(s.get("txt") or []):
+                if isinstance(x, list) and len(x) >= 2 and _in(day(x[0]), scope) and _text(x[1]):
+                    words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n)})   # (its own report's flag)
         for name, said in words.items():
-            said = sorted({(w["t"], w["value"]): w for w in said}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
+            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)
             if lab is None:
                 lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",
                        **({"renamed": True} if common.renamed(name, nick, shown) else {}), "results": []}
                 labs.append(lab)
-            lab["texts"] = said
+            # (#1236) a test whose latest is in words that may be flagged on their report or not: named, for the page's headline
+            last = next((w for w in said if w["t"][:10] <= today), None)
+            if last and last.get("unknown") and not any(last["t"] < p["t"] and p["t"][:10] <= today for p in lab["results"]):
+                unsure.append(lab["label"])
+            lab["texts"] = [{k: v for k, v in w.items() if k != "unknown"} for w in said]
+        if unsure:
+            out["notJudged"] = sorted(unsure, key=str.lower)
         out["results"] = sorted(labs, key=lambda x: x["label"].lower())
     if "appointments" in want:
         ups = [u for u in data.get("upcoming") or [] if isinstance(u, dict)]
-        out["appointments"] = sorted(({"t": _text(u.get("t"), 25), "title": _text(u.get("title"), 300) or "Appointment",
+        out["appointments"] = sorted(({**when(u.get("t")), "title": _text(u.get("title"), 300) or "Appointment",
                                        "who": _text(u.get("who"), 200), "where": _text(u.get("where"), 200)}
-                                      for u in ups if _in(summary._day(u.get("t")), scope) and summary._day(u.get("t")) >= today),
+                                      for u in ups if _in(day(u.get("t")), scope) and day(u.get("t")) >= today),
                                      key=lambda u: u["t"])
     if "journal" in want:   # with where on the body, the group and the day's mood (#161), an entry's medication
         pics = "journal_photos" in want   # (#518) unless it's one hidden by hand (#1093); photos only when ticked
         hid = medications.hidden_test(data)
-        out["journal"] = sorted(({"t": _text(j.get("t"), 25), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
+        out["journal"] = sorted(({**when(j.get("t")), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
                                   "severity": j.get("severity"), "note": str(j.get("note") or "")[:4000],
                                   **({"med": _text(j["med"], journal.MED_MAX)} if j.get("med") and not hid(j["med"]) else {}),
                                   **({"mood": j.get("mood"), "energy": j.get("energy")} if j.get("kind") == "mood" else {}),
@@ -495,7 +543,7 @@ def _build(db, link, today, section):
                                   **({"group": _text(j["group"], 80)} if j.get("group") else {}),
                                   **({"photos": [{"id": p["id"], "alt": _text(p.get("alt"), 300)} for p in j["photos"]]}
                                      if pics and j.get("photos") else {})}
-                                 for j in data.get("journal") or [] if isinstance(j, dict) and _in(summary._day(j.get("t")), scope)),
+                                 for j in data.get("journal") or [] if isinstance(j, dict) and _in(day(j.get("t")), scope)),
                                 key=lambda j: j["t"], reverse=True)
     if "costs" in want:
         num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) and not common.too_much_money(v) else None

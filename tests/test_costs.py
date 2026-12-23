@@ -22,11 +22,14 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, oop, records, taxreport   # noqa: E402
+from server import accounts, crypto, db as dbm, main, oop, pdfdoc, records, taxreport   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+_doc = pdfdoc.Document(title="A fictional receipt")   # a real one-page PDF: a file attached is checked as a document's is
+_doc.page().text(50, 740, "A fictional receipt", size=12)
+RECEIPT = _doc.output()
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites"}
 CLINIC, IMAGING = "Lakeside Clinic (fictional)", "Harbor Imaging (fictional)"
@@ -128,7 +131,7 @@ class Costs(unittest.TestCase):
     def test_2_typed_with_receipt_and_hsa(self):
         r = self.type_in([{"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic", "amount": "$40.00", "hsa": "IRA"}], 400)
         self.assertIn("account type", json.dumps(r))
-        up = self.upload("receipt.pdf", b"%PDF-1.4 fictional receipt")
+        up = self.upload("receipt.pdf", RECEIPT)
         out = self.type_in([
             {"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic", "amount": "$40.00", "hsa": "FSA",
              "account": "FSA card", "upload": str(up), "file": "receipt.pdf"},
@@ -146,7 +149,7 @@ class Costs(unittest.TestCase):
         self.assertEqual((rec["k"], rec["title"]), ("document", "Receipt: Lakeside Clinic"))
         url = d["details"][str(rec["id"])]["url"]
         self.assertRegex(url, rf"^api/profiles/{self.pid}/documents/")
-        self.assertEqual(self.robin.get("/" + url).content, b"%PDF-1.4 fictional receipt")
+        self.assertEqual(self.robin.get("/" + url).content, RECEIPT)
         c3 = self.claim_id(d, "uhc:CL-3")
         self.assertEqual((typed[fsa]["hsa"], typed[fsa]["hsaFrom"], typed[fsa]["claim"], typed[fsa]["match"]), ("FSA", "typed", c3, "auto"))
         self.assertEqual(claims[c3]["counted"], 0.0)

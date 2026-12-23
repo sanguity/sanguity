@@ -25,7 +25,11 @@ function joinSeries(labs) {
   for (const s of labs) {
     s.pts.forEach((p, n) => { p.imp = s.imp; p.same = (s.same && s.same[n]) || null; p.also = null; p.apart = s.apart?.[n] ?? null;
       p.rangeFrom = s.rangeFrom?.[n] ?? null;   // (#834: the import whose copy's report gave its range, drawer.js resultTable)
+      p.editedDay = s.editedDay?.[n] || null;   // (needs-a-look 8, #1671: result_day edit applied)
       p.off = s.unlisted?.[n] ? [s.imp] : null; });   // (#950: the imports whose copy's reports were hidden by hand, util-app.js labDraws)
+    (s.txt || []).forEach((p, n) => { p.editedDay = s.editedDay?.["t" + n] || null;
+      p.flag = s.txtFlags?.[n]?.flag || ""; p.range = s.txtFlags?.[n]?.range || ""; p.unknown = !!s.txtFlags?.[n]?.unknown;
+      p.imp = s.imp; });   // (#1236: a result in words, as its own report flags it)
     const k = s.name + "\u001f" + (s.uk ?? form.get(s.unit || "") ?? s.unit ?? "");
     const have = by.get(k);
     if (!have) { const c = {...s, imps: [s.imp]}; by.set(k, c); out.push(c); continue; }
