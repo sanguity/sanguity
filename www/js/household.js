@@ -6,7 +6,7 @@
    answer's news, with a link to the profile's Overview. Waiting for you's line (#1671): its look, with a link to Sources. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0, away: false};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0, away: false, toast: null};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -146,7 +146,8 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   return sec;
 }
 
-// a follow-up marked done: PATCH with done alone (no version, #1563); the answer drawn again without it
+// a follow-up marked done: PATCH with done alone (no version, #1563); the answer drawn again without it, and said in a
+// toast with Undo, as a dose logged is: not done again, back in its place (the latest one's only)
 async function hhMark(p, f, msg) {
   const key = `${p.id}/${f.id}`;
   if (HH.marking.has(key)) return;   // a second click while the first is on its way sends nothing
@@ -158,7 +159,14 @@ async function hhMark(p, f, msg) {
     catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't mark it done (${r.status}).`, true); return; }
     sayIn(msg, "");
-    announce("Marked done: " + f.text + ".");
+    HH.toast?.close();
+    HH.toast = toast(`Marked done: ${f.text}, for ${p.name}.`, {action: "Undo", onAction: async () => {
+      const r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: false})}), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `the server said ${r.status}`);
+      await hhLoad();
+      document.querySelector(`#hh-${p.id} [data-fu="${f.id}"] button`)?.focus({preventScroll: true});
+      announce("Undone: it's not marked done.");
+    }});
     hhLoad();
   } finally { HH.marking.delete(key); }
 }
