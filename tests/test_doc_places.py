@@ -318,6 +318,31 @@ class Recovering(unittest.TestCase):
         self.assertIn("\n#### Recovering on a new machine\n", read("README.md"))
 
 
+class Links(unittest.TestCase):
+    def test_a_link_within_the_docs_goes_somewhere(self):
+        """Each .md's links to a file here, and to a heading of one, as GitHub names headings."""
+        def anchors(p):
+            text, seen = re.sub(r"(?ms)^\s*```.*?^\s*```", "", read(p)), {}
+            for h in re.findall(r"(?m)^#+ (.*)", text):
+                s = re.sub(r"[^\w\s-]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", h).strip().lower()).replace(" ", "-")
+                seen[s] = seen.get(s, -1) + 1
+                yield f"{s}-{seen[s]}" if seen[s] else s
+            yield from re.findall(r'(?:id|name)="([^"]+)"', text)
+        files = [p for p in DOCS if p.endswith(".md")]
+        known, bad = {}, []
+        for p in files:
+            for u in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"`[^`\n]*`", "", read(p))):
+                path, _, a = u.partition("#")
+                if re.match(r"[a-z]+:", u):
+                    continue
+                to = (path.lstrip("/") if path.startswith("/") else os.path.normpath(os.path.join(os.path.dirname(p), path))) if path else p
+                if not os.path.exists(os.path.join(ROOT, to)):
+                    bad.append(f"{p}: {u}")
+                elif a and to.endswith(".md") and a not in known.setdefault(to, set(anchors(to))):
+                    bad.append(f"{p}: {u}")
+        self.assertEqual(bad, [])
+
+
 class HelpsPromises(unittest.TestCase):
     """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
     def safe(self):
