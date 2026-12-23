@@ -76,6 +76,8 @@ class OwnPorts(unittest.TestCase):
             self.assertEqual(yaml.safe_load(re.sub(r"(?m)^    # ", "", block.group(0))), {"services": {"app": {"ports": want}}}, name)
             self.assertIn("compose.override.yaml", text[:block.start()].rsplit("read_only:", 1)[-1], name)
             self.assertNotIn("uncomment", text, name)
+            if "updater:" in text:   # (its container names the compose files it was started with)
+                self.assertIn("--force-recreate", text[:block.start()].rsplit("read_only:", 1)[-1], name)
 
     def test_the_readme_and_env_example_send_nobody_to_edit_the_compose_file(self):
         readme = self.read("README.md")
