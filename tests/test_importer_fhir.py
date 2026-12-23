@@ -1115,6 +1115,46 @@ class Withdrawn(OneFile):
             self.parse(obs("a", status="entered-in-error"))
 
 
+class SeveralRanges(OneFile):
+    """Of a result's several reference ranges, the one for this person is taken; where that can't be told, none is, no
+    flag is worked out, and the row says each as given."""
+    MEN, WOMEN = ({"low": {"value": a}, "high": {"value": b}, "appliesTo": [{"text": x}]} for a, b, x in ((13.5, 17.5, "Male"), (12, 16, "Female")))
+
+    def read(self, value, *ranges, patient=None, **more):
+        """(low, high, flag) and the row's range as printed."""
+        out = self.parse(*([{"resourceType": "Patient", "id": "p", **patient}] if patient else []),
+                         obs("a", "Hemoglobin", value, "718-7", "g/dL", subject={"reference": "Patient/p"}, referenceRange=list(ranges), **more))
+        p, = out["data"]["labs"][0]["pts"]
+        return tuple(p[2:5]), self.rows(out)[0][3]
+
+    def test_the_persons_own(self):
+        girl = {"gender": "female", "birthDate": "2016-05-01"}
+        self.assertEqual(self.read(12.6, self.MEN, self.WOMEN, patient=girl), ((12, 16, ""), "12 - 16"))
+        self.assertEqual(self.read(12.6, self.MEN, self.WOMEN, patient={"gender": "male"}), ((13.5, 17.5, "L"), "13.5 - 17.5"))
+        adult = {"low": {"value": 38}, "high": {"value": 380}, "age": {"low": {"value": 18, "unit": "years"}}}
+        child = {"low": {"value": 8}, "high": {"value": 80}, "age": {"high": {"value": 17, "unit": "years"}}}
+        self.assertEqual(self.read(30, adult, child, patient=girl)[0], (8, 80, ""))
+        self.assertEqual(self.read(30, adult, child, patient={"birthDate": "2008-03-05"})[0], (8, 80, ""), "17 until tomorrow")
+        self.assertEqual(self.read(30, adult, child, patient={"birthDate": "2008-03-04"})[0], (38, 380, "L"), "18 today")
+
+    def test_the_normal_one_not_the_goal_of_treatment(self):
+        goal, normal = ({"low": {"value": a}, "high": {"value": b}, "type": {"coding": [{"code": c}]}} for a, b, c in ((2, 3, "therapeutic"), (0.9, 1.1, "normal")))
+        self.assertEqual(self.read(1.0, goal, normal), ((0.9, 1.1, ""), "0.9 - 1.1"))
+
+    def test_none_where_it_cant_be_told(self):
+        both = "Male: 13.5 - 17.5; Female: 12 - 16"
+        for who in (None, {"gender": "unknown"}, {"birthDate": "1980-01-01"}):
+            self.assertEqual(self.read(11, self.MEN, self.WOMEN, patient=who), ((None, None, ""), both))
+        low = [{"coding": [{"code": "L"}]}]
+        self.assertEqual(self.read(11, self.MEN, self.WOMEN, interpretation=low)[0], (None, None, "L"), "the lab's own flag stays")
+        phase = {"low": {"value": 1}, "high": {"value": 2}, "type": {"coding": [{"code": "luteal"}]}}
+        self.assertEqual(self.read(3, self.WOMEN, phase, patient={"gender": "female"}), ((None, None, ""), "Female: 12 - 16; luteal: 1 - 2"))
+        self.assertEqual(self.read(3, {**phase, "type": {}}, {"low": {"value": 5}})[1], "range: 1 - 2; range: >= 5")
+
+    def test_only_one_is_taken_as_before(self):
+        self.assertEqual(self.read(12.6, self.MEN, patient={"gender": "female"})[0], (13.5, 17.5, "L"))
+
+
 class NonAsciiDigits(unittest.TestCase):
     """A date in another script's digits is refused like an impossible one (#1866)."""
     def test_iso_refuses_every_form(self):

@@ -51,9 +51,9 @@ so the same test from different sources lines up; names it doesn't know stay as 
 and a name it gives a lab of another code than the result's is that lab's, told apart by the result's code (#1954).
 Inline (base64) attachments are skipped with a warning for now: the upload has no place to write them yet.
 """
-import hashlib, json, math, posixpath, re, urllib.parse
+import calendar, hashlib, json, math, posixpath, re, urllib.parse
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import common
 from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
@@ -512,16 +512,111 @@ def _flag(interp, v, lo, hi, edge="", cmp=""):
     return report_flag(said, x, lo, hi, cmp, edge)
 
 
-def _range(o):
+# a referenceRange's type (its code, else its words): the one healthy people have (none said is that), or a goal of
+# treatment; any other (a phase of a cycle, before or after something) can't be told to be this person's
+NORMAL, GOAL = {"", "normal", "normal range"}, {"recommended", "treatment", "therapeutic", "therapeutic desired level", "recommended range",
+                                               "treatment range", "therapeutic range"}
+SEXES = {"m": "male", "male": "male", "males": "male", "men": "male", "man": "male", "248153007": "male",
+         "f": "female", "female": "female", "females": "female", "women": "female", "woman": "female", "248152002": "female"}
+AGE_MONTHS = {**dict.fromkeys(("a", "y", "yr", "yrs", "year", "years"), 12), **dict.fromkeys(("mo", "month", "months"), 1)}
+AGE_DAYS = {**dict.fromkeys(("wk", "week", "weeks"), 7), **dict.fromkeys(("d", "day", "days"), 1)}
+
+
+def _at_age(born, n, unit):
+    """The day someone born on born (a date) is n of unit old, or None for a unit it doesn't know or a day past the calendar."""
+    try:
+        if unit in AGE_DAYS:
+            return born + timedelta(days=round(n * AGE_DAYS[unit]))
+        if unit not in AGE_MONTHS:
+            return None
+        y, m = divmod(born.year * 12 + born.month - 1 + round(n * AGE_MONTHS[unit]), 12)
+        return date(y, m + 1, min(born.day, calendar.monthrange(y, m + 1)[1]))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _words(cc):
+    return [str(w).strip().lower() for w in (*codes(cc), text_of(cc)) if str(w or "").strip()]
+
+
+def _born(patient):
+    """A Patient's birth date where it gives the whole of it, else ""."""
+    b = (patient or {}).get("birthDate")
+    return b if isinstance(b, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", b, re.ASCII) and iso(b) else ""
+
+
+def _applies(rr, patient, t):
+    """Whether a reference range is the one for healthy people like this patient at time t: True, False, or None where
+    it can't be told."""
+    said = _words(rr.get("type") or rr.get("meaning"))   # DSTU2: meaning
+    if any(w in GOAL for w in said):
+        return False
+    sure = not said or any(w in NORMAL for w in said)
+    whom = rr.get("appliesTo") or []
+    for cc in whom if isinstance(whom, list) else [whom]:
+        sex = next((SEXES[w] for w in _words(cc) if w in SEXES), None)
+        mine = str((patient or {}).get("gender") or "").lower()
+        if sex and mine in ("male", "female"):
+            if sex != mine:
+                return False
+        else:
+            sure = False
+    age = rr.get("age")
+    if isinstance(age, dict):
+        born, day = _born(patient), date.fromisoformat(t[:10]) if t else None
+        for end in ("low", "high"):
+            q = age.get(end)
+            n = num(q.get("value")) if isinstance(q, dict) else None
+            if n is None:
+                continue
+            # (a high of 17 years holds until the 18th birthday)
+            to = _at_age(date.fromisoformat(born), n + (end == "high" and n == int(n)), str(q.get("code") or q.get("unit") or "a").strip().lower()) \
+                if born else None
+            if to is None or day is None:
+                sure = False
+            elif day < to if end == "low" else day >= to:
+                return False
+    return True if sure else None
+
+
+def _limits(rr):
+    return tuple(num((rr.get(k) or {}).get("value")) if isinstance(rr.get(k), dict) else None for k in ("low", "high"))
+
+
+def _limits_text(lo, hi):
+    return (f"{fmt(lo)} - {fmt(hi)}" if lo is not None and hi is not None else f">= {fmt(lo)}" if lo is not None
+            else f"<= {fmt(hi)}" if hi is not None else "")
+
+
+def _one_range(o, patient=None, t=None):
+    """The reference range of an Observation (or a component) that's this patient's: its only one, or of several the
+    one that applies (_applies) where it alone does or could. Else one of only a text that says each, and for whom."""
+    rrs = [r for r in o.get("referenceRange") or [] if isinstance(r, dict)]
+    if len(rrs) < 2:
+        return rrs[0] if rrs else {}
+    fits = [(r, a) for r in rrs if (a := _applies(r, patient, t)) is not False]
+    if fits and all(a for _, a in fits) and len({(_limits(r), r.get("text") or "") for r, _ in fits}) == 1:
+        return fits[0][0]
+    out = []
+    for r in rrs:
+        whom = r.get("appliesTo") or []
+        age = _age_range(r.get("age"))
+        who = ", ".join(x for x in [text_of(r.get("type") or r.get("meaning")),
+                                    *(text_of(c) for c in (whom if isinstance(whom, list) else [whom])),
+                                    f"age {age}" if age else ""] if x)
+        # (for whom first: a text starting with a range would be read as that range)
+        out.append(f"{who or 'range'}: {r.get('text') or _limits_text(*_limits(r))}")
+    return {"text": "; ".join(out)}
+
+
+def _range(o, patient=None, t=None):
     """(low, high, as printed, edge): edge "<" where a one-sided range leaves its limit's edge out, as "<130 mg/dL"
     does, ">" for ">60" (common.range_edge, #780). FHIR's own low and high include theirs, so a high of 130 beside the
-    text "<130" is read as the text says; with no text, they're said "<= 130"."""
-    rr = (o.get("referenceRange") or [{}])[0] or {}
-    lo, hi = num((rr.get("low") or {}).get("value")), num((rr.get("high") or {}).get("value"))
-    txt = rr.get("text") or ""
-    if not txt:
-        txt = (f"{fmt(lo)} - {fmt(hi)}" if lo is not None and hi is not None else f">= {fmt(lo)}" if lo is not None
-               else f"<= {fmt(hi)}" if hi is not None else "")
+    text "<130" is read as the text says; with no text, they're said "<= 130". Of
+    several, the one that applies to patient at time t (_one_range)."""
+    rr = _one_range(o, patient, t)
+    lo, hi = _limits(rr)
+    txt = rr.get("text") or _limits_text(lo, hi)
     if lo is None and hi is None and txt:   # only a text range ("3.5-5.1 mmol/L", "<130 mg/dL", ">=60"): the one parser (#827)
         lo, hi, _ = range_text(txt)
     return lo, hi, txt, range_edge(txt, lo, hi)
@@ -846,10 +941,20 @@ def parse(files):
                 return ref["display"]
         return ""
 
+    patients = [r for r, _ in resources if r["resourceType"] == "Patient"]
+
+    def whose(r):
+        """The Patient a record is about: its subject's, else the only one in the upload."""
+        ref = r.get("subject") or r.get("patient")
+        if isinstance(ref, dict) and ref.get("reference"):
+            p = idx.get(ref, r)
+            return p if (p or {}).get("resourceType") == "Patient" else None
+        return patients[0] if len(patients) == 1 else None
+
     def series_point(o, name, code_cc, value_src, t, panel, src):
         """Add one Observation (or component) to its lab series and return the detail row for it."""
         v, rep, unit = _value(value_src)
-        lo, hi, rtxt, edge = _range(value_src if value_src.get("referenceRange") else o)
+        lo, hi, rtxt, edge = _range(value_src if value_src.get("referenceRange") else o, whose(o), t)
         interp = value_src.get("interpretation") or o.get("interpretation")
         flag = _flag(interp, v, lo, hi, edge, comparator(rep))
         if v is None and not rep:   # (#842) no value of its own: HL7's POS or DET is its text, never a flag
