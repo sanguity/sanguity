@@ -35,8 +35,9 @@ refund is counted as a negative payment.
 - money_out (the review's "Read positive amounts as paid out", or negative ones) says it outright: {file:
   "negative" or "positive"}.
 - Money in that says contribution or deposit in its payee or Transaction Type, or in its memo or category where the row's
-  columns say it's money in (an HSA's employer contributions), and a contribution taken back, is neither a payment nor a
-  refund: left out with a warning, and never counted towards the file's sign.
+  columns, or the sign of the file's other rows, say it's money in (an HSA's employer contributions), and a contribution
+  taken back, is neither a payment nor a refund: left out with a warning, and never counted towards the file's sign. An
+  employer contribution is one wherever the row says so; a patient contribution is a payment.
   By its amount alone, a deposit is one only where the row names an HSA, FSA, payroll, an employer or a direct deposit, or
   says no more than Deposit (a deposit for a crown is a payment). With Every row is care unticked, a row chosen is kept.
 parse returns the reading of each file read by its amounts with both signs in "signs": {file: {"out": "negative" or
@@ -211,6 +212,8 @@ _BOOKKEEPING = {"cleared", "reconciled", "category group", "split amount"}   # A
 _NOT_MADE = re.compile(r"\b(?:declined|failed|cancell?ed|voided|rejected)\b", re.I)   # no money left
 _REFUND_WORDS = re.compile(r"refund|return|reimburs|revers|credit", re.I)
 _CONTRIBUTION, _DEPOSIT = re.compile(r"\bcontribution", re.I), re.compile(r"\bdeposit", re.I)
+_PATIENTS = re.compile(r"\bpatient(?:['\u2019]s|s)?[ -]{1,3}contribution", re.I)   # what a patient pays: a payment
+_EMPLOYERS = re.compile(r"\bemployer(?:['\u2019]s|s)?[ -]{1,3}contribution", re.I)   # never one, whichever column says it
 _PUT_BY = re.compile(r"\b(?:hsa|fsa|payroll|employer|employee|direct deposit)\b", re.I)
 _DEBIT = {"debit", "dr", "withdrawal", "payment", "purchase", "sale", "charge", "out", "outflow"}
 _CREDIT = {"credit", "cr", "refund", "return", "deposit", "in", "inflow"}
@@ -227,8 +230,9 @@ def _direction(value):
 
 def _put_in(texts, settled):
     """Whether a row of money in, by its payee and Transaction Type, is money put into an account; its memo and category too
-    where its own columns say it's money in (settled): in a list made by hand, "Deposit" there is a payment's."""
-    texts = texts if settled else texts[:2]
+    where its own columns or the file's sign say it's money in (settled): in a list made by hand, "Deposit" there is a
+    payment's."""
+    texts = [_PATIENTS.sub(" ", t) for n, t in enumerate(texts) if settled or n < 2 or _EMPLOYERS.search(t)]
     said = " ".join(texts)
     if re.search(r"refund|reimburs", said, re.I):
         return False
@@ -351,14 +355,17 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         # (finance 7) decided by every row read, chosen or not, and said of the chosen ones
         flip = False
         # money in, to an account care is paid from: a row its columns say is money in, or written positive; or a
-        # contribution taken back, written negative
-        added = lambda r: _put_in((r[1], r[11], r[4], r[5]), r[7]) if (r[2] < 0 if r[7] else r[2] > 0) else (   # noqa: E731
-            not r[7] and r[2] < 0 and bool(_CONTRIBUTION.search(r[1])))
+        # contribution taken back, written negative. A positive row's memo and category say so too where the file's other
+        # rows have money out as negative (minus)
+        chosen = money_out.get(rel) if isinstance(money_out, dict) else money_out
+        rest = [r for r in read if abs(r[8] or 0) >= 0.005 and not _put_in((r[1], r[11], r[4], r[5]), True)]
+        minus = _out_sign([r[8] for r in rest], [" ".join((r[4], r[1], r[5])) for r in rest], chosen)[0] == "negative"
+        added = lambda r: _put_in((r[1], r[11], r[4], r[5]), r[7] or minus) if (r[2] < 0 if r[7] else r[2] > 0) else (   # noqa: E731
+            not r[7] and r[2] < 0 and bool(_CONTRIBUTION.search(_PATIENTS.sub(" ", r[1])) or _EMPLOYERS.search(f"{r[4]} {r[5]}")))
         if not all(r[7] for r in read):
             every = [r for r in read if abs(r[8] or 0) >= 0.005 and not added(r)]
             loose = [r for r in read if not r[7] and abs(r[2]) >= 0.005 and not added(r)]
             nonzero = [r[2] for r in loose if r[9]]
-            chosen = money_out.get(rel) if isinstance(money_out, dict) else money_out
             out, picked = _out_sign([r[8] for r in every], [" ".join((r[4], r[1], r[5])) for r in every], chosen)
             flip = out == "negative"
             n = sum(1 for a in nonzero if (a > 0 if flip else a < 0))   # the refunds

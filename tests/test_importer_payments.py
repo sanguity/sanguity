@@ -1571,6 +1571,24 @@ class Plain(unittest.TestCase):
                 self.assertEqual(([p["amount"] for p in self.pays(out)], out["warnings"]), ([500.0, 300.0], []), (memo, col))
         out = self.pc.parse(self.write("Date,Description,Debit,Credit,Memo\n2026-02-01,Example Employer,,150.00,Contribution\n2026-02-03,Lakeside Clinic (fictional),40.00,,Deposit\n"))
         self.assertEqual([p["amount"] for p in self.pays(out)], [40.0], "its columns say it's money in")
+        # an export that names them in another column, as its payments' sign says the others are money in
+        for col, what in (("Category", "Employer contribution"), ("Memo", "Payroll contribution"), ("Type", "Contribution"), ("Category", "HSA deposit")):
+            rows = "".join(f"2026-0{m}-01,Example Bank,150.00,{what}\n" for m in range(1, 7))
+            for sign in ("negative", None):
+                with self.subTest(col, what=what, chosen=sign):
+                    out = self.pc.parse(self.write(f"Date,Description,Amount,{col}\n" + rows + paid.format("-").replace("\n", ",\n")), money_out=sign)
+                    self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0])
+        with_refund = f"Date,Description,Amount,Category\n{rows}2026-02-03,Lakeside Clinic (fictional),-40.00,\n2026-02-09,Lakeside Clinic (fictional) refund,15.00,\n"
+        self.assertEqual([p["amount"] for p in self.pays(self.pc.parse(self.write(with_refund)))], [40.0, -15.0])
+        # an employer's or payroll's are never a payment for care, with no payment yet or taken back
+        rows = "Date,Description,Amount,Category\n2026-01-01,Example Bank,150.00,Employer contribution\n"
+        for more, want in (("", []), ("2026-01-09,Example Bank,-150.00,Employer contribution correction\n2026-02-03,Lakeside Clinic (fictional),-40.00,\n", [40.0])):
+            self.assertEqual([p["amount"] for p in self.pays(self.pc.parse(self.write(rows + more)))], want)
+        # a patient's contribution is what they paid, in a bank's file as in a list made by hand
+        for what in ("Lakeside Clinic (fictional) patient contribution", "Patient's contribution, Lakeside Clinic (fictional)"):
+            for sign in ("-", ""):
+                out = self.pc.parse(self.write(f'{head}2026-03-01,"{what}",{sign}45.00\n2026-03-03,Corner Pharmacy (fictional),{sign}10.00\n'))
+                self.assertEqual([p["amount"] for p in self.pays(out)], [45.0, 10.0], (what, sign))
         out = self.pc.parse(self.write(head + "2026-02-03,Patient contribution (fictional),20.00\n"), choose={"all": False, "words": ["contribution"]})
         self.assertEqual([p["amount"] for p in self.pays(out)], [20.0], "chosen by its words")
 
