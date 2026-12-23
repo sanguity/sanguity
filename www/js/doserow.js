@@ -75,17 +75,23 @@ function doseUndo(pid, id, {row, say, scope = () => null, saved = () => {}}) {
 const DOSE_AT = new Map(), DOSE_WAIT = new Map(), DOSE_OWN = new Map(), DOSE_LINE = new Map();
 const DOSE_AGAIN = "If you gave another, log it again.", DOSE_ELSE = "If you gave another, log it on its medication's page.";
 const doseJustSaid = since => Math.abs(Date.now() - since) < 1000;
-/* a dose saved for pid (reply: the server's), from a row or a form: known here, and what was refused before no longer said */
+/* the phone's dose as a log names it, having no id: its minute. {seen_phone} of those shown, for a log's body; nothing with none */
+const doseSentAt = d => Math.floor(d.ts / 6e4);
+const doseSentSeen = sent => sent && sent.length ? {seen_phone: sent.slice(0, 1000)} : {};   // (as many as the server takes)
+/* a dose saved for pid (reply: the server's), from a row or a form: known here, and what was refused before no longer said
+   (the phone's it named, below 0, still known: the page may not read those again) */
 function doseSaved(pid, reply) {
   if (!DOSE_OWN.has(pid)) DOSE_OWN.set(pid, new Set());
+  for (const x of DOSE_AT.values()) if (x.pid === pid) for (const id of x.ids || []) if (id < 0) DOSE_OWN.get(pid).add(id);
   for (const d of reply.doses || []) DOSE_OWN.get(pid).add(d.id);
   if (reply.id != null) DOSE_OWN.get(pid).add(reply.id);
   for (const [k, x] of DOSE_AT) if (x.pid === pid && !x.way) DOSE_AT.delete(k);
 }
-/* a log form's: held(day), the ids it was opened knowing of; named(ids), those a refusal said since -> seen(day) */
-function doseKnew(held) {
+/* a log form's: held(day), the ids it was opened knowing of, and phone(day), the phone's (doseSentAt); named(ids), those
+   a refusal said since -> seen(day) */
+function doseKnew(held, phone = () => []) {
   const said = [];   // [id, when it was named]
-  return {seen: day => [...new Set([...held(day), ...said.filter(([, since]) => !doseJustSaid(since)).map(([id]) => id)])],
+  return {phone, seen: day => [...new Set([...held(day), ...said.filter(([, since]) => !doseJustSaid(since)).map(([id]) => id)])],
           named: ids => { const now = Date.now(); for (const id of ids) if (!said.some(([x]) => x === id)) said.push([id, now]); }};
 }
 /* the day's doses that are on none of the rows drawn, named on their medication's rows (made: [{key, li, button: it logs
@@ -119,12 +125,13 @@ function onShownAgain(ready, read) {
    each saying why it does nothing, as Add's Log a dose does; scope(): the element the rows live in, where focus goes
    back to; open(med): the medication's name cell; sheet(med, preset): the log form, As needed's Log a dose; saved(reply):
    the server's reply to a log or an Undo ({doses}); newDay(): the list's day is over (#1206); seen(key): the ids of the
-   medication's typed doses of the day this list draws (#1669; undefined: not asked), and again(): the doses read again and
+   medication's typed doses of the day this list draws (#1669; undefined: not asked), seenPhone(key): the phone's
+   (doseSentAt), and again(): the doses read again and
    drawn, after a refusal for one it didn't show; undo: a typed dose's row has its own Undo (Household's, whose rows open
    no log to take one back in).
    -> {write, msg, log, quick, another, logged, takeBack, none, scheduled, asNeeded, at} */
 function doseList({pid, role, day, away = false, scope = () => null, open, sheet, saved = () => {}, newDay = () => {},
-                   seen = () => undefined, again = async () => {}, undo = false}) {
+                   seen = () => undefined, seenPhone = () => [], again = async () => {}, undo = false}) {
   const write = role === "owner" || role === "editor";
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   DOSE_LINE.set(pid, msg);
@@ -155,12 +162,12 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
      (doseUndo, #1226). The status line says "Saving…" and any refusal; one for a dose the list didn't show is said at the
      row, the list read again, then announced as the row says it now, and nothing sent again by itself. The rows' buttons are held while on
      their way (show, and util.js sendingFrom) */
-  const send = (body, {row, say, med, knew}) => {
+  const send = (body, {row, say, med, knew, sent}) => {
     const key = `${pid}/${med}`, q = DOSE_WAIT.get(key) || {n: 0, last: null, done: [], logged: [], refused: []};
     DOSE_WAIT.set(key, q);
     q.n++;
     show(row);
-    const go = () => post(body, q, key, {row, say, med, knew});
+    const go = () => post({...body, ...doseSentSeen(sent)}, q, key, {row, say, med, knew});
     q.last = q.last ? q.last.then(go) : go();
   };
   const post = async (body, q, key, {row, say, med, knew}) => {
@@ -241,7 +248,7 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     const named = [...DOSE_AT.values()].flatMap(y => y.pid === pid && y.med === m.key && y.day === day && !doseJustSaid(y.since) ? y.ids || [] : []);
     DOSE_AT.set(`${pid}/${row}`, {pid, med: m.key, day, ids: x?.day === day ? x.ids : [], since: x?.since, way: "Saving…"});
     send({med: m.key, t, day, status, slot: s ? s.at : null, note: "", amount: s ? s.amount ?? null : null, unit: s ? s.unit || "" : ""},
-      {row, say: `${DOSE_LABEL[status]}: ${what}`, med: m.key, knew: shown && [...shown, ...named]});
+      {row, say: `${DOSE_LABEL[status]}: ${what}`, med: m.key, knew: shown && [...shown, ...named], sent: shown && seenPhone(m.key)});
   };
   const btn = (st, t, m, s, row, what, cls = "") => el("button", {class: ("btn small " + cls).trim(), type: "button", text: t, "aria-label": `${t}: ${what}`, ...off, onclick: () => log(m, st, s, row, what)});
   // few (the Overview's, #440): Mark taken its one button, Mark taken late and Mark skipped under its ⋯; else all three,

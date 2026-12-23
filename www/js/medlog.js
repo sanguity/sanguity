@@ -207,9 +207,9 @@ function doseForm(m, d, preset = {}) {
   if (drawerHeld(doseForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", d ? "Correct a dose" : "Log a dose", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
-  const held = DOSES, knew = doseKnew(day => doseSeen(held, m.key, day));   // (#1669) what the page held as the form opened
+  const held = DOSES, knew = doseKnew(day => doseSeen(held, m.key, day), day => dosePhoneSeen(held, m.key, day));   // (#1669) what the page held as the form opened
   const {form, first} = doseSheet({med: m, d, preset, zones: mrOf(m).filter(r => !r.asneeded).map(r => r.tz), send: (out, msg) => doseSend(d ? `/${d.id}` : "",
-      {method: d ? "PUT" : "POST", body: JSON.stringify(d ? {...out, was: d.rev} : {...out, seen: knew.seen(out.t.slice(0, 10))})}, msg, {med: m.key, named: knew.named, again: d && (() => {   // refused: someone corrected it since (stale.py), or removed it
+      {method: d ? "PUT" : "POST", body: JSON.stringify(d ? {...out, was: d.rev} : {...out, seen: knew.seen(out.t.slice(0, 10)), ...doseSentSeen(knew.phone(out.t.slice(0, 10)))})}, msg, {med: m.key, named: knew.named, again: d && (() => {   // refused: someone corrected it since (stale.py), or removed it
         const now = MEDS.find(x => x.key === m.key), dose = DOSES.find(x => x.id === d.id);
         if (now && dose) doseForm(now, dose); else if (now) openMedication(now); else closeDrawer(); })}),
     cancel: ev => { drawerForget(ev.target); openMedication(m); }});   // (Cancel: what's typed is given up, drawer.js)
@@ -219,6 +219,8 @@ function doseForm(m, d, preset = {}) {
 }
 /* (#1669) the ids of a medication's typed doses on a day among ds: what a dose logged says the person was shown */
 const doseSeen = (ds, key, day) => ds.filter(d => d.id != null && d.key === key && d.t.slice(0, 10) === day).map(d => d.id);
+/* and the phone's, which have none, by their minute (doserow.js) */
+const dosePhoneSeen = (ds, key, day) => ds.filter(d => d.phone && d.key === key && doseDay(d) === day).map(doseSentAt);
 /* (#1669) the profile's typed doses read again and, if they changed, put in the records in place; not over a change that
    came meanwhile, or another profile. One that fails leaves the page as it is */
 async function doseRead() {
@@ -300,7 +302,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const open = m => el("button", {class: "cell-btn dose-med", type: "button", text: m.name, "data-tip": "Its details and log", onclick: () => openMedication(m)});
   const pid = PROFILE?.id, L = doseList({pid, role: PROFILE?.role, day: today, away, scope: () => document.querySelector(`#view-${state.tab}`), open,
     sheet: (m, preset) => doseForm(m, null, preset), saved: j => { if (PROFILE && PROFILE.id === pid) storePut("doses", j); }, newDay: doseNewDay,
-    seen: key => doseSeen(held, key, today), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
+    seen: key => doseSeen(held, key, today), seenPhone: key => dosePhoneSeen(held, key, today), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
   const write = L.write, rows = [], held = DOSES;   // [its time, its row, {key, li, button, ds: the doses it draws}]
   const add = (time, m, li, button, ds) => rows.push([time, li, {key: m.key, li, button, ds}]);
   for (const m of cur) {

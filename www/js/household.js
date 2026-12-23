@@ -36,8 +36,11 @@ const hhFollowWhen = f => "by " + fmtD(dayTs(f.due)) + (f.passed ? " · date pas
 
 /* (#1669) the ids of a medication's typed doses that a profile's section draws, on its rows or as Also logged today: what
    a dose logged from it says the person was shown */
-const hhSeen = (p, med) => [...p.doses.filter(x => x.med === med).map(x => x.logged), ...p.asneeded.filter(x => x.med === med).flatMap(x => x.logged || []),
-  ...(p.also?.[med] || [])].map(d => d?.id).filter(id => id != null);
+const hhDrawn = (p, med) => [...p.doses.filter(x => x.med === med).map(x => x.logged), ...p.asneeded.filter(x => x.med === med).flatMap(x => x.logged || []),
+  ...(p.also?.[med] || [])].filter(Boolean);
+const hhSeen = (p, med) => hhDrawn(p, med).map(d => d.id).filter(id => id != null);
+/* and the phone's, which have none, by their minute (doserow.js) */
+const hhPhoneSeen = (p, med) => hhDrawn(p, med).filter(d => d.id == null).map(d => doseSentAt(hhLogged(d)));
 
 /* the log dialog's send for profile pid: POSTs the dose; while one is on its way a second call sends nothing (doseSheet
    has no hold of its own), so a double submit logs one dose. done(reply) after a saved one. knew (doserow.js doseKnew): what
@@ -51,7 +54,7 @@ function hhSender(pid, {done, knew = null}) {
     try {
       sayIn(msg, "Saving…");
       let r, j;
-      try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(knew ? {...out, seen: knew.seen(out.t.slice(0, 10))} : out)}); j = await r.json().catch(() => ({})); }
+      try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(knew ? {...out, seen: knew.seen(out.t.slice(0, 10)), ...doseSentSeen(knew.phone?.(out.t.slice(0, 10)))} : out)}); j = await r.json().catch(() => ({})); }
       catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
       if (!r.ok) {
         sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true);
@@ -120,7 +123,7 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
     open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
     sheet: (m, preset) => hhSheet(p, m, preset), newDay: () => { toast(HH_NEW_DAY); hhLoad(); },
-    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key), undo: true});
+    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key), seenPhone: key => hhPhoneSeen(p, key), undo: true});
   const news = [hhNews(p), hhWaits(p)].filter(Boolean);
   const low = hhLow(p), empty = !low && !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
   if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...news, L.msg); return sec; }
@@ -176,9 +179,9 @@ function hhSheet(p, med, preset) {
   const d = el("dialog", {class: "sheet hh-dlg", "aria-labelledby": "hhDlgT"});
   const close = () => d.close();
   // (#1669) what's drawn as it opens; of another day Household shows nothing, so the server says what's logged there, once
-  const today = HH.answer.day, held = hhSeen(p, med.key);
+  const today = HH.answer.day, held = hhSeen(p, med.key), sent = hhPhoneSeen(p, med.key);
   const sheet = doseSheet({med, preset, today, zones: p.doses.filter(x => x.med === med.key).map(x => x.tz), cancel: close,
-    send: hhSender(p.id, {knew: doseKnew(day => day === today ? held : []), done: j => { doseSaved(p.id, j); close(); announce("Dose logged."); hhLoad(); }})});
+    send: hhSender(p.id, {knew: doseKnew(day => day === today ? held : [], day => day === today ? sent : []), done: j => { doseSaved(p.id, j); close(); announce("Dose logged."); hhLoad(); }})});
   d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhDlgT", text: "Log a dose"}),
       el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),
     el("p", {class: "hint", text: `${med.shown} for ${p.name}`}), sheet.form);

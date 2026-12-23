@@ -965,6 +965,20 @@ class TodayRows(unittest.TestCase):
         self.assertIn("Skipped · 1:28\u00a0PM", got["viewer"]["first"])
         self.assertEqual((got["editor"]["keys"], got["editor"]["also"]), (["a 18:00", "b 20:00"], True))
 
+    def test_a_log_says_which_of_the_phones_doses_the_page_showed(self):
+        """From Today's rows and from the drawer's form, for the day picked; one named by a refusal stays known after a save"""
+        expr = "(async () => {" + SCENE + """
+          const at = Date.parse("2026-12-11T13:03:00Z") / 6e4;
+          find(todayDoses(), x => x.attrs && x.attrs["aria-label"] === "Mark taken: Examplol 5 mg tablet, 1 tablet at 8:00\u00a0AM, second of 2").attrs.onclick();
+          await null; const row = CALLS[0][2].seen_phone.map(x => x - at);
+          drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+          let send; doseSheet = o => { send = o.send; return {form: {}, first: {focus() {}}}; };
+          const form = []; api = async (p, o) => { form.push(JSON.parse(o.body).seen_phone?.map(x => x - at) ?? null); return {ok: false, status: 400, json: async () => ({})}; };
+          doseForm(MEDS[1], null); await send({med: "b", t: "2026-12-11T09:00"}, {}); await send({med: "b", t: "2026-12-10T09:00"}, {});
+          DOSE_AT.set("1/x", {pid: 1, med: "b", ids: [-5, 12]}); doseSaved(1, {id: 60, doses: []});
+          return {row, form, own: [...DOSE_OWN.get(1)].filter(x => x < 0 || x === 12)}; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"row": [0], "form": [[0], None], "own": [-5]})
+
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
         expr = "(async () => {" + SCENE + """
