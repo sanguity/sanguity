@@ -2944,8 +2944,8 @@ class Api(unittest.TestCase):
     def test_an_account_is_found_by_its_name_as_it_was_typed(self):
         """A name typed with a joiner, as ordinary Persian spelling has, is kept without it, and finds its account both
         ways: to sign in, to share with, to hand a profile to, to give one an owner and on the command line. An older
-        account whose name was kept with one is found by that name, and never taken for the other. Tries are counted
-        under the account found."""
+        account whose name was kept with one is found by that name, and never taken for the other. Tries under any
+        spelling of a name count together."""
         from server import accounts, crypto, manage, profiles as prof, twofactor
         typed, kept, older = "علی\u200cرضا", "علیرضا", "علی\u200cاکبر"
         pw, db = "twelve humble otters singing", dbm.connect()
@@ -2982,13 +2982,58 @@ class Api(unittest.TestCase):
         self.assertEqual((r.status_code, members(lost)), (200, {uid}), r.text)
         self.assertEqual([manage._user(db, n)["id"] for n in (typed, kept, older)], [uid, uid, old])
         # an account disabled under the very name typed isn't passed over for another
-        accounts.create(db, older, password=pw)
+        db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, ?)", (older.replace("\u200c", ""), sec.hash_password(pw), dbm.now()))
         db.execute("UPDATE users SET disabled=1 WHERE id=?", (old,))
         self.assertEqual((share(older), sign_in(older)), (404, 401))
         # wrong tries under any spelling count against the one account
         sec.throttle._fails.clear()
         got = [sign_in(kept[:i] + "\u200c" + kept[i:], "wrong") for i in range(1, 6)]
         self.assertEqual((got, sign_in(kept, "wrong")), ([401] * 5, 429))
+
+    OLDER = ("kaj\u200csa", "nils\u200b", "\u200flea", "a\u200cb" * 21 + "z", "\u200d", "Olafur3", "Émile", "علی\u200cاکبر")
+
+    def older_accounts(self, *names):
+        """Accounts as they were saved before names were kept without invisible characters; gone after the test."""
+        from server import accounts
+        db, pw = dbm.connect(), "twelve humble otters singing"
+        before = [r["id"] for r in db.execute("SELECT id FROM users")]
+
+        def tidy():
+            db.execute(f"DELETE FROM users WHERE id NOT IN ({','.join('?' * len(before))})", before)
+            db.close()
+            sec.throttle._fails.clear()
+        self.addCleanup(tidy)
+        for n in names:
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, ?)", (n, sec.hash_password(pw), dbm.now()))
+        sec.throttle._fails.clear()
+        return accounts, db, pw
+
+    def test_an_older_account_still_signs_in_by_its_own_name(self):
+        """Whatever its name holds, typed as ever: with spaces round it, in capitals, or with more after 64 characters.
+        One whose plain spelling is another account's name is still told from it."""
+        _, db, pw = self.older_accounts(*self.OLDER, "kajsa")
+        db.execute("UPDATE users SET pw_hash=? WHERE username='kajsa'", (sec.hash_password("eleven brisk foxes humming"),))
+        sign_in = lambda name, p=pw: client().post("/api/login", json={"username": name, "password": p}, headers=H).status_code   # noqa: E731
+        for name in self.OLDER:
+            with self.subTest(name=ascii(name)):
+                self.assertEqual([sign_in(n) for n in (name, f"  {name} ", name.upper() if name.isascii() else name)], [200] * 3)
+        self.assertEqual(len(self.OLDER[3]), 64)
+        self.assertEqual(sign_in(self.OLDER[3] + "more"), 200)
+        self.assertEqual((sign_in("kajsa", "eleven brisk foxes humming"), sign_in("kajsa"), sign_in("kaj\u200csa", "eleven brisk foxes humming")), (200, 401, 401))
+
+    def test_a_new_account_never_gets_an_older_ones_name(self):
+        """However the older one's is stored: typed the same, without its invisible characters, with others, or in capitals.
+        A name is at most 64 characters as it's typed, so it can be typed again to sign in."""
+        accounts, db, pw = self.older_accounts(*self.OLDER)
+        for name in ("kaj\u200csa", "kajsa", "k\u200dajsa", "KAJ\u200cSA", "Kajsa", "nils", "nils\u200b", "lea", "olafur3\u200b", "علی\u200cاکبر", "علیاکبر"):
+            with self.subTest(name=ascii(name)):
+                with self.assertRaises(accounts.AccountError) as e:
+                    accounts.create(db, name, password=pw)
+                self.assertEqual((str(e.exception), e.exception.status), ("That username is taken.", 409))
+        with self.assertRaises(accounts.AccountError) as e:
+            accounts.create(db, "\u200d" * 5 + "b" * 62, password=pw)
+        self.assertEqual(str(e.exception), "Usernames are 1 to 64 characters.")
+        accounts.create(db, "kajsa2", password=pw)
 
     def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
         """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
