@@ -34,6 +34,9 @@ function slOther(others) {
   const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} has results ${units(lab)}`);
   return `${labs.join("; ")} that this link doesn't show. To show them, make a new link.`;
 }
+/* on the form, for a link with a last day: what may still come from after it (server/share_links.py's "from, to") */
+const slLater = to => to ? el("p", {class: "muted", text: "With a last day, a few details can still come from what was added after it: the group a test is listed under, " +
+  "a medication's status left blank, a claim's amounts, which of the scale's weights are left out as unlikely, and the name the phone gives a dose."}) : null;
 function slRange(from, to) {
   return from && to ? `dated ${fmtD(dayTs(from))} to ${fmtD(dayTs(to))}` : from ? `dated ${fmtD(dayTs(from))} or later`
     : to ? `dated up to ${fmtD(dayTs(to))}` : "of any date";
@@ -214,6 +217,7 @@ function shareLinksPanel(p, {open = false} = {}) {
         ` can read, without signing in, the name “${plainText(seenName)}” and these records ${slRange(c.from, c.to)}` +
         `${c.to ? "" : " (including records added later)"}${c.sections.includes("appointments") ? "; appointments only from the day it's opened on" : ""}:`),
         c.sections.length ? el("ul", {}, ...items) : el("p", {class: "muted", text: "Choose at least one section."}),
+        slLater(c.to) || "",
         el("p", {class: "muted", text: `Nothing else: no documents, no other sections or dates, no settings, no other profile, and nothing ` +
           `can be changed. It works until ${ends}, or until an owner revokes it, and stops if you stop being an owner. ` +
           "Each time it's opened is logged in this profile's activity, with the address it came from. Send it only to the person it's for."}));
