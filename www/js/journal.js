@@ -530,7 +530,7 @@ function jMerge(was, typed, now, had) {
   const base = jFields(was), cur = jFields(now), both = [], taken = [], out = {...typed}, before = had?.both || [], notes = (had?.notes || []).filter(n => n.keep);
   const by = (ps, id) => ps.find(p => p.id === id);
   const pick = (f, b, t, c, label = J_PARTS[f]) => {
-    if (jSame(t, b) && !jSame(c, b)) taken.push(label);
+    if (jSame(t, b) && !jSame(c, b)) taken.push([f, label]);
     if (jSame(t, b) || jSame(t, c)) return c;
     if (!jSame(c, b) || before.some(x => x.f === f)) both.push({f, other: c, mine: false});
     return t;
@@ -557,14 +557,14 @@ function jMerge(was, typed, now, had) {
       return;
     }
     const words = ["alt", "spot"].flatMap(k => [plainText(p[k]) === b[k] ? "" : p[k], ...before.filter(x => x.mine && x.f === `${k} ${p.id}`).map(x => x.other)]).filter(Boolean);
-    taken.push("a photo removed");
+    taken.push(["photos", "a photo removed"]);
     if (words.length) notes.push({keep: true, text: `Someone else removed photo ${i + 1}, so what you typed for it has no place here any more: ${[...new Set(words)].map(w => `“${plainText(w)}”`).join(", ")}.`});
   });
   for (const c of cur.photos) {
     const b = by(base.photos, c.id);
     if (by(typed.photos, c.id) || b && jSame([c.alt, c.spot], [b.alt, b.spot])) continue;
     out.photos.push(c);
-    if (!b) { taken.push("a photo added"); continue; }
+    if (!b) { taken.push(["photos", "a photo added"]); continue; }
     notes.push({keep: false, text: `You removed a photo and someone else changed its words since (now: ${[c.alt, c.spot].filter(Boolean).map(w => `“${w}”`).join(", ") || "none"}), so it's back here, photo ${out.photos.length}. Remove it again if it should go.`});
   }
   if (apart) both.unshift({f: "kind", other: cur.kind, mine: false});
@@ -572,7 +572,9 @@ function jMerge(was, typed, now, had) {
   // what was typed and isn't on screen: still kept
   for (const x of before) if (x.mine && jBothHas(out, x.f) && !jSame(x.other, jBothOf(out, x.f)) && !both.some(b => b.f === x.f && jSame(b.other, x.other))) both.push(x);
   both.sort((a, b) => (b.f === "kind") - (a.f === "kind"));   // the kind first
-  return {typed: out, both, notes, taken: [...new Set(taken)]};
+  // named as in the form: only what its kind has a place for (the rest is said with the kind to choose; a mood has a day, no time)
+  const inForm = f => jFits(out.kind, root(f)) && !(f === "t" && out.kind === "mood" && out.t.slice(0, 10) === base.t.slice(0, 10));
+  return {typed: out, both, notes, taken: [...new Set(taken.filter(([f]) => f === "kind" || inForm(f)).map(([, label]) => label))]};
 }
 /* one of both's parts in a form's (typed's shape), read and set ("alt 12": photo 12's words), its name, and as it's said:
    a kind with what it has that the form's own kind has no place for */
