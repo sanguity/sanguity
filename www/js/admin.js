@@ -226,6 +226,13 @@ function showTemp(username, pw, days, id) {
    of those can be done to your own account here. Removing one is the danger zone's, under the list. On a phone each row
    is a little card, each value under its column's name (util-app.js labelCells, #320). */
 const devices = n => n ? plural(n, "device") : "no device";
+/* the only account, an admin's with no second factor: said by Create account that a second one makes it needed here
+   (adminGate); solo: whether it's the only one (once known, the account's second factor may change: account.js adminAgain) */
+let SOLO = false;
+function userSolo(solo = SOLO) {
+  SOLO = solo;
+  $("#userSolo").hidden = !solo || !!ME.user.two_factor;
+}
 /* mine: the account whose ⋯ focus goes back to once drawn again (a change from its row, #493: remembered before it's
    asked or checked, by which time focus has moved on); by default the row focus is in now */
 async function loadUsers(mine = document.activeElement?.closest?.("#userList tr[data-user]")?.dataset.user) {
@@ -234,6 +241,7 @@ async function loadUsers(mine = document.activeElement?.closest?.("#userList tr[
   const [list] = await Promise.all([call("users"), loadOwnerless()]);
   const t = TEMP.isConnected && list.find(u => String(u.id) === TEMP.dataset.user);
   if (TEMP.isConnected && (!t || t.disabled || t.username !== TEMP.dataset.name)) TEMP.remove();   // its password no use now (#502)
+  userSolo(list.length < 2);
   $("#userList").replaceChildren(el("table", {class: "tbl users"},
     el("thead", {}, el("tr", {}, ...["Account", "Signed in on", ""].map(thOf))),
     el("tbody", {}, ...list.map(u => {
