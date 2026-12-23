@@ -251,7 +251,7 @@ const SgPalette = (() => {
   /* what else the actions are known by (#403): Add's ways in, as their Sources groups (groups.js), the rest here, and
      Log a dose by the names of the profile's current medications; and whether one opens another page, which needs
      the server (New share link: Sharing) */
-  const ADD_WORDS = {doseLink: "medication meds medicine pill tablet dose took taken", journalBtn: "note diary symptom feeling",
+  const ADD_WORDS = {doseLink: "medication meds medicine pill tablet dose took taken", journalBtn: "note diary symptom how i feel feeling",
     medAddLink: "medication meds medicine pill tablet new own prescription",
     "home-reading": "blood pressure weight glucose temperature"};
   function known(xs) {
@@ -264,7 +264,7 @@ const SgPalette = (() => {
         words: [x.words, ADD_WORDS[m.id] || ADD_WORDS[hash], g && g.words, m.id === "doseLink" && medNames()].filter(Boolean).join(" ")};
     });
   }
-  const TAB_WORDS = {overview: "home dashboard summary tiles", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
+  const TAB_WORDS = {overview: "home dashboard summary tiles next upcoming appointment appointments", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
     documents: "papers letters scans files reports pdf download text found",
     words: "glossary dictionary meanings explain terms definitions units panels",
     labs: "tests results charts blood work", costs: "money bills claims payments insurance", medications: "meds medicine prescriptions pills doses taking reminders"};
@@ -274,13 +274,13 @@ const SgPalette = (() => {
     ["labs", "chart", "-chart", "Chart", "charts graph lines over time values table"],
     ["labs", "heatmap", "-heatmap", "Heatmap", "grid colors colours every result table"],
     ["labs", "compare", "-compare", "Compare", "side by side within ranges milestone before after"],
-    ["timeline", "journal", "-journal", "Journal", "notes diary entries photos symptoms"],
+    ["timeline", "journal", "-journal", "Journal", "notes diary entries photos symptoms how i feel"],
     // Costs' three views (#1163): Summary its first, the tab itself
     ["costs", "claims", "-claims", "Claims", "insurance claims billed denied by month year type of care providers prescriptions"],
     ["costs", "paid", "-paid", "Payments and bills", "what you paid out of pocket spent spending payments total hsa fsa premiums"],
     // (#1127, #1128, #1136) cards of Costs' views, opened with focus on their heading (costs.js costJump)
     ["costs", "summary", "", "Plan years", "deductible oop maximum max plan year limits family met", "plan"],
-    ["costs", "paid", "-paid", "Bills", "add a bill bills provider statement owe billed due", "bill"],
+    ["costs", "paid", "-paid", "Bills", "add a bill bills provider statement what i owe billed due", "bill"],
     ["costs", "paid", "-paid", "Tax-year report", "tax report taxes year deduction itemized receipts zip csv pdf hsa", "tax"]];
   const FIRST_VIEW = {labs: "home", timeline: "timeline", costs: "summary"};   // (Labs where it opens, here as from another page: #1026)
   function tabs(all) {

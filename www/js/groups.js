@@ -73,7 +73,7 @@ const SG_PAGES = {
     {id: "manual", title: "Type records in", icon: "keyboard", part: "One-off", has: ["typeIn"], needs: "editor",
      words: "manual enter lab result home reading blood pressure weight payment cost"},
     {id: "link", title: "Paste a Health Link", icon: "link", part: "One-off", has: ["healthLink"], needs: "editor", words: "smart health link shl qr code experimental"},
-    {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove what it brought"},
+    {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove what it brought upload uploads"},
   ]},
   /* (#1166, the owner's decision) the profile's own page, "<name>'s profile" in the profile menu: About (the person;
      Settings' This person's before, who: "profile", their settings this profile's, said so over them as Settings
@@ -116,7 +116,7 @@ const SG_PAGES = {
      // Settings page comes first, then this. No part of its own titled with "from" or "kind": Install's Outside
      // connections has fields From and Kind, which then found it first, #524)
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
-     words: "share who has access invite account owner editor viewer role leave profile",
+     words: "share who has access invite account owner editor viewer role leave profile family caregiver carer",
      finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],
        ["Sharing", "people", "who sees access"]]},   // (#1166: the Sharing page before, its part now, from its first group: #423, at once)   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
     {id: "links", title: "Share links", icon: "send", part: "Sharing", place: "sharing", has: ["links"], needs: "owner", why: "Share links are made by a profile's owners.",
@@ -126,7 +126,7 @@ const SG_PAGES = {
      words: "doctor appointment print pdf download questions notes prepare changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"],
        ["Questions and notes for this visit", "sumPrep", "prepare ask add question note only me shared since last pull journal result follow-up"]]},   // (#1668, visit-prep 5: its Add a question and Add a note found here, #524; visit-prep 6: its Add from since the last visit)
     {id: "export", title: "Export everything", icon: "download", part: "Sharing", place: "sharing", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
-     words: "download backup zip copy"},
+     words: "download backup zip copy my records"},
     {id: "activity", title: "Activity", icon: "scroll-text", part: "Sharing", place: "sharing", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",
      words: "log who opened viewed changes audit"},
   ]},
