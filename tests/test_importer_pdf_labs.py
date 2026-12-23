@@ -337,12 +337,23 @@ class NeverGuess(Base):
                 out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), said, ("POTASSIUM", "6.2", "H", "3.5-5.3", "mmol/L")]))})
                 self.assertEqual({s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}, {"Glucose, Blood": [88], "Potassium, Blood": [6.2]})
                 self.assertNotIn("POTASSIUM", " ".join(out["warnings"]))
-        # a name the list doesn't know may be the end of one: left out and said, as is a name that ends in a comma
-        for first, name in (("ZORBLAX", "FACTOR"), ("TESTOSTERONE, FREE,", "CALCIUM")):
+        # nor where the list doesn't know the name, or can't tell which the line is: the result is kept by the name printed beside it
+        for first, name, want in (("VERIFIED BY REPEAT ANALYSIS", "ABSOLUTE NEUTROPHILS", "ABSOLUTE NEUTROPHILS"), ("SLIGHT HEMOLYSIS", "LACTIC ACID", "LACTIC ACID"),
+                                  ("CONFIRMED ON DILUTION", "TROPONIN I", "TROPONIN I"), ("PLATELET CLUMPS SEEN", "MPV", "MPV"), ("SPECIMEN SLIGHTLY HEMOLYZED,", "POTASSIUM", "Potassium, Blood"),
+                                  ("VERIFIED BY REPEAT ANALYSIS -", "GLOBULIN", "GLOBULIN"), ("POTASSIUM VERIFIED -", "POTASSIUM", "Potassium, Blood"), ("ZORBLAX", "FACTOR", "FACTOR"),
+                                  ("TOTAL", "CHOLESTEROL", "Total Cholesterol")):
+            with self.subTest(first):
+                pdf_labs._cache.clear()
+                out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), first, (name, "9", "H", "3-8", "mg/dL")]))})
+                self.assertEqual({s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}, {"Glucose, Blood": [88], want: [9]})
+                self.assertIn(f'("{first}")', out["warnings"][0])
+        # the start of another listed lab's name, or of a name cut at a slash: both lines left out and said
+        for first, name in (("NON HDL", "CHOLESTEROL"), ("CHOLESTEROL, NON-", "HDL"), ("RANDOM URINE", "POTASSIUM"), ("GLYCATED", "HEMOGLOBIN"), ("CHOLESTEROL, TOTAL/", "HDL CHOLESTEROL")):
             with self.subTest(first):
                 pdf_labs._cache.clear()
                 out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), first, (name, "9", "", "3-12", "mg/dL")]))})
                 self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Glucose, Blood"])
+                self.assertIn("2 lines", out["warnings"][0])
 
     def test_a_preliminary_report_says_so(self):
         for status, want in ((None, "Final"), ("Report Status: PRELIMINARY", "Preliminary"), ("PRELIMINARY REPORT", "Preliminary"), ("Report Status: Final", "Final"),
