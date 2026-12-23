@@ -579,14 +579,14 @@ const NOT_CLINICAL = new Set(["exercise", "ecg", "rhythm", "journal", "mood", "c
 function ovRecord() {
   const left = [], right = [];
   let probCard = null;
-  // Problems (allergies have a card of their own, under it: #179): the active first, then the rest (resolved, inactive…)
+  // Conditions (the problem list; allergies have a card of their own, under it: #179): the active first, then the rest (resolved, inactive…)
   // with the status the record gives in a pill, each "Since" the month it gives and who recorded it. Past 8 the rest
   // behind a button that shows them in place. Not one entered in error: the record takes it back
   const probs = (DATA.problems || []).filter(p => p.type !== "Allergy" && !/^entered[ -]in[ -]error$/i.test(p.status || ""))
     .map((p, i) => [p, i]).sort(([a, i], [b, j]) => ((a.status || "").toLowerCase() !== "active") - ((b.status || "").toLowerCase() !== "active") || i - j).map(([p]) => p);
   if (probs.length) {
     // (no "As recorded by …" hint over them: each row names its source, and beside Up next two names took the hint two lines, #280)
-    const pc = el("div", {class: "card", id: "ovProblems"}, el("h2", {text: "Problems"}));
+    const pc = el("div", {class: "card", id: "ovProblems"}, el("h2", {text: "Conditions"}));
     const FEW = 8, rows = probs.map(p => el("div", {class: "ov-row still prob-row", role: "listitem"}, el("span", {class: "n plain", text: p.name}),
       p.status ? el("span", {class: "pill", text: capFirst(p.status)}) : null,
       p.date || p.src ? el("span", {class: "s", text: [p.date ? "Since " + (/^\d{4}-\d{2}(-\d{2})?/.test(p.date) ? monthYear(p.date.length === 7 ? p.date + "-15" : p.date) : p.date) : "", p.src].filter(Boolean).join(" · ")}) : null));
@@ -667,7 +667,7 @@ function ovRecord() {
       el("div", {class: "ov-feat-foot"}, dx.length ? el("span", {class: "hint", text: `Claims from ${fmtD(dayTs(dx.reduce((m, r) => r.d < m ? r.d : m, dx[0].d)))} on`}) : el("span"), ovGo("costs", "Open Costs", () => { if (pm) periodVisit(msKey(pm), "costs"); costState.view = "claims"; pickTab("costs"); }))));   // the same period, on Claims (#443), as the Overview's other ways to a tab (#440)
   }
   // the problems first, then Recent activity, then the rest of the record, then the costs (right's last)
-  const recentCard = right.shift(), rest = left.length || probCard ? left : [ovEmpty("Health record", "Problems, allergies, immunizations and family history appear here, as the records list them.")];
+  const recentCard = right.shift(), rest = left.length || probCard ? left : [ovEmpty("Health record", "Conditions, allergies, immunizations and family history appear here, as the records list them.")];
   return [probCard, recentCard, ...rest, ...right].filter(Boolean);
 }
 
