@@ -157,8 +157,16 @@ function drForm(p, rule, tags, kinds) {
   const match = select("drMatch", [["any", "Any of these words"], ["all", "All of these words"], ["phrase", "This phrase"]], rule?.match || "any");
   const words = el("input", {type: "text", id: "drWords", maxlength: "200", autocomplete: "off", spellcheck: "false", "aria-describedby": "drWordsHint"});
   words.value = rule?.words || "";
-  const any = el("p", {class: "hint dr-any", id: "drAny", role: "status"});   // (in the page empty, so what it says next is heard)
-  const sayAny = () => { const t = drAnySaid(match.value, words.value); if (any.textContent !== t) any.textContent = t; };
+  const any = el("p", {class: "hint dr-any", id: "drAny"});
+  let anyTimer = null;
+  // shown at once; announced after a pause, not at each key
+  const sayAny = () => {
+    const t = drAnySaid(match.value, words.value);
+    if (any.textContent === t) return;
+    any.textContent = t;
+    clearTimeout(anyTimer);
+    anyTimer = setTimeout(() => { if (any.isConnected) announce(any.textContent); }, 1000);
+  };
   words.addEventListener("input", sayAny);
   match.addEventListener("change", sayAny);
   sayAny();

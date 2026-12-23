@@ -25630,6 +25630,7 @@ def doc_waiting_1401_check(check, browser, base, cookies):
                                 ("another tab shown", lambda: js("switchTab('timeline')"), lambda: js("switchTab('documents')"))):
             begin()
             away()
+            page.wait_for_timeout(2500)   # (past the wait already planned)
             js(later)
             waiting.clear()
             n = len(asked)
