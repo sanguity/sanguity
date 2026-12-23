@@ -50,7 +50,9 @@ const dropTarget = (() => {
     return plural(items.length, "file");
   }
 
-  function putFile(pid, uploadId, it, xhrs, moved) {
+  async function putFile(pid, uploadId, it, xhrs, moved) {
+    const no = await asSelf(() => null);   // (its sign-in in doubt: whose it is now is asked first, as before any change)
+    if (no) throw new Error(no.status === 401 ? SIGNED_OUT : noAnswer(no));
     return new Promise((ok, fail) => {
       const x = new XMLHttpRequest();
       xhrs.add(x);
