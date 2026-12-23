@@ -18,6 +18,8 @@ const bkAgo = s => s < 3600 ? "less than an hour ago" : s < 2 * 86400 ? plural(M
 const bkRemoves = (n, sched, keep) => sched === "off" ? 0 : Math.max(0, n + 1 - keep);   // as backup_jobs.removes
 let BK = null, bkPolling = null, bkShowAll = false, bkSent = null;
 
+const bkCounted = st => st.backups.filter(b => !b.ahead).length;   // (backup.ahead: dated ahead of the server's clock)
+
 /* "late" beside Backups in the sidebar while they are (or off-site copies are, #156), put back each time the sidebar's links are drawn again (another
    profile's groups: settings-nav.js) */
 function bkMark() {
@@ -59,6 +61,11 @@ function drawBackups(st) {
       el("dt", {text: "Schedule"}), el("dd", {text: st.schedule === "off" ? "off" : `${st.schedule}, keeping the newest ${st.keep}` +
         (st.next ? `; next ${st.next <= now ? "now" : when(st.next)}` : "")}),
       el("dt", {text: "Phone and watch"}), el("dd", {id: "bkWatch", text: bkWatchSays(st.watch)})));
+  const ahead = st.backups.length - bkCounted(st);
+  if (ahead) $("#bkStatus").append(el("p", {class: "msg", id: "bkAhead", text: `${plural(ahead, "backup")} in the folder ` +
+    `${ahead === 1 ? "is" : "are"} dated ahead of this server's clock: the clock was wrong then, or it is now. ${ahead === 1 ? "It doesn't" : "They don't"} ` +
+    `count as the newest or among those kept, and ${ahead === 1 ? "isn't" : "aren't"} deleted by the schedule before that date. ` +
+    "Check the server's date and time."}));
   // the warning on every group, and beside Backups in the sidebar
   const notice = $("#backupNotice");
   notice.hidden = !st.late;
@@ -179,7 +186,7 @@ function drawSchedule(st) {
 /* a schedule and count to the server, asked first where it turns backups off or deletes more of them: gives back the
    new state, or null when the answer was no */
 async function bkPut(body) {
-  const st = BK, n = st.backups.length, more = bkRemoves(n, body.schedule, body.keep) - bkRemoves(n, st.schedule, st.keep);
+  const st = BK, n = bkCounted(st), more = bkRemoves(n, body.schedule, body.keep) - bkRemoves(n, st.schedule, st.keep);
   if (body.schedule === "off" && st.schedule !== "off" && !await ask({title: "Turn off scheduled backups?",
       message: ["The app stops making backups by itself. The backups in the folder stay.",
                 "Only do this if something else makes them, like a job on the server."], action: "Turn off", danger: true})) return null;
@@ -251,7 +258,7 @@ function drawList(st) {
   box.replaceChildren(el("div", {class: "tbl-wrap"}, el("table", {class: "tbl bk-list"},
     el("thead", {}, el("tr", {}, ...["Made", "Size", "Last checked", ""].map(thOf))),
     el("tbody", {}, ...shown.map(b => el("tr", {"data-backup": b.name},
-      el("td", {}, when(b.at), el("div", {class: "muted bk-name", text: b.name})),
+      el("td", {}, when(b.at), el("div", {class: "muted bk-name", text: b.name}), b.ahead ? el("div", {class: "muted", text: "dated ahead of the server's clock"}) : null),
       el("td", {text: bkSize(b.size)}),
       el("td", {}, b.checked ? [icon(b.checked.ok ? "check" : "x"), ` ${b.checked.ok ? "good" : "not good"}, ${when(b.checked.at)}`] : "not yet"),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Check", "aria-disabled": st.running ? "true" : null,

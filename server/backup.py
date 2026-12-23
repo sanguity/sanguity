@@ -237,6 +237,18 @@ def made_at(path):
     return int(datetime.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").timestamp())
 
 
+AHEAD = 86400   # a backup dated further ahead of the clock than this was made while the clock was wrong (or it is now)
+
+
+def ahead(path, now=None):
+    """Whether a backup's name is dated ahead of this machine's clock: its clock was wrong then, or is now. One such
+    isn't the newest, nor one of those kept: it would stop new ones from being made and sent until its date comes."""
+    try:
+        return made_at(path) > (time.time() if now is None else now) + AHEAD
+    except ValueError:   # (no day of the calendar)
+        return False
+
+
 # ---------------------------------------------------------------- the watch receiver's folder (#227)
 
 def _watch_slots(store=None):
@@ -684,7 +696,7 @@ def create(dest=None, keep=None, name=None, progress=None):
             os.remove(part)
         raise
     if keep:
-        prune(keep, dest, spare=_held())
+        prune(keep, dest, spare={*_held(), name})
     return final
 
 
@@ -697,9 +709,10 @@ def _held():
 def prune(keep, dest=None, spare=()):
     """Delete all but the newest keep backups in dest; returns the names removed. Only files named as Sanguity names
     its backups are counted or removed: anything else in the folder is left alone. spare: names never removed (#1598:
-    the backup an update under way made first), counted all the same."""
+    the backup an update under way made first, and the one just made), counted all the same. One dated ahead of the clock
+    is neither counted nor removed until its date comes (ahead)."""
     gone = []
-    for old in list_backups(dest)[:-keep] if keep and keep > 0 else ():
+    for old in [p for p in list_backups(dest) if not ahead(p)][:-keep] if keep and keep > 0 else ():
         if os.path.basename(old) in spare:
             continue
         with contextlib.suppress(FileNotFoundError):

@@ -402,7 +402,7 @@ def _backups(db, now):
     if last is not None:
         out["last_ok"] = last["state"] == "done"
     fs = backup_jobs.files()
-    if fs:
+    if fs and not fs[0].get("ahead"):
         out["days_since_last"] = max(0, (now - fs[0]["at"]) // 86400)
     out.update(offsite_late=offsite_jobs.late(db), offsite_copies=offsite_jobs.copies(db))
     return out

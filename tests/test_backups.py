@@ -577,6 +577,46 @@ class Backups(unittest.TestCase):
         self.assertEqual(run["state"], "done", run)
         return run["file"]
 
+    def test_5b_backups_dated_ahead(self):
+        """The server's clock was in 2099 for a while: backups named so don't stand for the newest, nor count among those
+        kept. The schedule goes on, a new backup isn't deleted by its own run, and Backups says which don't count. A
+        failure noted in 2099 doesn't hold the schedule either."""
+        backup_jobs.stop()
+        try:
+            os.makedirs(FOLDER, exist_ok=True)
+            self.clear_folder()
+            now = self.backup_now_by_hand()
+            ahead = [f"sanguity-backup-2099010{i}-030000.tar.gz" for i in range(1, 4)]
+            for n in ahead:
+                shutil.copy(os.path.join(FOLDER, now), os.path.join(FOLDER, n))
+            old = self.stale(now, 2)
+            db = dbm.connect()
+            try:
+                backup_jobs.set_schedule(db, "daily", 2)
+                self.assertEqual(backup_jobs.status(db)["state"], "late")
+                db.execute("INSERT INTO backup_runs(kind, origin, state, created_name, created, finished) VALUES('backup', 'schedule', 'failed', 'x', ?, ?)",
+                           (4070900000, 4070900000))
+                self.assertTrue(backup_jobs.run_due(), "one is due")
+                st = backup_jobs.status(db)
+                made = st["runs"][0]
+                self.assertEqual((made["state"], made["result"]["removed"], st["newest"]["name"], st["state"]),
+                                 ("done", [], made["file"], "ok"), st)
+                self.assertEqual({b["name"] for b in st["backups"] if b.get("ahead")}, set(ahead))
+                self.assertEqual(sorted(os.listdir(FOLDER)), sorted([old, made["file"], *ahead]))
+                backup_jobs.set_schedule(db, "daily", 1)
+                self.assertEqual(backup.prune(1), [old], "those dated ahead aren't counted, nor removed")
+                self.assertFalse(backup_jobs.run_due(), "none due again")
+                # and with the clock behind: a new one, older by name than all there, stays all the same
+                path = backup.create(keep=1, name="sanguity-backup-20200101-000000.tar.gz")
+                self.assertTrue(os.path.exists(path))
+                backup_jobs.set_schedule(db, "off", 14)
+                db.execute("DELETE FROM backup_runs WHERE created=4070900000")
+            finally:
+                db.close()
+        finally:
+            self.clear_folder()
+            backup_jobs.start()
+
     def test_6_late_warning_and_failures(self):
         backup_jobs.stop()
         try:

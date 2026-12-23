@@ -12,7 +12,7 @@ asks for something. One backup or check runs at a time; the page polls GET /api/
                                     manifest, then deleted. It never writes to DATA_DIR
 
 The schedule (off, daily or weekly) and how many backups to keep are in the meta table. A backup is due when the
-newest in the folder is INTERVAL old, whoever made it (Back up now, the schedule, or server.manage backup from cron);
+newest in the folder (one dated ahead of the clock aside, backup.ahead) is INTERVAL old, whoever made it (Back up now, the schedule, or server.manage backup from cron);
 after a failure the next try is RETRY later. Late: the newest backup is older than LATE for the schedule (with the
 schedule off too: backups may come from cron), or the last one the app tried failed. The Admin page and its menu
 item say so (status, late).
@@ -112,19 +112,26 @@ def set_schedule(db, sched, keep):
     dbm.meta_set(db, "backup.keep", None if keep == KEEP_DEFAULT else str(keep))
 
 
-def files(dest=None):
-    """Sanguity's backups in the folder, newest first: [{"name", "size", "at"}]."""
+def files(dest=None, now=None):
+    """Sanguity's backups in the folder, newest first, then any dated ahead of the clock (backup.ahead), which don't
+    count: [{"name", "size", "at", "ahead" (True on those)}]."""
     out = []
     for p in reversed(backup.list_backups(dest)):
         try:
-            out.append({"name": os.path.basename(p), "size": os.path.getsize(p), "at": backup.made_at(p)})
+            out.append({"name": os.path.basename(p), "size": os.path.getsize(p), "at": backup.made_at(p),
+                        **({"ahead": True} if backup.ahead(p, now) else {})})
         except (OSError, ValueError):
             continue
-    return out
+    return sorted(out, key=lambda f: f.get("ahead", False))
+
+
+def _newest(fs):
+    """The newest of files(), None when there's none but those dated ahead."""
+    return fs[0] if fs and not fs[0].get("ahead") else None
 
 
 def removes(n_files, sched, keep):
-    """How many of the backups there are now the next backup would remove, with this schedule."""
+    """How many of the backups there are now (without those dated ahead) the next backup would remove, with this schedule."""
     return max(0, n_files + 1 - keep) if sched != "off" else 0
 
 
@@ -143,7 +150,7 @@ def _busy(db):
 def _failing(db, newest):
     """The app's last backup, if it failed and nothing has made one since."""
     r = db.execute("SELECT * FROM backup_runs WHERE kind='backup' AND state IN ('done', 'failed') ORDER BY id DESC LIMIT 1").fetchone()
-    if r and r["state"] == "failed" and (not newest or r["created"] >= newest["at"]):
+    if r and r["state"] == "failed" and r["created"] <= dbm.now() + backup.AHEAD and (not newest or r["created"] >= newest["at"]):
         return r
     return None
 
@@ -154,8 +161,7 @@ def due_at(db, newest=None, now=None):
     if sched == "off":
         return None
     if newest is None:
-        fs = files()
-        newest = fs[0] if fs else None
+        newest = _newest(files(now=now))
     at = newest["at"] + INTERVAL[sched] if newest else 0
     fail = _failing(db, newest)
     if fail:
@@ -171,7 +177,7 @@ def _age(seconds):
 def _state(db, fs, now):
     """(state, warning): "ok", "none" (no backup yet), "late" or "failed", and what to say when it's late or failed."""
     sched, _ = schedule(db)
-    newest = fs[0] if fs else None
+    newest = _newest(fs)
     fail = _failing(db, newest)
     if fail:
         return "failed", f"The last backup failed: {fail['message'] or 'no reason given.'}"
@@ -197,7 +203,7 @@ def status(db, now=None):
     late, the backups in the folder with their last check, what's running, and the latest runs."""
     now = now or dbm.now()
     sched, keep = schedule(db)
-    fs = files()
+    fs = files(now=now)
     state, warning = _state(db, fs, now)
     checks = {}
     for r in db.execute("SELECT file, ok, finished FROM backup_runs WHERE kind='check' AND state='done' ORDER BY id"):
@@ -210,10 +216,10 @@ def status(db, now=None):
         free = None
     data = os.path.realpath(config.DATA_DIR)
     return {"schedule": sched, "keep": keep, "keep_max": KEEP_MAX, "state": state, "warning": warning,
-            "late": state in ("late", "failed"), "newest": fs[0] if fs else None, "backups": fs,
+            "late": state in ("late", "failed"), "newest": _newest(fs), "backups": fs,
             "total_size": sum(f["size"] for f in fs), "folder": config.BACKUP_DIR, "free": free,
             "inside_data": os.path.realpath(config.BACKUP_DIR).startswith(data + os.sep),
-            "next": due_at(db, fs[0] if fs else None, now), "running": _busy(db),
+            "next": due_at(db, _newest(fs), now), "running": _busy(db),
             "runs": [_row(r) for r in db.execute("SELECT * FROM backup_runs ORDER BY id DESC LIMIT 10")],
             "key_file": config.KEY_FILE, "watch": backup.watch_status(),   # what the next backup takes of the receiver's (#227)
             "replaced": backup.replaced(), "replaced_days": backup.KEEP_DAYS}   # (#595)
@@ -312,8 +318,7 @@ def _plain(e):
 
 def _backup(db, r, note):
     rid = r["id"]
-    fs = files()
-    failing_before = _failing(db, fs[0] if fs else None) is not None
+    failing_before = _failing(db, _newest(files())) is not None
     try:
         name = backup.new_name()
         # named before the database is copied, so a database restored from this backup knows its row's file (recover)
@@ -324,7 +329,7 @@ def _backup(db, r, note):
         path = backup.create(name=name, progress=lambda d, t: say("archiving", d, t))
         size = os.path.getsize(path)
         sched, keep = schedule(db)
-        removed = backup.prune(keep, spare=updater.held(db)) if sched != "off" else []   # (#1598) never an open update's
+        removed = backup.prune(keep, spare={*updater.held(db), name}) if sched != "off" else []   # (#1598) never an open update's
     except Exception as e:
         msg = _plain(e)
         if not isinstance(e, (backup.BackupError, OSError)):

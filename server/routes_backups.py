@@ -81,7 +81,7 @@ def change_schedule(body: ScheduleIn, request: Request, s=Depends(admin), db=Dep
     old, old_keep = jobs.schedule(db)
     if (old, old_keep) == (body.schedule, body.keep):
         return jobs.status(db)
-    n = len(jobs.files())
+    n = sum(not f.get("ahead") for f in jobs.files())
     if body.schedule == "off" and old != "off":
         fresh(request, s, "turn off scheduled backups")
     elif jobs.removes(n, body.schedule, body.keep) > jobs.removes(n, old, old_keep):
