@@ -765,6 +765,13 @@ class Problems(unittest.TestCase):
             line = next(x for x in js.splitlines() if x.startswith("const ovNoneKnown = "))
             self.assertEqual(page_js(f"{json.dumps([*rows, peanut])}.map(ovNoneKnown)", [], line.replace("const ", "var ", 1)), [True, True, True, False])
 
+    def test_a_high_criticality_is_on_the_card(self):
+        line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
+        self.assertEqual(line(rows=[{"criticality": "High"}]), "Peanut, criticality high")
+        self.assertEqual(line(rows=[{"criticality": "High", "severity": "Mild"}]), "Peanut, mild, criticality high")
+        self.assertEqual(line(rows=[{"criticality": "High"}, {"criticality": "Low"}]), "Peanut, criticality high (also recorded as low)")
+        self.assertEqual([line(rows=[x]) for x in ({"criticality": "Low"}, {"criticality": "High", "severity": "Severe"})], ["Peanut", "Peanut, severe"])
+
     def test_conditions(self):
         got = problems.conditions({"problems": [
             {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Clinic A"},

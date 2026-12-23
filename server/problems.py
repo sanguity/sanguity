@@ -24,6 +24,11 @@ _SEVERITY = {"mild": 1, "mild to moderate": 2, "moderate": 3, "moderate to sever
 _CRITICALITY = {"low": 1, "high": 2}
 
 
+def grave(severity):
+    """Whether a severity's words say severe or worse."""
+    return _SEVERITY.get(severity.replace("-", " ").casefold(), 0) >= _SEVERITY["severe"]
+
+
 def _worst(said, grades):
     """What records say of one thing [(words, date, source)], as [[words, sources]], the worst first, each once; the
     sources newest first."""
