@@ -10,7 +10,8 @@
 ## What beta means
 
 - Public beta. A few people now use and test it day to day.
-- The newest features (the emergency card, Costs, insurance cards, notifications) have had the least use.
+- The newest features (Documents and its rules, off-site copies, the sharing port, one-click updates, appeals and
+  disputes, reading lab results from a scan) have had the least use.
 - Check your emergency card against your records before relying on it.
 - Keep your original exports: Sanguity shouldn't be your only copy.
 - The sample anonymiser (`tools/anonymise.py`) is a first pass, not a guarantee: read its copy through before you
