@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
-from server.importers import pdf_labs, pdf_layouts   # noqa: E402
+from server.importers import common, pdf_labs, pdf_layouts   # noqa: E402
 
 BASE = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
@@ -305,6 +305,16 @@ class NeverGuess(Base):
         c = self.pdf("c.pdf", self.report(rows("4.2", "")))
         labs = {s["name"]: [p[1] for p in s["pts"]] for s in self.run_files(**{"b.pdf": b, "c.pdf": c})["data"]["labs"]}
         self.assertEqual(labs["Potassium, Blood"], [4.2, 6.2])
+
+    def test_a_page_without_a_results_table_is_said(self):
+        first = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")])
+        lost = [gen._t(40, 750, "Quest Diagnostics", 16, True), gen._t(50, 700, "POTASSIUM"), gen._t(330, 700, "6.2 H"), gen._t(420, 700, "3.5-5.3 mmol/L"), gen._t(566, 700, "AMD")]
+        words = [gen._t(40, 700, "About your results: talk with your doctor.")]
+        out = self.run_files(**{"r.pdf": self.pdf("r.pdf", first + [lost, words, []])})
+        said = [w for w in out["warnings"] if "results table" in w]
+        self.assertEqual(said, ["r.pdf: pages 2 and 4: no results table was read on them, so any results there were left out. Check them in the PDF.",
+                                "r.pdf: page 3: no results table was read on it."])
+        self.assertEqual([isinstance(w, common.Check) for w in said], [True, False])
 
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
