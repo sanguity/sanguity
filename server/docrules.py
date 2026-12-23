@@ -9,7 +9,7 @@ document says is read for anything else, and none of it is ever logged.
 """
 import hmac, itertools, json, logging, re, secrets
 
-from . import clock, crypto, db as dbm, doccat, documents, edits, records
+from . import clock, crypto, db as dbm, doccat, documents, records
 
 log = logging.getLogger("sanguity.docrules")
 
@@ -387,9 +387,8 @@ def _profile(db, pid, docs):
             x = listed.get(d["id"]) or {}
             if not x.get("events"):
                 continue
-            try:
-                key = edits.key_of(edits._event(db, pid, min(x["events"])))
-            except edits.EditError:
+            key = records.document_key(db, pid, d["id"])
+            if not key:
                 continue
             plan.append((d, key, x))
         names, person = [], ""
@@ -439,13 +438,11 @@ def matching(db, pid, rid):
     body = _body(r["body"])
     rule = compiled(body, rid, r["position"])
     listed = (records.document_list(db, pid) or (None, {}))[1]
-    keys = {}   # document: its first record's key (the lowest id of those linking to it, as doccat.bulk finds it)
+    keys = {}   # document: its row's key (doccat.row_key)
     for doc, x in listed.items():
         if x.get("events"):
-            try:
-                keys[doc] = edits.key_of(edits._event(db, pid, min(x["events"])))
-            except edits.EditError:
-                continue
+            if key := records.document_key(db, pid, doc):
+                keys[doc] = key
     hashes = records.key_hashes(db, list(keys.values()))
     found, seen, titles = [], set(), {}
     for doc, key in keys.items():

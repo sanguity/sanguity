@@ -945,6 +945,34 @@ class DetailsRoute(unittest.TestCase):
         self.assertLess(visit["id"], letter_["id"])
         return pid, visit, letter_
 
+    def test_hiding_or_merging_a_record_keeps_the_catalogue(self):
+        """A document two records hold keeps its catalogue, its key mark and its links while its first record is hidden, or
+        merged into the other: what's said of it meanwhile is in the same one row, there still once it's undone."""
+        for action in ("hide", "merge"):
+            with self.subTest(action=action):
+                pid, visit, letter_ = self.shared_file(f"kept-{action}")
+                doc = documents.listing(db, pid)["docs"][0]["doc"]
+                url = f"/api/profiles/{pid}/documents/{doc}"
+                self.assertEqual(self.put("robin", f"{url}/details", {"kind": "key", "keyKind": "advance_directive", "note": "First", "kept": "Blue folder"}).status_code, 200)
+                self.c["robin"].post(f"/api/profiles/{pid}/followups", json={"text": "Ask about it"}, headers=H)
+                fid = db.execute("SELECT id FROM followups WHERE profile_id=?", (pid,)).fetchone()["id"]
+                self.assertEqual(self.c["robin"].post(f"{url}/links", json={"rec": {"type": "followup", "id": fid}}, headers=H).status_code, 201)
+                with dbm.transaction(db):
+                    eid, _ = edits.add(db, pid, ROBIN["id"], action, visit["id"] if action == "hide" else letter_["id"],
+                                       **({} if action == "hide" else {"other_id": visit["id"]}))
+                shown = lambda: next(e for e in self.events(pid) if e["id"] == letter_["id"])   # noqa: E731
+                linked = lambda: any(x["type"] == "followup" for x in documents.listing(db, pid)["docs"][0]["links"])   # noqa: E731
+                self.assertNotIn(visit["id"], [e["id"] for e in self.events(pid)])
+                self.assertEqual((shown()["doc"]["note"], shown()["keyDoc"]), ("First", {"kind": "advance_directive", "kept": "Blue folder"}))
+                self.assertTrue(linked())
+                self.assertEqual(self.put("robin", f"{url}/details", {"note": "Meanwhile"}).status_code, 200)
+                self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/documents/bulk", json={"docs": [doc], "from": "Dr. Lin"}, headers=H).status_code, 200)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (pid,)).fetchone()[0], 1)
+                with dbm.transaction(db):
+                    edits.remove(db, pid, eid)
+                self.assertEqual({k: shown()["doc"][k] for k in ("kind", "note", "from")}, {"kind": "key", "note": "Meanwhile", "from": "Dr. Lin"})
+                self.assertTrue(linked())
+
     def test_a_key_mark_is_the_documents(self):   # (final review, Important 1) the ⋯ mark and Details' Kind one row
         pid, visit, letter_ = self.shared_file("key-shared")
         both = lambda: [self.served_id(e["id"], pid) for e in (visit, letter_)]
