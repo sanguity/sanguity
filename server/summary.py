@@ -493,11 +493,12 @@ def not_judged(names):
 
 def not_judged_said(names, expected):
     """The summary's sentence for them, in its preview and PDF: every one whose report expects other words (expected:
-    [[label, its words, their day where a later result of the test is in other words, else None]]) by name with its
-    words, then the rest (names holds all, those first) as not_judged names them."""
+    [[label, [[words, day]], how many more]]: a day None only for the test's one such result with nothing later) by name
+    with its words, then the rest (names holds all, those first) as not_judged names them."""
     if not expected:
         return f"{not_judged(names)}."
-    said = [f"{label}: {text}" + (f" on {fmt_date(d)}" if d else "") for label, text, d in expected]
+    said = [f"{label}: " + ", ".join(text + (f" on {fmt_date(d)}" if d else "") for text, d in results)
+            + (f" and {more:,} more" if more else "") for label, results, more in expected]
     rest = names[len(expected):]
     said += rest[:3] + ([f"and {len(rest) - 3:,} more"] if len(rest) > 3 else [])
     return f"Given in words, not judged here: {'; '.join(said)}."
@@ -514,7 +515,8 @@ def none_out(s):
 def words(data, day=_day):
     """(#1236) The results given in words ("Detected", "No growth"), which _series leaves out (it reads numbers):
     {name: [{"t", "d", "w", "text", "flag", "range", "unknown", "other", "range_unknown", "src"}]}, each name's oldest first; one from two imports (the same
-    time and words) once, with the flag either report gives it. day: as _series'."""
+    time and words) once, with the flag either report gives it; where none does and either report expects other words,
+    still "unknown". day: as _series'."""
     imports, by = data.get("imports") or {}, {}
     for s in data.get("labs") or []:
         if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"] or s.get("watch") or not isinstance(s.get("txt"), list):
@@ -531,6 +533,9 @@ def words(data, day=_day):
             p["other"] = p["other"] or expects_other(s, n)
             if f and not p["flag"]:
                 p["flag"], p["range"], p["range_unknown"] = f, rng, range_unknown(s, n)
+    for ps in by.values():
+        for p in ps.values():   # (a copy with no range beside it hides nothing; a flag either gives still wins)
+            p["unknown"] = p["unknown"] or (p["other"] and not p["flag"])
     return {name: [{**p, "src": "; ".join(x for x in p.pop("srcs") if x)} for p in sorted(ps.values(), key=lambda p: (p["d"], moment(p["t"], day)[:2], bool(p["flag"])))]
             for name, ps in by.items()}
 
@@ -607,6 +612,9 @@ def options(db, pid, uid):
             # (#1373) each condition the records list, for the page's list to leave some out of one summary
             "conditions": [{"name": c["name"], "status": c["status"]} for c in problems.conditions(data)],
             "notice": NOTICE, "has_records": bool(data.get("events") or data.get("labs"))}
+
+
+MAX_MISMATCHES, MAX_WORDS = 3, 200   # of one test's results in words its reports expect otherwise, and of each's words
 
 
 def _latest(ps, now):
@@ -713,10 +721,15 @@ def build(db, pid, uid, profile_name, opts):
                 continue
             names.append(label)   # (#1236)
             others = [p for p in ps if p["unknown"] and p["other"] and since < p["d"] <= now]
-            if others:   # its words, with their day where the test's latest words up to today are others
+            if others:   # the newest MAX_MISMATCHES of them, each with its day where there are several or a later result
                 q, last = others[-1], _latest(ps, now)
-                expected.append([label, q["text"] if len(q["text"]) <= 60 else q["text"][:59] + "…",
-                                 None if (q["d"], q["text"]) == (last["d"], last["text"]) else q["d"]])
+                at = (q["d"], moment(q["t"], day)[:2])
+                later = (q["d"], q["text"]) != (last["d"], last["text"]) or any(   # (in words, or a number)
+                    p["d"] <= now and (p["d"], moment(p["t"], day)[:2]) > at
+                    for s in each(series) if s["name"] == name or name in s["tests"] for p in s["pts"])
+                expected.append([label, [[x["text"] if len(x["text"]) <= MAX_WORDS else x["text"][:MAX_WORDS - 1] + "…",
+                                          x["d"] if later or len(others) > 1 else None] for x in others[-MAX_MISMATCHES:]],
+                                 max(0, len(others) - MAX_MISMATCHES)])
         if ahead:
             out["ahead"] = _counted(ahead)
         if names:

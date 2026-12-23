@@ -466,12 +466,22 @@ def unlisted(data, hidden):
 # words a report prints where a range would be that expect no result of their own
 _NO_EXPECTED = re.compile(r"see\b|not estab|not applicable|none given|n a$|na$")
 # the plain negatives are one value, a whole value or a whole listed one alone, never part of a longer phrase
-_SAME_WORDS = {**dict.fromkeys(("neg", "not detected", "none detected", "none seen", "none", "absent", "nonreactive"), "negative"),
+_SAME_WORDS = {**dict.fromkeys(("neg", "not detected", "none detected", "none seen", "none", "absent", "nonreactive",
+                               "not reactive", "undetected", "not present"), "negative"),
                "pos": "positive"}
 _RANGE_UNIT = re.compile(r"\s+(?:[a-zµμ]{0,6}/(?:[dmµμu]?l|[hl]pf)|%)$", re.I)   # "Negative mg/dL": its unit
-_RANGE_LIST = re.compile(r"[,;/|()\[\]\-–—]|\b(?:or|to)\b", re.I)
+_DASHES = "-\u2010\u2011\u2013\u2014"
+_RANGE_LIST = re.compile(rf"[,;/|()\[\]]|\s[{_DASHES}]\s|\b(?:or|to)\b", re.I)
+_DASH = re.compile(rf"[{_DASHES}]")
+# after "not", "no" or "none ... detected/seen" a dash, spaced or not, is inside one phrase
+_PHRASE = re.compile(rf"\b(not?|none(?=\s*[{_DASHES}]\s*(?:detected|seen)\b))\s*[{_DASHES}]\s*(?=\w)", re.I)
+# what a range lists either side of a dash with no space ("None-Few", "Colorless-Yellow"), folded: any other such dash is
+# inside one phrase ("Not-Detected", "Low-positive")
+_ALONE = {"negative", "trace", "rare", "occasional", "few", "moderate", "many", "small", "large", "1+", "2+", "3+", "4+",
+          "colorless", "colourless", "straw", "yellow", "light yellow", "pale yellow", "dark yellow", "amber", "orange",
+          "red", "brown", "green", "pink", "clear", "cloudy", "hazy", "turbid", "slightly hazy", "slightly cloudy"}
 _TITER = re.compile(r"[<>]?\s*\d+\s*:\s*\d")
-_NON = re.compile(r"\bnon[-\s]+(?=\w)", re.I)   # "Non-Reactive" is one word, never split at its hyphen
+_NON = re.compile(rf"\bnon[{_DASHES}\s]+(?=\w)", re.I)   # "Non-Reactive" is one word
 
 
 def _folded_words(text):
@@ -482,14 +492,19 @@ def _folded_words(text):
 
 
 def _listed(rng):
-    """A range in words and each value it lists, folded."""
-    return {_folded_words(p) for p in (rng, *_RANGE_LIST.split(_NON.sub("non", rng)))} - {""}
+    """A range in words and each value it lists, folded; a dash with no space divides two only where each side is a
+    value by itself (_ALONE)."""
+    said = {_folded_words(rng)}
+    for part in _RANGE_LIST.split(_PHRASE.sub(r"\1 ", _NON.sub("non", rng))):
+        sides = [_folded_words(x) for x in _DASH.split(part)]
+        said.update(sides if all(x in _ALONE for x in sides) else [_folded_words(_DASH.sub(" ", part))])
+    return said - {""}
 
 
 def other_words(row):
     """Whether a report's row with a result in words and no flag prints other words as its range: none of the values it
-    lists ("Yellow, Straw", "[Negative]", "None-Few") is the result's. A titer ("1:160") only where the range's words
-    hold a plain negative. Not for a range in numbers ("0-5 /HPF", "<1:40"), one that expects nothing ("See note", "Not
+    lists ("Yellow, Straw", "[Negative]", "None-Few") is the result's. A titer ("1:160") beside a range with numbers
+    only where its words hold a plain negative ("Negative at 1:40"; not "Titer <1:40"). Not for a range in numbers ("0-5 /HPF", "<1:40"), one that expects nothing ("See note", "Not
     Estab."), or a row its report marks normal ("N", as an older import stored it)."""
     value, rng = str(row[1]).strip(), row[3].strip() if len(row) > 3 and isinstance(row[3], str) else ""
     if len(row) > 4 and common.flag_word(row[4]) in ("n", "normal", "no", "false"):
@@ -501,7 +516,8 @@ def other_words(row):
     if _TITER.match(value):
         if value.startswith("<") and value.replace(" ", "") in rng.replace(" ", ""):
             return False
-        return "negative" in _listed(re.sub(r"[<>=≤≥]?\s*\d[\d.:]*", ",", rng))
+        if re.search(r"\d", rng):
+            return "negative" in _listed(re.sub(r"\b(?:at|titer|titre)\b|[<>=≤≥]?\s*\d[\d.:]*", ",", rng, flags=re.I))
     if not re.match(r"[^\W\d_]", rng) or common.range_text(rng) != (None, None, "") or _NO_EXPECTED.match(_folded_words(rng)):
         return False
     return _folded_words(value) not in _listed(rng)

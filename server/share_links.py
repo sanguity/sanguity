@@ -514,7 +514,7 @@ def _build(db, link, today, section):
                     words.setdefault(s["name"], []).append({"t": at(x[0]), "value": _text(x[1]), **summary.flag_word(s, n),   # (its own report's flag)
                                                           **({"ahead": True} if day(x[0]) > today else {})})
         for name, said in words.items():
-            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
+            said = sorted({(w["t"], w["value"]): w for w in sorted(said, key=lambda w: ("flag" in w, "other" in w, "unknown" not in w))}.values(), key=lambda w: w["t"], reverse=True)   # (a copy from two imports once)
             lab = next((x for x in labs if x["name"] == name), None)
             if lab is None:
                 lab = {"name": name, "label": _text(common.display_name(name, nick, shown), 200), "panel": panel.get(name, ""), "unit": "",
