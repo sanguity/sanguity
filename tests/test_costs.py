@@ -1182,6 +1182,18 @@ class Page(unittest.TestCase):
                                           "yearsAlike({start: '2026-01-01', end: '2026-12-31', plan: null}, {start: '2025-01-01', end: '2025-12-31', plan: 1})]"),
                          [[["2027-01-01", "2027-02-28"]], [["2028-03-01", "2028-12-31"]], True])
 
+    def test_a_few_cents_to_go_and_refunds_above_payments_are_said(self):
+        """A limit 40 cents away isn't reached, and money paid back beyond what was paid isn't "no payment recorded"."""
+        self.assertEqual(self.run_js({}, "[[3000, 3000], [2999.6, 3000], [2900, 3000], [3000.2, 3000], [0, 0]].map(([g, o]) => toGo(g, o))"),
+                         ["Reached", "$0.40 to go", "$100 to go", "Reached", "Reached"])
+        def data(*amounts):
+            return {"outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Pine Clinic", "amount": a} for a in amounts]},
+                    "oop": {"payments": [{"i": i, "src": "typed"} for i in range(len(amounts))], "years": [{**self.YEAR, "paid": sum(amounts)}]}}
+        for amounts, said in (((40, -160), "Refunds came to $120 more than what you paid for care"), ((40, -40), "You paid $0 for care"),
+                              ((0.4,), "You paid $0.40 for care"), ((-0.4,), "Refunds came to $0.40 more than what you paid for care"), ((40,), "You paid $40 for care")):
+            self.assertEqual(self.run_js(data(*amounts), "(costHero('paid'), said[0])"), said + "; nothing is recorded as not yet paid.")
+            self.assertEqual(self.run_js(data(*amounts), "(costHero('summary'), said[0])"), said + " in 2026; nothing is recorded as not yet paid.")
+
     def test_payments_and_bills_says_paid_and_unpaid_apart(self):
         """Its headline says what was paid, and what isn't yet, as the Summary's does: a denied claim's share nobody has paid
         is in no figure of what was paid, nor its tag in what an HSA paid."""
