@@ -70,7 +70,7 @@ function docDetailsPart(e, d) {
     sayIn(msg, "Saving…");
     let r, j;
     try { r = await api(`profiles/${PROFILE.id}/documents/${encodeURIComponent(id)}/details`, {method: "PUT", body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
-    catch (err) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    catch (err) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) {
       free(); button?.removeAttribute("aria-disabled");
       const why = r.status === 409 && j.now && stale ? stale(j.now) : r.status === 401 ? signedOutSaid(button?.id === "docFile" ? "try again." : "press Save again: what you typed is still here.")   // (#1400)
@@ -166,7 +166,7 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       sayIn(msg, "");
       box.focus();
       return true;
-    } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
+    } catch (err) { sayIn(msg, noServer(msg), true); return false; }
     finally { addTag.removeAttribute("aria-disabled"); }
   };
   addTag.onclick = make;

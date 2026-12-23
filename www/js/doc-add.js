@@ -60,7 +60,7 @@ async function docAddSend(files, {one = false, title = null, skip = false, uploa
   const call = async (path, opts) => {
     let r;
     try { r = await api(`profiles/${pid}/${path}`, opts); }
-    catch (e) { throw docAddFail(0, "Couldn't reach the server: " + e.message); }
+    catch (e) { throw docAddFail(0, noServer()); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw docAddFail(r.status, typeof j.detail === "string" ? j.detail : `The server said ${r.status}.`, {known: Array.isArray(j.known) ? j.known : null});
     return j;

@@ -37,7 +37,7 @@ async function mmSend(method, path, body, msg, base = "medications", again = nul
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${base}/${path}`, {method, body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { free(); say(noServer(msg), true); return null; }
   if (!r.ok) {
     free();
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
@@ -212,7 +212,7 @@ async function mmOftenFirst(key, name, sched) {
   try {
     const r = await api(`profiles/${PROFILE.id}/medications/reminders`, {method: "POST", body: JSON.stringify({med: key, ...sched})});
     if (!r.ok) { const j = await r.json().catch(() => ({})); said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`; }
-  } catch (err) { said = "Couldn't reach the server: " + err.message; }
+  } catch (err) { said = noServer(); }
   if (said) try { sessionStorage.setItem(MM_OFTEN_LOST, `${name} is added, but its schedule isn't saved: ${said} Add a schedule in its drawer sets it.`); } catch (e) {}
 }
 function medOftenLost() {

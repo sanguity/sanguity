@@ -152,7 +152,7 @@ async function docLinkSend(doc, method, {rec, h, pid = PROFILE?.id} = {}, reopen
   try {
     let r, j;
     try { r = await api(path, {method, body: method === "POST" ? JSON.stringify({rec}) : undefined}); j = await r.json().catch(() => ({})); }
-    catch (err) { say("Couldn't reach the server: " + err.message); return null; }
+    catch (err) { say(noServer()); return null; }
     if (r.status === 401) {   // (#1400) the drawer and what was picked stay
       if (reopen?.msg?.isConnected) sayIn(reopen.msg, signedOutSaid("try again."), true); else signedOutToast();
       return null;

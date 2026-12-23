@@ -148,7 +148,7 @@ function supplyLoad() {
 async function supplyRead(pid, day, n) {
   let r, j;
   try { r = await api(`profiles/${pid}/medications/supply`); j = await r.json().catch(() => ({})); }
-  catch (err) { return supplyRefused(pid, day, n, "Couldn't reach the server: " + err.message); }
+  catch (err) { return supplyRefused(pid, day, n, noServer()); }
   if (!r.ok) return supplyRefused(pid, day, n, typeof j?.detail === "string" ? j.detail : `Couldn't count the supply (${r.status}).`);
   if (pid !== PROFILE?.id) return;
   if (n <= supplyHeld) { supplyOld = true; return; }   // (a write answered after it was asked: its count is newer; read again)
@@ -364,7 +364,7 @@ async function supplySend(m, how, body, msg, said, held = null) {
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${pid}/medications/supply${how.path || ""}`, {method: how.method, body: JSON.stringify({med: m.key, ...body})}); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return null; }
   free();
   if (!r.ok) {
     const s = typeof j?.detail === "string" ? j.detail : `Couldn't save the supply (${r.status}).`;
@@ -400,7 +400,7 @@ async function supplyRemove(m, row, c, i, msg, held = null) {
 async function supplyUndo(pid, key, c) {
   let r, j;
   try { r = await api(`profiles/${pid}/medications/supply/counts`, {method: "POST", body: JSON.stringify({med: key, day: c.day, amount: c.amount, unit: c.unit})}); j = await r.json().catch(() => ({})); }
-  catch (err) { toast("Couldn't reach the server: " + err.message); return false; }
+  catch (err) { toast(noServer()); return false; }
   if (!r.ok) { toast(typeof j?.detail === "string" ? j.detail : `Couldn't note the count again (${r.status}).`); return false; }
   supplyPut(pid, key, j);
   const m = medShown();

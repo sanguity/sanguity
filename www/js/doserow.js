@@ -187,7 +187,7 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     sayIn(on, "Saving…");
     let r, j, lost;
     try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify({...body, seen: sent})}); j = await r.json().catch(() => ({})); }
-    catch (err) { lost = "Couldn't reach the server: " + err.message; }
+    catch (err) { lost = noServer(); }
     // answered: "Saving…" taken out of the line it was said in, and the status line, before the list is drawn again with a new one
     if (on.textContent === "Saving…") sayIn(on, "");
     if (lost) return no(lost);

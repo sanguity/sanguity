@@ -233,7 +233,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
       if (c) return mine(c);   // (dates.js asks before "me": the date format, #428)
       if (err && path === "me") { notAvailable(); throw new Error("you're offline."); }
     }
-    if (err) throw err;
+    if (err) throw err.name === "AbortError" ? err : new TypeError(noServer());   // (said as it is by whoever asked)
     if (method === "GET") keep(path, r); else { keepChange(path, r); keepSettings(path, r); keepUser(path, r); }
     return r;
   };

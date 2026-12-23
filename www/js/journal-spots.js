@@ -111,7 +111,7 @@ async function jSpotSend(path, opts, msg, back, said) {
   const at = drawerNow();
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/journal/spots${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
+  catch (err) { sayIn(msg, noServer(msg), true); return false; }
   if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the change (${r.status}).`, true); return false; }
   storePut("journal", j);
   if (drawerSaved(msg, at)) {   // saved: drawn again only if the drawer still shows the spot (drawer.js drawerSaved)

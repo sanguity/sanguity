@@ -434,7 +434,7 @@ async function sendMark(body, msg, key) {
     oopFocus(key, true);
     const again = document.querySelector("#oopEdit .oop-msg");
     sayIn(again, "Saved.");
-  } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
+  } catch (e) { sayIn(msg, noServer(msg), true); }
 }
 /* how a payment was matched to its claim: by the share, by the amount of the claim's bill, or with others that add up to either */
 function claimHow(r) {
@@ -685,7 +685,7 @@ async function costSend(path, method, body, msg, then, again = null) {
     then();
     if (j.records) storeRecords(j.records); else storePut("oop", j);   // a bill's file is a document new to the page (#1128)
     return true;
-  } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); return null; }
+  } catch (e) { sayIn(msg, noServer(msg), true); return null; }
 }
 /* a limit's row (#1305): its name, what's met of it, a strip (chartkit.js ckMeter, in Key labs' place for a lab's), and
    what's left in words; a limit reached said so, in words, not in red. A note (whose claims, or the claims that don't

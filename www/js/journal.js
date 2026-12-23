@@ -396,7 +396,7 @@ function jPhotosPart(have, uid) {
         photos.push({id: j.id, alt: "", spot: "", src});
         draw();
         sayIn(msg, `${f.name} added.` + (j.removed?.length ? ` Taken out of the file before it was kept: ${j.removed.join(", ")}.` : " There was nothing in it to take out, such as where it was taken."));
-      } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
+      } catch (err) { sayIn(msg, noServer(msg), true); }
     }
     input.value = "";
   };
@@ -600,7 +600,7 @@ function jBothSay({f, other}, cur) {
 async function jReadAgain(j, msg, deleted) {
   let now;
   try { const r = await api(`profiles/${PROFILE.id}/journal`); if (!r.ok) throw new Error(`it answered ${r.status}`); now = (await r.json()).entries.find(x => x.id === j.id); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { sayIn(msg, noServer(msg), true); return null; }
   storePut("journal", now ? {journal: [now]} : {removed: [j.id]});
   if (!now) sayIn(msg, deleted, true);
   return now || null;
@@ -650,7 +650,7 @@ async function jStoreGroups(groups, msg, was = CFG.journal?.groups, stale = null
     applySettings(j);
     journalHomeCard();
     return true;
-  } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
+  } catch (err) { sayIn(msg, noServer(msg), true); return false; }
   finally { free(); }
 }
 /* a deleted group's Undo (#367, as a Labs view's, #359): put back into the groups as they are now on the server, next
@@ -785,7 +785,7 @@ async function jSend(path, opts, msg, reopen) {
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/journal${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   if (!r.ok) {
     free();
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save the entry (${r.status}).`;

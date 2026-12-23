@@ -55,7 +55,7 @@ function hhSender(pid, {done, knew = null}) {
       sayIn(msg, "Saving…");
       let r, j;
       try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(knew ? {...out, seen: knew.seen(out.t.slice(0, 10)), ...doseSentSeen(knew.phone?.(out.t.slice(0, 10)))} : out)}); j = await r.json().catch(() => ({})); }
-      catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+      catch (err) { sayIn(msg, noServer(msg), true); return; }
       if (!r.ok) {
         sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true);
         if (r.status === 409 && Array.isArray(j.unseen)) { knew?.named(j.unseen); hhLoad(); }
@@ -159,7 +159,7 @@ async function hhMark(p, f, msg) {
     sayIn(msg, "Saving…");
     let r, j;
     try { r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: true})}); j = await r.json().catch(() => ({})); }
-    catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    catch (err) { sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't mark it done (${r.status}).`, true); return; }
     sayIn(msg, "");
     HH.toast?.close();
@@ -211,7 +211,7 @@ function hhLeftSender({done, again}) {
       sayIn(msg, "Saving…");
       let r, j;
       try { r = await saveWhole("settings/user/household.left", value, was); j = await r.json().catch(() => ({})); }
-      catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+      catch (err) { sayIn(msg, noServer(msg), true); return; }
       if (!r.ok) {
         sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save your choice (${r.status}).`, true);
         if (r.status === 409) await again();
@@ -226,7 +226,7 @@ function hhLeftSender({done, again}) {
 async function hhReadLeft() {
   let r, j;
   try { r = await api("settings/user"); j = await r.json().catch(() => ({})); }
-  catch (err) { throw new Error("Couldn't reach the server: " + err.message); }
+  catch (err) { throw new Error(noServer()); }
   if (r.status === 401) { location.replace("login.html"); throw new Error("Signed out."); }
   if (!r.ok) throw new Error(`the server said ${r.status}.`);
   const v = j["household.left"];
@@ -321,7 +321,7 @@ async function hhLoad(own = false) {
     if (r.status === 401) { if (seq === HH.seq) location.replace("login.html"); return; }
     if (!r.ok) { if (seq === HH.seq) sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
     answer = await r.json();
-  } catch (err) { if (seq === HH.seq) sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  } catch (err) { if (seq === HH.seq) sayIn(msg, noServer(msg), true); return; }
   if (seq !== HH.seq) return;
   sayIn(msg, "");
   // asked by the page on its own, and nothing is new: left as drawn, with what its person had open or was told there

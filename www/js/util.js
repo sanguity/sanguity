@@ -123,6 +123,10 @@ document.addEventListener("submit", ev => {
    as often as not: it holds no button. (Flake 18: the visit summary's preview, sent from its timer just after a
    click on Reset to defaults, held that button, and the next click on it did nothing till the preview's answer) */
 const apiHeard = [];
+/* the server not reached (no answer: no signal, or it's off), in the same words everywhere, never the browser's own "Failed
+   to fetch"; near: the message line they go in, a form's saying what's typed in it is still there */
+const noServer = near => "Couldn't reach the server: check the connection and try again."
+  + (near?.closest?.("form")?.querySelector("textarea, select, input") ? " What you typed is still here." : "");
 /* a change refused because the sign-in has ended (the server's "Not signed in.", not a wrong password's 401): its answer
    says so in the same words on every page, and the page stays, with what's typed on it, rather than going to the
    sign-in page. sayIn() and toast() give those words their link, the sign-in in a new tab (signInWords) */

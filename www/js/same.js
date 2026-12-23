@@ -85,7 +85,7 @@ async function sendSame(path, opts, msg, reopen) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
     afterEdit({...reopen, focus: reopen.focus === "link" ? () => document.querySelector(`#dbody [data-link="${j.id}"] button[aria-label^="Undo link"]`) : reopen.focus === "apart" ? apartFocus(document.getElementById("dbody").firstElementChild) : null}, j, msg, at);
-  } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
+  } catch (err) { sayIn(msg, noServer(msg), true); }
 }
 /* the lab day an event's result is listed in, to reopen once the records are back (the result itself may be gone by then) */
 function dayOf(eid) {
