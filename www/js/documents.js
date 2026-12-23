@@ -565,9 +565,12 @@ async function docFile(doc, btn) {
 }
 /* text in a toast, with Undo when the change's reply gave one (undo: the server's, signed, sent back as it is to the
    profile it was made on, pid): each document still as the change left it goes back to what it was, in the Inbox where
-   it was. Refused or not reached: said, and the Undo stays to press again */
+   it was. Refused or not reached: said, and the Undo stays to press again. One at a time: the one before goes, so filing
+   one after another never piles them over the list */
+let docUndoShown = null;
 function docUndoToast(text, undo, pid) {
-  toast(text, undo ? {action: "Undo", onAction: async () => {
+  docUndoShown?.close();
+  docUndoShown = toast(text, undo ? {action: "Undo", onAction: async () => {
     let r, j;
     try { r = await api(`profiles/${pid}/documents/bulk`, {method: "POST", body: JSON.stringify({undo})}); j = await r.json().catch(() => ({})); }
     catch (err) { toast(noServer()); return false; }
