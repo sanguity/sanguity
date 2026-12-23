@@ -452,6 +452,23 @@ class ConditionCodes(unittest.TestCase):
                                "Obesity (fictional)": ("E66.9", "ICD-10"), "Osteoarthritis (fictional)": ("396275006", "SNOMED CT")})
 
 
+class BodyWeights(unittest.TestCase):
+    def test_a_weight_is_in_pounds_by_its_unit_and_one_not_known_is_said(self):
+        """Any unit but kg and g was taken for pounds: 70 "kgs" was 70 lb, 120 ounces 120 lb."""
+        tmp = tempfile.mkdtemp(prefix="sanguity-weights-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        given = [{"value": 80, "code": "kg"}, {"value": 70, "unit": "kgs"}, {"value": 120, "code": "[oz_av]"}, {"value": 150, "code": "[lb_av]"},
+                 {"value": 151}, {"value": 9, "unit": "firkin"}]
+        obs = [{"resource": {"resourceType": "Observation", "id": f"w{i}", "status": "final", "category": [{"coding": [{"code": "vital-signs"}]}],
+                             "code": {"coding": [{"system": "http://loinc.org", "code": "29463-7"}]}, "effectiveDateTime": f"2026-03-0{i + 1}T08:00:00Z",
+                             "valueQuantity": q}} for i, q in enumerate(given)]
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": obs}, f)
+        out = fhir.parse(upload(tmp))
+        self.assertEqual([w[1] for w in out["data"]["clinicWeights"]], [176.4, 154.3, 7.5, 150, 151])
+        self.assertEqual(out["warnings"], ["1 reading in a unit Sanguity doesn't know was left out: weight (firkin)."])
+
+
 class HealthCard(unittest.TestCase):
     """#179: a SMART Health Card's vaccination bundle (tests/shl_server.vaccination_bundle): no ids, only CVX codes,
     a display for who gave it. Each dose is an immunization of its own, keyed by its day and code, the same on every

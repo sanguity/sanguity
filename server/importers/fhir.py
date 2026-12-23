@@ -1132,7 +1132,7 @@ def parse(files):
         return resource_key(r, mixed)
     b = Builder()
     labs = {}                               # series name -> {unit, loinc, pts, txt, panels}
-    problems, upcoming, weights, family = [], [], [], []
+    problems, upcoming, weights, family, odd_units = [], [], [], [], []
     lab_days = defaultdict(list)            # day -> [labitem ids]
     lab_day_meta = defaultdict(lambda: {"t": None, "abn": 0, "n": 0, "orders": set()})
     used_obs = set()
@@ -1403,10 +1403,11 @@ def parse(files):
             if loinc & WEIGHT and isinstance(r.get("valueQuantity"), dict):
                 q = r["valueQuantity"]
                 v, u = num(q.get("value")), (q.get("code") or q.get("unit") or "").lower()
-                if v is not None:
-                    lb = round(v * 2.20462, 1) if u in ("kg", "kilogram", "kilograms") else \
-                        round(v / 453.592, 1) if u in ("g", "gram") else v
-                    weights.append([t, lb, org_of(r) or SOURCE])
+                lb = v if not u or v is None else common.pounds(v, u)   # with no unit: in lb
+                if v is not None and lb is None:
+                    odd_units.append(("weight", u))
+                elif v is not None:
+                    weights.append([t, v if lb == v else round(lb, 1), org_of(r) or SOURCE])
                 continue
             obs_rows(r, "Vitals", org_of(r) or SOURCE)
             continue
@@ -1747,6 +1748,8 @@ def parse(files):
     if unread_dose:
         warnings.append(f"The dose of {unread_dose} medication{'s' if unread_dose != 1 else ''} is in a form Sanguity doesn't read, "
                         "so it isn't shown, or not all of it: see the original for how to take it.")
+    if odd_units:
+        warnings.append(common.units_not_known(odd_units))
     if skipped:
         parts = ", ".join(f"{_plain_kind(k)} ({n})" for k, n in sorted(skipped.items(), key=lambda kv: (-kv[1], kv[0])))
         warnings.append(f"Skipped {sum(skipped.values())} record{'s' if sum(skipped.values()) != 1 else ''} "

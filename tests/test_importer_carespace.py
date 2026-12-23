@@ -302,6 +302,23 @@ class Edges(unittest.TestCase):
         self.assertEqual(reg.check(out), [])
         return out
 
+    def test_weights_and_temperatures_by_their_unit(self):
+        """A temperature in Celsius was charted as Fahrenheit, and a weight in any unit but kg as pounds; one in a unit
+        not known is left out, and said."""
+        def change(weight, temp):
+            return lambda x: x.replace("<td>150 lb</td>", f"<td>{weight}</td>").replace("<td>98.6 F</td>", f"<td>{temp}</td>")
+        for weight, temp, lb, f in (("150 lb", "98.6 F", 150.0, 98.6), ("68 kgs", "37.2 C", 149.9, 99.0), ("2400 oz", "37.2 °C", 150.0, 99.0),
+                                    ("150 [lb_av]", "98.6 deg F", 150.0, 98.6), ("150", "98.6", 150.0, 98.6), ("150 lb.", "98.6 °F (oral)", 150.0, 98.6)):
+            with self.subTest(weight=weight, temp=temp):
+                out = self.edited(ccd=change(weight, temp))
+                self.assertIn(["2026-03-02T12:00:00", lb, ORG], out["data"]["clinicWeights"])
+                self.assertEqual([p[1] for p in series(out["data"], "Temperature")["pts"]], [f])
+                self.assertEqual(out["warnings"], [])
+        out = self.edited(ccd=change("9 firkins", "310 K"))
+        self.assertNotIn("2026-03-02T12:00:00", [w[0] for w in out["data"]["clinicWeights"]])
+        self.assertNotIn("Temperature", [s["name"] for s in out["data"]["labs"]])
+        self.assertEqual(out["warnings"], ["2 readings in a unit Sanguity doesn't know were left out: temperature (K), weight (firkins)."])
+
     def test_allergies_and_vaccines_are_read_or_named(self):
         """They were dropped without a word: read where the section has entries, as a C-CDA's are; one that is only a
         table to read, and any other section, is named with how many rows it has."""
