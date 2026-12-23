@@ -181,6 +181,13 @@ function shareLinksPanel(p, {open = false} = {}) {
     const netHint = netAt ? el("small", {class: "muted", id: `sl-net-${p.id}`, text: slNetHint(netAt)}) : null;
     const internet = netAt ? el("input", {type: "checkbox", checked: true, "aria-describedby": netHint.id}) : null;
 
+    // where the link will open, said before it's made: only here, at a local address, with what works today for someone outside
+    const reach = el("div", {class: "share-reach"});
+    const reachSay = () => {
+      const note = localLinkNote(internet?.checked ? netAt : info.base || location.href, netAt);
+      reach.replaceChildren(...(note ? [note, el("p", {class: "muted"}, "Or print or download a ", el("a", {href: "#summary", text: "visit summary"}), " to hand over instead.")] : []));
+    };
+
     function chosen() {
       const sections = checks.filter(c => c.input.checked).map(c => c.s.id);
       const labs = sections.includes("results") && someLabs.checked ? labChecks.filter(c => c.input.checked).map(c => c.n) : [];
@@ -238,10 +245,11 @@ function shareLinksPanel(p, {open = false} = {}) {
         el("div", {class: "row"}, el("label", {}, "Records from (empty: the first)", from), el("label", {}, "to (empty: no end)", to)),
         el("label", {}, "Stops working after", hours),
         internet ? el("label", {class: "check"}, internet, " Can be opened from the internet") : null, netHint),
-      el("div", {class: "share-side"}, sees,
+      el("div", {class: "share-side"}, sees, reach,
         // Cancel (#498): focus back on New share link, which the form went under, not left on the page
         el("div", {class: "row"}, go, el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { f.remove(); add.focus({preventScroll: true}); add.scrollIntoView({block: "nearest"}); }}))));
     f.addEventListener("input", explain); f.addEventListener("change", explain);
+    internet?.addEventListener("change", reachSay); reachSay();
     explain();
     // (#1103) on a phone each section is its name alone: what it shows, in full, is in what a holder of the link sees
     const brief = () => { for (const w of f.querySelectorAll(".sl-what")) w.hidden = SL_PHONE.matches; };
