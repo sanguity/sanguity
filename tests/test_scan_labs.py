@@ -3099,7 +3099,7 @@ class CheckCard(unittest.TestCase):
         by_other = [{**rows[0], "state": "left out"}, after[1]]
         job = lambda rs: {"id": 5, "profile_id": 1, "state": "preview", "scan": {"rows": rs, "pages": []}}   # noqa: E731
         pre = NODES + f"""
-          var PHONE = {{matches: false, addEventListener() {{}}, removeEventListener() {{}}}}, matchMedia = () => PHONE, window = {{matchMedia, devicePixelRatio: 1}}, announce = () => {{}}, NEXT = {json.dumps([job(after), job(by_other)])},
+          var PHONE = {{matches: false, addEventListener() {{}}, removeEventListener() {{}}}}, matchMedia = () => PHONE, window = {{matchMedia, devicePixelRatio: 1}}, announce = () => {{}}, signInWords = t => [t], asSelf = f => f(), signedOutAnswer = r => r, NEXT = {json.dumps([job(after), job(by_other)])},
             fetch = async u => ({{ok: true, status: 200, json: async () => u === "api/me" ? {{user: {{username: "robin"}}}} : NEXT.shift()}});"""
         got = page_js(f"""(async () => {{ const settle = async () => {{ for (let i = 0; i < 100; i++) await null; }}; let box = null;
           const show = j => {{ box = node("div", {{}}, []); SgScanCheck.draw(j, box, show); }}, press = async label => {{ box.all(c => c.attrs["aria-label"] === label)[0].fire("click"); await settle(); }},

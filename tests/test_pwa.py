@@ -1238,7 +1238,7 @@ class RecordsPageStart(unittest.TestCase):
           const none = [null, null, ""], within = [10, 12, ""], high = [1, 2, "H"];
           return [say(none), say(within, none), say(none, within), say(within, within), say(none, high, within), say(none, high)]; })()"""
         latest = "Whether Fictional lab at its latest result is outside its reference range can't be said: your own ranges couldn't be loaded"
-        self.assertEqual(page_js(run, ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, nice = n => n;"),
+        self.assertEqual(page_js(run, ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, nice = n => n, SERIES = [];"),
                          [latest, latest, "Fictional lab: 1 of the 2 results in this period came with no reference range; your own ranges couldn't be loaded",
                           "Fictional lab stayed within its reference range over this period",
                           "Fictional lab has been within its reference range since March 2026, after 1 result outside it in this period; your own ranges couldn't be loaded, so there may be more",
