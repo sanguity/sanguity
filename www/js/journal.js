@@ -173,7 +173,7 @@ function openJournal(e) {
     {text: "Delete", run: async () => {   // ask()ed: it can't be put back, photos and all (#363)
       if (!await ask({title: `Delete “${jTitle(j)}”?`, message: (j.photos?.length ? `The entry and its ${j.photos.length > 1 ? j.photos.length + " photos" : "photo"} go.` : "The entry goes.") + " This can't be undone.",
         action: "Delete", cancel: "Keep it", danger: true})) return;
-      jSend(`/${j.id}`, {method: "DELETE"}, msg, {list: true});
+      jSend(`/${j.id}?was=${encodeURIComponent(j.rev || "")}`, {method: "DELETE"}, msg, {list: true, stale: said => jGone(j, msg, said)});
     }}], "Change this entry");
   acts.append(el("button", {class: "btn", type: "button", text: "Day on the timeline", onclick: () => { setRange(e.ts - 15 * DAY, e.ts + 15 * DAY); pickTab("timeline"); }}),
     el("button", {class: "btn", type: "button", text: "All journal entries", onclick: () => journalHome(true)}));
@@ -546,15 +546,27 @@ const jBothOf = (typed, f) => { const [o, k] = jBothPhoto(typed, f); return o[k]
 const jBothPut = (typed, f, v) => { const [o, k] = jBothPhoto(typed, f); o[k] = v; };
 const jBothSay = ({f, other: v}) => f === "kind" ? J_LABEL[v] : f === "t" ? (v ? jWhen({t: v}) : "No date") : f === "where" ? jbSay(v)
   : ["severity", "mood", "energy"].includes(f) ? (v == null ? "Not rated" : `${v}/10`) : v || (f === "med" ? "None" : "Nothing written");
+/* entry j as it's saved now, put in place; null when it couldn't be read, or was deleted (deleted, said in msg) */
+async function jReadAgain(j, msg, deleted) {
+  let now;
+  try { const r = await api(`profiles/${PROFILE.id}/journal`); if (!r.ok) throw new Error(`it answered ${r.status}`); now = (await r.json()).entries.find(x => x.id === j.id); }
+  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+  storePut("journal", now ? {journal: [now]} : {removed: [j.id]});
+  if (!now) sayIn(msg, deleted, true);
+  return now || null;
+}
+/* a delete refused because the entry was changed since this page read it (409, said): a button to open it as it's saved now */
+function jGone(j, msg, said) {
+  sayIn(msg, [said + " ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
+    if (await jReadAgain(j, msg, "This entry was deleted already.") && byId.has(-j.id)) openEvent(byId.get(-j.id));
+  }})], true);
+}
 /* (#1206) a change refused because the entry was changed since this page read it (409, said): a button to read it again,
    as it's saved now, into the form, with what was typed here put back (jMerge) */
 function jStale(j, msg, back, said, typed, had) {
   sayIn(msg, [said + " ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
-    let now;
-    try { const r = await api(`profiles/${PROFILE.id}/journal`); now = r.ok ? (await r.json()).entries.find(x => x.id === j.id) : undefined; if (!r.ok) throw new Error(`it answered ${r.status}`); }
-    catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-    if (!now) { storePut("journal", {removed: [j.id]}); sayIn(msg, "This entry was deleted since: it can't be saved.", true); return; }
-    storePut("journal", {journal: [now]});
+    const now = await jReadAgain(j, msg, "This entry was deleted since: it can't be saved.");
+    if (!now) return;
     const kept = jMerge(j, typed(), now, had);
     drawerForget(msg);   // (the form drawn again, what's typed in it kept: drawn over by its own button, not asked)
     journalForm(now, {keep: {...kept, said: "Loaded again as it's saved now, with what you changed kept" + (kept.both.length
