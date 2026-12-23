@@ -500,10 +500,12 @@ function latest(s) { return s.pts[s.pts.length - 1]; }
 // records' labNames, #1332), else the records' own (util-app.js labNameShown)
 const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);
 const tvLabs = v => v.labs.filter(n => SERIES.some(s => !s.watch && s.name === n));   // the view's labs this profile has
-/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs */
+/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs, else
+   the one lab with numbers on file, where there's just one */
 function startLabs() {
   const v = CFG.trends.views.find(x => x.default), have = v ? tvLabs(v) : [];
-  return new Set(have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)));
+  const start = have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)), labs = SERIES.filter(s => !s.watch && s.pts.length);
+  return new Set(start.length || labs.length !== 1 ? start : [labs[0].name]);
 }
 let ltSeen = null;   // {seen: {import, at} | null, new: Set of import ids}; null till read, or not read
 async function ltSeenLoad() {
