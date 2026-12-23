@@ -543,33 +543,33 @@ DOSE_TWICE = 15 * 60  # the phone's dose this near a typed one, or the moment th
 
 def _nearest(x, times, late):
     """The one of times (moments) that a dose taken at x, logged for none by name, is surely for, or None: within
-    med_log.WINDOW of it and nearer than any other, a time still to come only when it's within SOON or none has come
-    (as med_log.match), never for one said to be late."""
+    med_log.WINDOW of it and nearer than any other, a time still to come only when it's within SOON, whatever else is
+    near, never for one said to be late. (Today, med_log.match, lists one taken earlier as the time to come's when none
+    has come: likely, not sure.)"""
     from . import med_log
     near = sorted((abs(t - x), t) for t in set(times) if abs(t - x) <= med_log.WINDOW * 60 and not (late and t > x))
     if not near or len(near) > 1 and near[0][0] == near[1][0]:
         return None
     gap, t = near[0]
-    return None if t > x and gap > med_log.SOON * 60 and any(o <= x for _, o in near) else t
+    return None if t > x and gap > med_log.SOON * 60 else t
 
 
 def _logged_for(typed, sent, times, at, zone):
     """Whether the dose at the moment at is surely logged already: as many typed for it, or sent by the phone, as are
     scheduled then. In doubt it isn't: the reminder goes out. times: the medication's scheduled doses of the days
     around [(moment, "HH:MM", day, zone, the zone's name)]; typed: its doses logged; sent: the phone's; zone: the
-    clock of a dose that says none. All are compared as moments, whatever clock each was written by."""
+    clock of a dose that says none. All are compared as moments, whatever clock each was written by. One logged As
+    needed is for none of them, and the phone's may be the same one."""
     from . import med_reminders
     moments, known, mine = [t[0] for t in times], [], 0
     for d in typed:
-        if d.get("asneeded"):
-            continue
         z = med_reminders._zone(d.get("tz")) or zone
         try:
             x = _at(date.fromisoformat(d["t"][:10]), d["t"][11:16], z)
         except (ValueError, OverflowError, OSError):
             continue
-        made, found = d.get("at"), None
-        if made is None or x <= made + DOSE_AHEAD:
+        said, found = [t for t in (d.get("at"), d.get("changed")) if t is not None], None   # when it was logged, and last put right
+        if not d.get("asneeded") and (not said or x <= max(said) + DOSE_AHEAD):
             if d.get("slot"):   # logged for a time of the schedule: that time, on that line's day
                 named = [t for t in times if t[1] == d["slot"] and t[2] == datetime.fromtimestamp(x, t[3]).date()
                          and not (d["status"] == "late" and t[3] is not z and t[0] > x)]
@@ -577,13 +577,13 @@ def _logged_for(typed, sent, times, at, zone):
                 found = named[0][0] if len({t[0] for t in named}) == 1 else None
             else:
                 found = _nearest(x, moments, d["status"] == "late")
-        known.append((found, x, made))
+        known.append((found, [x, *said]))
         mine += found == at
     theirs = 0
     for d in sent:
         x = _at(date.fromisoformat(d["t"][:10]), d["t"][11:16], zone)
         if _nearest(x, moments, False) == at and not any(
-                found != at and (abs(x - t) <= DOSE_TWICE or made is not None and abs(x - made) <= DOSE_TWICE) for found, t, made in known):
+                found != at and any(abs(x - t) <= DOSE_TWICE for t in when) for found, when in known):
             theirs += 1
     return max(mine, theirs) >= moments.count(at)
 

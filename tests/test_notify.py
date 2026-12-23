@@ -813,12 +813,12 @@ class Notify(unittest.TestCase):
         self.assertEqual(notify.due_doses(db, now=self.at("20:20")), 0, "noticed too late (the server was stopped): none")
         self.assertEqual(notify.due_doses(db, now=self.at("08:05", day=TODAY + timedelta(days=1))), 1, "the next day's")
 
-    def logged(self, t, status="taken", slot=None, med=None, tz="", at=None):
+    def logged(self, t, status="taken", slot=None, med=None, tz="", at=None, **kw):
         """A dose logged of the medication (kim's), at its own time unless at (a moment) says when, gone after the test."""
         db = self.db()
         with dbm.transaction(db):
             did = med_log.add(db, self.pid, {"id": self.uid["kim"], "username": "kim"},
-                              {"med": med or self.med, "name": MED, "t": t, "status": status, "note": "", "slot": slot, "amount": None, "unit": "", "tz": tz})
+                              {"med": med or self.med, "name": MED, "t": t, "status": status, "note": "", "slot": slot, "amount": None, "unit": "", "tz": tz, **kw})
             day = date.fromisoformat(t[:10])
             db.execute("UPDATE med_doses SET created=? WHERE id=?", (int(at or self.at(t[11:], tz or "UTC", day)), did))
         self.addCleanup(self.db().execute, "DELETE FROM med_doses WHERE id=?", (did,))
@@ -906,6 +906,66 @@ class Notify(unittest.TestCase):
         self.logged(D(0) + "T08:00", slot="08:00")
         self.phone((D(0) + "T08:03:00Z", MED, "taken", 1, "tablet", "Apple Health"))
         self.assertEqual(due("08:00"), 1, "two at 08:00, one logged twice")
+
+    def test_a_dose_with_no_time_given_holds_back_one_just_ahead_alone(self):
+        """Logged for no time of the schedule, or sent by the phone: a time still to come is held back only within half
+        an hour before it, whatever else is near"""
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        def due(times, hm, typed=None, sent=None):
+            for table in ("med_reminders", "med_doses", "notify_sent"):
+                db.execute(f"DELETE FROM {table}")
+            self.line(times=times)
+            if typed:
+                self.logged(D(0) + "T" + typed)
+            self.phone(*([(f"{D(0)}T{sent}:00Z", MED, "taken", 1, "tablet", "Apple Health")] if sent else []))
+            return notify.due_doses(db, now=self.at(hm) + 60)
+        for how in ("typed", "sent"):
+            for times, at, hm, want in ((("08:00", "20:00"), "06:30", "08:00", 1), (("08:00",), "07:29", "08:00", 1), (("08:00",), "07:30", "08:00", 0),
+                                        (("06:00", "08:00"), "07:20", "08:00", 1), (("07:00", "08:00"), "07:31", "08:00", 0),
+                                        (("07:30", "08:00"), "07:45", "08:00", 1), (("08:00", "20:00"), "09:50", "08:00", 0)):
+                self.assertEqual(due(times, hm, **{how: at}), want, (how, times, at))
+
+    def test_a_dose_logged_as_needed_and_sent_by_the_phone_too_holds_nothing_back(self):
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("08:00", "20:00"))
+        due = lambda: (db.execute("DELETE FROM notify_sent"), notify.due_doses(db, now=self.at("08:01")))[1]   # noqa: E731
+        self.phone((D(0) + "T07:36:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual(due(), 0, "the phone's alone")
+        did = self.logged(D(0) + "T07:35", asneeded=True)
+        self.assertEqual(due(), 1, "the same one, typed As needed")
+        db.execute("DELETE FROM med_doses WHERE id=?", (did,))
+        self.logged(D(0) + "T05:00", at=self.at("07:37"), asneeded=True)
+        self.assertEqual(due(), 1, "typed at 07:37, with another time")
+
+    def test_a_logged_doses_time_put_right_still_holds_its_reminder_back(self):
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        def due(hm):
+            db.execute("DELETE FROM notify_sent")
+            return notify.due_doses(db, now=self.at(hm) + 60)
+        def put_right(did, at, **kw):
+            with dbm.transaction(db):
+                med_log.change(db, self.pid, did, {"id": self.uid["kim"], "username": "kim"}, {**med_log.get(db, self.pid, did), **kw})
+                db.execute("UPDATE med_doses SET changed=? WHERE id=?", (int(self.at(at)), did))
+        self.line(times=("08:00", "10:00"))
+        for slot in ("08:00", None):
+            did = self.logged(D(0) + "T07:30", slot=slot)
+            self.assertEqual(due("08:00"), 0)
+            put_right(did, "07:50", t=D(0) + "T07:45")
+            self.assertEqual(due("08:00"), 0, ("07:45, said at 07:50", slot))
+            put_right(did, "07:50", t=D(0) + "T07:58")
+            self.assertEqual(due("08:00"), 1, ("ahead of when it was put right too", slot))
+            db.execute("DELETE FROM med_doses")
+        # the phone's of when it was first logged is still that one, whenever its note was changed
+        did = self.logged(D(0) + "T08:00", slot="08:00", at=self.at("09:40"))
+        self.phone((D(0) + "T09:39:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        put_right(did, "09:58", note="With food")
+        self.assertEqual(due("10:00"), 1)
 
     def test_a_phones_dose_of_a_medication_typed_in_isnt_said_to_be_due(self):
         self.set_server()
