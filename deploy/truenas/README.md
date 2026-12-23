@@ -46,8 +46,8 @@ Replace each `${...}` with its value, or with the default after `:-`, and use ab
 `docker/dev-stack.sh --truenas-app` does for a checkout. Set the app's `SANGUITY_DEPLOYMENT` to `truenas` instead of
 `release`, so Sanguity says how to update it here and not with Docker Compose's commands.
 
-**Updating it:** the YAML names one version, so TrueNAS never finds a newer one by itself. Back up, then Edit the app, put
-the new version in place of the old in every image line, and save.
+**Updating it:** the YAML names one version, so TrueNAS never finds a newer one by itself. Back up, then press Edit in
+the app's Application Info, put the new version in place of the old in every image line, and save.
 
 ## Submitting it to the catalog
 

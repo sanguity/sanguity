@@ -84,7 +84,7 @@ UPDATE = {
     "compose": ("A checkout install", "back up, then run the update command in the checkout's folder:",
                 ["git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d"]),
     "truenas": ("The TrueNAS app", "back up, then in TrueNAS: Apps, Sanguity, then Update."
-                " Installed as a custom app, it stays on the version its YAML names: Edit it instead, and put the new"
+                " Installed as a custom app, it stays on the version its YAML names: in its Application Info, press Edit instead, and put the new"
                 " version in place of the old in every image line.", []),
     "unraid": ("Unraid", "back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.", []),
     "casaos": ("CasaOS", "back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update."

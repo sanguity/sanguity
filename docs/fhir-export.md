@@ -126,7 +126,7 @@ profile's **settings** (other than About this person), **workouts**, **out-of-po
 **dose schedules**, **medications' supply settings**, **visit questions and notes**, **follow-ups**, **records requests**,
 **appeals of claims and disputes of bills**, **bills and plan years typed in**, **insurance plans and cards**,
 **documents' tags, notes, links and rules**, **the activity log** and **the original uploads**. Whatever is unticked stays out too, and cycle records unless ticked for this export.
-README.txt says how many of them were left out (your own Only me questions for a visit aren't counted), and anything else
+README.txt says how many of most of them were left out (your own Only me questions for a visit aren't counted), and anything else
 that was, such as a document whose file is no longer on the server. For
 everything, settings and the journal included, use Sanguity's own format.
 

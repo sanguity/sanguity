@@ -87,7 +87,7 @@ LEFT_TABLES = [("journal entries", "journal", ""), ("logged doses", "med_doses",
                ("follow-ups", "followups", ""), ("records requests", "records_requests", ""),
                ("appeals of claims and disputes of bills", "claim_appeals", ""), ("bills typed in", "cost_bills", ""),
                ("plan years typed in", "cost_plans", ""), ("insurance plans", "insurance_plans", ""),
-               ("documents' tags", "doc_tags", ""), ("documents' links to records", "doc_links", ""), ("document rules", "doc_rules", "")]
+               ("documents' tags", "doc_tags", ""), ("documents' links to records", "doc_links", " AND state='linked'"), ("document rules", "doc_rules", "")]
 # export.PARTS' keys that NOT_MAPPED covers; the rest (medEntries, familyEntries) go in the bundle
 LEFT_PARTS = ("journal", "doses", "reminders", "supply", "costPlans", "costBills", "followups", "requests", "appeals", "prep",
               "docCatalog", "docTags", "docLinks", "docRules")

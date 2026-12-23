@@ -518,7 +518,8 @@ rebuilds the app on the newest Python base image, so the operating system and Py
 as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
 
 **The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update. Installed as a custom app, it stays on the
-version its YAML names: Edit it instead, and put the new version in place of the old in every image line.
+version its YAML names: in its Application Info, press Edit instead, and put the new version in place of the old in every
+image line.
 
 **Unraid:** back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.
 
@@ -1292,7 +1293,7 @@ A release install's web server is the one in the image, with the repo's `nginx.c
 `/etc/sanguity/nginx.d/default.conf`, so editing the `nginx.conf` in a checkout changes nothing there. To raise
 `client_max_body_size` or to trust your proxy's addresses, take that release's `nginx.conf` (from the repo at the
 release's tag), edit your copy, and mount it over the image's in `compose.override.yaml`
-([why there](#ports-and-other-changes-of-your-own)), beside anything it already has:
+([why there](#ports-and-other-changes-of-your-own)), under the same `services:` as anything it already has:
 
 ```yaml
 services:
