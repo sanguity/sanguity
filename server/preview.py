@@ -49,6 +49,9 @@ One rule for a result already here (#868), an upload's, a sync's and Type them i
     updated in place ("updates"), its range and flag (#877: its value too) and its row as the source gives them now
     (update(), with what each was kept, so undoing the import puts them back). A re-pull or a re-sent FHIR Observation
     with its range corrected added a copy, one result shown twice beside a drawer row reading the other's flag
+  - never by an older version (_age: each result's lastUpdated, else the dates of the two uploads): it's left as it is
+    ("older"), said, with a box to update it all the same. Where nothing tells which is newer the review says so too
+    ("unsure"), and each one updated has a box to leave it
 
   dups = find(db, pid, fmt, data)
   report(data, dups) -> {"counts", "samples", "range", "duplicates": {...}, "total"}   for the page
@@ -501,11 +504,23 @@ def _older(sent, here):
     say it (VER "at"), else by the dates of the uploads they came in ("of": what the upload says of its own date, a
     FHIR bundle's timestamp, else the latest date it holds, _own_date). November's export, then March's, put back the
     medication stopped since and the problem resolved since. Where neither tells, not older."""
-    a, b = sent.get(VER) or {}, here.get(VER) or {}
+    return _age(sent.get(VER) or {}, here.get(VER) or {}) == "older"
+
+
+def _age(a, b):
+    """Whether version a is "older" or "newer" than version b (each a VER's "at" and "of"), or None: it can't be told."""
     for f in ("at", "of"):
         if a.get(f) and b.get(f):
-            return _before(a[f], b[f])
-    return False
+            return "older" if _before(a[f], b[f]) else "newer" if _before(b[f], a[f]) else None
+    return None
+
+
+def _row_ver(body, own, r):
+    """The version of row r of a lab event (its body): the row's own record's (own, its key; else by its place) in VER's
+    "rows", else the date of the upload the event came in."""
+    v = body.get(VER) if isinstance(body, dict) and isinstance(body.get(VER), dict) else {}
+    mine = (v.get("rows") or {}).get(own or f"#{r}") if isinstance(v.get("rows"), dict) else None
+    return {**({"of": v["of"]} if v.get("of") else {}), **(mine if isinstance(mine, dict) else {})}
 
 
 def _own_date(data):
@@ -694,6 +709,7 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
     second only asked about where their row, its own record's (an Observation's), is in a labitem new to the profile
     (an upload's)."""
     dups["updates"], known = {}, dups.setdefault("known", {})
+    dups["was"], dups["older"], own_date = {}, {}, None if whole else _own_date(data)
     if not olds:
         return
     src = whole or data
@@ -768,6 +784,18 @@ def _same_records(db, pid, data, dups, olds, whole=None, source=None):
         if not whole:   # its row a record here: no labitem kept for it
             known.setdefault(row[0], set()).add(row[1])
         if any(_point(q) != _point(p) or crossmatch.said(q) != crossmatch.said(p) for _, q in found):
+            # an older version never takes a newer one's place: what's here stays, and the review says so. A pull's is
+            # its source's own as it is now
+            at = [keyed[u["event"]] for u, _ in found]
+            ver = _row_ver(_versioned(events.get(row[0]) or {}, own_date), rec[1], row[1])
+            ages = ["newer" if whole else _age(ver, _row_ver(e, _row_record(e, e.get("detail"), u["row"])[1], u["row"]))
+                    for (u, _), e in zip(found, at)]
+            dups["was"].setdefault(i, {})[n] = (next(q for _, q in found if _point(q) != _point(p) or crossmatch.said(q) != crossmatch.said(p)),
+                                                None in ages)
+            if "older" in ages:
+                dups["points"].setdefault(i, set()).add(n)
+                dups["older"].setdefault(i, {})[n] = [u for u, _ in found]
+                continue
             dups["points"].get(i, set()).discard(n)
             dups["updates"].setdefault(i, {})[n] = [u for u, _ in found]
         else:   # (#879) the same record saying the same: a duplicate
@@ -927,7 +955,8 @@ def _settle_labdays(data, dups, kept):
 def keep(data, dups, refs):
     """dups less the duplicates chosen to save anyway: refs "e:<event id>" and "s:<series index>"; and less the
     changes ticked to leave out (#955): refs "x:<event id>" and "x:<path>#<index>" (an entry of a list), each record
-    here kept as it is, a duplicate."""
+    here kept as it is, a duplicate; "x:r<series index>.<point index>" a result left as it is, and "u:r..." one left as
+    it is (this upload's is the older version) updated all the same."""
     dups = copy.deepcopy(dups)
     refs = {str(r) for r in refs or ()}
     c = dups.get("changed") or {}
@@ -936,6 +965,11 @@ def keep(data, dups, refs):
             path, n = r[2:].rsplit("#", 1)
             (c.get("meta") or {}).get(path, set()).discard(int(n))
             (c.get("entries") or {}).pop((path, int(n)), None)
+        elif (m := re.fullmatch(r"x:r(\d+)\.(\d+)", r)) and (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None):
+            dups["points"].setdefault(int(m[1]), set()).add(int(m[2]))   # a result left as it is here
+        elif (m := re.fullmatch(r"u:r(\d+)\.(\d+)", r)) and (us := (dups.get("older") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
+            dups["points"].get(int(m[1]), set()).discard(int(m[2]))   # one this file is the older for, updated all the same
+            dups["updates"].setdefault(int(m[1]), {})[int(m[2])] = us
         elif r.startswith("x:"):
             (c.get("events") or set()).discard(r[2:])
             (c.get("rows") or {}).pop(r[2:], None)
@@ -1028,7 +1062,8 @@ def trim(data, dups):
             holder[name] = [x for n, x in enumerate(holder[name]) if n not in drop]
     # (#955) each record saved says the date of the upload it came in where its importer says none (VER's "of")
     own = _own_date(data)
-    mine = lambda x: isinstance(x, dict) and _record_key(x.get("key")) and x.get("k") not in ("lab", "labitem")   # noqa: E731
+    rowed = lambda x: any(map(_record_key, (held.get(str(x.get("id"))) or {}).get("keys") or []))   # noqa: E731
+    mine = lambda x: isinstance(x, dict) and x.get("k") != "lab" and (_record_key(x.get("key")) or x.get("k") == "labitem" and rowed(x))   # noqa: E731
     out["events"] = [_versioned(e, own) if mine(e) else e for e in out["events"]]
     for items in _meta_lists(out).values():
         items[:] = [_versioned(x, own) if mine(x) else x for x in items]
@@ -1177,10 +1212,38 @@ def report(data, dups, summarise):
                          "copies": sum(len(v) for v in (dups.get("copies") or {}).values()),
                          "brings": dict(sorted(collections.Counter(w for v in (dups.get("brings") or {}).values() for w in v.values()).items())),
                          # (#869) results here that their source sends again, updated in place with what it says now
-                         "updates": updates(dups)}
+                         "updates": updates(dups),
+                         # each by name with what it changes, its ref to leave it as it is, and "unsure" where nothing says
+                         # which is the newer; and those left as they are, this file's being the older, its ref to update it all the same
+                         "updated": _results_said(data, dups, dups.get("updates") or {}, "x"),
+                         "older": _results_said(data, dups, dups.get("older") or {}, "u")}
     out["total"] = whole["counts"]
     out["new"] = adds_anything(new) or bool(updates(dups)) or bool(changes(dups))
     return out
+
+
+def _results_said(data, dups, which, does):
+    """The results here that the upload's (which: {series index: the point indexes}) say something else of, for the
+    review: [{"ref", "kind", "t", "title", "what": [[field, here, in the upload]], "unsure"}], ITEMS_SHOWN at most.
+    does: what its ref asks keep() for, "x" (leave the one here as it is) or "u" (update it)."""
+    out = []
+    for i, ns in which.items():
+        s = data["labs"][i]
+        for n in ns:
+            p, (q, unsure) = s["pts"][n], dups["was"][i][n]
+            what = [[f, a, b] for f, a, b in (("value", _sample_value(q), _sample_value(p)), ("range", _range_said(q), _range_said(p)),
+                                              ("flag", *(str(x[4] or "") if len(x) > 4 else "" for x in (q, p)))) if a != b]
+            out.append({"ref": f"{does}:r{i}.{n}", "kind": "results", "t": str(p[0]), "title": str(s.get("name") or ""), "what": what,
+                        **({"unsure": True} if unsure else {})})
+    return sorted(out, key=lambda x: (x["t"], x["title"]))[:ITEMS_SHOWN]
+
+
+def _range_said(p):
+    lo, hi, _, edge = crossmatch.said(p)
+    if lo is None and hi is None:
+        return ""
+    return f"{lo:g}–{hi:g}" if lo is not None and hi is not None else \
+        f"{'>' if edge else '≥'}{lo:g}" if lo is not None else f"{'<' if edge else '≤'}{hi:g}"
 
 
 def updates(dups):
@@ -1244,6 +1307,8 @@ def update(db, pid, iid, data, dups, rows=True):
     -> how many of data's results updated one here"""
     labs = data.get("labs") or []
     details = {str(k): d for k, d in (data.get("details") or {}).items()}
+    sent_by = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and "id" in e}
+    own_date = _own_date(data)
     by_event, n = collections.defaultdict(list), 0
     for i, us in (dups.get("updates") or {}).items():
         for k, ul in us.items():
@@ -1255,7 +1320,8 @@ def update(db, pid, iid, data, dups, rows=True):
         if r is None:
             continue
         detail = records._dec(r["detail"])
-        after, before = copy.deepcopy(detail), []
+        after, before, body = copy.deepcopy(detail), [], records._dec(r["body"]) or {}
+        vers = {}   # which version each row is now, for a later upload to tell whether it's older
         for p, u in items:
             old = db.execute("SELECT body FROM results WHERE id=? AND profile_id=?", (u["result"], pid)).fetchone()
             if old is None:
@@ -1265,6 +1331,9 @@ def update(db, pid, iid, data, dups, rows=True):
             sent = (details.get(u["at"][0]) or {}).get("rows") if rows and u["at"] else None
             if sent and u["at"][1] < len(sent) and isinstance(after, dict) and u["row"] < len(after.get("rows") or []):
                 after["rows"][u["row"]] = copy.deepcopy(sent[u["at"][1]])
+                ev = sent_by.get(u["at"][0]) or {}
+                got = _row_ver(_versioned(ev, own_date), _row_record(ev, details.get(u["at"][0]), u["at"][1])[1], u["at"][1])
+                vers[_row_record(body, detail, u["row"])[1] or f"#{u['row']}"] = got
         if not before:
             continue
         had = db.execute("SELECT id, previous FROM sync_changes WHERE import_id=? AND event_id=?", (iid, eid)).fetchone()
@@ -1275,7 +1344,9 @@ def update(db, pid, iid, data, dups, rows=True):
             db.execute("INSERT INTO sync_changes(import_id, event_id, previous) VALUES(?, ?, ?)",
                        (iid, eid, records._enc({"body": records._dec(r["body"]), "detail": detail,
                                                 "cost": records._dec(r["cost"]) if r["cost"] is not None else None, "results": before})))
-        if after != detail:
-            db.execute("UPDATE events SET detail=? WHERE id=?", (records._enc(after), eid))
+        if after != detail or vers:
+            v = body.get(VER) if isinstance(body.get(VER), dict) else {}
+            body = {**body, **({VER: {**v, "rows": {**(v.get("rows") or {}), **vers}}} if vers else {})}
+            db.execute("UPDATE events SET body=?, detail=? WHERE id=?", (records._enc(body), records._enc(after), eid))
     records._bump(db, pid)
     return n

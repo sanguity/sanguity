@@ -453,28 +453,39 @@
   // what saving it only updates (#869 results, #920 records, less those ticked to leave out: left, #955), in the button's
   // words: "Update 4 lab results", "Update 3 records"
   const updateWords = (j, left = 0) => { const r = updatesHere(j), n = r + changedHere(j) - left;
-    return n ? "Update " + plural(n, n === r ? ["lab result", "lab results"] : ["record", "records"]) : null; };
+    return n ? "Update " + plural(n, !changedHere(j) ? ["lab result", "lab results"] : ["record", "records"]) : null; };
   /* (#955) each record here this file updates in place, by name, with what it changes (the server's changed.items:
      [field, as it is, as it'd be]), and a box to leave it as it is ("x:" refs, sent with the duplicates kept) */
   const FIELD = {title: "name", sub: "summary", t: "date", end: "end", date: "date", status: "status", who: "who", where: "where",
     dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "plan paid", owe: "you owe", note: "note"};
   const fieldSaid = (f, v) => !v ? "none" : ["t", "end", "date"].includes(f) && /^\d{4}-\d{2}-\d{2}/.test(v) ? day(v.slice(0, 10)) : v;
   function changeChoices(j) {
-    const items = ((j.duplicates || {}).changed || {}).items || [], boxes = new Map();
-    const part = items.length ? node("details", {class: "imp-changes", open: ""},
-      node("summary", {text: `Updated from this file: ${plural(items.length, ["record", "records"])}, unless ticked`}),
-      node("p", {class: "hint", text: "Each is updated with what this file says of it now; what it leaves out stays as it is. Tick any to leave it as it is."}),
-      node("ul", {}, items.map(it => {
+    // the lab results it updates come first, then the records; and those left as they are, this file being the older,
+    // each updated only where ticked (server: preview._results_said)
+    const d = j.duplicates || {}, older = d.older || [], boxes = new Map();
+    const items = [...(d.updated || []), ...((d.changed || {}).items || [])];
+    const list = its => node("ul", {}, its.map(it => {
         const b = node("input", {type: "checkbox", value: it.ref});
         boxes.set(it, b);
-        const kind = (KIND[it.kind] || LISTED[it.kind] || [it.kind])[0];
+        const kind = it.kind === "results" ? "lab result" : (KIND[it.kind] || LISTED[it.kind] || [it.kind])[0];
         const what = (it.what || []).map(([f, was, now]) => `${FIELD[f] || f.replace(/_/g, " ")}: ${fieldSaid(f, was)} → ${fieldSaid(f, now)}`).join("; ");
         return node("li", {}, node("label", {}, b, " ", node("span", {class: "d"}, it.t ? keepDates(day(it.t)) : "Undated"), " ",
-          `${kind}: ${it.title}`, what ? ` · ${what}` : ""));
-      }))) : null;
-    const picked = () => items.filter(it => boxes.get(it)?.checked).map(it => it.ref);
+          `${kind}: ${it.title}`, what ? ` · ${what}` : "", it.unsure ? " · nothing says which is newer" : ""));
+      }));
+    const newer = items.length ? node("details", {class: "imp-changes", open: ""},
+      node("summary", {text: `Updated from this file: ${plural(items.length, ["record", "records"])}, unless ticked`}),
+      node("p", {class: "hint", text: "Each is updated with what this file says of it now; what it leaves out stays as it is. Tick any to leave it as it is."}),
+      list(items)) : null;
+    const left = older.length ? node("details", {class: "imp-changes", open: ""},
+      node("summary", {text: `Left as they are: ${plural(older.length, ["lab result", "lab results"])}, unless ticked`}),
+      node("p", {class: "hint", text: "This file says something else of these, but what's here looks newer. Tick any to use what this file says."}),
+      list(older)) : null;
+    const part = newer && left ? node("div", {}, newer, left) : newer || left;
+    const picked = () => [...boxes].filter(([, b]) => b.checked).map(([it]) => it.ref);
+    // how many fewer it updates for the boxes ticked: one left as it is, less one updated all the same
+    const less = () => [...boxes].reduce((n, [it, b]) => n + (!b.checked ? 0 : it.ref.startsWith("u:") ? -1 : 1), 0);
     const tick = refs => { for (const [it, b] of boxes) if (refs.includes(it.ref)) b.checked = true; };
-    return {part, picked, tick};
+    return {part, picked, tick, less};
   }
   // what saving it does, in the button's words: "update" where it updates results here and adds nothing ("Update 4 lab
   // results", #869), else "add" (it said "until you add it with the button" beside "Update 4 lab results")
@@ -906,7 +917,7 @@
             else c.kinds[it.kind] = (c.kinds[it.kind] || 0) + 1;
           }
           // (#589: its journal... only; #869: results here updated in place, only)
-          const w = addWords(c) || (j.restores ? "Add from the export" : updateWords(j, changes.picked().length));
+          const w = addWords(c) || (j.restores ? "Add from the export" : updateWords(j, changes.less()));
           add.textContent = w || "Nothing to add";
           add.disabled = !w || still > 0;
           if (still) add.setAttribute("aria-describedby", why.id); else add.removeAttribute("aria-describedby");
