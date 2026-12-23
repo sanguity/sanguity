@@ -88,6 +88,25 @@ class OwnPorts(unittest.TestCase):
         self.assertNotIn("uncommented", self.read(".env.example"))
 
 
+class SlowStart(unittest.TestCase):
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+
+    def test_a_slow_first_start_isnt_called_unhealthy_before_the_updater_gives_up(self):
+        """The app answers its health check only once its database is upgraded. `up --wait` fails at the first unhealthy, so
+        the app's start_period is as long as the updater waits (and says it waits)."""
+        with open(os.path.join(ROOT, "docker", "updater.py"), encoding="utf-8") as f:
+            wait = int(re.search(r"^UP_WAIT = (\d+)", f.read(), re.M).group(1))
+        with open(os.path.join(ROOT, "compose.release.yaml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(yaml.safe_load(text)["services"]["app"]["healthcheck"].get("start_period"), f"{wait // 60}m")
+        with open(os.path.join(ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            old = re.search(r"old_hc = \(\n(.*?)\n +\)", f.read(), re.S).group(1)
+        self.assertEqual(text.count("".join(json.loads(line.strip()) for line in old.splitlines())), 1,
+                         "the updater job's path 3b swaps this block, whole, for one that fails fast")
+
+
 class UnraidHardening(unittest.TestCase):
     def setUp(self):
         if not HAVE_YAML:

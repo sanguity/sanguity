@@ -1657,6 +1657,7 @@ jobs:
               "      interval: 60s\n"
               "      timeout: 5s\n"
               "      retries: 3\n"
+              "      start_period: 20m\n"
           )
           new_hc = (
               "    healthcheck:\n"
