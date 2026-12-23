@@ -1932,6 +1932,15 @@ def tab_click(pg, sel):
     pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
 
 
+def page_text(pg):
+    """The start of what a page shows, for a stopped check's report; a page that can't be asked just then (it's loading
+    another) says so, and the report still says why the check stopped."""
+    try:
+        return str(pg.evaluate("document.body.innerText.slice(0, 300)"))
+    except Exception as e:
+        return f"(not read: {str(e).splitlines()[0]})"
+
+
 def stopped(e):
     """A stopped check's error, with the lines of Playwright's call log that say why (what covered an element,
     what it waited for, where a wait_for_url saw the page go), and the line of this file it stopped at, so a failure
@@ -21763,8 +21772,8 @@ def doc_rules_1402_check(check, browser, base, cookies):
         js(DROP1400_JS, ["#view-documents", [b64_1400(f"{stmt}.pdf", pdf1400(f"{stmt} letterhead"), "application/pdf")]])
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         page.click("#docAddGo")
-        page.wait_for_function(f"!docAddUI && docRows().length === {len(titles) + 1}", timeout=30000)
-        stmt_doc = js(f"docRows().map(r => r.doc).find(d => !{json.dumps(list(docs.values()))}.includes(d))")
+        # (its id with the row, in one go: the list is empty for a moment while the page reads what the rule set)
+        stmt_doc = page.wait_for_function(f"!docAddUI && docRows().length === {len(titles) + 1} && docRows().map(r => r.doc).find(d => !{json.dumps(list(docs.values()))}.includes(d))", timeout=30000).json_value()
         for _ in range(150):   # (its run: the thread's next turn after the Add)
             ran = sdb.execute("SELECT rules_run FROM documents WHERE id=?", (stmt_doc,)).fetchone()
             if ran and ran[0] == 2:
@@ -60848,7 +60857,7 @@ def main():
             except Exception:
                 pass
             if "pk" in locals():
-                problems.append(f"passkey page at {pk.url}: " + str(pk.evaluate("document.body.innerText.slice(0, 300)")))
+                problems.append(f"passkey page at {pk.url}: " + page_text(pk))
         # ---- Settings → You → Report a problem (#1118): the footer's link goes there; the report is made only when asked,
         # holds nothing identifying, and the text shown is the file downloaded and the text copied; the GitHub link carries
         # the report's version and the browser in words; by keyboard, at 320 px with 200 % text, in light, dark and forced
@@ -61126,7 +61135,12 @@ def main():
             def kept_copy(full=False):   # the copy, once the records page has written it
                 c = None
                 for _ in range(50):
-                    c = ph.evaluate(COPY)
+                    try:
+                        c = ph.evaluate(COPY)
+                    except Exception as e:   # the page loading again meanwhile, as in until(): ask again
+                        if "context was destroyed" not in str(e) and "navigat" not in str(e):
+                            raise
+                        c = None
                     if c and (not full or (c.get("settings") and c.get("watch"))):
                         break
                     ph.wait_for_timeout(200)
@@ -61958,7 +61972,7 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"PWA check stopped: {stopped(e)}")
             if "ph" in locals():
-                problems.append(f"phone page at {ph.url}: " + str(ph.evaluate("document.body.innerText.slice(0, 300)")))
+                problems.append(f"phone page at {ph.url}: " + page_text(ph))
         # ---- first run (#199): a fresh install, a second app on a data folder of its own, under the real CSP: setup,
         # where the profile is named (#290: asked once), then the getting-started guide opens by itself on the new, empty
         # profile at its first records, the name step done; a fictional C-CDA is uploaded in the step, the phone is
@@ -62522,7 +62536,7 @@ def main():
         except Exception as e:   # report what was caught so far instead of a bare traceback
             problems.append(f"first-run check stopped: {stopped(e)}")
             if "fp" in locals():
-                problems.append(f"first-run page at {fp.url}: " + str(fp.evaluate("document.body.innerText.slice(0, 300)")))
+                problems.append(f"first-run page at {fp.url}: " + page_text(fp))
         finally:
             if fresh:
                 fresh.terminate()
