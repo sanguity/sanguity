@@ -158,6 +158,18 @@ class HouseholdSection(unittest.TestCase):
         self.assertRegex(css, r"@media not \(max-width:700px\)\{ \.dose-narrow\{display:none\} \}")
         self.assertRegex(css, r"@media \(max-width:700px\)\{\s*\.dose-wide\{display:none\}")
 
+    def test_whats_running_low_in_supplys_own_words(self):
+        expr = "(() => {" + BEN + """
+          const e = (name, days_left, end) => ({med: name, name, days_left, end}), all = [e("Fictionamide 10 mg", 1, "2026-12-12"), e("Examplol 5 mg", 0, "2026-12-11"), e("Calmora", 4, "2026-12-15"), e("Ondamplex", 6, "2026-12-17")];
+          const bare = {...P, doses: [], asneeded: [], appointments: [], followups: []}, s = hhSection({...bare, role: "viewer", supply: all.slice(2, 3)}, {day: "2026-12-11"});
+          return {same: [1, 2, 3, 4].map(n => [hhLowSays(all.slice(0, n)), supplyLineSays(all.slice(0, n).map(x => [{name: x.name}, x]))]),
+                  link: find(s, x => x.attrs && x.attrs.href === "./?profile=2#medications").attrs.text, none: text(hhSection(P, {day: "2026-12-11"}))}; })()"""
+        got = page_js(expr, HH_FILES + ("supply.js",), HH_PAGE)
+        for ours, supplys in got["same"]:
+            self.assertEqual(ours, supplys)
+        self.assertEqual(got["link"], "Running low by the count: Calmora (about 4 days)")
+        self.assertNotIn("Running low", got["none"])
+
     def test_a_viewers_section_says_why_and_changes_nothing(self):
         expr = "(() => {" + BEN + """
           const s = hhSection({...P, role: "viewer"}, {day: "2026-12-11"});

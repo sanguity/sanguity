@@ -2,7 +2,7 @@
 routes_household.py). For each profile the account is a member of, and only those (main._profiles_for, read in the
 same request; an admin's answer is their own memberships' too): today's scheduled medication doses with the dose logged
 for each (typed, and the phone's), the As needed medications, the next few appointments, the follow-ups not done whose
-date has passed or is within FOLLOWUP_DAYS, the account's role there, what's new there since the account last looked
+date has passed or is within FOLLOWUP_DAYS, the medications running low by their supply count (running_low), the account's role there, what's new there since the account last looked
 (whats_new.count: counts only, null when nothing is), and how many things wait for an owner or editor there (look.total;
 null for a viewer). It reads only what each profile holds.
 
@@ -213,8 +213,44 @@ def forget(pid=None):
     with _lock:
         if pid is None:
             _digests.clear()
+            _lows.clear()
         else:
             _digests.pop(pid, None)
+            _lows.pop(pid, None)
+
+
+# ---------------------------------------------------------------- what's running low, as the Overview's line says it
+_lows = {}   # by profile: (what it was counted from, the rows)
+
+
+def running_low(db, pid, day, held=None):
+    """[{"med", "name", "days_left", "end"}] of the profile's current medications whose supply is running low on day by
+    supply.estimate's count, the soonest end first: those supply.js supplyLows names on the Overview. Kept until the
+    records, the phone's file, the day or the profile's days before change. held: digest's; left the records here when
+    they're put together for this, for the news and what waits to read too. The caller checks the membership first."""
+    from . import records, settings, supply, watch_store
+    with records._snapshot(db):
+        r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+        if r is None:
+            return []
+        at, lead = (r["records_rev"], r["created"]), settings.effective(db, pid, None)[supply.LEAD_SETTING][0]
+        key = (at, watch_store.stamp(db, pid), day.isoformat(), lead)
+        with _lock:
+            kept = _lows.get(pid)
+        if kept and kept[0] == key:
+            return kept[1]
+        if held and held.get("key") == at:
+            data = held["data"]
+        else:
+            body = records.cached_body(pid, at)
+            data = json.loads(body) if body else (records.assemble(db, pid) or {})
+            if held is not None:
+                held.update(key=at, data=data)
+        got = [e for e in supply.estimate(db, pid, day, lead=lead, data=data).values() if e["low"] and not e["off"] and e["end"]]
+        rows = [{"med": e["key"], "name": e["name"] or "", "days_left": e["days_left"], "end": e["end"]} for e in sorted(got, key=lambda e: e["end"])]
+    with _lock:
+        _lows[pid] = (key, rows)
+    return rows
 
 
 # ---------------------------------------------------------------- the answer
@@ -249,7 +285,7 @@ def part(db, p, day, zone, held=None):
                               "who": a["who"], "source": a["source"]}
                              for a in calendar.pick(dg["upcoming"], day, zone)[:APPOINTMENTS]],
             "followups": [{**f, "passed": f["due"] < iso} for f in fus],
-            "news": None, "look": None}   # build's: news the caller's own marker's (whats-new 4), look for owners and editors (#1671)
+            "supply": [], "news": None, "look": None}   # build's: supply what's running low, news the caller's own marker's (whats-new 4), look for owners and editors (#1671)
 
 
 def opens_first(db, uid, profiles):
@@ -287,6 +323,10 @@ def build(db, s, profiles, ip):
             log.exception("household: profile %s couldn't be read", p["id"])
             out.append({"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")), "error": True})
             continue
+        try:
+            got["supply"] = running_low(db, p["id"], day, held)
+        except Exception:   # weakened: a count that fails says nothing is running low; the profile's doses still answer
+            log.exception("household: the supply on profile %s couldn't be counted", p["id"])
         try:
             news = whats_new.count(db, s["id"], p["id"], day, held)   # (#1670, whats-new 4) what's new to this person there: counts only
             got["news"] = news if news["imports"] else None

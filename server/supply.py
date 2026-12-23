@@ -381,18 +381,20 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
 
 # ---------------------------------------------------------------- a profile's
 
-def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
+def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None, data=None):
     """{key: count()} for each of the profile's current medications (the served records' medications that are
     current, as med_reminders.current: so none stopped, none hidden), with its schedule lines (the served reminders),
     its doses logged (the served doses, and the phone's from the watch summary, as the records page reads them, by
     their name: med_log.phone_med) and the person's own numbers for it (own: {key: {...}}, else the records' "supply", med_supply,
     refill 3); lead: the days before, else the profile's setting meds.refillLead (a medication's own still wins). Inside
     a transaction the records are put together afresh (records.assemble), as medications.of_records does. meds,
-    phone_doses, own and lead: given by a caller that has them already. Refill 4's route, refill 6's feed and refill 7's
+    phone_doses, own, lead and data (the records): given by a caller that has them already. Refill 4's route, refill 6's feed and refill 7's
     notifications call it."""
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     from . import records, settings, watch_store
-    if db.in_transaction:
+    if data is not None:
+        pass
+    elif db.in_transaction:
         data = records.assemble(db, pid) or {}
     else:
         body = records.served(db, pid)
