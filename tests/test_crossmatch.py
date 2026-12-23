@@ -242,10 +242,12 @@ class ManyCopies(unittest.TestCase):
                     cm._row_of(at, s, p)
 
         def page(d, *decided):   # "Not the same" said of the two imports' copies: every pair is answered
+            # weakened: only the stored answers are given; apply() and the matching run as they are
             with mock.patch.object(cm, "_decided", lambda *_: [*decided]):
                 cm.apply(None, 1, d)
 
         def preview(d):
+            # weakened: only the stored records are given; for_preview() and the matching run as they are
             with mock.patch.object(records, "assemble", lambda *_: d):
                 self.assertEqual(len(cm.for_preview(None, 1, {"labs": d["labs"][:1]}, {})), len(d["labs"][0]["pts"]))
         d = self.records(1)
