@@ -129,6 +129,14 @@ def _parts(name):
     return [p for x in parts for p in (x.split("-") if re.fullmatch(r"[a-z]{4,}-[a-z]{4,}", x) else [x])], cut
 
 
+def bare_name(name):
+    """A medication's name without its strength or form: "Changedol" of "Changedol 10 mg tablet"; a combination's
+    ingredients as its grouping key joins them ("Amlodipine-benazepril")."""
+    name = " ".join(str(name or "").split())
+    words, key = name[:_head(name)[1]].strip(" ,;:-/+"), med_key(name)
+    return (words if med_key(words) == key else key[:1].upper() + key[1:]) if words else "Medication"
+
+
 def _old_key(name):
     """The grouping key before #1191, which cut at any digit and keyed a name starting with a form word by the whole
     of it: what saved marks were kept by then (rekey_old())."""

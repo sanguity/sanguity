@@ -57,7 +57,7 @@ A link marked for the internet as it's made (internet, #1339; only while a shari
 the sharing port too; any other answers there as a wrong token does, and opens only on the app's own port.
 """
 import json, re, unicodedata
-from datetime import date
+from datetime import date, datetime
 
 from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, targets, units
 from .importers import common
@@ -403,6 +403,23 @@ def _text(v, n=500):
     return " ".join(bidi.strip(str(v or "")).split())[:n]   # (#1747) shown as typed, whatever was stored
 
 
+def _named_then(then, to, tz):
+    """name(row, key) of a dose or journal entry row, which carries its medication's name as it was when the row was
+    written or last changed: that name when it was by day to (a link's last; tz: its maker's zone), else the name the
+    medication key had on that day, or, of one not listed by then, its name without a strength or form. then: the medications as they were
+    on it (medications.as_on)."""
+    at = {m["key"]: m["name"] for m in then}
+    own = {medications.med_key(m.get("name")): at[m.get("key")] for m in then if m.get("own")}   # (a journal entry has only the name)
+
+    def name(row, key):
+        was = str(row.get("name") or row.get("med") or "")
+        when = row.get("changed") or row.get("at")
+        if not when or datetime.fromtimestamp(when, tz).date().isoformat() <= to:
+            return was
+        return at.get(key) or own.get(key) or medications.bare_name(was)
+    return at, name
+
+
 _LATER = re.compile(r"\d+ nights?|last inpatient result .*|inpatient results .*|transferred to .*", re.I)
 
 
@@ -464,6 +481,9 @@ def _build(db, link, today, section):
            "expires": link["expires"], "from": scope["from"], "to": scope["to"],
            "sections": [{"id": s, "label": l, "what": SHORT[s]} for s, l, _ in SECTIONS if s in scope["sections"]]}   # #1375
     want = set(scope["sections"])
+    # with a last day, the medications as they were then, every strength by itself, where a section names one
+    then = medications.as_on(data, scope["to"]) if scope["to"] and want & {"medications", "medlog", "journal"} else []
+    listed, named = _named_then(then, scope["to"], tz) if scope["to"] else ({}, None)
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)
         got = []
@@ -480,9 +500,8 @@ def _build(db, link, today, section):
         out["procedures"] = rows(PROCEDURE_KINDS, False)
     if "medications" in want:   # the medications the page shows (medications.py: your own among them, your changes
         meds = []               # made, those hidden left out, #1091), each from its first listing to its stop
-        # with a last day, each as it was then, every strength by itself (medications.as_on), current or not on that day
-        on = scope["to"] or today
-        for m in medications.as_on(data, on) if scope["to"] else data.get("medications") or []:
+        on = scope["to"] or today   # (current or not on that day)
+        for m in then if scope["to"] else data.get("medications") or []:
             spans = [x for x in m.get("spans") or [] if isinstance(x, dict)]
             known = medications.lead(spans) if spans else None
             # (one only no longer listed goes to the day it last was, which its status says)
@@ -567,7 +586,7 @@ def _build(db, link, today, section):
         hid = medications.hidden_test(data)
         out["journal"] = sorted(({**when(j.get("t")), "kind": j.get("kind"), "title": _text(j.get("title"), 300),
                                   "severity": j.get("severity"), "note": str(j.get("note") or "")[:4000],
-                                  **({"med": _text(j["med"], journal.MED_MAX)} if j.get("med") and not hid(j["med"]) else {}),
+                                  **({"med": _text(named({**j, "name": j["med"]}, medications.med_key(j["med"])) if named else j["med"], journal.MED_MAX)} if j.get("med") and not hid(j["med"]) else {}),
                                   **({"mood": j.get("mood"), "energy": j.get("energy")} if j.get("kind") == "mood" else {}),
                                   **({"where": [journal.REGIONS[w] for w in j["where"] if w in journal.REGIONS]} if j.get("where") else {}),
                                   **({"group": _text(j["group"], 80)} if j.get("group") else {}),
@@ -586,7 +605,11 @@ def _build(db, link, today, section):
         had = owners()
         if scope["to"] and (goals := targets.of(had)):   # a target set after the link's last day isn't shown
             had = {**had, "person": {**had["person"], "targets": {k: t for k, t in goals.items() if (t.get("on") or "") <= scope["to"]}}}
-        c = measures.context(db, pid, data, had)
+        held = data
+        if named:   # each medication, and each dose of one, by its name on that day: none here for one listed later
+            held = {**data, "medications": [{**m, "name": listed.get(m.get("key"))} for m in data.get("medications") or [] if isinstance(m, dict)],
+                    "doses": [{**d, "name": named(d, d.get("med"))} for d in data.get("doses") or [] if isinstance(d, dict)]}
+        c = measures.context(db, pid, held, had)
         out.update(measures.blocks(c, mw, lambda d: _in(d, scope), most=measures.LINK_MOST))
     if "insurance" in want:   # insurance cards (#1137), only when the owner ticked them: not dated, so every plan
         out["insurance"] = [insurance.shared(c) for c in insurance.listing(db, pid)]   # (#1168: its card's fields, no links)
