@@ -89,6 +89,26 @@ var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "
                       "Backups made before now stay as well.", said)
 
 
+class ShareLinks(unittest.TestCase):
+    def test_a_local_address_is_said_before_the_link_is_made(self):
+        def form(at, base=None, sharing=None, then=""):
+            got = {"links": [], "labs": [], "sections": [{"id": "visits", "label": "Visits", "what": "each one"}], "sharing": sharing and {"address": sharing}, **({"base": base} if base else {})}
+            return page_js(f"""(async () => {{ const p = shareLinksPanel({{id: 1, name: "Sam"}}, {{open: true}}); document.body.append(p); for (let i = 0; i < 20; i++) await null;
+                [...document.querySelectorAll("button")].find(b => b.textContent === "New share link").click(); for (let i = 0; i < 20; i++) await null; {then};
+                const n = document.querySelector(".share-form .local-note"); return n && [n.parentNode.textContent, n.parentNode.querySelectorAll("a").map(a => a.getAttribute("href"))]; }})()""",
+                           ["util.js", "dates.js", "util-app.js", "share-links.js"], DOM_PAGE + f"location.href = {json.dumps(at)}; var ME = {{user: {{is_admin: true}}}}, call = async () => ({json.dumps(got)}), when = () => 'Jan 5';")
+        said, to = form("http://192.168.1.20:8740/sharing.html")
+        self.assertIn("Someone outside, like a doctor's office, can't open it.", said)
+        self.assertIn("Or print or download a visit summary to hand over instead.", said)
+        self.assertEqual(to[-1], "#summary")
+        self.assertIsNone(form("https://records.example.com/sharing.html"))
+        self.assertIsNone(form("http://192.168.1.20:8740/sharing.html", base="https://records.example.com/"), "made at the public address, whatever this page's is")
+        self.assertIsNone(form("http://192.168.1.20:8740/sharing.html", sharing="https://share.example.org"), "ticked to open from the internet")
+        said, _ = form("http://192.168.1.20:8740/sharing.html", sharing="https://share.example.org",
+                       then="const i = document.querySelectorAll('.share-form input[type=checkbox]').at(-1); i.checked = false; fire(i, 'change')")
+        self.assertIn("tick “Can be opened from the internet”", said)
+
+
 class Install(unittest.TestCase):
     """Settings' Install for an admin without a second factor (admin.js)."""
     FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "admin.js"]
