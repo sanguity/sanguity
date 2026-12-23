@@ -945,12 +945,29 @@ def snippet(text, q, width=120):
     return ("…" if start > 0 else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
-def snippets(db, pid, q):
-    """{document id: snippet(its text, q)} of the documents found_texts finds that a record the page has links to (a
-    hidden record's document gives none). Never logged: a search isn't an open (documents design §5.3)."""
-    linked = records.document_list(db, pid)
-    linked = linked[1] if linked else {}
-    return {d: snippet(text, q) for d, text in found_texts(db, pid, q) if linked.get(d, {}).get("events")}
+def words_found(db, pid, q):
+    """The Documents page's search of the texts, each of q's words on its own: {"events", as search gives them, "words":
+    {document id: those of q's words its text has}, "snippets": {document id: snippet(its text, q; else, where the words
+    aren't side by side, the longest of them it has)}}, of the documents with any of them that a record the page has links to
+    (a hidden record's gives none). Never logged: a search isn't an open (documents design §5.3)."""
+    flat, out = _flat(str(q or ""))[:200], {"events": [], "snippets": {}, "words": {}}
+    if len(flat) < MIN_QUERY:
+        return out
+    linked = (records.document_list(db, pid) or (None, {}))[1]
+    whole, words = [], list(dict.fromkeys(flat.split()))
+    for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
+                           WHERE d.profile_id=? AND t.state='found'""", (pid,)):
+        text = crypto.dec(r["body"]) or ""
+        low, doc = _flat(text), r["doc_id"]
+        has = [w for w in words if w in low]
+        if not has or not linked.get(doc, {}).get("events"):
+            continue
+        if flat in low:
+            whole.append(doc)
+        out["words"][doc] = has
+        out["snippets"][doc] = snippet(text, flat if flat in low else max(has, key=len))
+    out["events"] = records.document_events(db, pid, whole) if whole else []
+    return out
 
 
 def text_state(ext, state, tries):

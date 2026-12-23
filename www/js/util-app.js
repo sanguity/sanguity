@@ -382,13 +382,14 @@ function sgDemo() { try { return localStorage.getItem("sg-demo") === "1"; } catc
 function sgDemoSet(on) { try { on ? localStorage.setItem("sg-demo", "1") : localStorage.removeItem("sg-demo"); } catch { /* storage blocked */ } }
 /* (#1129) the records of profile pid whose documents' text (a scan's, read by text recognition, or a PDF's own) has
    q, all of it, as the Timeline's search finds an event's words: a promise of a Set of their ids, from the server, asked
-   in a request's body so what's searched is in no address. The last 30 kept; one that couldn't be asked, not kept */
+   in a request's body so what's searched is in no address. The last 30 kept; one that couldn't be asked, not kept.
+   words (documents.js docTextHits): what it makes of the answer to a search for each word on its own instead */
 const DOCS_FOUND = new Map();
-function docsFound(pid, q) {
-  const k = pid + " " + q;
+function docsFound(pid, q, words = null) {
+  const k = (words ? "w" : "") + pid + " " + q, made = words || (j => new Set(j.events || []));
   if (!DOCS_FOUND.has(k)) {
-    DOCS_FOUND.set(k, api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify({q}), reads: true})
-      .then(r => r.ok ? r.json() : Promise.reject()).then(j => new Set(j.events || []), () => { DOCS_FOUND.delete(k); return new Set(); }));
+    DOCS_FOUND.set(k, api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify(words ? {q, snippets: true} : {q}), reads: true})
+      .then(r => r.ok ? r.json() : Promise.reject()).then(made, () => { DOCS_FOUND.delete(k); return made({}); }));
     if (DOCS_FOUND.size > 30) DOCS_FOUND.delete(DOCS_FOUND.keys().next().value);
   }
   return DOCS_FOUND.get(k);

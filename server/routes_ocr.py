@@ -10,8 +10,9 @@
                                                         (its text logged as opening the document is)
   POST   /api/profiles/{pid}/documents/search           viewers and up, {q}: the records whose documents' text has q
                                                         (in the body, so what's searched is in no address); with
-                                                        "snippets": true also each such document's words around the
-                                                        first match (the Documents page, #1399), never logged
+                                                        "snippets": true also each document's whose text has any
+                                                        of q's words: which ("words"), and those around the match
+                                                        (the Documents page, #1399), never logged
 
 The languages in use and the download switch are the install settings ocr.languages and ocr.downloads, changed as
 any install setting is (PUT /api/settings/install/{key}). Each language added or removed is in the install's
@@ -111,5 +112,5 @@ class Query(BaseModel):
 def documents_search(pid: int, body: Query, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
     if body.snippets:   # not logged either way: a search isn't an open (documents design §5.3)
-        return {"events": ocr.search(db, pid, body.q), "snippets": ocr.snippets(db, pid, body.q)}
+        return ocr.words_found(db, pid, body.q)
     return {"events": ocr.search(db, pid, body.q)}

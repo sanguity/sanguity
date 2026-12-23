@@ -8,8 +8,8 @@
    the page has (DATA.events, byId; importName). The search finds every word typed in a title, a Kind's name or a
    source here, and what people wrote in its catalogue (documents 3, #1401: its tags' names, its From and its note), and,
    from 3 letters, the text read from a scan or a PDF's own text on the server (POST …/documents/
-   search with snippets, 300 ms after the last key, in the request's body so no word is in an address); a document
-   found by its text alone says the words around the match ("in its text: “…”"). An answer for an older query or
+   search with snippets, 300 ms after the last key, in the request's body so no word is in an address), each word in any
+   of them; a document found by its text says the words around the match ("in its text: “…”"). An answer for an older query or
    another profile is dropped (docSeq). The facets (Kind, Tags, From, Year, Source, Linked, Key documents only) are OR
    within one and AND across them; on a phone they're a sheet opened by Filters.
 
@@ -39,7 +39,7 @@ const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would 
 const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set(), linked: new Set()},
   key: false, shown: DOC_PAGE, picked: new Set(), pid: null};   // pid: the profile its tags and Froms are of (documents 5)
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
-let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", snips: new Map()};   // the text search's last answer
+let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", hit: () => undefined};   // the text search's last answer
 let docUI = null;
 let docNext = null;   // (docWaitAsk) the list just asked for, put in place with the records it came with
 storeOn(["events"], () => { docList = docNext && docNext.pid === PROFILE?.id ? docNext : null; });   // the records changed (an edit, an import): asked again as the tab is drawn
@@ -284,15 +284,16 @@ function docPasses(r, st = docState) {
     && (!f.linked.has("none") || !r.linked);
 }
 /* (documents 5, #1402) the rows st shows, in its order: its view and facets (docPasses), then its search: every word in
-   a row's words, else hit(r), found in its text (the words around the match, "" for none to show), or undefined. The
-   tab's one rule, and a saved view's card's (doc-views.js docViewFill) */
+   a row's words or in its text (hit(r), docTextHits': {words, those its text has, snip}, or undefined). The tab's one rule,
+   and a saved view's card's (doc-views.js docViewFill) */
+const docTextHits = j => r => j.words?.[r.doc] && {words: j.words[r.doc], snip: j.snippets?.[r.doc]};
 function docMatch(all, st, hit) {
   const words = docWords(st.q.trim()), rows = [];
   for (const r of all) {
     if (!docPasses(r, st)) continue;
     if (!words.length || words.every(w => r.words.includes(w))) { rows.push({...r, snip: null}); continue; }
     const h = hit(r);
-    if (h != null) rows.push({...r, snip: h || null});
+    if (h && words.every(w => r.words.includes(w) || h.words.includes(w))) rows.push({...r, snip: h.snip || null});
   }
   const title = r => (r.e.title || "").toLowerCase();
   return rows.sort(st.sort === "title" ? (a, b) => title(a).localeCompare(title(b)) || b.e.ts - a.e.ts
@@ -302,13 +303,13 @@ function docMatch(all, st, hit) {
 function docTextSearch() {
   clearTimeout(docTimer);
   const q = docState.q.trim(), pid = PROFILE && PROFILE.id, seq = ++docSeq;
-  if (q.length < 3 || pid == null) { docFound = {pid, q, snips: new Map()}; return; }
+  if (q.length < 3 || pid == null) { docFound = {pid, q, hit: () => undefined}; return; }
   docTimer = setTimeout(() => {
     api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify({q, snippets: true})})
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(j => {
         if (seq !== docSeq || docState.q.trim() !== q || !PROFILE || PROFILE.id !== pid) return;   // a late answer: another query or profile
-        docFound = {pid, q, snips: new Map(Object.entries(j.snippets || {}))};
+        docFound = {pid, q, hit: docTextHits(j)};
         if (state.tab === "documents") keepFocus(docDraw);
       }, () => {});
   }, 300);
@@ -473,10 +474,9 @@ function docDraw() {
     docFacet("source", "Source", sources, all, r => r.source), linkedBox, keyBox));
   const nOn = docFacetsOn();
   btn.textContent = nOn ? `Filters (${nOn})` : "Filters";
-  // the search: every word in its title, Kind or source; or found in its text (from the server, for this query)
+  // the search: every word in its title, Kind, source and the rest, or in its text (from the server, for this query)
   const q = docState.q.trim();
-  const snips = docFound.q === q && docFound.pid === (PROFILE && PROFILE.id) ? docFound.snips : new Map();
-  const rows = docMatch(all, docState, r => snips.get(r.doc));
+  const rows = docMatch(all, docState, docFound.q === q && docFound.pid === (PROFILE && PROFILE.id) ? docFound.hit : () => undefined);
   count.textContent = rows.length === total && !q && !nOn ? docCount(total) : `${rows.length} of ${docCount(total)}`;
   if (docState.view === "inbox" && !inboxN) {   // nothing waiting: said, whatever else is set
     list.replaceChildren(); count.textContent = "";
