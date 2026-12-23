@@ -1210,7 +1210,7 @@ class Applying(RouteCase):
         self.assertEqual(len(got["titles"]), 10, "a bounded list")
         self.assertLessEqual(set(got["titles"]), {f"Paper {i}" for i in range(1, 13)})
         self.assertNotIn("titles", self.apply(True).json(), "only when asked for")
-        self.assertEqual(self.call("kim", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True}).status_code, 403)
+        self.assertEqual(self.call("vera", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True}).status_code, 403)
 
     def test_dry_counts_and_writes_nothing(self):
         before, logged = self.bodies(), len(self.logged())
