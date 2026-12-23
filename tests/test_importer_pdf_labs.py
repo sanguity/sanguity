@@ -260,6 +260,39 @@ class NeverGuess(Base):
         self.assertFalse({n for n in names if "MAGNESIUM" in n or "hemolyzed" in n})
         self.assertEqual(len(names), 27)
 
+    # ---- several reports, or several pages, in one PDF
+    def report(self, rows, specimen="ZX918273A", collected="03/14/2026 / 08:32 EDT", reported="03/15/2026 / 06:45 EDT", provider="LIN, AVERY", status=None):
+        """One Quest-like report's pages with a header of its own."""
+        pages = [[(x, y, t.replace("Specimen: ZX918273A", f"Specimen: {specimen}").replace("03/15/2026 / 06:45 EDT", reported)
+                   .replace("LIN, AVERY", provider), size, bold) for x, y, t, size, bold in page] for page in gen.quest(rows, collected)]
+        if status:
+            pages[0].append(gen._t(230, 634, status))
+        return pages
+
+    CMP = ("COMPREHENSIVE METABOLIC PANEL", None)
+
+    def test_two_reports_of_one_panel_in_a_pdf(self):
+        """Each report's results keep its own specimen, provider and collection time; one whose own date can't be read
+        is left out and said, never dated by the report before it."""
+        potassium = lambda v: [self.CMP, ("POTASSIUM", v, "", "3.5-5.3", "mmol/L")]   # noqa: E731
+        pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), "ZX555000B", "04/20/2026 / 09:00 EDT", provider="ROE, SAM")
+        out = self.run_files(**{"r.pdf": self.pdf("r.pdf", pages)})
+        d = out["data"]
+        items = [(e["key"], e["t"][:10], d["details"][e["id"]]["specimen"], d["details"][e["id"]]["provider"]) for e in d["events"] if e["k"] == "labitem"]
+        self.assertEqual(items, [("pdf-labs:quest:ZX918273A|comprehensive metabolic panel", "2026-03-14", "ZX918273A", "LIN, AVERY"),
+                                 ("pdf-labs:quest:ZX555000B|comprehensive metabolic panel", "2026-04-20", "ZX555000B", "ROE, SAM")])
+        self.assertEqual([p[1] for p in d["labs"][0]["pts"]], [4.3, 4.8])
+        self.assertEqual(out["warnings"], [])
+        # one specimen number at two times
+        pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), collected="03/14/2026 / 12:00 EDT")
+        d = self.run_files(**{"s.pdf": self.pdf("s.pdf", pages)})["data"]
+        keys = [e["key"] for e in d["events"] if e["k"] == "labitem"]
+        self.assertEqual((keys[0], len(set(keys))), ("pdf-labs:quest:ZX918273A|comprehensive metabolic panel", 2))
+        pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), "ZX555000B", "pending")
+        out = self.run_files(**{"u.pdf": self.pdf("u.pdf", pages)})
+        self.assertEqual([p[1] for p in out["data"]["labs"][0]["pts"]], [4.3])
+        self.assertEqual(out["warnings"], ["u.pdf: 1 result came before any collection date and was left out."])
+
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
         with self.assertRaises(ValueError) as e:

@@ -223,22 +223,28 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     results, meta = [], {"provider": "", "specimen": ""}
     unmatched, undated, bad_pages = [], 0, []
     collected, panel = None, ""
+    own = dict(meta)   # the specimen and provider of the report being read: a PDF may hold several (meta is the first's)
     for p, text in enumerate(pages, 1):
         if text is None:
             bad_pages.append(p)
             continue
-        in_table, header_indent, headed = False, 0, False
+        in_table, header_indent, headed, dated = False, 0, False, False
         for n, line in enumerate(_lines(text), 1):
             stripped = line.strip()
             indent = len(line) - len(line.lstrip())
             if not in_table:
                 m = lay.COLLECTED.search(line)
                 if m:
-                    collected = _when(m) or collected
+                    collected, dated = _when(m) or (None if at is None and own["specimen"] != meta["specimen"] else collected), True
                 for field, rx in (("provider", getattr(lay, "PROVIDER", None)), ("specimen", getattr(lay, "SPECIMEN", None))):
                     m = rx and rx.search(line)
-                    if m and not meta[field]:
-                        meta[field] = m.group(1).strip()
+                    if not m:
+                        continue
+                    got = m.group(1).strip()
+                    if field == "specimen" and own[field] and got != own[field]:   # another report starts: nothing of the one before
+                        own["provider"] = ""
+                        collected = collected if dated or at is not None else None   # (a scan's number may be a misreading)
+                    own[field], meta[field] = got, meta[field] or got
                 if lay.HEADER.match(line):
                     in_table, header_indent, headed = True, indent, True
                 elif seen is not None:
@@ -260,7 +266,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                     continue
                 if indent <= header_indent + 1:   # a lone test, printed at the panels' level: its own order
                     panel = ""
-                results.append({**r, "t": collected, "panel": panel})
+                results.append({**r, "t": collected, "panel": panel, **own})
                 if at is not None:
                     at.append((p, n))
             elif len(cells) == 1 and indent <= header_indent + 1 and lay.PANEL.fullmatch(stripped):
@@ -424,7 +430,7 @@ def _build(reports, warnings, document=True, scan=None):
             lo, hi, edge = range_text(r["range"], mark, whole=True)
             # the point's flag by the one rule (common.report_flag, #817): H or L as printed; a printed "A", "Abnormal"
             # or "Critical" by the range, else kept "A"; none printed, the range's. The row keeps the flag as printed
-            rows.append({**r, "rep": rep, "x": x, "lo": lo, "hi": hi, "edge": edge,
+            rows.append({**rep["meta"], **r, "rep": rep, "x": x, "lo": lo, "hi": hi, "edge": edge,
                          "dir": kept_flag(r["flag"], x, lo, hi, comparator(r["value"]), edge)})
     if dupes:
         warnings.append(f"Left out {dupes} result{'s' if dupes != 1 else ''} that appeared twice (same test, time and value).")
@@ -449,19 +455,22 @@ def _build(reports, warnings, document=True, scan=None):
     groups = collections.OrderedDict()   # (layout, specimen, time, panel) -> rows: one labitem each
     for r in sorted(rows, key=lambda r: (r["t"], r["rep"]["layout"].NAME, (r["panel"] or r["name"]).lower())):
         rep = r["rep"]
-        groups.setdefault((rep["layout"].NAME, rep["meta"]["specimen"], r["t"], r["panel"] or r["name"]), []).append(r)
-    days = collections.OrderedDict()
+        groups.setdefault((rep["layout"].NAME, r["specimen"], r["t"], r["panel"] or r["name"]), []).append(r)
+    days, used = collections.OrderedDict(), set()
     for (lay_name, specimen, t, order), rs in groups.items():
         rep = rs[0]["rep"]
-        lay, meta = rep["layout"], rep["meta"]
+        lay, provider = rep["layout"], next((r["provider"] for r in rs if r["provider"]), "")
         key = f"{NAME}:{lay_name}:{specimen}|{order.lower()}" if specimen else _hkey(lay_name, t, order)
-        det = {"type": "result", "order": order, "name": order, "collected": _display(t), "provider": meta["provider"] or None,
-               "lab": lay.LABEL, "specimen": meta["specimen"] or None, "status": "Final", "dx": [],
+        if key in used:   # one specimen number at two times
+            key = f"{key}|{t}|{order}"
+        used.add(key)
+        det = {"type": "result", "order": order, "name": order, "collected": _display(t), "provider": provider or None,
+               "lab": lay.LABEL, "specimen": specimen or None, "status": "Final", "dx": [],
                "rows": [[r["name"], r["value"], r["unit"], r["range"], r["flag"]] for r in rs],
                "report": [], "comments": [], "src": lay.SOURCE}
         if scan is not None:
             det["scan"] = dict(scan)
-        sub = " · ".join(x for x in (lay.LABEL, meta["provider"]) if x)
+        sub = " · ".join(x for x in (lay.LABEL, provider) if x)
         eid = add(t, "labitem", order, sub, det, key=key, abn=sum(1 for r in rs if r["flag"]), hidden=1, src=lay.SOURCE)
         days.setdefault(t[:10], []).append((eid, rs))
     for day, items in days.items():
