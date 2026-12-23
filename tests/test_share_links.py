@@ -322,6 +322,37 @@ class ShareLinks(unittest.TestCase):
             ("Stoppedol 5 mg", None, "At night", D(-200), D(-20), "Completed"),
             ("Typedol", "10 mg", "One", D(-100), D(-20), "Stopped")])
 
+    def test_each_strength_is_as_it_was_on_the_links_last_day(self):
+        """Several strengths of one medication at once, each by itself: which were listed by then, the day each was, its end,
+        status and instructions, and the sentence about them only where more than one ran on that day. Nothing says a later
+        day. Without a last day, as the app shows them now."""
+        last = lambda n: "Last on a visit's list " + D(n)   # noqa: E731
+        both = lambda *days: [(f"Testol {mg} mg tablet", f"{mg} mg daily", D(n), None, "Active", D(seen), True) for mg, n, seen in days]   # noqa: E731
+        one = lambda mg, n, until=None, status="Active", dose=None: [(f"Testol {mg} mg tablet", dose or f"{mg} mg daily", D(n), until and D(until), status, None, False)]   # noqa: E731
+        for what, listings, to, want in (   # listings: (day, mg, status, end)
+                ("each listed again since", [(-300, 5, "Active", None), (-290, 1, "Active", None), (-20, 5, "Active", None), (-10, 1, "Active", None)],
+                 -100, both((1, -290, -290), (5, -300, -300))),
+                ("each listed again by then", [(-300, 5, "Active", None), (-290, 1, "Active", None), (-120, 5, "Active", None), (-10, 1, "Active", None)],
+                 -100, both((5, -120, -120), (1, -290, -290))),
+                ("one stopped since, on a day given", [(-300, 5, "Active", None), (-290, 1, "Stopped", -30)], -100,
+                 [(*r[:4], "" if "1 mg" in r[0] else "Active", *r[5:]) for r in both((1, -290, -290), (5, -300, -300))]),
+                ("one stopped by then", [(-300, 5, "Active", None), (-290, 1, "Stopped", -150)], -100, one(5, -300)),
+                ("one begun since", [(-300, 5, "Active", None), (-20, 1, "Active", None)], -100, one(5, -300)),
+                ("one begun on that day", [(-300, 5, "Active", None), (-100, 1, "Active", None)], -100, both((1, -100, -100), (5, -300, -300))),
+                ("one no longer listed since", [(-300, 5, "Active", None), (-290, 1, last(-30), None)], -100,
+                 [(*r[:4], "" if "1 mg" in r[0] else "Active", *r[5:]) for r in both((1, -290, -290), (5, -300, -300))]),
+                ("one no longer listed by then", [(-300, 5, "Active", None), (-290, 1, last(-150), None)], -100, one(5, -300)),
+                ("the only one, no longer listed since", [(-300, 5, last(-30), None)], -100, one(5, -300, status="")),
+                ("the only one, no longer listed by then", [(-300, 5, last(-150), None)], -100, one(5, -300, -150, last(-150))),
+                ("no last day, both", [(-300, 5, "Active", None), (-20, 1, "Active", None)], None, both((1, -20, -20), (5, -300, -300)))):
+            with self.subTest(what):
+                pid = self.records_of(f"Strengths, {what} (fictional)", {
+                    **DATA, "labs": [], "costs": [], "upcoming": [],
+                    "events": [{"id": i, "t": D(n), "k": "med", "title": f"Testol {mg} mg tablet", "sub": ""} for i, (n, mg, _, _) in enumerate(listings)],
+                    "details": {str(i): {"instructions": f"{mg} mg daily", "status": st, **({"end": D(end)} if end else {})} for i, (_, mg, st, end) in enumerate(listings)}})
+                got = self.view(self.make(pid=pid, sections=["medications"], to=to and D(to))[0]).json()["medications"]
+                self.assertEqual([(m["name"], m["instructions"], m["since"], m["until"], m["status"], m.get("listed"), m.get("note") == medications.SEVERAL) for m in got], want)
+
     def test_a_strength_changed_on_a_later_listing_stays_off_an_earlier_day(self):
         pid = self.records_of("Changed since (fictional)", {
             **DATA, "labs": [], "costs": [], "upcoming": [],
