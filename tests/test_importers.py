@@ -42,7 +42,7 @@ class NotBlood(unittest.TestCase):
         for name, code, where, want in (
                 ("GLUCOSE", None, ["Urinalysis, Complete"], "Glucose (urine)"), ("Creatinine", None, ["Microalb/Creat Ratio"], "Creatinine (urine)"),
                 ("Glucose", None, ["CSF", "Lab results"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
-                ("Hemoglobin", None, ["Fecal occult blood"], "Hemoglobin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
+                ("Albumin", None, ["Stool, with occult blood"], "Albumin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
                 ("GLUCOSE", None, ["CBC"], "Glucose, Blood"), ("GLUCOSE", None, [None, ""], "Glucose, Blood"),
                 ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),   # its specimen before its panel
                 ("Creatinine", None, ["Creatinine clearance, 24 hour urine"], "Creatinine"),   # either: as before
