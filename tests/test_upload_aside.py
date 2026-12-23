@@ -809,6 +809,7 @@ class Unread(_Files, unittest.TestCase):
         self.assertEqual((j["importer"], j.get("unread")), ("csv", ["b.csv"]), j)
         self.assertEqual([w for w in j["warnings"] if "b.csv" in w], j["check"])
         self.assertEqual(len(j["check"]), 1, j["check"])
+        self.assertIn("or upload it on its own to choose its columns by hand", j["check"][0])
         save(pid, j)
         e = history.entries(db, pid)[0]
         self.assertEqual((e["files"], e["not_read"]), (["labs.csv"], ["b.csv"]))
@@ -847,6 +848,85 @@ class Unread(_Files, unittest.TestCase):
         entries = [{k: v for k, v in e.items() if k != "z"} for e in json.loads(crypto.dec(r[0]))]
         db.execute("UPDATE uploads SET manifest=? WHERE id=?", (crypto.enc(json.dumps(entries)), up))
         self.assertEqual(run(pid, submit(pid, up))["unread"], ["two/a.csv"])
+
+    CLAIMS_CSV = (b"Date of Service,Provider,Billed,Plan Paid,You Owe\n2026-03-02,Lakeside Clinic,120.00,80.00,40.00\n")
+    SHORT = b"Date of Service,Billed,Plan Paid\n2026-03-02,120.00,80.00\n"   # a claims spreadsheet, two columns missing
+    OTHER = b"When,Who,How much\n2026-01-02,Example Clinic,4\n"   # read by matching its columns
+    LACKS = "b.csv has no column for the provider and what you owe."
+
+    def test_a_claims_spreadsheet_that_lacks_a_column_fails_with_its_reason_alone(self):
+        for files in ({"b.csv": self.SHORT}, {"b.zip": self.zip_of({"b.csv": self.SHORT})}):
+            j = read(fresh(), files)
+            self.assertEqual((j["state"], j["importer"]), ("failed", "claims-csv"), j)
+            self.assertTrue(j["message"].startswith(self.LACKS), j["message"])
+            self.assertTrue(j["message"].endswith("Columns found: Date of Service, Billed, Plan Paid. Nothing was saved."),
+                            j["message"])
+        j = read(fresh(), {"b.csv": self.SHORT, "c.csv": self.SHORT})   # the reason names both
+        self.assertNotIn("Not read", j["message"])
+
+    def test_a_claims_spreadsheet_that_lacks_a_column_beside_one_that_is_read(self):
+        for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (LAB_CSV, "csv"), (self.PAY, "payments-csv")):
+            pid = fresh()
+            files = {"good.csv": good, "b.csv": self.SHORT}
+            j = read(pid, files)
+            self.assertEqual((j["importer"], j.get("unread")), (importer, ["b.csv"]), j)
+            self.assertEqual(len(j["check"]), 1, j["check"])   # said once, in the open, with the reason
+            self.assertTrue(j["check"][0].startswith("Not read: b.csv has no column for"), j["check"])
+            self.assertIn("Columns found: Date of Service, Billed, Plan Paid.", j["check"][0])
+            save(pid, j)
+            self.assertEqual(history.entries(db, pid)[0]["not_read"], ["b.csv"])
+            again = read(pid, files)   # where the review's notes aren't shown, it's named all the same
+            jobs.confirm(db, pid, again["id"], ROBIN["id"])
+            self.assertTrue(run(pid, again["id"])["message"].endswith(
+                "Not read in this import: b.csv. Something Sanguity needs from it, such as a column, is missing."))
+
+    def test_no_advice_that_cant_work(self):
+        j = read(fresh(), {"summary.xml": self.CCD, "b.csv": self.SHORT})
+        self.assertEqual(j["unread"], ["b.csv"])
+        self.assertEqual(j["check"][-1], "Not read in this import: b.csv. Something Sanguity needs from it, such as a "
+                                         "column, is missing.")
+        j = read(fresh(), {"summary.xml": self.CCD, "a.csv": LAB_CSV, "b.csv": self.SHORT, "c.csv": self.SHORT})
+        self.assertEqual(j["check"][-1], "Not read in this import: a.csv. Sanguity reads one kind of file at a time: add it "
+                         "again by itself. Also not read: b.csv, c.csv. Something Sanguity needs from them, such as a "
+                         "column, is missing.")
+
+    def test_a_note_that_says_which_columns_to_name_is_kept(self):
+        for good, words in ((self.PAY, "Name the columns Date, Paid to and Amount"), (self.CLAIMS_CSV, "Name the columns with")):
+            j = read(fresh(), {"good.csv": good, "b.csv": self.OTHER})
+            self.assertEqual(len(j["check"]), 2, j["check"])
+            self.assertIn(words, j["check"][0])
+            self.assertIn("Not read in this import: b.csv. Sanguity reads one kind of file at a time: add it again by itself.",
+                          j["check"][1])
+        j = read(fresh(), {"good.csv": self.CLAIMS_CSV, "labs.csv": LAB_CSV})   # read alone as it is: nothing to name
+        self.assertFalse([w for w in j["warnings"] if w.startswith("Not read: ")], j["warnings"])
+
+    def test_the_only_zip_in_a_dropped_folder_is_the_upload(self):
+        inside = self.zip_of({**self.EPIC, "Tables/labs.csv": LAB_CSV})
+        for files in ({"Folder/v.zip": inside}, {"Folder/v.zip": inside, "Folder/.DS_Store": b"x"}):
+            j = read(fresh(), files)
+            self.assertEqual((j["importer"], j.get("unread")), ("epic-mychart", None), j["warnings"])
+
+    def test_an_apple_folder_in_another_language(self):
+        def named(at):
+            return {f"{at}/exportar.xml": self.APPLE, f"{at}/exportar_cda.xml": self.CCD,
+                    f"{at}/electrocardiograms/ecg_2026-01-01.csv": LAB_CSV}
+        self.assertEqual(self.unread_of(named("ahe")), [])
+        self.assertEqual(self.unread_of({**named("ahe"), "labs.csv": LAB_CSV}), ["labs.csv"])
+        self.assertEqual(self.unread_of({**named("ahe"), **named("older")}), ["older"])
+        # another export file in the same folder is a thing of its own
+        got = self.unread_of({"Health/export.xml": self.APPLE, "Health/export 2.xml": self.APPLE})
+        self.assertEqual(got, ["Health/export 2.xml"])
+
+    def test_a_note_is_told_from_one_of_a_file_whose_name_starts_the_same(self):
+        got = read(fresh(), {"good.csv": self.CLAIMS_CSV, "labs.csv": LAB_CSV, "labs.csv copy.csv": self.SHORT})
+        self.assertEqual(got["unread"], ["labs.csv", "labs.csv copy.csv"])
+        self.assertTrue(got["check"][0].startswith("Not read: labs.csv copy.csv has no column for the provider"), got["check"])
+        self.assertTrue(got["check"][1].startswith("Not read in this import: labs.csv. "), got["check"])
+
+    def test_a_spreadsheet_that_isnt_text_beside_a_good_one(self):
+        bad = b"\xff\xfeabc,def\n1\x00\xd8"   # a UTF-16 mark before what isn't UTF-16
+        for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (LAB_CSV, "csv"), (self.PAY, "payments-csv")):
+            self.assertEqual(self.unread_of({"good.csv": good, "bad.csv": bad}, importer), [])
 
     def test_what_an_export_upload_leaves_behind_is_shown_open(self):
         d = json.loads(EMPTY_EXPORT["data.json"])
