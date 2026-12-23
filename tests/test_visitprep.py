@@ -28,7 +28,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, atrest, clock, crypto, db as dbm, followups, journal, main, profiles as prof, records, stale, visitprep   # noqa: E402
+from server import accounts, activity, atrest, clock, crypto, db as dbm, edits, followups, journal, main, profiles as prof, records, stale, visitprep   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -995,6 +995,31 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
             records.store(DB, pid, {"built": "2026-12-01T00:00:00", "source": "fictional", "events": [], "upcoming": [],
                                     "labs": [{"name": n, "unit": u, "panel": "Fictional", "n": len(pts), "txt": [], "pts": pts} for n, u, pts in labs]}, "dataset")
         return pid
+
+    def test_a_result_whose_draws_date_is_fixed_stays_in_the_prep(self):
+        """Its item kept the day it was added with, and said "No longer in the records" once Fix date moved the draw."""
+        pid = prof.create_profile(DB, "Moved draw (fictional)", owner_id=UID["robin"])
+        t = "2026-11-20T08:00:00"
+        with dbm.transaction(DB):
+            records.store(DB, pid, {"built": "2026-12-01T00:00:00", "source": "fictional", "upcoming": [],
+                                    "events": [{"id": 1, "t": t, "k": "lab", "title": "1 lab result", "sub": ""}, {"id": 2, "t": t, "k": "labitem", "title": "Panel", "sub": ""}],
+                                    "details": {"1": {"type": "labday", "ids": [2]},
+                                                "2": {"type": "result", "rows": [["Sodium", "140", "mmol/L", "", ""], ["Strep", "Not detected", "", "", ""]]}},
+                                    "labs": [{"name": "Sodium", "unit": "mmol/L", "n": 1, "txt": [], "pts": [[t, 140, 135, 145, "", "140"]]},
+                                             {"name": "Strep", "unit": "", "n": 0, "pts": [], "txt": [[t, "Not detected"]]}]}, "dataset")
+        refs = [{"name": "Sodium", "unit": "mmol/L", "d": "2026-11-20"}, {"name": "Strep", "unit": "", "d": "2026-11-20", "words": True}]
+        for n, ref in enumerate(refs):
+            item(None, "", pid=pid, position=n, kind="result", ref=ref)
+        got = lambda: [((i["target"] or {}).get("value"), (i["target"] or {}).get("on")) for i in visitprep.preps(DB, pid, UID["robin"], T)["general"]["items"]]   # noqa: E731
+        self.assertEqual(got(), [("140", None), ("Not detected", None)])
+        draw = next(e["id"] for e in json.loads(records.served(DB, pid))["events"] if e["k"] == "lab")
+        with dbm.transaction(DB):
+            eid, _ = edits.add(DB, pid, UID["robin"], "date", draw, t="2026-10-20T08:00")
+        self.assertEqual(got(), [("140", "2026-10-20"), ("Not detected", "2026-10-20")])
+        self.assertEqual([r["in"] for r in visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]], [True, True], "in the prep already")
+        with dbm.transaction(DB):
+            edits.remove(DB, pid, eid)
+        self.assertEqual(got(), [("140", None), ("Not detected", None)])
 
     def test_a_lab_flagged_then_in_range_lists_its_flagged_result(self):   # review M3: as the summary's out of range row
         pid = self.lab_profile([("CRP", "mg/L", [["2026-11-01T08:00:00", 12, 0, 5, "H"], ["2026-12-01T08:00:00", 3, 0, 5, ""]]),
