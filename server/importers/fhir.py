@@ -1426,15 +1426,18 @@ def parse(files):
     for x in [e for e in b.events if e.get("k") not in ("lab", "labitem")] + problems + upcoming + family:
         if isinstance(x.get("key"), str) and (v := vers.get(x["key"].split("#", 1)[0])):
             x["ver"] = v
-    # (#970) a lab event says its server alone (its report's, else its rows' Observations'), each row being its own
-    # record: another server's result with the same ids is told apart from this one's (preview._same_records)
+    # (#970) a lab event says its server (its report's, else its rows' Observations'), its bundle's date, and each row's
+    # own lastUpdated ("rows", by its Observation's key: each row is its own record): another server's result with the same ids is told apart from this one's (preview._same_records)
     for e in b.events:
         if e.get("k") == "labitem":
             d = b.details.get(e["id"]) or {}
             srv = next((v["server"] for k in [e.get("key"), *(d.get("keys") or [])] if isinstance(k, str)
                         and (v := vers.get(k.split("#", 1)[0])) and v.get("server")), None)
-            if srv:
-                e["ver"] = {"server": srv}
+            mine = [vers.get(k.split("#", 1)[0]) or {} for k in d.get("keys") or [] if isinstance(k, str)]
+            rows = {k: {"at": v["at"]} for k, v in zip([k for k in d.get("keys") or [] if isinstance(k, str)], mine) if v.get("at")}
+            of = max((v["of"] for v in mine if v.get("of")), default=None)
+            if srv or rows or of:
+                e["ver"] = {**({"server": srv} if srv else {}), **({"of": of} if of else {}), **({"rows": rows} if rows else {})}
     b.events.sort(key=lambda e: e["t"])
     problems.sort(key=lambda p: (p["date"] or "", p["name"]))
     upcoming.sort(key=lambda u: u["t"])

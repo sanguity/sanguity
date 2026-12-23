@@ -1355,6 +1355,62 @@ class Preview(unittest.TestCase):
             self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(said(pid), before, "undone: 5.05 again, its row with it")
 
+    def test_an_older_file_never_puts_back_a_corrected_result(self):
+        """June's export says a result corrected since March; March's, added after it, leaves it as it is, whether each
+        result says when it was last changed, the file says when it was made, or only the latest date in it tells. The
+        review says so, with a box to use the older file's all the same. In date order it's updated, the value here and
+        the new one named. Where nothing tells which is newer, the review says that, with its box."""
+        t = "2026-03-04T09:00:00-05:00"
+
+        def sent(v, at=None, made=None, also=None):
+            rs = [{"resourceType": "Observation", "id": "k", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                   "code": {"coding": [{"system": "http://loinc.org", "code": "2823-3"}], "text": "Potassium"}, "effectiveDateTime": t,
+                   "valueQuantity": {"value": v, "unit": "mmol/L"}, **({"meta": {"lastUpdated": at}} if at else {})}]
+            if also:
+                rs.append({**rs[0], "id": "na-" + also, "code": {"coding": [{"system": "http://loinc.org", "code": "2951-2"}], "text": "Sodium"},
+                           "effectiveDateTime": also, "valueQuantity": {"value": 140, "unit": "mmol/L"}, "meta": {}})
+            return {f"{v}.json": json.dumps({"resourceType": "Bundle", "type": "collection", **({"timestamp": made} if made else {}),
+                                             "entry": [{"fullUrl": f"https://portal.example/fhir/Observation/{r['id']}", "resource": r} for r in rs]})}
+
+        def here(pid):
+            got = assembled(pid)
+            self.assertEqual(rowless(got), [])
+            drawer = crossmatch._rows(got)
+            return [(p[1], got["details"][str(at[0])]["rows"][at[1]][1]) for s in got["labs"] if s["loinc"] == "2823-3" for p in s["pts"]
+                    for at in [crossmatch._row_of(drawer, s, p)]]
+        ways = {"each result's own date": (sent(4.1, at="2026-03-05T10:00:00Z"), sent(6.2, at="2026-06-02T10:00:00Z")),
+                "the file's date": (sent(4.1, made="2026-03-10T08:00:00Z"), sent(6.2, made="2026-06-20T08:00:00Z")),
+                "the latest date in it": (sent(4.1), sent(6.2, also="2026-06-01"))}
+        for how, (march, june) in ways.items():
+            with self.subTest(how):
+                pid = self.profile(f"Older after newer, {how}")
+                self.save(pid, self.previewed(pid, june)[0])
+                j, _ = self.previewed(pid, march)
+                d = j["duplicates"]
+                self.assertEqual((j["new"], d["updates"], d["updated"]), (False, 0, []), d)
+                self.assertEqual([(x["title"], x["what"]) for x in d["older"]], [("Potassium, Blood", [["value", "6.2", "4.1"]])], d)
+                r = self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={}, headers=H)
+                self.assertEqual((r.status_code, here(pid)), (202, [(6.2, "6.2")]), r.text)
+                j, _ = self.previewed(pid, march)
+                self.save(pid, j, keep=[j["duplicates"]["older"][0]["ref"]])
+                self.assertEqual(here(pid), [(4.1, "4.1")], "ticked: the older file's after all")
+                pid = self.profile(f"In order, {how}")
+                self.save(pid, self.previewed(pid, march)[0])
+                j, _ = self.previewed(pid, june)
+                self.assertEqual([(x["title"], x["what"], x.get("unsure")) for x in j["duplicates"]["updated"]], [("Potassium, Blood", [["value", "4.1", "6.2"]], None)])
+                newer = self.save(pid, j)
+                self.assertEqual((here(pid), self.previewed(pid, march)[0]["duplicates"]["updates"]), ([(6.2, "6.2")], 0), "and March's after both, too")
+                r = self.robin.post(f"/api/profiles/{pid}/imports/{newer['import_id']}/undo", headers=H)
+                self.assertEqual((r.status_code, here(pid)), (200, [(4.1, "4.1")]), r.text)
+                self.assertEqual(self.previewed(pid, june)[0]["duplicates"]["updates"], 1, "undone, June's is the newer again")
+        pid = self.profile("Nothing says which is newer")
+        self.save(pid, self.previewed(pid, sent(6.2))[0])
+        j, _ = self.previewed(pid, sent(4.1))
+        x, = j["duplicates"]["updated"]
+        self.assertEqual((x["what"], x["unsure"], j["duplicates"]["older"]), ([["value", "6.2", "4.1"]], True, []))
+        self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": [x["ref"]]}, headers=H)
+        self.assertEqual(here(pid), [(6.2, "6.2")], "ticked: left as it is")
+
     def test_a_copy_only_with_its_own_row(self):   # #868
         """One rule for a result already here, an upload's and Type them in's alike (preview.find): kept as a copy only
         with its own row, its lab day with it, and said by what it brings. Potassium 5.3 typed with no range, then again
