@@ -35,7 +35,7 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, Check, NUMBER, NotRead, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
+from .common import (BOUNDS, Check, NUMBER, NotRead, comparator, flag_known, flag_word, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
                      range_part, range_text, report_flag, series_name, unit_norm)
 
 NAME = "csv"
@@ -561,6 +561,31 @@ def _is_unit(s, touching=False):
     if not first:   # "/hpf", "/100 WBC"; never "/80 mmHg", a second value
         return len(rest) == 1 and _unit_part(rest[0], not re.match(r"100 ?[a-z]", rest[0]))
     return bool(rest) and _unit_part(first, True) and all(_unit_part(p, False) for p in rest)
+
+
+def _flag_words(words):
+    """The words where they're a flag common.report_flag knows ("H", "(A)", "Critical high"), else None. A yes or no is one only
+    in a flag's own column."""
+    said = " ".join(words)
+    w = flag_word(said)
+    return said if w and flag_known(w) and w not in ("y", "yes", "true", "no", "false", "<", ">") else None
+
+
+def _after_number(rest, unit, touching):
+    """(the unit, the flag) of what follows a value's number, "" for none: the row's own unit again or, where it has none, a
+    unit (_is_unit), and a flag alone, after it or before it ("mg/dL H", "H mg/dL"). None where it isn't understood whole."""
+    def is_unit(u):
+        return unit_norm(u) == unit_norm(unit) if unit else _is_unit(u, touching)
+    words = rest.split()
+    if len(rest) > 80 or len(words) > 8 or touching and words[0] == "l":   # ("1l": as likely 11)
+        return None
+    if is_unit(rest) and (unit or rest not in ("H", "L")):   # ("2 l" a volume, "2 L" low, unless L is the row's unit)
+        return rest, ""
+    for n in range(len(words), 0, -1):   # the longest flag: "Critical High"
+        for flag, u in ((words[-n:], words[:-n]), (words[:n], words[n:])):
+            if _flag_words(flag) and (not u or (flag != ["l"] or flag == words[-n:]) and is_unit(" ".join(u))):
+                return " ".join(u), _flag_words(flag)
+    return None
 
 
 def _value(s, decimal_comma):
@@ -1112,16 +1137,12 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
     unread = [("value", reported)] if gone else []   # printed as numbers but unread, each kept and said (#859)
     flag_text = get("flag")
     if x is not None and rest:
-        fm = _TRAILING_FLAG.search(rest)
-        if fm:                       # "18.1 H", "18.1 g/dL H"
-            flag_text, rest = flag_text or fm.group(1), rest[:fm.start()].rstrip() or None
-        # "5.2 mg/dL" in one cell: the row's own unit again or, where it has none, a unit; a small l against the number is
-        # as likely a 1 ("1l")
-        touching = not reported[_VALUE_RE.match(reported).start(3) - 1].isspace()
-        if rest and (unit_norm(rest) == unit_norm(unit) if unit else _is_unit(rest, touching)) and not (touching and rest == "l"):
-            unit = unit or rest
-        elif rest:
-            x = None                 # "1 of 3", "2+ casts", "1O.2", "9 or 90": text, never its first number
+        read = _after_number(rest, unit, not reported[_VALUE_RE.match(reported).start(3) - 1].isspace())
+        if read:   # "5.2 mg/dL", "18.1 H", "18.1 g/dL H"
+            unit, flag_text = unit or read[0], flag_text or read[1]
+        else:   # "1 of 3", "2+ casts", "1O.2", "9 or 90": text, never its first number
+            x, fm = None, _TRAILING_FLAG.search(rest)
+            flag_text = flag_text or (fm.group(1) if fm else "")
     printed = get("range")   # kept as reported in the result row, even when unreadable
     # by the one parser of a range as text (common.range_text, #850: "=>60" was read as a high, "< OR = 5" and "less than
     # or equal to 5" not at all), with the file's decimal commas
