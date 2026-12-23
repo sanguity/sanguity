@@ -531,11 +531,15 @@ def _build(reports, warnings, document=True, scan=None):
     for r in sorted(rows, key=lambda r: (r["t"], r["rep"]["layout"].NAME, (r["panel"] or r["name"]).lower())):
         rep = r["rep"]
         groups.setdefault((rep["layout"].NAME, r["specimen"], r["t"], r["panel"] or r["name"]), []).append(r)
-    days, used = collections.OrderedDict(), set()
+    days, used, own = collections.OrderedDict(), set(), {(g[0], g[1], g[3].lower()) for g in groups}
     for (lay_name, specimen, t, order), rs in groups.items():
         rep = rs[0]["rep"]
         lay, provider = rep["layout"], next((r["provider"] for r in rs if r["provider"]), "")
-        key = f"{NAME}:{lay_name}:{specimen}|{order.lower()}" if specimen else _hkey(lay_name, t, order)
+        # a second report's panel in one PDF keeps the key it had when all were taken for the first's, so a file added before
+        # is found as here; its own specimen's where the first report has that panel too
+        first = rep["meta"]["specimen"]
+        keyed = specimen if (lay_name, first, order.lower()) in own or f"{NAME}:{lay_name}:{first}|{order.lower()}" in used else first
+        key = f"{NAME}:{lay_name}:{keyed}|{order.lower()}" if specimen else _hkey(lay_name, t, order)
         if key in used:   # one specimen number at two times
             key = f"{key}|{t}|{order}"
         used.add(key)
