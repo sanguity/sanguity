@@ -2191,6 +2191,7 @@ dialog.palette[open]{display:flex;flex-direction:column;overflow:hidden}
   .pal-c{grid-column:2;text-align:left}
   .pal-hint{display:none}
 }
+@media (max-width:700px) and (pointer:coarse){ .pal-foot{display:none} }   /* a phone: no "/" key to open it with */
 @media (forced-colors: active){
   .pal-opt[aria-selected="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText}
   .pal-opt[aria-selected="true"] :is(.pal-c,.icon){color:HighlightText}

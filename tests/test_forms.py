@@ -180,6 +180,16 @@ class ShareLinks(unittest.TestCase):
 
 class Taps(unittest.TestCase):
     """What a phone shows after a tap (util.js's tooltips), and a form's choices to tick (app.css)."""
+    def test_no_tooltip_on_focus_a_tap_moved(self):
+        got = page_js("""(() => { const out = [], b = el("button", {"data-tip": "Close (Esc)"}), a = el("a", {}); document.body.append(a, b);
+            const fire = (target, type, more) => (ON[type] || []).forEach(f => f({type, target, stopPropagation() {}, ...more}));
+            const tip = () => { fire(b, "focusin"); const t = document.getElementById("sgTip"), on = !!t && t.shown === true; fire(b, "focusout"); return on; };
+            fire(a, "keydown", {key: "Tab"}); out.push(tip()); fire(a, "pointerdown", {pointerType: "touch"}); out.push(tip());
+            fire(a, "keydown", {key: "Tab"}); out.push(tip()); fire(a, "pointerdown", {pointerType: "mouse"}); out.push(tip()); return out; })()""", ["util.js"], DOM_PAGE + """
+var ON = {}; document.addEventListener = (t, f) => { (ON[t] ||= []).push(f); }; CSS.supports = () => true; N.prototype.showPopover = function () { this.shown = true; }; N.prototype.hidePopover = function () { this.shown = false; };
+{ const is = N.prototype.is; N.prototype.is = function (q) { return q === ":popover-open" ? !!this.shown : is.call(this, q.replace(":focus-visible", "")); }; }""")
+        self.assertEqual(got, [True, False, True, True])
+
     def test_a_choice_not_ticked_shows_its_box(self):
         with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
             css = f.read()

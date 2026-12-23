@@ -77,6 +77,7 @@ const SgPalette = (() => {
   /* "/" is a key on its own, so it can be turned off (WCAG 2.1.4: speech input can type it), by the switch at the
      palette's foot; this browser remembers */
   const slashOn = () => { try { return localStorage.getItem("sg-palette-slash") !== "off"; } catch (e) { return true; } };
+  const footless = matchMedia("(max-width:700px) and (pointer:coarse)");   // a phone: no foot (app.css), so no "/" it couldn't turn off
   /* the keys that open it, in the Search button's tip and said with its name */
   const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform || "");
   function keys() {
@@ -577,7 +578,7 @@ const SgPalette = (() => {
     if (ev.defaultPrevented || ev.isComposing || ev.altKey) return;
     const k = (ev.key || "").toLowerCase();
     if (k === "k" && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey) { ev.preventDefault(); open(); }
-    else if (ev.key === "/" && slashOn() && !ev.ctrlKey && !ev.metaKey && !typing(ev.target)) { ev.preventDefault(); open(); }
+    else if (ev.key === "/" && slashOn() && !footless.matches && !ev.ctrlKey && !ev.metaKey && !typing(ev.target)) { ev.preventDefault(); open(); }
   });
 
   /* ---- going there */
