@@ -65,6 +65,16 @@ NOT_ASKED = [
     (r"/api/connect/sources", "a connected source's setup, which needs one made"),
     (r"/settings/install/demo", "the demo profile, which this install lacks"),
 ]
+# What a viewer may do on a profile, for themself: these alone may ask no more than a viewer's role. Any other write
+# route that asks for only that fails the sweep: a change to the profile asks for the role that may make it.
+VIEWERS_OWN = [
+    (r"/calendar(/rotate|/\{feed_id\})?$", "their own calendar feed"),
+    (r"/emergency/(pdf|image)$", "the emergency card, to print"),
+    (r"/doc-views$", "their own saved views of Documents"),
+    (r"/appeals/\{aid\}/show$", "whether an appeal shows in their own lists"),
+    (r"/(latest|news)/seen$", "their own marker of what they've seen"),
+    (r"/prep(/|$)", "their own things to bring up at a visit"),
+]
 
 
 def routes():
@@ -347,7 +357,7 @@ def overrides():
         "POST /api/profiles/{pid}/insurance": lambda m, u: ({}, {"name": "Plan 3", "member": "M-3"}, {}),
         "DELETE /api/profiles/{pid}/settings/{key}": lambda m, u: ({"key": "journal.groups"}, None, {}),
         "PUT /api/profiles/{pid}/settings/{key}": lambda m, u: ({"key": "journal.groups"}, {"value": []}, {}),
-        "PUT /api/profiles/{pid}/settings/{key}/name": lambda m, u: ({"key": "journal.groups"}, {"name": "x"}, {}),
+        "PUT /api/profiles/{pid}/settings/{key}/name": lambda m, u: ({"key": "labNicknames"}, {"name": "Fictional lab", "to": "x"}, {}),
         "POST /api/profiles/{pid}/uploads/{upload_id}/finish": lambda m, u: ({"upload_id": m.receiving}, None, {}),
         "POST /api/profiles/{pid}/uploads/{upload_id}/import": lambda m, u: ({"upload_id": m.upload}, None, {}),
         "PUT /api/profiles/{pid}/uploads/{upload_id}/files": lambda m, u: ({"upload_id": m.receiving}, b"hello", {"path": "b.txt"}),
@@ -609,7 +619,9 @@ class Routes(Fixture):
                     said, admin_ = state["asked"]
                     expect = {"removed": (404,), "viewer": (403, 404), "disabled": (403,) if who == "rex" else (401,), "demoted": (403,)}[how]   # an admin's refusal is in the admin's words
                     if how == "viewer" and said and all(v == "viewer" for v in said.values()):
-                        continue   # the route asks no more than a viewer's role
+                        self.assertTrue(any(re.search(pat, key) for pat, _ in VIEWERS_OWN),
+                                        f"{key} asks no more than a viewer's role: the role its change needs, or list it in VIEWERS_OWN with why")
+                        continue
                     self.assertIn(r.status_code, expect, f"{how} {key}: {r.status_code} {r.text[:150]}")
                     self.assertEqual({t: v for t, v in after.items() if v != before[t]}, {}, f"{how} {key}: written")
         unreached = sorted(set(asked) - set(reached))

@@ -37,6 +37,8 @@ def _check(db, s, pid, setting, role):
         raise HTTPException(403, {"profile": "Only the profile's owners and editors can change this.",
                                   "user": "You can't change this.",
                                   "install": "Only an admin can change this."}[setting.scope])
+    if setting.scope == "profile":   # the role that may change it, not only one that reads it, is what's asked again where it's written
+        need(db, s, pid, "editor")
     if setting.scope == "install" and accounts.admin_needs_second_factor(db, s):
         raise HTTPException(403, "admin_two_factor_required")
     if setting.scope == "install":
@@ -282,6 +284,8 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
     allowed = [d for d in mine if settings.may_change(d.scope, role, is_admin)]
     if not allowed:
         raise HTTPException(403, "You can't change the settings in this section.")
+    if any(d.scope == "profile" for d in allowed):   # (as _check: asked again where they're written)
+        need(db, s, pid, "editor")
     reset = _reset_install(db, s, [d for d in allowed if d.scope == "install"], request, body.section, titles[body.section], body.confirm)
     with dbm.transaction(db):
         for scope in ("profile", "user"):
