@@ -212,7 +212,6 @@ function hhLeftSender({done, again}) {
       let r, j;
       try { r = await saveWhole("settings/user/household.left", value, was); j = await r.json().catch(() => ({})); }
       catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-      if (r.status === 401) { location.replace("login.html"); return; }
       if (!r.ok) {
         sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save your choice (${r.status}).`, true);
         if (r.status === 409) await again();

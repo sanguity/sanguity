@@ -70,7 +70,7 @@
 
   async function call(path, method = "GET") {
     const r = await api(path, {method});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || `The server answered ${r.status}.`);
     return j;

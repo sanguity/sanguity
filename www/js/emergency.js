@@ -374,7 +374,6 @@ const ecPdf = b => ecBusy(b, "Making the PDF…", async () => {
   const v = EC.got.view;
   const qr = ecModules(v);   // (#1192) with the text it encodes and the card's version: refused if the card's changed since
   const r = await api(`profiles/${EC.p.id}/emergency/pdf`, {method: "POST", body: JSON.stringify({paper: EC.paper, form: EC.form, qr, qrText: qr ? v.qr.text : null, was: EC.got.version})});
-  if (r.status === 401) { location.replace("login.html"); return; }
   if (!r.ok) {
     const j = await r.json().catch(() => ({})), says = (typeof j.detail === "string" && j.detail) || `Not made (${r.status}).`;
     if (r.status === 409) return ecReload("ecPdf", says.replace(/ Load it again.*$/, "") + " It's shown again as saved now: check it, then download again.");

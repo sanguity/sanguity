@@ -26,7 +26,7 @@ const insPast = c => !!c.end && c.end < zToday();
 const insKind = c => [INS_KIND[c.kind], INS_ORDER[c.order]?.toLowerCase()].filter(Boolean).join(", ").replace(/^./, m => m.toUpperCase());
 async function insCall(path, method = "GET", body, headers) {
   const r = await api(path, {method, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body), headers});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+  if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
   return j;

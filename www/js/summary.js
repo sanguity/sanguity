@@ -422,7 +422,6 @@ $("#sumGo").onsubmit = async ev => {
   b.setAttribute("aria-disabled", "true"); sayIn($("#buildMsg"), "Making the PDF…");
   try {
     const r = await api(`profiles/${SUM_PID}/summary/pdf`, {method: "POST", body: JSON.stringify(chosen())});
-    if (r.status === 401) { location.replace("login.html"); return; }
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "Please check the choices."); }
     const blob = await r.blob();
     const name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "visit-summary.pdf";
