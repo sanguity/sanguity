@@ -84,6 +84,25 @@ def anything_encrypted(db):
     return any(crypto.file_is_encrypted(p) for p in glob.glob(os.path.join(config.DATA_DIR, "profiles", "*", "data.json")))
 
 
+def key_opens(db):
+    """Whether the keys in use are the records', by whatever tells: True once the pepper or any document's path opens, which
+    proves the key whatever else is damaged; False if none of them does; None with nothing sealed to ask. Reads only. Phone
+    mode's question, at a start (check_key) and before a restore replaces records (phone_backup), so the two can't disagree."""
+    def sealed():
+        yield dbm.meta_get(db, "pepper")
+        for r in db.execute("SELECT path FROM documents WHERE path LIKE ?", (crypto.FIELD + "%",)):
+            yield r["path"]
+    known = None
+    for value in sealed():
+        if isinstance(value, str) and value.startswith(crypto.FIELD):
+            try:
+                crypto.dec(value)
+                return True
+            except (crypto.KeyError_, ValueError):
+                known = False
+    return known
+
+
 class NoKey(SystemExit):
     """The start stops because the key is missing or isn't the one the records were written with. The phone app tells it
     from other stops by why."""
@@ -92,7 +111,8 @@ class NoKey(SystemExit):
 
 def check_key(db):
     """Load the key, making one on a first start where that's possible (never in phone mode, where only the app has it).
-    Raises NoKey with what to do when the key is missing or doesn't open what's there."""
+    Raises NoKey with what to do when the key is missing or doesn't open what's there: for a server, the first document's
+    path; in phone mode, where the app takes it for a lost key, only when nothing opens (key_opens)."""
     try:
         crypto.keyring.load()
     except crypto.KeyError_ as e:
@@ -111,6 +131,10 @@ def check_key(db):
         if made:
             print(f"Made a new encryption key at {config.KEY_FILE}. Back it up somewhere other than the data: "
                   "without it, the records and backups can't be read.", flush=True)
+    if config.PHONE:
+        if key_opens(db) is False:
+            raise NoKey("The key isn't the one these records were encrypted with.")
+        return
     sample = db.execute("SELECT path FROM documents WHERE path LIKE ? LIMIT 1", (crypto.FIELD + "%",)).fetchone()
     sample = sample["path"] if sample else dbm.meta_get(db, "pepper")
     try:
@@ -124,7 +148,8 @@ def load_pepper(db):
     """Load the pepper (security.py), making it on the first start: 32 random bytes kept in the meta table,
     encrypted with the data key like any secret field. It never changes, so password hashes don't either; a key
     rotation only re-encrypts it (seal_everything). Call after check_key. (#1598, R2-3) Keep its sealing readable by
-    the release before: a one-click rollback runs that release's code on this database (backup._judge_today)."""
+    the release before: a one-click rollback runs that release's code on this database (backup._judge_today). In phone mode
+    a damaged one, which the key would open, stops the start as damage, not as another key (NoKey)."""
     stored = dbm.meta_get(db, "pepper")
     if stored is None:
         peppered = db.execute("""SELECT 1 FROM users WHERE pw_hash LIKE ? UNION ALL
@@ -138,6 +163,8 @@ def load_pepper(db):
     try:
         pepper = base64.b64decode(crypto.dec(stored))
     except crypto.KeyError_ as e:
+        if config.PHONE and key_opens(db):
+            raise SystemExit("The password pepper is damaged and can't be opened.") from None
         raise NoKey(f"{e} The password pepper can't be opened: the key file at {config.KEY_FILE} isn't the one "
                     "this database was written with.") from None
     sec.set_pepper(pepper)

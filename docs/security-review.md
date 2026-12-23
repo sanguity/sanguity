@@ -2359,10 +2359,11 @@ plain on purpose (`AtRest`).
   except that a write a stopped process left half done is undone first, by SQLite from its own journal.
 - **The key:** handed over by the app at each start (`crypto.keyring.hand_over`), which keeps it in the phone's secure
   storage: no key file is read or made. With none, or another one than the records', the start stops (`atrest.NoKey`)
-  and never makes one up; keys refused aren't quoted. `phone.holds_records` tells the app, without the key, whether the
-  folder holds a profile, and counts a database it can't read as holding some, so no new key is made over records. So
-  does an empty or missing database with SQLite's log, the copy below or a profile's files beside it, and a start then
-  stops before it opens anything (`phone.check_install`).
+  and never makes one up; keys refused aren't quoted. It's another one only if neither the pepper nor any document's
+  path opens (`atrest.key_opens`): one damaged value isn't a lost key. `phone.holds_records` tells the app, without the
+  key, whether the folder holds a profile, and counts a database it can't read as holding some, so no new key is made
+  over records. So does an empty or missing database with SQLite's log, the copy below or a profile's files beside it,
+  and a start then stops before it opens anything (`phone.check_install`).
 - **Updates:** a database a newer version wrote stops the start (`phone.Newer`), unchanged. An older one is copied to
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
@@ -2386,12 +2387,14 @@ plain on purpose (`AtRest`).
   make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
   never made beside it, or that the file's keys don't open is refused. Too little room is said first. What's said names no
   word, key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they
-  were.
+  were, and a restore that waits is cleared only once the words have opened another file. If the file's keys open the
+  records already here (only the key was lost), nothing is unpacked and those stay, as they may be newer.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
-  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. A database the keys
-  don't open is cleared only when it has no profile and nothing beside it may be records
-  (`phone.may_hold`).
+  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
+  then the app is told so (`phone_backup.restored_waiting`): it makes no new key, and offers another backup if this one
+  doesn't open. A database the keys don't open is cleared only when it has no profile and nothing beside it may be
+  records (`phone.may_hold`).
 - **The recovery phrase:** 128 random bits, made once, kept sealed with the data key (`offsite.recovery`) after two of
   its words are typed back; before that in memory only. The words are in two answers, the one that makes them and
   `GET /api/phone/backup/phrase`, with no fresh check behind the second: the phone's own lock is in front of the app.
