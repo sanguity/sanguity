@@ -1544,6 +1544,17 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(self.open_page("WHO = 2; await api('me'); await turns(); SENT = []; await api('settings/user/units', {method: 'PUT', body: '{}', keepalive: true}); return [WENT, SENT];"),
                          [["cleared", "login.html"], []])
 
+    def test_a_file_of_an_upload_on_its_way_waits_for_who_is_signed_in(self):
+        with open(os.path.join(WWW, "js", "import.js"), encoding="utf-8") as f:
+            src = f.read()
+        put = src[src.index("async function putFile("):src.index("  /* send the files into")]
+        xhr = "class XMLHttpRequest { constructor() { this.upload = {}; } open(m, u) { SENT.push([m, u, WHO]); } setRequestHeader() {} send() { this.status = 200; this.onload(); } }" + put \
+            + "const file = () => putFile(1, 7, {path: 'a.xml', file: {size: 1}}, new Set(), () => {}).then(() => true, e => e.message), put = () => SENT.filter(s => s[0] === 'PUT').map(s => s[2]);"
+        self.assertEqual(self.open_page(xhr + "return [await file(), put()];"), [True, [1]])
+        self.assertEqual(self.open_page(xhr + "await signIn(1); return [await file(), put()];"), [True, [1]])
+        self.assertEqual(self.open_page(xhr + "signIn(2); await file(); return [WENT, put()];"), [["cleared", "login.html"], []])
+        self.assertEqual(self.open_page(xhr + "signIn(0); return [await file(), put()];"), ["Couldn't reach the server: check the connection and try again.", []])
+
     def test_typed_rows_can_be_saved_once_signed_in_again(self):
         """Type records in: the check that runs while typing met the ended sign-in; back on the page, it runs again"""
         with open(os.path.join(WWW, "js", "import-manual.js"), encoding="utf-8") as f:
