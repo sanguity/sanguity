@@ -637,8 +637,8 @@ start deletes too).
 
 | Source | What is read |
 |---|---|
-| Epic MyChart exports (one primary, any number of others) | Lab and test results, imaging and procedure reports, messages, letters, documents, C-CDA visit records |
-| CareSpace / OncoEMR patient portal | Lab results, visits, medications, problems, vitals, documents |
+| Epic MyChart exports (one primary, any number of others) | Lab and test results, imaging and procedure reports, messages, letters, documents, C-CDA visit records with their medicines, problems, allergies, vaccines and family history |
+| CareSpace / OncoEMR patient portal | Lab results, visits, medications, problems, allergies, immunizations, family history, vitals, documents |
 | C-CDA health summaries (XML), from most portals' "download my record" | Labs, visits, problems, medications, allergies (with their reactions and severity), immunizations, vitals, documents |
 | FHIR R4 (bundles and Blue Button / patient-access NDJSON), from portals, Apple Health's clinical records or insurers | Labs and vitals, visits and stays, upcoming appointments, conditions, allergies, immunizations, procedures, medications and pharmacy fills, reports and imaging studies, documents; claims as CARIN Blue Button ExplanationOfBenefit |
 | SMART Health Links and Cards (pasted under Sources → Paste a Health Link). Experimental: few providers issue them yet, and fetching one contacts its host | The FHIR records the link holds, read as above: a vaccination card's immunizations, for one |
