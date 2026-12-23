@@ -582,7 +582,7 @@ function ovRecord() {
   // Problems (allergies have a card of their own, under it: #179): the active first, then the rest (resolved, inactive…)
   // with the status the record gives in a pill, each "Since" the month it gives and who recorded it. Past 8 the rest
   // behind a button that shows them in place. Not one entered in error: the record takes it back
-  const probs = (DATA.problems || []).filter(p => p.type !== "Allergy" && !/^entered in error$/i.test(p.status || ""))
+  const probs = (DATA.problems || []).filter(p => p.type !== "Allergy" && !/^entered[ -]in[ -]error$/i.test(p.status || ""))
     .map((p, i) => [p, i]).sort(([a, i], [b, j]) => ((a.status || "").toLowerCase() !== "active") - ((b.status || "").toLowerCase() !== "active") || i - j).map(([p]) => p);
   if (probs.length) {
     // (no "As recorded by …" hint over them: each row names its source, and beside Up next two names took the hint two lines, #280)
@@ -602,7 +602,7 @@ function ovRecord() {
     probCard = pc;
   }
   // ---- allergies and immunizations (#179): as the records say them, from C-CDA, FHIR, a Health Card or typed in
-  const ended = s => /^(resolved|inactive|refuted|entered in error)$/i.test(s || "");
+  const ended = s => /^(resolved|inactive|refuted|entered[ -]in[ -]error)$/i.test(s || "");
   const allergies = (DATA.problems || []).filter(p => p.type === "Allergy" && !ended(p.status));
   if (allergies.length) {
     const ac = el("div", {class: "card", id: "ovAllergies"}, el("h2", {text: `Allergies and intolerances (${allergies.length - allergies.filter(ovNoneKnown).length})`}),

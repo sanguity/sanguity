@@ -182,7 +182,7 @@ const SgPalette = (() => {
      person's own */
   const healthOf = d => {
     const out = new Map(), add = x => { const k = norm(x.title + "\n" + x.ctx); if (!out.has(k)) out.set(k, x); };
-    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered in error$/i.test(p.status || ""));
+    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered[ -]in[ -]error$/i.test(p.status || ""));
     const said = (what, p) => what + (p.status && !/^active$/i.test(p.status) ? " · " + p.status : "");
     for (const p of xs) if (p.type === "Allergy")
       add({ended: /^(resolved|inactive|refuted)$/i.test(p.status || ""), kind: "row", v: ["Allergies", p.substance || p.name.replace(/^Allergy: /, "")], title: p.substance || p.name.replace(/^Allergy: /, ""), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
