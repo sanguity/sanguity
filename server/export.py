@@ -350,6 +350,7 @@ def stream(p, exported_by, now=None, uid=None):
     # (visit-prep 8) never an uploaded export's prep/only-me.json: its uploader's own, read back for them alone as it's
     # saved (jobs._prep_own), whoever exports, the uploader too
     theirs = _uploads_part(p["uploads"], ONLY_ME.split("/"))
+    gone = {"uploaded file(s)": 0, "photo(s)": 0}   # no longer on the server, said in README.txt as the documents' links are
     for upload_id, rel, path in p["uploads"]:   # an Apple Health export's cycle records only when ticked in (#1205)
         if (upload_id, rel) in unticked or (upload_id, rel) in theirs:   # nor an uploaded export of Sanguity's
             continue                                                     # cycle/cycle.json (kept while it's on)
@@ -357,9 +358,13 @@ def stream(p, exported_by, now=None, uid=None):
             yield from add_file(f"uploads/{upload_id}/{rel}", path, not rel.lower().endswith(STORED),
                                 cycle_tracking.handed_out(rel, path, bool(p.get("cycle")),
                                                           uploads.account_handouts(uid) if uid is not None else None))
+        else:
+            gone["uploaded file(s)"] += 1
     for photo_id, kind, path in p.get("photos") or []:   # #161: pictures are compressed already
         if os.path.isfile(path):
             yield from add_file(journal_photos.export_name(photo_id, kind), path, False)
+        else:
+            gone["photo(s)"] += 1
     for name, path in p.get("cards") or []:   # #1137: the insurance cards' photos
         yield from add_file(name, path, False)
     if p["activity"] is not None:   # an owner's export only (#589)
@@ -397,7 +402,9 @@ no longer need.
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}
 {"  activity.json      who opened, shared or changed this profile, and when" + chr(10) if p['activity'] is not None else ''}{f'''
 {len(missing)} document link(s) pointed at files that are no longer on the server and are left out.
-''' if missing else ''}
+''' if missing else ''}{f'''
+{" and ".join(f"{n} {what}" for what, n in gone.items() if n)} are no longer on the server and are left out.
+''' if any(gone.values()) else ''}
 To load it into a Sanguity install (into an empty profile, or replacing one's records):
   python -m server.manage create-profile "Name" USERNAME      (prints the new profile's number)
   python -m server.manage import PROFILE_NUMBER /path/to/this.zip

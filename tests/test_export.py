@@ -2579,6 +2579,24 @@ class HtmlParts(unittest.TestCase):
 class CommandLineImport(unittest.TestCase):
     """server.manage import over a profile that has records: it says what it replaces, and asks."""
 
+    def test_the_readme_counts_files_that_are_gone(self):
+        """An uploaded file or a journal photo gone from the server is counted in the export's README.txt, as a document
+        is; one left out on purpose (cycle records not ticked in) isn't."""
+        here = os.path.join(TMP, "here.csv")
+        with open(here, "w") as f:
+            f.write("fictional")
+        gone = os.path.join(TMP, "never-there")
+        p = {"name": "Zq7", "data": None, "docs": {}, "settings": {}, "watch": None, "activity": None,
+             "uploads": [(1, "labs.csv", here), (1, "scan.pdf", gone)], "photos": [(3, "jpg", gone), (4, "png", gone)]}
+
+        def readme(p):
+            z = zipfile.ZipFile(io.BytesIO(b"".join(export.stream(p, "robin"))))
+            return z.read("README.txt").decode(), z.namelist()
+        said, names = readme(p)
+        self.assertIn("uploads/1/labs.csv", names)
+        self.assertIn("\n1 uploaded file(s) and 2 photo(s) are no longer on the server and are left out.\n", said)
+        self.assertNotIn("no longer on the server", readme({**p, "uploads": p["uploads"][:1], "photos": []})[0])
+
     def test_it_asks_before_replacing_records(self):
         dbm.init()
         db = dbm.connect()
