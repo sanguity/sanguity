@@ -930,8 +930,7 @@ class Unread(_Files, unittest.TestCase):
     def test_a_spreadsheet_that_isnt_text_beside_a_good_one(self):
         bad = b"\xff\xfeabc,def\n1\x00\xd8"   # a UTF-16 mark before what isn't UTF-16
         for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (LAB_CSV, "csv"), (self.PAY, "payments-csv")):
-            with mock.patch.object(reg.log, "exception"):   # detect's traceback, which is expected here
-                self.assertEqual(self.unread_of({"good.csv": good, "bad.csv": bad}, importer), [])
+            self.assertEqual(self.unread_of({"good.csv": good, "bad.csv": bad}, importer), [])
 
     def test_what_an_export_upload_leaves_behind_is_shown_open(self):
         d = json.loads(EMPTY_EXPORT["data.json"])
