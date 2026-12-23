@@ -975,6 +975,22 @@ class InTheRecords(unittest.TestCase):
         profiles.delete_profile(db, pid)
         db.close()
 
+    def test_the_calendar_says_the_strength_thats_taken(self):
+        """A Full calendar feed's event has the instructions of the strength it's named for, not those of a later one stopped."""
+        from server import clock, med_reminders, profiles
+        db = dbm.connect()
+        pid = profiles.create_profile(db, "A feed (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0])
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(
+                med("a", "2026-02-01T08:00:00", "Fictorin 5 mg tablet", instructions="1 tablet daily", status="Active"),
+                med("b", "2026-03-01T08:00:00", "Fictorin 1 mg tablet", instructions="1 with the 5 mg for 2 weeks", status="Stopped")), "connection:9", fmt="fhir")
+        today = clock.today()
+        r = self.c.post(f"/api/profiles/{pid}/medications/reminders", headers=H, json={"med": "fictorin", "times": ["21:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": today.isoformat()})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual([(e["summary"], e["dose"]) for e in med_reminders.feed_events(db, pid, True, today)[0]], [("Fictorin 5 mg tablet", "1 tablet daily")])
+        profiles.delete_profile(db, pid)
+        db.close()
+
     def test_a_stop_to_come_is_current_until_then(self):
         """A stop dated ahead (a course of one's own, a stop planned with Stopped taking, an end the records give) leaves the
         medication current until that day, everywhere: a schedule can be set, its supply counted, Household gives its doses,
