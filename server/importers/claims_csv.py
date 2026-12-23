@@ -12,10 +12,11 @@ Rows that share a claim number are one claim: their amounts are added up and eac
 claims become `claim` events and pharmacy rows `rx` events, each with a Costs row whose care category is found the
 way build.py finds it for UHC and BCBS claims (from the codes, else the descriptions and provider).
 
-One claim number in several states, in one file or in several of an upload, counts as the insurer's latest word has it, voided
-over processed over pending, whatever the files' names and order, and a line that several files give counts once, as uploading
-them one after the other would (_claims.Claims.settled). Different lines are added up, and the review says to check them. A claim the insurer marked voided
-or cancelled is kept with its status and counts as $0, so one saved before is updated; a voided row beside others that count is
+One claim number that several files of an upload give in several states counts as the insurer's latest word has it, voided over
+processed over pending, whatever the files' names and order, and a line that several files give counts once, as uploading them
+one after the other would (_claims.Claims.settled). A file with a row both voided and live has it sent again after the void, and
+the live one counts. Different lines are added up, and the review says to check them. A claim the insurer marked voided or
+cancelled is kept with its status and counts as $0, so one saved before is updated; a voided row beside others that count is
 left out with a warning; neither where the file takes its amounts back in a negative row of its own.
 
 Source keys: "claims-csv:<claim number>", or for a row without one "claims-csv:h:" + a hash of the date, provider,
@@ -294,15 +295,16 @@ def parse(files, mapping=None, insurer=None):
     out.over([x for came in claims.values() for x in came])
     dead, rows_of = out.dead, {group: out.settled(came) for group, came in claims.items()}
     # a claim with no number goes by its content, and the first one added has it: the furthest along, but not a voided one
-    # whose own file has it again as it was
+    # that a file has live as well, sent again
     same = lambda r: tuple(r[k] for k in ("t", "provider", "desc", "code", "billed", "paid", "owe"))   # noqa: E731
-    twins = {(group[1], same(rows[0])) for group, rows in rows_of.items() if group[0] == "row" and not dead(rows[0])}
+    live, void = ({(group[1], same(rows[0])) for group, rows in rows_of.items() if group[0] == "row" and dead(rows[0]) == gone} for gone in (False, True))
+    resent = {row for _, row in live & void}
 
     def turn(item):
         group, rows = item
         if group[0] == "claim":
             return 3 if dead(rows[0]) else 1
-        return 3 if dead(rows[0]) and (group[1], same(rows[0])) in twins else 2 - stage(rows[0]["status"])
+        return 3 if dead(rows[0]) and same(rows[0]) in resent else 2 - stage(rows[0]["status"])
 
     for group, rows in sorted(rows_of.items(), key=turn):
         _add(out, rows, insurer or INSURER, dead(rows[0]))
@@ -330,7 +332,8 @@ def _add(out, rows, default_insurer, void):
         ded = None if ded is None else 0.0
     insurer = first["insurer"] or default_insurer
     prov = first["provider"]
-    status = next((r["status"] for r in rows if r["status"]), "")
+    says = [r for r in rows if r["status"]]   # a voided row or a reversal speaks for the claim only where nothing else does
+    status = next((r["status"] for r in says if stage(r["status"]) < 2 and r["billed"] >= 0 and r["owe"] >= 0), says[0]["status"] if says else "")
     denied = bool(_DENIED.search(status))
     claim_id = first["claim"] or None
     if claim_id:

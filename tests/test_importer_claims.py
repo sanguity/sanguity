@@ -370,7 +370,8 @@ class Spreadsheet(Written):
 # ------------------------------------------------------------------ one claim, several files of an upload
 class LatestWord(Written):
     """One claim number that several files of one upload, or several rows of one file, give in different states: the
-    insurer's latest word counts, whatever the files are called and however their rows are ordered."""
+    insurer's latest word counts, whatever the files are called and however their rows are ordered. A file with a claim both
+    voided and live has it sent again after the void: the live one counts."""
     HEAD = "Service date,Provider,Service,Billed,Plan paid,You owe,Status,Claim number\n"
 
     def csv(self, rows):
@@ -399,12 +400,19 @@ class LatestWord(Written):
     def test_every_order(self):
         done, void, pend = ("7", "Processed", 800, 600, 200), ("7", "Voided", 800, 600, 200), ("7", "Pending", 800, 0, 0)
         eight = ("8", "Processed", 800, 650, 150)
+        check = "Left out 1 voided "
         zero, still, live = "1 claim the insurer marked voided or cancelled is counted as $0.", "Left out 1 pending ", ("processed", 800.0, 200.0)
         for what, files, want, says in (
                 ("voided and replaced in the later file", [[done], [void, eight]], [("processed", 800.0, 150.0), ("voided", 0.0, 0.0)], [zero]),
                 ("voided, its share gone", [[done], [("7", "Voided", 800, 0, 0)]], [("voided", 0.0, 0.0)], [zero]),
                 ("voided, all its amounts gone", [[done], [("7", "CANCELLED", 0, 0, 0)]], [("cancelled", 0.0, 0.0)], [zero]),
-                ("both in one file", [[done, void]], [("voided", 0.0, 0.0)], [zero]),
+                ("both in one file, voided and sent again", [[done, void]], [live], [check]),
+                ("that file beside an older one", [[done], [void, done]], [live], [check, "Left out 1 "]),
+                ("that file beside one that has it only voided", [[void], [void, done]], [live], [check, "Left out 1 "]),
+                ("that file beside one with its amounts gone", [[("7", "Voided", 0, 0, 0)], [void, done]], [live], ["Left out "]),
+                ("sent again, and other amounts elsewhere", [[("7", "Processed", 800, 650, 150)], [void, done]], [live], [check, "1 claim number has other amounts"]),
+                ("sent again and still pending", [[void, pend]], [("pending", 800.0, 0.0)], [check]),
+                ("sent again and still pending, processed elsewhere", [[done], [void, pend]], [live], [check, still]),
                 ("corrected under its own number", [[done], [void, ("7", "Processed", 800, 650, 150)]], [("processed", 800.0, 150.0)], ["Left out 1 voided "]),
                 ("pending, then processed", [[pend], [done]], [live], [still]),
                 ("pending with no amounts yet", [[("7", "In process", 0, 0, 0)], [done]], [live], [still]),
@@ -462,21 +470,39 @@ class LatestWord(Written):
         # another service of the same day and amounts isn't the one voided; of two alike, one is
         self.assertEqual(self.lines([("Flu shot", 100, 50, "Processed", "7"), gone])[0], [(100.0, 50.0, "Processed")])
         self.assertEqual(self.lines([dye, dye], [dye, gone])[0], [(100.0, 50.0, "Processed")])
+        self.assertEqual(self.lines([dye, gone], [dye, dye, gone])[0], [(200.0, 100.0, "Processed")])
+        self.assertEqual(self.lines([scan, dye, gone]), ([(800.0, 200.0, "Processed")], [says]))
         # a line still pending beside others that aren't stays
         self.assertEqual(self.lines([scan, ("Contrast", 100, 0, "Pending", "7")])[0][0][:2], (800.0, 150.0))
 
     def test_voided_and_taken_back(self):
-        """A file that takes a voided claim back in a negative row, beside another that has it as it was: nothing owed."""
+        """A file that takes a voided claim back in a negative row, beside another that has it as it was: nothing owed; one that
+        has it live as well, sent again: owed once."""
         was, void, back = ("MRI", 800, 200, "Processed", "7"), ("MRI", 800, 200, "Voided", "7"), ("MRI", -800, -200, "Reversal", "7R")
-        for files in ([was], [void, back]), ([was, void, back],), ([was], [void, (*back[:4], "7")]):
+        for files in ([was], [void, back]), ([was], [void, (*back[:4], "7")]):
             with self.subTest(files):
                 self.assertEqual(sum(o for _, o, _ in self.lines(*files)[0]), 0.0)
+        for number in ("7", "7R"):
+            again = [void, (*back[:4], number), was]
+            for files in ([again], [[was], again]):
+                with self.subTest(files):
+                    costs = self.lines(*files)[0]
+                    self.assertEqual(sum(o for _, o, _ in costs), 200.0)
+                    if number == "7":
+                        self.assertEqual(costs, [(800.0, 200.0, "Processed")], "one claim, and what's owed isn't called voided")
+        for mod, ext, make in ((claims_uhc, "json", self.uhc), (claims_bcbs, "json", self.bcbs)):
+            rows = [("7", "Voided", 800, 600, 200), ("7", "Reversal", -800, -600, -200), ("7", "Processed", 800, 600, 200)]
+            for files in ([rows], [rows[2:], rows]):
+                with self.subTest(mod.NAME, files=files):
+                    out = mod.parse({k: v for i, x in enumerate(files) for k, v in self.write(f"{mod.NAME}{i}.{ext}", make(x)).items()})
+                    self.assertEqual(sum(c["owe"] for c in out["data"]["costs"]), 200.0)
 
     def test_no_claim_number(self):
         """With no number, the day, provider, service and amounts tell a claim, as when files are added one after the other."""
         was, void = ("MRI", 800, 200, "Processed", ""), ("MRI", 800, 200, "Voided", "")
         self.assertEqual(self.lines([was], [void])[0], [(0.0, 0.0, "Voided")])
         self.assertEqual(self.lines([was], [void, was])[0], [(800.0, 200.0, "Processed")], "voided and sent again in one file")
+        self.assertEqual(self.lines([void], [void, was])[0], [(800.0, 200.0, "Processed")])
         self.assertEqual(self.lines([(*was[:3], "Pending", "")], [was])[0], [(800.0, 200.0, "Processed")])
 
     def test_every_file_of_an_insurer_is_read(self):
