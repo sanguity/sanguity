@@ -25315,6 +25315,110 @@ def doc_rule_words_1401_check(check, browser, base, cookies):
     return errs
 
 
+def doc_reading_1401_check(check, browser, base, cookies):
+    """(#1401) While a document is still to be read, the Documents page says so and then updates its list, counts and
+    open panel by itself, keeping focus, typing and an open edit; it asks only while one is waiting and the page is
+    shown. The list's answer is held at “still being read” by the check, what a Document rule sets is put by it, on a
+    new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Wes 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    hold, asked = {"on": False}, []
+    hdr = {"X-Sanguity": "1", "Content-Type": "application/json"}
+
+    def listing(route):
+        got = route.fetch()
+        j = got.json()
+        asked.append(route.request.headers.get("x-sanguity-background"))
+        for d in j["docs"]:
+            d["reading"] = hold["on"]
+        route.fulfill(response=got, json=j)
+    said = "(document.getElementById('docReading')?.textContent || '')"
+    row = "document.querySelector('#docList .doc-row')"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter reading 1401"], held)
+        doc = js("docRows()[0].doc")
+        page.wait_for_timeout(2500)
+        page.route(f"**/api/profiles/{pid}/documents", listing)
+
+        def rules_set(kind, who):
+            r = page.request.put(f"{base}/api/profiles/{pid}/documents/{doc}/details", headers=hdr, data=json.dumps({"kind": kind, "from": who}))
+            assert r.ok, r.status
+
+        def begin():
+            hold["on"] = True
+            del asked[:]
+            js("() => { docList = null; docLoad(); }")
+            page.wait_for_function(f"{said}.includes('Reading its text…')", timeout=10000)
+
+        begin()
+        page.fill("#docQ", "letter")
+        page.focus("#docList .doc-pick")
+        rules_set("insurance", "Harbor Lantern (fictional)")
+        hold["on"] = False
+        page.wait_for_function(f"{row}.textContent.includes('Insurance') && {said} === ''", timeout=20000)
+        got = js("[document.activeElement === document.querySelector('#docList .doc-pick'), document.getElementById('docQ').value, "
+                 "[...document.querySelectorAll('#docFacets .doc-facet legend')].map(x => x.textContent).includes('From')]")
+        check("a document still to be read: the page says “Reading its text…”, then shows what was set, with its facets, by itself, "
+              "focus on the row's box and the search's words kept (#1401)", got == [True, "letter", True], got)
+        n = len(asked)
+        page.wait_for_timeout(8000)
+        check("…asked in the background while waiting, and no more once nothing is (#1401)",
+              len(asked) == n and asked[1:] and all(b == "1" for b in asked[1:]), [n, len(asked), asked])
+
+        # ---- the panel open, then an edit open in it
+        page.click("#docList .doc-row")
+        page.wait_for_selector("#drawer.open #docCat", timeout=15000)
+        begin()
+        page.focus("#docEdit")
+        rules_set("referral", "Cedar Clinic (fictional)")
+        hold["on"] = False
+        page.wait_for_function(f"Object.fromEntries({DOCS1401_DL}).Kind === 'Referral'", timeout=20000)
+        got = js("[drawer.classList.contains('open'), document.activeElement.id]")
+        check("…the open panel says what's set, still open, focus where it was (#1401)", got == [True, "docEdit"], got)
+        begin()
+        page.click("#docEdit")
+        page.fill("#docNote", "Kept in the blue folder (fictional)")
+        rules_set("report", "Cedar Clinic (fictional)")
+        hold["on"] = False
+        page.wait_for_function(f"{row}.textContent.includes('Report')", timeout=20000)
+        page.wait_for_timeout(1500)
+        got = js("[document.getElementById('docNote')?.value, document.activeElement.id]")
+        check("…an edit open in it is left as it is, its words and focus kept (#1401)",
+              got == ["Kept in the blue folder (fictional)", "docNote"], got)
+        page.click("#docCatForm button:text-is('Cancel')")
+        page.wait_for_function(f"Object.fromEntries({DOCS1401_DL}).Kind === 'Report'", timeout=20000)
+        check("…and drawn again once the edit is closed (#1401)", True)
+
+        # ---- hidden: not asked; shown again: asked
+        js("closeDrawer()")
+        begin()
+        js("() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_timeout(500)
+        n = len(asked)
+        page.wait_for_timeout(5000)
+        hidden = len(asked) - n
+        js("() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }")
+        page.wait_for_timeout(5000)
+        check("…not asked while the page is hidden, asked again once shown (#1401)", hidden == 0 and len(asked) > n, [hidden, len(asked) - n])
+        js("() => { docWait.since = 0; }")
+        page.wait_for_function(f"{said}.includes('Reload the page later')", timeout=30000)
+        n = len(asked)
+        page.wait_for_timeout(8000)
+        check("…after a bounded time it stops asking and says to reload later (#1401)", len(asked) == n, [n, len(asked)])
+    except Exception as e:
+        check("Documents shows what the background read did (#1401) ran", False, stopped(e))
+    finally:
+        page.unroute_all(behavior="ignoreErrors")
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -47420,6 +47524,8 @@ def main():
             check("…and no script fails when the list of documents couldn't be read (#1398)", not errs1398, errs1398)
             errs_doc_rule_words_1401_check = doc_rule_words_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what a rule's form and Apply say (#1401)", not errs_doc_rule_words_1401_check, errs_doc_rule_words_1401_check)
+            errs_doc_reading_1401_check = doc_reading_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails while Documents reads a new document (#1401)", not errs_doc_reading_1401_check, errs_doc_reading_1401_check)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
