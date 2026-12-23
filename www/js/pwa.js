@@ -82,7 +82,7 @@ if (SgOffline.works()) navigator.serviceWorker.register(new URL("sw.js", SgOffli
   .catch(e => console.warn("offline use unavailable:", e.message));
 
 /* (#220) the lab series picked on Labs, by name (sel in each profile's view, ht-state:<id>, core.js), go at sign-out
-   too, and the lab name typed in Labs' Latest filter (q in ht-latest:<id>, latest.js, #994); the rest of each (period,
+   too, with those switched between Chart and Table (labTable, #1764), and the lab name typed in Labs' Latest filter (q in ht-latest:<id>, latest.js, #994); the rest of each (period,
    tab, kinds; Flagged only and what Latest has shown, each result by its place, #1070) is kept */
 function forgetPicks() {
   try {
@@ -91,8 +91,7 @@ function forgetPicks() {
     for (const k of keys) {
       let s = null;
       try { s = JSON.parse(localStorage.getItem(k)); } catch (e) {}
-      const name = k.startsWith("ht-latest:") ? "q" : "sel";
-      if (s && typeof s === "object" && name in s) delete s[name];
+      if (s && typeof s === "object") for (const name of k.startsWith("ht-latest:") ? ["q"] : ["sel", "labTable"]) delete s[name];
       if (s && Array.isArray(s.shown)) s.shown = s.shown.filter(x => !String(x).includes("|"));   // a result as written, kept before #1070
       if (s && typeof s === "object") localStorage.setItem(k, JSON.stringify(s));
     }
@@ -116,7 +115,8 @@ function forgetProfiles(gone) {
    sg-theme-later), with this browser's stand-in for it meanwhile (ht-theme, while it's the same), and what the
    command palette left the records page to do (palette.js, sg-palette in this tab), the drug whose claims a new tab
    was to open (medications.js, sg-med-claims:<its name>, #1524) and the provider Settings was to open set up
-   (providers.js, sg-setup-source:<its name>, #1644); and the account's theme as this
+   (providers.js, sg-setup-source:<its name>, #1644), and the medication named in a line waiting to be said (medmine.js
+   MM_OFTEN_LOST); and the account's theme as this
    browser keeps it for the first frame (ht-theme-default, util.js applyTheme), as the next account's isn't it (#433),
    with the account's In-range results (ht-inrange, #1108), tone (ht-tone, #1316) and text size (ht-text-size, #1688) */
 function forgetWaiting() {
@@ -127,7 +127,7 @@ function forgetWaiting() {
     for (const k of Object.keys(localStorage)) if (k.startsWith("sg-med-claims") || k.startsWith("sg-setup-source")) localStorage.removeItem(k);
   } catch (e) {}
   delete document.documentElement.dataset.textSize;   // (#1688) the sign-in reached once a session ended isn't drawn at its size
-  try { sessionStorage.removeItem("sg-palette"); } catch (e) {}
+  try { sessionStorage.removeItem("sg-palette"); sessionStorage.removeItem("sanguity-med-often-lost"); } catch (e) {}
 }
 // signing out (any page's Log out button) or reaching the sign-in or setup page: whatever the device kept is deleted
 document.addEventListener("sg:logout", () => { SgOffline.forget(); forgetPicks(); forgetWaiting(); });   // util-app.js's logOut, once it's going ahead (#391)
