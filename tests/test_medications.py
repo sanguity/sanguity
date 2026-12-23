@@ -1314,6 +1314,8 @@ class InTheRecords(unittest.TestCase):
                     pid = self.scheduled_med(db, *rows, med("b", iso(-10), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(end)))
                     (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
                     self.assertEqual((medications.current(m, iso(0)), m["stop"], self.doses_today(db, pid)), (False, iso(day), (0, 0, False)))
+            (m,) = medications.history(records_of(old, med("b", iso(10), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(20))))
+            self.assertEqual(m["stop"], iso(20), "a record dated ahead: its own end")
             (m,) = medications.history(records_of(old))
             medications.apply(m, {"id": 1, "key": "fictorin", "own": False, "status": status, "stop": iso(9)})
             self.assertEqual(m["stop"], iso(9))
