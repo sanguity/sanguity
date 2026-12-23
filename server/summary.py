@@ -240,10 +240,18 @@ def fmt_num(v):
     if v is None:
         return ""
     a = abs(v)
+    if 0 < a < 0.01:   # two places would leave a digit, or none
+        return f"{v:.{1 - math.floor(math.log10(a))}f}".rstrip("0")
     if a >= 100:
         return f"{v:.0f}"
     s = f"{v:.1f}" if a >= 10 else f"{v:.2f}"
     return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def stored(v):
+    """A range's limit as it's stored, as Labs prints it (ranges.js rangeWords): "0.699", not fmt_num's "0.7", so a value
+    of 0.699 never sits beside a range that seems to leave it out, nor 0.0041 High beside "< 0"."""
+    return f"{v:.10g}"
 
 
 def _num(v):
@@ -324,9 +332,9 @@ def out_of_range(p):
     return {"H": "High", "L": "Low"}.get(f[:1], "Flagged") if f else None
 
 
-def range_words(lo, hi, edge="", num=fmt_num):
+def range_words(lo, hi, edge="", num=stored):
     """"0.7–1.3", "≤ 5" or "≥ 60" ("" with neither); a limit that leaves its edge out (edge, #780) as printed, "< 5",
-    "> 60" (ranges.js rangeWords). num: how a limit is printed (a lab day's as stored, labday.stored, #1258)."""
+    "> 60" (ranges.js rangeWords). num: how a limit is printed (as stored)."""
     if lo is not None and hi is not None:
         return f"{num(lo)}–{num(hi)}"
     if hi is not None:
@@ -334,7 +342,7 @@ def range_words(lo, hi, edge="", num=fmt_num):
     return f"{'>' if '>' in (edge or '') else '≥'} {num(lo)}" if lo is not None else ""
 
 
-def range_text(p, num=fmt_num):
+def range_text(p, num=stored):
     w = range_words(p["lo"], p["hi"], p.get("edge"), num)
     return w + " (settings)" if w and p.get("rs") == ranges.SOURCE else w
 
@@ -351,7 +359,7 @@ def bound(p):
     return bool(ranges.comparator(p["text"]))
 
 
-def own_range(p, num=fmt_num):
+def own_range(p, num=stored):
     """The range a result is judged against, in words with its source (#752): ["report range", "1.7–2.4"], ["settings
     range", "5–20"]; with none, ["flagged on its report", ""] or ["no range given", ""]. num: range_words'."""
     w = range_words(p["lo"], p["hi"], p.get("edge"), num)
@@ -1116,7 +1124,7 @@ def _ticks(lo, hi, n):
     return out
 
 
-def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=fmt_num):
+def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=stored):
     """A trend's chart (#302), as the preview's (chartkit.js ckSolo): its name over it (names, its lines); the value axis
     (round numbers, a hairline each); each result's own range shaded as steps, with its edges; the line through its
     results (row["spark"]: the last one on or before the "since" day and each after) and a dot each, a red triangle
@@ -1229,7 +1237,7 @@ def _chart_h(names, h=CHART_H):
     return 8 + 9 * (len(names) - 1) + 7 + h + 16
 
 
-def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num=fmt_num):
+def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num=stored):
     """The trends' charts (#302), cols a row, each row kept whole on a page: those of least results or more (two; a
     lab day's one, #1258); note under them (notes()'s "charts"). h, mark, num: _chart's."""
     rows = [r for r in rows if sum(1 for p in r["spark"] if p[1] is not None) >= least]
