@@ -107,6 +107,8 @@ def parse(files, scan=None):
         elif scan.get("capped") == "time":
             warnings.append(f"Reading stopped after {scan.get('minutes')} minutes, with {k} of its pages read.")
     if not any(str(t).strip() for p in pages for t in p):
+        if scan is not None and any(p.get("none") == "off" for p in scan["pages"]):
+            raise ValueError(NOT_READ["off"])
         raise ValueError("No words were read from it, so it has no results to show.")
     hits = _layouts_for(pages[0], sources[:1] == ["ocr"])
     if not hits:
