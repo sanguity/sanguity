@@ -61,12 +61,15 @@ services:
       SANGUITY_SAVED_SETTINGS: ${SANGUITY_SAVED_SETTINGS:-}   # off: the values saved in the app left out (#1006)
       SANGUITY_DEPLOYMENT: compose   # how it's deployed, named on Settings → Install → About (#1004)
     # no ports: only nginx (web) reaches it, over the compose network. The sharing port (#1339; Settings → Install →
-    # General → Sharing port) is the app's own port 8444: to use it, uncomment these two lines. Nothing listens there
+    # General → Sharing port) is the app's own port 8444: to use it, put these lines, without the #, in
+    # compose.override.yaml beside this file (not here: git pull refuses to update a changed file). Nothing listens there
     # until a sharing port is set. SHARING_PUBLISHED_PORT in .env picks this machine's port; 8444 after the colon is
-    # the app's own, its Sharing port setting, so a change to that setting is made here too. Not SHARING_PORT, the
+    # the app's own, its Sharing port setting, so a change to that setting is made there too. Not SHARING_PORT, the
     # setting's own name: .env reaches the app too (#1222).
-    # ports:
-    #   - "${SHARING_PUBLISHED_PORT:-8732}:8444"   # this machine : the app's sharing port
+    # services:
+    #   app:
+    #     ports:
+    #       - "${SHARING_PUBLISHED_PORT:-8732}:8444"   # this machine : the app's sharing port
     read_only: true
     cap_drop: [ALL]   # (#1548) none: it runs as a user other than root, with none to use
     security_opt: ["no-new-privileges:true"]

@@ -55,6 +55,39 @@ class Versions(unittest.TestCase):
             self.assertTrue(fails and all("is the version being released" in f for f in fails), (other, fails))
 
 
+class OwnPorts(unittest.TestCase):
+    """The ports a person publishes (built-in HTTPS, the sharing port) go in compose.override.yaml, which an upgrade leaves
+    alone: compose.yaml is replaced by it, so a line uncommented there was lost."""
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+
+    def read(self, name):
+        with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_commented_lines_are_an_override_as_they_stand(self):
+        HTTPS, SHARING = "${HTTPS_PUBLISHED_PORT:-8443}:8443", "${SHARING_PUBLISHED_PORT:-8732}:8444"
+        for name, want in (("compose.release.yaml", [HTTPS, SHARING]), ("compose.yaml", [SHARING])):
+            text = self.read(name)
+            block = re.search(r"^    # services:\n(?:    #.*\n)+", text, re.M)
+            self.assertIsNotNone(block, name)
+            self.assertEqual(yaml.safe_load(re.sub(r"(?m)^    # ", "", block.group(0))), {"services": {"app": {"ports": want}}}, name)
+            self.assertIn("compose.override.yaml", text[:block.start()].rsplit("read_only:", 1)[-1], name)
+            self.assertNotIn("uncomment", text, name)
+
+    def test_the_readme_and_env_example_send_nobody_to_edit_the_compose_file(self):
+        readme = self.read("README.md")
+        part = re.search(r"^### Ports and other changes of your own\n(.*?)^### ", readme, re.M | re.S).group(1)
+        ports = yaml.safe_load(re.search(r"```yaml\n(.*?)```", part, re.S).group(1))["services"]["app"]["ports"]
+        self.assertEqual([p.rsplit(":", 1)[1] for p in ports], ["8443", "8444"])
+        self.assertIn("docker compose up -d --force-recreate", part)   # (the updater's container names the files it was started with)
+        nginx = re.search(r"^### Changing nginx's settings.*?```yaml\n(.*?)```", readme, re.M | re.S).group(1)
+        self.assertEqual(yaml.safe_load(nginx), {"services": {"web": {"volumes": ["./nginx.conf:/etc/sanguity/nginx.d/default.conf:ro"]}}})
+        self.assertNotIn("uncommented", self.read(".env.example"))
+
+
 class UnraidHardening(unittest.TestCase):
     def setUp(self):
         if not HAVE_YAML:

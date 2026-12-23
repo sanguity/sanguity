@@ -285,7 +285,7 @@ checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it i
 is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
 of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-template, a port to add on Unraid ([how](deploy/unraid/README.md)), a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
+template, a port to add on Unraid ([how](deploy/unraid/README.md)), a few lines in `compose.override.yaml` on a release install ([how](#ports-and-other-changes-of-your-own)), a mapping to uncomment in CasaOS's file) once a certificate is set. It
 keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
 a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
 connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
@@ -422,6 +422,30 @@ To turn it off, stop the container and delete its data folder. A data folder tha
 `python -m server.manage create-user NAME --admin`; that admin also owns the leftover fictional demo profile, so for a
 clean start use an empty folder instead.
 
+### Ports and other changes of your own
+
+`.env` picks the web and phone-upload ports and the folders. Anything else you'd change in the compose file goes in a file
+of your own beside it, `compose.override.yaml`, which `docker compose` reads after `compose.yaml`. Don't edit
+`compose.yaml` itself: upgrading a release install replaces it, and a checkout's `git pull` refuses to update a file you
+changed. An upgrade leaves `compose.override.yaml` as it is.
+
+To publish built-in HTTPS's port and the sharing port, for example (leave out the line you don't use):
+
+```yaml
+services:
+  app:
+    ports:
+      - "${HTTPS_PUBLISHED_PORT:-8443}:8443"     # built-in HTTPS (a release install)
+      - "${SHARING_PUBLISHED_PORT:-8732}:8444"   # the sharing port
+```
+
+Then run `docker compose up -d --force-recreate`: starting every container again tells the optional
+[updater](#one-click-updates-optional) about the file too. A command with `-f compose.yaml` leaves the file out: run
+`docker compose` without `-f`.
+
+**If you uncommented those lines in `compose.yaml`**, as earlier versions said to, put them in `compose.override.yaml` before
+you upgrade, or the ports are no longer published afterwards and those addresses stop answering.
+
 ### Updating
 
 **Database migrations run at start-up.** Each time the app starts, it upgrades its database to the version it
@@ -432,13 +456,16 @@ upgrading instead. [`CHANGELOG.md`](CHANGELOG.md) lists what each release change
 upgrading to it. CI checks every change by upgrading the previous release's data with it.
 
 **A release install:** back up, then pick the new version and start it (if `.env` sets `SANGUITY_VERSION`, change it
-to the new version, or the old one is pulled again):
+to the new version, or the old one is pulled again). The new `compose.yaml` replaces yours: first move any change you made
+in it, such as uncommented ports, to `compose.override.yaml`:
 
 ```sh
 docker compose exec app python -m server.manage backup
 curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml   # or set SANGUITY_VERSION in .env
 docker compose pull && docker compose up -d
 ```
+
+[Ports and other changes of your own](#ports-and-other-changes-of-your-own) shows what goes in `compose.override.yaml`.
 
 Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
 the Python and Alpine images of its day, so upgrading also brings their security patches.
@@ -521,7 +548,8 @@ finished, or gone back from, when the updater starts again. If going back fails 
 can be, and the page and `DATA_DIR/updater/WHAT-HAPPENED.txt` give the commands to finish by hand.
 `docker compose logs updater` shows where an update is, and the new version's last lines when it went back.
 
-**Update now** isn't offered when your `compose.yaml` was edited by hand and the new release changes it, when the
+**Update now** isn't offered when your `compose.yaml` was edited by hand and the new release changes it (keep your own
+changes in [`compose.override.yaml`](#ports-and-other-changes-of-your-own) instead), when the
 release's upgrade notes ask for something by hand, on an install built from a checkout, or while a backup, a check
 or an import runs: the page says why, and the steps by hand above still work. To take the updater out, remove the
 line from `.env`, then run `docker compose --profile updater rm -sf updater`.
@@ -894,9 +922,9 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   429. No cookie is read or set.
 - **Ports and templates:** nothing listens until you enter a port as **Sharing port** (`SHARING_PORT`, empty by default; in a
   container use `8444`, the port every template can publish) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
-  port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
-  `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
-  or `deploy/casaos/Sanguity/docker-compose.yml`, enable the optional **Sharing port** field in the TrueNAS template (default
+  port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: with Docker
+  Compose, publish it in `compose.override.yaml` ([how](#ports-and-other-changes-of-your-own); `SHARING_PUBLISHED_PORT`,
+  default `8732`); otherwise uncomment its lines in CasaOS's `deploy/casaos/Sanguity/docker-compose.yml`, enable the optional **Sharing port** field in the TrueNAS template (default
   host port `38732`, off until published), or add the port to the Unraid container
   ([how](deploy/unraid/README.md)). With **Sharing port's HTTPS** off, that
   port serves plain HTTP: when your tunnel or reverse proxy runs on the same host, bind
@@ -1224,15 +1252,17 @@ Examples (`health.example.com` is your Sanguity's address):
 A release install's web server is the one in the image, with the repo's `nginx.conf` at
 `/etc/sanguity/nginx.d/default.conf`, so editing the `nginx.conf` in a checkout changes nothing there. To raise
 `client_max_body_size` or to trust your proxy's addresses, take that release's `nginx.conf` (from the repo at the
-release's tag), edit your copy, and mount it over the image's in the `web` service of `compose.yaml`:
+release's tag), edit your copy, and mount it over the image's in `compose.override.yaml`
+([why there](#ports-and-other-changes-of-your-own)), beside anything it already has:
 
 ```yaml
+services:
+  web:
+    volumes:
       - ./nginx.conf:/etc/sanguity/nginx.d/default.conf:ro
 ```
 
-(a line added to the `web` service's existing `volumes:` list)
-
-then `docker compose up -d`. Keep every `location` as it is, and the lines `server_tokens off;` and
+then `docker compose up -d --force-recreate`. Keep every `location` as it is, and the lines `server_tokens off;` and
 `location = / { try_files /index.html =404; }` as they are, which the URL base setting rewrites; change only the
 values you mean to. Your copy is not updated when Sanguity is: compare it with the new release's `nginx.conf` after each
 update. The all-in-one container's (TrueNAS, Unraid, CasaOS) web server is the same file, at the same path.
