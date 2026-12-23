@@ -1633,6 +1633,53 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(self.share_find(d)[0], "1 test, the latest drawn Dec 14, 2026; no result given in numbers is outside its reference range or flagged on its report at its latest result; "
                                                 "C. difficile toxin: given in words, not judged here. " + self.ONLY)
 
+    HCV = {"name": "Hepatitis C RNA", "unit": "IU/mL", "imp": 3, "pts": [["2025-01-10T08:00:00", 1200000, None, 15, "H", "1200000"]]}
+
+    def test_a_newer_result_in_words_is_the_tests_latest(self):
+        """An old High isn't "at its latest result" once a later result says "Not detected", in the list, its tile or the featured trend."""
+        later = {**self.HCV, "txt": [["2026-12-14T08:00:00", "Not detected"]]}
+        flags, _, _ = self.says(later, self.NA, keys=["Hepatitis C RNA", "Sodium"])
+        self.assertEqual(flags, ["Nothing outside its reference range at its latest result."])
+        flags, _, _ = self.says(later, self.NA, keys=["Sodium"])   # nor counted among those the list leaves out
+        self.assertEqual(flags, ["Nothing outside its reference range at its latest result."])
+        old = {**self.HCV, "txt": [["2024-12-14T08:00:00", "Not detected"]]}   # words before the number change nothing
+        self.assertIn("1200000 IU/mL ▲ High", self.says(old, self.NA, keys=["Hepatitis C RNA"])[0][1])
+        flagged = {**later, "txtFlags": {"0": {"flag": "A", "range": ""}}}
+        flags, _, _ = self.says(flagged, self.NA, keys=["Hepatitis C RNA"])
+        self.assertEqual((len(flags), "Not detected ◆ Flagged" in flags[1]), (2, True), flags)
+        got = page_js("""(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-17T12:00:00Z"); labLedgerCells = (s, p) => ({val: el("b", {text: p[5]}), spark: null, trendWords: "", pos: el("i", {text: "strip"})});
+          const L = %s; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]); SERIES.splice(0, SERIES.length, ...joinSeries(L));
+          return [said(labTile(SERIES[0], null, zParse("2026-12-14T08:00:00"), ovWordsAfter(SERIES[0]))), labFinding(SERIES[0], SERIES[0].pts, ovTodayEnd())]; })()""" % json.dumps([later]), SAY_FILES, SAY_PAGE)
+        self.assertIn("Not detected", got[0])
+        for old in ("1200000", "High", "strip"):
+            self.assertNotIn(old, got[0])
+        self.assertEqual(got[1], "Hepatitis C RNA was High at 1200000 IU/mL on Jan 10, 2025; its latest result, on Dec 14, 2026, is given in words: “Not detected”")
+
+    def test_a_newer_result_in_words_is_the_latest_on_a_share_link(self):
+        d = {"sections": [{"id": "results"}], "results": [{"label": "Hepatitis C RNA", "results": [{"t": "2025-01-10T08:00:00", "value": "1200000", "flag": "High"}],
+             "texts": [{"t": "2026-12-14T08:00:00", "value": "Not detected"}]}]}
+        self.assertEqual(self.share_find(d), ["1 test, the latest drawn Dec 14, 2026; none is outside its reference range or flagged on its report at its latest result. " + self.ONLY])
+        d["results"][0]["texts"][0]["t"] = "2024-12-14T08:00:00"
+        self.assertIn("1 is outside its reference range at its latest result", self.share_find(d)[0])
+
+    def latest(self, *labs):
+        """Labs' Latest: [its finding, its rows' labs, its results given in words], on Dec 17, everything on file shown."""
+        page = SAY_PAGE + """var BOX = {}, $ = q => BOX[q] ||= Object.assign(el("i"), {q, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, replaceChildren(...c) { this.k = c.flat(Infinity).filter(x => x != null); },
+            classList: {contains: () => false}, textContent: ""}), PROFILE = {id: 1}, ltSeen = null, state = {tab: "labs", labsView: "latest", from: 0, to: 0, preset: "all", sel: new Set()},
+            MutationObserver = class { observe() {} }, localStorage = {getItem: () => null, setItem() {}}, filterLine = () => {}, labGroups = xs => xs.length ? [{panel: "", labs: xs}] : [], byFrequency = xs => xs, periodLabel = () => "", explainPanelButton = () => null;"""
+        js = """(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-17T12:00:00Z"); state.to = Date.now();
+          const L = %s; for (const s of L) for (const p of s.pts) p.ts = zParse(p[0]); SERIES.splice(0, SERIES.length, ...joinSeries(L));
+          ltRow = r => el("i", {text: r.s.name}); renderLatest();
+          return [$("#ltFind").textContent, $("#ltRows").k.slice(1).map(said).join(), $("#ltWordsBox").k.slice(1).map(said).join()]; })()"""
+        return page_js(js % json.dumps([{"txt": [], "pts": [], **s} for s in labs]), [*SAY_FILES, "latest.js"], page)
+
+    def test_labs_latest_gives_the_newer_words(self):
+        find, rows, words = self.latest({**self.HCV, "txt": [["2026-12-14T08:00:00", "Not detected"]]}, self.NA)
+        self.assertEqual((find, rows), ("None of the 2 labs is outside its reference range at its latest result.", "Sodium"))
+        self.assertEqual(words, "Hepatitis C RNA: Not detected, Dec 14, 2026 (before it: 1200000 IU/mL ▲ High, Jan 10, 2025)")
+        find, rows, words = self.latest({**self.HCV, "txt": [["2024-12-14T08:00:00", "Not detected"]]}, self.NA)
+        self.assertEqual((find, rows, words), ("1 of 2 labs is outside its reference range at its latest result.", "Hepatitis C RNA,Sodium".replace(",", ""), ""))
+
     ONLY = "This counts only the results on this page, each in the unit shown."
 
     def test_a_shared_pages_times_say_their_offset(self):

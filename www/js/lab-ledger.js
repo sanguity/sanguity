@@ -144,11 +144,16 @@ function labsOutWords(n, out, odd, when, other = false, unsure = []) {   // unsu
 
 /* ---- a lab's finding over its results pts (the Overview's featured trend, #ovFeatured): its latest outside its range;
    else since when it's been in it, after how many outside it in pts; else in it throughout. "Within" only for results
-   that have a range to be within (labHasRange), so results with none are said as such. -> the sentence, without its
-   full stop */
-function labFinding(s, pts) {
+   that have a range to be within (labHasRange), so results with none are said as such. Its latest result given in
+   words after them, before upTo (a time), is said as its latest, a flagged number before it as what it was. -> the
+   sentence, without its full stop */
+function labFinding(s, pts, upTo = Infinity) {
   const flagged = pts.filter(p => p[4]), last = s.pts.at(-1), lastOut = flagged.at(-1), back = lastOut && pts.find(p => p.ts > lastOut.ts);
   const after = pts.filter(p => !lastOut || p.ts > lastOut.ts), bare = after.filter(p => !labHasRange(p)).length, name = nice(s.name);
+  const words = SERIES.filter(x => !x.watch && testOf(x) === testOf(s)).flatMap(x => x.txt || []).map(p => [zParse(p[0]), p[1]])
+    .filter(([t]) => t > last.ts && t < upTo).sort((a, b) => a[0] - b[0]).at(-1);
+  if (words) return (last[4] ? `${name} was ${FLAG_OF(last[4]).word} at ${last[5] || fmtNum(last[1])} ${s.unit} on ${fmtD(last.ts)}` : `${name}: ${nResults(pts.length)} given in numbers in this period`)
+    + `; its latest result, on ${fmtD(words[0])}, is given in words: “${words[1]}”`;
   return last[4] ? `${name} is ${FLAG_OF(last[4]).word} at ${last[5] || fmtNum(last[1])} ${s.unit}, as of ${fmtD(last.ts)}`
     : !pts.some(labHasRange) ? `${name}: ${nResults(pts.length)} in this period, none with a reference range`
     : bare ? `${name}: ${bare} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} came with no reference range`

@@ -214,17 +214,20 @@ function shLatest(list) {
           p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
         `${s.label}${unitAfter(s.label, s.unit)}: every result`)));   // (#1695: its unit once)
     hists.push([open, hist]);
+    // its latest where that's given in words after its numbers: in the value's place, with no place in a range
+    const said = (s.texts || []).find(w => !w.ahead && zParse(String(w.t).slice(0, 19)) > (past.length ? zParse(String(past[0].t).slice(0, 19)) : -Infinity)), now = said || last;
     // its ledger row's cells (lab-ledger.js, #1314): no change worked out (a clinician reads the history), the
     // sparkline from the link's first result, not 6 months
     const pts = shPts(shown), c = labLedgerCells({unit: s.unit, pts}, pts.at(-1), null, {from: pts[0].ts});
+    if (said) c.val = el("span", {class: "val in-words", text: said.value});
     c.val.classList.add("share-v");
     c.val.querySelector("small")?.before(" ");   // "25 U/L" read with its space
     c.spark.classList.add("share-spark");
-    return [el("tr", {class: last.flag ? "out" : null},
-      el("th", {scope: "row"}, open, last.range ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
-      el("td", {class: "share-last"}, c.val, last.flag ? [" ", shFlag(last.flag)] : null, el("span", {class: "share-when", text: shDay(last.t)}),
+    return [el("tr", {class: now.flag ? "out" : null},
+      el("th", {scope: "row"}, open, last.range && !said ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
+      el("td", {class: "share-last"}, c.val, now.flag ? [" ", shFlag(now.flag)] : null, el("span", {class: "share-when", text: shDay(now.t)}),
         ahead ? el("span", {class: "share-when", text: past.length ? `${ahead.toLocaleString("en-US")} dated ahead of today` : "dated ahead of today"}) : null),
-      el("td", {class: "share-pos"}, c.pos, el("span", {class: "vh", text: c.posBare})),
+      el("td", {class: "share-pos"}, said ? null : c.pos, el("span", {class: "vh", text: said ? "given in words" : c.posBare})),
       el("td", {class: "share-tr"}, c.spark, el("span", {class: "vh", text: c.trendWords})),   // (#1532) the drawn strip and sparkline, said
       el("td", {class: "share-n"}, String(s.results.length), el("span", {class: "share-n-w", "aria-hidden": "true", text: s.results.length === 1 ? " result" : " results"}))), hist];
   };
@@ -381,9 +384,11 @@ function shBlock(b, id) {
 function shFind(d) {
   const ids = new Set(d.sections.map(s => s.id)), sent = ids.has("results") ? d.results || [] : [];
   // (#1236) a test's latest result given in words is its latest where it has no number since, and is flagged where its own
-  // report flags it: a test of such results alone counts only where one is
+  // report flags it: a test of such results alone counts only where one is. Words after its last number are its latest
+  // whatever they say, so an old High before a "Not detected" isn't
   const soon = isoDay(Date.now() + 864e5), upTo = xs => (xs || []).find(p => !p.ahead && String(p.t).slice(0, 10) <= soon);
-  const inWords = s => { const w = upTo(s.texts), n = upTo(s.results); return w?.flag && !(n && zParse(String(n.t).slice(0, 19)) > zParse(String(w.t).slice(0, 19))) ? w : null; };
+  const when = p => zParse(String(p.t).slice(0, 19));
+  const inWords = s => { const w = upTo(s.texts), n = upTo(s.results); return w && (n ? when(w) > when(n) || w.flag && when(w) === when(n) : w.flag) ? w : null; };
   const labs = sent.filter(s => s.results.length || inWords(s));
   const ups = ids.has("appointments") ? [...(d.appointments || [])].sort((a, b) => zParse(a.t) - zParse(b.t)) : [];
   const out = [], lead = [];

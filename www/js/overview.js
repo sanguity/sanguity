@@ -168,6 +168,9 @@ function ovWords() {
   }
   return m;
 }
+/* a test's latest result where it's given in words (ovWords' words) after its last in numbers, else null: "Not detected"
+   after an old High is its latest, wherever its latest is said */
+const ovWordsAfter = (s, words = ovWords()) => { const w = words.get(testOf(s)); return w && w.ts > ovNewest().get(testOf(s))?.pts.at(-1).ts ? w : null; };
 /* the key labs' series: a pick is its test, so the newest of its units' (#1648), less a unit's own series picked beside
    it, which is a pick of its own; a pick of that alone, that one */
 function ovKeySeries(keys) {
@@ -176,17 +179,19 @@ function ovKeySeries(keys) {
 }
 /* a key lab's tile: its latest value, the status only when it's outside its range, the change since the result before
    (its date only when it isn't the one the header says), and its trend over the page's period */
-function labTile(s, since, lastDraw) {
-  const n = s.name, last = s.pts.at(-1), prev = ovPrev(s);
-  const st0 = statusOf(last), st = st0 && st0.cls !== "ok" ? st0 : null;
+function labTile(s, since, lastDraw, said = null) {   // said: its latest where that's in words (ovWordsAfter): those in the value's place, no strip and no change
+  const n = s.name, last = s.pts.at(-1), prev = said ? null : ovPrev(s);
+  const st0 = said ? FLAG_OF(said.p.flag) && {cls: FLAG_OF(said.p.flag).cls, text: flagWord(said.p.flag)} : statusOf(last), st = st0 && st0.cls !== "ok" ? st0 : null;
   // its place in its range, value, trend and change, as every ledger row draws them (lab-ledger.js, #1268); the trend
   // over the page's period (ovSpan), up to its latest result
   const c = labLedgerCells(s, last, prev, {from: ovFrom(last.ts, s.pts[0].ts, lastDraw), flags: true});
+  if (said) { c.pos = c.orig = null; c.val = el("span", {class: "val in-words"}, String(said.p[1])); }
+  const at = said ? said.ts : last.ts, ref = said ? said.p.range : refWords(last) && `${refWords(last)} ${s.unit}`;
   // a date said without its year where it's the latest draw's (the header says that year once): "Sep 10", "10 Sep" (#339:
   // "21 Mar 2026" kept its year in the change column, past its edge); a year-month-day date whole
   const day = t => lastDraw && zdate(t).getFullYear() === zdate(lastDraw).getFullYear() ? fmtD(t).replace(/,? \d{4}$/, "") : fmtD(t);
   // "as of" (a value older than the latest draw) under the value, on a line of its own (#389, #338)
-  if (last.ts < (lastDraw || 0) - 2 * DAY) c.val.append(el("span", {class: "asof"}, ...keepDates(`as of ${day(last.ts)}`)));
+  if (at < (lastDraw || 0) - 2 * DAY) c.val.append(el("span", {class: "asof"}, ...keepDates(`as of ${day(at)}`)));
   // a nickname's name in the records and "Against a range from settings": the name's and the status's tips, said in
   // the tile's name for screen readers, and the tile's own tip, shown when it has focus (#358). The user's rename
   // only: a lab shown by Sanguity's name says nothing of the name in the records (#1335, util-app.js labRenamed). The
@@ -197,7 +202,7 @@ function labTile(s, since, lastDraw) {
     el("span", {class: "lbl"}, el("span", {text: nice(n), "data-tip": real}), real ? el("span", {class: "vh", text: ` (${real})`}) : null,
       st ? el("span", {class: "st " + st.cls, "data-tip": st.title}, st.text) : null,
       st && st.title ? el("span", {class: "vh", text: `, ${st.title.toLowerCase()}`}) : null,
-      refWords(last) ? el("span", {class: "lab-ref", "aria-hidden": "true", text: `${refWords(last)} ${s.unit}`}) : null),   // one-sided too ("≤ 5"), and a range from settings said so (#752)
+      ref ? el("span", {class: "lab-ref", "aria-hidden": "true", text: ref}) : null),   // one-sided too ("≤ 5"), and a range from settings said so (#752)
     c.pos, c.val, c.orig,
     // the change as a signed figure ("+0.4", "−15", "±0"), said in words for a screen reader ("↑ 0.4", "no change",
     // labChgWords); a date of its own ("since Sep 10": not the header's) on the next line
@@ -208,7 +213,7 @@ function labTile(s, since, lastDraw) {
     // change, "Platelets 263 K/µL ↓ 15 within its range, 150 to 400, trend in the period: …" (an aria-label on the button
     // would have to hold its visible text too, label-in-name, and lose the change's words; on a span it isn't allowed);
     // where the status says above or below, the range's figures only
-    el("span", {class: "vh", text: [st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}));
+    el("span", {class: "vh", text: [said ? "given in words" + (ref ? ", range " + ref : "") : st ? c.posFigures : c.posWords, c.trendWords].filter(Boolean).join(", ")}));
   // "What is this test?" (#163, #1520, explain.js): a link or button can't be inside the tile's button, so beside it in one card
   const tq = explainButton(n, true);
   return tq ? el("div", {class: "tile-tq"}, tile, tq) : tile;
@@ -221,9 +226,9 @@ function labTile(s, since, lastDraw) {
 function ovKeyLabs(lastDraw) {
   const keyLabs = keyLabTiles(CFG.overview.keyLabs, SERIES, JSON.stringify(CFG.overview.keyLabs) === JSON.stringify(DEFAULT_SETTINGS.overview.keyLabs));
   // a lab kept in two units is two series of one test (#438): its tile is the one with the latest result (#451)
-  const newest = ovNewest(), shown = ovKeySeries(keyLabs);
+  const newest = ovNewest(), shown = ovKeySeries(keyLabs), words = ovWords();
   const tally = new Map();
-  for (const s of shown) { const p = ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
+  for (const s of shown) { const p = ovWordsAfter(s, words) ? null : ovPrev(s); if (p) { const d = isoDay(p.ts); tally.set(d, (tally.get(d) || 0) + 1); } }
   const since = [...tally].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] || null;   // the date most tiles compare with
   const out = [];
   for (const s of newest.values()) {   // a unit superseded by a later result in another isn't "its latest" (#438)
@@ -235,15 +240,14 @@ function ovKeyLabs(lastDraw) {
     out.push({s, last, key, since: run[i].ts, streak: run.length - i, old: last.ts < (lastDraw || 0) - 2 * DAY});
   }
   // (#1236) a test whose latest result is given in words ("Detected") and flagged by its own report: listed in its words;
-  // one with words since its numbers isn't "not repeated since"
+  // one whose words came after its numbers isn't listed by an older number, whatever the words say
   const unsure = [];   // the tests looked at here whose latest is in words that may be flagged or not
-  for (const [t, {s, p, ts}] of ovWords()) {
+  for (const [t, {s, p, ts}] of words) {
     const n = newest.get(t)?.pts.at(-1).ts, picks = [...keyLabs, ...CFG.overview.keyLabs], key = picks.includes(s.name) || picks.includes(t), was = out.find(o => testOf(o.s) === t);
-    if (was && ts > was.last.ts) was.old = false;
+    if (was && ts > was.last.ts) out.splice(out.indexOf(was), 1);   // (its latest is the words)
     if (n > ts || !(key || lastDraw && ts >= lastDraw - 14 * DAY)) continue;
     if (p.unknown) unsure.push({name: nice(s.name), other: p.other});
     if (!p.flag) continue;
-    if (was && ts > was.last.ts) out.splice(out.indexOf(was), 1);   // (its latest is the words)
     out.push({s, words: p, last: {ts}, key});
   }
   out.sort((a, b) => (b.key - a.key) || (b.s.n || 0) - (a.s.n || 0));
@@ -281,7 +285,7 @@ function ovKeyLabs(lastDraw) {
     el("div", {class: "lab-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "Trend in period", "Change"].map(t => el("span", {text: t})))];
   for (const g of groups) {
     if (groups.length > 1) parts.push(el("h3", {class: "ov-panel lab-panel", text: g.panel}));
-    parts.push(el("div", {class: "tiles lab-list"}, ...g.labs.map(s => labTile(s, since, lastDraw))));
+    parts.push(el("div", {class: "tiles lab-list"}, ...g.labs.map(s => labTile(s, since, lastDraw, ovWordsAfter(s, words)))));
   }
   parts.push(el("p", {class: "range-note", text: RANGE_NOTE + (RANGES_USED ? RANGE_NOTE_SETTINGS : "")}));
   return [el("div", {class: "card ov-card", id: "ovKeyLabs"}, ...parts)];
@@ -294,7 +298,7 @@ function ovKeyLabs(lastDraw) {
 function ovLeftOut(listed) {
   const end = ovTodayEnd(), key = s => s.name + "\n" + s.unit, had = new Set(listed.map(o => key(o.s)));
   const newest = ovNewest(), inWords = ovWords(), past = s => s.pts.findLast(p => p.ts < end)?.ts < newest.get(testOf(s))?.pts.at(-1).ts;
-  const later = s => { const w = inWords.get(testOf(s)); return w?.p.flag && w.ts >= newest.get(testOf(s))?.pts.at(-1).ts; };
+  const later = s => { const w = inWords.get(testOf(s)), n = newest.get(testOf(s))?.pts.at(-1).ts; return w && (w.ts > n || w.p.flag && w.ts >= n); };
   const rest = SERIES.filter(s => !s.watch && !had.has(key(s)) && !past(s) && !later(s)).map(s => ckLast(s.pts.filter(p => p.ts < end))).filter(last => last.some(p => FLAG_OF(p[4])));
   // (#1236) a test whose latest is in words its report flags, counted as one flagged by its report: once, by those
   const flaggedIn = [...inWords].filter(([t, w]) => w.p.flag && !listed.some(o => testOf(o.s) === t) && !(newest.get(t)?.pts.at(-1).ts > w.ts)).map(([t]) => t);
@@ -415,7 +419,7 @@ function ovFeatured() {
   const name = nice(s.name), ranged = period.some(labHasRange);
   const say = p => `${fmtD(p.ts)}: ${p[5] || fmtNum(p[1])} ${s.unit}${p[4] ? ", " + FLAG_OF(p[4]).word : ""}`;
   const {spans, marks} = ovMsSpans(MILESTONES), steps = ranged ? rangeSteps(period, from, to) : [];
-  const words = q => !q.length ? `${name}: no results in this stretch` : ovFeatZoom ? labFinding(s, q).replace(/\b(in|over) this period\b/, "$1 the dates shown") : labFinding(s, q);   // zoomed: the window's words, not the period's
+  const words = q => !q.length ? `${name}: no results in this stretch` : ovFeatZoom ? labFinding(s, q, ovTodayEnd()).replace(/\b(in|over) this period\b/, "$1 the dates shown") : labFinding(s, q, ovTodayEnd());   // zoomed: the window's words, not the period's
   const count = q => nResults(q.length) + (ranged ? ` · ${q.filter(p => p[4]).length} outside the reference range` : "");
   const label = q => `${name}, ${nResults(q.length)}: ${words(q)}.`;
   const find = el("p", {class: "ov-feat-find", text: words(pts)}), hint = el("span", {class: "hint", text: count(pts)});   // a heading's sentence: no full stop (#1316)
