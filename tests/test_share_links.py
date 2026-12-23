@@ -425,7 +425,7 @@ class ShareLinks(unittest.TestCase):
             ["Changedol 10 mg tablet"], ["Changedol 10 mg tablet: 2 of 2 logged doses taken", "Laterol: 1 of 1 logged dose taken"],
             ["Changedol 10 mg tablet", "Laterol", "Changedol 10 mg tabs"]))
         self.assertEqual(got(None), (
-            ["Changedol 40 mg tablet", "Laterol 40 mg tablet"], ["Changedol 40 mg tablet: 2 of 2 logged doses taken", "Laterol 40 mg tablet: 1 of 1 logged dose taken"],
+            ["Changedol 40 mg tablet", "Changedol 10 mg tablet", "Laterol 40 mg tablet"], ["Changedol 40 mg tablet: 2 of 2 logged doses taken", "Laterol 40 mg tablet: 1 of 1 logged dose taken"],
             ["Changedol 40 mg tablet", "Laterol 40 mg tablet", "Changedol 10 mg tabs"]))
         for name, bare in (("Laterol 40 mg tablet", "Laterol"), ("Vitamin B12 500 mcg", "Vitamin B12"), ("Potassium chloride 20 mEq", "Potassium chloride"),
                            ("Amlodipine 5 mg-benazepril 20 mg", "Amlodipine-benazepril"), ("Laterol", "Laterol"), ("40 mg", "Medication"), ("", "Medication")):
