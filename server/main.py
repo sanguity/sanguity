@@ -387,7 +387,19 @@ async def too_large(request: Request, exc: OverflowError):
 @app.exception_handler(sqlite3.OperationalError)
 async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
-    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. Anything else is a bug."""
+    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. A full disk, one that can't be
+    read or written, and a wait for another save that took too long are said in words, the first two logged by SQLite's
+    name for them (which quotes nothing). Anything else is a bug."""
+    code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xff   # (the primary code of an extended one)
+    if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
+        log.error("the database couldn't be written or read: %s", exc.sqlite_errorname)
+        return JSONResponse({"detail": "The server's disk is full, so nothing can be saved. Free some space on it, then try again."
+                             if code == sqlite3.SQLITE_FULL else
+                             "The server couldn't read or write its disk: it may be full, or failing. Nothing was saved. Free some "
+                             "space on it or check it, then try again."}, status_code=507)
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return JSONResponse({"detail": "Something else is being saved. Try again in a moment."}, status_code=503,
+                            headers={"Retry-After": "5"})
     if not (config.DEMO and "attempt to write a readonly database" in str(exc)):
         raise exc
     log.error("demo: a write reached the database: %s %s", request.method,

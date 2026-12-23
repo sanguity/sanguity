@@ -1875,7 +1875,8 @@ def transaction(db):
                     raise
             yield db
         except BaseException:
-            db.execute("ROLLBACK")
+            if db.in_transaction:   # (SQLite has rolled it back by itself on a full disk or a failed write: its error stays)
+                db.execute("ROLLBACK")
             _forget(moved)
             raise
         try:
