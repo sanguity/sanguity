@@ -133,7 +133,7 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
   const fromList = el("datalist", {id: "docFromList"}, ...docFromNames().map(n => el("option", {value: n})));
   const note = el("textarea", {id: "docNote", maxlength: 2000, rows: 3}); note.value = doc.note || "";
   const kept = el("input", {type: "text", id: "docKept", maxlength: 200}); kept.value = doc.kept || "";
-  // the tags: a checkbox each, labelled by its chip; "+ Tag" makes one (POST …/doc-tags), ticked once it's made
+  // the tags: a checkbox each, labelled by its chip; "+ Tag" makes one (POST …/doc-tags), ticked once it's made, or Save does with one still typed
   const had = new Set(doc.tags || []);
   const pick = t => el("label", {class: "check"}, el("input", {type: "checkbox", class: "tag-pick", value: String(t.id), checked: had.has(t.id) || null}), docTagChip(t));
   const picks = el("div", {class: "tag-picks"}, ...(DATA.docTags || []).map(pick));
@@ -145,8 +145,8 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
   const newRow = el("div", {class: "tag-new", id: "docTagNew", hidden: ""}, field("New tag", newName), addTag,
     el("button", {class: "btn small", type: "button", text: "Cancel", onclick: putAway}));
   plus.onclick = () => { newRow.hidden = false; plus.setAttribute("aria-expanded", "true"); newName.focus(); };
-  const make = async () => {
-    if (addTag.getAttribute("aria-disabled") === "true") return;
+  const make = async () => {   // -> true once it's made and ticked
+    if (addTag.getAttribute("aria-disabled") === "true") return false;
     const pid = PROFILE.id, colour = (DATA.docTags || []).length % 12;
     addTag.setAttribute("aria-disabled", "true");
     try {
@@ -155,9 +155,9 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       if (!r.ok || !j.tag) {
         const why = r.status === 401 ? signedOutSaid("press Add again: what you typed is still here.")
           : typeof j.detail === "string" ? j.detail : `Couldn't add the tag (${r.status}).`;
-        sayIn(msg, why, true); newName.focus(); return;
+        sayIn(msg, why, true); newName.focus(); return false;
       }
-      if (PROFILE?.id !== pid || !form.isConnected) return;
+      if (PROFILE?.id !== pid || !form.isConnected) return false;
       // kept here until the next save's records bring it (a Cancel leaves it made, as it is on the server)
       if (!(DATA.docTags || []).some(t => t.id === j.tag.id)) DATA.docTags = [...(DATA.docTags || []), j.tag];
       const row = pick(j.tag), box = row.querySelector("input");
@@ -166,7 +166,8 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       newName.value = ""; newRow.hidden = true; plus.setAttribute("aria-expanded", "false");
       sayIn(msg, "");
       box.focus();
-    } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
+      return true;
+    } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
     finally { addTag.removeAttribute("aria-disabled"); }
   };
   addTag.onclick = make;
@@ -184,7 +185,8 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       + " What you typed is still here: press Save again to save yours instead.";
   };
   const save = el("button", {class: "btn primary", type: "button", text: "Save"});
-  save.onclick = () => {
+  save.onclick = async () => {
+    if (!newRow.hidden && newName.value.trim() && !await make()) return;   // a tag typed and not added yet: added first, or said why not
     const body = {}, was = new Set(doc.tags || []);
     if (title.value.trim() !== base.title) body.title = title.value;
     if (date.value && date.value !== base.date) body.date = date.value;

@@ -193,6 +193,13 @@ class DetailsForm(unittest.TestCase):
         self.assertEqual(got, ["Someone else changed this since you opened it. Note now says “Ask Dr Lee”. What you typed is still here: press Save again to save yours instead.",
                                "Copy sent", [["details", {"note": "Copy sent", "was": {"note": "Old"}}], ["details", {"note": "Copy sent", "was": {"note": "Ask Dr Lee"}}]], 1])
 
+    def test_a_tag_typed_but_not_added_is_added_by_save(self):
+        got = self.page("""ANSWERS = [[201, {tag: {id: 7, name: "School", colour: 1}}]]; await press("+ Tag"); f("#docNewTag").value = "School"; await press("Save"); return SENT;""")
+        self.assertEqual(got, [["doc-tags", {"name": "School", "colour": 1}], ["details", {"add_tags": [7]}]])
+        got = self.page("""ANSWERS = [[409, {detail: "There's a tag of that name already."}]]; await press("+ Tag"); f("#docNewTag").value = "Clinic"; f("#docNote").value = "New";
+          await press("Save"); return [SENT.length, SAID, f("#docNewTag").value, AFTER];""")
+        self.assertEqual(got, [1, "There's a tag of that name already.", "Clinic", 0], "refused: nothing saved, said, the words still there")
+
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class AskedAgain(unittest.TestCase):

@@ -156,6 +156,6 @@ NODES = """
       addEventListener(t, f) { (x.on[t] ||= []).push(f); }, fire(t) { (x.on[t] || []).forEach(f => f({preventDefault() {}, target: x})); x["on" + t]?.({preventDefault() {}, target: x}); },
       all(f) { return x.children.flatMap(c => typeof c === "object" ? [...(f(c) ? [c] : []), ...c.all(f)] : []); }, querySelectorAll: q => x.all(c => HITS(c, q)), querySelector: q => x.querySelectorAll(q)[0] || null};
     for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue;
-      if (k === "text") x.textContent = v; else if (k.startsWith("on")) x.on[k.slice(2)] = [v]; else { x.attrs[k] = v; if (k.startsWith("data-")) x.dataset[k.slice(5)] = v; if (["id", "type", "checked", "hidden", "max"].includes(k)) x[k] = v === "" ? true : v; } }
+      if (k === "text") x.textContent = v; else if (k.startsWith("on")) x.on[k.slice(2)] = [v]; else { x.attrs[k] = v; if (k.startsWith("data-")) x.dataset[k.slice(5)] = v; if (["id", "type", "value", "checked", "hidden", "max"].includes(k)) x[k] = v === "" ? true : v; } }
     x.append(...kids); return x; },
     el = (tag, attrs, ...kids) => node(tag, attrs, kids);"""
