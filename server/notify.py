@@ -248,7 +248,7 @@ def confirm_url(db, before, after, request=None, s=None):
         return None
     return {"count": n, "title": "Change the notification server?", "action": "Change it",
             "message": f"Another server makes every person's topic new: {'the person' if n == 1 else f'the {n} people'} "
-                       "with one see its new address under Settings, Notifications, and subscribe to it again; nothing "
+                       "with one see its new address under Settings → You → Notifications, and subscribe to it again; nothing "
                        "more goes to the old ones."}
 
 

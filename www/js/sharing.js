@@ -188,7 +188,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
   const an = r => (r === "owner" || r === "editor" ? "an " : "a ") + r;
   // #929: the phone upload secret someone made goes when they can no longer change the profile (watch_keys.end_lost)
   const secretGoes = (m, they = "they") => m.phone_secret ? ` The phone upload secret ${they} made stops working too, so a phone ` +
-    "set up with it can't upload: someone who can change the profile makes a new one under Sources, Phone and watch." : "";
+    "set up with it can't upload: someone who can change the profile makes a new one under Sources → Phone and watch." : "";
   function sureOfRole(p, m, to, otherwise = null) {
     if (m.user_id === ME.user.id) {
       // the last owner whose account is enabled, as the server counts them (dbm.active_owners, #314): it says why not

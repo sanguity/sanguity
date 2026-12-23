@@ -286,7 +286,7 @@
       node("p", {class: "howto"}, "Sanguity doesn't know these test names. Type or pick the series each belongs to, or leave it empty to keep it " +
         "separate; your choice is used for this profile's later imports from this source. ",
         about("matching lab names", "In a series, a result is charted with the same test from other labs. Only the series changes: each result keeps the " +
-        "name the lab gave it. A match made before can be changed here for this import; to change it for good, and to see every match: Profile, Labs and ranges, Lab name matches.")),
+        "name the lab gave it. A match made before can be changed here for this import; to change it for good, and to see every match: Profile → Labs and ranges → Lab name matches.")),
       node("table", {class: "data stack"},
         node("thead", {}, node("tr", {}, node("th", {scope: "col", text: "Name from the lab"}), node("th", {scope: "col", class: "num", text: "Results"}),
                                          node("th", {scope: "col", text: "Series"}))),
@@ -369,7 +369,7 @@
         "this profile's later imports too. " + (listed.every(unitNeeds) ? "" : listed.some(unitNeeds)
           ? "One left unchosen is kept as its own chart, unless it says to choose. " : "One left unchosen is kept as its own chart. "),
         about("tests in another unit", "Sanguity converts only by exact, fixed factors, never an estimate. Results in a unit with no such factor " +
-        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources, Waiting for you.")),
+        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources → Waiting for you.")),
       node("ul", {}, rows.map(r => r.li)));
     const picks = rs => Object.fromEntries(rs.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
     // (moved, labTable's: a question all of whose rows were filed elsewhere is neither asked nor answered)

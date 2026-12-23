@@ -567,7 +567,7 @@ def _deletable(db, pid, doc):
         return Refused("No such document.", 404)
     from . import jobs
     if jobs.reading_job(db, pid, doc):
-        return Refused("Its lab results are being read: finish or discard that under Sources, Waiting for you, then "
+        return Refused("Its lab results are being read: finish or discard that under Sources → Waiting for you, then "
                        "delete it.", 409)
     why = why_not(db, pid, {doc: listed[doc]}).get(doc)
     if why == "bill":

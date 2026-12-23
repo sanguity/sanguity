@@ -128,7 +128,7 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
     uid = oidc.account_for(db, issuer, sub)
     u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid else None
     unlinked = (f"Your {label} identity isn't linked to an account here. Sign in another way and link it under "
-                "Settings, Sign-in and security, or ask an admin to link it to your account.")
+                "Settings → You → Sign-in and security, or ask an admin to link it to your account.")
     if not u or u["disabled"]:
         sec.throttle.fail(*keys)
         _audit("login.fail", request, u, step="oidc", reason="disabled" if u else "identity not linked")
@@ -332,8 +332,8 @@ def install_put(body: Provider, request: Request, s=Depends(admin), db=Depends(g
         if not oidc.configured(after) or set(changed) - {"only", "label"}:
             raise HTTPException(409, "Save the provider and sign in with it first.")
         if not oidc.works_for(db, s["id"]):
-            raise HTTPException(409, f"Sign in with {after['label']} yourself first: link your own identity under Settings, "
-                                     "Sign-in and security (or sign in with it), so an OIDC-only server still lets you in.")
+            raise HTTPException(409, f"Sign in with {after['label']} yourself first: link your own identity under Settings → "
+                                     "You → Sign-in and security (or sign in with it), so an OIDC-only server still lets you in.")
         if not (s["totp_secret"] or passkeys.count(db, s["id"]) or oidc.says_when(db)):   # (#1187's review)
             raise HTTPException(409, f"{after['label']} doesn't say when it signed you in (its ID token has no auth_time), so "
                                      "with OIDC only on nothing here could confirm it's you before a change that needs it. "

@@ -626,7 +626,7 @@ define("notify.url", "notify", "Notification server", "", notify_url, scope="ins
        help="Your ntfy server's address, like https://ntfy.example.com. https:// only, unless the server is on your "
             "local network (like http://192.168.1.20, or http://ntfy.lan). Empty: nothing is sent.\nChanging it to "
             "another server (another scheme, name or port) makes every person's topic new: each sees the new address "
-            "under Settings, Notifications, and subscribes to it again.")
+            "under Settings → You → Notifications, and subscribes to it again.")
 
 
 # ---------------------------------------------------------------- Accounts and sign-in → Sign-in rules (#1001)

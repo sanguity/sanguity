@@ -301,7 +301,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             from . import jobs   # (#1398) a document's lab results read from it: refused while one is open, else its copies go too
             docs = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
             if docs and jobs.reading_jobs(db, pid, docs):   # one pass for the import's every document
-                raise Refused("The lab results of one of its documents are being read: finish or discard that under Sources, Waiting for you, "
+                raise Refused("The lab results of one of its documents are being read: finish or discard that under Sources → Waiting for you, "
                               "then undo this.")
             for u in jobs.read_copies(db, pid, docs) if docs else ():
                 uploads.take_out(db, pid, u)

@@ -144,7 +144,7 @@ async function loadRequireTf() {
       if (without.some(u => u.id === ME.user.id)) {
         req.checked = false;
         say("#reqTfMsg", ["To require it for everyone, first turn on two-factor sign-in (the authenticator app) or add a passkey " +
-          "for your own account, under ", el("a", {href: "#security", text: "Settings → Sign-in and security"}), "."], true);
+          "for your own account, under ", el("a", {href: "#security", text: "Settings → You → Sign-in and security"}), "."], true);
         return;
       }
       if (n && !await ask({title: "Require two-factor sign-in for everyone?", danger: true, action: "Require it", message: [
