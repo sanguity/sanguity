@@ -846,7 +846,7 @@ same**. Owners and editors fix them in the event's panel (click it on the timeli
 folds that event into the open one: the open one keeps its own title, date and details, gains the details it was
 missing, and takes over the other's cost row. A lab draw merges only with another lab draw, and a lab result only
 with another lab result (#1023). A lab result's date can also be corrected (**Fix the date…** in the result's drawer,
-or from **Sources → Waiting for you** for all results of an import's day at once, `result_day`): it moves the result's
+or **Fix a result's date…** in the drawer of a lab day with several, or from **Sources → Waiting for you** for all results of an import's day at once, `result_day`): it moves the result's
 day (keeping its time of day) and its row on the lab day as an undoable edit in **All edits** (#1671). An edited event
 says **Edited**, with what changed and who changed
 it, to everyone who can see the profile; owners and editors can undo it there, and **All edits** lists every edit,

@@ -991,7 +991,7 @@ class Visits(Profiles):
         self.assertEqual(look.same_claims({"events": [None], "costs": [None, 3]}), [])
         with mock.patch.object(lookmarks, "target", side_effect=AssertionError):   # one import's rows aren't gone through pair by pair
             self.assertEqual(look.same_claims(data(*[row(n, 1, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)])), [])
-        with mock.patch.object(look, "PAIRS_MOST", 7):   # many copies: found up to the ceiling
+        with mock.patch.object(look, "PAIRS_MOST", 7):   # weakened: a low ceiling, so few rows reach it; many copies are found up to it
             self.assertEqual(len(look.same_claims(data(*[row(n, 1 + n % 2, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)]))), 7)
 
     def test_a_claim_from_two_files_is_listed_until_answered(self):
