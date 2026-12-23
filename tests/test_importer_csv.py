@@ -12,6 +12,7 @@ FIX = os.path.join(ROOT, "tests", "fixtures", "csv")
 sys.path.insert(0, ROOT)
 
 from server.importers import csv_labs   # noqa: E402
+from server.importers.common import Check   # noqa: E402
 
 
 def fixture(*names):
@@ -328,6 +329,33 @@ class Layouts(Written):
         f = self.write("q.csv", 'Date,Test,Value,Unit,Range\n2025-02-01,Potassium,"3,2",mmol/L,"3,5 - 5,1"\n')
         p = series(csv_labs.parse(f)["data"], "Potassium, Blood")["pts"][0]
         self.assertEqual(p[1:5], [3.2, 3.5, 5.1, "L"])
+
+    def test_a_comma_is_read_as_the_file_shows(self):
+        """"1,250" was 1.25 in every file with tabs or semicolons. Its other numbers now say whether a comma is decimal;
+        where they don't, or say both, it's kept as text and said."""
+        head = "Date\tTest\tValue\tUnits\tReference Range\n2025-01-01\tVitamin B12\t1,250\tpg/mL\t{}\n"
+        ask = ('n.tsv: the file\'s other numbers don\'t settle whether the comma in a number like "1,250" groups thousands or is a decimal '
+               "comma, so they weren't read. A value like that is kept as text, not charted.")
+        for rng, other, x, hi in (("200 - 1,100", "Hemoglobin\t14.2\tg/dL\t", 1250, 1100),   # a value with a decimal point
+                                  ("200 - 1,100", "Potassium\t4\tmmol/L\t3.5 - 5.1", 1250, 1100),   # a range
+                                  ("200 - 1,100", "Ferritin\t1,234.5\tng/mL\t", 1250, 1100),
+                                  ("0,2 - 1,1", "Potassium\t4\tmmol/L\t", 1.25, 1.1),
+                                  ("", "Ferritin\t1.234,5\tng/mL\t", 1.25, None), ("", "CRP\t<0,500\tmg/L\t", 1.25, None),
+                                  ("", "Sodium\t140\tmmol/L\t", None, None),   # nothing says
+                                  ("", "TSH\t2.345\tmU/L\t", None, None),   # (as unsure as the comma)
+                                  ("", "Hemoglobin\t14.2\tg/dL\t13,5 - 17,5", None, None)):   # both
+            f = self.write("n.tsv", head.format(rng) + f"2025-01-01\t{other}\n")
+            out = csv_labs.parse(f)
+            b12 = next(s for s in out["data"]["labs"] if "B12" in s["name"])
+            if x is None:
+                self.assertEqual((b12["pts"], [t[1] for t in b12["txt"]]), ([], ["1,250"]), other)
+                self.assertEqual(out["warnings"], [ask, "1 value couldn't be read as a number, so it was kept as text, not charted: "
+                                                        "n.tsv line 2 ('1,250')."], other)
+                self.assertIsInstance(out["warnings"][0], Check)   # open on the review
+            else:
+                self.assertEqual((b12["pts"][0][1], b12["pts"][0][3], out["warnings"]), (x, hi, []), (rng, other))
+        f = self.write("s.csv", "Date;Test;Value;Low;High\n2025-01-01;Platelets;1,250;150;400\n2025-01-01;Potassium;4;3.5;5.1\n")
+        self.assertEqual(csv_labs.parse(f)["data"]["labs"][0]["pts"][0][1:5], [1250, 150, 400, "H"])   # its limits' own columns
 
     def test_no_thousands_after_a_leading_zero(self):
         """#859: "0,500" was 500 in a comma-delimited file that writes decimal points (a leading 0 read as a thousands
