@@ -780,6 +780,18 @@ class View(unittest.TestCase):
         self.assertEqual(sent, [("GET", "/repos/sanguity/sanguity/releases/latest", ["Accept", "User-Agent"])], "nothing about the server")
         self.assertEqual([c["host"] for c in self.view(self.robin)["updates"]["contacts"]], ["api.github.com"])
 
+    def test_a_prerelease_is_told_of_its_release(self):
+        """Someone testing 0.4.0-rc.1 hears of 0.4.0, and of anything after it, but not of what came before."""
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM meta WHERE k=?", (updates.META,))
+        for current, latest, newer in (("0.4.0-rc.1", "0.4.0", True), ("0.4.0-rc.1", "0.4.1", True), ("0.4.0-rc.1", "0.3.7", False),
+                                       ("0.4.0", "0.4.0", False), ("0.4.0", "0.4.1", True), ("nightly", "0.4.0", False)):
+            dbm.meta_set(db, updates.META, json.dumps({"checked": dbm.now(), "latest": latest, "url": updates.RELEASES_PAGE}))
+            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": current}), mock.patch.object(updates, "on", lambda: True):
+                self.assertIs(updates.state(db)["newer"], newer, (current, latest))
+
     def test_one_click_update_is_listed_with_the_update_check(self):   # #1598
         """One-click update's pull from ghcr.io (the Docker daemon's, which the app asks the updater for) is the update
         check's kind, switched with it, and listed with its contacts."""
