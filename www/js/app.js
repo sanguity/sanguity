@@ -84,12 +84,12 @@ function switchTab(t, view, push) {
 }
 /* the records bar: its period, on every tab and view with time that follows it (#171); each tab's own filters are in
    the tab (the Timeline's kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192).
-   Not on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
+   Not on a profile with no records at all (recordless), nor on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
    called as a tab is switched to and as Costs draws a view. Shown again, its Since buttons are fitted to the row,
    which they can't be while it's hidden (core.js presetsFit) */
 function periodBar() {
   const f = $(".filters"), t = state.tab, was = f.style.display === "none";
-  const off = t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
+  const off = recordless() || t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
   f.style.display = off ? "none" : "";
   if (was && !off && booted) presetsFit();
 }
@@ -231,6 +231,7 @@ const TAB_SHOWS = {overview: ["events", "labs", "medications"], health: ["events
   timeline: ["events", "medications", "journal"], documents: ["events"], words: ["labs"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
 storeOn(STORE_PARTS, parts => {
   if (parts.has("medications")) doseOffer();
+  if (booted) periodBar();   // the first record, or none left
   if (booted && TAB_SHOWS[state.tab].some(p => parts.has(p))) keepFocus(renderAll);
 });
 /* no records to show (an empty profile, none shared, or an error): a message instead of the tabs, and none of the
