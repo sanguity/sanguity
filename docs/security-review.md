@@ -2385,9 +2385,10 @@ plain on purpose (`AtRest`).
   archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/` are written,
   as plain files, into a new folder beside the data (mode 700). A database with a trigger or table the engine doesn't
   make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
-  never made beside it, or that the file's keys don't open is refused. Too little room is said first. What's said names no
-  word, key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they
-  were, and a restore that waits is cleared only once the words have opened another file. If the file's keys open the
+  never made beside it, or that the file's keys don't open is refused. A backup whose manifest says a later version made it is
+  refused as that, before its contents are judged; only that answer is taken from it. Too little room is said first. What's
+  said names no word, key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use
+  as they were, and a restore that waits is cleared only once the words have opened another file. If the file's keys open the
   records already here (only the key was lost), nothing is unpacked and those stay, as they may be newer.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine

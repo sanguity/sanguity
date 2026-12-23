@@ -59,6 +59,9 @@ from . import config, crypto, db as dbm, offsite
 
 log = logging.getLogger("sanguity.backups")
 
+# What an archive's manifest says it holds. Whatever puts a new folder or file at the top of an archive (CONTENTS, _safe_name)
+# raises it, and has verify go on reading the formats before: a version that doesn't know the new name calls the backup
+# damaged, and a phone's says to update the app only because of the higher number (phone_backup._from_newer)
 FORMAT = 1
 NAME = re.compile(r"^sanguity-backup-\d{8}-\d{6}\.tar\.gz$")
 CONTENTS = ("profiles", "build", "languages")   # folders under DATA_DIR, besides the database (languages: #1129, ocr.py)
