@@ -612,6 +612,13 @@
     return ev.concat(EXTRA.filter(([k]) => c[k] > 0 && !(k === "workouts" && kinds.exercise))
       .map(([k, words, ic, tone]) => ({k, n: c[k], words, mark: () => icon(ic), tone, record: RECORDS.has(k)})));
   }
+  /* where what an import saved (its counts, c) is, each [tab, words], as What's new says it (news.js newsLinks): readings
+     taken at home and a phone's or watch's days are on Body and activity, not in the timeline */
+  const ON_BODY = new Set(["watch_days", "bp_readings", "temp_readings", "glucose_readings", "cgm_days"]);
+  const importLinks = c => {
+    const all = counted(c), body = all.some(x => ON_BODY.has(x.k));
+    return [(!body || all.some(x => !ON_BODY.has(x.k))) && ["timeline", "See them on the timeline"], body && ["health", "See the readings on Body and activity"]].filter(Boolean);
+  };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   // a kind's icon in its colour, by its colour attribute (SVG's presentation of color: the CSS's currentColor, .imp-k)
   const toned = (i, c) => { i.classList.add("imp-k"); i.setAttribute("color", c); return i; };
@@ -1221,7 +1228,7 @@
       j.unit_choices ? node("p", {class: "hint", text: `Your ${j.unit_choices === 1 ? "choice" : "choices"} for ${plural(j.unit_choices, ["test", "tests"])} in another unit ${j.unit_choices === 1 ? "is" : "are"} kept for this profile's later imports.`}) : null,
       j.linked ? node("p", {class: "hint", text: `${plural(j.linked, ["result", "results"])} shown once, as the same result from another source.`}) : null,
       notes(j),
-      node("p", {}, node("a", {href: `index.html?profile=${pid}#timeline`, text: "See them on the timeline"})),   // its profile and tab (#208)
+      node("p", {}, importLinks(c).flatMap(([tab, text], i) => [i ? " · " : null, node("a", {href: `index.html?profile=${pid}#${tab}`, text})])),   // its profile and tab (#208)
       j.import_id != null && items.length ? rqOffer(pid, j.import_id) : null,
       asideOffer(pid, j.aside, "over"));   // (#1887) what the read set aside stays offered once the import is saved
     result(card, said);
@@ -1229,11 +1236,11 @@
     // (#360: it can't be reversed): the card stays as it is
     const what = items.map(li => li.textContent);
     const most = counted(c).map((x, i) => [x.n, what[i]]).sort((a, b) => b[0] - a[0]).map(x => x[1]);   // the largest first (#497)
-    const labs = c.results > 0 || c.updated > 0, where = labs ? "labs" : "timeline";
+    const labs = c.results > 0 || c.updated > 0, where = labs ? "labs" : importLinks(c)[0][0];
     // (#869: results here updated in place, and nothing else: "Updated 4 lab results.")
     const t = toast(what.length === 1 && (c.updated || c.changed) ? `Updated ${c.updated ? plural(c.updated, ["lab result", "lab results"]) : plural(c.changed, ["record", "records"])}.`
       : what.length ? `Imported ${most.slice(0, 2).join(", ")}${what.length > 2 ? " and more" : ""}.` : "Imported: nothing new.", {
-      actions: [{text: labs ? "Open Labs" : "Open the timeline", href: `index.html?profile=${pid}#${where}`},
+      actions: [{text: labs ? "Open Labs" : where === "health" ? "Open Body and activity" : "Open the timeline", href: `index.html?profile=${pid}#${where}`},
         ...(j.import_id != null && what.length ? [{text: "Undo…", onClick: () => undoImport(card, pid, j)}] : [])]});
     if (j.import_id != null) {
       tag(card, "saved", j.import_id);   // which import it saved: undone elsewhere, it says so (told, #513)

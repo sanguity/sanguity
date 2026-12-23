@@ -849,6 +849,17 @@ class PageWords(unittest.TestCase):
                                "1 reading taken at home · records of 2026-12-09 · 1 result dated ahead of today",
                                "2 attached files", ""])
 
+    def test_an_imports_card_links_readings_to_body_and_activity(self):
+        """The card (and its toast) once an import is saved, as What's new: the timeline's link only for what it lists"""
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("importLinks(c)", src[src.index('{text: "Imported."}'):])
+        code = src[src.index("  const ON_BODY = "):src.index("  const cap = s =>")].replace("const ON_BODY", "var ON_BODY").replace("const importLinks", "var importLinks")
+        got = page_js("""[{bp_readings: 3}, {watch_days: 2, temp_readings: 1}, {glucose_readings: 4, results: 2}, {watch_days: 2, workouts: 1}, {results: 5}, {}].map(c => importLinks(c).map(l => l.join(": ")))""",
+                      [], "var counted = c => Object.keys(c).map(k => ({k, n: c[k]}));" + code)
+        body, line = "health: See the readings on Body and activity", "timeline: See them on the timeline"
+        self.assertEqual(got, [[body], [body], [line, body], [line, body], [line], [line]])
+
     def test_each_link_opens_where_the_records_are(self):   # home readings aren't in the timeline: they're on Body and activity
         got = page_js("""(tabs => [[{readings: 8}, 0], [{watch_days: 3, kinds: {}}, 0], [{results: 5, kinds: {visit: 1}, readings: 2}, 1], [{results: 5}, 1], [{kinds: {letter: 1}}, 0]]
             .map(([c, flagged]) => newsLinks(c, flagged, tabs).map(l => l[1])).concat([newsLinks({readings: 8}, 0, ["timeline"])]))(["labs", "timeline", "health"])""", NEWS_FILES)
