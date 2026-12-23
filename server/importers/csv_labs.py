@@ -80,6 +80,8 @@ FIELDS = {
 }
 REQUIRED = ("date", "test", "value")
 DESCRIBE = {"date": "the date", "test": "the test name", "value": "the result value"}
+PARTS = {**DESCRIBE, "time": "the time", "unit": "the unit", "range": "the reference range", "low": "the low limit",
+         "high": "the high limit", "flag": "the flag", "panel": "the panel", "lab": "the lab", "loinc": "the LOINC code"}
 
 # a downloadable starting point for hand-made spreadsheets: GET /api/import/templates/lab-results.csv, offered when a
 # spreadsheet is refused (#1383)
@@ -863,6 +865,17 @@ _AFTER_COMMA = re.compile(r"(?:\d{3}\.\d++|\d{1,4})(?:\s*+%|\s*+[A-Za-zµμ][A-Z
 _UNIT_ALONE = re.compile(r"%|[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++", re.ASCII)
 
 
+def _left_columns(header, cols, chosen, rows):
+    """[(field, its column read, [the others])] where more than one column's name is a field's (_columns takes the first): those
+    with anything in them, but for the fields whose column was chosen by hand."""
+    others = collections.defaultdict(list)
+    for k, name in enumerate(header):
+        f = _field(name)
+        if f in cols and f not in chosen and k != cols[f] and k not in cols.values() and any(k < len(c) and c[k].strip() for c in rows):
+            others[f].append(k)
+    return [(f, cols[f], ks) for f, ks in others.items()]
+
+
 class _Commas:
     """(#1383) A comma-delimited file's values written with a comma and no quote marks around them, which split them in two
     ("4,1" as 4 and 1), told by what the rest of its rows hold."""
@@ -953,7 +966,8 @@ def parse(files, mapping=None, header_rows=None):
         except ValueError as e:
             errors.append((rel, str(e)))
             continue
-        found.append((rel, *read))
+        # every column of a file matched by hand was chosen or left out there
+        found.append((rel, set(FIELDS) if per_file and file_map else set(file_map or ()), *read))
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))
@@ -962,7 +976,7 @@ def parse(files, mapping=None, header_rows=None):
         warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
     results = []   # dicts per row, across files
-    for rel, rows, cols, header, above, inside in found:
+    for rel, chosen, rows, cols, header, above, inside in found:
         delim = header.delim
         again = [_names_again(cells, header.cells, cols) for _, cells in rows]
         moved = again.index("moved") if "moved" in again else None
@@ -977,6 +991,13 @@ def parse(files, mapping=None, header_rows=None):
                      f"(line{'s' if n != 1 else ''} {', '.join(str(i) for i in above[:warn.SHOW])}{f' and {more} more' if more > 0 else ''}).")
         for line in inside:
             warn.row('inside a quote mark (") left open on an earlier line', f"{rel} line {line}")
+        for f, k, others in _left_columns(header.cells, cols, chosen, [c for (_, c), named in zip(rows, again) if not named]):
+            name = lambda i: f"“{_named([header.cells[i]])}” (column {i + 1})"   # noqa: E731
+            more = len(others) - SAID_COLUMNS
+            warn.add(Check(f"{rel}: more than one column could be {PARTS[f]}: {name(k)} was read, and "
+                           f"{', '.join(map(name, others[:SAID_COLUMNS]))}{f', and {more} more' if more > 0 else ''} "
+                           f"{'were' if len(others) > 1 else 'was'} left out. If that's the wrong one, take it out of the file and "
+                           f"upload it again."))
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         if delim != ",":
             decimal_comma = _writes_decimal_commas(([get(c, f) for f in ("value", "low", "high")], get(c, "range"))

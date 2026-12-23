@@ -416,6 +416,26 @@ class Layouts(Written):
         self.assertEqual(([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]), ([14.2], ["1l.9"]))
         self.assertEqual(out["warnings"], ["1 value isn't a number, so it was kept as a text result, not charted: n.csv line 2 ('1l.9')."])
 
+    def test_two_columns_for_one_part_are_said(self):
+        """The first of two columns that could be one part of a result is read, and the review says which, before Add."""
+        said = "n.csv: more than one column could be {}: “{}” (column {}) was read, and {} left out. If that's the wrong one, take it out of the file and upload it again."
+        for head, row, want in (
+                ("Name,Date,Test,Result", "Ann Roe,2025-01-01,Potassium,4.4", ("the test name", "Name", 1, "“Test” (column 3) was")),
+                ("Date,Test,Result,Value", "2025-01-01,Potassium,Normal,4.4", ("the result value", "Result", 3, "“Value” (column 4) was")),
+                ("Date Reported,Date Collected,Test,Value", "2025-01-09,2025-01-04,Potassium,4.4", ("the date", "Date Reported", 1, "“Date Collected” (column 2) was")),
+                ("Date,Test,Value,Unit,Normal,Ref Range", "2025-01-01,Potassium,4.4,mmol/L,Yes,3.5-5.1", ("the reference range", "Normal", 5, "“Ref Range” (column 6) was")),
+                ("Date,Test,Value,Value,Level", "2025-01-01,Potassium,4.4,4.5,4.6", ("the result value", "Value", 3, "“Value” (column 4), “Level” (column 5) were"))):
+            out = csv_labs.parse(self.write("n.csv", f"{head}\n{row}\n"))
+            first = out["warnings"][0]
+            self.assertEqual((first, type(first)), (said.format(*want), Check))
+        out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Result,Note\n2025-01-01,Potassium,4.4,,fasting\n"))
+        self.assertEqual(out["warnings"], [], "an empty column leaves nothing out")
+        two = self.write("n.csv", "Date,Test,Result,Value\n2025-01-01,Potassium,Normal,4.4\n")
+        self.assertEqual(csv_labs.parse(two, {"value": "Value"})["warnings"], [], "chosen by hand")
+        wide = csv_labs.parse(self.write("w.csv", "Date,Test," + ",".join(["Value"] * 400) + "\n2025-01-01,Potassium" + ",4.4" * 400 + "\n"))["warnings"]
+        self.assertIn("“Value” (column 15), and 387 more were left out", wide[0])
+        self.assertLess(len(wide[0]), 700)
+
     def test_flag_column_wins_and_words(self):
         f = self.write("f.csv", "Date,Test,Value,Range,Flag\n2025-01-01,A,5,1-10,High\n2025-01-01,B,0.5,1-10,A\n"
                                 "2025-01-01,C,5,1-10,N\n2025-01-01,D,18.1 H,,\n")
