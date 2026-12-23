@@ -1200,6 +1200,23 @@ class Preview(unittest.TestCase):
                     self.save(pid, self.previewed(pid, files)[0])
                     self.assertEqual(sorted(m["name"] for m in summary._medications(assembled(pid), "2026-12-20")), current, n)
 
+    def test_two_health_systems_with_one_id_in_a_mychart_upload_keep_both(self):
+        """Whichever system's record was here first, and whichever has the newer visit."""
+        def record(day, org, allergy, med):
+            return V.visit(day, V.meds(V.med(med, "20250110", i="1")), V.allergies(V.allergy(allergy, "20200101", i="2")), org=org)
+        a, b = record("20260314", "A Health", "Penicillin", "Warfarin"), record("20260614", "B Health", "Latex", "Metformin")
+        later = record("20260914", "A Health", "Penicillin", "Warfarin")
+        export = folder_files(os.path.join(FIX, "epic-mychart", "willowbrook-export"))
+        whole = lambda *docs: {**export, **{f"visit-records/v{n}.xml": x for n, x in enumerate(docs)}}   # noqa: E731
+        for name, steps in (("A's alone, then both", (whole(a), whole(a, b))), ("both, then A's newer one", (whole(a, b), whole(a, b, later)))):
+            with self.subTest(name):
+                pid = self.profile(name)
+                for files in steps:
+                    self.save(pid, self.previewed(pid, files)[0])
+                    d, both = assembled(pid), b in files.values()
+                    self.assertEqual({p["name"] for p in d["problems"]}, {"Allergy: Penicillin"} | ({"Allergy: Latex"} if both else set()))
+                    self.assertEqual(sorted(m["name"] for m in summary._medications(d, "2026-12-20")), ["Metformin", "Warfarin"] if both else ["Warfarin"])
+
     def test_another_servers_record_with_the_same_id_is_added_as_its_own(self):   # #967
         """A FHIR resource's key is its plain id, fhir:<type>/<id>, unless one upload mixes servers: clinic B's export
         after hospital A's, with the same ids, was taken for hospital A's records, left out as duplicates (#955 stops it

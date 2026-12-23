@@ -465,6 +465,34 @@ class Parse(Tmp):
         self.assertEqual(meds, {("Warfarin 5 mg", ""): "Active", ("Aspirin 81 mg", ""): "Active"})
         self.assertFalse([w for w in said if w.startswith("Left out of the current")])
 
+    def test_two_health_systems_entries_with_one_id_are_both_kept(self):
+        """Ids are compared with whose they are: of an allergy at each of two systems, one was dropped, unsaid."""
+        def record(day, org, problem, allergy, med, flu, relative, st="active"):
+            return V.visit(day, V.problems(V.problem(problem, "20200101", st, i="1")), V.allergies(V.allergy(allergy, "20200101", st, i="2")), V.meds(V.med(med, "20250110", st=st, i="3")),
+                           V.vaccines(V.vaccine(flu, "20251002", st, i="4")), V.family(V.relative("MTH", [relative], i="5")), org=org)
+        a = record("20260314", "A Health", "Asthma", "Penicillin", "Warfarin", "Flu", "Stroke")
+        b = record("20260614", "B Health", "Gout", "Latex", "Metformin", "Tetanus", "Gout")
+        for order in ((a, b), (b, a)):
+            meds, problems, vaccines, family, _ = self.lists(*order)
+            self.assertEqual(meds, {("Warfarin", ""): "Active", ("Metformin", ""): "Active"})
+            self.assertEqual([n for n, _ in problems], ["Allergy: Latex", "Allergy: Penicillin", "Asthma", "Gout"])
+            self.assertEqual((vaccines, sorted(c for _, c in family)), (["Flu", "Tetanus"], [["Gout"], ["Stroke"]]))
+        # what one system withdraws, or no longer lists, stays the other's
+        withdrawn = record("20260914", "B Health", "Gout", "Latex", "Metformin", "Tetanus", "Gout", "nullified")
+        meds, problems, vaccines, _, _ = self.lists(a, b, withdrawn)
+        self.assertEqual((meds, problems, vaccines), ({("Warfarin", ""): "Active"}, [("Allergy: Penicillin", "Active"), ("Asthma", "Active")], ["Flu"]))
+        # two exports whose records name no health system: each export's are its own
+        d = self.tmp()
+        for name, r in (("one", a.replace("A Health", "")), ("two", b.replace("B Health", ""))):
+            copy_tree(FIXTURE, os.path.join(d, name))
+            shutil.rmtree(os.path.join(d, name, "visit-records"), True)
+            os.makedirs(os.path.join(d, name, "visit-records"))
+            with open(os.path.join(d, name, "visit-records", "v.xml"), "w", encoding="utf-8") as f:
+                f.write(r)
+        out = epic.parse(reg.files_in(d))
+        self.assertEqual(sorted(p["name"] for p in out["data"]["problems"]), ["Allergy: Latex", "Allergy: Penicillin", "Asthma", "Gout"])
+        self.assertEqual({x["status"] for x in out["data"]["details"].values() if x.get("type") == "med"}, {"Active"})
+
     def test_what_a_visit_withdraws_is_gone(self):
         """An entry nullified, negated or entered in error at a later visit was skipped there and kept from the visit
         before, as Active."""
