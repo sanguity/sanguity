@@ -229,8 +229,9 @@ def apart(a, b):
 
 def runs(s, day):
     """Whether a span is current on day (YYYY-MM-DD), or will be: the records give it no end (or say it's active beside a
-    later strength: "still", until its own end where it has one)."""
-    return bool(s.get("open") or (s.get("still") and not (s.get("until") and s["until"] <= day)))
+    later strength: "still"), or one after day ("until": an end given by the person, or by records that don't list it as
+    stopped already)."""
+    return bool(s.get("open") or (s["until"] > day if s.get("until") else s.get("still")))
 
 
 def current(m, day):
@@ -255,11 +256,13 @@ def _stop(spans):
     return max([s["to"] for s in spans if s["stopped"]] + [s["until"] for s in spans if s.get("still")])
 
 
-def _end(s, day, reason=""):
-    """Span s stopped by the person on day."""
+def _end(s, day, reason="", given=True):
+    """Span s stopped by the person, on day (given), or on no day they gave."""
     s.pop("still", None)
     s.pop("until", None)
     s.update(to=max(day, s["from"]), open=False, stopped=True, status="Stopped", **({"reason": reason} if reason else {}))
+    if given:
+        s["until"] = s["to"]
 
 
 def _lay_out(key, g):
@@ -294,6 +297,8 @@ def _lay_out(key, g):
                 and all(apart(m["title"], x["title"]) and not (x["dose"] and m["dose"].lower() == x["dose"].lower() and (m["end"] or _stopped(m["status"])))
                         for m in merged[i + 1:]):
             span.update(still=True, **({"until": x["end"]} if x["end"] else {}))
+        if stopped and x["end"] and not _stopped(x["status"]):
+            span["until"] = to
         prev = spans[-1] if spans else None
         if prev and prev["dose"].lower() == span["dose"].lower() and prev["title"].lower() == span["title"].lower() \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
@@ -660,7 +665,8 @@ def _span(f, title):
     to = f.get("stop") or (f["start"] if stopped else None)
     return {"from": f["start"], "to": to, "open": to is None, "stopped": stopped, "dose": f.get("dose") or "",
             "title": title, "status": f.get("status") or "", "prescriber": f.get("prescriber") or None,
-            "sources": [], "ids": [], "rxnorm": None, **({"reason": f["reason"]} if stopped and f.get("reason") else {})}
+            "sources": [], "ids": [], "rxnorm": None, **({"until": to} if f.get("stop") else {}),
+            **({"reason": f["reason"]} if stopped and f.get("reason") else {})}
 
 
 def _own_med(row):
@@ -711,18 +717,21 @@ def apply(m, row):
             others = [s for s in beside(spans) if s is not at and s["from"] <= ch["stop"]]   # (stopped in every strength)
             at.update(to=max(ch["stop"], at["from"]), open=False, stopped=True)
             at.pop("still", None)
-            at.pop("until", None)
+            at["until"] = at["to"]
             for s in others:
                 _end(s, ch["stop"], ch.get("reason"))
         elif not stop and _stopped(ch.get("status") or ""):
             others = [s for s in beside(spans) if s is not at]
             at.update(to=at["to"] or at["from"], open=False, stopped=True)
             for s in [at, *others]:
-                _end(s, s["to"] or s["from"])
+                _end(s, s["to"] or s["from"], given=False)
             at["status"] = ch["status"]
         elif not stop and ("stop" in ch or ch.get("status")):   # its stop taken away, or a status that isn't: taken still
             nxt = spans[spans.index(at) + 1]["from"] if at is not spans[-1] else None
             at.update(to=nxt, open=nxt is None, stopped=False)
+            at.pop("until", None)
+        elif "stop" not in ch and _stopped(ch.get("status") or ""):   # (marked stopped, whatever end the records give)
+            at.pop("until", None)
         m["start"] = min([s["from"] for s in spans] + [f["t"] for f in m.get("fills") or []])
         m["stop"] = _stop(spans)
     m.update({k: ch[k] for k in ("route", "note") if ch.get(k)})
@@ -750,7 +759,7 @@ def again(m, periods):
         before = spans[i - 1] if i else spans[0]
         spans.insert(i, {"from": a["from"], "to": to, "open": to is None, "stopped": bool(to), "dose": before.get("dose") or "",
                          "title": before.get("title") or m.get("name") or "", "status": "Stopped" if to else "",
-                         "prescriber": before.get("prescriber"), "sources": [], "ids": [], "rxnorm": None, "again": True,
+                         "prescriber": before.get("prescriber"), "sources": [], "ids": [], "rxnorm": None, "again": True, **({"until": to} if to else {}),
                          **({"reason": a["reason"]} if to and a.get("reason") else {})})
     m["stop"] = _stop(spans)
     return m
@@ -990,7 +999,7 @@ def _day_given(day, what):
 
 def mark_stopped(db, pid, who, key, day, reason=""):
     """(#1161) Stopped taking: the medication of this key (your own or the records') stopped on day, with the
-    person's reason or none. It must be current (its latest span open). LookupError: no such medication. -> what its
+    person's reason or none. It must be current (current()); a stop to come gives way to this one. LookupError: no such medication. -> what its
     entry had of TAKING before (put_taking() puts it back)"""
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
@@ -1008,9 +1017,9 @@ def mark_stopped(db, pid, who, key, day, reason=""):
         raise LookupError(key)
     before = _taking(body)
     body = dict(body or {"key": key})
-    if body.get("again") and not body["again"][-1]["to"]:
+    if body.get("again") and not (body["again"][-1]["to"] and body["again"][-1]["to"] <= today):
         body["again"] = [*body["again"][:-1], {**body["again"][-1], "to": day, "reason": reason}]
-    elif body.get("stop") or body.get("again"):   # (#1191) stopped before, and the records list it again since: the
+    elif (body.get("stop") and body["stop"] <= today) or body.get("again"):   # (#1191) stopped before, and the records list it again since: the
         # time it's taken since then ends, the stop before kept on the listing it was made on
         if len(body.get("again") or []) >= AGAIN_MAX:
             raise EntryError("It has been stopped and started again too many times to keep another.")

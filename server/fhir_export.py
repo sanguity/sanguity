@@ -797,9 +797,14 @@ def _family(b, data):
                       "condition": conds, "note": [{"text": x["note"]}] if _text(x.get("note")) else []})
 
 
+def _med_status(s):
+    """A span's status, one stopped on a day to come active until then."""
+    return "Active" if s.get("until") and medications.runs(s, clock.today().isoformat()) else s.get("status")
+
+
 def _med_said(s):
     """(#1091) a listing's details as the medications the page shows say its span (medications.py: your changes made)."""
-    return {"instructions": s.get("dose"), "status": s.get("status"), "prescriber": s.get("prescriber"),
+    return {"instructions": s.get("dose"), "status": _med_status(s), "prescriber": s.get("prescriber"),
             "end": s.get("to") if s.get("stopped") else None, "reason": s.get("reason") if s.get("stopped") else None}
 
 
@@ -885,7 +890,7 @@ def _med_own(b, m, own, s, n):
                                      "intent": "order", "medicationCodeableConcept": med, "subject": b.subject(), "authoredOn": t,
                                      "requester": b.party("Practitioner", s.get("prescriber"))}))
             based.append({"reference": "#rx"})
-        status = str(s.get("status") or "").lower()
+        status = str(_med_status(s) or "").lower()
         reason = s.get("reason") if s.get("stopped") else None
         yield _clean({"resourceType": "MedicationStatement", "id": b.rid("MedicationStatement", m["key"], *([s["from"]] if n else [])),
                       "contained": contained,
