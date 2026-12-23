@@ -162,7 +162,7 @@ def create_user(db, username, admin=False):
     """create-user's account (tools/app_test_accounts.py makes its accounts with it too): a one-time password, and with
     admin, the install's first account takes the profiles nobody has access to. Logged as the command line's. Returns
     (user id, one-time password, the profiles it took); exits saying why when it can't be made."""
-    name, claimed = username.strip(), []
+    name, claimed = sec.username_typed(username), []
     temp = accounts.temp_password()
     temp_hash = sec.hash_password(temp)   # (the slow hash before the write lock: the app's writers don't wait on it)
     # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
