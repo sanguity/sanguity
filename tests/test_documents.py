@@ -248,6 +248,32 @@ class DetailsForm(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class SeveralAtOnce(unittest.TestCase):
+    """www/js/doc-bulk.js and documents.js: a change's Undo in its toast (docUndoToast)"""
+
+    PRE = AGAIN_PAGE + """ var TOASTS = [], SENT = [], ANSWERS = [], STORED = 0, announce = t => { TOASTS.push(["said", t]); }, noServer = () => "no server", signedOutToast = () => TOASTS.push(["signed out"]),
+      toast = (t, o = {}) => { TOASTS.push([t, o.action || null]); LAST = o.onAction; }, LAST = null, storeRecords = () => { STORED++; }, sayIn = () => {};
+      api = async (p, o) => { if (o?.method) SENT.push([p, JSON.parse(o.body)]); const [status, body] = o?.method ? ANSWERS.shift() : [200, {docs: []}]; if (!status) throw new Error("down");
+        return {ok: status < 400, status, json: async () => body}; };"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js("(async () => { DATA = {events: [{id: 1}], details: {}}; const settle = async () => { for (let i = 0; i < 100; i++) await null; }; " + body + "})()",
+                       ["dates.js", "documents.js", "doc-bulk.js"], self.PRE)
+
+    def test_a_bulk_change_offers_its_undo(self):
+        got = self.page("""docUI = {wrap: {isConnected: false}}; docBulkUI = {bar: {setAttribute() {}, removeAttribute() {}}}; docSel.add("A"); docSel.add("B");
+          ANSWERS = [[200, {changed: 2, missing: [], undo: "u.1", records: {}}], [0], [400, {detail: "Not this one."}], [401, {}], [200, {restored: 1, kept: 1, records: {}}]];
+          await docBulkSend({kind: "letter"}); const undo = LAST, out = []; for (let i = 0; i < 4; i++) { PROFILE = {id: i < 3 ? 1 : 2}; out.push(await undo() === false); }
+          return [SENT, TOASTS, out, STORED];""")
+        self.assertEqual(got[0], [["profiles/1/documents/bulk", {"docs": ["A", "B"], "kind": "letter"}]] + [["profiles/1/documents/bulk", {"undo": "u.1"}]] * 4)
+        self.assertEqual(got[1], [["Changed 2 documents.", "Undo"], ["no server", None], ["Not this one.", None], ["signed out"],
+                                  ["Undone: 1 document back as it was. 1 document changed since was left as it is.", None]])
+        self.assertEqual(got[2:], [[True, True, True, False], 1], "it stays to press again until done; another profile shown by then isn't given these records")
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class AskedAgain(unittest.TestCase):
     """www/js/documents.js docLoad: a list that couldn't be read is asked for again the next time the tab is drawn or a
     drawer needs it, once each time, never by itself while the server stays down"""

@@ -114,6 +114,8 @@ class Words(unittest.TestCase):
         d = lambda **x: {"action": "documents", "detail": x}
         self.assertEqual(words([d(change="details", count=1), d(change="bulk", count=12), d(change="tag", count=1)]),
                          ["changed a document's details", "changed 12 documents", "changed the document tags"])
+        self.assertEqual(words([d(change="bulk", count=1, undo=True), d(change="bulk", count=12, undo=True)]),
+                         ["undid a change to 1 document", "undid a change to 12 documents"])
 
     def test_documents_linked(self):   # documents 3b (#1766): counts only, never a title, key or reference
         d = lambda **x: {"action": "documents", "detail": x}

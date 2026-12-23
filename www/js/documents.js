@@ -538,7 +538,7 @@ function docRow(r, tagOf) {
       r.snip ? el("span", {class: "doc-snip", text: `in its text: “${r.snip}”`}) : null)), file, offer);
 }
 /* a row's Mark filed: busy while it's sent; the records the reply carries put in place (the list asked again with
-   them), then focus on the next row's button (in the Inbox, the row filed is gone by then), and "Filed." said */
+   them), then focus on the next row's button (in the Inbox, the row filed is gone by then), and "Filed." said, with Undo */
 async function docFile(doc, btn) {
   if (btn.getAttribute("aria-disabled") === "true") return;
   const pid = PROFILE.id, rows = [...docUI.list.querySelectorAll(".doc-row")], i = rows.findIndex(b => b.dataset.doc === doc);
@@ -554,10 +554,31 @@ async function docFile(doc, btn) {
   if (!j?.records) { location.reload(); return; }
   const had = btn.isConnected && document.activeElement === btn;
   storeRecords(j.records);
-  toast("Filed.");
+  docUndoToast("Filed.", j.undo, pid);
   await docFocusFirst(pid, next);
   // none left to go to (the Inbox emptied): its view's button, not nowhere
   if (had && state.tab === "documents" && (!document.activeElement || document.activeElement === document.body)) document.getElementById("docViewInbox")?.focus();
+}
+/* text in a toast, with Undo when the change's reply gave one (undo: the server's, signed, sent back as it is to the
+   profile it was made on, pid): each document still as the change left it goes back to what it was, in the Inbox where
+   it was. Refused or not reached: said, and the Undo stays to press again */
+function docUndoToast(text, undo, pid) {
+  toast(text, undo ? {action: "Undo", onAction: async () => {
+    let r, j;
+    try { r = await api(`profiles/${pid}/documents/bulk`, {method: "POST", body: JSON.stringify({undo})}); j = await r.json().catch(() => ({})); }
+    catch (err) { toast(noServer()); return false; }
+    if (r.status === 401) { signedOutToast(); return false; }
+    if (!r.ok) { toast(typeof j.detail === "string" ? j.detail : `Couldn't undo it (${r.status}).`); return false; }
+    const n = +j.restored || 0, k = +j.kept || 0;
+    const kept = k ? `${docCount(k)} changed since ${k === 1 ? "was left as it is" : "were left as they are"}.` : "";
+    if (PROFILE?.id === pid && j.records) {
+      storeRecords(j.records);
+      docLoad();
+      const e = drawer.classList.contains("open") && state.selEv != null ? byId.get(state.selEv) : null;
+      if (e?.doc) drawerKeep(() => openEvent(e));   // (not over words typed in it)
+    }
+    toast(n ? `Undone: ${docCount(n)} back as ${n === 1 ? "it was" : "they were"}.${kept && " " + kept}` : `Nothing was undone${kept ? ": " + kept : "."}`);
+  }} : {});
 }
 /* (documents 4, #1402) a catalogue's suggestions, as the server serves them (only while the document is in the Inbox):
    {date?, from?, title?}, each kept only when it's a string (the date a real day, YYYY-MM-DD: never one said as

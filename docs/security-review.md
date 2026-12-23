@@ -1479,6 +1479,8 @@ plain on purpose (`AtRest`).
   a Title or Date set in Details is also the `edit` line any correction writes.
 - **Several at once** (`POST …/documents/bulk`): the reply's `missing` lists the ids sent that aren't (or are no longer)
   a listed document of this profile, another profile's the same as a made-up one, so it tells nothing of other profiles.
+  Its reply's `undo` (a Mark filed's too) is signed for the profile (`doccat.change_undo`), checked before it's unpacked,
+  and puts back only what is still as that change left it.
 - **Export and restore** (`export.py`, `doccat.for_export`, `from_export`, `restore`): Export everything carries the
   rows (`data.json` `docCatalog`, each by its record's key, its tags by name) and the tags (`docTags`), as every editor's
   export carries the records. Loading one (`server.manage import`, or an editor's upload on the import page) is
