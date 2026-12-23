@@ -1373,6 +1373,16 @@ class SignInEnded(unittest.TestCase):
                 read = run.split(",")[0] + ")"
                 self.assertEqual(page_js(f"{read}.catch(e => [e.message, WENT])", [name + ".js"], pre), ["signed out", ["login.html"]])
 
+    def test_a_server_not_reached_is_said_in_plain_words(self):
+        words = "Couldn't reach the server: check the connection and try again."
+        out = self.util("const at = field => ({closest: () => ({querySelector: () => field})}); return [noServer(), noServer(null), noServer({closest: () => null}), noServer(at(null)), noServer(at({}))];")
+        self.assertEqual(out, [words] * 4 + [words + " What you typed is still here."])
+        away = "noServer = () => 'plain words'; SERVER.data = 0; return get('profiles/1/data')"   # the records page's own requests, whoever says what went wrong
+        self.assertEqual(away_page(away.replace("noServer", "globalThis.noServer")), "plain words")
+        for name in os.listdir(os.path.join(WWW, "js")):
+            with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                self.assertNotRegex(f.read(), r"""reach the server: ["'] \+ \w+\.message""", name)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

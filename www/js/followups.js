@@ -32,7 +32,7 @@ async function ownSend(method, path, body, msg, again = null, fail = "Couldn't s
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${path}`, {method, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { free(); say(noServer(msg), true); return null; }
   if (!r.ok) {
     free();
     const said = typeof j.detail === "string" ? j.detail : `${fail} (${r.status}).`;
@@ -51,7 +51,7 @@ async function ownSend(method, path, body, msg, again = null, fail = "Couldn't s
 function staleSaid(msg, said, again) {
   sayIn(msg, [said + " What you typed here isn't kept when you do. ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
     let r;
-    try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    try { r = await api(`profiles/${PROFILE.id}/data`); } catch (err) { sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) { sayIn(msg, `Couldn't load it again (${r.status}).`, true); return; }
     await recordsAgain(r.status === 204 ? noRecords() : await r.json());
     drawerForget(msg);   // (drawn over by its own button: not asked)

@@ -547,7 +547,7 @@ async function docFile(doc, btn) {
   const undo = () => { btn.removeAttribute("aria-disabled"); btn.removeAttribute("aria-busy"); };
   let r, j;
   try { r = await api(`profiles/${pid}/documents/${encodeURIComponent(doc)}/details`, {method: "PUT", body: JSON.stringify({filed: true})}); j = await r.json().catch(() => ({})); }
-  catch (err) { undo(); toast("Couldn't reach the server: " + err.message); return; }
+  catch (err) { undo(); toast(noServer()); return; }
   if (r.status === 401) { undo(); signedOutToast(); return; }
   if (!r.ok) { undo(); toast(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`); return; }
   if (PROFILE?.id !== pid) return;   // another profile since: its page is drawn already
@@ -585,7 +585,7 @@ async function docSuggest(r, use, btn) {
   const undo = () => { for (const b of both) b.removeAttribute("aria-disabled"); btn.removeAttribute("aria-busy"); };
   let res, j;
   try { res = await api(`profiles/${pid}/documents/${encodeURIComponent(doc)}/details`, {method: "PUT", body: JSON.stringify(body)}); j = await res.json().catch(() => ({})); }
-  catch (err) { undo(); toast("Couldn't reach the server: " + err.message); return; }
+  catch (err) { undo(); toast(noServer()); return; }
   if (res.status === 401) { undo(); signedOutToast(); return; }
   if (!res.ok) { undo(); toast(typeof j.detail === "string" ? j.detail : `Couldn't save it (${res.status}).`); return; }
   if (PROFILE?.id !== pid) return;   // another profile since: its page is drawn already

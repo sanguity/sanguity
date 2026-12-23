@@ -53,7 +53,7 @@ function ecgBody(e, d) {
       const w = await r.json();
       if (!holder.isConnected) return;   // the drawer moved on
       holder.replaceChildren(...ecgRecording(e, d, w, holder.clientWidth));
-    } catch (err) { if (holder.isConnected) msg.textContent = "Couldn't load the recording: " + err.message + "."; }
+    } catch (err) { if (holder.isConnected) msg.textContent = "Couldn't load the recording: " + err.message.replace(/\.?$/, "."); }
   })();
   return out;
 }

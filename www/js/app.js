@@ -411,7 +411,7 @@ const loaded = (() => {
     }
     // asked once more; still not loaded, the defaults are used, said so, and nothing is called in range or saved over (RANGES_LOST)
     if (!await settingsLoad() && !await settingsLoad()) { RANGES_LOST = true; MISSED.add("settings"); }
-  } catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard("Records", "Couldn't load the records: " + e.message); return; }
+  } catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard("Records", e.message === noServer() ? noServer() : "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
   if (typeof sgEarlyEnd === "function") sgEarlyEnd();   // (#1321, cold load 3b) early.js's answers nobody took, let go

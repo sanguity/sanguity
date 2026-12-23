@@ -200,7 +200,7 @@ function prepPart(u) {
     if (at !== drawerNow() || !sect.isConnected) return;
     const msg = el("p", {class: "hint prep-msg", role: "status"});
     sect.replaceChildren(drawerSect(PREP_HEAD), msg); sect.dataset.state = "failed";
-    sayIn(msg, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true);
+    sayIn(msg, err instanceof TypeError ? noServer(msg) : err.message, true);
   });
   return sect;
 }
@@ -265,7 +265,7 @@ async function prepSend(method, path, body, msg, pid = PREP_AT.pid()) {
     const n = ++prepAsked, b = typeof body === "function" ? body() : body;
     let r, j;
     try { r = await api(`profiles/${pid}/prep${path}`, {method, body: b ? JSON.stringify(b) : undefined}); j = await r.json().catch(() => ({})); }
-    catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+    catch (err) { sayIn(msg, noServer(msg), true); return null; }
     if (!r.ok) return {refused: r.status, said: typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`};
     prepKeep(n, j, pid);
     return j;
@@ -425,7 +425,7 @@ async function prepPullForm(sect, u) {
     sayIn(line, "Loading…", false, {say: false});
     let r, c;
     try { r = await api(`profiles/${pid}/prep/${p.id}/candidates`); c = await r.json().catch(() => ({})); }
-    catch (err) { if (here()) sayIn(line, "Couldn't reach the server: " + err.message, true); return; }
+    catch (err) { if (here()) sayIn(line, noServer(line), true); return; }
     if (!here()) return;
     const said = typeof c.detail === "string" ? c.detail : `Couldn't load the list (${r.status}).`;
     if (r.status === 404) { await prepRead().catch(() => null); if (adds.isConnected) prepDraw(sect, u, {say: said, bad: true, focus: "head"}); return; }
@@ -522,7 +522,7 @@ function prepAfterOpen(id, o = {}) {
     if (at !== drawerNow() || !sect.isConnected) return;
     const msg = el("p", {class: "hint prep-msg", role: "status"});
     sect.replaceChildren(drawerSect("After your visit"), msg); sect.dataset.state = "failed";
-    sayIn(msg, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true);
+    sayIn(msg, err instanceof TypeError ? noServer(msg) : err.message, true);
   });
 }
 /* the after view from PREP.view; o.focus: a selector in it to focus ("head": its heading); o.say, o.bad: said on its line;
@@ -676,7 +676,7 @@ function prepMatchPart(sect, p, editor, msg, o = {}) {
           if (!await prepChange(sect, null, msg, "PUT", `/${p.id}`, {visit: {id: v.id}}, {paint: drop, focus: "[data-prep-unmatch]", say: "Matched."})) prepOffers.delete(p.id);
         })})); }));
     if (wait) (box.querySelector("[data-prep-match]") || line).focus();
-  }, err => { if (box.isConnected) sayIn(line, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true); });
+  }, err => { if (box.isConnected) sayIn(line, err instanceof TypeError ? noServer(line) : err.message, true); });
   return box;
 }
 /* (§5.5) in a visit's drawer (drawer.js openEvent): the visit prep matched to it, a line that opens its after view;
@@ -708,7 +708,7 @@ function prepMissingOpen(id, o = {}) {
     if (at !== drawerNow() || !sect.isConnected) return;
     const msg = el("p", {class: "hint prep-msg", role: "status"});
     sect.replaceChildren(drawerSect(PREP_MISSING), msg); sect.dataset.state = "failed";
-    sayIn(msg, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true);
+    sayIn(msg, err instanceof TypeError ? noServer(msg) : err.message, true);
   });
 }
 /* the missing view from PREP.view; o.focus: a selector in it ("head": its heading); o.say, o.bad: said on its line.

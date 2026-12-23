@@ -258,7 +258,7 @@ async function doseSend(path, opts, msg, after) {
   let r, j;
   const pid = PROFILE.id;
   try { r = await api(`profiles/${pid}/medications/doses${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   free();
   if (r.status === 409 && Array.isArray(j.unseen)) {   // (#1669) said in the form, kept as typed; pressed again, it's logged
     sayIn(msg, j.detail, true);

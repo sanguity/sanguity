@@ -81,7 +81,7 @@ function openRename(anchor, kind, key) {
       if (!res.ok) { failed(typeof j.detail === "string" ? j.detail : `Couldn't save the name (${res.status}).`); return; }
       r.done(j, key);
       afterRename(kind, key, at, box);
-    } catch (e) { failed("Couldn't reach the server: " + e.message); }
+    } catch (e) { failed(noServer(msg)); }
   };
   const box = el("form", {class: "rename-box", role: "dialog", "aria-label": `Rename ${shown}`, popover: "manual"},
     el("label", {}, el("span", {text: `Show “${original}” as`}), input),

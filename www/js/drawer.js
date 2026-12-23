@@ -552,7 +552,7 @@ function openResultDayForm(box, target, ev, shown, opener) {
     sayIn(msg, "Saving…");
     let r, j;
     try { r = await api(`profiles/${PROFILE.id}/edits/result-day`, {method: "POST", body: JSON.stringify(payload)}); j = await r.json().catch(() => ({})); }
-    catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
     if (j?.records) free();
     const targetId = j?.records?.edits?.find(x => x.id === j.id)?.ids?.[0];
@@ -868,7 +868,7 @@ function docDeletePart(e, d) {
       if (again && (again.status === 200 || again.status === 204) && PROFILE?.id === pid) await recordsAgain(again.status === 200 ? await again.json() : noRecords());
       await docFocusFirst(pid);
     } catch (err) {
-      if (at === drawerNow()) { sayIn(msg, "Couldn't reach the server: " + err.message, true); button.focus(); }
+      if (at === drawerNow()) { sayIn(msg, noServer(msg), true); button.focus(); }
     } finally { button.removeAttribute("aria-disabled"); }
   });
   return {part: [el("div", {class: "btns doc-del"}, button), msg]};
@@ -1123,7 +1123,7 @@ async function sendEdit(path, opts, msg, reopen) {
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/edits${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the edit (${r.status}).`, true); return; }
   if (j?.records) free();   // (else the page again: left busy)
   afterEdit(reopen, j, reopen.from || msg, at);
@@ -1138,7 +1138,7 @@ async function keyDocSend(path, opts, msg, e, from = msg) {   // from: the form 
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/keydocs${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   if (!r.ok) { free(); sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
   if (j?.records) free();   // (else the page again: left marked)
   afterEdit({event: e.id}, j, from, at);

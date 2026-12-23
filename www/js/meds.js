@@ -598,7 +598,7 @@ async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/medications/reminders${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); const said = "Couldn't reach the server: " + err.message; sayIn(msg, said, true); return said; }
+  catch (err) { free(); const said = noServer(msg); sayIn(msg, said, true); return said; }
   free();
   if (!r.ok) {
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`;
