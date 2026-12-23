@@ -1785,6 +1785,12 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got, [["flagged on its report as high", "flagged on its report as high, range 8.5 to 10.5"], ["above its range", "above its range, 8.5 to 10.5"], ["below its range", "below its range, 8.5 to 10.5"],
                                ["flagged on its report as low"] * 2, ["flagged on its report as high", "flagged on its report as high, range up to 14"]])
 
+    def test_one_result_isnt_said_to_have_stayed(self):
+        say = lambda *v: page_js("(() => { useDates('UTC', 'mdy'); const s = {name: 'Hemoglobin', unit: 'g/dL', pts: %s.map((v, i) => Object.assign([null, v, 12, 16, '', String(v)], {ts: Date.UTC(2026, i, 5, 12)}))}; return labFinding(s, s.pts); })()"   # noqa: E731
+                                 % json.dumps(v), SAY_FILES, SAY_PAGE)
+        self.assertEqual(say(14), "Hemoglobin was within its reference range at its one result in this period, on Jan 5, 2026")
+        self.assertEqual(say(14, 13), "Hemoglobin stayed within its reference range over this period")
+
     def test_a_lab_day_offers_a_new_date_once(self):
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
             drawer = f.read()

@@ -169,6 +169,7 @@ function labFinding(s, pts, upTo = Infinity) {
     : bare ? `${name}: ${bare} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} came with no reference range`
     : vague ? `${name}: ${vague} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} may be in or out of ${vague === 1 ? "its" : "their"} range, given only as above or below a number`
     : back ? `${name} has been within its reference range since ${zdate(back.ts).toLocaleDateString(undefined, {month: "long", year: "numeric"})}, after ${flagged.length} result${flagged.length === 1 ? "" : "s"} outside it in this period`
+    : pts.length === 1 ? `${name} was within its reference range at its one result in this period, on ${fmtD(pts[0].ts)}`
     : `${name} stayed within its reference range over this period`;
 }
 /* the decimals a result is printed with, so a median or a change is said to the same places ("14.8", "0.91", "4,5"), by
