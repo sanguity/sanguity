@@ -909,6 +909,19 @@ def start_app():
         raise SystemExit("The test server couldn't bind a port in 5 tries.")
     for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
         logging.getLogger(name).addHandler(AppLog())
+
+    def keep_fresh():
+        """The fresh check of each sign-in made here kept from running out as a part goes on (it lasts 5 minutes), so a
+        check's own tidying (deleting the profile it made) isn't refused; one a check puts at 0, to be asked, stays 0."""
+        while not srv.should_exit:
+            time.sleep(30)
+            try:
+                con = dbm.connect()
+                con.execute("UPDATE sessions SET verified_at=? WHERE verified_at > ?", (dbm.now(), dbm.now() - 280))
+                con.close()
+            except Exception as e:   # (the folder gone as the run ends, or the database busy: the next turn)
+                print(f"  keep_fresh: {type(e).__name__}")
+    threading.Thread(target=keep_fresh, daemon=True).start()
     return srv, f"http://127.0.0.1:{port}"
 
 
