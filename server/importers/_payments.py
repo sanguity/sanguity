@@ -19,7 +19,7 @@ import re
 import unicodedata
 
 from ._claims import hkey
-from .common import too_much_money
+from .common import Check, too_much_money
 
 MAX_ROWS = 50_000
 MAX_OFFERED = 500
@@ -304,6 +304,16 @@ def payment(d, payee, amount, account, memo, category, keys, hsa=None, key=None)
     if hsa:
         p["hsa"] = hsa
     return p
+
+
+def mostly_refunds(payments):
+    """The warning for a file whose chosen rows are mostly money in, two or more, or None: some cards write what was paid as
+    plus amounts, which OFX and QIF read as refunds."""
+    n = sum(p["amount"] < 0 for p in payments)
+    if n < 2 or n * 2 <= len(payments):
+        return None
+    return Check(f"{n} of the {len(payments)} payments chosen are money in by this file's signs, so they're counted as refunds. Some cards write what you "
+                 "paid that way: if these are payments, cancel this file and use the card's CSV download, whose review can turn the signs.")
 
 
 def applied(choice, read, kept, left_out):

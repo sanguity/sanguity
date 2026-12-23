@@ -57,13 +57,15 @@ def _codes(cc):
     return out
 
 
-def _amounts(adjudications, big):
+def _amounts(adjudications, big, currencies=None):
     """{category code: summed amount} over a list of adjudication or total entries; one too large to be an amount
-    (_claims.money) left out, counted in big[0]."""
+    (_claims.money) left out, counted in big[0]; the currencies they give added to currencies, when given."""
     out = {}
     for a in adjudications or []:
         if not isinstance(a, dict) or not isinstance(a.get("amount"), dict):
             continue
+        if currencies is not None and isinstance(a["amount"].get("currency"), str):
+            currencies.add(a["amount"]["currency"].strip().upper()[:3])
         for code in _codes(a.get("category")):
             if (m := _claims.money(a["amount"])) is None:
                 big[0] += 1
@@ -222,7 +224,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
             if n in claim_of and n not in names_of(r):
                 for own in names_of(r):
                     replaced_by.setdefault(own, claim_of[n])
-    costs, superseded, no_date, big = [], 0, 0, [0]
+    costs, superseded, no_date, big, currencies = [], 0, 0, [0], set()
     for r in sorted(live, key=lambda x: rkey(x)):
         gone = next((replaced_by[n] for n in sorted(names_of(r)) if n in replaced_by), None)
         items = [i for i in r.get("item") or [] if isinstance(i, dict)]
@@ -242,7 +244,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
         insurer = _name(idx.name(r.get("insurer"), r) or payor) or "Insurance"
         prov = _name(idx.name(r.get("provider"), r) or idx.name(r.get("facility"), r))
 
-        totals, line_sums = _amounts(r.get("total"), big), _amounts([a for i in items for a in i.get("adjudication") or []], big)
+        totals, line_sums = _amounts(r.get("total"), big, currencies), _amounts([a for i in items for a in i.get("adjudication") or []], big, currencies)
 
         def pick(*codes_):
             for src in (totals, line_sums):
@@ -338,6 +340,8 @@ def add_claims(eobs, idx, rkey, b, warnings):
     if no_date:
         warnings.append(f"{no_date} claim{'s' if no_date != 1 else ''} had no service date and "
                         f"{'were' if no_date != 1 else 'was'} left out.")
+    if said := _claims.currency_said(currencies):
+        warnings.append(said)
     if big[0]:   # (release 0.3.0) read as 0.0, unsaid, before
         warnings.append(_claims.too_large_left_out(big[0]))
     return costs

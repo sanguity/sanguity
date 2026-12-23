@@ -29,7 +29,7 @@ import io
 import re
 
 from . import csv_labs as _csv
-from ._claims import DENIED as _DENIED, Claims, hkey, nice_drug, stage
+from ._claims import DENIED as _DENIED, Claims, currency_of, currency_said, hkey, nice_drug, stage
 from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
 
 NAME = "claims-csv"
@@ -182,6 +182,17 @@ def _missing_message(rel, header, cols):
             f"such as {examples}, or choose the columns by hand. Columns found: {found}.")
 
 
+def currency_column(header, cols):
+    """The index of a spreadsheet's Currency column, or None."""
+    return next((i for i, h in enumerate(header) if i not in cols.values() and _csv._norm(h) in ("currency", "currency code")), None)
+
+
+def row_currencies(cells, column, amounts):
+    """The currencies a row names: in its Currency column (column: its index, or None), else by its amounts' own signs."""
+    said = currency_of(cells[column]) if column is not None and column < len(cells) else None
+    return {said} if said else {currency_of(a) for a in amounts}
+
+
 def _rows(rel, path, mapping):
     lines = _csv._read_text(path).split("\n")
     h = _header(lines)
@@ -222,6 +233,8 @@ def _money(s, decimal_comma):
     s = s.strip("()")
     if s in ("", "-", "—", "–", "n/a", "N/A"):
         return 0.0
+    if decimal_comma and re.fullmatch(r"[-+]?[1-9][0-9]{0,2}(?:\.[0-9]{3})+", s):   # "1.250" beside "1.250,00": in thousands, as money has two decimals
+        s = s.replace(".", "")
     x = number_text(s, decimal_comma)
     if x is None:
         return None
@@ -242,8 +255,9 @@ def parse(files, mapping=None, insurer=None):
         except ValueError as e:
             errors.append((rel, str(e)))
             continue
-        _not_read(warn, rel, header, cols, rows)
-        found.append((rel, rows, cols))
+        currency = currency_column(header, cols)
+        _not_read(warn, rel, header, cols, rows, {currency})
+        found.append((rel, rows, cols, currency))
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))
@@ -252,7 +266,8 @@ def parse(files, mapping=None, insurer=None):
         warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
     claims = collections.OrderedDict()   # claim number (or row) -> rows, in file order
-    for rel, rows, cols in found:
+    currencies = set()
+    for rel, rows, cols, currency in found:
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         amounts = [get(c, f) for _, c in rows for f in ("billed", "paid", "owe", "ded")]
         decimal_comma = any(re.search(r"\d,\d{2}\)?$", a) for a in amounts) and \
@@ -284,6 +299,7 @@ def parse(files, mapping=None, insurer=None):
             if big:   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
                 warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", f"{where} ({get(cells, big[0])!r})")
                 continue
+            currencies |= row_currencies(cells, currency, [get(cells, f) for f in amt])
             end = _csv._timestamp(get(cells, "end"), "", order) if get(cells, "end") else None
             row = {"t": t, "end": end, "provider": get(cells, "provider"), "desc": get(cells, "desc"),
                    "code": get(cells, "code"), "status": get(cells, "status"), "kind": get(cells, "kind"),
@@ -291,6 +307,8 @@ def parse(files, mapping=None, insurer=None):
             group = ("claim", row["insurer"], row["claim"]) if row["claim"] else ("row", rel, line)
             claims.setdefault(group, []).append((rel, row))
 
+    if said := currency_said(currencies):
+        warn.add(said)
     out = Claims(NAME, ("row", "rows"))
     out.over([x for came in claims.values() for x in came])
     dead, rows_of = out.dead, {group: out.settled(came) for group, came in claims.items()}
