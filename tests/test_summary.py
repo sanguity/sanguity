@@ -1790,7 +1790,7 @@ class SayTrue(unittest.TestCase):
                     s, text = self.build(pid)
                     self.assertEqual((len(s["out_of_range"]), "not judged here" in text), (1 if x or want == a else 0, want == unknown))
 
-    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # (as test_share_links': skipped only off CI)
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, as test_share_links' (in CI a missing node fails)
     def test_the_page_says_a_range_not_known_apart_from_one_not_given(self):
         from pagejs import page_js
         page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
