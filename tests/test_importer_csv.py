@@ -447,6 +447,22 @@ class Layouts(Written):
         for value in ("9 or 90 A", "4.1 final", "13.8 see note 2", "4.1 yes", "4.1 no", "4.1 y", "1l.9 A", "4.1 A 5.2"):
             self.assertIsNone(read(value)[0], value)
 
+    def test_the_rows_unit_spelled_two_ways_is_one(self):
+        def read(value, unit, test="Probe"):
+            row = {"test": test, "date": "2025-01-01", "value": value, "unit": unit}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"]
+        for a, b in (("K/uL", "K/mcL"), ("K/mcL", "10^9/L"), ("mcg/dL", "ug/dL"), ("sec", "seconds"), ("Million/uL", "M/uL"), ("Mill/mcL", "10*6/uL"),
+                     ("units/L", "U/L"), ("IU/L", "U/L"), ("mg/g creat", "mg/g"), ("Thousands/uL", "Tsd/µl"), ("%", "% of total Hgb"), ("Bil/L", "K/uL"),
+                     ("mg/24 hours", "mg/24h"), ("ng/mL", "ug/L"), ("mL/min/1.73 m2", "mL/min/1.73m2"), ("mU/L", "uIU/mL"), ("T/L", "10^12/L")):
+            self.assertEqual((read("5 " + a, b), read("5 " + b, a)), ((5, b), (5, a)), (a, b))
+        for a, b in (("mg/dL", "mg/L"), ("mg/dL", "mmol/L"), ("K/uL", "M/uL"), ("ug/dL", "mg/dL"), ("ng/mL FEU", "ng/mL DDU"), ("U/L", "U/mL"),
+                     ("mEq/L", "mmol/L"), ("%", "g/dL"), ("T/L", "K/uL"), ("g/L", "10^9/L"), ("ug/mg creat", "mg/mmol creat")):
+            self.assertEqual((read("5 " + a, b)[0], read("5 " + b, a)[0]), (None, None), (a, b))
+        self.assertEqual(read("4 mEq/L", "mmol/L", "Potassium"), (4, "mmol/L"))   # one unit for this test
+        for u in ("5 EU", "5 AU", "5 percent", "5 s/co ratio"):   # and with no unit of its own
+            self.assertEqual(read(u, "")[0], 5)
+
     # units as a US, a UK and a German sheet write them in the value's own cell, and others labs print
     UNITS = ("g/dL|mg/dL|K/uL|K/mcL|M/mcL|x10^3/mcL|x10E3/uL|x 10(3)/uL|10*3/uL|10*6/uL|x10*3/uL|Thousand/uL|Thousands/uL|Thousand/mcL|"
              "Million/uL|Millions/uL|Mill/uL|cells/mcL|cells/uL|/mcL|/uL|10^3 cells/uL|%|fL|pg|mEq/L|U/L|IU/L|units/L|mcg/dL|ug/dL|ng/mL|pg/mL|"

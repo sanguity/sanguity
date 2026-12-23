@@ -35,8 +35,8 @@ import unicodedata
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, Check, NUMBER, NotRead, comparator, flag_known, flag_word, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
-                     range_part, range_text, report_flag, series_name, unit_norm)
+from .common import (BOUNDS, Check, NUMBER, NotRead, canonical_lab, comparator, flag_known, flag_word, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
+                     range_part, range_text, report_flag, series_name)
 
 NAME = "csv"
 LABEL = "Lab results spreadsheet (CSV)"
@@ -521,7 +521,7 @@ _TRAILING_FLAG = re.compile(r"(?<!\S)(HH|LL|H|L|(?i:high|low))\s*+\*?$")   # a f
 # (_is_unit) what's a unit written alone after its number, in lower case, "u" for a "µ"
 _UNITS_ALONE = frozenset("""% g gm gms gram grams mg mcg ug ng pg fg kg lb lbs l dl ml ul mcl nl pl fl mol mmol umol nmol pmol fmol meq mosm iu ui miu
     mui uiu uui kiu u mu uu ku kua units unit sec secs seconds sek s min minutes h hr hrs hours mm cm in mmhg kpa bpm ph ratio index titer copies
-    cells hpf lpf cfu feu ai mom gpl mpl apl inr mg% g% gm% vol%""".split()) | {"mm hg"}
+    cells hpf lpf cfu feu eu au ru percent inch inches ai mom gpl mpl apl inr mg% g% gm% vol%""".split()) | {"mm hg", "cu mm", "s/co ratio", "index value", "arb units"}
 _POWER = re.compile(r"(?:x ?)?10(?: ?[\^*(e] ?| )\d{1,2}\)?(?!\d)|x ?10\d{0,3}(?!\d)", re.ASCII)   # "x10^3", "10*6", "10 9", "x 10(3)", "x103", "x1000"
 _COUNT = re.compile(r"1(?:\.73|0{0,3})(?!\d)|(?:12|24|48|72)(?!\d)", re.ASCII)   # what a unit counts per: "1.73 m2", "24 h", "100 WBC", "1h"
 _UNIT_WORD = re.compile(r"[a-z%]{1,14}\.?(?:[\^*]?[23])?", re.ASCII)   # "mg", "tsd.", "mm3", "m^2"
@@ -563,6 +563,26 @@ def _is_unit(s, touching=False):
     return bool(rest) and _unit_part(first, True) and all(_unit_part(p, False) for p in rest)
 
 
+# (_same_unit) spellings common.unit_norm leaves as they are, in what it's given
+_RESPELL = [(re.compile(rx), to) for rx, to in (
+    (r"µ|μ", "u"), (r"mcg", "ug"), (r"mcl", "ul"), (r"\b(?:thousands?|thous|tsd\.?)/", "k/"), (r"\b(?:millions?|mill|mio\.?)/", "m/"),
+    (r"\b(?:billions?|bil|mrd\.?|gpt)/", "10^9/"), (r"\b(?:trillions?|tpt|t)/", "10^12/"), (r"\bunits?\b", "u"), (r"\buiu/ml|\buu/ml|\bmiu/l", "mu/l"),
+    (r"(\d) ?(?:hours|hrs?)\b", r"\1h"), (r"(?<=/)(?:hours|hrs?)\b", "h"), (r"(/m?m?g) (?:creatinine|creat|crea|krea|cr)$", r"\1"),
+    (r"^% ?(?:of )?(?:total )?(?:hgb|hb|hemoglobin|a1c|hba1c)$", "%"))]
+
+
+def _same_unit(a, b, test):
+    """Whether two units are one spelled two ways, for a test (mEq/L is mmol/L for sodium): units.py's rule that a value in
+    one is the same number in the other."""
+    from .. import units
+    if len(a) > 60 or len(b) > 60:
+        return False
+    a, b = (" ".join(u.lower().split()) for u in (a, b))
+    for rx, to in _RESPELL:
+        a, b = rx.sub(to, a), rx.sub(to, b)
+    return units.exact_factor(canonical_lab(test), a, b) == 1
+
+
 def _flag_words(words):
     """The words where they're a flag common.report_flag knows ("H", "(A)", "Critical high"), else None. A yes or no is one only
     in a flag's own column."""
@@ -571,11 +591,11 @@ def _flag_words(words):
     return said if w and flag_known(w) and w not in ("y", "yes", "true", "no", "false", "<", ">") else None
 
 
-def _after_number(rest, unit, touching):
+def _after_number(rest, unit, touching, test=""):
     """(the unit, the flag) of what follows a value's number, "" for none: the row's own unit again or, where it has none, a
     unit (_is_unit), and a flag alone, after it or before it ("mg/dL H", "H mg/dL"). None where it isn't understood whole."""
     def is_unit(u):
-        return unit_norm(u) == unit_norm(unit) if unit else _is_unit(u, touching)
+        return _same_unit(u, unit, test) if unit else _is_unit(u, touching)
     words = rest.split()
     if len(rest) > 80 or len(words) > 8 or touching and words[0] == "l":   # ("1l": as likely 11)
         return None
@@ -1137,7 +1157,7 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
     unread = [("value", reported)] if gone else []   # printed as numbers but unread, each kept and said (#859)
     flag_text = get("flag")
     if x is not None and rest:
-        read = _after_number(rest, unit, not reported[_VALUE_RE.match(reported).start(3) - 1].isspace())
+        read = _after_number(rest, unit, not reported[_VALUE_RE.match(reported).start(3) - 1].isspace(), test)
         if read:   # "5.2 mg/dL", "18.1 H", "18.1 g/dL H"
             unit, flag_text = unit or read[0], flag_text or read[1]
         else:   # "1 of 3", "2+ casts", "1O.2", "9 or 90": text, never its first number
