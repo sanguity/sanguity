@@ -34,7 +34,7 @@ a factor of 1, the values as reported. An exact factor always wins: a choice is 
 lengths are never named so: conversions() puts them in the person's unit already. pair and holds are the one rule,
 shared with an import's review (unitreview.py, needs-a-look 5).
 """
-import functools, math, re
+import functools, math, re, unicodedata
 from decimal import Decimal
 
 from .importers import common
@@ -46,10 +46,11 @@ _VOL = {"l": 0, "dl": -1, "ml": -3, "ul": -6, "fl": -15}
 _COUNTS = {"10*9/l": "k/ul", "x10e9/l": "k/ul", "10^9/l": "k/ul", "giga/l": "k/ul",
            "10*12/l": "m/ul", "x10e12/l": "m/ul", "10^12/l": "m/ul", "tera/l": "m/ul"}
 # counts of cells per volume, only to tell which are one unit (may_alias): they're never converted or joined by themselves
-_CELLS = {"": 0, "cell": 0, "cells": 0, "#": 0, "k": 3, "thou": 3, "thousand": 3, "tsd": 3,
-          "m": 6, "mill": 6, "million": 6, "millions": 6, "mio": 6, "t": 12, "10*6": 6, "x10e6": 6, "10^6": 6}
-_CELLS_VOL = {**_VOL, "mcl": -6, "mm3": -6, "cmm": -6, "cumm": -6, "nl": -9, "pl": -12}
-_COUNTISH = re.compile(r"(?:x?\d[\d*^e.,]*|\W+|(?:cell|th|ts|mil|mio)[a-z]*)\Z")   # an amount that reads as a count, its size not known
+_CELLS = {"": 0, "#": 0, "k": 3, "thou": 3, "thousand": 3, "thousands": 3, "tsd": 3, "m": 6, "mil": 6, "mill": 6, "million": 6, "millions": 6, "mio": 6,
+          "bil": 9, "billion": 9, "giga": 9, "t": 12, "trillion": 12, "tera": 12}
+_CELLS_VOL = {**_VOL, "mcl": -6, "microliter": -6, "microlitre": -6, "mm3": -6, "cmm": -6, "cumm": -6, "nl": -9, "pl": -12}
+_TEN = re.compile(r"10(?:[*^e(+]+(\d{1,2})\)?|(0*))")   # a power of ten: "10*3", "10(3)", "10e+3", "1000"
+_COUNTISH = re.compile(r"(?:\d[\d*^e.,()+-]*|\W+|(?:th|ts|mil(?!li(?!on))|mio)[a-z]*)\Z")   # an amount that reads as a count, its size not known
 
 # canonical test (lab-aliases.json) -> (conventional unit, SI unit, molar mass in g/mol or None for a prefix change only)
 TESTS = {
@@ -140,22 +141,31 @@ def _says(u):
 
 
 def _count(canon, u):
-    """What unit u says as a count of cells per volume: its power of ten per litre, "?" for another amount per
-    volume ("copies/mL", "g/L", which may be giga or grams), "count" for one that reads as a count, or None."""
-    top, slash, bottom = _unit(canon, u).partition("/")
+    """What unit u says as a count of cells per volume: its power of ten per litre, however that's written, "count" for
+    one that reads as a count of a size not known, or None for anything else ("copies/mL", "%", "g/L")."""
+    if str(u or "")[:100].replace(" ", "") == "G/L":   # giga per litre: "g/L" is grams
+        return 9
+    top, slash, bottom = _unit(canon, str(u or "")[:100]).replace("per", "/", 1).partition("/")
     if not slash or bottom not in _CELLS_VOL:
         return None
-    return _CELLS[top] - _CELLS_VOL[bottom] if top in _CELLS else "count" if _COUNTISH.match(top[:50]) else "?"
+    top = re.sub(r"\(?cells?\)?", "", top)
+    top = re.sub(r"^[x×](?=.)", "", re.sub(r"[⁰¹²³⁴-⁹]+", lambda m: "^" + unicodedata.normalize("NFKC", m[0]), top))
+    ten = _TEN.fullmatch(top)
+    size = _CELLS.get(top) if ten is None else int(ten[1]) if ten[1] else 1 + len(ten[2])
+    return size - _CELLS_VOL[bottom] if size is not None else "count" if _COUNTISH.match(top) else None
 
 
-def may_alias(canon, ua, ub):
+def may_alias(canon, ua, ub, said=False):
     """(#1648) Whether a person may say ua and ub are one unit written two ways (joined by a factor of 1): only where
     this table can't place both (_placed: "mg per dL" beside "mg/dL", never "mmol/L" beside "mg/dL"), never two a power of
     ten apart, nor a percent beside a ratio of units (Owner question 6 (b)), nor a "log", FEU or DDU beside a unit without.
-    Two counts of cells per volume: only where both are known and are one ("cells/uL" beside "/uL")."""
+    A count of cells per volume: only beside one of a size known to be the same ("cells/uL" beside "/uL"). said: the
+    person has said so already, which holds unless both sizes are known and differ."""
     ca, cb = _count(canon, ua), _count(canon, ub)
-    if ca is not None and cb is not None and (ca, cb) != ("?", "?"):
-        return ca == cb != "count"
+    if isinstance(ca, int) and isinstance(cb, int):
+        return ca == cb
+    if not said and (ca is not None or cb is not None):
+        return False
     if (_placed(canon, ua) and _placed(canon, ub)) or _apart_by_ten(ua, ub) or _says(ua) != _says(ub):
         return False
     a, b = str(ua or "").strip(), str(ub or "").strip()
@@ -182,7 +192,7 @@ def holds(said, canon, unit, to):
     else None (asked again)."""
     said = said or {}
     if (said.get("choice") == "alias" and common.unit_key(said.get("to_unit")) == common.unit_key(to)
-            and may_alias(canon, unit, to)):
+            and may_alias(canon, unit, to, said=True)):
         return "alias"
     return "apart" if said.get("choice") == "apart" else None
 
@@ -395,7 +405,7 @@ def annotate(data):
         f = lab_factor(_canon(s), s["unit"], to)
         if f is not None:
             s["join"] = [to, _num(f)]
-        elif s.get(ALIAS) and common.unit_key(s[ALIAS]) == common.unit_key(to) and may_alias(_canon(s), s["unit"], to):
+        elif s.get(ALIAS) and common.unit_key(s[ALIAS]) == common.unit_key(to) and may_alias(_canon(s), s["unit"], to, said=True):
             s["join"] = [to, 1.0]   # (#1648) the person's word: one unit, the values as reported
             c = conversions(_canon(s), to)   # in the person's units as the chart's first is
             if c:
