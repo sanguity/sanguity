@@ -879,16 +879,6 @@ class Runs(RunCase):
             self.assertEqual(ocr._turn(db), ocr.TICK)
         logged.assert_called_with("document rules")
 
-    def test_dry_names_the_first_ten_documents_when_asked(self):
-        r = self.call("eddie", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True})
-        self.assertEqual(r.status_code, 200, r.text)
-        got = r.json()
-        self.assertEqual(got["would"], {"docs": 12, "tags": 12, "kind": 10, "from": 12})
-        self.assertEqual(len(got["titles"]), 10, "a bounded list")
-        self.assertLessEqual(set(got["titles"]), {f"Paper {i}" for i in range(1, 13)})
-        self.assertNotIn("titles", self.apply(True).json(), "only when asked for")
-        self.assertEqual(self.call("kim", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True}).status_code, 403)
-
     def test_each_documents_text_is_read_alone(self):   # the step holds one document's text at a time, never its batch's
         self.make_rule()
         added = [self.add(f"Letter {n} (fictional).pdf", f"Fictional letter {n}") for n in range(6)]
@@ -1211,6 +1201,16 @@ class Applying(RouteCase):
                     db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["eddie"], self.pid))
                     db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (UID["eddie"], self.pid))
                 self.assertEqual((r.status_code, count()), (want, before), (role, method, url, r.text[:120]))
+
+    def test_dry_names_the_first_ten_documents_when_asked(self):
+        r = self.call("eddie", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual(got["would"], {"docs": 12, "tags": 12, "kind": 10, "from": 12})
+        self.assertEqual(len(got["titles"]), 10, "a bounded list")
+        self.assertLessEqual(set(got["titles"]), {f"Paper {i}" for i in range(1, 13)})
+        self.assertNotIn("titles", self.apply(True).json(), "only when asked for")
+        self.assertEqual(self.call("kim", "POST", f"{self.base}/{self.a}/apply", {"dry": True, "titles": True}).status_code, 403)
 
     def test_dry_counts_and_writes_nothing(self):
         before, logged = self.bodies(), len(self.logged())
