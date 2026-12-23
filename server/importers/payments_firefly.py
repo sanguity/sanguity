@@ -36,7 +36,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import hkey
-from .common import MAX_MONEY, says_a_date, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-firefly"
 LABEL = "Firefly III"
@@ -187,7 +187,7 @@ def parse(files, choose=None, hints=()):
     heads = {rel for rel, path in _csv._candidates(files) if _header(_head(path))}
     for rel in sorted(files):
         if rel not in heads:
-            warn.add(NOT_FIREFLY.format(rel=rel))
+            warn.add(NotRead(NOT_FIREFLY.format(rel=rel), rel))
     if not heads:
         raise ValueError(NO_FIREFLY)
     found, n = [], 0

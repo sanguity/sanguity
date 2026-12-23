@@ -40,7 +40,7 @@ from . import _ofx
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import hkey
-from .common import MAX_MONEY, says_a_date, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-ofx"
 LABEL = "OFX or QFX"
@@ -183,7 +183,7 @@ def _files(files):
     for rel in sorted(files):
         how = _ofx.kind(rel, _head(rel, files[rel]))
         if not how:
-            warn.add(NOT_OFX.format(rel=rel))
+            warn.add(NotRead(NOT_OFX.format(rel=rel), rel))
             continue
         with open(files[rel], "rb") as f:
             raw = f.read(_ofx.MAX_BYTES + 1)

@@ -709,17 +709,17 @@ class Unread(_Files, unittest.TestCase):
     def test_past_the_cap_it_is_said(self):   # 5
         ccda = reg.get("ccda")
         many = self.on_disk({"summary.xml": self.CCD, **{f"l{i:03}.csv": LAB_CSV for i in range(400)}})
-        names, unchecked, _ = reg.unread(many, ccda)
+        names, unchecked = reg.unread(many, ccda)
         self.assertEqual((len(names), len(unchecked)), (300, 100))
         self.assertIn("l004.csv and 295 more, and other files that weren't checked.",
-                      reg.unread_said([n for n, _ in names], True))
+                      reg.unread_said([(x[0], x[2]) for x in names], True))
         texts = self.on_disk({"summary.xml": self.CCD, "labs.csv": LAB_CSV,
                               **{f"n{i:03}.txt": b"a note\n" for i in range(300)}})
-        names, unchecked, _ = reg.unread(texts, ccda)
-        self.assertEqual(([n for n, _ in names], len(unchecked)), (["labs.csv"], 1))
+        names, unchecked = reg.unread(texts, ccda)
+        self.assertEqual(([x[0] for x in names], len(unchecked)), (["labs.csv"], 1))
         for prefix in ("", "Health/"):
             pdfs = self.on_disk({"summary.xml": self.CCD, **{f"{prefix}{i:02}.pdf": QUEST for i in range(9)}})
-            names, unchecked, _ = reg.unread(pdfs, ccda)
+            names, unchecked = reg.unread(pdfs, ccda)
             self.assertEqual((len(names), len(unchecked)), (5, 4))
         self.assertEqual(reg.unread_said([], True), "Some files weren't checked, so some may not have been read. "
                          "Sanguity reads one kind of file at a time: add any you're missing again by themselves.")
@@ -779,7 +779,7 @@ class Unread(_Files, unittest.TestCase):
         mod = reg.get("pdf-labs")
         files = self.on_disk({f"r/{i:02}.pdf": QUEST for i in range(40)})
         with mock.patch.object(mod, "_pages", side_effect=AssertionError("extracted")):
-            self.assertEqual(reg.unread(files, mod), ([], [], []))
+            self.assertEqual(reg.unread(files, mod), ([], []))
 
     def folder(self, at, files):
         return {f"{at}/{n}": b for n, b in files.items()}
@@ -865,20 +865,24 @@ class Unread(_Files, unittest.TestCase):
         self.assertNotIn("Not read", j["message"])
 
     def test_a_claims_spreadsheet_that_lacks_a_column_beside_one_that_is_read(self):
-        for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (LAB_CSV, "csv"), (self.PAY, "payments-csv")):
+        missing = "Not read in this import: b.csv. Something Sanguity needs from it, such as a column, is missing."
+        for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (self.PAY, "payments-csv"), (LAB_CSV, "csv")):
             pid = fresh()
             files = {"good.csv": good, "b.csv": self.SHORT}
             j = read(pid, files)
             self.assertEqual((j["importer"], j.get("unread")), (importer, ["b.csv"]), j)
             self.assertEqual(len(j["check"]), 1, j["check"])   # said once, in the open, with the reason
-            self.assertTrue(j["check"][0].startswith("Not read: b.csv has no column for"), j["check"])
-            self.assertIn("Columns found: Date of Service, Billed, Plan Paid.", j["check"][0])
+            if importer == "csv":   # its note would offer to match the columns, which this file isn't given
+                self.assertEqual(j["check"], [missing])
+                self.assertFalse([w for w in j["warnings"] if w.startswith("Not read: ")], j["warnings"])
+            else:
+                self.assertTrue(j["check"][0].startswith("Not read: b.csv has no column for"), j["check"])
+                self.assertIn("Columns found: Date of Service, Billed, Plan Paid.", j["check"][0])
             save(pid, j)
             self.assertEqual(history.entries(db, pid)[0]["not_read"], ["b.csv"])
             again = read(pid, files)   # where the review's notes aren't shown, it's named all the same
             jobs.confirm(db, pid, again["id"], ROBIN["id"])
-            self.assertTrue(run(pid, again["id"])["message"].endswith(
-                "Not read in this import: b.csv. Something Sanguity needs from it, such as a column, is missing."))
+            self.assertTrue(run(pid, again["id"])["message"].endswith(missing))
 
     def test_no_advice_that_cant_work(self):
         j = read(fresh(), {"summary.xml": self.CCD, "b.csv": self.SHORT})
@@ -926,7 +930,8 @@ class Unread(_Files, unittest.TestCase):
     def test_a_spreadsheet_that_isnt_text_beside_a_good_one(self):
         bad = b"\xff\xfeabc,def\n1\x00\xd8"   # a UTF-16 mark before what isn't UTF-16
         for good, importer in ((self.CLAIMS_CSV, "claims-csv"), (LAB_CSV, "csv"), (self.PAY, "payments-csv")):
-            self.assertEqual(self.unread_of({"good.csv": good, "bad.csv": bad}, importer), [])
+            with mock.patch.object(reg.log, "exception"):   # detect's traceback, which is expected here
+                self.assertEqual(self.unread_of({"good.csv": good, "bad.csv": bad}, importer), [])
 
     def test_what_an_export_upload_leaves_behind_is_shown_open(self):
         d = json.loads(EMPTY_EXPORT["data.json"])
