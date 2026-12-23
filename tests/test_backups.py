@@ -1010,6 +1010,58 @@ class Backups(unittest.TestCase):
         self.assertEqual(days, {"2024-03-09": 3, "2024-03-10": 1, "2024-03-11": 1, "2024-03-12": 1}, days)
         self.assertEqual(backup._tables(rx.Store("5").db), backup._tables(other.db), "the second profile's too")
 
+    def test_9d_the_receiver_stopped_while_it_moves_a_restore_in(self):
+        """Stopped at any step of moving a restored backup's data in, the receiver goes on at its next start: the restored
+        data ends in place and today's in a before-restore folder (a stop near the end moved the restored data aside too,
+        and put nothing in its place)."""
+        top = os.path.join(TMP, "receiver-9d")
+
+        def put_file(p, text):
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(text)
+
+        def all_of(d):
+            return {os.path.relpath(os.path.join(r, n), d): read(os.path.join(r, n)).decode() for r, _, ns in os.walk(d) for n in ns}
+        inside = {"watch.db": "restored", "raw/2026/01/02/a.json.gz": "restored", "profiles/5/watch.db": "restored"}
+        today = {"watch.db": "today", "raw/2026/03/04/b.json.gz": "today", "public/daily.json": "today"}
+        n, stops = 0, 0
+        while True:
+            n += 1
+            folder = os.path.join(top, str(n))
+            with mock.patch.multiple(rx, DATA=folder, KEYS_FILE=os.path.join(folder, "keys", "receiver-secrets.json")):
+                for p, v in today.items():
+                    put_file(os.path.join(folder, p), v)
+                for p, v in inside.items():
+                    put_file(os.path.join(rx.restore_dir(), p), v)
+                put_file(os.path.join(rx.restore_dir(), "restore.json"), '{"profiles": ["", "5"]}')
+                left = [n]
+
+                def dying(real):
+                    def f(*a, **k):
+                        left[0] -= 1
+                        if left[0] == 0:
+                            raise SystemExit("stopped")
+                        return real(*a, **k)
+                    return f
+                with mock.patch.object(rx.shutil, "move", dying(shutil.move)), mock.patch.object(rx.shutil, "rmtree", dying(shutil.rmtree)):
+                    try:
+                        rx.apply_restore()
+                        stopped = False
+                    except SystemExit:
+                        stopped = True
+                if stopped:
+                    stops += 1
+                    time.sleep(1.01) if n == 3 else None   # (a folder of another second, once)
+                    rx.apply_restore()
+                self.assertIsNone(rx.apply_restore(), "once")
+                now = all_of(folder)
+                self.assertEqual({p: v for p, v in now.items() if not p.startswith(("before-restore-", "keys/"))}, inside, n)
+                self.assertEqual({p.split("/", 1)[1]: v for p, v in now.items() if p.startswith("before-restore-")}, today, n)
+            if not stopped:
+                break
+        self.assertEqual(stops, 7, "three moved aside, three in, and the staging folder removed")
+
     # ---------------------------------------------------------------- a file removed while a backup is made (#592)
 
     def photo_entry(self, title):
