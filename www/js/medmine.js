@@ -258,13 +258,15 @@ function medEditForm(m) {
     stopped = el("div", {class: "mm-stopped", hidden: ""}, ...stopFields, reason);
     stopped.box = box;
   }
+  // a new one's Started has today's date in it: said under it, and to a screen reader, till the date is changed
+  const startToday = m ? null : el("p", {class: "hint", id: `mm-today-${uid}`, text: "Today's date is filled in: change it if it was started earlier."});
   const oftenShown = () => { if (often) often.hidden = stopped.box.checked || !!status.value && status.value !== "Active"; };
   status.addEventListener("change", () => { statusHand = true; statusByBox = false; oftenShown(); });
   const form = el("form", {class: "jform", novalidate: true},
     own ? null : el("p", {class: "hint", text: "The records stay as they are; what you change here is kept over them, and a later pull doesn't undo it. Put back as listed takes it away."}),
     field("name", "Name", Object.assign(text("name"), {required: true})), field("strength", "Strength (optional)", text("strength")),
     field("dose", "Dose and instructions (optional)", text("dose")), m ? field("route", "Route (optional)", text("route")) : null,
-    m ? el("div", {class: "jwhen"}, field("start", own ? "Started" : "Started (optional)", el("input", {type: "date", required: own})), stopFields[0]) : field("start", "Started", el("input", {type: "date", required: true})),
+    m ? el("div", {class: "jwhen"}, field("start", own ? "Started" : "Started (optional)", el("input", {type: "date", required: own})), stopFields[0]) : field("start", "Started", el("input", {type: "date", required: true, "aria-describedby": startToday.id})), startToday,
     m ? stopFields[1] : el("div", {class: "btns"}, el("label", {class: "toggle"}, stopped.box, "It has stopped")), stopped,
     m?.spans.some(s => s.again) ? el("p", {class: "hint", text: `These dates are the first time it was taken; it was started again on ${fmtD(m.spans.find(s => s.again).ts)}.`}) : null,
     m ? reason : null, often,
@@ -314,6 +316,12 @@ function medEditForm(m) {
     if (drawerSaved(form, at)) mmOpen(j.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(m ? "Saved." : `${out.name} added.`);
   };
+  if (startToday) inp.start.addEventListener("input", () => {
+    if (!startToday.isConnected) return;
+    startToday.remove();
+    const ids = (inp.start.getAttribute("aria-describedby") || "").split(" ").filter(x => x && x !== startToday.id);
+    if (ids.length) inp.start.setAttribute("aria-describedby", ids.join(" ")); else inp.start.removeAttribute("aria-describedby");
+  });
   // (#1683) a new one's How often From follows its start (a later start: from then; as Add a schedule's), till it's changed
   if (line) inp.start.addEventListener("input", () => { if (!line.fromSet() && /^\d{4}-\d{2}-\d{2}$/.test(inp.start.value)) line.from.value = inp.start.value > zToday() ? inp.start.value : zToday(); });
   body.append(form);

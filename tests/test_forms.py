@@ -47,6 +47,15 @@ class Refused(unittest.TestCase):
         self.assertEqual([sent["said"], sent["last"], sent["invalid"]], ["The server's reason.", True, None], "the server's words by the button")
         self.assertEqual([x["name"] for x in out], ["Fictizol"])
 
+    def test_todays_date_filled_in_as_started_is_said(self):
+        look = """(() => { const i = input('Started'), h = BODY.querySelectorAll('p').find(p => p.textContent.startsWith("Today's date is filled in"));
+            return [h ? h.textContent : null, !!h && (i.getAttribute('aria-describedby') || '').split(' ').includes(h.id), i.getAttribute('aria-describedby')]; })()"""
+        got = page_js(f"""(() => {{ const input = t => document.getElementById(BODY.querySelectorAll('label').find(l => l.textContent === t).getAttribute('for')), out = [];
+            medEditForm(null); out.push({look}); input('Started').value = '2020-01-05'; fire(input('Started'), 'input'); out.push({look});
+            medEditForm({{key: 'k', own: {{id: 1}}, name: 'Fictizol', spans: [{{from: '2026-01-05', to: null}}]}}); out.push({look}); return out; }})()""", FILES, PAGE)
+        self.assertEqual(got[0][:2], ["Today's date is filled in: change it if it was started earlier.", True])
+        self.assertEqual(got[1:], [[None, False, None]] * 2, "gone once the date is changed; none on one being edited")
+
     def test_how_often(self):
         # its fields as they are (meds.js)
         pre = PAGE.replace("var mrFields = () => ({nodes: [], from: {}, given: () => false, read: () => null, fromSet: () => true}), wordsBox", "var wordsBox").replace(", MEDS = []", "")
