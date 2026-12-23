@@ -381,7 +381,7 @@ def parse(files, org=None, tag=None):
                 if x is None:
                     odd_units.add((hit[1].lower(), u, d, said_x))
                     continue
-                x = round(x, 1)
+                x = said_x if x == said_x else round(x, 1)   # as given where nothing was converted
             if hit[1] == "Weight":   # charted with the scale's weights, not as a series
                 clinic_w.setdefault(iso(d)[:16], [iso(d), x, org])
                 continue
