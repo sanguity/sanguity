@@ -224,7 +224,7 @@
   /* ---------------------------------------------------------------- a document's file: sent as an upload of its own */
   async function call(path, opts) {
     const r = await api(path, opts);
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && (opts?.method || "GET") === "GET") { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || "The server answered " + r.status + ".");
     return j;

@@ -744,7 +744,6 @@ function labDayPdf(e) {
     try {
       const send = more => api(`profiles/${PROFILE.id}/summary/lab-day`, {method: "POST", body: JSON.stringify({day, charts, more: added, span: span.value, ...more})});
       const r = await send();
-      if (r.status === 401) { location.replace("login.html"); return; }
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "The PDF couldn't be made."); }
       const blob = await r.blob(), name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "lab-results.pdf";
       const chars = await send({check: true}).then(c => c.ok ? c.json() : {}).then(pdfCharsSaid).catch(() => "");   // what it prints as "?"
@@ -773,7 +772,6 @@ function readResults(e, d) {
     button.setAttribute("aria-disabled", "true");
     try {
       const r = await api(`profiles/${PROFILE.id}/documents/${doc}/read-results`, {method: "POST"});
-      if (r.status === 401) { location.replace("login.html"); return; }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { sayIn(msg, (typeof j.detail === "string" && j.detail) || "Its results couldn't be read.", true); button.focus(); return; }
       await SgDrop.load();
@@ -853,7 +851,6 @@ function docDeletePart(e, d) {
     button.setAttribute("aria-disabled", "true");
     try {
       const r = await api(`profiles/${pid}/documents/${doc}`, {method: "DELETE"});
-      if (r.status === 401) { location.replace("login.html"); return; }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         if (at === drawerNow()) { sayIn(msg, (typeof j.detail === "string" && j.detail) || `Couldn't delete it (${r.status}).`, true); button.focus(); }

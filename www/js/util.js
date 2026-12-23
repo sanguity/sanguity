@@ -123,6 +123,19 @@ document.addEventListener("submit", ev => {
    as often as not: it holds no button. (Flake 18: the visit summary's preview, sent from its timer just after a
    click on Reset to defaults, held that button, and the next click on it did nothing till the preview's answer) */
 const apiHeard = [];
+/* a change refused because the sign-in has ended (the server's "Not signed in.", not a wrong password's 401): its answer
+   says so in the same words on every page, and the page stays, with what's typed on it, rather than going to the
+   sign-in page. sayIn() and toast() give those words their link, the sign-in in a new tab (signInWords) */
+const SIGN_IN_AGAIN = "Sign in again in a new tab";
+const SIGNED_OUT = `Your sign-in has ended. ${SIGN_IN_AGAIN}, then try again: this page stays as it is.`;
+async function signedOutAnswer(r) {
+  if (r.status !== 401) return r;
+  const j = await r.clone().json().catch(() => null);
+  return j?.detail !== "Not signed in." ? r
+    : new Response(JSON.stringify({...j, detail: SIGNED_OUT}), {status: 401, headers: {"Content-Type": "application/json"}});
+}
+const signInWords = text => !String(text).includes(SIGNED_OUT) ? [text] : String(text).split(SIGN_IN_AGAIN)
+  .flatMap((t, i) => i ? [el("a", {href: "login.html", target: "_blank", rel: "noopener", text: SIGN_IN_AGAIN}), t] : [t]);
 const DEMO_TOAST_MS = 10000;
 let demoSaidAt = 0;
 function sgDemoSaid(words) {
@@ -133,8 +146,9 @@ function sgDemoSaid(words) {
 const api = (path, {reads = false, ...opts} = {}) => {
   const change = !!opts.method && opts.method !== "GET" && opts.method !== "HEAD";
   const once = change ? onceKey(path, opts) : {}, mine = once["X-Sanguity-Once"] ? ONCE : null;
-  const got = fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
+  const sent = fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
     headers: {...(change ? {"X-Sanguity": "1", "Content-Type": "application/json", ...once} : {}), ...opts.headers}});
+  const got = change ? sent.then(signedOutAnswer) : sent;
   if (mine) got.then(() => { if (ONCE === mine) ONCE = null; }, () => {});   // answered: the same again is a create of its own
   if (change && !reads && !opts.headers?.["X-Sanguity-Background"]) sendingFrom(got);
   // (demo mode) a change a person made that the demo refuses says so, once; the page's own (background) calls never do
@@ -308,7 +322,7 @@ function sayIn(m, text, bad = false, {repeat = true, say = true} = {}) {
   if (!m) return;
   if (m.getAttribute("role") === "status") m.removeAttribute("role");
   const was = m.textContent;
-  m.replaceChildren(...[].concat(text == null ? [] : text).map(t => typeof t === "string" ? plainText(t) : t));   // (#1818) a name in it shown as typed
+  m.replaceChildren(...[].concat(text == null ? [] : text).flatMap(t => typeof t === "string" ? signInWords(t) : t).map(t => typeof t === "string" ? plainText(t) : t));   // (#1818) a name in it shown as typed
   m.classList.toggle("bad", !!bad);
   if (say && m.textContent && (repeat || m.textContent !== was)) announce(m.textContent, {error: !!bad});
   if (was && m.textContent !== was) announce.unsay(was);   // (#1744: the old words, an error say, aren't left to be heard beside the new)
@@ -781,6 +795,7 @@ const toast = (() => {
   return (text, {action, onAction, actions = [], timeout = 10000} = {}) => {
     make();
     if (!list) { announce(text); return {close() {}, node: null}; }
+    if (!action && String(text).includes(SIGNED_OUT)) [action, onAction] = ["Sign in", () => { window.open("login.html", "_blank", "noopener"); }];
     const acts = [...(action ? [{text: action, onClick: onAction}] : []), ...actions];
     const words = el("p", {class: "sg-toast-text", text});
     let left = Math.max(10000, timeout), start = 0, timer = 0, over = false, t = null;

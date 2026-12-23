@@ -1334,5 +1334,45 @@ class ServerAway(unittest.TestCase):
             self.assertEqual(away_page(run + said, ["offline-page.js"]), [])
 
 
+class SignInEnded(unittest.TestCase):
+    """(#1400) A change refused because the sign-in has ended: said in one way on every page, with a link that signs in
+    again in a new tab, and the page stays with what's typed on it"""
+    # util.js's part for this, over a fetch that answers ANSWER [status, detail]
+    PRE = AWAY_PAGE + "var ANSWER = [401, 'Not signed in.'], fetch = async () => new Response(JSON.stringify({detail: ANSWER[1]}), {status: ANSWER[0]});"
+
+    def util(self, run):
+        with open(os.path.join(WWW, "js", "util.js"), encoding="utf-8") as f:
+            src = f.read()
+        cut = lambda a, b: src[src.index(a):src.index(b)]   # noqa: E731
+        code = cut("const apiHeard = [];", "/* (#1206) one create") + "function onceKey() { return {}; } function sendingFrom() {} var ONCE = null, plainText = s => s, announce = Object.assign(() => {}, {unsay() {}});" \
+            + cut("function sayIn(", "/* ---- the app's own dialog")
+        r = subprocess.run(["node", "-e", self.PRE + code + "(async () => { " + run + " })().then(v => console.log(JSON.stringify(v)));"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_a_change_says_so_with_the_link_and_a_read_or_a_wrong_password_is_as_it_was(self):
+        words = "Your sign-in has ended. Sign in again in a new tab, then try again: this page stays as it is."
+        out = self.util("""const line = {kids: [], textContent: "", getAttribute: () => null, classList: {toggle() {}}, replaceChildren(...k) { this.kids = k; }};
+          const said = async o => { const r = await api("profiles/1/journal", o); return [r.status, (await r.json()).detail]; };
+          const change = await said({method: "POST", body: "{}"}), read = await said({}); sayIn(line, "Not added: " + change[1], true);
+          ANSWER = [401, "Wrong username or password."]; const wrong = await said({method: "POST"}); ANSWER = [200, "x"];
+          return [change, read, wrong, await said({method: "PUT"}), line.kids.map(k => k.tag ? [k.tag, k.attrs.href, k.attrs.target, k.text()] : k)];""")
+        self.assertEqual(out[:4], [[401, words], [401, "Not signed in."], [401, "Wrong username or password."], [200, "x"]])
+        self.assertEqual(out[4], ["Not added: Your sign-in has ended. ", ["a", "login.html", "_blank", "Sign in again in a new tab"], ", then try again: this page stays as it is."])
+        with open(os.path.join(ROOT, "server", "main.py"), encoding="utf-8") as f:
+            self.assertIn('HTTPException(401, "Not signed in.")', f.read(), "the words util.js knows it by")
+
+    def test_no_page_leaves_for_the_sign_in_page_on_a_refused_change(self):
+        """Each caller that goes to the sign-in page on a 401 is one that only reads, or does so for a read alone"""
+        from pagejs import page_js
+        for name, run in (("settings", "call('x', 'PUT', {})"), ("insurance", "insCall('x', 'POST', {})"), ("lab-matches", "lmCall('x', 'POST', {})")):
+            pre = ("var WENT = [], location = {pathname: '/settings.html', hash: '', replace: u => WENT.push(u)}, addEventListener = () => {}, SG_PAGES = {}, setTimeout = () => {}, zToday = () => '', el = () => ({}), logOut = () => {}, Blob = function () {};"
+                   "$ = () => ({}); var api = async () => ({ok: false, status: 401, json: async () => ({detail: 'Ended (fictional).'})});")
+            with self.subTest(name):
+                self.assertEqual(page_js(f"{run}.catch(e => [e.message, WENT])", [name + ".js"], pre), ["Ended (fictional).", []])
+                read = run.split(",")[0] + ")"
+                self.assertEqual(page_js(f"{read}.catch(e => [e.message, WENT])", [name + ".js"], pre), ["signed out", ["login.html"]])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -126,7 +126,6 @@
     let j;
     try {
       const r = await api(`profiles/${pid()}/manual`, {method: "POST", body: sent});
-      if (r.status === 401) { location.replace("login.html"); return; }
       j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "The server answered " + r.status + ".");
     } catch (e) { if (mine === seq) { checking = false; lastCheckedBody = null; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
@@ -367,7 +366,6 @@
     tell("Saving…");
     try {
       const r = await api(`profiles/${p}/manual`, {method: "POST", body: sent});
-      if (r.status === 401) { location.replace("login.html"); return; }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         saving = false;

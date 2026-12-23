@@ -176,9 +176,8 @@ const SgScanCheck = (() => {
     let r;
     try {
       r = await fetch(`api/profiles/${encodeURIComponent(job.profile_id)}/jobs/${encodeURIComponent(job.id)}/scan`,
-        {method: "POST", cache: "no-store", credentials: "same-origin", headers: {"X-Sanguity": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)});
+        {method: "POST", cache: "no-store", credentials: "same-origin", headers: {"X-Sanguity": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)}).then(signedOutAnswer);
     } catch (e) { return {ok: false, detail: "Couldn't reach the server. Check the connection and try again."}; }
-    if (r.status === 401) { location.replace("login.html"); return {ok: false, detail: ""}; }
     const j = await r.json().catch(() => ({}));
     return r.ok ? {ok: true, job: {profile_id: job.profile_id, ...j}} : {ok: false, status: r.status, detail: typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`};
   }
@@ -212,7 +211,7 @@ const SgScanCheck = (() => {
           }
         }
         if (field) return got.detail;
-        err.textContent = got.detail;
+        err.replaceChildren(...signInWords(got.detail));
         return null;
       }
       next = to;

@@ -58,7 +58,7 @@
     opts = opts || {};
     const write = opts.method && opts.method !== "GET";
     return fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
-      headers: {...(write ? {"X-Sanguity": "1", "Content-Type": "application/json"} : {}), ...opts.headers}});
+      headers: {...(write ? {"X-Sanguity": "1", "Content-Type": "application/json"} : {}), ...opts.headers}}).then(r => write ? signedOutAnswer(r) : r);
   }
   async function detail(r) {
     const j = await r.json().catch(() => ({}));
@@ -197,7 +197,6 @@
         if (held) btn.focus();
         return;
       }
-      if (r.status === 401) { location.replace("login.html"); return; }
       const b = await r.json().catch(() => ({}));
       const said = typeof b.detail === "string" ? b.detail : `The server answered ${r.status}.`;
       if (r.ok) {
@@ -207,7 +206,7 @@
         return;
       }
       msg.replaceChildren();
-      const alert = node("p", {class: "imp-aside-alert", role: "alert", tabindex: "-1", text: said});
+      const alert = node("p", {class: "imp-aside-alert", role: "alert", tabindex: "-1"}, signInWords(said));
       const known = r.status === 409 && Array.isArray(b.known) ? b.known : null;
       const others = known && known.length < files.length
         ? node("button", {type: "button", class: "btn", text: "Add the others", onclick: e => add(e.currentTarget, true)}) : null;
@@ -925,7 +924,7 @@
         words();
         if (dups.part) dups.part.addEventListener("change", words);
         if (changes.part) changes.part.addEventListener("change", words);   // (#955: a change left out)
-        const say = t => { msg.textContent = t; };
+        const say = t => { msg.replaceChildren(...signInWords(t)); };
         const busy = on => { cancel.disabled = on; if (on) add.disabled = true; else words(); };
         // the card while it's saved, until it says it's saved (poll, showDone)
         const saving = () => {
@@ -942,7 +941,6 @@
           let r;
           try { r = await call(`${base}/${what}`, {method: "POST", body: JSON.stringify(body || {})}); }
           catch (e) { say("Couldn't reach the server. Check the connection and try again."); return false; }
-          if (r.status === 401) { location.replace("login.html"); return false; }
           if (!r.ok) {
             const why = plainText(await detail(r));
             const now = r.status === 409 ? await call(base).then(g => g.ok ? g.json() : null).catch(() => null) : null;

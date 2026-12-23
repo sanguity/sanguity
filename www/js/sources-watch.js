@@ -17,7 +17,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
 (() => {
   async function call(path, method = "GET", body, opts = {}) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body), ...opts});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
     return j;
