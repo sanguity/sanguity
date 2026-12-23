@@ -154,7 +154,7 @@ NODES = """
       get childElementCount() { return x.children.length; }, append(...a) { x.children.push(...a.flat(Infinity).filter(k => k != null)); }, replaceChildren(...a) { x.children = []; x.append(...a); },
       setAttribute(k, v) { x.attrs[k] = String(v); }, removeAttribute(k) { delete x.attrs[k]; }, getAttribute: k => x.attrs[k] ?? null, focus() { FOCUS = x; }, closest: () => null,
       addEventListener(t, f) { (x.on[t] ||= []).push(f); }, fire(t) { (x.on[t] || []).forEach(f => f({preventDefault() {}, target: x})); x["on" + t]?.({preventDefault() {}, target: x}); },
-      all(f) { return x.children.flatMap(c => typeof c === "object" ? [...(f(c) ? [c] : []), ...c.all(f)] : []); }, querySelectorAll: q => x.all(c => HITS(c, q)), querySelector: q => x.querySelectorAll(q)[0] || null};
+      all(f) { return x.children.flatMap(c => typeof c === "object" ? [...(f(c) ? [c] : []), ...c.all(f)] : []); }, querySelectorAll: q => x.all(c => q.split(", ").some(p => HITS(c, p))), querySelector: q => x.querySelectorAll(q)[0] || null};
     for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue;
       if (k === "text") x.textContent = v; else if (k.startsWith("on")) x.on[k.slice(2)] = [v]; else { x.attrs[k] = v; if (k.startsWith("data-")) x.dataset[k.slice(5)] = v; if (["id", "type", "value", "checked", "hidden", "max"].includes(k)) x[k] = v === "" ? true : v; } }
     x.append(...kids); return x; },
