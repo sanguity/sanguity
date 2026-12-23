@@ -96,7 +96,7 @@ function flaggedBeforeWords(upTo = Infinity) {
   }
   return [...by.values()].filter(x => x.p && x.p[4] && x.ts > x.p.ts);
 }
-const flaggedBeforeSaid = xs => flaggedBefore(xs.map(({s, p}) => [nice(s.name), flaggedNumber(p[5] || fmtNum(p[1]), s.unit, p[4], p.crit), fmtD(p.ts)]));
+const flaggedBeforeSaid = (xs, how) => flaggedBefore(xs.map(({s, p}) => [nice(s.name), flaggedNumber(p[5] || fmtNum(p[1]), s.unit, p[4], p.crit), fmtD(p.ts)]), how);
 
 /* ---- a draw's finding (the Overview's headline, in the page header: #tabHead, #1270): how many of the results from
    the draw at time `draw` are outside their reference range, or that none is. Every result of the two days up to it is
