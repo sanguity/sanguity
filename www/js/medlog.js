@@ -3,7 +3,7 @@
    name, t (wall-clock YYYY-MM-DDTHH:MM), status, note, slot (the scheduled time it was logged against), amount, unit,
    by, at, changed, changed_by}] (server/med_log.py); the phone's (Apple Health's Medications, sent by Health Auto Export) come with the
    watch data as WATCH.med_doses = [[time with offset, name, "taken" | "skipped", dosage, units, app]], matched to a
-   medication by the same key as the records' (medKeyOf, meds.js) and read only.
+   medication, the records' or your own, by its name (phoneMed) and read only.
    Where they show: the medication's drawer (its log, a weekly count, Log a dose), today's doses (each dose its
    schedule gives today, #1095) on the Medications tab's Today (medications.js, #275), where the log lives, and on the
    Overview, marks on the medication's span in the Timeline's and the Medications tab's lane, and a row under the Labs
@@ -17,12 +17,25 @@
 "use strict";
 let DOSES = [];   // typed and the phone's, oldest first: {id (typed) | null, key, name, t, ts, status, note, slot, amount, unit, phone, app, dose}
 
+/* name -> the key of the medication a phone's dose of that name is of (server/med_log.phone_med): the records' by its
+   name's key, your own, whose key is its own, by its name; a current one before a past one, then the records' own, then
+   the one named exactly so; two it fits alike, neither, as which it was isn't known */
+function phoneMed(meds) {
+  const fits = new Map(), plain = t => String(t || "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  for (const m of meds) for (const k of new Set([m.key, medKeyOf(m.name)])) fits.set(k, [...(fits.get(k) || []), m]);
+  return name => {
+    const k = medKeyOf(name), rank = m => 4 * !!m.spans?.at(-1)?.open + 2 * (m.key === k) + (plain(m.name) === plain(name));
+    const best = [...(fits.get(k) || [])].sort((a, b) => rank(b) - rank(a));
+    return !best.length || best.length > 1 && rank(best[0]) === rank(best[1]) ? k : best[0].key;
+  };
+}
 function medLogLoad() {
+  const of = phoneMed(MEDS);
   const typed = (Array.isArray(DATA.doses) ? DATA.doses : []).filter(d => d && DOSE_LABEL[d.status] && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.t || ""))
     .map(d => ({...d, key: d.med, ts: zParse(d.t), phone: false}));
   const sent = (typeof WATCH === "object" && WATCH && Array.isArray(WATCH.med_doses) ? WATCH.med_doses : [])
     .filter(r => Array.isArray(r) && (r[2] === "taken" || r[2] === "skipped") && r[1] && isFinite(zParse(String(r[0]))))
-    .map(r => ({id: null, key: medKeyOf(r[1]), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
+    .map(r => ({id: null, key: of(r[1]), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
       dose: typeof r[3] === "number" ? `${r[3]} ${r[4] || ""}`.trim() : "", phone: true, app: r[5] || "phone"}));
   DOSES = [...typed, ...sent].filter(d => isFinite(d.ts)).sort((a, b) => a.ts - b.ts);
   medLogControls();

@@ -631,6 +631,22 @@ class Answer(unittest.TestCase):
         self.assertEqual(got["doses"][0]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "Apple Health", "dose": "1 tablet"})
         self.assertIsNone(got["doses"][1]["logged"])
 
+    def test_a_phone_dose_of_a_medication_typed_in_is_logged(self):
+        """One typed in has a key of its own: the phone's dose is found by its name, on Household and in its supply"""
+        pid = self.own(times=None, data=None)
+        base = f"/api/profiles/{pid}/medications"
+        r = self.c["robin"].post(base + "/own", headers=H, json={"name": "Calmora", "strength": "5 mg", "start": "2026-12-01"})
+        self.assertEqual(r.status_code, 201, r.text)
+        key = r.json()["key"]
+        add_line(self.c["robin"], pid, key, ["08:00"], amounts=[{"amount": 1, "unit": "tablet"}])
+        r = self.c["robin"].post(base + "/supply/counts", headers=H, json={"med": key, "day": "2026-12-11", "amount": 20, "unit": "tablets"})
+        self.assertEqual(r.status_code, 201, r.text)
+        watch_summary(pid, [["2026-12-11T13:05:00Z", "Calmora 5 mg tablet", "taken", 3, "tablet", "Apple Health"]])
+        got = self.part("robin", pid)
+        self.assertEqual([(d["med"], (d["logged"] or {}).get("t")) for d in got["doses"]], [(key, "2026-12-11T08:05")])
+        (e,) = self.c["robin"].get(base + "/supply").json()["estimates"]
+        self.assertEqual(e["end"], "2026-12-29", "20 less today's 3 by the phone, then one a day")
+
     def test_a_typed_dose_keeps_its_amount(self):
         pid = self.own()
         log_dose(self.c["robin"], pid, "2026-12-11T08:12", slot="08:00", amount=1, unit="tablet")

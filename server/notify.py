@@ -555,6 +555,7 @@ def _open_doses(db, pid, due):
     if not due:
         return []
     meds, lines, typed, out = med_reminders.current(db, pid), med_reminders.listing(db, pid), med_log.listing(db, pid), []
+    of = med_log.phone_med(meds.values())
     for r, day, hm, at in due:
         m = meds.get(r["med"])
         if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
@@ -568,7 +569,7 @@ def _open_doses(db, pid, due):
             got, _ = med_log.match(sched, [d for d in doses if str(d.get("t") or "")[:10] in near])
             return any(d is None for (t, _), d in zip(sched, got) if t == f"{day.isoformat()}T{hm}")
         theirs = [d for d in typed if d["med"] == r["med"]]
-        if is_open(theirs) and is_open(theirs + [d for d in _phone_doses(db, pid, _zone(db, r, pid)) if medications.med_key(d["name"]) == r["med"]]):
+        if is_open(theirs) and is_open(theirs + [d for d in _phone_doses(db, pid, _zone(db, r, pid)) if of(d["name"]) == r["med"]]):
             out.append((r, day, hm, at))
     return out
 

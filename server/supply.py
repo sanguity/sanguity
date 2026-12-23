@@ -385,7 +385,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
     """{key: count()} for each of the profile's current medications (the served records' medications that are
     current, as med_reminders.current: so none stopped, none hidden), with its schedule lines (the served reminders),
     its doses logged (the served doses, and the phone's from the watch summary, as the records page reads them, by
-    their name's key) and the person's own numbers for it (own: {key: {...}}, else the records' "supply", med_supply,
+    their name: med_log.phone_med) and the person's own numbers for it (own: {key: {...}}, else the records' "supply", med_supply,
     refill 3); lead: the days before, else the profile's setting meds.refillLead (a medication's own still wins). Inside
     a transaction the records are put together afresh (records.assemble), as medications.of_records does. meds,
     phone_doses, own and lead: given by a caller that has them already. Refill 4's route, refill 6's feed and refill 7's
@@ -411,7 +411,8 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
     if lead is None:   # (refill 3) the profile's days before, unless the caller has it
         lead = settings.effective(db, pid, None)[LEAD_SETTING][0]
     lines, doses = data.get("reminders") or [], data.get("doses") or []
-    out = {}
+    out, of = {}, med_log.phone_med(meds)
+    phoned = [(of(d.get("name")), d) for d in phone_doses if isinstance(d, dict)]
     for m in meds:
         if not isinstance(m, dict) or not m.get("key"):
             continue
@@ -419,7 +420,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
             continue
         key = m["key"]
         mine = [d for d in doses if isinstance(d, dict) and d.get("med") == key] \
-            + [d for d in phone_doses if isinstance(d, dict) and medications.med_key(d.get("name")) == key]
+            + [d for k, d in phoned if k == key]
         out[key] = count(m, [r for r in lines if isinstance(r, dict) and r.get("med") == key], mine, today, own.get(key), lead)
     return out
 
