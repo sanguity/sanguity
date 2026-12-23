@@ -766,6 +766,10 @@ def _safe_name(name):
             and (name in ("sanguity.db", "manifest.json") or parts[0] in CONTENTS + (WATCH, SERVER)))
 
 
+ODD_MANIFEST = ("This backup's manifest isn't one Sanguity writes: the backup is damaged, or was changed after it was made. Don't "
+                "restore it; restore another backup.")
+
+
 class _reading:
     """The archive opened for reading, with progress(done, total) told how far through the file it is."""
     def __init__(self, archive, progress):
@@ -787,6 +791,19 @@ class _reading:
         self.f.close()
 
 
+def _well_formed(manifest):
+    """Whether what a manifest holds has the kinds of value Sanguity writes there (what is read of it later is taken on
+    this): one without a seal can say anything. A part an older version didn't write may be missing."""
+    def each(v, ok):
+        return isinstance(v, dict) and all(map(ok, v.values()))
+    whole = lambda v: type(v) is int and v >= 0
+    slot = lambda v: (isinstance(v, dict) and all(whole(v.get(k, 0)) for k in ("uploads", "after"))
+                      and isinstance(v.get("saved"), (str, type(None))) and isinstance(v.get("counts"), (dict, str, type(None))))
+    return (each(manifest.get("files"), lambda v: isinstance(v, str)) and whole(manifest.get("schema"))
+            and isinstance(manifest.get("created", ""), str) and isinstance(manifest.get("counts"), (dict, str, type(None)))
+            and each(manifest.get("times", {}), whole) and each(manifest.get("watch", {}), slot))
+
+
 def verify(archive, progress=None):
     """The archive's manifest, after checking that every file is there, unchanged, and nothing else is."""
     try:
@@ -794,10 +811,17 @@ def verify(archive, progress=None):
             members = {m.name: m for m in tar.getmembers()}
             if "manifest.json" not in members:
                 raise BackupError("This isn't a Sanguity backup: it has no manifest.json.")
-            manifest = json.load(tar.extractfile(members["manifest.json"]))
+            try:
+                manifest = json.load(tar.extractfile(members["manifest.json"]))
+            except RecursionError:   # (nested thousands deep)
+                manifest = None
+            if not isinstance(manifest, dict):
+                raise BackupError(ODD_MANIFEST)
             if manifest.get("format") != FORMAT:
                 raise BackupError(f"Backup format {manifest.get('format')} isn't one this version reads ({FORMAT}).")
-            files = manifest.get("files") or {}
+            if not _well_formed(manifest):
+                raise BackupError(ODD_MANIFEST)
+            files = manifest["files"]
             for name, m in members.items():
                 if not m.isfile() or not _safe_name(name):
                     raise BackupError(f"Unexpected entry in the backup: {name}")
@@ -1852,7 +1876,16 @@ def _restore(archive, rollback, unsealed):
             _extract_checked(tar, tar.getmember("sanguity.db"), ready, manifest)
         con = sqlite3.connect(ready, isolation_level=None)
         try:
+            have = con.execute("PRAGMA user_version").fetchone()[0]
+            if have != manifest["schema"] and have <= len(dbm.SCHEMA):   # (a newer one is refused as such, below)
+                raise BackupError("The backup's database isn't the version its manifest says: nothing was changed. Don't restore "
+                                  "it; restore another backup.")
             dbm.upgrade(con)   # an older backup's schema
+        except sqlite3.DatabaseError as e:
+            if e.sqlite_errorcode in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+                raise BackupError("The backup's database can't be read: nothing was changed. Don't restore it; restore another "
+                                  "backup.") from None
+            raise
         except SystemExit as e:   # one a newer Sanguity migrated: refused in words, without stopping the app running this
             raise BackupError(str(e.code)) from None
         else:
