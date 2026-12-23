@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, export, main, med_supply, profiles as prof, records, units, uploads   # noqa: E402
+from server import accounts, crypto, db as dbm, export, main, med_reminders, med_supply, profiles as prof, records, units, uploads   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -265,6 +265,24 @@ class Export(unittest.TestCase):
             db.close()
         got = [(e["kind"], e["title"], e["severity"]) for e in self.data(pid)["journal"]]
         self.assertEqual(got, [("symptom", "Itch (fictional)", None)])
+
+    def test_a_line_edited_since_the_copy_doesnt_double_its_days_there(self):
+        """A schedule edited keeps its earlier days as a line of their own, made when it was: loaded into a copy that has the
+        line from before the edit, neither is added, so no past day has its doses twice. A new profile gets both"""
+        db = dbm.connect()
+        try:
+            data = export.plan(db, self.pid)["data"]
+            line = {**data["reminders"][0], "times": ["08:00"], "amounts": [None], "from": D(-30), "until": None}
+            def load(pid, lines):
+                with dbm.transaction(db):
+                    return export.restore(db, pid, {**data, "reminders": lines}, lambda f: None, [])["reminders"]
+            edited = [{**line, "times": ["09:00"], "from": D(0)}, {**line, "until": D(-1)}]
+            copy, new = (prof.create_profile(db, f"{n} (fictional)", owner_id=self.uid["robin"]) for n in ("Copy", "New"))
+            self.assertEqual((load(copy, [line]), load(copy, edited), load(copy, edited)), (1, 0, 0))
+            self.assertEqual([(x["times"], x["from"], x["until"]) for x in med_reminders.listing(db, copy)], [(["08:00"], D(-30), None)])
+            self.assertEqual((load(new, edited), load(new, edited)), (2, 0))
+        finally:
+            db.close()
 
     def test_an_older_export_of_the_same_profile_adds_no_second_copy(self):   # #1214
         """An export from last month uploaded to the same profile added the old version of every entry written here and
