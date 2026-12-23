@@ -2904,6 +2904,21 @@ class Api(unittest.TestCase):
         self.assertIsNotNone(sec.password_problem("long enough \ud800 password"))
         sec.throttle.clear(*list(sec.throttle._fails))
 
+    def test_a_username_is_kept_without_invisible_characters(self):
+        """A control or direction character in a new account's name is left out, as in a profile's, so two accounts never
+        look the same: the name of one there already is taken, one of such characters alone is no name. Letters of any
+        script are kept."""
+        ben = self.login("ben")
+        make = lambda name: ben.post("/api/users", json={"username": name}, headers=H)
+        for typed, kept in (("\u202eabc", "abc"), ("a\x00b", "ab"), ("no\u200bra\ufeff", "nora"), ("أح\u200fمد", "أحمد"), ("דנה", "דנה")):
+            r = make(typed)
+            self.assertEqual((r.status_code, r.json().get("username")), (200, kept), r.text)
+            self.assertIn(kept, [u["username"] for u in ben.get("/api/users").json()])
+            again = make(kept + "\u2069")
+            self.assertEqual((again.status_code, again.json()["detail"]), (409, "That username is taken."))
+            self.assertEqual(ben.request("DELETE", f"/api/users/{r.json()['id']}", json={"confirm_name": kept}, headers=H).status_code, 200)
+        self.assertEqual((make("\u202e\u2066").status_code, make("\u202e\u2066").json()["detail"]), (400, "Usernames are 1 to 64 characters."))
+
     def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
         """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
         at sign-in, reauth and registration; and flooding /api/login/passkey/options is throttled with 429 while

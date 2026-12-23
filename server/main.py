@@ -864,7 +864,7 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
         except accounts.AccountError as e:   # naming the field it's about, which setup marks (#501)
             raise SetupRefused(e)
         owned = accounts.claim_unowned(db, uid)   # the records already on this server
-        first = {"id": uid, "username": body.username.strip()}
+        first = {"id": uid, "username": sec.username_typed(body.username)}
         activity.log(db, "setup", first, ip=_client_ip(request))
         label = bidi.strip(body.profile_name or "").strip()[:80]   # (#1818) shown as typed
         label_or_user = label or bidi.strip(body.username).strip()[:80] or prof.DEFAULT_NAME
@@ -2354,11 +2354,11 @@ def new_user(body: UserIn, request: Request, s=Depends(admin), db=Depends(get_db
     try:
         with dbm.transaction(db):
             uid, pw = accounts.create(db, body.username, is_admin=body.is_admin, temp=pw, pw_hash=hashed)
-            activity.log(db, "account.create", s, detail={"username": body.username.strip(), **({"admin": True} if body.is_admin else {})},
+            activity.log(db, "account.create", s, detail={"username": sec.username_typed(body.username), **({"admin": True} if body.is_admin else {})},
                          ip=_client_ip(request))
     except accounts.AccountError as e:
         raise HTTPException(e.status, str(e))
-    return {"id": uid, "username": body.username.strip(), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
+    return {"id": uid, "username": sec.username_typed(body.username), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
             "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)}   # no longer the only account
 
 

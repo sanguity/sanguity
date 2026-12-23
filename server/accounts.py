@@ -30,7 +30,7 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in: temp,
     when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
     write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
-    name = username.strip()
+    name = sec.username_typed(username)
     if (p := sec.username_problem(name)):
         raise AccountError(p, field="username")
     if password is not None and (p := sec.password_problem(password, name)):
