@@ -1427,6 +1427,24 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [[], [[], 1], [["Sanguity was updated while this page was open. Reload the page"], 2], 1])
 
+    def test_an_answer_with_no_words_of_its_own_is_said_in_plain_ones(self):
+        self.assertEqual(self.util("return [500, 502, 404].map(status => noAnswer({status, statusText: 'Internal Server Error'}));"),
+                         ["The server couldn't answer just now (500). Try again in a moment.", "The server couldn't answer just now (502). Try again in a moment.", "The server answered 404."])
+        for name in os.listdir(os.path.join(WWW, "js")):
+            with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                self.assertNotIn("statusText", f.read(), name)
+
+    def test_settings_says_when_sign_ins_or_two_factor_cant_be_loaded(self):
+        from pagejs import page_js
+        with open(os.path.join(WWW, "js", "account.js"), encoding="utf-8") as f:
+            src = f.read()
+        part = lambda a: src[src.index(a):src.index("\n}\n", src.index(a)) + 3]   # noqa: E731
+        code = part("async function loadSessions()") + part("async function loadTwoFactor(")
+        out = page_js("(async () => { await loadSessions(); await loadTwoFactor(); return SAID; })()", [],
+                      "var SAID = [], sessLasts = () => {}, call = async () => { throw new Error('Failed (fictional).'); }, say = (...a) => SAID.push(a);" + code)
+        self.assertEqual(out, [["#sessMsg", "Your sign-ins couldn't be loaded. Failed (fictional).", True],
+                               ["#tfMsg", "Two-factor sign-in couldn't be loaded. Failed (fictional).", True]])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

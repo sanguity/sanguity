@@ -12,7 +12,7 @@
     const r = await api(path);
     if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   const say = (text, bad = false) => sayIn($("#status"), text, bad);   // shown and said (util.js, #209)

@@ -125,6 +125,8 @@ document.addEventListener("submit", ev => {
 /* a #'s name (the address's, unless given), decoded; one ending in a malformed % ("#100%") is no name, not an error that stops the page */
 const hashName = (h = location.hash) => { try { return decodeURIComponent(h.slice(1)); } catch (e) { return ""; } };
 const apiHeard = [];
+/* an answer that failed with no words of its own (the server's 500, a proxy's 502), in plain words with what to do */
+const noAnswer = r => r.status >= 500 ? `The server couldn't answer just now (${r.status}). Try again in a moment.` : `The server answered ${r.status}.`;
 /* the server not reached (no answer: no signal, or it's off), in the same words everywhere, never the browser's own "Failed
    to fetch"; near: the message line they go in, a form's saying what's typed in it is still there */
 const noServer = near => "Couldn't reach the server: check the connection and try again."

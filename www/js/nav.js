@@ -653,7 +653,7 @@ const SgNav = (() => {
   const themeLabel = () => { themeBtn.lastChild.textContent = isDark() ? "Light mode" : "Dark mode"; };   // after its icon
   const putTheme = async v => {
     const r = await api("settings/user/theme", {method: "PUT", body: JSON.stringify({value: v})});
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.detail || r.statusText), {code: j.code}); }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.detail || noAnswer(r)), {code: j.code}); }
     try { localStorage.removeItem("ht-theme"); } catch (e) {}
     applyTheme(v);
     document.dispatchEvent(new Event("theme:changed"));
@@ -914,7 +914,7 @@ const SgNav = (() => {
       let why = null;
       try {
         const r = await api("settings/install/updates/seen", {method: "POST"});
-        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || noAnswer(r);
       } catch (e) { why = "the server couldn't be reached"; }
       if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
       const back = b.contains(document.activeElement);
@@ -944,7 +944,7 @@ const SgNav = (() => {
         let why = null;
         try {
           const r = await api("settings/install/updates/seen", {method: "POST", body: JSON.stringify({run: e.run})});
-          if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+          if (!r.ok) why = (await r.json().catch(() => ({}))).detail || noAnswer(r);
         } catch (_) { why = "the server couldn't be reached"; }
         if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
         const back = b.contains(document.activeElement);

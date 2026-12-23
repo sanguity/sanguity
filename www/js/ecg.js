@@ -49,7 +49,7 @@ function ecgBody(e, d) {
   (async () => {
     try {
       const r = await api(`profiles/${PROFILE.id}/watch/ecg/${name[1]}`);
-      if (!r.ok) throw new Error(r.status === 404 ? "its samples aren't here any more" : `${r.status} ${r.statusText}`);
+      if (!r.ok) throw new Error(r.status === 404 ? "its samples aren't here any more" : noAnswer(r));
       const w = await r.json();
       if (!holder.isConnected) return;   // the drawer moved on
       holder.replaceChildren(...ecgRecording(e, d, w, holder.clientWidth));

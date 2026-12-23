@@ -30,7 +30,7 @@ function calFound(pid) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
     if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = r.status === 204 ? null : await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
 
