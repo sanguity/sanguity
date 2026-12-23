@@ -3956,15 +3956,15 @@ class Backups(unittest.TestCase):
 
     def test_21i_a_folder_made_again_after_a_stop(self):
         """A restore stopped between moving build/ aside and noting it, and the setup container then made an empty build/:
-        going back gives today's, unasked. Where the folder can't be renamed (a disk or mount of its own: a move there
-        copies, then deletes), either may be the whole one: refused, neither touched. And no command, or none given, makes
-        a database meanwhile."""
+        going back gives today's, unasked, and no command, or none given, makes a database meanwhile. A folder there with
+        a file in it may be the only whole one: refused, neither touched."""
         folder = os.path.join(TMP, "killed-setup")
         aside = os.path.join(folder, "before-restore-20260102-030405")
         os.makedirs(os.path.join(aside, "build"))
         with open(os.path.join(aside, "build", "data.json"), "w") as f:
             f.write("today's")
-        os.makedirs(os.path.join(folder, "build"))   # docker/setup.py
+        os.makedirs(os.path.join(folder, "build", "docs"))   # docker/setup.py, and a folder in it: no file
+        theirs = os.path.join(folder, "build", "docs", "a.txt")
         with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
                 mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
             backup._note({"backup": "x", "aside": os.path.basename(aside), "existed": ["build"], "moved": []})
@@ -3973,16 +3973,62 @@ class Backups(unittest.TestCase):
                     manage.run(argv)
                 self.assertIn("under way here, or was stopped", str(cm.exception.code), argv)
                 self.assertNotIn("sanguity.db", os.listdir(folder), argv)
-            with mock.patch.object(os, "rename", side_effect=OSError(errno.EXDEV, "Invalid cross-device link")), \
-                    self.assertRaises(backup.BackupError) as cm:
-                backup.put_back(backup.unfinished())
-            self.assertIn("The restore was stopped while build was being moved", str(cm.exception))
-            self.assertEqual((os.listdir(os.path.join(folder, "build")), os.listdir(os.path.join(aside, "build"))), ([], ["data.json"]))
+            for make in (lambda: open(theirs, "w").close(), lambda: os.symlink("/no/such/place", theirs)):
+                make()
+                with self.assertRaises(backup.BackupError) as cm:
+                    backup.put_back(backup.unfinished())
+                self.assertIn("The restore was stopped while build was being moved", str(cm.exception))
+                self.assertTrue(os.path.lexists(theirs))
+                self.assertEqual(os.listdir(os.path.join(aside, "build")), ["data.json"])
+                os.remove(theirs)
             with contextlib.redirect_stdout(io.StringIO()):
                 manage.run(["restore", "--put-back", "--yes"])
         self.assertEqual(set(os.listdir(folder)) - {"app.lock"}, {"build"})
         with open(os.path.join(folder, "build", "data.json")) as f:
             self.assertEqual(f.read(), "today's")
+
+    def test_21j_a_folder_copied_aside_then_renamed_freely(self):
+        """profiles/ can't be renamed during the restore, so it's copied aside, and the restore is stopped half way through
+        that; going back, a rename works again. The one aside is a part and today's is the only whole one: refused, and
+        both stay."""
+        path = backup.create(os.path.join(TMP, "backups-21j"))
+        folder = os.path.join(TMP, "killed-copying")
+        os.makedirs(os.path.join(folder, "profiles", "1"))
+        files = {f"{i}.txt": f"today's {i}" for i in range(4)}
+        for n, text in files.items():
+            with open(os.path.join(folder, "profiles", "1", n), "w") as f:
+                f.write(text)
+        rename, copy, copied = os.rename, shutil.copy2, []
+
+        def refused(a, b, **kw):
+            if os.path.basename(a) == "profiles":
+                raise OSError(errno.EBUSY, "Device or resource busy")
+            return rename(a, b, **kw)
+
+        class Killed(BaseException):
+            pass
+
+        def stopped(a, b, **kw):
+            if len(copied) == 2:
+                raise Killed
+            copied.append(a)
+            return copy(a, b, **kw)
+        # shutil.move's own default is the real copy2: moved with ours, as it would copy
+        move = shutil.move
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
+                mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
+            with mock.patch.object(os, "rename", refused), mock.patch.object(shutil, "move", lambda a, b: move(a, b, copy_function=stopped)), \
+                    mock.patch.object(backup, "_put_back", side_effect=Killed), contextlib.redirect_stdout(io.StringIO()), \
+                    self.assertRaises(Killed):   # (a kill runs none of _put_back)
+                manage.run(["restore", path, "--yes"])
+            aside = os.path.join(folder, backup.unfinished()["aside"], "profiles", "1")
+            self.assertEqual(len(os.listdir(aside)), 2, "part of it")
+            for args in (["restore", "--put-back", "--yes"], ["restore", path, "--yes"]):
+                with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
+                    manage.run(args)
+                self.assertIn("The restore was stopped while profiles was being moved", str(cm.exception.code))
+                self.assertEqual({n: read(os.path.join(folder, "profiles", "1", n)).decode() for n in files}, files)
+                self.assertEqual(len(os.listdir(aside)), 2)
 
     def test_9b_what_a_restore_replaced(self):
         """What a restore moved aside (it may hold a profile deleted since) is deleted RESTORE_KEEP after the restore,
