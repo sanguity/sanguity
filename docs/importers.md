@@ -47,8 +47,9 @@ scores 0, or reads only one file of its kind, needs it. `exports(files) -> {root
 format at any depth, with its own files (`common.under`); each is one thing where a folder was dropped. A thing whose own
 importer would refuse it (its `reads` of the thing alone is empty: a claims spreadsheet without a column it needs) is
 named without the advice to add it by itself. A `parse` that leaves out one of several files warns with
-`common.NotRead(text, file, why=True)`, `why` where the text says what the file lacks: it's shown open beside the
-file's name, or dropped where the file only needs to be added by itself.
+`common.NotRead(text, file, why=True)`, `why` where the text says why: the file then counts as not read, whatever `reads`
+says. The first five such notes are shown open where the file is this format's or can't be read by itself either;
+the others are among the closed notes, or dropped where the file only needs to be added by itself.
 
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
