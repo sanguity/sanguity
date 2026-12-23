@@ -1115,6 +1115,27 @@ class Withdrawn(OneFile):
             self.parse(obs("a", status="entered-in-error"))
 
 
+class Versions(OneFile):
+    def test_of_two_versions_of_a_result_the_newer_is_read(self):
+        """The same Observation twice in one upload, as sent first and as corrected, is one result, whichever comes first."""
+        at = lambda day: {"meta": {"lastUpdated": f"2026-03-{day}T12:00:00Z"}}   # noqa: E731
+        ways = {"lastUpdated": (at("05"), at("09")), "versionId": ({"meta": {"versionId": "9"}}, {"meta": {"versionId": "10"}}), "status": ({}, {"status": "corrected"})}
+        for how, (first, then) in ways.items():
+            a, b = obs("k", v=4.1, **first), obs("k", v=4.9, **then)
+            for pair in ((a, b), (b, a)):
+                with self.subTest(how):
+                    self.assertEqual([p[1] for s in self.parse(report("r", "k"), *pair)["data"]["labs"] for p in s["pts"]], [4.9])
+                    self.assertEqual([p[1] for s in self.parse(*pair)["data"]["labs"] for p in s["pts"]], [4.9])
+        self.assertEqual(len(self.rows(self.parse(obs("k"), obs("k")))), 1, "the same twice")
+        self.assertEqual([r[1] for r in self.rows(self.parse(obs("k", v=4.1), obs("k", v=4.9)))], ["4.1", "4.9"], "nothing tells: both kept")
+
+    def test_a_problem_sent_twice(self):
+        c = {"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "meta": {"lastUpdated": "2026-03-05T12:00:00Z"},
+             "clinicalStatus": {"coding": [{"code": "active"}]}}
+        now = {**c, "meta": {"lastUpdated": "2026-04-05T12:00:00Z"}, "clinicalStatus": {"coding": [{"code": "resolved"}]}}
+        self.assertEqual([p["status"] for p in self.parse(now, c)["data"]["problems"]], ["Resolved"])
+
+
 class SeveralRanges(OneFile):
     """Of a result's several reference ranges, the one for this person is taken; where that can't be told, none is, no
     flag is worked out, and the row says each as given."""

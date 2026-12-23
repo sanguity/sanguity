@@ -736,6 +736,42 @@ def hkey(*fields):
     return NAME + ":h:" + hashlib.sha256("\x1f".join(str(f).strip().lower() for f in fields).encode()).hexdigest()[:16]
 
 
+def _newer(a, b):
+    """Of two versions of one resource, whether b is the newer: by lastUpdated, else versionId, else as the one its lab
+    says is corrected. None where nothing tells."""
+    ma, mb = (r["meta"] if isinstance(r.get("meta"), dict) else {} for r in (a, b))
+    if (x := common.instant(ma.get("lastUpdated"))) and (y := common.instant(mb.get("lastUpdated"))) and x != y:
+        return y > x
+    x, y = (int(v) if isinstance(v, str) and re.fullmatch(r"[0-9]{1,18}", v) else None for v in (ma.get("versionId"), mb.get("versionId")))
+    if x is not None and y is not None and x != y:
+        return y > x
+    x, y = (str(r.get("status") or "").lower() in ("corrected", "amended", "entered-in-error") for r in (a, b))
+    return y if x != y else None
+
+
+def _latest(resources, mixed):
+    """The upload's resources, of two versions of one (the same id from the same server, by meta or its absence) the newer
+    alone, in the first one's place; both where nothing tells which that is, but once where they say the same."""
+    out, at = [], {}
+    for r, rel in resources:
+        k = (resource_key(r, mixed), _server(r)) if r.get("id") and r["resourceType"] not in SUPPORTING else None
+        had = at.get(k) if k else None
+        if had is not None:
+            a = out[had][0]
+            bare = lambda x: {f: v for f, v in x.items() if not f.startswith("_") and f != "meta"}   # noqa: E731
+            newer = _newer(a, r)
+            if newer is None and bare(a) == bare(r):
+                newer = False
+            if newer is not None:
+                if newer:
+                    out[had] = (r, rel)
+                continue
+        if k:
+            at.setdefault(k, len(out))
+        out.append((r, rel))
+    return out
+
+
 class Home:
     """#205: Observations measured at home, read into a watch summary (watch_store.py's shape) instead of the records:
 
@@ -900,8 +936,9 @@ def parse(files):
     if not resources:
         raise ValueError("No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one "
                          "resource per line, or a folder of .json resources.")
-    idx = Index(resources)
     mixed = len({_server(r) for r, _ in resources} - {""}) > 1
+    resources = _latest(resources, mixed)
+    idx = Index(resources)
 
     def rkey(r):
         return resource_key(r, mixed)
