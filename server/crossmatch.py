@@ -225,12 +225,20 @@ def _day(t):
     return str(t or "")[:10]
 
 
+def _days(t):
+    """The days a time is looked for on: as written, and its day in UTC where it says its offset and that's another
+    (21:30-05:00 is 02:30Z the day after: one draw, written on two days)."""
+    w = _when(t)
+    utc = w[1].astimezone(timezone.utc).date().isoformat() if w and w[1] and w[1].tzinfo else None
+    return list(dict.fromkeys([_day(t), utc or _day(t)]))
+
+
 def _tests(s):
     return {"n:" + _canon(s)} | ({"c:" + _code(s)} if _code(s) else set())
 
 
 def _buckets(labs):
-    """{(day, test): [(series index, point index)]}: a point goes in one bucket for its canonical name and one for its
+    """{(day, test): [(series index, point index)]}, on each of its _days: a point goes in one bucket for its canonical name and one for its
     LOINC code, so two series compare when either agrees (match() then decides)."""
     out = collections.defaultdict(list)
     for i, s in enumerate(labs):
@@ -239,8 +247,9 @@ def _buckets(labs):
         tests = _tests(s)
         for n, p in enumerate(s.get("pts") or []):
             if isinstance(p, list) and p:
-                for t in tests:
-                    out[(_day(p[0]), t)].append((i, n))
+                for d in _days(p[0]):
+                    for t in tests:
+                        out[(d, t)].append((i, n))
     return out
 
 
@@ -337,7 +346,7 @@ def pairs(labs, leave=(), decided=None):
             if not (isinstance(p, list) and p) or (i, n) in leave:
                 continue
             found = set()
-            for k in ((_day(p[0]), t) for t in tests):
+            for k in ((d, t) for d in _days(p[0]) for t in tests):
                 if k not in by:
                     continue
                 if k not in near:
@@ -1181,8 +1190,7 @@ def for_preview(db, pid, data, dups):
 
     def first_match(s, p):
         rule = units.unit_rule(_canon_name(s))
-        for t in _tests(s):
-            k = (_day(p[0]), t)
+        for k in ((d, t) for d in _days(p[0]) for t in _tests(s)):
             if k not in by:
                 continue
             if (k, rule) not in near:
