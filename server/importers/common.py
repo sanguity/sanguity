@@ -193,9 +193,10 @@ def number_text(s, decimal_comma=None):
     """A number as printed: "4.5", "1,234.5", "1.234,5", "4,5", "1'234", "1.2E-3"; None when it isn't one number. The one
     reader of a number as printed (#870): every importer's (a value by value_number, a range by range_text, a number in
     other text by NUMBER) and the FHIR export's. decimal_comma
-    says whether the file writes decimal commas, where that's known: True where it does (a spreadsheet with semicolons
-    or tabs, or with "4,5" among its values, csv_labs: "1,250" is 1.25), False where it doesn't (a comma-delimited
-    spreadsheet's, a row typed in: "1,250" is 1250), None where it isn't known (a C-CDA document, FHIR, CareSpace,
+    says whether the file writes decimal commas, where that's known: True where it does (a spreadsheet with "4,5"
+    among its values, csv_labs: "1,250" is 1.25), False where it doesn't (a comma-delimited
+    spreadsheet's, a row typed in: "1,250" is 1250), None where it isn't known (a spreadsheet with
+    semicolons or tabs whose numbers don't show it, a C-CDA document, FHIR, CareSpace,
     MyChart, a PDF report): a comma that can't be a thousands separator is a decimal one ("3,5" is 3.5), one that can
     ("1,250") leaves the number unread, never a guess (#850). No thousands follow a leading 0 (#859): "0,500" is 0.5
     where the file's commas can be decimal (True, None), and unread where a comma before three digits groups thousands

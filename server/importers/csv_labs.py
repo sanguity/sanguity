@@ -6,7 +6,8 @@ caller can pass `mapping` to `parse` for files whose headers differ (the column-
 An upload of spreadsheets alone that no importer recognises is refused in their words (refusal, #1383): which of
 the date, test and value columns each lacks, the columns it has, and what a lab spreadsheet needs (NEEDS).
 
-Comma, semicolon and tab delimiters, a UTF-8 or UTF-16 byte order mark, quoted fields, decimal commas, ISO and
+Comma, semicolon and tab delimiters, a UTF-8 or UTF-16 byte order mark, quoted fields, decimal commas (where the file
+shows it writes them: "1,250" in one that doesn't say is kept as text), ISO and
 common US/European dates and "<5" and ">200" style values are read, and ranges like "13.5 - 17.5", "13,5 - 17,5",
 "<200", "=>60" or "< OR = 5" by common.range_text, the one parser of a range as text (#850). Rows that can't be read
 are skipped with a warning. Lab names are kept as reported.
@@ -547,6 +548,39 @@ def _value(s, decimal_comma):
     return x, comparator(m.group(1)), m.group(3), False
 
 
+_NUMBERS = re.compile(NUMBER)
+_GROUPED = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d{0,2}(?:\.\d{3})+", re.ASCII)   # "1,250", "1.250.000": in thousands, or it can be
+
+
+def _decimal_mark(number):
+    """The decimal mark a number as printed shows its file writes, "," or "."; None where it shows none ("140") or can't be
+    told ("1,250", "2.345"; "1.2E-3", as a program writes it whatever the rest of the file does)."""
+    s = re.sub(r"[-+'\u00a0\u202f]", "", number)
+    if "e" in s.lower():
+        return None
+    marks = [c for c in s if c in ",."]
+    if not marks:
+        return None
+    if len(set(marks)) == 2:   # "1,234.5", "1.234,5"
+        return marks[-1]
+    grouped = _GROUPED.fullmatch(s)
+    if len(marks) > 1:   # "1,250,000": the other one is the decimal mark
+        return ("." if marks[0] == "," else ",") if grouped else None
+    return None if grouped else marks[0]
+
+
+def _printed_numbers(cells, printed):
+    """The numbers of a row as printed: the one each of its cells starts with, and its range's."""
+    return [m.group(2) for m in map(_VALUE_RE.match, cells) if m] + _NUMBERS.findall(range_part(printed)[0])
+
+
+def _writes_decimal_commas(rows):
+    """Whether a file with tabs or semicolons writes decimal commas, by the numbers of its values, limits and ranges
+    ([(numbers' cells, ranges)] a row): True or False, None where they show neither or both."""
+    marks = {_decimal_mark(n) for row in rows for n in _printed_numbers(*row)} - {None}
+    return marks == {","} if len(marks) == 1 else None
+
+
 def _fmt(x):
     return "" if x is None else str(x)
 
@@ -943,12 +977,14 @@ def parse(files, mapping=None, header_rows=None):
                      f"(line{'s' if n != 1 else ''} {', '.join(str(i) for i in above[:warn.SHOW])}{f' and {more} more' if more > 0 else ''}).")
         for line in inside:
             warn.row('inside a quote mark (") left open on an earlier line', f"{rel} line {line}")
-        decimal_comma = delim != ","
-        if delim == ",":   # a comma-delimited file with decimal commas has them quoted: "4,5", "0,500" (#859: no
+        get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
+        if delim != ",":
+            decimal_comma = _writes_decimal_commas(([get(c, f) for f in ("value", "low", "high")], get(c, "range"))
+                                                   for (_, c), named in zip(rows, again) if not named)
+        else:   # a comma-delimited file with decimal commas has them quoted: "4,5", "0,500" (#859: no
             vals = [c[cols["value"]] for _, c in rows if len(c) > cols["value"]]   # thousands follow a leading 0)
             decimal_comma = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?(?:\d+,\d{1,2}|0,\d+)\s*", v) for v in vals) and \
                 not any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d+\.\d+\s*", v) for v in vals)
-        get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         order, guessed = _date_order(get(c, "date") for _, c in rows)
         for sep in sorted(guessed):
             how = "day/month" if order[sep] else "month/day"
@@ -958,6 +994,7 @@ def parse(files, mapping=None, header_rows=None):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")
         bounds = "low" in cols or "high" in cols
+        unsure = False   # a number left unread as its comma can be either
         commas = _Commas([c for (_, c), named in zip(rows, again) if not named], header.cells, cols) if delim == "," else None
         for (line, cells), named in zip(rows, again):
             if not any(c.strip() for c in cells):
@@ -979,9 +1016,14 @@ def parse(files, mapping=None, header_rows=None):
                 warn.kept("comma", printed)
             for part, said in r["unread"]:   # kept, and said (#859)
                 warn.kept(part, f"{where} ({_said(said)})")
+                unsure = unsure or decimal_comma is None and any("," in n and _GROUPED.fullmatch(n)
+                                                                           for n in _printed_numbers([said], said))
             if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
                 warn.kept("text", f"{where} ({_said(r['reported'])})")
             results.append({**r, "file": rel})
+        if unsure:
+            warn.add(Check(f"{rel}: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups "
+                           f"thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."))
     results, dupes = dedupe(results)
     if dupes:
         warn.add(f"Left out {dupes} result{'s' if dupes != 1 else ''} that appeared twice (same test, date and value).")
@@ -994,7 +1036,8 @@ def parse(files, mapping=None, header_rows=None):
 def read_row(get, decimal_comma=False, order=None, bounds=True):
     """One result from one row: (result, None), or (None, (why, note)) when it can't be read.
 
-    get(field) is the row's trimmed text for a field of FIELDS ("" when it has none). decimal_comma: read "4,5" as 4.5.
+    get(field) is the row's trimmed text for a field of FIELDS ("" when it has none). decimal_comma: as common.number_text
+    takes it (None: not known).
     order: numeric date order from date_order() over the rows read together. bounds: low and high are read
     (a spreadsheet only when it has those columns). why is a phrase after "Skipped N rows", like "with no date";
     note is "" or the unreadable text, as " ('31/31/2025')". A result's "cmp" is its value's comparator where it's
