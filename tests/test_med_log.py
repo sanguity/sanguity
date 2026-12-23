@@ -827,6 +827,42 @@ class Log(unittest.TestCase):
         })()""" % json.dumps(self.PHONE_MEDS)
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), self.PHONE_KEYS)
 
+    # two medications a phone's name fits: (key, name, from, to or None while taken, title), and doses by (name, day): whose
+    PHONE_DAYS = [([["fictionamide", "Fictionamide 10 mg tablet", "2026-08-01", "2026-11-20", ""], ["own:aa11aa11", "Fictionamide", "2026-11-22", None, ""]],
+                   [["2026-08-01", "fictionamide"], ["2026-11-20", "fictionamide"], ["2026-11-21", "fictionamide"], ["2026-11-22", "own:aa11aa11"]]),
+                  ([["fictionamide", "Fictionamide 10 mg tablet", "2026-08-01", "2026-11-20", ""], ["own:aa11aa11", "Fictionamide", "2026-08-01", None, "Fictionamide 10 mg"]],
+                   [["2026-11-01", "fictionamide"], ["2026-11-21", "own:aa11aa11"]]),
+                  ([["own:aa11aa11", "Fictionamide", "2026-08-01", "2026-11-20", "Fictionamide 10 mg"], ["own:bb22bb22", "Fictionamide", "2026-11-21", None, "Fictionamide 20 mg"]],
+                   [["2026-11-20", "own:aa11aa11"], ["2026-11-21", "own:bb22bb22"]]),
+                  ([["own:aa11aa11", "Fictionamide", "2026-08-01", None, "Fictionamide 20 mg"], ["own:bb22bb22", "Fictionamide", "2026-08-01", None, "Fictionamide 10,000 mcg"]],
+                   [["2026-11-20", "own:bb22bb22"]]),
+                  ([["own:aa11aa11", "Fictionamide", "2026-08-01", None, "Fictionamide 20 mg"], ["own:bb22bb22", "Fictionamide", "2026-08-01", None, "Fictionamide 5 mg"]],
+                   [["2026-11-20", "fictionamide"]])]
+
+    def test_a_phones_dose_stays_with_the_medication_taken_that_day(self):
+        """A past one's doses aren't moved to the one that came after it; two strengths typed in are told apart by the one said"""
+        for meds, days in self.PHONE_DAYS:
+            of = med_log.phone_med([{"key": k, "name": n, "spans": [{"from": a, "to": b, "open": not b, "title": t}]} for k, n, a, b, t in meds])
+            self.assertEqual([of("Fictionamide 10 mg tablet", d) for d, _ in days], [k for _, k in days], meds)
+        self.assertEqual(med_log.strengths("Calmora 1,000 mcg/5 ml B12"), {(1000.0, "mcg"), (5.0, "ml")})
+        line = lambda key, a, b: {"med": key, "times": ["08:00"], "amounts": [None], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": a, "until": b, "asneeded": False}   # noqa: E731
+        data = {"medications": [{"key": "fictionamide", "name": "Fictionamide 10 mg tablet", "stop": D(-10), "spans": [{"from": D(-60), "to": D(-10), "open": False}]},
+                                {"key": "own:aa11aa11", "name": "Fictionamide", "start": D(-9), "spans": [{"from": D(-9), "open": True, "title": "Fictionamide 20 mg"}]}],
+                "reminders": [line("fictionamide", D(-60), None), line("own:aa11aa11", D(-9), None)]}
+        watch = {"tz": "UTC", "med_doses": [[D(-n) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for n in range(11, 21)]}
+        b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-20) <= d <= D(-11))["medlog"]
+        self.assertEqual(b["lead"], ["Fictionamide 10 mg tablet: 10 of 10 scheduled doses taken"])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_keeps_a_phones_dose_with_the_medication_taken_that_day(self):
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          return %s.map(([meds, days]) => { MEDS = meds.map(([key, name, from, to, title]) => ({key, name, spans: [{from, to, open: !to, title}], fills: []}));
+            WATCH = {med_doses: days.map(([d]) => [d + "T08:05:00-05:00", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"])};
+            medLogLoad(); return DOSES.map(d => d.key); });
+        })()""" % json.dumps(self.PHONE_DAYS)
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), [[k for _, k in days] for _, days in self.PHONE_DAYS])
+
     def test_summary_and_share_links_only_when_ticked(self):
         self.log(t=D(-1) + "T08:05", note=NOTE)
         self.log(t=D(-2) + "T08:10", status="skipped")

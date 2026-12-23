@@ -634,8 +634,8 @@ def _doses(c):
            for d in c.data.get("doses") or [] if isinstance(d, dict) and _day(d.get("t")) and d.get("status") in med_log.STATUSES
            and d.get("med") in shown]
     of = med_log.phone_med(c.data.get("medications"))
-    out += [(d["t"], d["name"], d["status"], "", f"{d['app']}" + (f", {d['dose']}" if d["dose"] else ""), of(d["name"]))
-            for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"]) in shown or not named(d["name"])]
+    out += [(d["t"], d["name"], d["status"], "", f"{d['app']}" + (f", {d['dose']}" if d["dose"] else ""), of(d["name"], d["t"][:10]))
+            for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) in shown or not named(d["name"])]
     return sorted(out, key=lambda x: x[0])
 
 
@@ -656,7 +656,7 @@ def _scheduled(c, key, keep):
     doses = [{"t": d["t"], "status": d.get("status"), "slot": d.get("slot"), "asneeded": d.get("asneeded")} for d in c.data.get("doses") or []
              if isinstance(d, dict) and d.get("med") == key and _day(d.get("t"))]
     of = med_log.phone_med(c.data.get("medications"))
-    doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"]) == key]
+    doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) == key]
     return med_log.schedule_counts(lines, doses, days, now, med.get("stop"), medications.gaps(med),   # (#1161: not between its times taken)
                                    med.get("start"), med.get("ended"))   # (#1412: nor before it started)
 
