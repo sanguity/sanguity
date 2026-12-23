@@ -56,8 +56,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from . import common
-from ..medications import last_listed
-from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
+from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, last_listed, not_finite_left_out,
                      range_edge, range_text, report_flag, series_name, unit_split)
 
 NAME = "fhir"

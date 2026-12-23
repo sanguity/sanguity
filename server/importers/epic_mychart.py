@@ -46,8 +46,7 @@ import types
 import zipfile
 from datetime import datetime, timezone
 
-from . import ccda
-from .. import medications
+from . import ccda, common
 from .common import text_results, under
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
@@ -609,7 +608,7 @@ def _add_lists(out):
     by its name and day. What a visit withdraws goes from the visits before it too. Of two whose order isn't known (a
     visit without a date, two at one time), the one that says it ended. A medicine a visit's list had and the newest
     list since hasn't is neither stopped nor current as far as the records say: its status says when it was last
-    listed (medications.LAST_LISTED)."""
+    listed (common.LAST_LISTED)."""
     newest, seen, gone = {}, _Seen(), {}
     for v in out.lists:   # the newest visit of each organisation whose list has medicines, or some it can't read
         was = newest.get(v["org"], {"at": ""})["at"]
@@ -636,7 +635,7 @@ def _add_lists(out):
             last = newest.get(v["org"])
             if kind == "events" and x["k"] == "med" and last and v["at"] and v["at"] < last["at"] and last["meds"] is not None \
                     and _line(x["title"]) not in last["undated"] and not _ended(x, det, last["day"] + "T99"):
-                det = {**det, "status": medications.LAST_LISTED + v["day"]}
+                det = {**det, "status": common.LAST_LISTED + v["day"]}
                 x = {**x, "sub": " · ".join(s for s in (det.get("instructions"), det["status"]) if s)}
                 what = ", ".join(s for s in (x["title"], det.get("instructions")) if s)
                 gone.setdefault(last["day"], []).append(f"{what} (last on {v['day']})")
