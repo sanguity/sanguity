@@ -38,11 +38,11 @@ function medPastWhen(m) {
 /* its listing's words, the name apart: "Take 1 tablet twice daily"; and each other strength the records list as active */
 function medListed(m) {
   if (!m.spans.length) return "";
-  const more = medBeside(m), said = s => [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ");
+  const more = medBeside(m), said = (s, all) => [(all || s.title !== m.name) && s.title, s.dose].filter(Boolean).join(" · ");
   if (!more.length) return said(medLead(m));
-  // (each with the day its record is from, the newest first)
+  // (each by its own title, with the day its record is from, the newest first)
   const [first, ...rest] = [medLead(m), ...more].sort((a, b) => medSeen(b) < medSeen(a) ? -1 : +(medSeen(b) > medSeen(a)))
-    .map(s => `${said(s) || s.title} (listed ${fmtD(dayTs(medSeen(s)))})`);
+    .map(s => `${said(s, true)} (listed ${fmtD(dayTs(medSeen(s)))})`);
   return `${first}; also listed: ${rest.join("; ")}`;
 }
 /* its schedule now (#1094): "2 tablets at 8:00 AM every day; 8:00 PM on Mon and Fri (paused)", and "· no reminders"
