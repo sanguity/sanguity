@@ -681,6 +681,8 @@ def _add_lists(out):
                 what = ", ".join(s for s in (x["title"], det.get("instructions")) if s)
                 what = what if len(what) <= 150 else what[:149] + "…"
                 gone.setdefault(last["day"], []).append(f"{what} (last on {v['day']})")
+                if ":h:" in x["key"]:   # a key of what it says, so not the listing's own: that's new if it's listed again
+                    x["key"] += ":last"
             if kind == "events":
                 out.add(x["t"], x["k"], x["title"], x["sub"], det, key=x["key"], ver=x.get("ver"))
             else:
