@@ -989,6 +989,8 @@ class Visits(Profiles):
                 self.assertEqual(look.same_claims(data(a, b)), [])
         self.assertEqual(look.same_claims(data(a, row(2, 2, "claims-csv:EX-1")), frozenset({lookmarks.target("event", "claims-uhc:X1", "claims-csv:EX-1")})), [])
         self.assertEqual(look.same_claims({"events": [None], "costs": [None, 3]}), [])
+        with mock.patch.object(lookmarks, "target", side_effect=AssertionError):   # one import's rows aren't gone through pair by pair
+            self.assertEqual(look.same_claims(data(*[row(n, 1, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)])), [])
         with mock.patch.object(look, "PAIRS_MOST", 7):   # many copies: found up to the ceiling
             self.assertEqual(len(look.same_claims(data(*[row(n, 1 + n % 2, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)]))), 7)
 
