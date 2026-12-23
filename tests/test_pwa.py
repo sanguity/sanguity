@@ -1427,23 +1427,25 @@ class SignInEnded(unittest.TestCase):
       var says = () => (inside(UP.at(-1), x => x.attrs.id === "sgEndedS") || {}).textContent, press = async t => { inside(UP.at(-1), x => x.attrs.text === t).attrs.onclick(); await turns(); };
       var BroadcastChannel = window.BroadcastChannel = class { constructor(n) { this.n = n; this.f = []; BUS.push(this); } addEventListener(t, f) { this.f.push(f); } removeEventListener() {}
         postMessage(data) { if (!ASLEEP) for (const c of BUS) if (c !== this && c.n === this.n) c.f.forEach(f => f({data})); } };
+      if (!CHANNEL) delete window.BroadcastChannel;
       var root = part(); Object.defineProperty(root, "hidden", {get: () => HID.at(-1) || false, set: v => HID.push(v)});
       addEventListener = hear; scrollX = scrollY = 0; scrollTo = () => {}; navigator = {}; sgLeaving = false; HTMLIFrameElement = Event = class {}; dispatchEvent = e => { if (UNSAVED) e.defaultPrevented = true; return true; };
       Object.assign(document, {currentScript: {src: "https://sanguity.example.test/js/pwa.js"}, documentElement: root, body: part(), addEventListener: hear});
       Object.assign(location, {pathname: "/index.html", replace: u => WENT.push(String(u).split("/").at(-1))});
-      var bag = () => ({getItem: () => null, setItem() {}, removeItem() {}, length: 0}), localStorage = {...bag(), getItem: k => MARKS[k] ?? null, setItem(k, v) { MARKS[k] = v; }}, sessionStorage = bag();
+      var bag = () => ({getItem: () => null, setItem() {}, removeItem() {}, length: 0}), localStorage = {...bag(), getItem: k => MARKS[k] ?? null, setItem(k, v) { MARKS[k] = v; if (!ASLEEP) fire("storage", {key: k}); }}, sessionStorage = bag();
       var fetch = window.fetch = async (u, o = {}) => { SENT.push([o.method || "GET", String(u).replace("api/", ""), WHO]);
         const who = WHO; if (GATE) await GATE;
         if (globalThis.ODD) return new Response("{}", ODD);
         if (who === 0) throw new TypeError("Failed to fetch");
         if (FROM_COPY) { FROM_COPY = false; return new Response(JSON.stringify({user: {id: 0, username: "robin"}, profiles: [], offline: true})); }
         return new Response(JSON.stringify(!who ? {detail: "Not signed in."} : {user: {id: who, username: who === 1 ? "robin" : "sam"}, session: {}, session_left: LEFT}), {status: who ? 200 : 401}); };
-      window.addEventListener = hear; window.caches = caches = {delete: async () => { KEPT = 0; }};
+      window.addEventListener = hear; window.caches = caches = {delete: async () => { KEPT = 0; }, match: async () => KEPT ? new Response(JSON.stringify({v: 1, ends: KEPT_ENDS, profile: {id: 1}, data: "{}"})) : null};
+      var KEPT_ENDS = T0 / 1000 + 60;   // (the kept copy's own end: a minute on)
       var show = () => fire("visibilitychange"), focus = () => fire("focus");
       var save = (p = "profiles/1/journal") => api(p, {method: "POST", body: "{}"}).then(async r => r.ok || (await r.json()).detail, e => e.message);
       """
 
-    def open_page(self, run, copy=False):   # copy: opened from the kept offline copy, which says a user name and no id
+    def open_page(self, run, copy=False, channel=True):   # copy: opened from the kept offline copy, which says a user name and no id; channel: the browser has BroadcastChannel
         def cut(name, a, b):
             with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
                 src = f.read()
@@ -1457,7 +1459,7 @@ class SignInEnded(unittest.TestCase):
             + "var signIn = (() => { const location = {replace() {}}, askedPage = async () => './', applyTheme = () => {}, api = async () => ({ok: false});" \
             + cut("pwa.js", "const SgLogout = (() => {", "/* and in every tab") + cut("login.js", "function signedIn(j) {", "pkBtn.addEventListener") \
             + "return async who => { WHO = who; signedIn({}); await turns(); }; })();"
-        r = subprocess.run(["node", "-e", "var FROM_COPY = %s;" % json.dumps(copy) + code + "(async () => { await api('me'); await turns(); SENT = []; " + run + " })().then(v => console.log(JSON.stringify(v)));"],
+        r = subprocess.run(["node", "-e", "var FROM_COPY = %s, CHANNEL = %s;" % (json.dumps(copy), json.dumps(channel)) + code + "(async () => { await api('me'); await turns(); SENT = []; " + run + " })().then(v => console.log(JSON.stringify(v)));"],
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-3000:])
         return json.loads(r.stdout)
@@ -1517,6 +1519,12 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(self.open_page("SgIdle.copyOver(); await turns(); return [WENT, root.hidden];", True), [[], False], "signed in still, as the server says")
         kept = 'COPY = {profile: {id: 1, name: "Robin", role: "owner"}, user: "robin", ends: 1, loaded: 0, data: "{}", settings: "{}"}; SERVER.me = 0;'
         self.assertEqual(away_page("var LEFT = []; SgIdle = {copyOver: () => LEFT.push('asked')}; sgSignedOut = () => LEFT.push('left');" + kept + "await get('me'); return LEFT;"), ["asked"])
+
+    def test_the_kept_copy_goes_at_its_end_and_whats_typed_stays(self):
+        """With no server to say so too; a newer copy, from a tab signed in since, isn't this one and stays"""
+        run = "UNSAVED = true; const was = KEPT; NOW += 61000; %s SgIdle.copyOver(); await turns(); return [was, KEPT, WENT, UP.length];"
+        self.assertEqual(self.open_page(run % "WHO = 0;", True), [1, 0, [], 1])
+        self.assertEqual(self.open_page(run % "KEPT_ENDS += 3600;", True), [1, 1, [], 0])
 
     def test_after_a_sign_in_nothing_is_shown_or_sent_until_who_it_is_is_known(self):
         words = "Couldn't reach the server: check the connection and try again."

@@ -354,6 +354,7 @@ const SgIdle = (() => {
   }
   // the kept copy's end (offline.js): as the sign-in's own end, unless the server has said since whose sign-in this is
   function copyOver() {
+    SgOffline.load();   // (drops the copy if it's past its end, though the page may stay for what's typed; a newer one, from another tab, stays)
     if (who || asking || kept) return;
     cover();
     ask(true);
