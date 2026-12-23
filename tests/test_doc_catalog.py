@@ -859,6 +859,32 @@ class DetailsRoute(unittest.TestCase):
         self.assertNotIn("note", doc)
         self.assertEqual(doc["tags"], [self.tag])
 
+    def test_a_field_changed_since_is_refused_with_both_kept(self):
+        """A save says what each field it changes held ("was"): one someone else changed since is refused (409), nothing
+        saved, with what it holds now; sent again with that, it's saved. A field nobody else changed is saved at once."""
+        self.assertEqual(self.put("robin", self.url, {"note": "Ask Dr Lee about page 2", "was": {"note": None}}).status_code, 200)
+        r = self.put("eddie", self.url, {"note": "Copy sent to school", "from": "Clinic", "was": {"note": None, "from": None}})
+        self.assertEqual((r.status_code, r.json()["now"]), (409, {"note": "Ask Dr Lee about page 2"}))
+        doc = self.served_id(self.event_id)["doc"]
+        self.assertEqual((doc["note"], doc.get("from")), ("Ask Dr Lee about page 2", None), "nothing of a refused save is kept")
+        self.assertEqual(self.put("eddie", self.url, {"kept": "Safe", "was": {"kept": None}}).status_code, 200)
+        r = self.put("eddie", self.url, {"note": "Copy sent to school", "was": {"note": "Ask Dr Lee about page 2"}})
+        self.assertEqual((r.status_code, self.served_id(self.event_id)["doc"]["note"]), (200, "Copy sent to school"))
+        # a Title and Date, compared as shown; what both changed to the same is no conflict
+        try:
+            self.assertEqual(self.put("robin", self.url, {"title": "Clinic letter, May", "date": "2026-10-15", "was": {"title": "Clinic letter", "date": DAY}}).status_code, 200)
+            r = self.put("eddie", self.url, {"title": "Letter", "date": "2026-10-15", "was": {"title": "Clinic letter", "date": DAY}})
+            self.assertEqual((r.status_code, r.json()["now"]), (409, {"title": "Clinic letter, May"}))
+        finally:
+            with dbm.transaction(db):
+                db.execute("DELETE FROM edits WHERE profile_id=?", (self.pid,))
+                records._bump(db, self.pid)
+        # the Kind worked out for it, until someone picks one
+        self.assertEqual(self.put("robin", self.url, {"kind": "report", "was": {"kind": "letter"}}).status_code, 200)
+        r = self.put("eddie", self.url, {"kind": "other", "was": {"kind": "letter"}})
+        self.assertEqual((r.status_code, r.json()["now"]), (409, {"kind": "report"}))
+        self.assertEqual(self.put("eddie", self.url, {"note": "x", "was": {"note": 5}}).status_code, 422)
+
     def test_title_and_date_are_corrections(self):
         r = self.put("robin", self.url, {"title": "Letter from Dr. Lin", "date": "2026-10-26"})
         self.assertEqual(r.status_code, 200, r.text)

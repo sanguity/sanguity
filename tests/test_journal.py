@@ -1063,18 +1063,9 @@ class Journal(unittest.TestCase):
         self.assertEqual(r.status_code, 404, "outside the link's dates")
 
 
-# the page's globals journal.js's form reaches, stubbed: el() makes a node that keeps its listeners (fire), values and
-# children, api answers the journal's list with NOW and keeps what's sent (SENT)
+# the page's globals journal.js's form reaches, stubbed over pagejs's NODES: api answers the journal's list with NOW and keeps what's sent (SENT)
 FORM_PAGE = """
-  var node = (tag, attrs, kids) => { const x = {tag, attrs: {}, on: {}, children: [], textContent: "", value: "", dataset: {}, hidden: false, classList: {toggle() {}, add() {}},
-      append(...a) { x.children.push(...a.flat(Infinity).filter(k => k != null)); }, replaceChildren(...a) { x.children = []; x.append(...a); },
-      setAttribute(k, v) { x.attrs[k] = String(v); }, removeAttribute(k) { delete x.attrs[k]; }, getAttribute: k => x.attrs[k] ?? null, focus() {}, closest: () => null,
-      addEventListener(t, f) { (x.on[t] ||= []).push(f); }, fire(t) { (x.on[t] || []).forEach(f => f({preventDefault() {}, target: x})); x["on" + t]?.({preventDefault() {}, target: x}); },
-      all(f) { return x.children.flatMap(c => typeof c === "object" ? [...(f(c) ? [c] : []), ...c.all(f)] : []); }, querySelectorAll: q => x.all(c => c.tag === q), querySelector: q => x.querySelectorAll(q)[0] || null};
-    for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue;
-      if (k === "text") x.textContent = v; else if (k.startsWith("on")) x.on[k.slice(2)] = [v]; else { x.attrs[k] = v; if (k.startsWith("data-")) x.dataset[k.slice(5)] = v; if (["id", "type", "checked", "hidden", "max"].includes(k)) x[k] = v === "" ? true : v; } }
-    x.append(...kids); return x; },
-    el = (tag, attrs, ...kids) => node(tag, attrs, kids), BODY = null, SAID = null, SENT = [], NOW = null, N = 0, DAY = 864e5, ME = null, EV = [], MEDS = [], CFG = {}, byId = new Map(),
+  var BODY = null, SAID = null, SENT = [], NOW = null, N = 0, DAY = 864e5, ME = null, EV = [], MEDS = [], CFG = {}, byId = new Map(),
     LEGEND_HAS = {}, sgLeaving = false, $ = () => ({closest: () => null}), PROFILE = {id: 1, name: "Robin"}, plainText = s => String(s), uidNext = () => "u" + ++N, isoDay = () => "2026-05-02", zParse = t => Date.parse(t), fmtD = t => new Date(t).toISOString().slice(0, 10),
     fmtDT = t => new Date(t).toISOString().slice(0, 16), medKeyOf = s => s, jSpotNames = () => [], jBodyPicker = v => ({node: node("div", {}, []), get: () => v}), jbSay = v => v.join(", "), jbLabel = v => v,
     drawerHeld = () => false, drawerHead = () => (BODY = node("div", {}, [])), showDrawer = () => {}, drawerForget = () => {}, drawerChangedNow = () => {}, drawerBusy = () => () => {}, drawerNow = () => 0,
@@ -1100,8 +1091,8 @@ class Form(unittest.TestCase):
 
     def page(self, body):
         sys.path.insert(0, os.path.join(ROOT, "tests"))
-        from pagejs import page_js
-        return page_js("(async () => {" + FORM + body + "})()", ["journal.js"], FORM_PAGE)
+        from pagejs import NODES, page_js
+        return page_js("(async () => {" + FORM + body + "})()", ["journal.js"], NODES + FORM_PAGE)
 
     def test_loaded_again_keeps_what_the_other_person_changed(self):
         now = {**self.WAS, "note": "Took 2 at 9:30", "severity": 7, "where": ["head", "neck"], "t": "2026-05-01T09:30", "rev": "b",

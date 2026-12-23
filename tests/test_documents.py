@@ -163,6 +163,37 @@ class RenameOne(unittest.TestCase):
         self.assertEqual(chosen({"id": 1, "k": "visit", "title": "Physical therapy"}, "false"), [2, 3])
 
 
+# a document's drawer, its Details' form open: ANSWERS, one a request in turn ([status, body]); SENT, what was sent; SAID, its line
+DETAILS_PAGE = """
+  var PROFILE = {id: 1}, ANSWERS = [], SENT = [], SAID = null, FMT = {}, DATA = {events: [], docTags: [{id: 1, name: "Clinic", colour: 0}]}, DOC_KINDS = {letter: "Letter", other: "Other"},
+    KEYDOC = {poa: "Power of attorney"}, docList = null, docTagChip = t => t.name, docOf = u => u.split("/").pop(), canEdit = () => true, fmtD = t => "day " + t, dayTs = d => d,
+    drawerBusy = () => () => {}, drawerNow = () => 0, afterEdit = () => { AFTER++; }, AFTER = 0, signedOutSaid = () => "signed out", sayIn = (m, t) => { SAID = t; },
+    api = async (p, o) => { SENT.push([p.split("/").pop(), JSON.parse(o.body)]); const [status, body] = ANSWERS.shift() || [200, {records: {}}]; return {ok: status < 400, status, json: async () => body}; };"""
+DETAILS = """
+  const settle = async () => { for (let i = 0; i < 100; i++) await null; };
+  const e = {id: 3, k: "document", title: "Letter", t: "2026-05-02T09:00", doc: {kind: "letter", note: "Old", tags: []}}, part = docDetailsPart(e, {type: "file", url: "documents/AAA"}).part[0];
+  for (const x of [part, ...part.all(() => true)]) x.isConnected = true;
+  const f = q => part.querySelector(q), press = async t => { part.all(c => c.tag === "button" && c.textContent === t).at(-1).fire("click"); await settle(); };
+  await press("Edit");
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class DetailsForm(unittest.TestCase):
+    """www/js/doc-details.js: what a document's Details form sends, and what it says when it's refused"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import NODES, page_js
+        return page_js("(async () => {" + DETAILS + body + "})()", ["doc-details.js"], NODES + DETAILS_PAGE)
+
+    def test_a_note_changed_since_is_shown_and_saved_over_only_when_asked_again(self):
+        got = self.page("""ANSWERS = [[409, {detail: "Changed.", now: {note: "Ask Dr Lee"}}]]; f("#docNote").value = "Copy sent";
+          await press("Save"); const said = SAID, there = f("#docNote").value; await press("Save"); return [said, there, SENT, AFTER];""")
+        self.assertEqual(got, ["Someone else changed this since you opened it. Note now says “Ask Dr Lee”. What you typed is still here: press Save again to save yours instead.",
+                               "Copy sent", [["details", {"note": "Copy sent", "was": {"note": "Old"}}], ["details", {"note": "Copy sent", "was": {"note": "Ask Dr Lee"}}]], 1])
+
+
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class AskedAgain(unittest.TestCase):
     """www/js/documents.js docLoad: a list that couldn't be read is asked for again the next time the tab is drawn or a
