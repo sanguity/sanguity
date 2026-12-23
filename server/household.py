@@ -97,19 +97,20 @@ def _logged(d, zone=None):
 
 def today_doses(meds, lines, doses, day, zone=None):
     """([scheduled dose of day], [As needed medication]) for a profile. meds: {key: {"name", "spans", "start", "stop",
-    "gaps"}} (the medications the page lists: one hidden, or whose import was undone, isn't there and gives none);
+    "gaps", "unlisted"}} (the medications the page lists: one hidden, or whose import was undone, isn't there and gives none);
     lines: med_reminders.listing's; doses: typed and the phone's, {"id" (None for the phone's), "med", "t", "status",
     "slot", "asneeded", "amount"?, "unit"?, "dose"?, "app"?}; day: the caller's date; zone: the name of their zone ("" when not set), for a time in another to say it. Each dose {"med", "name", "at",
     "amount", "unit", "logged": {"id", "status", "t", "amount"?, "unit"?, "app"?, "dose"?, "tz"?} | None, "tz"? (its line's)}, by time then name;
     each As needed {"med", "name", "amount", "unit", "logged": [the same shape: that day's doses of it not matched to a
     scheduled one, oldest first]}, by name."""
+    from . import med_reminders
     iso = day.isoformat()
     around = [day - timedelta(days=1), day, day + timedelta(days=1)]
     near = {d.isoformat() for d in around}
     got, need = [], []
     for key, m in meds.items():
-        mine = [r for r in lines if r.get("med") == key and not r.get("paused")]
-        if not mine or not started(m, iso):
+        mine = med_reminders.on_today(m, [r for r in lines if r.get("med") == key and not r.get("paused")], started(m, iso))
+        if not mine:
             continue
         sched = []
         for d in around:
@@ -153,7 +154,7 @@ def _key(db, pid):
 
 
 def _meds(db, pid, rev, held=None):
-    """{key: {"name", "spans", "start", "stop", "ended", "gaps"}} of the medications the records page lists (none hidden). held:
+    """{key: {"name", "spans", "start", "stop", "ended", "gaps", "unlisted"}} of the medications the records page lists (none hidden). held:
     a dict the records read are left in, {"key": rev, "data"} (digest)."""
     from . import medications, records
     body = records.cached_body(pid, rev)
@@ -167,7 +168,7 @@ def _meds(db, pid, rev, held=None):
                              "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")), "title": x.get("title") or "",
                                         **{k: x[k] for k in ("still", "until") if k in x}}
                                        for x in m.get("spans") or [] if isinstance(x, dict)],
-                             "gaps": medications.gaps(m)}
+                             "gaps": medications.gaps(m), "unlisted": bool(m.get("spans")) and medications.unlisted(medications.lead(m["spans"]))}
     return out
 
 

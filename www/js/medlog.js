@@ -112,10 +112,10 @@ function doseMatch(sched, ds) {
    the day before them and the day after matched too, so a dose taken across midnight is the one it's nearest:
    {sched: those days' [{day, at, amount, unit}], got: [the dose logged for each, or null], other: the doses logged on
    those days that aren't one of them, away: [{d, s}] those logged on those days for the day before's or after's s} */
-function doseMatchDays(m, days) {
+function doseMatchDays(m, days, lines = mrOf(m)) {
   const shift = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10), on = new Set(days);
   const around = [shift(days[0], -1), ...days, shift(days.at(-1), 1)], near = new Set(around);
-  const all = around.flatMap(day => mrDoses(m, day).map(s => ({...s, day})));
+  const all = around.flatMap(day => mrDoses(m, day, lines).map(s => ({...s, day})));
   const {got, other} = doseMatch(all, dosesOf(m).filter(d => near.has(doseDay(d))));
   const mine = all.map((s, i) => i).filter(i => on.has(all[i].day));
   return {sched: mine.map(i => all[i]), got: mine.map(i => got[i]), other: other.filter(d => on.has(doseDay(d))),
@@ -274,7 +274,7 @@ async function doseSend(path, opts, msg, after) {
   announce(opts.method === "DELETE" ? "Dose removed from the log." : "Dose logged.");
 }
 /* ---------------------------------------------------------------- today's doses: the Medications tab's and the Overview's
-   For each current medication: a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
+   For each current medication, and one no longer listed with a dose to remind of (meds.js mrToday): a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
    days have today, between from and its end), two at one time two, each with its amount, logged one by one; a row
    As needed when its schedule has that line (Log a dose, with its usual amount); else one row when it has no schedule
    ("Any time"). Each logged dose of today beside the scheduled one it is (doseMatch: logged against its time, or the
@@ -304,7 +304,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) dose
 onShownAgain(() => DOSE_DAY && PROFILE && DATA && !document.querySelector("dialog:modal"), () => doseRead());   // (#1669) not under a dialog
 function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication doses"}), few = 0} = {}) {
   const today = zToday();
-  const cur = MEDS.filter(mrStarted);   // (#1359) one not started yet: not today's
+  const cur = MEDS.filter(mrOnToday);   // (#1359) one not started yet: not today's
   let shown = DOSES.some(d => doseDay(d) === today);   // something logged on the list (#1581: or the evening before, for today's)
   if (!cur.length) return null;
   // offline (offline.js: the kept copy, read-only) the buttons stay, each saying why it does nothing, as Add's Log a dose does
@@ -320,7 +320,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const add = (time, m, li, button, ds) => rows.push([time, li, {key: m.key, li, button, ds}]);
   for (const m of cur) {
     // (#1581) yesterday's and tomorrow's matched too: a dose logged today for one of theirs is listed under Also, saying which
-    const {sched, got, other: rest, away: theirs} = doseMatchDays(m, [today]), need = mrAsNeeded(m, today);
+    const {sched, got, other: rest, away: theirs} = doseMatchDays(m, [today], mrToday(m)), need = mrStarted(m) && mrAsNeeded(m, today);
     shown ||= got.some(Boolean);
     const other = [...rest, ...theirs.map(x => x.d)], also = () => [...rest.map(d => L.logged(d)), ...theirs.map(x => L.logged(x.d, x.s))];
     const nth = {}, at = {};
