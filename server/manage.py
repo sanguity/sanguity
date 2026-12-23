@@ -134,8 +134,7 @@ def import_apple_health(db, pid, path):
 
 
 def _user(db, name):
-    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()
-    return u or sys.exit(f"No account named {name!r}.")
+    return accounts.named(db, name) or sys.exit(f"No account named {name!r}.")
 
 
 ACCESS_WORDS = ("accounts, passwords, passkeys, two-factor sign-in, linked sign-in identities, who may see each profile, share links, "

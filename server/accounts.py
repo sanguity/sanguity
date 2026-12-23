@@ -48,6 +48,18 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     return uid, temp
 
 
+def named(db, typed):
+    """The account a typed username names, or None: the one of that very name (an older account's may hold invisible
+    characters), else the one it's kept as (security.username_typed), so an account answers to its name as it was typed
+    when it was made. A disabled one too: the caller says what that means, and never goes on to another."""
+    if not sec.valid_utf8(typed):
+        return None
+    for name in dict.fromkeys((typed.strip(), sec.username_typed(typed))):
+        if (u := db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()):
+            return u
+    return None
+
+
 def temp_expiry():
     return dbm.now() + config.setting("TEMP_PASSWORD_DAYS") * 86400
 

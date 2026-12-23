@@ -173,8 +173,9 @@ def password_problem(pw, username="", minimum=None):
 
 
 def username_typed(name):
-    """A new account's name as it's kept: trimmed, without invisible control and direction characters (Unicode Cc and
-    Cf), as a profile's is (bidi.py), so two accounts' names never look the same."""
+    """A new account's name as it's kept: trimmed, without control and format characters (Unicode Cc and Cf: direction
+    controls, zero-width spaces and joiners). Look-alike letters and other blank characters stay. The name as it was
+    typed still finds the account (accounts.named)."""
     return "".join(c for c in name if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf")).strip()
 
 
