@@ -58,6 +58,15 @@ const newsFlagHead = (flags, more = 0) => flaggedCount(flags, more);
 const newsMoreLine = n => `${n.toLocaleString("en-US")} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
 const newsAllWords = (n, all) => all ? `Show the first ${NEWS_PHONE}` : `Show all ${n}`;
 
+/* the links to what's new, each [id, address, words], for the tabs shown: readings taken at home and a phone's or watch's
+   days are on Body and activity, not in the timeline; the timeline's link only for what it lists */
+function newsLinks(counts, flagged, tabs) {
+  const c = counts || {}, body = c.readings || c.watch_days, rest = !body || newsCountsLine({counts: {...c, readings: 0, watch_days: 0}});
+  return [flagged && tabs.includes("labs") && ["newsLabs", "#labs-latest", "See them on Labs"],
+    rest && tabs.includes("timeline") && ["newsTimeline", "#timeline", "See them on the timeline"],
+    body && tabs.includes("health") && ["newsBody", "#health", "See the readings on Body and activity"]].filter(Boolean);
+}
+
 let NEWS = null;   // {pid, reply (GET …/news's), done (Done said: no card till the page loads again), all (Show all, on a phone)}
 /* GET …/news, beside Latest's own (app.js recordsDraw, after /data has answered: slice 1 reads the records it filled);
    not offline (nothing of it is kept). A failure is no card, and a line in the console with its status only */
@@ -118,8 +127,7 @@ function ovNews() {
   if (!n || n.done || n.pid !== PROFILE?.id || !reply?.imports?.length) return null;
   const flagged = reply.flagged || [], more = reply.flagged_more || 0, rows = flagged.map(newsRow), tabs = shownTabs();
   const settings = flagged.some(e => (newsPoint(e)?.p.rs ?? (e.source === "settings" ? "settings" : "")) === "settings");
-  const links = [rows.length && tabs.includes("labs") ? el("a", {id: "newsLabs", href: "#labs-latest", text: "See them on Labs"}) : null,
-                 tabs.includes("timeline") ? el("a", {id: "newsTimeline", href: "#timeline", text: "See them on the timeline"}) : null].filter(Boolean);
+  const links = newsLinks(reply.counts, rows.length, tabs).map(([id, href, text]) => el("a", {id, href, text}));
   const counts = newsCountsLine(reply, d => ovShortD(dayTs(d)));
   return el("div", {class: "card ov-card" + (n.all ? " news-all" : ""), id: "ovNews"},
     el("div", {class: "ov-card-h set-hd"}, el("h2", {text: "What's new since you last looked"}),
