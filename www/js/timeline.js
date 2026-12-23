@@ -256,7 +256,7 @@ function tlHeadline() {
   const labs = all.filter(e => e.k === "lab"), tests = tlTestsHit(), [res, abn, flags] = tlLabValues(labs, tests.length ? new Set(tests) : null);
   const what = tests.length && new Set(tests.map(s => nice(s.name))).size === 1 ? nice(tests[0].name) + " result" : "result";
   const its = abn === 1 ? "its" : "their", odd = flags.some(flagSaysNeither) ? ` or flagged on ${its} report` : "";   // (a ◆: flagged, neither way)
-  const out = !res ? null : RANGES_LOST ? rangesUnsaid(`any ${what}`) + "." : abn ? `${abn.toLocaleString("en-US")} of ${tlN(res, what)} ${abn === 1 ? "is" : "are"} outside ${its} reference range${odd}.`
+  const out = !res ? null : RANGES_LOST && !abn ? rangesUnsaid(`any ${what}`) + "." : abn ? `${abn.toLocaleString("en-US")} of ${tlN(res, what)} ${abn === 1 ? "is" : "are"} outside ${its} reference range${odd}${RANGES_LOST ? RANGES_MORE : ""}.`
     : `None of the ${tlN(res, what)} ${res === 1 ? "is" : "are"} outside ${res === 1 ? "its" : "their"} reference range.`;
   const more = said.slice(3).map(([n, w]) => tlSay(n, ...w));
   tabHead(capFirst(head) + ".", ...present(out, more.length ? `${out ? " " : ""}Also ${listOf(more)}.` : null));   // ("An imaging study …": tlSay's "a" or "an" can start it)

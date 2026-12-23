@@ -228,7 +228,7 @@ function renderLatest() {
   const by = new Map(shown.map(r => [r.s, r])), groups = labGroups(byFrequency(shown.map(r => r.s)));
   const panelH = panel => { const h = el("h3", {class: "ov-panel lab-panel", text: panel}), b = explainPanelButton(panel); return b ? el("div", {class: "panel-h"}, h, b) : h; };
   $("#ltRows").replaceChildren(...!n ? []
-    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"}${unsure.length ? " given in numbers" : ""} in this period is flagged${unsure.length ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
+    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? RANGES_LOST ? rangesUnsaid(`any lab's ${show === "new" ? "new" : "latest"} result in this period`) + "." : `No lab's ${show === "new" ? "new result" : "latest result"}${unsure.length ? " given in numbers" : ""} in this period is flagged${unsure.length ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
     : groups.flatMap(({panel, labs}) => [groups.length > 1 ? panelH(panel) : null,
       // each panel's columns named over its rows, as Key labs' (#1297)
       el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Place in its range", "6 months", "Change"].map(t => el("span", {text: t}))),
