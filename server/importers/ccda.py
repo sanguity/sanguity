@@ -659,10 +659,10 @@ def _meds(doc, out):
                       "nullified": "Entered in error"}.get(st.get("code") if st is not None else "", "")
             if status == "Entered in error":
                 continue
-            key = (t[:10], name.lower())
-            if key in out.seen_meds:
+            key = (t[:10], name.lower())   # with its instructions: insulin in the morning and at bedtime are two schedules
+            if (*key, instr.lower()) in out.seen_meds or not instr and key in out.seen_meds:
                 continue
-            out.seen_meds.add(key)
+            out.seen_meds |= {key, (*key, instr.lower())}
             det = {"type": "med", "instructions": instr or None, "status": status or None, "src": doc.src}
             if end and end > t:
                 det["end"] = end

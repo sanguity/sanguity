@@ -759,6 +759,50 @@ class Immunizations(unittest.TestCase):
         self.assertEqual(got, {"none": [("Allergy: No known drug allergies", "No known drug allergies", "2010-01-01")], "named": []})
 
 
+def document(*sections, org="Maple Grove Clinic", made="20260401"):
+    """A fictional C-CDA of these sections, each (its LOINC code, its title, its entries' XML)."""
+    body = "".join(f'<component><section><code code="{c}" codeSystem="2.16.840.1.113883.6.1"/><title>{t}</title>{x}</section></component>' for c, t, x in sections)
+    return ('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+            f'<templateId root="2.16.840.1.113883.10.20.22.1.2"/><effectiveTime value="{made}"/><custodian><assignedCustodian>'
+            f'<representedCustodianOrganization><name>{org}</name></representedCustodianOrganization></assignedCustodian></custodian>'
+            f'<component><structuredBody>{body}</structuredBody></component></ClinicalDocument>')
+
+
+def med(name, day, text, status="active", ext=None):
+    return ('<entry><substanceAdministration classCode="SBADM" moodCode="EVN">' + (f'<id root="2.16.840.1.113883.19.5.9" extension="{ext}"/>' if ext else "")
+            + f'<text>{text}</text><statusCode code="{status}"/><effectiveTime xsi:type="IVL_TS"><low value="{day}"/></effectiveTime><consumable>'
+            f'<manufacturedProduct><manufacturedMaterial><code code="1" codeSystem="2.16.840.1.113883.6.88" displayName="{name}"/>'
+            '</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration></entry>')
+
+
+class Given(unittest.TestCase):
+    """Documents written here, read whole."""
+
+    def read(self, **docs):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        paths = {f"{n}.xml": os.path.join(tmp, f"{n}.xml") for n in docs}
+        for n, text in docs.items():
+            with open(paths[f"{n}.xml"], "w", encoding="utf-8") as f:
+                f.write(text)
+        from server import importers
+        out = ccda.parse(paths)
+        self.assertEqual(importers.check(out), [])
+        return out
+
+    def test_a_medicines_second_schedule_is_kept(self):
+        """Insulin in the morning and at bedtime, from one day, was one entry: the second schedule was dropped unsaid."""
+        name, two = "insulin glargine 100 unit/mL", ("10 units every morning", "22 units at bedtime")
+        for ids in ((None, None), ("m1", "m2"), ("m1", "m1")):
+            with self.subTest(ids=ids):
+                d = document(("10160-0", "Medications", "".join(med(name, "20260304", t, ext=i) for t, i in zip(two, ids))))
+                for docs in ({"a": d}, {"a": d, "b": d}):   # the same list in two documents is still one
+                    out = self.read(**docs)["data"]
+                    self.assertEqual([out["details"][e["id"]]["instructions"] for e in out["events"]], list(two))
+                    self.assertEqual(len({e["key"] for e in out["events"]}), 2)
+        full, bare = (document(("10160-0", "Medications", med(name, "20260304", t))) for t in (two[0], ""))
+        self.assertEqual(len(self.read(a=full, b=bare)["data"]["events"]), 1, "one without instructions says nothing more")
+
 class Contract(unittest.TestCase):
     def test_output_passes_the_registry_check(self):   # the shape the app stores (server/importers/__init__.py)
         from server import importers as registry
