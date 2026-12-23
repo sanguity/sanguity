@@ -1272,9 +1272,9 @@ def _day_given(day, what):
 def mark_stopped(db, pid, who, key, day, reason="", ahead=None, zone=None):
     """(#1161) Stopped taking: the medication of this key (your own or the records') stopped on day, with the
     person's reason or none. It must be current (current()); a stop to come gives way to this one. ahead: whether day is after
-    today, as the page says it by its clock; None: by zone's (None: the server's). LookupError: no such medication.
+    today, as the page says it by its clock (one that's still to come everywhere is); None: by zone's (None: the server's). LookupError: no such medication.
     -> what its entry had of TAKING before (put_taking() puts it back)"""
-    from datetime import datetime
+    from datetime import datetime, timedelta, timezone
     from . import db as dbm
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
@@ -1305,8 +1305,8 @@ def mark_stopped(db, pid, who, key, day, reason="", ahead=None, zone=None):
         if not reason and not body.get("own"):
             body.pop("reason")
     at = dbm.now()
-    if ahead is None:
-        ahead = day > datetime.fromtimestamp(clock.shown(at), zone).date().isoformat()
+    if not ahead:
+        ahead = day > datetime.fromtimestamp(clock.shown(at), zone if ahead is None else timezone(timedelta(hours=14))).date().isoformat()   # (the latest day it is anywhere)
     body["marked"] = {"day": day, "at": at, **({"ahead": True} if ahead else {})}
     _keep(db, pid, who, key, eid, body)
     return before
