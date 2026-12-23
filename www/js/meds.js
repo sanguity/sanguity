@@ -369,8 +369,8 @@ const mrWhat = r => r.asneeded ? "As needed" + (mrAmt(r.dose) ? `, usually ${mrA
 const mrTogether = as => as.length > 1 && as.every(a => a === as[0]) ? `${as.length} doses` + (as[0] ? ` of ${as[0]}` : "") : as.filter(Boolean).join(" and ");
 /* "… every day, from 18 Nov 2026, no end date" */
 const mrSays = r => `${mrWhat(r)}, from ${fmtD(dayTs(r.from))}` + (r.until ? ` until ${fmtD(dayTs(r.until))}` : ", no end date");
-/* a line that ended with one listing of its medication, another current still: it can be turned on again */
-const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day === m.ended && e.day < zToday())(mrEnds(r, m));
+/* a line that ended with one listing of its medication, another current still: it can be turned on again, unless its own until has come */
+const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day === m.ended && e.day < zToday())(mrEnds(r, m)) && !(r.until && r.until <= zToday());
 /* a day between the one a line ended and the one it was turned on again (server/med_reminders.off) */
 const mrLineOff = (r, day) => (r.resumed || []).some(([a, b]) => b && a < day && day < b);
 function mrState(r, m) {
