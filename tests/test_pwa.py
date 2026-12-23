@@ -1467,6 +1467,23 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(self.open_page("WHO = null; await save(); WHO = 1; HID = []; SENT = []; await show(); await save(); return [HID, SENT.map(s => s[1]), WENT];"),
                          [[True, False], ["me", "profiles/1/journal"], []], "out of sight only until the answer")
 
+    def test_typed_rows_can_be_saved_once_signed_in_again(self):
+        """Type records in: the check that runs while typing met the ended sign-in; back on the page, it runs again"""
+        with open(os.path.join(WWW, "js", "import-manual.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = src[src.index("  function soon() {"):src.index("  const plural = (n, one, many)")] + src[src.index("  // a check that failed"):src.index("  /* ---------------------------------------------------------------- start */")]
+        pre = """var HEARD = {}, T = [], SAID = [], ASKED = 0, STATUS = 401, dirty = false, checking = false, saving = false, failed = false, unchecked = false, lastCheckedBody = null, timer = 0, seq = 0;
+          var saveBtn = {disabled: false}, keepBox = {}, BODY_MAX = 1e9, recs = {values: () => []}, rows = () => [1], valueOf = () => ({test: "Ferritin", value: "40"}), blank = () => false, pid = () => 1,
+            currentUnits = () => ({}), tell = t => SAID.push(t), show = () => { saveBtn.disabled = false; }, setTimeout = f => T.push(f), clearTimeout = () => {};
+          var addEventListener = (t, f) => { HEARD[t] = f; }, document = {hidden: false, addEventListener}, turns = async () => { for (let i = 0; i < 50; i++) await 0; };
+          var api = async () => { ASKED++; return {ok: STATUS < 400, status: STATUS, json: async () => STATUS < 400 ? {rows: []} : {detail: "Ended (fictional)."}}; };"""
+        for back in ("visibilitychange", "focus", "online"):
+            run = pre + code + "(async () => { const out = []; HEARD.%s(); soon(); await T.pop()(); out.push(saveBtn.disabled, SAID.at(-1), ASKED); STATUS = 200; HEARD.%s(); HEARD.%s(); await turns(); return [...out, saveBtn.disabled, ASKED]; })().then(v => console.log(JSON.stringify(v)));" % ((back,) * 3)
+            with self.subTest(back):
+                r = subprocess.run(["node", "-e", run], capture_output=True, text=True, timeout=30)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(json.loads(r.stdout), [True, "Couldn't check the rows: Ended (fictional).", 1, False, 2])
+
     def test_what_the_device_kept_goes_once_the_server_says_signed_out(self):
         for run in ("save()", "jobs('profiles/1/uploads', {method: 'POST'})", "post({profile_id: 1, id: 2}, {})", "api('me')", "api('profiles/1/data')"):
             with self.subTest(run):
