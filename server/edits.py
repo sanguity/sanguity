@@ -74,7 +74,7 @@ EDITED_DAY = "editedDay"   # sparse map on a series: {str(idx) / "t"+str(idx): {
 ON_DRAW = "onDraw"   # and one of the lab day each result is on, by its index as above, where a fixed date put two on one day; 0: hidden (drawdates.py)
 DAYS_MOST, MINS_MOST = 4_000_000, 24 * 60   # how far a result_day edit may move a result, in days and the minutes of a clock change
 SYNTH_BASE = 1_000_000_000   # synthetic split-out labitem/labday ids (disjoint from real ids, journal <0, cycle 5e8, watch >2e9)
-KEPT = ("was", "by", "tz", "only")   # of an edit's value, what its entry in the records says apart or not at all
+KEPT = ("was", "by", "tz", "only", "first")   # of an edit's value, what its entry in the records says apart or not at all
 UNLISTED = "_unlisted"   # (#950) apply()'s lab events hidden, for records._assemble to pop (never served)
 FILES = "_fileRecords"   # the records holding a file as imported, in id order, [(event, file's address)], when one of
                          # them is hidden or merged away: a document's catalogue stays its first's (doccat.annotate, which pops it)
@@ -376,11 +376,11 @@ def _pick_rows(candidates, s, p, details, ev_by_id):
     return candidates
 
 
-def _apply_result_days(rd_rows, events, details, labs, days):
+def _apply_result_days(rd_rows, events, details, labs, days, split):
     """Apply result_day edits to labs, events and details before normal event edits, merges, crossmatch and lab days.
     Moves each matching point by its edit's days (shifted: its time of day kept) and moves its drawer row into a labitem/lab day
     on the target day (updating in place when all rows of a labitem/lab day move together, splitting otherwise).
-    Returns (listed_entries, changed_any_event_time)."""
+    split: filled with {a labitem made here: the one its rows were in}. Returns (listed_entries, changed_any_event_time)."""
     from . import crossmatch
     rd_map = {}   # original point_key -> (row, value)
     bad = []
@@ -591,6 +591,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
                 events.append(new_e)
                 ev_by_id[nid] = new_e
                 details[str(nid)] = new_d
+                split[nid] = eid
                 new_items.append((nid, e.get("imp"), parent.get(eid), new_day, new_e["t"], ed_ids))
                 any_moved = True
 
@@ -732,8 +733,11 @@ def apply(db, pid, data):
 
     rd_rows = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in rows if r["action"] == "result_day"]
     event_rows = [r for r in rows if r["action"] != "result_day"]
+    from . import drawdates
+    imported = None   # what drawdates.Draws goes by from before a row moved anything
     if rd_rows:
-        rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days)
+        imported = drawdates.imported(events, details, {r["id"]: v["first"] for r, v in rd_rows if isinstance(v.get("first"), int)})
+        rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days, imported[2])
         listed.extend(rd_listed)
         moved = moved or rd_moved
 
@@ -770,7 +774,7 @@ def apply(db, pid, data):
         if hits:
             dates.append((r, value, hits))
     if dates:
-        from . import crossmatch, drawdates, summary
+        from . import crossmatch, summary
         zone_of = functools.lru_cache(None)(lambda uid: summary.time_zone(db, uid))
         event_rows = [r for r in event_rows if all(r is not x[0] for x in dates)]
         held_as = {e["id"]: holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i))) for e in events if e.get("k") in LAB_KINDS}
@@ -784,7 +788,7 @@ def apply(db, pid, data):
             if a and b and a[0] is not b[0] and a[0].get("k") in LAB_KINDS and mergeable(a[0]["k"], b[0].get("k")):
                 joins[b[0]["id"]] = a[0]["id"]
         draws = drawdates.Draws([(r["id"], value.get("t"), _zone(r, value, zone_of), [e["id"] for e in hits]) for r, value, hits in dates],
-                                joins, events, details, labs)
+                                joins, events, details, labs, imported)
         made, changed, applied = draws.place(details)
         events, days, moved = [*events, *made], days | changed, True
 
@@ -1172,13 +1176,15 @@ def add_result_day(db, pid, uid, key, day, was, by=None):
 
 def _put_result_day(db, pid, uid, key, value):
     """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit),
-    unless a lab draw's date was fixed too: that would move it."""
+    unless a lab draw's date was fixed too: that would move it. "first": the id of the first of those written in place of
+    each other, which took the result out of its report (drawdates.py)."""
+    old = db.execute("SELECT id, value FROM edits WHERE profile_id=? AND target=? AND action='result_day' ORDER BY id", (pid, target_hash(key))).fetchone()
     db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, target_hash(key)))
     if not (value["days"] or value.get("mins")) and not any(
             ((_dec(r[0]) or {}).get("was") or {}).get("k") in LAB_KINDS
             for r in db.execute("SELECT value FROM edits WHERE profile_id=? AND action='date'", (pid,)).fetchall()):
         return None
-    return _insert(db, pid, uid, "result_day", key, value)
+    return _insert(db, pid, uid, "result_day", key, {**value, **({"first": (_dec(old["value"]) or {}).get("first") or old["id"]} if old else {})})
 
 
 def follow_result(db, rid, now):

@@ -170,9 +170,12 @@ def corrections(db, pid, events):
     events: the records as imported (assemble(raw=True)), which a rule's entries are found in."""
     users = {r["id"]: r["username"] for r in db.execute("SELECT id, username FROM users")}
     out = {"edits": [], "same": [], "marks": []}
-    rules = {}
+    rules, ids = {}, []
     for r in db.execute("SELECT id, target_key, action, other_key, value, created_by, at FROM edits WHERE profile_id=? ORDER BY id", (pid,)):
         value = _dec(r["value"]) or {}
+        ids.append(r["id"])
+        if isinstance(value.get("first"), int):   # (edits._put_result_day) an edit's id, which is another where it's loaded: how many of these it comes after
+            value["first"] = sum(i <= value["first"] for i in ids)
         x = {"action": r["action"], "key": crypto.dec(r["target_key"]), "value": value, "at": r["at"],
              "by": users.get(r["created_by"]) or value.get("by")}
         if r["other_key"]:
@@ -847,7 +850,11 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["corrections"] += 1
         return True
 
+    newest = []   # the newest edit's id before each of them is added
     for x, (action, key, other, value, moved) in got["edits"]:
+        newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
+        if "first" in value:   # (corrections())
+            value = {**value, "first": newest[min(_stamp(value["first"]) or 0, len(newest) - 1)]}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
             value.setdefault("batch", secrets.token_hex(8))   # undoing the rule undoes the entries it moved with it

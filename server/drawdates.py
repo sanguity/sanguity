@@ -8,9 +8,10 @@ changes a date, and Draws.mark() say afterwards which lab day each result is on.
     it (_wall()), and the new one is written with none, as the time typed is.
   - A lab event with a date of its own is at that. Its lab day's, fixed later, takes it along only if it was on that day.
     One off its lab day's day gets a lab day of its own, made up; once each has a date of its own off it, the lab day goes
-    along with the last.
+    along with the last: none is left empty.
   - Merged into it, a lab day or lab event of the same day with no date of its own fixed moves along (_leads()).
-  - A result whose own date was fixed later (a result_day edit) stays where that put it.
+  - A result whose own date was fixed later (a result_day edit) stays where that put it, and that moves no other: the dates
+    fixed before count its lab event as on its lab day until then (_settle()).
   - A lab day already on the new day is left as it is: there are two then, and each result there says which it's
     on (edits.ON_DRAW), for the badge of each (util-app.js labDraws, crossmatch._draws).
   - An exact copy, in a lab event hidden before, of a result moved is the one moved, and is left out (_copies()).
@@ -18,6 +19,8 @@ changes a date, and Draws.mark() say afterwards which lab day each result is on.
 import collections
 
 from . import crossmatch, edits, ranges
+
+NEVER = float("inf")
 
 
 def _day(t):
@@ -55,25 +58,44 @@ def moved(t, was, to, tz):
     return day + "T" + (b if (at.hour, at.minute) == (a.hour, a.minute) else at).strftime("%H:%M:%S")
 
 
+def _listed(ev, details):
+    own = {}
+    for i, e in ev.items():
+        for c in (details.get(str(i)) or {}).get("ids") or [] if e["k"] == "lab" else []:
+            if (ev.get(c) or {}).get("k") == "labitem":
+                own.setdefault(c, i)
+    return own
+
+
+def imported(events, details, again):
+    """({lab day or lab event: its time}, {lab event: the lab day that lists it}, {}, again), before a result_day edit moves
+    any; _apply_result_days fills the third: {a lab event it split off: the one its rows were in}. again: {a result_day edit
+    made in place of an earlier one: the first's id}."""
+    ev = {e["id"]: e for e in events if e.get("k") in edits.LAB_KINDS}
+    return {i: e.get("t") for i, e in ev.items()}, _listed(ev, details), {}, again
+
+
 class Draws:
-    def __init__(self, dates, merges, events, details, labs):
+    def __init__(self, dates, merges, events, details, labs, imported):
         """dates: [(edit's id, the time typed, the time zone it was typed in, [the ids it finds])], oldest first; merges:
         {merged-in lab day or lab event: the one it's in}, whether or not either is hidden; the rest as the records are
-        before anything is moved, hidden or merged."""
+        before anything is moved, hidden or merged, but for the result_day edits (rows); imported: imported() from before
+        those, or None where there are none."""
         self.labs, self.into = labs, merges
         self.ev = {e["id"]: e for e in events if e.get("k") in edits.LAB_KINDS}
         self.base = {i: e.get("t") for i, e in self.ev.items()}
-        self.own = {}      # lab event -> the lab day that lists it
-        for i, e in self.ev.items():
-            for c in (details.get(str(i)) or {}).get("ids") or [] if e["k"] == "lab" else []:
-                if (self.ev.get(c) or {}).get("k") == "labitem":
-                    self.own.setdefault(c, i)
+        self.own = _listed(self.ev, details)   # lab event -> the lab day that lists it
         self.fix, self.hits = {}, {}   # event -> its own fix (edit id, new time, zone), the newest; edit id -> what it finds
         for rid, to, tz, ids in dates:
             if edits._parse(to) is not None:
                 self.hits[rid] = ids
                 self.fix.update(dict.fromkeys(ids, (rid, to, tz)))
         self._pair(details)
+        self.first, self.native, split, again = imported or (self.base, self.own, {}, {})
+        marks = collections.defaultdict(list)
+        for i, xs in self.points.items():
+            marks[split.get(i, i)] += [again.get(rid := self._row_edit(x), rid) for x in xs]
+        self.gone = {i: max(ids) if (ids := marks[i]) and all(ids) else NEVER for i in self.native}   # the edit that took the last of its results out by its row
         self._times()
 
     def _pair(self, details):
@@ -112,11 +134,14 @@ class Draws:
             for i in of:
                 self.points[i].append(x)
 
+    def _row_edit(self, x):
+        """The edit that fixed point x's own date, by its row (0: none)."""
+        n, field, k = x
+        return ((self.labs[n].get(edits.EDITED_DAY) or {}).get(("" if field == "pts" else "t") + str(k)) or {"id": 0})["id"]
+
     def _later(self, x, rid):
         """Whether point x has its own date fixed by an edit later than rid."""
-        n, field, k = x
-        m = (self.labs[n].get(edits.EDITED_DAY) or {}).get(("" if field == "pts" else "t") + str(k))
-        return bool(m) and m["id"] > rid
+        return self._row_edit(x) > rid
 
     def _stays(self, i, rid):
         return bool(self.points[i]) and all(self._later(x, rid) for x in self.points[i])
@@ -141,18 +166,22 @@ class Draws:
         the lab events that moved as their lab day did."""
         self.t, self.by, self.along = dict(self.base), {}, set()
         lead = {x: h for x in self.ev if (h := self._leads(x)) is not None}
-        holds, merged = collections.defaultdict(list), collections.defaultdict(list)
+        holds, natives, merged = (collections.defaultdict(list) for _ in range(3))
         for i, e in self.ev.items():
             if e["k"] == "labitem" and i not in lead:
                 if i in self.own:
                     holds[self._root(self.own[i])].append(i)
                 elif i in self.fix:
                     self._set(i, self.fix[i][1], self.fix[i])
+        for i, a in self.native.items():
+            if a in self.ev and i not in lead:
+                natives[self._root(a)].append(i)
         for d in self.into:
             if self.ev[d]["k"] == "lab":
                 merged[self._root(d)].append(d)
-        for a in {self._root(self.own[i]) if i in self.own else self._root(i) for i in self.fix if i in self.own or self.ev[i]["k"] == "lab"}:
-            self._settle(a, holds[a], merged[a], lead)
+        days = {d for i in self.fix for d in ([i] if self.ev[i]["k"] == "lab" else [self.own.get(i), self.native.get(i)]) if d in self.ev}
+        for a in {self._root(d) for d in days}:
+            self._settle(a, holds[a], natives[a], merged[a], lead)
         for x, h in lead.items():
             if self.ev[x]["k"] == "labitem" and h in self.by:
                 self._set(x, moved(self.base[x], self.base[h], self.t[h], self.by[h][1]), (self.by[h][0], None, self.by[h][1]))
@@ -160,34 +189,61 @@ class Draws:
     def _set(self, i, t, fix):
         self.t[i], self.by[i] = t, (fix[0], fix[2])
 
-    def _settle(self, a, items, merged, lead):
-        """The lab day a, the lab events it holds and the lab days merged into it, each fix in the order it was made."""
-        went = [d for d in merged if lead.get(d) == a]
-        own = [i for i in items if i in self.fix and not self._stays(i, self.fix[i][0])]
-        off = set()
-        for i in sorted([*own, *([a] if a in self.fix else []), *(d for d in merged if d in self.fix)], key=lambda i: self.fix[i][0]):
-            rid, to, tz = f = self.fix[i]
-            if self.ev[i]["k"] == "labitem":
-                self._set(i, to, f)
+    def _settle(self, a, items, natives, merged, lead):
+        """The lab day a, with the lab days merged into it: each date fixed, and each lab event emptied by its rows, in the
+        order it was done, so nothing done later changes what a fix moved. natives: the lab events imported in them; one
+        whose results all left by their rows is there as (its id,) until the last did (self.gone). items: those listed now;
+        one a row put there goes along with a lab day fixed later if it's on its day, but holds the lab day only once no
+        native is left."""
+        went, group = [d for d in merged if lead.get(d) == a], (a, *merged)
+        was_in = {i if self.gone[i] == NEVER else (i,): i for i in natives}
+        gone = {k: self.gone[i] for k, i in was_in.items()}
+        home = {**self.own, **{k: self.native[i] for k, i in was_in.items()}}
+        first = {**{i: self.base[i] for i in items}, **{d: (self.first if natives else self.base).get(d, self.base[d]) for d in group},
+                 **{k: self.first[i] for k, i in was_in.items()}}
+        at, by, off = dict(first), {}, {}   # each one's time as it goes, the fix that moved it last, and its own fix
+        steps = [(self.fix[i][0], i) for i in {*group, *items, *natives} if i in self.fix]
+        for rid, i in sorted([*steps, *((r, k) for k, r in gone.items() if r < NEVER)], key=lambda x: x[0]):
+            there = [k for k in gone if gone[k] > rid]
+            put = [x for x in items if x not in gone and not self._stays(x, rid)]
+            if isinstance(i, tuple):
+                if not there:
+                    first.update({d: self.base[d] for d in group})
+            elif self.ev[i]["k"] == "labitem":
+                i = (i,) if (i,) in there else i
+                if i not in there and (i not in put or self.gone.get(i, 0) > rid):
+                    continue
+                f = self.fix[was_in.get(i, i)]
+                at[i], by[i], off[i] = f[1], f, f
                 self.along.discard(i)
-                off.add(i)
-                if off == set(items) and not any(_same_day(self.t[x], self.t[a], tz) for x in off):
-                    self._set(a, moved(self.base[a], self.base[i], to, tz), f)   # the last takes its lab day along
-                continue
-            days = [a, *went] if i == a else [i]
-            mine = [x for x in items if self.own[x] in days]
-            if mine and all(self._stays(x, rid) for x in mine):   # (each has a later date of its own: nothing left for it to move)
-                continue
-            was = self.t[i]
-            for x in mine:
-                if x in off:
-                    if _same_day(self.t[x], was, tz):
-                        self._set(x, moved(self.t[x], was, to, tz), f)
-                elif not self._stays(x, rid):
-                    self._set(x, moved(self.base[x], self.base[i], to, tz), f)
+            else:
+                _, to, tz = f = self.fix[i]
+                days, was = [a, *went] if i == a else [i], at[i]
+                near = {x for x in [*there, *put] if (x in put or x in off) and (i == a or home[x] in days) and _same_day(at[x], was, tz)}
+                mine = {x for x in there if home[x] in days and x not in off}
+                if not mine and not near and any(self.own[x] in days for x in items):
+                    continue   # (what it moved was all put elsewhere since)
+                for x in near:
+                    at[x], by[x] = moved(at[x], was, to, tz), f
+                for x in mine:
+                    at[x], by[x] = moved(first[x], first[i], to, tz), f
                     self.along.add(x)
-            for d in days:
-                self._set(d, to if d == i else moved(self.base[d], self.base[i], to, tz), f)
+                for d in days:
+                    at[d], by[d] = to if d == i else moved(first[d], first[i], to, tz), f
+                continue
+            here = there or put
+            if any(_same_day(at[x], at[a], (off.get(x) or by.get(a) or (0, 0, None))[2]) for x in here):
+                continue
+            if here and all(x in off for x in here):   # the last takes its lab day along
+                x = max(here, key=lambda x: off[x][0])
+                tz = off[x][2]
+                at[a], by[a] = moved(first[a], first[x], at[x], tz) if _same_day(first[a], first[x], tz) else at[x], off[x]
+            elif not there:   # what it lists now was put on its own day
+                for d in group:
+                    at[d] = self.base[d]
+                    by.pop(d, None)
+        for i in {*group, *items} & set(by):
+            self._set(i, at[i], by[i])
 
     def place(self, details):
         """The lab days and lab events at their new times, each listed by its lab day or one made up. -> (the made-up lab

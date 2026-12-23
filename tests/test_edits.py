@@ -1284,7 +1284,7 @@ class Edits(unittest.TestCase):
 
     def _file(self, *files):
         """A profile with an import for each file ([(time, title, test, value[, the result's own time])], a lab day for each
-        day written) -> (its id, [{title: event id, day: its lab day's id}] of each)."""
+        day written; one with the title None is another result of the report before it) -> (its id, [{title: event id, day: its lab day's id}] of each)."""
         db = dbm.connect()
         with dbm.transaction(db):
             uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
@@ -1292,10 +1292,13 @@ class Edits(unittest.TestCase):
             for f, reports in enumerate(files):
                 d, days = {"events": [], "details": {}, "labs": [], "costs": []}, {}
                 for n, (t, title, test, value, *own) in enumerate(reports):
-                    d["events"].append({"id": n, "t": t, "k": "labitem", "title": title, "sub": "", "key": f"{f}:i:{n}"})
-                    d["details"][str(n)] = {"type": "result", "order": title, "rows": [[test, value, "mg/dL", "", ""]]}
+                    if title is None:
+                        d["details"][str(d["events"][-1]["id"])]["rows"].append([test, value, "mg/dL", "", ""])
+                    else:
+                        d["events"].append({"id": n, "t": t, "k": "labitem", "title": title, "sub": "", "key": f"{f}:i:{n}"})
+                        d["details"][str(n)] = {"type": "result", "order": title, "rows": [[test, value, "mg/dL", "", ""]]}
+                        days.setdefault(t[:10], []).append((t, n))
                     d["labs"].append({"name": test, "unit": "mg/dL", "key": f"{f}:s:{n}", "n": 1, "pts": [[*(own or [t]), float(value), None, None, "", value, "lab"]]})
-                    days.setdefault(t[:10], []).append((t, n))
                 for n, (day, xs) in enumerate(days.items(), 100):
                     d["events"].append({"id": n, "t": min(xs)[0], "k": "lab", "title": "x", "sub": "", "key": f"{f}:d:{day}"})
                     d["details"][str(n)] = {"type": "labday", "ids": [i for _, i in xs]}
@@ -1317,6 +1320,104 @@ class Edits(unittest.TestCase):
         imps = sorted({i for i, _ in got})
         return ({(imps.index(i), name): ts for (i, name), ts in got.items()},
                 sorted((e["t"], *sorted(title[i][1] for i in data["details"][str(e["id"])]["ids"])) for e in data["events"] if e["k"] == "lab"))
+
+    def _put(self, pid, test, day):
+        """The one result of a test put on another day by its row; no other result moves with it."""
+        before = self._times(pid)[0]
+        s = next(s for s in self._assembled(pid)["labs"] if s["name"] == test)
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"imp": s["imp"], "test": test, "unit": s["unit"], "t": s["pts"][0][0],
+                                                                           "value": s["pts"][0][5], "day": day}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        after = self._times(pid)[0]
+        self.assertEqual([t[:10] for (_, name), ts in after.items() if name == test for t in ts], [day])
+        self.assertEqual({k: t for k, t in after.items() if k[1] != test}, {k: t for k, t in before.items() if k[1] != test}, "no other result")
+
+    def _named(self, pid):
+        """(its time, [its reports]) of the lab day renamed Yearly labs."""
+        data = self._assembled(pid)
+        title = {e["id"]: e["title"] for e in data["events"]}
+        e = next(e for e in data["events"] if e["title"] == "Yearly labs")
+        return e["t"], sorted(title[i] for i in data["details"][str(e["id"])]["ids"])
+
+    def test_a_result_put_elsewhere_by_its_row_moves_no_other(self):
+        """Whatever dates were fixed before: its report's, then its draw's; another draw's; the draw's only other report's."""
+        with self.subTest("back on its first day"):
+            pid, [f] = self._file([("2025-11-15T08:00:00", "CMP", "Potassium", "4.1"), ("2025-11-15T08:00:00", None, "Sodium", "139")])
+            self._draw(pid, "rename", event=f["2025-11-15"], title="Yearly labs")
+            self._draw(pid, event=f["CMP"], t="2025-11-20T09:15")
+            self._draw(pid, event=f["2025-11-15"], t="2025-10-01T08:00")
+            self._put(pid, "Potassium", "2025-11-15")
+            self.assertEqual(self._named(pid), ("2025-10-01T08:00:00", ["CMP"]))
+
+        with self.subTest("onto the day another draw was imported with"):
+            pid, [f] = self._file([("2025-11-20T08:00:00", "One", "Glucose", "95"), ("2025-11-10T08:00:00", "Ten", "Potassium", "4.1")])
+            self._draw(pid, event=f["One"], t="2025-09-15T08:00")
+            self._draw(pid, event=f["2025-11-20"], t="2025-10-01T08:00")
+            self._put(pid, "Potassium", "2025-11-20")
+            self.assertEqual(self._times(pid)[1], [("2025-10-01T08:00:00", "One"), ("2025-11-20T08:00:00", "Ten")])
+
+        with self.subTest("the report that kept its draw where it was"):
+            pid, [f] = self._file(self.TWO)
+            self._draw(pid, event=f["Two"], t="2025-09-15T09:00")
+            self._draw(pid, event=f["2025-11-20"], t="2025-10-01T08:00")
+            self._put(pid, "Glucose", "2025-11-10")
+            self.assertEqual(self._times(pid)[0][0, "Potassium"], ["2025-09-15T09:00:00"])
+
+        with self.subTest("the last of a report whose other result a row put there before"):
+            pid, [f] = self._file([("2025-11-15T08:00:00", "CMP", "Potassium", "4.1"), ("2025-11-15T08:00:00", None, "Glucose", "95")])
+            self._put(pid, "Glucose", "2025-10-01")
+            self._draw(pid, event=f["CMP"], t="2025-10-01T09:15")
+            self._put(pid, "Potassium", "2025-10-01")
+
+        with self.subTest("put elsewhere a second time"):
+            pid, [f] = self._file([("2025-09-15T08:00:00", "CMP", "Potassium", "4.1"), ("2025-09-15T08:00:00", None, "Glucose", "95")])
+            self._put(pid, "Glucose", "2025-10-01")
+            self._put(pid, "Potassium", "2025-10-01")
+            self._draw(pid, event=f["2025-09-15"], t="2025-11-20T09:15")
+            self._put(pid, "Potassium", "2025-11-20")
+            shown = self._assembled(pid)
+            self.assertNotIn("first", json.dumps(shown["edits"]))
+            db = dbm.connect()
+            with dbm.transaction(db):   # loaded from an export, after another profile's edits: the same dates
+                raw = json.loads(json.dumps(export.plan(db, pid)["data"]))
+                uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+                back = prof.create_profile(db, "Restored (fictional)", owner_id=uid)
+                records.store(db, back, raw, "upload", records.FORMAT)
+                export.restore(db, back, raw, lambda _: None, [])
+            again = export.plan(db, back)["data"]["corrections"]["edits"]
+            self.assertEqual(self._times(back), self._times(pid))
+            self.assertEqual([e["value"].get("first") for e in again], [e["value"].get("first") for e in raw["corrections"]["edits"]])
+            db.execute("DELETE FROM profiles WHERE id=?", (back,))
+            db.close()
+
+    def test_a_draw_is_where_its_reports_are_never_left_empty(self):
+        for order in (("CMP", "Lipids"), ("Lipids", "CMP")):
+            with self.subTest("draws a day apart merged, each report then dated the same day", order=order):
+                pid, [f, g] = self._file([("2025-11-21T08:00:00", "Lipids", "Potassium", "4.1")], [("2025-11-20T08:00:00", "CMP", "Glucose", "95")])
+                ids = {**f, **g}
+                self._draw(pid, "rename", event=g["2025-11-20"], title="Yearly labs")
+                self._draw(pid, "merge", event=g["2025-11-20"], other=f["2025-11-21"])
+                for title in order:
+                    self._draw(pid, event=ids[title], t="2025-11-19T08:00")
+                self.assertEqual(self._times(pid)[1], [("2025-11-19T08:00:00", "CMP", "Lipids")])
+                self.assertEqual(self._named(pid), ("2025-11-19T08:00:00", ["CMP", "Lipids"]))
+
+        with self.subTest("its only report dated after it, then another draw's result put on the day it was imported with"):
+            pid, [f] = self._file([("2025-11-20T08:00:00", "One", "Glucose", "95"), ("2025-11-10T08:00:00", "Ten", "Potassium", "4.1")])
+            self._draw(pid, "rename", event=f["2025-11-20"], title="Yearly labs")
+            self._draw(pid, event=f["2025-11-20"], t="2025-09-15T08:00")
+            self._draw(pid, event=f["One"], t="2025-10-01T08:00")
+            self._put(pid, "Potassium", "2025-11-20")
+            self.assertEqual(self._named(pid), ("2025-10-01T08:00:00", ["One"]))
+
+        with self.subTest("dated again once a report of the draw merged into it is on its day"):
+            pid, [f, g] = self._file([("2025-11-15T08:00:00", "Lipids", "Sodium", "139"), ("2025-11-15T09:00:00", "Iron", "Potassium", "4.1")],
+                                     [("2025-09-15T08:00:00", "CMP", "Glucose", "95")])
+            self._draw(pid, "merge", event=g["2025-09-15"], other=f["2025-11-15"])
+            self._draw(pid, event=g["CMP"], t="2025-11-20T08:00")
+            self._draw(pid, event=f["Lipids"], t="2025-09-15T09:15")
+            self._draw(pid, event=g["2025-09-15"], t="2025-10-01T08:00")
+            self.assertEqual(self._times(pid)[1], [("2025-10-01T08:00:00", "Iron", "Lipids"), ("2025-11-20T08:00:00", "CMP")])
 
     TWO = [("2025-11-20T08:00:00", "One", "Glucose", "95"), ("2025-11-20T09:00:00", "Two", "Potassium", "4")]
 
