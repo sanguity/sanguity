@@ -532,7 +532,7 @@ class AliasChange(unittest.TestCase):
         db = dbm.connect()
         try:
             db.execute("BEGIN IMMEDIATE")
-            with mock.patch.object(common, "specimen_said", lambda *a: ""), mock.patch.object(csv_labs, "specimen_said", lambda *a: ""):
+            with mock.patch.object(common, "specimen_said", lambda *a, **k: ""), mock.patch.object(csv_labs, "specimen_said", lambda *a: ""):
                 records.store(db, pid, parsed(*old), "upload", "csv")
             before = {s["name"]: len(s["pts"]) for s in records.assemble(db, pid)["labs"]}
             self.assertEqual(before["Glucose, Blood"], 2)
@@ -556,6 +556,55 @@ class AliasChange(unittest.TestCase):
         rows = {r[0]: n for e in data["events"] if e["k"] == "labitem" and e["t"].startswith("2026-04-02")
                 for r, n in zip(data["details"][str(e["id"])]["rows"], data["details"][str(e["id"])].get("series") or [None])}
         self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)"})
+
+    def test_a_pdf_or_a_fhir_file_saved_before_is_found_as_here(self):
+        """The same of a PDF holding a blood panel and a urinalysis whose glucose is words alone, and of FHIR records that
+        name the specimen only on each result: beside a blood glucose, uploaded again, neither has anything new."""
+        import types
+        from unittest import mock
+        from server import importers, preview, records
+        use_list()
+        gen = types.ModuleType("pdf_fixture_generator")   # (run from source: no __pycache__ among the fixtures)
+        gen.__file__ = os.path.join(FIX, "pdf-labs", "generate.py")
+        with open(gen.__file__, encoding="utf-8") as f:
+            exec(compile(f.read(), gen.__file__, "exec"), gen.__dict__)
+        pdf, bundles = os.path.join(TMP, "both.pdf"), []
+        gen.write(pdf, gen.quest([("COMPREHENSIVE METABOLIC PANEL", None), ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("CREATININE", "0.90", "", "0.50-1.05", "mg/dL"),
+                                  ("URINALYSIS, COMPLETE", None), ("GLUCOSE", "3+", "A", "NEGATIVE", ""), ("MICROALBUMIN, RANDOM URINE", None), ("CREATININE", "110", "", "20-275", "mg/dL")]))
+        obs = lambda i, value, specimen: {"resource": {"resourceType": "Observation", "id": i, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],   # noqa: E731
+                                                       "code": {"text": "Glucose", "coding": [{"system": "urn:lab", "code": "GLU"}]}, "specimen": specimen,
+                                                       "effectiveDateTime": "2026-03-04T08:00:00Z", **value}}
+        number = lambda v: {"valueQuantity": {"value": v, "unit": "mg/dL"}}   # noqa: E731
+        kind = lambda i, text: {"resource": {"resourceType": "Specimen", "id": i, "type": {"text": text}}}   # noqa: E731
+        report = {"resource": {"resourceType": "DiagnosticReport", "id": "r", "status": "final", "code": {"text": "Lab results"}, "effectiveDateTime": "2026-03-04T08:00:00Z",
+                               "result": [{"reference": "Observation/a"}, {"reference": "Observation/b"}]}}
+        for n, entries in enumerate(([obs("a", number(95), {"display": "Venous blood"}), obs("b", number(250), {"display": "Urine"})],
+                                     [kind("s", "Blood"), kind("u", "Urine"), obs("a", number(95), {"reference": "Specimen/s"}), obs("b", number(250), {"reference": "Specimen/u"}), report],
+                                     [obs("a", number(95), {"display": "Venous blood"}), obs("b", {"valueString": "3+"}, {"display": "Urine"})])):
+            bundles.append(os.path.join(TMP, f"b{n}.json"))
+            with open(bundles[-1], "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        for fmt, path in (("pdf-labs", pdf), *(("fhir", b) for b in bundles)):
+            with self.subTest(os.path.basename(path)):
+                def read():
+                    pdf_labs._cache.clear()
+                    return importers.run({os.path.basename(path): path})["data"]   # noqa: B023 (called now)
+                pid = self.profile("Before " + os.path.basename(path))
+                db = dbm.connect()
+                try:
+                    db.execute("BEGIN IMMEDIATE")
+                    with mock.patch.object(common, "specimen_said", lambda *a, **k: ""):
+                        records.store(db, pid, read(), "upload", fmt)
+                    before = records.assemble(db, pid)
+                    self.assertFalse([s["name"] for s in before["labs"] if "(urine)" in s["name"]])
+                    data = read()
+                    self.assertTrue([s["name"] for s in data["labs"] if "(urine)" in s["name"]])
+                    kept = preview.trim(data, preview.find(db, pid, fmt, data))
+                    self.assertEqual([(s["name"], s.get("pts"), s.get("txt")) for s in kept["labs"] if s.get("pts") or s.get("txt")], [])
+                    self.assertEqual([e["title"] for e in kept["events"]], [])
+                finally:
+                    db.execute("ROLLBACK")
+                    db.close()
 
     def link(self, pid, labs, before=False):
         """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
