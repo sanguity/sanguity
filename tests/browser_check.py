@@ -25013,6 +25013,48 @@ def unit_review_check(check, browser, base, cookies):
     return errs
 
 
+def share_dated_ahead_check(check, browser, base, cookies):
+    """A release app test (a4): on a share link a result dated ahead of today (a year typed wrong) stood first under its
+    test as its latest, unmarked. The latest is the newest up to today; one ahead is marked "dated ahead of today" in the
+    row and its history, and among the results in words. Returns script errors."""
+    from server import db as dbm_w, profiles as prof_w, records as rec_w
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    page, errs = ctx.new_page(), []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        db = dbm_w.connect()
+        try:
+            pid = prof_w.create_profile(db, "Dated ahead (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
+            with dbm_w.transaction(db):
+                rec_w.store(db, pid, {"costs": [], "events": [], "details": {}, "labs": [
+                    {"name": "Potassium", "unit": "mmol/L", "panel": "", "n": 3, "txt": [["2031-05-02T08:00:00", "Hemolyzed"]],
+                     "pts": [["2026-10-01T08:00:00", 4.1, 3.5, 5.1, "", "4.1"], ["2026-11-20T08:00:00", 5.6, 3.5, 5.1, "H", "5.6"],
+                             ["2031-05-01T08:00:00", 4.4, 3.5, 5.1, "", "4.4"]]}]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        page.goto(base + f"/summary.html?profile={pid}")
+        page.wait_for_selector("#prevBody h3", timeout=20000)
+        made = page.evaluate("""async p => (await (await fetch(`api/profiles/${p}/links`, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({sections: ['results'], hours: 1})})).json()).path""", pid)
+        page.goto("about:blank")
+        page.goto(base + "/" + made)
+        page.wait_for_selector("#share-results", timeout=15000)
+        text = "s => [...document.querySelectorAll(s)].map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')"
+        got = [page.evaluate(text, s) for s in ("#shareHead .share-find", "#share-results .share-last", "#share-results .share-hist tbody tr",
+                                                "#share-results [aria-label='Results given in words'] tbody tr")]
+        check("On a share link a result dated ahead of today isn't a test's latest: the one up to today is, and each one ahead is marked (app test a4)",
+              "5.6" in got[1] and "4.4" not in got[1] and "1 dated ahead of today" in got[1] and "1 is outside its reference range" in got[0]
+              and "2031 dated ahead of today" in got[2] and got[2].count("dated ahead of today") == 1 and "2031 dated ahead of today" in got[3], got)
+        page.set_viewport_size({"width": 375, "height": 800})
+        page.wait_for_timeout(300)
+        bad, serious = phone_fits(page, "share link, dated ahead"), axe_check(page, "share link, dated ahead")[0]
+        check("…it fits 375 px, axe-core clean (app test a4)", not bad and not serious, (bad + serious)[:6])
+    finally:
+        ctx.close()
+    return errs
+
+
 def words_flagged_1236_check(check, browser, base, cookies):
     """(#1236) A result given in words that its own report flags ("Detected", High), from a stored report, is said where
     the page says what's flagged: the Overview's Key labs and headline, Labs' Latest with Flagged only, and the visit
@@ -45543,6 +45585,8 @@ def main():
             check("…and no script fails in typing in's unit question (needs-a-look 6, #1648)", not errs1648m, errs1648m)
             errs1236 = words_flagged_1236_check(check, browser, base, page.context.cookies())
             check("…and no script fails where a flagged result in words is said (#1236)", not errs1236, errs1236)
+            errsA4 = share_dated_ahead_check(check, browser, base, page.context.cookies())
+            check("…and no script fails on a share link with a result dated ahead (app test a4)", not errsA4, errsA4)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one

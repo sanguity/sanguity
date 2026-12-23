@@ -1556,6 +1556,42 @@ class SayTrue(unittest.TestCase):
                 "details": {"1": {"type": "result", "name": name, "rows": [[name, value, "", rng, flag]]}},
                 "labs": [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value]]}]}
 
+    def test_a_result_dated_ahead_is_never_now(self):   # release app test a4: a year typed wrong was the trend's "Now"
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-10-01", 4.1, 3.5, 5.1, ""], ["2026-11-20", 5.6, 3.5, 5.1, "H"],
+                                                                          ["2099-05-01", 4.4, 3.5, 5.1, ""]]}
+        pid = self.profile({"events": [self.VISIT], "labs": [k]})
+        s, text = self.build(pid, labs=["Potassium"])
+        r = s["trends"][0]
+        self.assertEqual((r["then"]["value"], r["now"]["value"], r["change"], r["since"]), ("4.1", "5.6", "+1.5", 1))
+        self.assertEqual([p[0] for p in r["spark"]], ["2026-10-01", "2026-11-20"])
+        said = "Dated ahead of today, so not in Then, Now or Change: Potassium (1 result)."
+        self.assertIn(said, s["notes"]["trends"])
+        self.assertIn(said, text)
+        self.assertNotIn("May 1, 2099", text)
+
+    def test_a_flagged_result_dated_ahead_isnt_the_rows_latest(self):
+        na = {"name": "Sodium", "unit": "mmol/L", "panel": "", "pts": [["2099-05-01", 160, 135, 145, "H"]]}
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-11-20", 5.6, 3.5, 5.1, "H"], ["2099-05-01", 6.4, 3.5, 5.1, "H"]]}
+        pid = self.profile({"events": [self.VISIT], "labs": [k, na]})
+        s, text = self.build(pid, labs=["Potassium", "Sodium"])
+        rows = {r["name"]: (r["value"], r["date"], r["out"]) for r in s["out_of_range"]}
+        self.assertEqual(rows, {"Potassium": ("5.6", "2026-11-20", 2), "Sodium": ("160", "2099-05-01", 1)})
+        said = "Dated ahead of today: Potassium (1 result), Sodium (1 result)."
+        self.assertIn(said, s["notes"]["out_of_range"])
+        self.assertIn(said, text)
+        na_row = next(r for r in s["trends"] if r["name"] == "Sodium")   # all of it ahead: no Then, Now or line
+        self.assertEqual((na_row["then"], na_row["now"], na_row["since"], na_row["spark"]), (None, None, 0, []))
+
+    def test_a_result_in_words_dated_ahead_is_never_now(self):
+        w = self.words("Detected", "A", name="Urine nitrite", t="2099-05-01T08:00:00")
+        w["labs"][0]["pts"] = [["2026-11-20", 1, None, None, ""]]
+        pid = self.profile({"events": [self.VISIT]}, w)
+        s, text = self.build(pid, labs=["Urine nitrite"])
+        r = s["trends"][0]
+        self.assertEqual((r["now"]["value"], r["since"]), ("1", 1))
+        self.assertIn("Urine nitrite (1 result)", s["notes"]["trends"])
+        self.assertIn("Dated ahead of today: Urine nitrite (1 result).", s["notes"]["out_of_range"])
+
     def test_a_result_in_words_its_report_flags_is_listed(self):
         pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
         s, text = self.build(pid)
