@@ -359,6 +359,25 @@ class Doc:
                 yield sec
 
 
+def unread_sections(doc, read=SECTIONS):
+    """Counter {title: entries} of the document's sections of kinds other than `read` (SECTIONS' names): what its
+    importer leaves out, to be said (sections_said). One with text alone counts 0; one with nothing in it, or that says
+    it has no information, isn't listed, nor one with neither a title nor a name for its code."""
+    known, n = {id(s) for kind in read for s in doc.sections(kind)}, collections.Counter()
+    for sec in doc.root.iter(H + "section"):
+        entries, title = len(_all(sec, "h:entry")), _txt(_f(sec, "h:title")) or doc.name(_f(sec, "h:code"))
+        if id(sec) not in known and title and not sec.get("nullFlavor") and (entries or _txt(_f(sec, "h:text"))):
+            n[title[:60]] += entries
+    return n
+
+
+def sections_said(n):
+    """Those sections in words: "Notes, Procedures (2 entries)"."""
+    names = sorted(n)
+    said = [t + (f" ({n[t]} entr{'ies' if n[t] != 1 else 'y'})" if n[t] else "") for t in names[:20]]
+    return ", ".join(said) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+
+
 def _person(el):
     """A person's name from assignedPerson/name, or the name element itself."""
     n = _f(el, ".//h:assignedPerson/h:name")
@@ -893,7 +912,7 @@ def parse(files):
     if not picked:
         raise ValueError("No C-CDA document was found. Upload the XML health summary from your patient portal "
                          "(often called \"Download my record\" or a CCD).")
-    out, read, errors = _Out(), 0, []
+    out, read, errors, unread = _Out(), 0, [], collections.Counter()
 
     def docs():   # each parsed as it's reached and let go once it's been read (#1186: every tree was kept)
         nonlocal read
@@ -919,6 +938,7 @@ def parse(files):
         _problems(doc, out)
         _allergies(doc, out)
         _immunizations(doc, out)
+        unread.update(unread_sections(doc))
         fam = len(out.family)
         _family(doc, out)
         # (#968) each record named by its own id says whose it is, where the document says it: its custodian (else its
@@ -932,6 +952,8 @@ def parse(files):
         raise ValueError("None of the C-CDA documents could be read. " + " ".join(errors))
     out.warnings[:0] = errors
     out.warnings += common.withdrawn_said(out.withdrawn)
+    if unread:
+        out.warnings.append(f"Skipped sections Sanguity doesn't import yet: {sections_said(unread)}.")
     series = []
     for name, s in out.labs.items():
         pts = sorted(s["pts"], key=lambda p: p[0])
