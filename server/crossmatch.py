@@ -469,7 +469,7 @@ _NO_EXPECTED = re.compile(r"see\b|not estab|not applicable|none given|n a$|na$")
 _SAME_WORDS = {**dict.fromkeys(("neg", "not detected", "none detected", "none seen", "none", "absent", "nonreactive",
                                "not reactive", "undetected", "not present"), "negative"),
                "pos": "positive"}
-_RANGE_UNIT = re.compile(r"\s+(?:[a-zµμ]{0,6}/(?:[dmµμu]?l|[hl]pf)|%)$", re.I)   # "Negative mg/dL": its unit
+_RANGE_UNIT = re.compile(r" (?:[a-zµμ]{0,6}/(?:[dmµμu]?l|[hl]pf)|%)$", re.I)   # "Negative mg/dL": its unit (spaces folded)
 _DASHES = "-\u2010\u2011\u2013\u2014"
 _RANGE_LIST = re.compile(rf"[,;/|()\[\]]|\s[{_DASHES}]\s|\b(?:or|to)\b", re.I)
 _DASH = re.compile(rf"[{_DASHES}]")
@@ -481,6 +481,8 @@ _ALONE = {"negative", "trace", "rare", "occasional", "few", "moderate", "many", 
           "colorless", "colourless", "straw", "yellow", "light yellow", "pale yellow", "dark yellow", "amber", "orange",
           "red", "brown", "green", "pink", "clear", "cloudy", "hazy", "turbid", "slightly hazy", "slightly cloudy"}
 _TITER = re.compile(r"[<>]?\s*\d+\s*:\s*\d")
+# what a titer's range says beside its words: "at", "titer" and its numbers ("<1:40"), with spaces folded
+_TITER_REST = re.compile(rf"\b(?:at|titer|titre)\b|[<>=≤≥]? ?{common.NUMBER}(?: ?: ?{common.NUMBER})*", re.I)
 _NON = re.compile(rf"\bnon[{_DASHES}\s]+(?=\w)", re.I)   # "Non-Reactive" is one word
 
 
@@ -506,10 +508,11 @@ def other_words(row):
     lists ("Yellow, Straw", "[Negative]", "None-Few") is the result's. A titer ("1:160") beside a range with numbers
     only where its words hold a plain negative ("Negative at 1:40"; not "Titer <1:40"). Not for a range in numbers ("0-5 /HPF", "<1:40"), one that expects nothing ("See note", "Not
     Estab."), or a row its report marks normal ("N", as an older import stored it)."""
-    value, rng = str(row[1]).strip(), row[3].strip() if len(row) > 3 and isinstance(row[3], str) else ""
+    # spaces folded, so each pattern below meets one at a time (never a long run retried from each of its spaces)
+    value, rng = str(row[1]).strip(), " ".join(row[3].split()) if len(row) > 3 and isinstance(row[3], str) else ""
     if len(row) > 4 and common.flag_word(row[4]) in ("n", "normal", "no", "false"):
         return False
-    unit = str(row[2] or "").strip() if len(row) > 2 else ""
+    unit = " ".join(str(row[2] or "").split()) if len(row) > 2 else ""
     if unit and rng.lower().endswith(" " + unit.lower()):
         rng = rng[:-len(unit)].rstrip()
     rng = re.sub(r"^[^\w<>=≤≥]+", "", _RANGE_UNIT.sub("", rng))   # ("*Not detected", "[Negative]")
@@ -517,7 +520,7 @@ def other_words(row):
         if value.startswith("<") and value.replace(" ", "") in rng.replace(" ", ""):
             return False
         if re.search(r"\d", rng):
-            return "negative" in _listed(re.sub(r"\b(?:at|titer|titre)\b|[<>=≤≥]?\s*\d[\d.:]*", ",", rng, flags=re.I))
+            return "negative" in _listed(_TITER_REST.sub(",", rng))
     if not re.match(r"[^\W\d_]", rng) or common.range_text(rng) != (None, None, "") or _NO_EXPECTED.match(_folded_words(rng)):
         return False
     return _folded_words(value) not in _listed(rng)
