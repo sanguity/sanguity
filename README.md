@@ -156,6 +156,10 @@ Switching the **profile** in its menu switches it on every page.
 
 ## Install (Docker)
 
+You need [Docker](https://docs.docker.com/engine/install/) with [Docker Compose](https://docs.docker.com/compose/install/)
+2.24 or later (`docker compose version` says which you have). TrueNAS, Unraid and CasaOS bring their own Docker: see
+[`deploy/`](deploy/) for each.
+
 There are two ways to run it, with the same folders and ports (`.env`; every other setting is changed in the app):
 
 - **From a release** (`compose.release.yaml`): every service runs the published image,
@@ -498,8 +502,7 @@ git pull && docker compose pull --ignore-buildable && docker compose build --pul
 Run it at least once a month, and soon after a
 security fix is announced (watch the repository's releases). Besides the code, it pulls the newest nginx image and
 rebuilds the app on the newest Python base image, so the operating system and Python get their security patches;
-`docker compose up -d --build` alone keeps the images of the day you installed. It needs Docker Compose 2.15 or
-later (`docker compose version`). Dependency updates are proposed weekly in this repository by Dependabot
+`docker compose up -d --build` alone keeps the images of the day you installed. Dependency updates are proposed weekly in this repository by Dependabot
 (`.github/dependabot.yml`) and reach `main` with each release. `main` is the latest release; to follow the next one
 as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
 
