@@ -1668,6 +1668,13 @@ class BulkRoute(unittest.TestCase):
         self.assertEqual(self.c["eddie"].delete(f"/api/profiles/{self.pid}/doc-tags/{self.t1}", headers=H).status_code, 200)
         self.assertEqual([self.post("eddie", "/documents/bulk", {"undo": r.json()["undo"]}).json()[k] for k in ("restored", "kept")], [2, 0], "a tag deleted since is no change")
 
+    def test_an_undo_keeps_the_same_from_chosen_since(self):
+        self.in_the_inbox()   # its From set by a rule
+        u = self.post("eddie", "/documents/bulk", {"docs": self.three[:1], "filed": True}).json()["undo"]
+        self.post("robin", "/documents/bulk", {"docs": self.three[:1], "from": "Old (fictional)"})   # now Robin's own choice
+        self.assertEqual([self.post("eddie", "/documents/bulk", {"undo": u}).json()[k] for k in ("restored", "kept")], [0, 1])
+        self.assertIs(self.doc_of(self.three[0])["filed"], True, "not back where a rule could replace it")
+
     def test_a_mark_filed_undone(self):
         self.in_the_inbox()
         before, url = self.rows(), f"/api/profiles/{self.pid}/documents/{self.three[0]}/details"
