@@ -1817,6 +1817,8 @@ class OverviewSaysTrue(unittest.TestCase):
                 "spo2_readings": [["2026-12-20T09:00:00", 97, "", "Typed in"]]}
         self.assertEqual(self.home_line(both)[0], "Newest home readings: blood pressure 185/121 mmHg on Dec 23, 2026; body temperature 38.2 \u00b0C on Dec 22, 2026; "
                                                   "blood oxygen 97% on Dec 20, 2026; blood glucose by meter 99 mg/dL on Dec 21, 2026. See Body and activity")
+        # both arms at one minute: each, once
+        self.assertIn("blood pressure 185/121 and 128/80 mmHg on Dec 23, 2026", self.home_line(bp(*(("2026-12-23T09:00:00", *v) for v in ((185, 121), (128, 80), (185, 121)))))[0])
         # older than the draw, dated ahead of today, or no draw to be newer than: nothing
         self.assertIsNone(self.home_line(bp(("2026-11-20T09:00:00", 185, 121))))
         self.assertIsNone(self.home_line(bp(("2027-12-23T09:00:00", 185, 121))))

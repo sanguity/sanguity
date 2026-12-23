@@ -338,16 +338,16 @@ function ovHeadline(lastDraw) {
 }
 
 /* readings taken at home after the latest draw, which the headline, a draw's, doesn't speak of: one line under it, the
-   newest of each kind as recorded, with its date and no word of high or low, up to today; whether or not a tile shows
+   newest of each kind as recorded (each different one of its time: both arms), with its date and no word of high or low, up to today; whether or not a tile shows
    them. -> its line; null with none, or no draw */
 function ovHomeLine(lastDraw) {
   if (!lastDraw) return null;
   if (G === undefined) G = gData();
   const V = hVitals(), end = ovTodayEnd(), at = r => r.t ?? r[0], said = [];
-  for (const [name, rows, value] of [["blood pressure", V.bp.home, r => bpText(r) + " mmHg"], ["body temperature", V.temp.home, r => `${r.v[0].toFixed(1)} ${V.temp.unit}`],
-    ["blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]) + "%"], ["blood glucose by meter", G ? G.meter : [], r => `${G.fmt(r[1])} ${G.unit}`]]) {
+  for (const [name, rows, value, unit] of [["blood pressure", V.bp.home, bpText, " mmHg"], ["body temperature", V.temp.home, r => r.v[0].toFixed(1), " " + V.temp.unit],
+    ["blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]), "%"], ["blood glucose by meter", G ? G.meter : [], r => G.fmt(r[1]), " " + G?.unit]]) {
     const r = rows.findLast(x => at(x) < end);
-    if (r && at(r) > lastDraw) said.push(`${name} ${value(r)} on ${fmtD(at(r))}`);
+    if (r && at(r) > lastDraw) said.push(`${name} ${listOf(rows.filter(x => at(x) === at(r)).map(value))}${unit} on ${fmtD(at(r))}`);
   }
   if (!said.length) return null;
   return el("p", {class: "hint", id: "ovHome"}, ...keepDates(`Newest home reading${said.length === 1 ? "" : "s"}: ${said.join("; ")}.`),
