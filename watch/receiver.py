@@ -2517,7 +2517,8 @@ def apply_restore():
     """Move a restored backup's data in, if server.manage restore left one: what is here now goes to
     $DATA/before-restore-<time>/ (deleted RESTORE_KEEP after, by restore_sweep, #593), with public/'s files (the
     folder stays: the app has it mounted by itself), which are written again from the restored databases. Returns
-    that folder, or None."""
+    that folder, or None. Stopped part-way, the next start goes on: once all that was here is aside, restore.json says so
+    ("into"), so what is already moved in is never taken for it."""
     src = restore_dir()
     if not os.path.isfile(os.path.join(src, "restore.json")):
         return None
@@ -2526,6 +2527,9 @@ def apply_restore():
             doc = json.load(f)
     except (OSError, ValueError):
         doc = {}
+    into = doc.get("into") if isinstance(doc, dict) else None
+    if isinstance(into, str) and RESTORE_NAME.fullmatch(into):
+        return _restore_in(src, os.path.join(DATA, into))
     aside = os.path.join(DATA, "before-restore-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
     while os.path.exists(aside):
         aside += "-1"
@@ -2539,7 +2543,7 @@ def apply_restore():
                     dest = os.path.join(aside, os.path.relpath(p, DATA))
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     shutil.move(p, dest)
-        shutil.rmtree(src)
+        _restore_done(src)
         log(f"set aside the phone and watch data of {', '.join(f'profile {s}' if s else 'the first profile' for s in slots)}, another "
             f"profile than the restored backup's with the same number, in {aside}")
         return aside
@@ -2550,10 +2554,27 @@ def apply_restore():
     for n in os.listdir(pub) if os.path.isdir(pub) else ():
         os.makedirs(os.path.join(aside, "public"), exist_ok=True)
         shutil.move(os.path.join(pub, n), os.path.join(aside, "public", n))
+    tmp = os.path.join(src, "restore.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({**(doc if isinstance(doc, dict) else {}), "into": os.path.basename(aside)}, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, os.path.join(src, "restore.json"))
+    return _restore_in(src, aside)
+
+
+def _restore_done(src):
+    """The staged restore gone, restore.json first: a stop in the middle leaves nothing that asks for it again."""
+    os.remove(os.path.join(src, "restore.json"))
+    shutil.rmtree(src)
+
+
+def _restore_in(src, aside):
+    """The last half of apply_restore: the restored data moved in (what a stop left of it), then the staging goes."""
     for n in RESTORED:
         if os.path.lexists(os.path.join(src, n)):
             shutil.move(os.path.join(src, n), os.path.join(DATA, n))
-    shutil.rmtree(src)
+    _restore_done(src)
     log(f"restored the phone and watch data from a backup; what was here is in {aside}")
     return aside
 
