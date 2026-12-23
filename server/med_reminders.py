@@ -369,11 +369,11 @@ def on_today(m, lines, started, iso):
     """Those of lines (medication m's schedule, its paused ones left out) that Today and Household list the doses of
     on a day (iso; meds.js mrToday): all of a current medication that has started; of one its source only no longer lists,
     or on its last day, the timed ones with Remind me on, as their reminders go out (notify._open_doses), but none once
-    Stopped taking is pressed that day (stopped_at); of any other, none. m: with "unlisted" (medications.unlisted, of the
+    Stopped taking is pressed that day (stopped_at), or it's on hold by the person's word (medications.held); of any other, none. m: with "unlisted" (medications.unlisted, of the
     listing it's known by)."""
     if started:
         return list(lines)
-    if not (m.get("unlisted") or m.get("stop") == iso) or stopped_at(m) is not None:
+    if m.get("held") or not (m.get("unlisted") or m.get("stop") == iso) or stopped_at(m) is not None:
         return []
     return [r for r in lines if r.get("on") and not r.get("asneeded")]
 
@@ -548,7 +548,7 @@ def feed_events(db, pid, full, today):
     events, zones = [], {}
     for r in listing(db, pid):
         m = meds.get(r["med"])
-        if not r["on"] or r["paused"] or not m or not r.get("from") or r["asneeded"] or not r["times"]:
+        if not r["on"] or r["paused"] or not m or m.get("held") or not r.get("from") or r["asneeded"] or not r["times"]:
             continue
         begin = _real(begins(r, m))   # (#1412) not before its medication starts
         if begin is None or begin > calendar.LAST_DAY:   # restored from late 9999: never in the calendar

@@ -440,7 +440,7 @@ def typed_strength(m):
 def _over_on(s):
     """The day a stopped span ended. One the records have as stopped already, their end for it still to come: the day of
     the record that says so, unless that one is dated ahead too."""
-    return listed_on(s) if not till(s) and listed_on(s) <= clock.today().isoformat() < s["to"] else s["to"]
+    return listed_on(s) if not till(s) and listed_on(s) <= clock.today().isoformat() <= s["to"] else s["to"]
 
 
 def _stop(spans):
@@ -1024,6 +1024,15 @@ def again(m, periods):
     return m
 
 
+def held(m):
+    """Whether medication m isn't taken now by the person's own word (status On hold or Completed, not a planned stop), whatever
+    stop day they gave: it has no doses, reminders or calendar entries, on that day neither, while its schedule and stop stay
+    as set. On m as "held" (with_entries()), which Today, Household, the reminders and the feed all go by."""
+    said = m.get("own") or m.get("change") or {}
+    known = lead(m["spans"]) if m.get("spans") else {}
+    return bool(known.get("stopped") and not till(known) and (said["stop"] == m.get("stop") if said.get("stop") else _stopped(said.get("status") or "")))
+
+
 def with_entries(meds, rows):
     """(meds with the profile's own entries added and its changes applied, sorted by name; those hidden: [{key, name,
     id, start, stop}]). rows: listing()'s."""
@@ -1039,6 +1048,9 @@ def with_entries(meds, rows):
         if row.get("hidden"):
             out.remove(m)
             hidden.append({"key": m["key"], "name": m["name"], "id": row["id"], "start": m.get("start"), "stop": m.get("stop")})
+    for m in out:
+        if held(m):
+            m["held"] = True
     return sorted(out, key=lambda m: (m["name"].lower(), m["key"])), sorted(hidden, key=lambda h: h["name"].lower())
 
 
