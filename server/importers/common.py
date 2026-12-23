@@ -5,6 +5,7 @@ Everything here is a plain function of its arguments, so an importer can use any
 """
 import collections, contextlib, contextvars, functools, html, json, math, os, re
 from datetime import datetime, timezone
+from itertools import accumulate
 
 # ------------------------------------------------------------------ dates, numbers, text
 
@@ -524,6 +525,50 @@ def json_too_large(rel):
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
 
 
+# ------------------------------------------------------------------ how deep JSON nests
+# Counted before anything parses it. The server's own readers use these through server/nesting.py; they are here since
+# build.py, which may load no other module of the server, reads files with them.
+MAX_DEPTH = 100   # lists and objects inside each other: several times what a FHIR record or a portal's export nests
+# a string (its brackets aren't levels: written unrolled, it's read about twice as fast), or what holds no bracket
+_NOT_A_BRACKET = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[^][{}"]++', re.DOTALL)
+_LEVEL = {"[": 1, "{": 1, "]": -1, "}": -1}
+
+
+class TooDeep(ValueError):
+    """JSON nested past MAX_DEPTH: nothing of it was parsed."""
+
+
+def json_depth(text):
+    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed, without recursion
+    (summed by accumulate: 32 MB of brackets in half a second)."""
+    return max(accumulate(map(_LEVEL.__getitem__, _NOT_A_BRACKET.sub("", text))), default=0)
+
+
+def refuse_too_deep(text, what="This"):
+    if json_depth(text) > MAX_DEPTH:
+        raise TooDeep(f"{what} is nested more than {MAX_DEPTH} levels deep, so it wasn't read.")
+
+
+def _json_text(data):
+    """data as json.loads decodes it (bytes: UTF-8, UTF-16 or UTF-32)."""
+    return data.decode(json.detect_encoding(data), "surrogatepass") if isinstance(data, (bytes, bytearray)) else data
+
+
+def json_loads(data, what="This", **kw):
+    """json.loads for JSON that came from outside: TooDeep, a ValueError in words, past MAX_DEPTH."""
+    text = _json_text(data)
+    refuse_too_deep(text, what)
+    return json.loads(text, **kw)
+
+
+def json_too_deep(data):
+    """Whether bytes are JSON nested past MAX_DEPTH; False for bytes that aren't text, which the parser refuses."""
+    try:
+        return json_depth(_json_text(data)) > MAX_DEPTH
+    except UnicodeDecodeError:
+        return False
+
+
 class _Root(Exception):
     """refuse_xml_decls' stop: the root element was reached, and nothing is declared after it."""
 
@@ -661,6 +706,8 @@ def load_json(path, rel, spent=None, **kw):
     if spent is not None:
         spent[:] = [cost]
     with open(path, encoding="utf-8-sig") as f:
+        refuse_too_deep(f.read(), rel)
+        f.seek(0)
         return json.load(f, **kw)
 
 

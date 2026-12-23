@@ -27,7 +27,7 @@ another clinic's export can have a document of the same name. Series: "loinc:<co
 """
 import collections, hashlib, json, posixpath, re
 
-from . import ccda
+from . import ccda, common
 from .common import text_results, under
 from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, kept_flag, lab_day_sub, lab_day_title, loinc_of, number_text,
                      pounds, range_edge, range_text, real, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
@@ -114,7 +114,9 @@ def _json(files, rel):
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{rel} is larger than {MAX_BYTES // 1024 ** 2} MB, too large for a portal export.")
     try:
-        doc = json.loads(raw.decode("utf-8-sig"))
+        doc = common.json_loads(raw.decode("utf-8-sig"), rel)
+    except common.TooDeep:
+        raise
     except (UnicodeDecodeError, ValueError):
         raise ValueError(f"{rel} isn't readable JSON. The export may be cut short; try downloading it again.") from None
     rows = doc.get("data") if isinstance(doc, dict) else None

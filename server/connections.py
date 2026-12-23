@@ -43,7 +43,7 @@ was for, and refuses any host the source's setup doesn't name (#97).
 """
 import hashlib, ipaddress, json, re, secrets, time, urllib.parse
 
-from . import activity, clock, config, crypto, db as dbm, outside, settings, smart
+from . import activity, clock, config, crypto, db as dbm, nesting, outside, settings, smart
 
 PENDING_SECONDS = 600          # a sign-in must come back within this
 EARLY = 60                     # renew an access token this long before it runs out
@@ -694,7 +694,7 @@ def _claims(token):
         return {}
     try:
         import base64
-        c = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+        c = nesting.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
         return c if isinstance(c, dict) else {}
     except ValueError:
         return {}

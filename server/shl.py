@@ -47,7 +47,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from . import config, net
+from . import config, nesting, net
 
 RECIPIENT = "Sanguity (self-hosted personal health records)"   # who is asking; never the person's name
 
@@ -70,10 +70,13 @@ def json_cost(data):
 
 def json_loads(data):
     """json.loads for what comes from outside a link: refused (413) when reading it would take more memory than
-    SHL_MAX_MB allows for (json_cost), whatever its size on the wire."""
+    SHL_MAX_MB allows for (json_cost), whatever its size on the wire, or (400) when it's nested too deeply (nesting.py)."""
     if json_cost(data) > JSON_MEMORY_TIMES * max_bytes():
         raise Refused("This link brings more than Sanguity takes from a link: it is too large once unpacked.", 413)
-    return json.loads(data)
+    try:
+        return nesting.loads(data, "What this link brings")
+    except nesting.TooDeep as e:
+        raise Refused(str(e)) from None
 
 
 FHIR, CARD = "application/fhir+json", "application/smart-health-card"
@@ -149,7 +152,7 @@ def parse(text):
     if not m or not (text.startswith("shlink:/") or "#shlink:/" in text):
         raise Refused("That isn't a SMART Health Link: it starts with shlink:/, or a viewer's address holds #shlink:/.")
     try:
-        p = json.loads(b64d(m.group(1)))
+        p = json_loads(b64d(m.group(1)))
     except (ValueError, UnicodeDecodeError):
         raise Refused("This SMART Health Link is damaged: its contents can't be read.") from None
     if not isinstance(p, dict):
@@ -260,7 +263,7 @@ def decrypt(jwe, key, limit=None):
     if len(parts) != 5:
         raise Refused("A file in this link isn't encrypted the way SMART Health Links are.")
     try:
-        header = json.loads(b64d(parts[0]))
+        header = json_loads(b64d(parts[0]))
         iv, ct, tag = b64d(parts[2]), b64d(parts[3]), b64d(parts[4])
     except (ValueError, UnicodeDecodeError):
         raise Refused("A file in this link is damaged: it can't be read.") from None
@@ -448,7 +451,7 @@ def fetch(link, passcode=None, permit=None, now=None):
     status, _, data = get("POST", link.url, json.dumps(ask).encode(), {"Content-Type": "application/json"})
     if status == 401 and "P" in link.flags:
         try:
-            left = json.loads(data).get("remainingAttempts")
+            left = nesting.loads(data).get("remainingAttempts")
         except (ValueError, AttributeError):
             left = None
         left = left if isinstance(left, int) and not isinstance(left, bool) else None
@@ -511,7 +514,7 @@ def _jws_parts(jws):
     if len(parts) != 3:
         raise Refused("A Health Card in this link is damaged: it can't be read.")
     try:
-        header = json.loads(b64d(parts[0]))
+        header = json_loads(b64d(parts[0]))
         payload = b64d(parts[1])
         sig = b64d(parts[2])
     except (ValueError, UnicodeDecodeError):
@@ -526,7 +529,7 @@ def _jws_parts(jws):
 def _jws_payload(jws):
     _, payload, _, _ = _jws_parts(jws)
     try:
-        p = json.loads(payload)
+        p = json_loads(payload)
     except (ValueError, UnicodeDecodeError):
         raise Refused("A Health Card in this link is damaged: it can't be read.") from None
     if not isinstance(p, dict):
@@ -589,7 +592,7 @@ def check_card(jws, permit=None, jwks_cache=None):
         try:   # (an issuer the person confirmed: prepare asks about one they haven't first, #919)
             status, _, data = _request("GET", iss.rstrip("/") + "/.well-known/jwks.json", limit=256 * 1024,
                                        permit=permit, purpose="Health Card issuer's keys")
-            cache[iss] = json.loads(data) if status == 200 else f"its issuer's keys weren't available ({int(status)})"
+            cache[iss] = nesting.loads(data) if status == 200 else f"its issuer's keys weren't available ({int(status)})"
         except Refused as e:
             cache[iss] = f"its issuer's keys couldn't be fetched: {e}"
         except ValueError:
