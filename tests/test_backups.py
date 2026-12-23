@@ -1724,6 +1724,51 @@ class Backups(unittest.TestCase):
         self.assertIn("doesn't match its seal", str(e.exception))
         self.assertEqual(os.listdir(folder), [], "nothing was put in the data folder")
 
+    def test_13d7_a_backup_that_isnt_as_one_is_made_is_refused_in_words(self):
+        """A manifest of another shape, or an unsealed backup whose database is empty, isn't one, or isn't the version its
+        manifest says: verify, check and restore say so and nothing is replaced (a traceback, or an empty install)."""
+        src = backup.create(os.path.join(TMP, "made-shape"))
+        with tarfile.open(src, "r:gz") as tar:
+            items = {m.name: tar.extractfile(m).read() for m in tar.getmembers()}
+        good = json.loads(items.pop("manifest.json"))
+        good.pop("seal")
+
+        def packed(manifest, **files):
+            path = os.path.join(TMP, "shaped.tar.gz")
+            with tarfile.open(path, "w:gz") as tar:
+                for n, data in {**items, **files, "manifest.json": manifest}.items():
+                    info = tarfile.TarInfo(n)
+                    info.size = len(data)
+                    tar.addfile(info, io.BytesIO(data))
+            return path
+
+        def said(path, *cmd):
+            with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as cm:
+                manage.run([cmd[0], path, *cmd[1:]])
+            return out.getvalue() + str(cm.exception.code)
+        odd = [b"[]", b"[" * 200000, b"7"]
+        for k, v in (("files", list(good["files"])), ("files", {**good["files"], "sanguity.db": 5}), ("schema", "x"), ("schema", True),
+                     ("schema", None), ("created", 5), ("times", []), ("watch", [1]), ("watch", {"": {"uploads": "3"}}), ("counts", 7)):
+            odd.append(json.dumps({**good, k: v}).encode())
+        folder = os.path.join(TMP, "shape-new")
+        os.makedirs(folder)
+        with self.new_machine(folder):
+            for manifest in odd:
+                path = packed(manifest)
+                for cmd in (("verify",), ("check",), ("restore", "--yes", "--unsealed")):
+                    self.assertIn("isn't one Sanguity writes", said(path, *cmd), (manifest[:60], cmd))
+            path = packed(json.dumps({k: v for k, v in good.items() if k != "created"}).encode())
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                manage.run(["verify", path])
+            self.assertIn("backup from an unknown date", out.getvalue())
+            for db, words in ((b"", "isn't the version its manifest says"), (b"nope" * 500, "can't be read")):
+                files = {**good["files"], "sanguity.db": hashlib.sha256(db).hexdigest()}
+                path = packed(json.dumps({**good, "files": files}).encode(), **{"sanguity.db": db})
+                got = said(path, "restore", "--yes", "--unsealed")
+                self.assertIn(f"The backup's database {words}", got)
+                self.assertIn("nothing was changed", got)
+                self.assertEqual(set(os.listdir(folder)) - {"app.lock"}, set())
+
     def test_13d3_a_backup_without_a_seal_needs_a_yes(self):
         """A backup made before backups were sealed still checks and restores: Check says it can't tell whether it was
         changed, a restore refuses without the yes, takes it with it (backup.restore(unsealed=True), --unsealed), and

@@ -527,6 +527,10 @@ def _offsite_run(db, offsite_jobs, what, name):
         print(r["message"])
 
 
+def _made(m):
+    return m.get("created") or "an unknown date"
+
+
 def _reading(e):
     """Whether an OSError of a backup is of a file it reads (its data), not of the folder it writes to."""
     return isinstance(e.filename, str) and any(d and e.filename.startswith(os.path.join(d, "profiles", ""))
@@ -556,13 +560,13 @@ def _backup_command(cmd, args):
                       "make another backup.")
         elif cmd == "verify" and args:
             m = backup.verify(args[0])
-            print(f"OK: backup from {m['created']}, {len(m['files'])} files, database schema {m['schema']}.")
+            print(f"OK: backup from {_made(m)}, {len(m['files'])} files, database schema {m['schema']}.")
         elif cmd == "check" and args:
             got = backup.check(args[0])
             if not got["ok"]:
                 sys.exit("Not good: " + " ".join(got["problems"]))
             w = got.get("watch")   # the receiver's data (#227)
-            print(f"Good: the backup from {got['created']} restored into a temporary folder, {got['files']} files and "
+            print(f"Good: the backup from {_made(got)} restored into a temporary folder, {got['files']} files and "
                   f"{sum(c['backup'] for c in got['counts'].values())} database rows as it had when it was made"
                   + (f", and the phone and watch data of {w['profiles']} profile{'s' if w['profiles'] != 1 else ''} "
                      f"({w['counts']['readings']['backup']} readings, {w['counts']['uploads']['backup']} archived uploads)"
@@ -591,17 +595,17 @@ def _backup_command(cmd, args):
                 print("An earlier restore here was stopped before it finished. What was here before it is put back first; then "
                       "this restore begins." if state else backup.unfinished_words(state))
             if rollback:
-                print(f"Backup from {m['created']}: {len(m['files'])} files. Going back from an update (--rollback) puts "
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. Going back from an update (--rollback) puts "
                       "all of this backup's data in place as it was when it was made, as disaster recovery does: today's "
                       f"data, from the newer version, is moved aside and deleted {backup.KEEP_DAYS} days later. Everyone "
                       "is signed out.")
             elif backup.todays_database():
-                print(f"Backup from {m['created']}: {len(m['files'])} files. Restoring replaces this install's profiles and "
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. Restoring replaces this install's profiles and "
                       f"records with the backup's (the current ones are moved aside, and deleted {backup.KEEP_DAYS} days "
                       f"later), keeping today's {ACCESS_WORDS}, and each profile's cycle tracking as it is today. Everyone is "
                       "signed out.")
             else:   # (#1104) disaster recovery: no database to keep any of it from
-                print(f"Backup from {m['created']}: {len(m['files'])} files. There's no database in {config.DATA_DIR}, so "
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. There's no database in {config.DATA_DIR}, so "
                       f"restoring puts all of the backup's in place: its profiles and records, and its {ACCESS_WORDS}, "
                       "cycle tracking and server settings, as they were when it was made.")
             if "--yes" not in args and (not sys.stdin.isatty() or input("Type yes to restore: ").strip().lower() != "yes"):
