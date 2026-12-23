@@ -178,6 +178,16 @@ class ShareLinks(unittest.TestCase):
         self.assertTrue(said.startswith("This link uses a local address"), said)
 
 
+class Taps(unittest.TestCase):
+    """What a phone shows after a tap (util.js's tooltips), and a form's choices to tick (app.css)."""
+    def test_a_choice_not_ticked_shows_its_box(self):
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            css = f.read()
+        rule = css[css.index(".jform .toggle:has(>input:not(:checked))::before{"):].split("}")[0]
+        self.assertIn("border:1px solid currentColor", rule)
+        self.assertIn('content:""', rule)
+
+
 class Install(unittest.TestCase):
     """Settings' Install for an admin without a second factor (admin.js)."""
     FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "admin.js"]

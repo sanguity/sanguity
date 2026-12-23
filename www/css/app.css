@@ -163,6 +163,7 @@ button.toggle,label.toggle{--tone:var(--accent);position:relative;display:inline
 .toggle::before{content:"";flex:none;width:var(--fs-1);height:var(--fs-1);background:currentColor;mask:var(--icon-check) center/contain no-repeat;   /* the ✓, Lucide's (#257) */
   color:var(--accent)}
 .toggle[aria-pressed="false"]::before,.toggle:has(>input:not(:checked))::before{content:none}
+.jform .toggle:has(>input:not(:checked))::before{content:"";box-sizing:border-box;border:1px solid currentColor;border-radius:2px;background:none;mask:none;color:inherit}   /* in a form, a choice to tick: its empty box */
 .toggle .key{color:var(--tone)}   /* a kind's icon in its colour, the chart's key (#354) */
 .toggle .n{color:var(--ink2);font-variant-numeric:tabular-nums}
 .toggle[aria-pressed="false"] .key,.toggle:has(>input:not(:checked)) .key{color:var(--muted)}
