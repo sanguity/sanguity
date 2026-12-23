@@ -223,7 +223,7 @@ def counted_from(was, r, today):
 
 def today_of(db, uid, tz):
     """The day it is on a line's own clock (tz), or on the person's when it has none."""
-    from . import clock, settings
+    from . import settings
     zone = _zone(tz)
     return clock.now(zone).date() if zone is not None else settings.local_now(db, uid).date()
 
@@ -333,6 +333,17 @@ def turned_on(r, med, day):
 def off(r, iso):
     """Whether a day is between the one a line ended and the one it was turned on again: it gives nothing."""
     return any(b and a < iso < b for a, b in r.get("resumed") or ())
+
+
+def stopped_at(med, zone):
+    """The moment (epoch seconds) Stopped taking was pressed for the day med stopped, when that was on the day itself:
+    its lines remind of nothing after it. None where the stop was given ahead (that day's doses are still to be taken),
+    or comes from the records or Edit, which give a day alone. zone: the line's, for the day (None: the server's)."""
+    marked = ((med or {}).get("own") or (med or {}).get("change") or {}).get("marked") or {}
+    day, at = marked.get("day"), marked.get("at")
+    if not day or day != (med or {}).get("stop") or not isinstance(at, (int, float)):
+        return None
+    return at if datetime.fromtimestamp(clock.shown(at), zone).date().isoformat() >= day else None
 
 
 # ---------------------------------------------------------------- iCalendar (RFC 5545): recurrence and VTIMEZONE
@@ -518,8 +529,12 @@ def feed_events(db, pid, full, today):
         windows = [(None, last_day)] if len(ps) < 2 else [
             (date.fromisoformat(a), min([x for x in (last_day, date.fromisoformat(b) if b else None) if x], default=None))
             for a, b in ps if not b or date.fromisoformat(b) >= today]
+        pressed = stopped_at(m, zone)   # Stopped taking pressed on its last day: its times still to come then aren't listed
+        cut = datetime.fromtimestamp(clock.shown(pressed), zone).strftime("%Y-%m-%dT%H:%M") if pressed is not None else None
         for at, amounts in at_times.items():
             for first, until in windows:
+                if cut and until and f"{until.isoformat()}T{at}" > cut:
+                    until -= timedelta(days=1)
                 lines = recurrence(r, at, until, zone, max(first, begin) if first and again else first or begin)
                 if lines is None:
                     continue

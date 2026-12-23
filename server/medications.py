@@ -835,10 +835,12 @@ def _rows(db, pid):
 
 def listing(db, pid):
     """The profile's own entries and changes, oldest first: {id, key, own, each field it has, hidden?, by, at, changed,
-    changed_by, rev} (an export's "medEntries"; rev: its version, stale.py, #1563)."""
+    changed_by, rev} (an export's "medEntries"; rev: its version, stale.py, #1563). marked: {day, at}: Stopped taking's
+    day and the moment it was pressed (med_reminders.stopped_at: no reminder after it)."""
     from . import stale
     return [{"id": r["id"], "key": b.get("key"), "own": bool(b.get("own")), **{k: b[k] for k in FIELDS if k in b},
-             **({"hidden": True} if b.get("hidden") else {}), **({"again": b["again"]} if b.get("again") else {}),             "by": r["created_name"], "at": r["created"],
+             **({"hidden": True} if b.get("hidden") else {}), **({"again": b["again"]} if b.get("again") else {}),
+             **({"marked": b["marked"]} if b.get("marked") else {}), "by": r["created_name"], "at": r["created"],
              "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)} for r, b in _rows(db, pid)]
 
 
@@ -1054,7 +1056,8 @@ def change_own(db, pid, who, eid, fields):
         return None
     if was.get("again") and fields.get("stop", "") != was.get("stop", ""):
         check_stop(fields.get("stop", ""), was["again"])
-    _save(db, pid, who, {"key": was["key"], "own": True, **fields, **({"again": was["again"]} if was.get("again") else {})}, eid)
+    _save(db, pid, who, {"key": was["key"], "own": True, **fields, **({"again": was["again"]} if was.get("again") else {}),
+                           **({"marked": was["marked"]} if was.get("marked") and fields.get("stop") == was.get("stop") else {})}, eid)
     if was.get("name") and was["name"] != fields.get("name"):
         for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall():
             b = json.loads(crypto.dec(r["body"]))
@@ -1213,6 +1216,7 @@ def mark_stopped(db, pid, who, key, day, reason=""):
     """(#1161) Stopped taking: the medication of this key (your own or the records') stopped on day, with the
     person's reason or none. It must be current (current()); a stop to come gives way to this one. LookupError: no such medication. -> what its
     entry had of TAKING before (put_taking() puts it back)"""
+    from . import db as dbm
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
     today = clock.today().isoformat()
@@ -1241,6 +1245,7 @@ def mark_stopped(db, pid, who, key, day, reason=""):
         body.update(stop=day, status="Stopped", reason=reason)
         if not reason and not body.get("own"):
             body.pop("reason")
+    body["marked"] = {"day": day, "at": dbm.now()}
     _keep(db, pid, who, key, eid, body)
     return before
 
@@ -1280,7 +1285,7 @@ def put_taking(db, pid, who, key, was):
         if is_own(key):
             raise LookupError(key)
         _med_now(db, pid, key)
-    body = {k: v for k, v in (body or {"key": key}).items() if k not in TAKING}
+    body = {k: v for k, v in (body or {"key": key}).items() if k not in (*TAKING, "marked")}
     body.update(fields)
     if periods:
         body["again"] = periods

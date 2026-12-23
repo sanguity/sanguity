@@ -30,7 +30,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, calendar, clock, crypto, db as dbm, main, med_reminders, med_supply, profiles as prof, records, security as sec, settings, supply   # noqa: E402
+from server import accounts, activity, calendar, clock, crypto, db as dbm, main, med_reminders, med_supply, medications, profiles as prof, records, security as sec, settings, supply   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -1135,6 +1135,29 @@ class Reminders(unittest.TestCase):
             with dbm.transaction(db):
                 records.drop(db, self.pid, [later])
             db.close()
+
+    def test_stopped_taking_today_takes_the_times_still_to_come_out(self):
+        """Pressed at 12:00 in Chicago for that day: its 08:00 stays in the feed, its 20:00 ends the day before; given
+        two days ahead, both to that day"""
+        who, day = {"id": Calendar.uid["lee"], "username": "lee"}, TODAY + timedelta(days=5)
+        self.set(times=["08:00", "20:00"])
+        def none():
+            db = dbm.connect()
+            with dbm.transaction(db):
+                db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,))
+                records._bump(db, self.pid)
+            db.close()
+        self.addCleanup(none)
+        from zoneinfo import ZoneInfo
+        for ahead, want in ((0, [day, day - timedelta(days=1)]), (2, [day, day])):
+            none()
+            pressed = datetime.combine(day - timedelta(days=ahead), datetime.min.time().replace(hour=12), ZoneInfo("America/Chicago")).timestamp()
+            db = dbm.connect()
+            with mock.patch.object(dbm, "now", return_value=int(pressed)), dbm.transaction(db):   # weakened: the moment it's pressed
+                medications.mark_stopped(db, self.pid, who, "fictionamide", day.isoformat())
+            db.close()
+            _, cal = self.feed()
+            self.assertEqual([instances(e, cal["zones"])[-1][0].date() for e in sorted(self.reminders(cal), key=lambda e: str(e["DTSTART"]))], want, ahead)
 
     def test_off_ended_and_undone(self):
         j = self.set()

@@ -549,7 +549,7 @@ def _phone_doses(db, pid, zone):
 
 def _open_doses(db, pid, due):
     """Those of due (_dose_times') still to say: of a medication still in the records, not ended by the day they say it
-    stopped (#1161: nor on a day between the times it was taken; #1412: nor before it starts), and with no dose logged
+    stopped, nor after Stopped taking was pressed on it (#1161: nor on a day between the times it was taken; #1412: nor before it starts), and with no dose logged
     for it, typed or the phone's, matched as Today matches them (med_log.match): another carer would give it again."""
     from . import med_log, med_reminders, medications
     if not due:
@@ -559,6 +559,9 @@ def _open_doses(db, pid, due):
     for r, day, hm, at in due:
         m = meds.get(r["med"])
         if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
+            continue
+        pressed = med_reminders.stopped_at(m, _zone(db, r, pid))
+        if pressed is not None and at > pressed:   # Stopped taking pressed earlier that day
             continue
         around = [day - timedelta(days=1), day, day + timedelta(days=1)]
         near, mine = {d.isoformat() for d in around}, [x for x in lines if x["med"] == r["med"]]
