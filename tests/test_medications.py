@@ -1318,6 +1318,25 @@ class InTheRecords(unittest.TestCase):
             medications.apply(m, {"id": 1, "key": "fictorin", "own": False, "status": status, "stop": iso(9)})
             self.assertEqual(m["stop"], iso(9))
 
+    def test_one_source_ended_it_after_anothers_list_last_had_it(self):
+        """One source says it ended, on or after the day another's list last had the same strength, in other words: it
+        stopped then, with nothing to remind of. Last listed after that end, or another strength, it stays no longer listed."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for status, end, last, title, stop in (
+                ("Completed", -5, -20, "FICTORIN 5MG TAB", -5), ("Stopped", -20, -20, "FICTORIN 5MG TAB", -20), ("Active", -5, -20, "FICTORIN 5MG TAB", -5),
+                ("Completed", -20, -5, "FICTORIN 5MG TAB", None), ("Completed", -5, -20, "FICTORIN 2MG TAB", None)):
+            with self.subTest(status=status, end=end, last=last, title=title):
+                for a, b in ((-90, -80), (-80, -90))[:2 if stop else 1]:   # (a record of it after the list's says more than the list)
+                    pid = self.scheduled_med(
+                        db, med("a", iso(a), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(end), src="Clinic A"),
+                        med("b", iso(b), title, instructions="one a day", status="Last on a visit's list " + iso(last), src="Hospital B"))
+                    (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+                    n = stop is None
+                    self.assertEqual((m["stop"], self.doses_today(db, pid)), (stop and iso(stop), (n, n, n)))
+
     def test_a_planned_stop_makes_none_on_hold_current(self):
         """Started again, then a later record of another strength on hold (or completed, or stopped): a stop planned leaves
         what's taken as it is until then, the one on hold in none of the places."""
