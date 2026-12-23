@@ -72,6 +72,9 @@
                                          it next starts (#227). A backup without a seal (an earlier version
                                          made it, or the key couldn't be read) is restored only after a typed yes,
                                          or with --unsealed
+                                         One stopped part-way (the power, a kill) is started again: it first puts
+                                         back what was here
+  restore --put-back [--yes]             after a restore that was stopped part-way: put back what was here before it
   restore --rollback ARCHIVE [--yes]     put back the backup a one-click update made just before it, as it was
                                          (today's data moved aside, everyone signed out): only that backup, sealed
                                          as every one the update makes is, while its update is under way (#1598)
@@ -550,6 +553,8 @@ def _backup_command(cmd, args):
             for note in got.get("notes") or ():
                 print(note)
         elif cmd == "restore" and args:
+            if "--put-back" in args and set(args) <= {"--put-back", "--yes"}:
+                return _put_back("--yes" in args)
             archive = next((a for a in args if not a.startswith("--")), None)
             if archive is None or {a for a in args if a.startswith("--")} - {"--yes", "--rollback", "--unsealed"}:
                 sys.exit(__doc__)
@@ -565,12 +570,15 @@ def _backup_command(cmd, args):
                 if "--unsealed" not in args and (not sys.stdin.isatty() or input(
                         "Restore it only if you made it yourself and kept it safe. Type yes to go on: ").strip().lower() != "yes"):
                     sys.exit("Nothing changed. (Add --unsealed to restore a backup without a seal without being asked.)")
+            if (state := backup.unfinished()) is not None:
+                print("An earlier restore here was stopped before it finished. What was here before it is put back first; then "
+                      "this restore begins." if state else backup.unfinished_words(state))
             if rollback:
                 print(f"Backup from {m['created']}: {len(m['files'])} files. Going back from an update (--rollback) puts "
                       "all of this backup's data in place as it was when it was made, as disaster recovery does: today's "
                       f"data, from the newer version, is moved aside and deleted {backup.KEEP_DAYS} days later. Everyone "
                       "is signed out.")
-            elif os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db")):
+            elif backup.todays_database():
                 print(f"Backup from {m['created']}: {len(m['files'])} files. Restoring replaces this install's profiles and "
                       f"records with the backup's (the current ones are moved aside, and deleted {backup.KEEP_DAYS} days "
                       f"later), keeping today's {ACCESS_WORDS}, and each profile's cycle tracking as it is today. Everyone is "
@@ -632,6 +640,18 @@ def _backup_command(cmd, args):
             sys.exit(__doc__)
     except backup.BackupError as e:
         sys.exit(str(e))
+
+
+def _put_back(yes):
+    """restore --put-back: a restore that was stopped part-way undone, after a typed yes."""
+    state = backup.unfinished()
+    if state is None:
+        sys.exit("No restore was stopped part-way here: there's nothing to put back.")
+    print(backup.unfinished_words(state))
+    if not yes and (not sys.stdin.isatty() or input("Type yes to put back what was here before it: ").strip().lower() != "yes"):
+        sys.exit("Nothing changed. (Add --yes to put it back without being asked.)")
+    backup.put_back_unfinished()
+    print("Put back: the data folder is as it was before that restore. Start the app again.")
 
 
 def _as_data_owner():
@@ -710,6 +730,8 @@ def _update_end(db, yes):
 def run(argv):
     _as_data_owner()   # before anything (#1538)
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
+    if argv and argv[0] not in ("verify", "check", "restore", "version"):
+        backup.refuse_unfinished()   # no command on part of the data, nor on a new database in its place
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
     if argv and argv[0] == "version":   # (#1405) what the app's menu says; read-only, no database

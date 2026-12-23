@@ -158,6 +158,8 @@ def newest_keys(tgt, listing, entropy):
 def holds_records(data_dir):
     """True when data_dir/sanguity.db exists and has a row in any of RECORDS (or can't be read, or has no events table,
     so we append instead of replacing). Opened read-only via URI so no file, -wal or -shm is ever created or changed."""
+    if os.path.exists(os.path.join(data_dir, backup.UNDER_WAY)):   # a restore stopped part-way: they're in its folder aside
+        return True
     db_path = os.path.join(data_dir, "sanguity.db")
     if not os.path.exists(db_path):
         return False

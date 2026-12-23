@@ -44,6 +44,9 @@ may hold a profile deleted before the restore, or since, so it is deleted RESTOR
 (#595): at start and hourly while the app runs (backup_jobs.sweep_replaced), or by an admin's Delete now on Admin ->
 Backups (replaced(), delete_replaced()). Until then a profile's cycle records in it go as its live ones do, when
 its tracking is turned off or its data deleted (cycle_tracking._drop_aside, #1591). No backup takes it: a backup holds only the database, profiles/, build/, languages/ and the server's own files.
+From before the first move until all of it is done, restore-under-way.json in DATA_DIR says a restore is under way and
+which folder holds today's data: with one that a stop cut short (the power, a kill), neither the app nor a command starts
+(refuse_unfinished), and the next restore, or restore --put-back, puts today's data back first (put_back).
 The setup build's files are put back with the times they had (the manifest's "times", #1104): a build's version is
 its files' times (profiles.build_version), so a restored profile's saved version still matches it, and the build isn't
 loaded again at the first start, which would give every record a new id.
@@ -1442,15 +1445,192 @@ def _ready(path, now_path):
     return out
 
 
+# ---- a restore under way, on disk: one stopped at any moment is seen, and can be finished or gone back from
+UNDER_WAY = "restore-under-way.json"   # in DATA_DIR, from before a restore's first move until it's finished: {"backup",
+# "aside" (its before-restore folder's name), "existed" (what was there to move), "moved" (what is moved), "putting" (one
+# being moved back), "watch" (phone data left in DATA_DIR for this restore), "staged" (the receiver's data is being handed
+# over), "done" (all in place: only this file is left to remove)}. File and folder names only
+
+
+def _under_way():
+    """What UNDER_WAY says, None without it; {} when it can't be read as one."""
+    try:
+        with open(os.path.join(config.DATA_DIR, UNDER_WAY), encoding="utf-8") as f:
+            doc = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    ok = (isinstance(doc, dict) and isinstance(doc.get("aside"), str) and REPLACED.fullmatch(doc["aside"])
+          and all(isinstance(doc.get(k), list) and set(map(str, doc[k])) <= set(REPLACES) for k in ("existed", "moved")))
+    return doc if ok else {}
+
+
+def _note(state, **now):
+    """UNDER_WAY written anew with now changed, on disk before anything goes on."""
+    state.update(now)
+    path = os.path.join(config.DATA_DIR, UNDER_WAY)
+    f = os.fdopen(os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8")
+    with f:
+        json.dump(state, f)
+        crypto.replace_synced(f, path + ".tmp", path)
+
+
+def _over():
+    """No restore is under way any more: UNDER_WAY goes, once what was moved and written is on disk."""
+    path = os.path.join(config.DATA_DIR, UNDER_WAY)
+    if hasattr(os, "sync"):
+        os.sync()
+    for p in (path + ".tmp", path):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(p)
+    crypto._sync_folder(path)
+
+
+def _finished(state):
+    """The last of a restore that is all in place: an earlier restore's data for the receiver, which it replaced, goes,
+    then UNDER_WAY."""
+    if not state.get("done"):
+        if hasattr(os, "sync"):   # the backup's files on disk before anything says they are
+            os.sync()
+        _note(state, done=True)
+    held = os.path.join(os.path.dirname(config.WATCH_KEYS), WATCH_STAGE + ".old")
+    if os.path.isdir(held) and not os.path.islink(held):
+        shutil.rmtree(held, ignore_errors=True)
+    _over()
+
+
+def unfinished():
+    """What UNDER_WAY says of a restore that was stopped before it finished ({} when it can't be read), or None. One
+    that had only its last tidying left is tidied; one whose folder is gone, with a database in place (put back whole,
+    or by hand as a failed restore says), is over."""
+    state = _under_way()
+    if not state:
+        return state
+    if state.get("done"):
+        _finished(state)
+        return None
+    if not os.path.isdir(os.path.join(config.DATA_DIR, state["aside"])) and (
+            "sanguity.db" not in state["existed"] or os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db"))):
+        _over()
+        return None
+    return state
+
+
+def todays_database():
+    """Whether there is a database here a restore would replace: with one stopped part-way, whether it began with one."""
+    state = _under_way()
+    if state and not state.get("done"):
+        return "sanguity.db" in state["existed"] and any(os.path.isfile(os.path.join(config.DATA_DIR, d, "sanguity.db"))
+                                                          for d in (state["aside"], ""))
+    return os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db"))
+
+
+def unfinished_words(state):
+    """What happened to a restore stopped before it finished, and how to finish it or go back."""
+    path = os.path.join(config.DATA_DIR, UNDER_WAY)
+    if not state:
+        return (f"{path} says a restore was under way here, but it can't be read, so nothing starts on this data. What was "
+                f"here before the restore is in the newest before-restore folder in {config.DATA_DIR}: with the app stopped, "
+                "move what is in it back into the data folder (replacing any there), then delete that file.")
+    aside = os.path.join(config.DATA_DIR, state["aside"])
+    said = f"A restore of {state.get('backup') or 'a backup'} is under way here, or was stopped before it finished"
+    if not os.path.isdir(aside):
+        return (f"{said}, and {aside}, where it moved the data that was here, isn't there any more. Nothing starts on what is "
+                "left. Put that folder back if you have it, or restore a backup: python -m server.manage restore ARCHIVE.")
+    was = (f"The data from before it is kept in {aside}, and nothing deletes it" if state["existed"] else
+           "There was no data here before it")
+    return (f"{said}, so the data folder may hold only part of the data, and nothing starts on it. {was}. If that restore "
+            "still runs, wait for it. Otherwise, with the app stopped, either run the restore again (it first puts back what "
+            "was here, then restores), or go back to how it was before: python -m server.manage restore --put-back. In "
+            "Docker: docker compose run --rm --no-deps app python -m server.manage restore ...")
+
+
+def refuse_unfinished():
+    """At start-up, and before a command that reads or writes the data: SystemExit in words while a restore isn't
+    finished. A start would find no database and begin as a new install, or go on with part of the data."""
+    state = unfinished()
+    if state is not None:
+        raise SystemExit(unfinished_words(state))
+
+
+def _gone(p):
+    if os.path.isdir(p) and not os.path.islink(p):
+        shutil.rmtree(p)
+    elif os.path.lexists(p):
+        os.remove(p)
+
+
+def put_back(state):
+    """A restore stopped before it finished (state: unfinished()) undone: what it wrote goes, and what it moved aside is
+    moved back, a name at a time, so a stop in here too is taken up again. Raises BackupError, saying where everything
+    is, when it can't be."""
+    if not state or not os.path.isdir(os.path.join(config.DATA_DIR, state["aside"])):
+        raise BackupError(unfinished_words(state))
+    aside = os.path.join(config.DATA_DIR, state["aside"])
+    both = lambda n: (os.path.join(config.DATA_DIR, n), os.path.join(aside, n))
+    # (a move to another disk copies, then deletes: stopped between the two, neither place is known to be whole)
+    split = [n for n in state["existed"] if (n not in state["moved"] or n == state.get("putting"))
+             and all(map(os.path.lexists, both(n)))]
+    if split:
+        raise BackupError(f"The restore was stopped while {', '.join(split)} was being moved, so part of it may be in "
+                          f"{config.DATA_DIR} and part in {aside}. Neither was touched. Compare the two, keep the whole one in "
+                          f"the data folder, remove the other from {aside}, then run this again.")
+    try:
+        for n in REPLACES:
+            live, kept = both(n)
+            if n not in state["existed"]:
+                _gone(live)   # the restore's
+            elif os.path.lexists(kept):
+                _gone(live)
+                _note(state, putting=n)
+                shutil.move(kept, live)
+        # the receiver's data this restore staged goes, and an earlier restore's it hasn't taken yet is there again
+        stage = os.path.join(os.path.dirname(config.WATCH_KEYS), WATCH_STAGE)
+        if state.get("staged") and not os.path.lexists(stage + ".part"):
+            _gone(stage)
+        _gone(stage + ".part")
+        left = state.get("watch")
+        if isinstance(left, str) and left.startswith(WATCH_LEFT) and REPLACED.fullmatch(left):
+            _gone(os.path.join(config.DATA_DIR, left))
+        if os.path.isdir(stage + ".old") and not os.path.islink(stage + ".old"):
+            _put_earlier_back(stage + ".old")
+        for p in (os.path.join(aside, ".restoring.db"), *glob.glob(os.path.join(glob.escape(aside), ".checking-*.tmp"))):
+            _gone(p)
+        if hasattr(os, "sync"):
+            os.sync()
+    except OSError as e:
+        raise BackupError(f"The data from before the restore couldn't all be put back ({e.strerror or type(e).__name__}). What "
+                          f"isn't back is still in {aside}, and nothing deletes it. Put right what the error says (free some "
+                          "space if the disk is full), then run this again.") from e
+    with contextlib.suppress(OSError):
+        os.rmdir(aside)   # empty now
+    _over()
+
+
+def put_back_unfinished():
+    """restore --put-back: today's data back as it was before a restore that was stopped. Returns False with none."""
+    if _app_is_running():
+        raise BackupError(RUNNING)
+    state = unfinished()
+    if state is None:
+        return False
+    with app_running_lock():
+        put_back(state)
+    return True
+
+
+RUNNING = ("The app is running, or another restore is. Stop it first (docker compose stop app, or stop the app in TrueNAS), "
+           "then restore with: docker compose run --rm --no-deps app python -m server.manage restore ...")
 REPLACES = ("sanguity.db", "sanguity.db-wal", "sanguity.db-shm", *CONTENTS)   # what a restore moves aside, by name
 
 
-def _put_back(aside, moved, existed, moving, step, e):
+def _put_back(aside, moved, existed, moving, step, e, state):
     """(#1055) A restore failed between moving today's files aside and putting the backup's database in place: remove
     what it wrote in their place, move today's back, and say what happened and where today's files are. Only what the
     restore wrote is removed: a name today's data still has there (not moved aside yet) is today's and stays. One being
     moved as it failed (`moving`) may be in both places (a move to another disk copies, then deletes): neither is
-    touched, and the message says where each is."""
+    touched, and the message says where each is. state (UNDER_WAY) goes once all is back, and stays while it isn't."""
     why = f"{type(e).__name__}: {e.strerror}" if isinstance(e, OSError) and e.strerror else type(e).__name__
     split = moving and os.path.lexists(os.path.join(aside, moving)) and os.path.lexists(os.path.join(config.DATA_DIR, moving))
     try:
@@ -1463,6 +1643,8 @@ def _put_back(aside, moved, existed, moving, step, e):
             elif os.path.lexists(p):
                 os.remove(p)
         for n in moved:
+            with contextlib.suppress(OSError):   # (a full disk: going back matters more than saying how far it is)
+                _note(state, putting=n)
             shutil.move(os.path.join(aside, n), os.path.join(config.DATA_DIR, n))
         if moving and not split and os.path.lexists(os.path.join(aside, moving)):   # moved whole after all
             shutil.move(os.path.join(aside, moving), os.path.join(config.DATA_DIR, moving))
@@ -1478,6 +1660,8 @@ def _put_back(aside, moved, existed, moving, step, e):
     with contextlib.suppress(OSError):
         os.remove(os.path.join(aside, ".restoring.db"))
     if split:   # today's `moving` may be part in each place: nothing of it removed, and the person told where
+        with contextlib.suppress(OSError):   # (the rest is back)
+            _over()
         log.error("restore: today's %s was being moved to %s when it failed; both copies kept", moving, aside)
         return (f"The restore failed while {step} ({why}). Today's data was put back, except {moving}, which was being "
                 f"moved aside to {aside} when it failed: part of it may be in each place, and neither was removed. Before "
@@ -1485,6 +1669,8 @@ def _put_back(aside, moved, existed, moving, step, e):
                 "keep the whole one in the data folder, then delete the folder.")
     with contextlib.suppress(OSError):
         os.rmdir(aside)   # empty now
+    with contextlib.suppress(OSError):
+        _over()
     return (f"The restore failed while {step} ({why}). Nothing was changed: today's data, moved aside to {aside}, was "
             "put back where it was. Free some space if the disk is full, then restore again.")
 
@@ -1607,8 +1793,16 @@ def restore(archive, rollback=False, unsealed=False):
     except OSError as e:
         raise BackupError(_unwritable(e)) from None
     if running:
-        raise BackupError("The app is running. Stop it first (docker compose stop app, or stop the app in TrueNAS), "
-                          "then restore with: docker compose run --rm --no-deps app python -m server.manage restore ...")
+        raise BackupError(RUNNING)
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(app_running_lock())   # (a second restore meanwhile is refused: it would take this one for stopped)
+        except OSError as e:
+            raise BackupError(_unwritable(e)) from None
+        return _restore(archive, rollback, unsealed)
+
+
+def _restore(archive, rollback, unsealed):
     manifest = verify(archive)
     if manifest.get("schema", 0) > len(dbm.SCHEMA):
         raise BackupError("This backup was made by a newer version of Sanguity. Update first, then restore.")
@@ -1619,6 +1813,11 @@ def restore(archive, rollback=False, unsealed=False):
     if manifest["unsealed"] and not unsealed:
         raise Unsealed(unsealed_words(manifest) + " Restore it only if you made it yourself and kept it safe.")
     _check_key(archive)
+    if (state := unfinished()) is not None:   # an earlier restore, stopped: today's data back first, then this one
+        if state and not os.path.isdir(os.path.join(config.DATA_DIR, state["aside"])):
+            _over()   # (nothing to put back: that folder was removed)
+        else:
+            put_back(state)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     aside = os.path.join(config.DATA_DIR, f"before-restore-{stamp}")
     while os.path.lexists(aside):   # a second restore in the same second (REPLACED's -1)
@@ -1631,6 +1830,7 @@ def restore(archive, rollback=False, unsealed=False):
     earlier = watch = None
     # (#1055) for the guarded step below; (#1089) set here, so nothing runs between the two guards
     moved, step, moving = [], "moving today's data aside", None
+    state = None   # what UNDER_WAY says, from before the first move
     try:   # the backup's database, brought up to date and given today's access, before anything is replaced
         with tarfile.open(archive, "r:gz") as tar:
             _extract_checked(tar, tar.getmember("sanguity.db"), ready, manifest)
@@ -1655,11 +1855,15 @@ def restore(archive, rollback=False, unsealed=False):
             others = _slot_order(set(others) | set(_earlier_aside(earlier)))
         watch, staged = _stage_watch(archive, manifest, stamp, aside=others)
         existed = [n for n in REPLACES if os.path.lexists(os.path.join(config.DATA_DIR, n))]   # today's, as the move starts
+        state = {"backup": os.path.basename(archive), "aside": os.path.basename(aside), "existed": existed, "moved": []}
+        _note(state, watch=os.path.basename(watch) if watch and not staged else None)   # before the first move
     except BaseException:
         if watch:   # (#1089) the receiver's data staged for this restore, as below
             shutil.rmtree(watch, ignore_errors=True)
         shutil.rmtree(aside, ignore_errors=True)
         _put_earlier_back(earlier)
+        if state:
+            _over()
         raise
     # (#1055) today's files moved aside, the backup's extracted and its database put in place: one guarded step. On any
     # failure (the disk filling while profiles/ is extracted, say) what was extracted goes and today's files are put back
@@ -1668,6 +1872,7 @@ def restore(archive, rollback=False, unsealed=False):
             moving = n
             shutil.move(os.path.join(config.DATA_DIR, n), os.path.join(aside, n))
             moved.append(n)
+            _note(state, moved=moved)
         moving = None
         step = "writing the backup's files"
         times = manifest.get("times") or {}   # (#1104) the build's files' own times; none in a backup made before
@@ -1686,29 +1891,16 @@ def restore(archive, rollback=False, unsealed=False):
         if watch:   # the receiver's data staged for this restore (#958): none of it is left for a restore that didn't happen
             shutil.rmtree(watch, ignore_errors=True)
         _put_earlier_back(earlier)   # (#1189) an earlier restore's, still for the receiver
-        said = _put_back(aside, moved, existed, moving, step, e)
+        said = _put_back(aside, moved, existed, moving, step, e, state)
         if not isinstance(e, Exception):   # stopped (Ctrl-C): put back, and stopped as asked
             raise
         raise BackupError(said) from e
-    for pid, cid in manifest["access"].pop("stores", ()):   # a disconnected source's store of what it read (#917)
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
-    # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
-    # backup's, where there are none
-    manifest["server"] = _put_server_files(archive, manifest) if manifest["access"].get("why") == "none" else None
-    dbm.init()
-    if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
-        from . import cycle_tracking
-        db = dbm.connect()
-        try:
-            cycle_tracking.restored(db)
-        finally:
-            db.close()
-    if earlier:   # replaced by this one
-        shutil.rmtree(earlier, ignore_errors=True)
-    if staged:   # complete: the receiver takes it when it next starts
-        os.replace(watch, watch[:-len(".part")])
-        watch = watch[:-len(".part")]
+    try:
+        watch = _finish(archive, manifest, state, watch, staged)
+    except (OSError, sqlite3.Error) as e:
+        why = getattr(e, "strerror", None) or getattr(e, "sqlite_errorname", None) or type(e).__name__
+        raise BackupError(f"The backup's data was put in place, but the restore couldn't be finished ({why}). "
+                          + unfinished_words(state)) from e
     if watch:
         manifest["watch_restored"] = {"folder": watch, "staged": staged}
     if others and not any(n.startswith(WATCH + "/") for n in manifest.get("files") or {}):   # (#1189) slots only
@@ -1730,6 +1922,31 @@ def restore(archive, rollback=False, unsealed=False):
     return manifest, aside
 
 
+def _finish(archive, manifest, state, watch, staged):
+    """What is left of a restore once the backup's database is in place, up to handing the receiver its data, and the end
+    of UNDER_WAY. Returns the folder of the receiver's data."""
+    for pid, cid in manifest["access"].pop("stores", ()):   # a disconnected source's store of what it read (#917)
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
+    # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
+    # backup's, where there are none
+    manifest["server"] = _put_server_files(archive, manifest) if manifest["access"].get("why") == "none" else None
+    dbm.init()
+    if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
+        from . import cycle_tracking
+        db = dbm.connect()
+        try:
+            cycle_tracking.restored(db)
+        finally:
+            db.close()
+    if staged:   # complete: the receiver takes it when it next starts
+        _note(state, staged=True)
+        os.replace(watch, watch[:-len(".part")])
+        watch = watch[:-len(".part")]
+    _finished(state)   # (an earlier restore's, replaced by this one, goes)
+    return watch
+
+
 # ---------------------------------------------------------------- what a restore replaced (#595) or left (#603)
 
 def _replaced_dir(name):
@@ -1737,6 +1954,9 @@ def _replaced_dir(name):
     names restore() gives, only a folder of its own (never a link), only directly in DATA_DIR."""
     if not isinstance(name, str) or not REPLACED.fullmatch(name):
         return None
+    state = _under_way()
+    if state == {} or (state and not state.get("done") and name in (state["aside"], state.get("watch"))):
+        return None   # the only copy of today's data while the restore that moved it isn't finished: never listed or deleted
     path = os.path.join(config.DATA_DIR, name)
     return path if os.path.isdir(path) and not os.path.islink(path) else None
 
