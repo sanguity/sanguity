@@ -232,6 +232,18 @@ class HouseholdSection(unittest.TestCase):
         got = page_js(expr, HH_FILES, HH_PAGE)
         self.assertEqual([c[:2] for c in got], [["profiles/2/followups/3", "PATCH"]])
 
+    def test_mark_done_can_be_undone(self):
+        expr = "(async () => {" + BEN + """
+          let read = 0, status = 200; hhLoad = async () => { read++; };
+          const sent = []; api = async (p, o) => { sent.push([p, o.method, JSON.parse(o.body)]); return {ok: status < 400, status, json: async () => status < 400 ? {} : {detail: "No such follow-up."}}; };
+          await hhMark(P, P.followups[0], el("p", {}));
+          const said = [TOAST.t, TOAST.o.action], before = read;
+          await TOAST.o.onAction();
+          status = 404; let no = null; try { await TOAST.o.onAction(); } catch (e) { no = e.message; }
+          return {said, before, read, sent: sent.slice(0, 2), no}; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), {"said": ["Marked done: Repeat bloodwork (fictional), for Ben.", "Undo"], "before": 1, "read": 2,
+            "sent": [["profiles/2/followups/3", "PATCH", {"done": True}], ["profiles/2/followups/3", "PATCH", {"done": False}]], "no": "No such follow-up."})
+
     def test_an_older_load_answering_last_draws_nothing(self):   # two Taken taps on different profiles start two loads
         expr = "(async () => {" + BEN + """
           const PEND = [], DRAWN = [];
