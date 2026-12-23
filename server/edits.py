@@ -976,7 +976,8 @@ def _merge(first, second, details):
     if second.get("abn") and not first.get("abn"):
         first["abn"] = second["abn"]
     if first.get("k") == second.get("k") and first["k"] not in LAB_KINDS and second.get("sub") and not first.get("sub"):
-        first["sub"] = second["sub"]   # its line under the title: a visit's clinician and clinic, which a share link says
+        # its line under the title: a visit's clinician and clinic, which a share link says; sub_t: whose day it's from (the link's dates)
+        first["sub"], first["sub_t"] = second["sub"], second.get("sub_t") or second.get("t")
     a, b = details.get(str(first["id"])), details.get(str(second["id"]))
     d = dict(a) if isinstance(a, dict) else {}
     if isinstance(b, dict):
