@@ -390,9 +390,12 @@ const mrOff = (m, day) => !m.spans.some(s => s.from <= day && (s.until ? s.until
 /* whether its source only no longer lists it: not current, and not said to be stopped (server/medications.unlisted) */
 const medUnlisted = m => (s => !!s && !s.stopped && !s.open && !s.still && !s.until && /^last on a visit's list \d{4}-\d{2}-\d{2}/i.test(s.status || ""))(medLead(m));
 /* its lines whose doses Today lists (server/med_reminders.on_today, Household's): all of a current one that has started;
-   of one only no longer listed, the timed ones with Remind me on, which go on until the person ends them */
-const mrToday = m => mrStarted(m) ? mrOf(m) : medUnlisted(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
-/* whether Today lists it: a current one always (Any time), one no longer listed for a dose of today's */
+   of one only no longer listed, or on its last day, the timed ones with Remind me on, as their reminders go out; none
+   once Stopped taking is pressed that day */
+const mrToday = m => mrStarted(m) ? mrOf(m) : medUnlisted(m) || m.stop === zToday() && !mrPressed(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
+/* whether Stopped taking was pressed on the day it stopped, not ahead of it (server/med_reminders.stopped_at) */
+const mrPressed = m => (x => !!x && x.day === m.stop && typeof x.at === "number" && isoDay(x.at * 1000) >= x.day)((m.own || m.change)?.marked);
+/* whether Today lists it: a current one always (Any time), any other for a dose of today's */
 const mrOnToday = m => mrStarted(m) || mrDoses(m, zToday(), mrToday(m)).length > 0;
 /* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit, tz: its line's, when set}], two at one time two (medlog.js);
    none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */

@@ -1043,35 +1043,41 @@ class Log(unittest.TestCase):
     def test_today_and_household_list_what_a_reminder_goes_out_for(self):
         """A medicine only no longer listed by its source keeps the schedule set for it: each reminder of it due today is a
         dose on Today, online or not, and on Household, and logged there it's done. Its line ended, paused or with Remind me
-        off, the medicine stopped by the person or by its records' stop date: on none of them."""
+        off, the medicine stopped by the person or by its records' stop date: on none of them. The day it stops, its last doses
+        are on them; none once Stopped taking is pressed that day."""
         from server import household, med_reminders, notify
         last, today = "Last on a visit's list " + D(-20), date.fromisoformat(D(0))
-        meds = {"Gonemed": last, "Livemed": "Active", "Endmed": last, "Offmed": last, "Pausemed": last, "Selfmed": "Active", "Sourcemed": "Active", "Needmed": last, "Halfmed": last}
+        meds = {"Gonemed": last, "Livemed": "Active", "Endmed": last, "Offmed": last, "Pausemed": last, "Selfmed": "Active", "Sourcemed": "Active", "Needmed": last, "Halfmed": last,
+                "Lastmed": "Active", "Planmed": "Active", "Quitmed": "Active"}
         db = dbm.connect()
         self.addCleanup(db.close)
         who = {"id": self.uid["robin"], "username": "robin"}
         pid = prof.create_profile(db, "No longer listed (fictional)", owner_id=who["id"])
         with dbm.transaction(db):
             records.store(db, pid, {"events": [{"id": n, "t": D(-90), "k": "med", "title": f"{n} 5 mg tablet"} for n in meds],
-                                    "details": {n: {"type": "med", "instructions": "1 daily", "status": status, **({"end": D(-1)} if n == "Sourcemed" else {})}
+                                    "details": {n: {"type": "med", "instructions": "1 daily", "status": status, **({"end": D(-1 if n == "Sourcemed" else 0)} if n in ("Sourcemed", "Lastmed") else {})}
                                                 for n, status in meds.items()}}, "upload")
             line = lambda n, at="08:00", on=True, **more: med_reminders.add(db, pid, who, {   # noqa: E731
                 "med": n.lower(), "name": n, "times": [at] if at else [], "amounts": [{"amount": 1, "unit": "tablet"}] if at else [], "days": list(med_reminders.DAYS),
                 "from": D(-60), "until": None, "tz": "UTC", "asneeded": not at, "dose": None, **more}, on)
             for n in meds:
                 if n not in ("Endmed", "Offmed", "Needmed"):
-                    rid = line(n)
+                    rid = line(n, "23:59" if n == "Quitmed" else "08:00")
                     if n == "Pausemed":
                         med_reminders.change(db, pid, rid, who, paused=True)
             line("Endmed", until=D(-1))
             line("Offmed", on=False)
             line("Halfmed", "20:00", on=False)
             line("Needmed", None)
-        self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "selfmed", "day": D(-1)}).status_code, 200)
+        stop = lambda n, day: self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": n, "day": day}).status_code, 200)   # noqa: E731
+        stop("selfmed", D(-1))
+        stop("quitmed", D(0))
+        with mock.patch("server.db.now", return_value=dbm.now() - 3 * 86400):   # (said three days ago, for today)
+            stop("planmed", D(0))
 
         def due():
             zone = med_reminders._zone("UTC")
-            return sorted((r["name"], hm) for t in ("08:00", "20:00") for at in [notify._at(today, t, zone)] for r, _, hm, _ in notify._open_doses(db, pid, notify._dose_times(db, pid, at, at)))
+            return sorted((r["name"], hm) for t in ("08:00", "20:00", "23:59") for at in [notify._at(today, t, zone)] for r, _, hm, _ in notify._open_doses(db, pid, notify._dose_times(db, pid, at, at)))
 
         def listed():
             return household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, med_reminders._zone("UTC"))
@@ -1091,12 +1097,12 @@ class Log(unittest.TestCase):
                 for got in page:
                     self.assertEqual(sorted(next(n for n in meds if n in t) for t in got), [n for n, _ in rows], got)
             return rows
-        self.assertEqual(due(), [("Gonemed", "08:00"), ("Halfmed", "08:00"), ("Livemed", "08:00")])
+        self.assertEqual(due(), [(n, "08:00") for n in ("Gonemed", "Halfmed", "Lastmed", "Livemed", "Planmed")])
         self.assertEqual(shown(), due())
         # logged from there: on it as logged, and no reminder of it
         r = self.c["robin"].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": "gonemed", "t": D(0) + "T00:00", "status": "taken", "slot": "08:00", "day": D(0), "seen": []})
         self.assertEqual(r.status_code, 201, r.text)
-        self.assertEqual((due(), shown()), ([("Halfmed", "08:00"), ("Livemed", "08:00")],) * 2)
+        self.assertEqual((due(), shown()), ([(n, "08:00") for n in ("Halfmed", "Lastmed", "Livemed", "Planmed")],) * 2)
         self.assertEqual([d["name"] for d in listed()["doses"] if d["logged"]], ["Gonemed 5 mg tablet"])
 
     def test_summary_and_share_links_only_when_ticked(self):
