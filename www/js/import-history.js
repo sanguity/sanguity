@@ -34,7 +34,7 @@
       el("p", {class: "hint", text: "Entries from a source that always go to another category, in every import from it, made with " +
         "Change category on an entry. An entry moved on its own stays where it was put."}),
       el("ul", {class: "hist", id: "kindRuleList", "aria-label": "Category rules"})));
-  const CATEGORY = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+  const CATEGORY = {visit: "Visits", contact: "Calls and chart notes", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
                     message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};
   ($("main") || document.body).append(section);
   const say = (text, bad = false) => sayIn($("#historyMsg"), text, bad);   // shown and said (util.js, #209)

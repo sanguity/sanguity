@@ -2,7 +2,7 @@
    (GET profiles/<id>/activity) on the Sharing page, under Activity (#168); the install's account events (GET activity)
    in Settings' Install (#991). Uses the page's own call() and when() (sharing.js, settings.js). */
 "use strict";
-const KIND_NAME = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+const KIND_NAME = {visit: "Visits", contact: "Calls and chart notes", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
   message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};   // #237
 /* a server setting's value in the install log (#1006): on or off, a list, a number or some text */
 const setVal = v => v === true ? "on" : v === false ? "off" : Array.isArray(v) ? (v.length ? v.join(", ") : "none")
