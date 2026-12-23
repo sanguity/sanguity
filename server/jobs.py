@@ -1946,7 +1946,7 @@ def _payee_words(db, pid):
         costs = (json.loads(body).get("costs") or []) if body else []
     except ValueError:
         return []
-    n = collections.Counter(w for c in costs if isinstance(c, dict) for w in oop.words(c.get("prov")))
+    n = collections.Counter(w for c in costs if isinstance(c, dict) for w in oop.words(c.get("prov"), oop._WORDS_IGNORED))
     return [w for w, _ in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:30]]
 
 
