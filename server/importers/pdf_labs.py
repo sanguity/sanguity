@@ -237,7 +237,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     ("outside", page, line) after an END line; and each line not read at the panels' level ("loose", page, line). A
     refused heading names no panel: the rows after it keep the panel before it."""
     results, meta = [], {"provider": "", "specimen": ""}
-    unmatched, undated, bad_pages = [], 0, []
+    unmatched, undated, bad_pages, untabled = [], 0, [], []
     collected, panel = None, ""
     own = {**meta, "reported": ""}   # the specimen and provider of the report being read: a PDF may hold several (meta is the first's)
     for p, text in enumerate(pages, 1):
@@ -245,6 +245,8 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
             bad_pages.append(p)
             continue
         in_table, header_indent, headed, dated = False, 0, False, False
+        if not any(lay.HEADER.match(line) for line in _lines(text)):   # (True: it may hold results)
+            untabled.append((p, not text.strip() or any(lay.row(re.split(r"\s{2,}", line.strip())) for line in _lines(text))))
         for n, line in enumerate(_lines(text), 1):
             stripped = line.strip()
             indent = len(line) - len(line.lstrip())
@@ -300,7 +302,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                 unmatched.append((p, n, stripped))
                 if seen is not None and indent <= header_indent + 1:
                     seen.append(("loose", p, n))
-    return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages}
+    return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages, "untabled": untabled}
 
 
 def _quote(s):
@@ -400,6 +402,13 @@ def parse(files):
         seen[digest] = rel
         results, meta, problems = _read_report(rel, pages, lay)
         warnings += _report_warnings(rel, lay, problems)
+        for may in (True, False) if results else ():
+            ps = [str(p) for p, m in problems["untabled"] if m == may]
+            if ps:
+                many = len(ps) != 1
+                said = (f"{rel}: page{'s' if many else ''} {', '.join(ps[:-1]) + ' and ' if many else ''}{ps[-1]}: no results table was read on "
+                        f"{'them' if many else 'it'}")
+                warnings.append(Check(f"{said}, so any results there were left out. Check {'them' if many else 'it'} in the PDF.") if may else said + ".")
         if not results:
             refused.append(f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
                            + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table."))
