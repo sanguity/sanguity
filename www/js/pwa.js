@@ -226,6 +226,7 @@ const SgIdle = (() => {
   function heard(j) {
     if (!j || j.offline) return;   // (offline.js answering from the copy: nothing heard from the server)
     if (other(j)) return ended(true);
+    signInLost = false;
     who ||= j.user && j.user.id;   // (the account the page was loaded for)
     if (who) try { sessionStorage.setItem("sg-asked-who", String(who)); } catch (e) {}   // (#1501, above)
     idle = ((j.session && j.session.idle_minutes) || 0) * 60000;
@@ -282,6 +283,36 @@ const SgIdle = (() => {
   }
   // someone else's sign-in in this browser now (the cookie theirs): this page's isn't good again, whatever it says
   const other = j => !!(who && j && j.user && j.user.id !== who);
+  /* a change here was refused as the sign-in had ended (util.js signInLost), and the page stayed to go on once signed in
+     again: who's signed in now, asked before its next change and as it's shown again. The page's own person (-> null): it
+     goes on, with what's typed on it. Someone else, or a page that never heard whose it is: it leaves at once, with what's
+     typed. Nobody yet, or a server that can't say: -> that answer, for the change that wasn't sent; the page stays */
+  let asked = null;
+  function same() {
+    asked ||= (async () => {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+      let r, j;
+      try {
+        r = await quiet("api/me", {cache: "no-store", credentials: "same-origin", signal: stop.signal, headers: {"X-Sanguity-Background": "1"}});
+        j = r.ok ? await r.json() : null;
+      } catch (e) { throw new Error(noServer()); }
+      finally { clearTimeout(t); }
+      if (!j) { asked = null; return r; }
+      if (!who || other(j)) { sgSignedOut(); return new Response(JSON.stringify({detail: "Not signed in."}), {status: 401}); }   // (asked stays: nothing more is sent from here)
+      asked = null;
+      heard(j);
+      return null;
+    })().catch(e => { asked = null; throw e; });
+    return asked.then(r => r && r.clone());
+  }
+  // shown again: out of sight until that's answered (the end passed, or the question up: check()'s to ask)
+  async function shown() {
+    check();
+    if (!signInLost || asking || kept) return;
+    cover();
+    await same().catch(() => {});
+    if (!asking && !kept) uncover();
+  }
   function check() {
     if (asking) return;
     if (kept) return ask(true);   // (shown again, the question up: signed in again elsewhere, perhaps)
@@ -341,6 +372,7 @@ const SgIdle = (() => {
   }
   function ended(elsewhere) {
     unwarn();
+    if (elsewhere && signInLost) return sgSignedOut();   // (as same(): what's typed isn't theirs to see)
     if (!kept && !unsaved()) return sgSignedOut();
     if (!document.documentElement.hidden) place ||= {at: document.activeElement, x: scrollX, y: scrollY};   // (a tell's 401)
     document.documentElement.hidden = false;   // (its parts hidden instead, the question beside them)
@@ -394,9 +426,10 @@ const SgIdle = (() => {
   for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(t, use, {capture: true, passive: true});
   // focus moved into a document's frame (a click in it: what's done inside isn't heard here)
   addEventListener("blur", () => setTimeout(() => { if (document.activeElement instanceof HTMLIFrameElement) use(); }));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-  addEventListener("pageshow", e => { if (e.persisted) check(); });
-  return {check};
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) shown(); });
+  addEventListener("pageshow", e => { if (e.persisted) shown(); });
+  addEventListener("focus", () => { if (signInLost && !kept) same().catch(() => {}); });   // (two windows side by side: never hidden)
+  return {check, same};
 })();
 
 /* the browser's bar in the app's colours, light or dark, following the page's own theme switch too */

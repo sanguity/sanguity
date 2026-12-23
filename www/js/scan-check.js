@@ -175,8 +175,8 @@ const SgScanCheck = (() => {
   async function post(job, body) {
     let r;
     try {
-      r = await fetch(`api/profiles/${encodeURIComponent(job.profile_id)}/jobs/${encodeURIComponent(job.id)}/scan`,
-        {method: "POST", cache: "no-store", credentials: "same-origin", headers: {"X-Sanguity": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)}).then(signedOutAnswer);
+      r = await asSelf(() => fetch(`api/profiles/${encodeURIComponent(job.profile_id)}/jobs/${encodeURIComponent(job.id)}/scan`,
+        {method: "POST", cache: "no-store", credentials: "same-origin", headers: {"X-Sanguity": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)})).then(signedOutAnswer);
     } catch (e) { return {ok: false, detail: "Couldn't reach the server. Check the connection and try again."}; }
     const j = await r.json().catch(() => ({}));
     return r.ok ? {ok: true, job: {profile_id: job.profile_id, ...j}} : {ok: false, status: r.status, detail: typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`};
