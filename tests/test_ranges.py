@@ -1957,6 +1957,15 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got[:3], ["Dec 23, 2026, 4:30\u00a0PM UTC\u22128", "Dec 23, 2026, 4:30\u00a0PM", "Dec 23, 2026"])
         self.assertEqual(got[3].count("4:30\u00a0PM UTC\u22128"), 2, "its badge on a phone, and its words")
 
+    def test_a_shared_pages_one_day_visit_says_its_day_once(self):
+        with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
+            share = f.read()
+        fns = [re.search(p, share, re.S | re.M).group() for p in (r"^const shDay = [^\n]*", r"^const shWhen = [^\n]*", r"^function shDated\(.*?^}")]
+        got = page_js("(() => { %s; useDates('America/New_York', 'mdy'); return [['2026-02-14T00:00:00', '2026-02-14T23:59:00'], ['2026-02-14', '2026-02-14'], "
+                      "['2026-02-14T00:00:00', '2026-02-16T23:59:00']].map(([t, end]) => said(shDated(t, end))); })()" % ";\n".join(fns), ["dates.js", "util-app.js"], SAY_PAGE)
+        self.assertEqual([x.count("Feb 14, 2026") for x in got], [1, 1, 1], got)
+        self.assertEqual([("to " in x, "\u2013" in x, "AM" in x) for x in got], [(False, False, False), (False, False, False), (True, True, False)], got)
+
     def test_the_settings_preview_shows_the_tests_newest_result(self):
         with open(os.path.join(ROOT, "www", "js", "settings.js"), encoding="utf-8") as f:
             line = re.search(r"^const labLatest = .*?;$", f.read(), re.S | re.M).group()
