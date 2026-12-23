@@ -25,15 +25,56 @@ from . import common
 from .common import Check, NotRead, iso, number_text
 
 
+def _amount(x):
+    """(its number or None, whether it's a text that isn't one) of an amount as money() takes it."""
+    v = (x or {}).get("value") if isinstance(x, dict) else x
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v, False
+    n = number_text(v)
+    if n is None and isinstance(v, str) and v.strip().lower() not in ("", "-", "—", "–", "n/a"):   # "$1,250.00", "($5.00)"
+        t = v.strip()
+        neg = t.startswith("(") and t.endswith(")")
+        try:
+            n = common.money_text(t[1:-1] if neg else t)
+        except common.MoneyCommas:
+            pass
+        return (n if n is None or not neg else -n), n is None
+    return n, False
+
+
+def unread(*xs):
+    """How many of these amounts are a text that can't be read, which money() takes for 0.0."""
+    return sum(_amount(x)[1] for x in xs)
+
+
 def money(x):
-    """A rounded amount from 12.5, "12.50" or {"value": 12.5}, one given as text read by common.number_text (#870); 0.0
+    """A rounded amount from 12.5, "12.50" or {"value": 12.5}, one given as text read by common.number_text (#870), else
+    as one typed ("$1,250.00", common.money_text); 0.0
     when there's none; None, left out, past common.MAX_MONEY (sums of such were Infinity; read as 0.0, a claim billed
     1e308 looked fully covered), which Claims.result says."""
-    v = (x or {}).get("value") if isinstance(x, dict) else x
-    n = v if isinstance(v, (int, float)) and not isinstance(v, bool) else number_text(v)
+    n, _ = _amount(x)
     if n is None or not common.finite(n):   # a 400-digit int: none
         return 0.0
     return None if common.too_much_money(n) else round(float(n), 2)
+
+
+_CURRENCIES = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
+
+
+def currency_of(text):
+    """The currency code an amount as written ("€12.50", "12.50 GBP") or a Currency column's cell ("eur") names; None
+    for none said."""
+    m = re.search(r"US\$|[$€£¥]|\b[A-Z]{3}\b", str(text or "").upper())
+    return _CURRENCIES.get(m[0], m[0]) if m else None
+
+
+def currency_said(codes):
+    """The warning for a file whose amounts are in codes, or None where they're dollars or no currency is said."""
+    others = sorted(c for c in codes if c != "USD" and re.fullmatch(r"[A-Z]{3}", c or ""))[:5]
+    if not others:
+        return None
+    return Check(f"Some amounts are in {', '.join(others[:-1]) + ' and ' * (len(others) > 1) + others[-1]}. Costs converts no currency: "
+                 "it keeps each number as written and shows it in dollars.")
 
 
 def code_category(code, desc):
@@ -160,7 +201,7 @@ class Claims:
         self.name, self.unit = name, unit   # unit: what one of a claim number's is called, one and more
         self.events, self.details, self.costs, self.warnings = [], {}, [], []
         self._keys = set()
-        self.repeated = self.voided = 0
+        self.repeated = self.voided = self.unread = 0   # unread: the amounts a text that can't be read (unread())
         self.back, self.newest = set(), {}   # over()'s: the amounts the upload takes back, and each file's latest day
         self.again = self.pending = self.partial = 0   # the rows settled() left out
         self.differ = self.mixed = 0   # the claim numbers whose files don't agree
@@ -312,6 +353,9 @@ class Claims:
     def result(self, skipped_no_date=0):
         if (big := sum(c.get(k) is None for c in self.costs for k in ("billed", "paid", "owe"))):
             self.warnings.append(too_large_left_out(big))
+        if self.unread:
+            self.warnings.append(f"{self.unread} amount{'s' if self.unread != 1 else ''} in the file couldn't be read, so "
+                                 f"{'they count' if self.unread != 1 else 'it counts'} as $0.")
         self.warnings += self.left_out()
         if skipped_no_date:
             self.warnings.append(f"{skipped_no_date} claim{'s' if skipped_no_date != 1 else ''} had no service date and "
@@ -380,4 +424,4 @@ def head(path, n=64 * 1024):
         return f.read(n).decode("utf-8", "replace")
 
 
-__all__ = ["money", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "stage", "is_facility"]
+__all__ = ["money", "unread", "currency_of", "currency_said", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "stage", "is_facility"]

@@ -64,6 +64,7 @@ import re
 from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from . import _payments as pay
+from ._claims import currency_said
 from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
 from .common import MAX_MONEY, Check, NotRead, too_much_money
 
@@ -298,8 +299,9 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             errors.append((rel, str(e)))
             continue
         status = next((i for i, h in enumerate(header) if i not in cols.values() and _csv._norm(h) in _STATUS), None)
-        _claims_csv._not_read(warn, rel, header, cols, rows, {status, *(i for i, h in enumerate(header) if _csv._norm(h) in _BOOKKEEPING)})
-        found.append((rel, rows, cols, status))
+        currency = _claims_csv.currency_column(header, cols)
+        _claims_csv._not_read(warn, rel, header, cols, rows, {status, currency, *(i for i, h in enumerate(header) if _csv._norm(h) in _BOOKKEEPING)})
+        found.append((rel, rows, cols, status, currency))
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))
@@ -314,7 +316,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     seen, twice = set(), 0   # the keys of the files read so far; the rows a later file repeats
     # (finance 7) what the review offers, over every row read whatever is chosen; a row of zero is no payment
     total, days, texts, counts, grouped, zero, anything = 0, [], [], collections.Counter(), False, 0, False
-    for rel, rows, cols, status in found:
+    currencies = set()   # of the rows chosen
+    for rel, rows, cols, status, currency in found:
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         grouped = grouped or "group" in cols
         amounts = [get(c, "amount") for _, c in rows]
@@ -371,6 +374,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if not pay.clean(payee, pay.PAYEE_MAX):   # (finance 7) nothing but marks is no payee either
                 skip("with no payee", where)
                 continue
+            if chosen:
+                currencies |= _claims_csv.row_currencies(cells, currency, (get(cells, "amount"), get(cells, "refund")))
             read.append((t[:10], payee, amount, get(cells, "account"), memo, group, get(cells, "hsa"), settled, written, chosen, shown, get(cells, "direction")))
         anything = anything or bool(read)
         # which sign is money out, for the file as a whole (#1199): its own columns, else most of its amounts as written
@@ -462,6 +467,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     if not anything:
         msgs = warn.list()
         raise ValueError("No payments could be read from the spreadsheet." + (" " + " ".join(msgs) if msgs else ""))
+    if said := currency_said(currencies):
+        warn.add(said)
     if twice:
         warn.add(f"Left out {twice} payment{'s' if twice != 1 else ''} that another file of this upload has too.")
     if put_in:

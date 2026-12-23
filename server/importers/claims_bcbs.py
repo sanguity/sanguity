@@ -13,7 +13,7 @@ Source keys: "bcbs:<claimId>" ("|<service date>" added when one claim number app
 import posixpath
 
 from .common import says_a_date, says_impossible_dates
-from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_all, money, claim_keys
+from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_all, money, claim_keys, unread
 
 NAME = "bcbs"
 LABEL = "Blue Cross Blue Shield claims (claims.json)"
@@ -67,6 +67,7 @@ def parse(files, insurer=None):
             continue
         billed, paid, owe = money(c.get("billedChargeAmount")), money(c.get("bcbsnePaidAmount")), money(c.get("memberPayableAmount"))
         status = c.get("claimStatus") or ""
+        out.unread += unread(c.get("billedChargeAmount"), c.get("bcbsnePaidAmount"), c.get("memberPayableAmount"))
         prov = ((c.get("renderingProvider") or {}).get("fullName") or "").title()
         cid = claim_key(c.get("claimId"), date)
         key = out.key(cid, f"{NAME}:id:{dk}", hkey(NAME, date, c.get("claimType"), prov, c.get("drugName"), billed, paid, owe))

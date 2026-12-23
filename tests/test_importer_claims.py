@@ -21,6 +21,7 @@ IMP = os.path.join(FIXTURES, "importers")
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
+from server.importers.common import Check   # noqa: E402
 from server.importers import _claims, claims_bcbs, claims_csv, claims_uhc, csv_labs, payments_csv   # noqa: E402
 
 INSURERS = {"uhc": "UnitedHealthcare", "bcbs": "Blue Cross Blue Shield"}
@@ -179,6 +180,21 @@ class Insurers(Written):
         self.assertEqual((row["billed"], row["paid"], row["owe"]), (0.0, 0.0, 12.5))
         self.assertEqual(_claims.money({"value": 10 ** 400}), 0.0)
 
+    def test_an_amount_written_as_text(self):
+        """An insurer's file may write an amount as text, "$1,250.00": it's read, and one that can't be is said, not $0 in silence."""
+        def bcbs(*v):
+            out = claims_bcbs.parse(self.write("claims.json", {"details": {"a": {"claimId": "X1", "serviceFromDate": "2026-01-02", **dict(
+                zip(("billedChargeAmount", "bcbsnePaidAmount", "memberPayableAmount"), v))}}}))
+            return [out["data"]["costs"][0][k] for k in ("billed", "paid", "owe")], out["warnings"]
+        self.assertEqual(bcbs("$1,250.00", "1,000", "-$12.50"), ([1250.0, 1000.0, -12.5], []))
+        self.assertEqual(bcbs("1,000.00", "($5.00)", "$ 12"), ([1000.0, -5.0, 12.0], []))
+        self.assertEqual(bcbs("", "-", "N/A"), ([0.0, 0.0, 0.0], []))
+        self.assertEqual(bcbs(100, "see letter", 12.5), ([100.0, 0.0, 12.5], ["1 amount in the file couldn't be read, so it counts as $0."]))
+        uhc = claims_uhc.parse(self.write("claims.json", {"list": [{"claimKey": "k2", "claimId": "U2", "serviceDate": "2026-01-02", "claimStatus": "PROCESSED",
+              "balance": {"patientResponsibility": {"value": "$1,142.00"}, "totalBilledAmount": "$2,000", "healthPlanPays": "1,2,3"}}], "details": {}}))
+        self.assertEqual([uhc["data"]["costs"][0][k] for k in ("billed", "paid", "owe")], [2000.0, 0.0, 1142.0])
+        self.assertEqual(uhc["warnings"], ["1 amount in the file couldn't be read, so it counts as $0."])
+
     def test_an_amount_too_large_to_be_one(self):   # release 0.3.0 security pass
         """An amount past common.MAX_MONEY ($1,000,000,000,000) was read as 0.0, so a claim billed 1e308 looked fully
         covered, unsaid: it is left out (None) and the import says so; the claim's other amounts are kept."""
@@ -288,6 +304,24 @@ class Spreadsheet(Written):
         self.assertEqual(len(out["warnings"]), 2)
         self.assertTrue(any("amount that couldn't be read" in w and "'zehn'" in w for w in out["warnings"]))
         self.assertTrue(any("no date of service" in w for w in out["warnings"]))
+
+    def test_thousands_with_a_point_in_a_decimal_comma_file(self):
+        """Beside "1.250,00", "1.250" is 1250 too; "12.50" there, or "1.250" in a file with decimal points, is as it was."""
+        self.assertEqual([claims_csv._money(x, True) for x in ("1.250", "(1.250)", "€ 12.345.678", "1.250,00", "12.50", "0.250")],
+                         [1250, -1250, 12345678, 1250, 12.5, 0.25])
+        self.assertEqual(claims_csv._money("1.250", False), 1.25)
+
+    def test_another_currency_is_said(self):
+        """Costs shows every amount in dollars, as written: a file with euros, by a sign or a Currency column, says so."""
+        head = "Service date,Provider,Billed,Plan paid,You owe{}\n2026-04-03,Lakeside Clinic,{},{},{}{}\n"
+        said = lambda text: [w for w in claims_csv.parse(self.write("eob.csv", text))["warnings"] if "currency" in w]   # noqa: E731
+        self.assertEqual(said(head.format("", "$100.00", "60", "40", "")), [])
+        self.assertEqual(said(head.format(",Currency", "100", "60", "40", ",usd")), [])
+        for text in (head.format("", "€100.00", "60", "40", ""), head.format(",Currency", "100", "60", "40", ",EUR")):
+            w, = said(text)
+            self.assertIsInstance(w, Check)
+            self.assertIn("in EUR", w)
+            self.assertIn("converts no currency", w)
 
     def test_duplicate_rows(self):
         row = "2026-05-01,Dr. Rowan Pike,Office visit,99213,120,80,40\n"
