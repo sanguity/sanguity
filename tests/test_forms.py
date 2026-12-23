@@ -100,6 +100,16 @@ class Install(unittest.TestCase):
         self.assertEqual(got, [["general", ["gen-instance"], 1, 1], ["accounts", ["users"], 1, 1], ["backups", ["backups"], 1, 1], ["logs", ["logging"], 1, 1],
                                ["connected", ["cs-switch"], 1, 1], ["outside", ["outside"], 0, 0], ["install-about", ["install-about"], 1, 1]])
 
+    def test_the_first_second_account_is_warned_of(self):
+        one, two = {"id": 1, "username": "sam", "is_admin": True, "oidc": [], "sessions": 1}, {"id": 2, "username": "alex", "oidc": [], "sessions": 0}
+        for users, two_factor, shown in (([one], False, True), ([one], True, False), ([one, two], True, False)):
+            got = self.run_js(f"""LISTED = {json.dumps(users)}; loadOwnerless = async () => {{}}; accountsZone = () => {{}}; userMenu = () => ""; await loadUsers();
+                const n = document.getElementById("userSolo"); return [n.checkVisibility(), n.textContent.replace(/\\s+/g, " ").trim(), document.querySelector("#userNew [type=submit]").getAttribute("aria-describedby")];""",
+                              {"user": {"id": 1, "is_admin": True, "two_factor": two_factor}})
+            self.assertEqual(got[0], shown, (len(users), two_factor))
+            self.assertIn("Once there's a second account, you need two-factor sign-in", got[1])
+            self.assertEqual(got[2], "userSolo")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

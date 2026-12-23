@@ -282,6 +282,7 @@ function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
 async function adminAgain(m) {
   const had = ME.user.admin_needs_two_factor;
   ME = await call("me");
+  if (ME.user.is_admin && typeof userSolo === "function") userSolo();   // (admin.js: Create account's note)
   if (had && !ME.user.admin_needs_two_factor) $(m).append(" Install is open to you again: ", el("a", {href: "#accounts", text: "go to Accounts and sign-in",
     onclick: ev => { ev.preventDefault(); location.replace("#accounts"); location.reload(); }}), ".");
 }
