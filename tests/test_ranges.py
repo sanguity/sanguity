@@ -2020,6 +2020,25 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got[:2], [[96], [12]])
         self.assertEqual(len(got[2]), 1, "on its scale, as before")
 
+    CMP = ("var ckEach = (at, say) => at.length > 1 ? `${at.length} results: ${at.map(say).join('; ')}` : at.length ? say(at[0]) : '', ckPos = p => p[2] != null && p[3] != null ? (p[1] - p[2]) / (p[3] - p[2]) * 100 : null,"
+           " $ = () => null, panZoom = () => {}, mainWindow = {}, svgSpan;")
+
+    def test_compare_says_where_in_its_range_a_result_is(self):
+        """Words beside the percent, of place alone: hemoglobin "20%" read as a poor score."""
+        got = page_js("""[[12.8], [14], [15.5], [17], [11], [12], [16], [13, "<13"], [14, "14", 13]].map(([v, as, v0]) => { const at = v => Object.assign([null, v, 12, 16, "", as || String(v)], {ts: 5});
+          return cmpFind([{s: {name: "Hemoglobin"}, pts: v0 ? [at(v0), at(v)] : [at(v)]}]); })""", [*SAY_FILES, "compare.js"], SAY_PAGE + self.CMP)
+        self.assertEqual(got, [f"Latest place in its range: Hemoglobin {w}." for w in (
+            "in the lower third (20%)", "in the middle third (50%)", "in the upper third (88%)", "above it (125%)", "below it (\u221225%)", "at its low limit (0%)", "at its high limit (100%)",
+            "<25%", "2 results: in the lower third (25%); in the middle third (50%)")])
+
+    def test_compares_band_is_named_whole_in_larger_text(self):
+        got = page_js("""(() => { var ckK = () => 1, labelW = t => t.length * 10; %s
+          return [600, 200].map(R => { const g = []; ckBandLabel(g, "0–100%%: each result's own range", {lo: 0, hi: 100}, v => 100 - v, R, -20, 120, [], 0, [], "0–100%%: own range"); return g[0].a.text; }); })()"""
+                      % self.drawn("chartkit.js", "ckBandLabel", "ckRefAt"), SAY_FILES, SAY_PAGE)
+        self.assertEqual(got, ["0–100%: each result's own range", "0–100%: own range"])
+        with open(os.path.join(ROOT, "www", "js", "compare.js"), encoding="utf-8") as f:
+            self.assertIn('"0–100%: own range"', f.read())
+
 
 class Words(unittest.TestCase):
     def test_labs_call_the_days_shown_a_period(self):
