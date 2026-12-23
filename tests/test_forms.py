@@ -82,6 +82,12 @@ for (const id of ["drawer", "dclose", "dwide", "dbody"]) { const x = new N("div"
 var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "owner"}, docDeletable = () => "ok";""")
         self.assertEqual(said, ["Delete Letter?", "Its file and the text found in it go too. This can't be undone."])
 
+    def test_deleting_a_profile_says_what_goes_and_what_stays(self):
+        said = page_js("""(() => { let box; dangerZone = o => { box = o; return {node: null}; }; profileDelete({id: 1, name: "Sam"}); return box.says("Sam").textContent; })()""",
+                       ["util.js", "dates.js", "util-app.js", "profile-card.js"], DOM_PAGE + "var ME = {offsite_kept: null};")
+        self.assertIn("The files uploaded here go too. Your original exports stay where you keep them: on your own computer, or in the server's records folder. "
+                      "Backups made before now stay as well.", said)
+
 
 class Install(unittest.TestCase):
     """Settings' Install for an admin without a second factor (admin.js)."""
