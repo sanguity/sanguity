@@ -77,7 +77,7 @@ class Refused(unittest.TestCase):
             self.assertEqual(out, [], form)
 
     def test_the_day_it_stopped(self):
-        (got,), _ = run("mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
+        (got,), _ = run("globalThis.medStopFrom = m => m.spans[0].from; mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
         self.said_at(got, "The day it stopped", "Give the day.")
 
 
