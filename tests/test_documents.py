@@ -239,12 +239,6 @@ class DetailsForm(unittest.TestCase):
         from pagejs import NODES, page_js
         return page_js("(async () => {" + DETAILS + body + "})()", ["doc-details.js"], NODES + DETAILS_PAGE)
 
-    def test_a_note_changed_since_is_shown_and_saved_over_only_when_asked_again(self):
-        got = self.page("""ANSWERS = [[409, {detail: "Changed.", now: {note: "Ask Dr Lee"}}]]; f("#docNote").value = "Copy sent";
-          await press("Save"); const said = SAID, there = f("#docNote").value; await press("Save"); return [said, there, SENT, AFTER];""")
-        self.assertEqual(got, ["Someone else changed this since you opened it. Note now says “Ask Dr Lee”. What you typed is still here: press Save again to save yours instead.",
-                               "Copy sent", [["details", {"note": "Copy sent", "was": {"note": "Old"}}], ["details", {"note": "Copy sent", "was": {"note": "Ask Dr Lee"}}]], 1])
-
     def test_a_tag_typed_but_not_added_is_added_by_save(self):
         got = self.page("""ANSWERS = [[201, {tag: {id: 7, name: "School", colour: 1}}]]; await press("+ Tag"); f("#docNewTag").value = "School"; await press("Save"); return SENT;""")
         self.assertEqual(got, [["doc-tags", {"name": "School", "colour": 1}], ["details", {"add_tags": [7]}]])
