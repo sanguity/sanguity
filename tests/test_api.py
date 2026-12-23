@@ -3035,6 +3035,31 @@ class Api(unittest.TestCase):
         self.assertEqual(str(e.exception), "Usernames are 1 to 64 characters.")
         accounts.create(db, "kajsa2", password=pw)
 
+    def test_the_wait_after_wrong_tries_is_the_same_for_a_name_nobody_has(self):
+        """Five wrong tries with one spelling of a name, then two with another: the same answers whether or not there's an
+        account, older, new or disabled. On a browser that has signed in to an account, its tries are that account's own."""
+        from unittest import mock
+        accounts, db, pw = self.older_accounts("kaj\u200csa", "eri\u200cka", "erika", "nils\u200b", "marta3", "ingrid3")
+        db.execute("UPDATE users SET disabled=1 WHERE username='ingrid3'")
+        spell = (lambda n: n, lambda n: n.replace("\u200c", "").replace("\u200b", ""), lambda n: n[:1] + "\u200d" + n[1:], lambda n: n.upper())
+
+        def tries(name, first, then):
+            sec.throttle._fails.clear()
+            got = [client().post("/api/login", json={"username": s(name), "password": "surely a wrong one"}, headers=H) for s in [first] * 5 + [then] * 2]
+            return [(r.status_code, "retry-after" in r.headers, r.status_code == 401 and r.text) for r in got]
+        with mock.patch.object(sec, "verify_password", lambda *a: False):   # (each is wrong: only the counting is looked at)
+            for there, nobody in (("kaj\u200csa", "maj\u200cna"), ("eri\u200cka", "eli\u200cna"), ("nils\u200b", "lars\u200b"), ("marta3", "petra3"), ("ingrid3", "sigrid3")):
+                for i, first in enumerate(spell):
+                    for j, then in enumerate(spell):
+                        with self.subTest(name=ascii(there), first=i, then=j):
+                            self.assertEqual(tries(there, first, then), tries(nobody, first, then))
+        sec.throttle._fails.clear()
+        c = client()
+        sign_in = lambda name, p: c.post("/api/login", json={"username": name, "password": p}, headers=H).status_code   # noqa: E731
+        self.assertEqual((sign_in("eri\u200cka", pw), sign_in("erika", pw)), (200, 200))
+        self.assertEqual([sign_in("eri\u200cka", "wrong") for _ in range(5)], [401] * 5)
+        self.assertEqual((sign_in("erika", pw), sign_in("eri\u200cka", pw)), (200, 429), "one's right password doesn't clear the other's tries")
+
     def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
         """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
         at sign-in, reauth and registration; and flooding /api/login/passkey/options is throttled with 429 while

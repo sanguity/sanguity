@@ -947,11 +947,12 @@ def login(body: Login, request: Request, response: Response, db=Depends(get_db))
     _oidc_only(db, request, "password")
     typed = body.username.strip()[:64]   # (a name is at most 64 characters as typed: accounts.create)
     u = accounts.named(db, typed)
-    name = u["username"] if u is not None else sec.username_typed(typed)   # tries are counted under the account's own name
     if u is not None and demo.builtin(db, u["id"]):
         u = None   # (#1176) the demo's built-ins never sign in: answered as no such account
     device = _known_device(request, db, u)
-    keys = sec.login_keys(name, _client_ip(request), device)
+    # tries are counted by the name typed, every spelling of it as one, with an account there or not; on a browser that has
+    # signed in to the account before, by the account's own
+    keys = sec.login_keys(u["username"] if device else sec.username_typed(typed), _client_ip(request), device)
     if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         _audit("login.throttled", request, u, step="password")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
