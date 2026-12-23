@@ -64,8 +64,7 @@
   function badge(t) {
     const d = zdate(t * 1000), other = d.getFullYear() !== zdate(Date.now()).getFullYear();
     const mon = d.toLocaleDateString(undefined, {month: "short"});
-    return el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: d.getDate()}),
-      el("small", {text: other ? `${mon} '${String(d.getFullYear()).slice(-2)}` : mon}));
+    return el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(d, other ? `${mon} '${String(d.getFullYear()).slice(-2)}` : mon));
   }
 
   async function call(path, method = "GET") {

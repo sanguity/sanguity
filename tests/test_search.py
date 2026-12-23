@@ -187,6 +187,14 @@ class Body(unittest.TestCase):
         self.assertEqual([says("viewer", {"typed": True}), says("owner", {"home": True})], ["", ""])
 
 
+class Dates(unittest.TestCase):
+    def test_a_days_badge_follows_the_date_format(self):
+        got = page_js("['mdy', 'dmy', 'ymd'].map(f => { useDates('UTC', f); return [dayBadge(dayTs('2026-01-03')), dayBadge(zdate(dayTs('2025-01-03')), 'Jan ’25')].map(b => b.map(x => x.textContent)); })",
+                      ["util.js", "dates.js"], DOM_PAGE)
+        month = [["Jan", "3"], ["Jan ’25", "3"]]
+        self.assertEqual(got, [month, [b[::-1] for b in month], month])
+
+
 class Timeline(unittest.TestCase):
     FILES = ["util.js", "dates.js", "util-app.js", "timeline.js"]
 

@@ -97,15 +97,14 @@ async function shWhole(id) {
 /* a long section's table (#498): its rows as cells, now and once Show all has the rest. cls: its table's (shTable) */
 const shList = (id, heads, cells, empty, noun, cls = "") => list => shLong(heads, list.map(cells), empty, cls, noun, id,
   async () => (await shWhole(id)).map(cells));
-/* a visit's or an appointment's date (#1314): its words, and the Overview's date badge (its day over its month and
+/* a visit's or an appointment's date (#1314): its words, and the Overview's date badge (its day and its month and
    year, and its time) that a phone's compact row shows in their place (app.css .share-dated), drawn for the eye only:
    the words stay for a screen reader, and are what's shown on a wider screen and printed. A stay's badge is its first
    day, "to Jun 29" under it; its words its first and last days. One that ended the day it began says that day once */
 function shDated(t, end, offset = "") {
   const last = end && String(end).slice(0, 10) !== String(t).slice(0, 10) ? end : null;
   const z = zdate(zParse(String(t).slice(0, 10))), time = !end && /T\d\d:\d\d/.test(t) ? fmtTime(zParse(String(t).slice(0, 19))) + (offset ? " " + offset : "") : "";
-  return el("span", {class: "share-date"}, el("span", {class: "share-badge", "aria-hidden": "true"}, el("b", {text: String(z.getDate())}),
-    el("small", {text: z.toLocaleDateString(undefined, {month: "short", year: "numeric"})}),
+  return el("span", {class: "share-date"}, el("span", {class: "share-badge", "aria-hidden": "true"}, ...dayBadge(z, z.toLocaleDateString(undefined, {month: "short", year: "numeric"})),
     time || last ? el("small", {text: time || "to " + zdate(zParse(String(last).slice(0, 10))).toLocaleDateString(undefined, {month: "short", day: "numeric"})}) : null),
     el("span", {class: "share-said"}, ...keepDates(last ? `${shDay(t)} – ${shDay(last)}` : end ? shDay(t) : shWhen(t, offset))));
 }

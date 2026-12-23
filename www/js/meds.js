@@ -212,7 +212,7 @@ const medBadgeMonth = ts => { const d = zdate(ts); return d.getFullYear() === zd
 const medDaySaid = ts => el("span", {class: "vh", text: fmtD(ts)});
 function medDayRows(cls, label, rows) {
   return el("ul", {class: "med-ledger " + cls, "aria-label": label}, rows.map(o => el("li", {class: "ov-row up-row" + (o.open ? "" : " still"), onclick: o.open},
-    el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: zdate(o.ts).getDate()}), el("small", {text: medBadgeMonth(o.ts)})),
+    el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(o.ts, medBadgeMonth(o.ts))),
     o.open ? el("button", {class: "cell-btn n", type: "button", text: o.say}) : el("span", {class: "n plain", text: o.say}),
     el("span", {class: "r"}, o.r), o.s ? el("span", {class: "s", text: o.s}) : null)));
 }

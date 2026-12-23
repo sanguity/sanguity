@@ -121,7 +121,7 @@ function ovUpcoming() {
   const FEW = 4, at = up.slice(0, FEW).some(u => !u.where) ? listOf(up.map(u => u.where)) : "";   // (said on every row: not again)
   const uc = el("div", {class: "card", id: "ovUpcoming"}, el("h2", {text: "Up next"}), at ? el("p", {class: "hint", text: "Scheduled at " + at}) : null);
   up.slice(0, FEW).forEach((u, i) => { const d = zdate(dayTs(upDay(u))); uc.append(el("div", {class: "ov-row up-row", "data-up": i, ...pressable(ev => openFrom(ev.currentTarget, () => openUpcoming(u)))},
-    el("span", {class: "up-date", "aria-hidden": "true"}, el("small", {text: d.toLocaleDateString(undefined, {month: "short"})}), el("b", {text: d.getDate()})),
+    el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(d)),
     el("span", {class: "n", text: u.title || "Appointment"}),
     [u.who, u.where].some(Boolean) ? el("span", {class: "s", text: [u.who, u.where].filter(Boolean).join(" · ")}) : null,
     el("span", {class: "r"}, ...keepDates(`${capFirst(inDays(upDay(u)))} · ${upWhen(u)}`)), prepAskTag(u))); });

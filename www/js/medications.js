@@ -126,10 +126,9 @@ function medRows(label, heads, list, row) {
   const cls = heads.length === 3 ? " past" : "";
   return [el("div", {class: "med-cols" + cls, "aria-hidden": "true"}, ...heads.map(t => el("span", {text: t}))),
     el("ul", {class: "med-rows" + cls, "aria-label": label}, list.map(m => {
-      const f = medLastFill(m), d = f && zdate(f.ts), o = row(m, f);
+      const f = medLastFill(m), o = row(m, f);
       return el("li", {class: "ov-row med-row", "data-med-key": m.key, onclick: () => openMedication(m)},
-        el("span", {class: "up-date" + (f ? "" : " none"), "aria-hidden": "true"}, ...(f ? [el("b", {text: d.getDate()}),
-          el("small", {text: medBadgeMonth(f.ts)})]   // ("Nov ’25" in another year, meds.js)
+        el("span", {class: "up-date" + (f ? "" : " none"), "aria-hidden": "true"}, ...(f ? dayBadge(f.ts, medBadgeMonth(f.ts))   // ("Nov ’25" in another year, meds.js)
           : [el("small", {text: "No fill"})])),
         el("button", {class: "cell-btn n", type: "button", text: m.name, "aria-label": `${m.name}: its history`}),
         el("span", {class: "s"}, ...o.s), el("span", {class: "r"}, ...o.r), medStrip(m, o.to),
