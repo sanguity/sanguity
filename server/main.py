@@ -127,6 +127,7 @@ async def lifespan(app):
         demo.check_serving(SERVES_PAGES)
         demo.check_sharing(restart_settings.value("SHARING_PORT"), os.environ.get("SHARING_PORT", ""))   # (#1339)
     with backup.app_running_lock():   # held while the app runs, so a restore can tell and refuse
+        backup.refuse_unfinished()   # a restore stopped part-way: before a database is made where today's was moved aside
         dbm.init()
         db = dbm.connect()
         try:

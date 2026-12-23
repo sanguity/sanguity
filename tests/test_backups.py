@@ -7,7 +7,7 @@ data in backups (#227): taken as it is, counted by a check, and put back by a re
 
   python3 tests/test_backups.py
 """
-import asyncio, base64, contextlib, errno, hashlib, importlib.util, io, json, os, re, secrets, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
+import asyncio, base64, contextlib, errno, hashlib, importlib.util, io, json, os, re, secrets, shutil, sqlite3, stat, subprocess, sys, tarfile, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -105,6 +105,164 @@ def other_key():
         config.KEY_FILE, crypto.keyring.path = saved
         crypto.keyring.reset()
         os.remove(path)
+
+
+# A restore killed at each of its steps (test_21e), in a process of its own: a child is forked for each and killed (-9) just
+# before the nth change it makes to the folder's files (sys.addaudithook sees every rename, removal, new folder and file
+# opened for writing). argv: the backup, and a folder to work in. Prints how many steps there were.
+STOPPED = '''
+import contextlib, hashlib, io, os, shutil, signal, sqlite3, sys, time
+from server import backup, config, crypto, db as dbm, manage
+archive, top = sys.argv[1:]
+os.sync = lambda: None   # weakened: a kill loses nothing written, so there's nothing to wait for the disk for
+ROOT, count = [None], [None, 0]
+
+def step(event, args):
+    if count[0] is None or event not in ("os.rename", "os.remove", "os.rmdir", "os.mkdir", "open"):
+        return
+    if event == "open" and not (isinstance(args[2], int) and args[2] & (os.O_WRONLY | os.O_RDWR)):
+        return
+    if not any(isinstance(a, str) and a.startswith(ROOT[0]) for a in args[:2]):
+        return
+    count[1] += 1
+    if count[1] == count[0]:
+        os.kill(os.getpid(), signal.SIGKILL)
+sys.addaudithook(step)
+
+def folder(name):
+    ROOT[0] = os.path.join(top, name)
+    config.DATA_DIR = os.path.join(ROOT[0], "data")
+    config.DB_PATH = os.path.join(config.DATA_DIR, "sanguity.db")
+    config.WATCH_KEYS = os.path.join(ROOT[0], "keys", "receiver-secrets.json")
+    backup.LOCK_FILE = os.path.join(config.DATA_DIR, "app.lock")
+
+def killed(n, what):   # what run in a child killed before its nth step; whether it was
+    sys.stdout.flush()
+    pid = os.fork()
+    if pid == 0:
+        count[:] = [n, 0]
+        try:
+            with open(os.devnull, "w") as null, contextlib.redirect_stdout(null):
+                what()
+        except BaseException as e:
+            print("the child failed:", type(e).__name__, e, file=sys.stderr, flush=True)
+            os._exit(3)
+        os._exit(0)
+    status = os.waitpid(pid, 0)[1]
+    assert os.WIFSIGNALED(status) or os.WEXITSTATUS(status) == 0, (n, status)
+    return os.WIFSIGNALED(status)
+
+def holds(d):   # a data folder's profiles by name, and its files with their contents
+    db = os.path.join(d, "sanguity.db")
+    names = None
+    if os.path.exists(db):
+        con = sqlite3.connect(db)
+        names = sorted(r[0] for r in con.execute("SELECT name FROM profiles"))
+        con.close()
+    files = {}
+    for t in backup.CONTENTS:
+        for r, _, ns in os.walk(os.path.join(d, t)):
+            for f in ns:
+                with open(os.path.join(r, f), "rb") as fh:
+                    files[os.path.relpath(os.path.join(r, f), d)] = hashlib.sha256(fh.read()).hexdigest()
+    return names, files
+
+def staged():   # what waits for the receiver: the earlier restore's, or this one's
+    p = os.path.join(ROOT[0], "keys", "restore", "restore.json")
+    return open(p).read() if os.path.exists(p) else None
+
+def refused():
+    try:
+        backup.refuse_unfinished()
+    except SystemExit as e:
+        return str(e.code)
+
+def restore():
+    manage.run(["restore", archive, "--yes"])
+
+def put_back():
+    manage.run(["restore", "--put-back", "--yes"])
+
+os.makedirs(os.path.join(top, "start", "keys", "restore"))
+shutil.copytree(sys.argv[2] + "-data", os.path.join(top, "start", "data"))
+open(os.path.join(top, "start", "keys", "restore", "restore.json"), "w").write("{}")   # an earlier restore's, not taken yet
+folder("start")
+con = sqlite3.connect(config.DB_PATH)
+con.execute("UPDATE profiles SET name='Entered today'")
+con.commit()
+con.close()
+os.makedirs(os.path.join(config.DATA_DIR, "profiles", "1", "today"))
+open(os.path.join(config.DATA_DIR, "profiles", "1", "today", "scan"), "w").write("a file added since the backup")
+today = holds(config.DATA_DIR)
+
+def fresh(name):
+    shutil.copytree(os.path.join(top, "start"), os.path.join(top, name))
+    folder(name)
+
+def is_today(n):
+    assert holds(config.DATA_DIR) == today, (n, "today's data as it was", holds(config.DATA_DIR)[0])
+    assert staged() == "{}", (n, "an earlier restore's data for the receiver")
+    assert not os.path.exists(os.path.join(config.DATA_DIR, backup.UNDER_WAY)) and refused() is None, n
+
+def is_restored(n):
+    assert holds(config.DATA_DIR) == after, (n, "the backup's data", holds(config.DATA_DIR)[0])
+    kept = [r["name"] for r in backup.replaced()]
+    assert len([k for k in kept if holds(os.path.join(config.DATA_DIR, k)) == today]) == 1, (n, kept, "today's, kept once")
+    assert staged() == left, (n, "the data for the receiver", staged())
+    assert not os.path.exists(os.path.join(config.DATA_DIR, backup.UNDER_WAY)) and refused() is None, n
+
+fresh("whole")
+assert not killed(10**9, restore)
+after, left = holds(config.DATA_DIR), staged()
+assert after != today and after[0], after
+n = under_way = 0
+while True:
+    n += 1
+    fresh(f"at-{n}")
+    if not killed(n, restore):
+        break
+    said = refused()
+    if said is None:   # not begun, or all done: today's or the backup's, whole
+        if under_way:
+            is_restored(n)
+        else:
+            assert holds(config.DATA_DIR) == today, n
+    else:
+        under_way += 1
+        [aside] = [d for d in os.listdir(config.DATA_DIR) if d.startswith("before-restore-")]
+        assert aside in said and "restore --put-back" in said, said
+        assert backup.sweep_replaced(time.time() + 400 * 86400) == [] and not backup.delete_replaced(aside), n
+        assert os.path.isdir(os.path.join(config.DATA_DIR, aside)), n
+        for cmd in (["list"], ["backup", top]):   # no command begins on it either
+            try:
+                manage.run(cmd)
+                raise AssertionError((n, cmd))
+            except SystemExit as e:
+                assert "restore --put-back" in str(e.code), e.code
+        if n % 2:
+            assert not killed(10**9, put_back), n
+            is_today(n)
+        else:
+            assert not killed(10**9, restore), n
+            is_restored(n)
+    shutil.rmtree(ROOT[0])
+total = n - 1
+middle = total - 12   # and going back, itself stopped at each of its steps, then run again
+m = 0
+while True:
+    m += 1
+    fresh(f"back-{m}")
+    assert killed(middle, restore)
+    assert refused(), "a restore stopped with its last files being written"
+    stopped = killed(m, put_back)
+    if refused():
+        assert not killed(10**9, put_back), m
+    is_today(m)
+    shutil.rmtree(ROOT[0])
+    if not stopped:
+        break
+print(total, under_way, m - 1)
+'''
 
 
 class Backups(unittest.TestCase):
@@ -3410,6 +3568,69 @@ class Backups(unittest.TestCase):
                     self.assertEqual({r[0] for r in con.execute("SELECT username FROM users")} & {"ada", "robin"}, {"ada", "robin"}, label)
                 finally:
                     con.close()
+
+    def test_21e_a_restore_killed_at_any_step(self):
+        """A restore ended by a power cut or a kill, at each of its steps: nothing starts on what is left (it began as a new
+        install, and the folder with today's data was deleted 30 days on), the words name the folder and both ways on, the
+        folder is never swept, and either the restore again or restore --put-back leaves the data whole."""
+        path = backup.create(os.path.join(TMP, "backups-killed"))
+        work = os.path.join(TMP, "killed")
+        shutil.copytree(DATA, work + "-data", ignore=shutil.ignore_patterns("sanguity.db*", "app.lock", "before-restore-*", "build"))
+        src, dst = sqlite3.connect(os.path.join(DATA, "sanguity.db")), sqlite3.connect(os.path.join(work + "-data", "sanguity.db"))
+        src.backup(dst)
+        src.close()
+        dst.close()
+        r = subprocess.run([sys.executable, "-c", STOPPED, path, work], cwd=ROOT, capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+        total, under_way, back = map(int, r.stdout.split()[-3:])
+        self.assertGreater(under_way, 10, r.stdout)
+        self.assertGreater(back, 5, r.stdout)
+
+    def test_21f_a_stopped_restore_of_a_new_machine(self):
+        """The same with no data here before the restore (disaster recovery): going back leaves an empty data folder; and a
+        folder put back by hand, then removed, is no restore under way any more."""
+        path = backup.create(os.path.join(TMP, "backups-killed-new"))
+        folder = os.path.join(TMP, "killed-new")
+        os.makedirs(folder)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
+                mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
+            aside = os.path.join(folder, "before-restore-20260102-030405")
+
+            def stopped(existed=()):   # as a kill leaves it, part of the backup's files written
+                os.makedirs(os.path.join(folder, "profiles", "1"))
+                os.makedirs(aside)
+                backup._note({"backup": os.path.basename(path), "aside": os.path.basename(aside), "existed": list(existed),
+                              "moved": list(existed)})
+            stopped()
+            with self.assertRaises(SystemExit) as cm:
+                backup.refuse_unfinished()
+            self.assertIn("There was no data here before it", str(cm.exception.code))
+            with contextlib.redirect_stdout(io.StringIO()):
+                manage.run(["restore", "--put-back", "--yes"])
+            self.assertEqual(set(os.listdir(folder)) - {"app.lock"}, set())
+            with self.assertRaises(SystemExit) as cm:   # none is under way now
+                manage.run(["restore", "--put-back", "--yes"])
+            self.assertIn("nothing to put back", str(cm.exception.code))
+            stopped(["sanguity.db"])
+            shutil.rmtree(aside)
+            with self.assertRaises(SystemExit) as cm:   # its folder gone, and no database: still not a new install
+                backup.refuse_unfinished()
+            self.assertIn("isn't there any more", str(cm.exception.code))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["restore", path, "--yes"])   # a backup can be restored all the same
+            self.assertIn("Restored.", out.getvalue())
+            backup._note({"backup": "x", "aside": os.path.basename(aside), "existed": ["sanguity.db"], "moved": ["sanguity.db"]})
+            backup.refuse_unfinished()   # put back by hand and the folder deleted, as a failed restore says to
+            self.assertNotIn(backup.UNDER_WAY, os.listdir(folder))
+            with open(os.path.join(folder, backup.UNDER_WAY), "w") as f:
+                f.write("{")
+            with self.assertRaises(SystemExit) as cm:
+                backup.refuse_unfinished()
+            self.assertIn("can't be read", str(cm.exception.code))
+            from server import offsite_recover
+            os.remove(os.path.join(folder, "sanguity.db"))
+            self.assertTrue(offsite_recover.holds_records(folder), "the key file there isn't replaced: its data is in the folder aside")
 
     def test_9b_what_a_restore_replaced(self):
         """What a restore moved aside (it may hold a profile deleted since) is deleted RESTORE_KEEP after the restore,
