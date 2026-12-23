@@ -587,13 +587,13 @@ def _medications(data, now):
     """The current medications: the medications the page shows (records._assemble's, medications.py: your own among
     them, your changes made, those hidden left out, #1091), each listing of theirs that's taken now (medications.runs:
     started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
-    records both list as active are two rows, the medication's own name on the one it's known by."""
+    records both list as active are two rows, one listed by two sources one (medications.beside), the medication's own name on the one it's known by."""
     rows = []
     for m in data.get("medications") or []:
         spans, seen = m.get("spans") or [], set()
         known = medications.lead(spans) if spans else None
-        for s in reversed(spans):
-            if str(s.get("from") or "") > now or not _taken(s, now):
+        for s in sorted(reversed(spans), key=lambda s: bool(s.get("twin"))):
+            if (s.get("twin") and seen) or str(s.get("from") or "") > now or not _taken(s, now):
                 continue
             status = str(s.get("status") or "").strip().lower()
             if status and status not in medications.ACTIVE and not (s.get("until") and status in medications.STOPPED):   # (a stop planned)

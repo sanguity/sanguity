@@ -334,8 +334,8 @@ const mrOf = m => mrAll(m).filter(r => !r.paused);
 const medRuns = (s, day = zToday()) => !!s.open || (s.until ? s.until > day : !!s.still);
 const mrCurrent = m => m.spans.some(s => medRuns(s));
 /* the listing a medication is known by (server/medications.lead), and the others current beside it */
-const medLead = m => { const last = m.spans.at(-1); return last?.stopped && m.spans.findLast(s => s.still) || last; };
-const medBeside = m => m.spans.filter(s => s !== medLead(m) && (s.still || s.open) && medRuns(s));
+const medLead = m => { const last = m.spans.at(-1); return last?.stopped && m.spans.findLast(s => s.still || s.open) || last; };
+const medBeside = m => m.spans.filter(s => s !== medLead(m) && !s.twin && (s.still || s.open) && medRuns(s));
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
 const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (medRuns(x) || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)

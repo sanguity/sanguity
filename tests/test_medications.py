@@ -210,6 +210,37 @@ class Rules(unittest.TestCase):
         data["medications"] = medications.history(data)
         self.assertEqual([x["since"] for x in summary._medications(data, "2026-11-29")], ["2026-03-05"])
 
+    def test_one_prescription_from_two_portals_is_listed_once(self):
+        """The same strength listed from the same day by two sources, in each one's words, is one current medicine on the
+        summary, the card, a share link and the page; two strengths from the same day are two."""
+        from server import summary
+
+        def current(*rows):
+            data = records_of(*rows)
+            data["medications"] = medications.history(data)
+            m = data["medications"][0]
+            shared = [medications.lead(m["spans"]), *medications.beside(m["spans"])]
+            got = [x["name"] for x in summary._medications(data, "2026-11-29")]
+            self.assertEqual(sorted(s["title"] for s in shared), got)
+            if shutil.which("node") or os.environ.get("CI"):
+                from pagejs import page_js
+                self.assertEqual(page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), [medLead(MEDS[0]), ...medBeside(MEDS[0])].map(s => s.title).sort()",
+                                         ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;"), got)
+            return got
+        a = lambda i=1, t="2026-01-05", **k: med(i, t, "Lisinopril 10 mg tablet", **{"instructions": "Take 1 tablet by mouth daily", "status": "Active", "src": "Clinic A", **k})   # noqa: E731
+        b = lambda i=2, t="2026-01-05", **k: med(i, t, "LISINOPRIL 10 MG TAB", **{"instructions": "1 po qd", "status": "Active", "src": "Hospital B", **k})   # noqa: E731
+        five = lambda i, t="2026-01-05", **k: med(i, t, "Lisinopril 5 mg tablet", **{"instructions": "1 at night", "status": "Active", **k})   # noqa: E731
+        self.assertEqual(current(a(), b()), ["LISINOPRIL 10 MG TAB"])
+        self.assertEqual(current(a(), b(), med(3, "2026-01-05", "Lisinopril", status="Active", instructions="daily")), ["Lisinopril"])
+        self.assertEqual(current(a(), b(), five(3)), ["LISINOPRIL 10 MG TAB", "Lisinopril 5 mg tablet"])
+        # the two of them beside a later strength, taken or stopped
+        self.assertEqual(current(a(), b(), five(3, "2026-03-05")), ["LISINOPRIL 10 MG TAB", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(), b(), five(3, "2026-03-05", status="Stopped")), ["LISINOPRIL 10 MG TAB"])
+        data = records_of(a(), b(status="Intended"))
+        self.assertEqual([x["name"] for x in summary._medications({**data, "medications": medications.history(data)}, "2026-11-29")], ["Lisinopril 10 mg tablet"], "one not said to be taken hides none")
+        # stopped by one of the two only: the one that says it's taken
+        self.assertEqual(current(a(), b(status="Stopped")), ["Lisinopril 10 mg tablet"])
+
     def test_two_strengths_listed_as_active_are_both_current(self):
         """A listing the records give as active isn't ended by a later one of another strength: which it is, taken together
         or a dose changed, can't be told, so the summary and the card list both. One the records stopped, or one listed
