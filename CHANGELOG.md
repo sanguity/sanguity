@@ -801,6 +801,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   breaks off is refused (#94).
 - Backups are sealed with the encryption key, so Check a backup and a restore notice when one isn't as it was made. A backup from
   0.3.7 or earlier has no seal: Check says it can't tell, and a restore asks first (`--unsealed` in a script) (#200).
+- Check a backup and a restore also look at the names a backup's database gives the files stored with it (journal photos,
+  insurance cards, uploads, a phone's folder), and refuse one with a name Sanguity never gives a file.
 - Phone receiver: at most 256 connections at once, the start of a request within a minute, and an upload is refused when reading it
   would take far more memory than health data does. When the disk is nearly full it answers 503 and the phone tries again later, so nothing is half kept (#222).
 - Uploads: a zip that isn't packed as zips usually are, one that lists far more files than an upload can hold, and a picture in far
