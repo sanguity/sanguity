@@ -733,8 +733,9 @@ class TodayRows(unittest.TestCase):
     """Today's doses on the Overview and the Medications tab (medlog.js todayDoses) as they were drawn before their rows
     moved to doserow.js (household 2, #1669): the same rows, words, names and keys, and the same requests"""
 
-    def test_todays_rows_as_they_were(self):
+    def test_todays_rows_as_they_were(self):   # (owner OK 2026-12-23: the Overview's "Also logged today" added, #1669)
         expr = "(() => {" + SCENE + """
+          const make = el; el = (...a) => { const x = make(...a); x.append = (...k) => x.kids.push(...k); return x; };
           const draw = (role, opts, on) => { PROFILE.role = role; OFFLINE.on = !!on; return todayDoses(opts); };
           return {tab: draw("owner", {id: "medToday", head: el("h3", {text: "Today"})}), overview: draw("editor", {few: 3}),
                   viewer: draw("viewer", {}), away: draw("owner", {}, true), nothing: (DOSES = [], draw("viewer", {}))};
@@ -760,7 +761,8 @@ class TodayRows(unittest.TestCase):
         })()"""
         got = page_js(expr, PAGE_FILES, PAGE)
         self.assertEqual(got["calls"], [["profiles/1/medications/doses", "POST", {"med": "a", "t": "2026-12-11T09:00", "day": "2026-12-11", "status": "taken",
-                                          "slot": "20:00", "note": "", "amount": 1, "unit": "tablet"}], ["storePut", "doses"],
+                                          "slot": "20:00", "note": "", "amount": 1, "unit": "tablet", "seen": [7, 10]}],   # (seen: owner OK 2026-12-23, #1669)
+                                         ["storePut", "doses"],
                                          ["profiles/1/medications/doses/55", "DELETE", None], ["storePut", "doses"]])
         self.assertEqual(got["said"], "Logged. Taken: Fictionamide 10 mg tablet, 1 tablet at 8:00 PM.")
         self.assertEqual(got["sheet"], ["o", None, {"amount": 4, "unit": "mg", "asneeded": True}])
@@ -787,9 +789,9 @@ class TodayRows(unittest.TestCase):
         self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]], ["storePut", "doses"]])
         self.assertEqual(got["said"], ["Not logged. (fictional)", True])
 
-    def test_todays_rows_ask_nothing_yet_and_would_say_only_what_they_draw(self):   # #1669
-        """TODAY_SEEN off: no seen from Today's rows. On: the doses drawn when the list was, those of rows the Overview
-        leaves out named on the medication's own row"""
+    def test_todays_rows_say_only_what_they_draw(self):   # #1669
+        """A dose logged from Today's rows says which of the day's doses the list drew, not one that came since; those of
+        rows the Overview leaves out are named on the medication's own row"""
         expr = "(async () => {" + SCENE + """
           const make = el; el = (...a) => { const x = make(...a); x.append = (...k) => x.kids.push(...k); return x; };
           const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).filter(Boolean).join(" ");
@@ -798,12 +800,12 @@ class TodayRows(unittest.TestCase):
           DATA.reminders = [line(1, "a", ["08:00", "20:00"])]; MEDS = MEDS.slice(0, 1);
           Date.now = () => zParse("2026-12-11T20:30");
           const tap = c => find(c, x => x.attrs && x.attrs["aria-label"] === "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\u00a0PM").attrs.onclick();
-          const off = todayDoses({few: 1}); tap(off); for (let i = 0; i < 20; i++) await null;
-          TODAY_SEEN = true; const on = todayDoses({few: 1}); DOSES = [...DOSES, dose(99, "a", "Fictionamide 10 mg tablet", "2026-12-11T20:00")]; tap(on);
-          return {seen: CALLS.filter(c => c[1] === "POST").map(c => c[2].seen ?? null), off: text(row(off, "a 20:00")).includes("Also"), on: text(row(on, "a 20:00"))}; })()"""
+          const first = todayDoses({few: 1}); tap(first); for (let i = 0; i < 20; i++) await null;
+          const on = todayDoses({few: 1}); DOSES = [...DOSES, dose(99, "a", "Fictionamide 10 mg tablet", "2026-12-11T20:00")]; tap(on);
+          return {seen: CALLS.filter(c => c[1] === "POST").map(c => c[2].seen ?? null), first: text(row(first, "a 20:00")), on: text(row(on, "a 20:00"))}; })()"""
         got = page_js(expr, PAGE_FILES, PAGE)
-        self.assertEqual([x and sorted(x) for x in got["seen"]], [None, [7, 10, 55]], "(55: the one this page saved)")
-        self.assertFalse(got["off"])
+        self.assertEqual([x and sorted(x) for x in got["seen"]], [[7, 10], [7, 10, 55]], "(55: the one this page saved; not 99, which came after the list was drawn)")
+        self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["first"])
         self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["on"])
 
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):

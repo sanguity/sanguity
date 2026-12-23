@@ -268,9 +268,6 @@ const doseDayCheck = () => { if (DOSE_DAY && zToday() !== DOSE_DAY) doseNewDay(t
 setInterval(doseDayCheck, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) doseDayCheck(); });
 onShownAgain(() => DOSE_DAY && PROFILE && DATA && !document.querySelector("dialog:modal"), () => doseRead());   // (#1669) not under a dialog
-/* (#1669) whether a dose logged from Today's rows says which of the day's the person was shown, as Household's do (then
-   those of rows the Overview leaves out are named on the medication's own) */
-let TODAY_SEEN = false;
 function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication doses"}), few = 0} = {}) {
   const today = zToday();
   const cur = MEDS.filter(mrStarted);   // (#1359) one not started yet: not today's
@@ -284,7 +281,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const open = m => el("button", {class: "cell-btn dose-med", type: "button", text: m.name, "data-tip": "Its details and log", onclick: () => openMedication(m)});
   const pid = PROFILE?.id, L = doseList({pid, role: PROFILE?.role, day: today, away, scope: () => document.querySelector(`#view-${state.tab}`), open,
     sheet: (m, preset) => doseForm(m, null, preset), saved: j => { if (PROFILE && PROFILE.id === pid) storePut("doses", j); }, newDay: doseNewDay,
-    seen: key => TODAY_SEEN ? doseSeen(held, key, today) : undefined, again: doseRead});
+    seen: key => doseSeen(held, key, today), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
   const write = L.write, rows = [], held = DOSES;   // [its time, its row, {key, li, button, ds: the doses it draws}]
   const add = (time, m, li, button, ds) => rows.push([time, li, {key: m.key, li, button, ds}]);
   for (const m of cur) {
@@ -314,10 +311,9 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     const hm = doseHM({ts: Date.now()}), came = rows.filter(r => r[0].length === 5 && r[0] <= hm).at(-1);
     from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few); n = few;
   }
-  if (TODAY_SEEN) {
-    const made = rows.slice(from, from + n).map(r => r[2]), drawn = new Set(made.flatMap(r => r.ds));
-    doseAlso(made, Object.fromEntries([...new Set(made.map(r => r.key))].map(k => [k, held.filter(d => d.key === k && doseDay(d) === today && !drawn.has(d)).sort((a, b) => a.ts - b.ts)])));
-  }
+  // (#1669) those of rows the Overview leaves out, named on the medication's own
+  const made = rows.slice(from, from + n).map(r => r[2]), drawn = new Set(made.flatMap(r => r.ds));
+  doseAlso(made, Object.fromEntries([...new Set(made.map(r => r.key))].map(k => [k, held.filter(d => d.key === k && doseDay(d) === today && !drawn.has(d)).sort((a, b) => a.ts - b.ts)])));
   return el("div", {class: "card", id, "data-more": rows.length - n || null}, head,
     el("p", {class: "hint", text: !write ? (shown ? "What was logged for today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
       : "For your own record: taken, late or skipped."}),
