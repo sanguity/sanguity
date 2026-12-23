@@ -992,6 +992,16 @@ var $ = stub;
             page = f.read()
         self.assertEqual(re.findall(r"\bsetPeriod\((.*?)\);", page), ["ovSpanPeriod()"], "only a lab's row, which opens Labs, sets the period kept")
 
+    def test_the_only_lab_on_file_is_charted(self):
+        # Labs' Chart with nothing chosen and none of the default labs on file: the one lab there is; of several, none is guessed
+        from pagejs import page_js
+        start = lambda *labs: page_js("(() => { CFG.trends = {views: [], defaultLabs: ['Hemoglobin']}; SERIES = %s; return [...startLabs()]; })()"   # noqa: E731
+                                      % json.dumps([{"name": n, "watch": w, "pts": [[]] if n != "Rubella IgG" else []} for n, w in labs]), ["core.js"], self.PERIOD_PAGE + "var SERIES, CFG = {};")
+        self.assertEqual(start(("Potassium", False), ("Rubella IgG", False), ("Steps", True)), ["Potassium"])
+        self.assertEqual(start(("Potassium", False), ("Sodium", False)), [])
+        self.assertEqual(start(("Potassium", False), ("Hemoglobin", False)), ["Hemoglobin"])
+        self.assertEqual(start(("Steps", True),), [])
+
     def test_reset_after_custom_dates_picked_before_restore(self):
         # (#1968) custom dates picked while the page loads: Reset goes back to the saved period, and its button says so
         from pagejs import page_js
