@@ -419,6 +419,8 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - Settings, General: a server name typed and not saved counts as a change: leaving the page asks first, and Save and
   Discard take it in.
 - The getting-started guide's last step is shorter: how a medication's supply is counted opens when it's wanted.
+- Documents: search finds words in any order, some in a document's title, tags, From or notes and some in its text.
+- Document rules and the Documents search match words with or without their accents ("resume" finds "résumé").
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -763,6 +765,37 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - The time zone setting, the visit summary and an Apple Health import name the right tab or page: Body and activity,
   not Health; key labs on the profile's page, not Settings. Labs with nothing to draw says "in this period", as the
   rest of the page does.
+- Journal: when two people change the same entry, Load it again shows what the other person changed and every version
+  of what both changed, to choose from. Nothing typed is lost, also when the entry changes again, a photo was removed
+  or its kind changed. Deleting an entry someone changed meanwhile is refused, with a button to load it again.
+- Journal: a new mood entry saves only what was rated, Mood, Energy or both.
+- Renaming one scan renames only that one, unless the similar ones are ticked.
+- A document's Details: a field someone else changed meanwhile is shown before yours is saved over it, and a tag typed
+  but not added is added by Save.
+- A document held by two records keeps its Kind, tags, From and note when one of them is hidden or merged.
+- Add documents: Escape, a swipe down or ✕ asks before files chosen or pages scanned are dropped, and Cancel stops an
+  Add on its way.
+- Search on the Timeline and in the palette finds a document added since the same words were last searched for,
+  without a reload.
+- Checking a scanned lab report: a correction being typed stays while another value is confirmed.
+- Payments files imported with 0.3.7 stay after the update, until their import is undone.
+- Downloaded and zipped documents keep the vowel signs in their names (Hindi, Thai, Tamil, Arabic), and a family emoji
+  in a title, From or note stays one emoji.
+- Lab spreadsheets and Type records in: a value with more in it than a number, its unit and a flag ("1l.9", "9 or 90",
+  "1.5 x10^3") is kept as text and named in the notes, not cut to its first number and charted. Results saved from a
+  sheet before keep their old value until that import is undone and the sheet added again.
+- Lab spreadsheets with tabs or semicolons: "1,250" is read as 1250 or 1.25 by what the file's other numbers show.
+  Where they don't settle it, it's kept as text and the review says so.
+- Lab spreadsheets: where two columns could be the same part of a result (Result and Value, Date Reported and Date
+  Collected), the review says which was read and which were left out.
+- An import's review shows its notes open when they say rows were skipped or not read.
+- Lab spreadsheets and Type records in: a reference range in brackets, "(0-4)", is read, and a range with numbers that
+  can't be read is named in the import's notes.
+- Lab spreadsheets: a column with a result's status or a patient's name, id or birth date that isn't read is named on
+  the review, with how many rows are marked cancelled, withdrawn or entered in error, and with a line to check whose
+  the results are where a patient's column has more than one value.
+- C-CDA documents: a result such as "1,250", kept as text because its comma could be either kind, is named in the
+  import's notes.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
