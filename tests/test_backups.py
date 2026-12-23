@@ -665,6 +665,48 @@ class Backups(unittest.TestCase):
         finally:
             backup_jobs.start()
 
+    def test_6b_a_full_disk_and_a_busy_database_are_said(self):
+        """A save, or opening the records (which is logged), while the disk is full or another save takes long: words and
+        a fitting status, and the log names SQLite's reason, not what was being saved (it was a bare 500)."""
+        real = dbm.connect
+
+        def full():   # SQLite's own error, with no room for another page
+            db = real()
+            db.execute("PRAGMA max_page_count=1")
+            return db
+
+        def quick():
+            db = real()
+            db.execute("PRAGMA busy_timeout=20")
+            return db
+        journal = f"/api/profiles/{self.pid}/journal"
+        entry = {"kind": "note", "note": "Zq7 fictional " * 350, "t": "2026-01-02"}
+        with mock.patch.object(dbm, "connect", side_effect=full), self.assertLogs("sanguity", "ERROR") as logged:
+            for _ in range(100):   # (until the database's own free pages are used up)
+                r = self.robin.post(journal, json=entry, headers=H)
+                if r.status_code != 201:
+                    break
+        self.assertEqual((r.status_code, r.json()["detail"]), (507, "The server's disk is full, so nothing can be saved. Free "
+                                                               "some space on it, then try again."), r.text)
+        self.assertIn("SQLITE_FULL", "".join(logged.output))
+        self.assertNotIn("Zq7", "".join(logged.output))
+        holder = real()
+        self.addCleanup(holder.close)
+        holder.execute("BEGIN IMMEDIATE")
+        try:
+            with mock.patch.object(dbm, "connect", side_effect=quick):
+                r = self.robin.post(journal, json=entry, headers=H)
+        finally:
+            holder.execute("ROLLBACK")
+        self.assertEqual((r.status_code, r.json()["detail"], r.headers["Retry-After"]),
+                         (503, "Something else is being saved. Try again in a moment.", "5"), r.text)
+        for code, name, status in ((sqlite3.SQLITE_IOERR_WRITE, "SQLITE_IOERR_WRITE", 507), (sqlite3.SQLITE_LOCKED, "SQLITE_LOCKED", 503)):
+            e = sqlite3.OperationalError("near Zq7")
+            e.sqlite_errorcode, e.sqlite_errorname = code, name
+            self.assertEqual(asyncio.run(main.read_only_database(mock.Mock(), e)).status_code, status)
+        with self.assertRaises(sqlite3.OperationalError):   # anything else is a bug still
+            asyncio.run(main.read_only_database(mock.Mock(), sqlite3.OperationalError("no such table: x")))
+
     # ---------------------------------------------------------------- who may
 
     def test_7_permissions(self):
