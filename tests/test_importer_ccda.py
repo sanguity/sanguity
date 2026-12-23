@@ -315,6 +315,24 @@ class Withdrawn(unittest.TestCase):
                              ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
         self.assertIn("Yellow", str(self.parse(color % "completed", color % "completed")["data"]))
 
+    def test_a_cancelled_result_and_a_withdrawn_medicine_in_one_document(self):
+        """Both left out, the rest read; the note counts the result."""
+        color = '<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n                  <statusCode code="%s"/>'
+        med = '<substanceAdministration classCode="SBADM" moodCode="INT"'
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertTrue(color % "completed" in s and med + ">" in s)
+        s = s.replace(color % "completed", color % "cancelled", 1).replace(med + ">", med + ' negationInd="true">', 1)
+        p = os.path.join(tempfile.mkdtemp(), "x.xml")
+        self.addCleanup(shutil.rmtree, os.path.dirname(p))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s)
+        out = ccda.parse({"x.xml": p})
+        said = str(out["data"])
+        self.assertEqual([x in said for x in ("Yellow", "Lisinopril 10 MG", "Amoxicillin 500 MG", "Hemoglobin")], [False, False, True, True])
+        self.assertEqual([w for w in out["warnings"] if "entered in error" in w],
+                         ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
+
 
 class Keys(unittest.TestCase):
     """Stable source keys: the same file gives the same keys, and no two records share one."""

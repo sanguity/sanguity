@@ -411,7 +411,7 @@ class _Out:
         self.seen_immunizations, self.seen_family, self.family = set(), set(), []
         self.shared, self.withdrawn = set(), []   # ids more than one entry has; entries withdrawn: _withdraw's
         self.keys, self.odd_units = set(), set()   # (what was measured, its unit, when, its value) of those in a unit not known
-        self.withdrawn = 0
+        self.left_out = 0   # results its lab never made, or took back: counted
 
     def unique(self, key, *fields):
         """`key`, or (when another record already holds it) a content hash; a numbered suffix only for identical content."""
@@ -549,7 +549,7 @@ def _results(doc, out):
             rows, abn, t_first = [], 0, None
             for obs in obs_list:
                 if WITHDRAWN & {str(st.get("code") or "").lower() for st in (_f(org, "h:statusCode"), _f(obs, "h:statusCode")) if st is not None}:
-                    out.withdrawn += 1   # never made, or taken back: left out, counted
+                    out.left_out += 1   # never made, or taken back: left out, counted
                     continue
                 code = _f(obs, "h:code")
                 name = doc.name(code) or "?"
@@ -999,7 +999,7 @@ def parse(files):
     if not read:
         raise ValueError("None of the C-CDA documents could be read. " + " ".join(errors))
     out.warnings[:0] = errors
-    out.warnings += common.withdrawn_said(out.withdrawn)
+    out.warnings += common.withdrawn_said(out.left_out)
     if out.odd_units:
         out.warnings.append(common.units_not_known(out.odd_units))
     if unread:
