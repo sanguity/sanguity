@@ -551,12 +551,13 @@ def _lists(out, doc, org):
             x.pop("id", None)
             # every visit record repeats its lists: one copy of each record kept in memory, however many visits
             items.append(out.held.setdefault(json.dumps([kind, x, det], sort_keys=True), (kind, x, det)))
-    out.shared |= got.shared
+    whose = doc.org or org
+    out.shared |= {(whose, k) for k in got.shared}
     visit, at = _visit_time(doc)
     # those without a start date aren't read, but they're on it: by name and by id
-    named = {("title", _line(n)) for n in undated} | {("id", ccda._idkey(sa)) for sec in (doc.sections("meds") if undated else ())
+    named = {("title", _line(n)) for n in undated} | {("id", (whose, ccda._idkey(sa))) for sec in (doc.sections("meds") if undated else ())
                                                       for sa in sec.iter(ccda.H + "substanceAdministration") if not ccda._when(sa)}
-    out.lists.append({"visit": visit, "at": _instant(at), "day": at[:10], "org": doc.org or org, "items": items,
+    out.lists.append({"visit": visit, "at": _instant(at), "day": at[:10], "org": whose, "items": items,
                       "withdrawn": got.withdrawn, "meds": _med_list(doc, at[:10]), "undated": named})
 
 
@@ -594,8 +595,10 @@ def _line(v):
 
 def _names(out, org, kind, x, det):
     """What tells a record of a visit's lists from the others: (its id or None, all it says of itself, its kind and name
-    and day). An id several entries of one visit record share names none of them."""
-    rid = x["key"] if ":h:" not in x["key"] and x["key"] not in out.shared else None
+    and day), each with whose it is: two health systems can use one id. An id several entries of one visit record share names none of them."""
+    rid = (org, x["key"])
+    if ":h:" in x["key"] or rid in out.shared:
+        rid = None
     if kind == "family":
         rel = ("family", org, _line(x.get("relation")))
         return rid, (*rel, _line(x.get("name")), *sorted(_line(c.get("name")) for c in x.get("conditions") or [])), rel
@@ -661,7 +664,7 @@ def _add_lists(out):
         for n in same:
             v = out.lists[n]
             for kind, key, name, day in v["withdrawn"]:
-                rid = key if key and key not in out.shared else None
+                rid = (v["org"], key) if key and (v["org"], key) not in out.shared else None
                 by_name = (kind, v["org"], name) if day is None else ("bare", (kind, v["org"], name, day))
                 seen.add(n, *([("id", rid)] if rid else []), *([by_name] if name and (day is None or not rid) else []))
         found = [(n, kind, x, det) for n in same for kind, x, det in out.lists[n]["items"]]
@@ -740,7 +743,7 @@ def _export(out, files, root, parts, org=None, tag=None):
             doc.org = org
             doc.src = org or doc.src
         ccda.whose(doc.root)
-        _lists(out, doc, org)
+        _lists(out, doc, org or root)   # (its folder, where no record of the export names a health system)
         out.unread.update(ccda.unread_sections(doc, read))
         _weights(out, doc, org)
         _vitals(out, doc, tag)
