@@ -224,6 +224,14 @@ class UndoAsks(unittest.TestCase):
         self.assertIn("The records request linked to it stays marked received: change its status if you're still waiting for records.", one)
         self.assertIn("The 2 records requests linked to it stay marked received", two)
 
+    def test_import_history_asks_with_the_request_as_it_is_now(self):
+        with open(os.path.join(ROOT, "www", "js", "import-history.js"), encoding="utf-8") as f:
+            fn = re.search(r"  async function confirmUndo\(e, opener\) \{.*?\n  }\n", f.read(), re.S).group(0)
+        got = page_js("""(async () => { const out = []; for (const [was, now] of [[undefined, 1], [1, undefined]]) { NOW = {id: 1, at: 5, state: "active", requests: now};
+            await confirmUndo({id: 1, at: 5, state: "active", requests: was}, null); out.push(ASKED.requests ?? 0); } return out; })()""", [],
+                      "var NOW, ASKED, PID = 1, call = async () => ({imports: [NOW]}), ask = async () => false, sanguityImport = {undoAsks: e => { ASKED = e; return ''; }};" + fn)
+        self.assertEqual(got, [1, 0], "linked, or set back to waiting, since the list was read")
+
 
 class Install(unittest.TestCase):
     """Settings' Install for an admin without a second factor (admin.js)."""
