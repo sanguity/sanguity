@@ -1017,9 +1017,25 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
             eid, _ = edits.add(DB, pid, UID["robin"], "date", draw, t="2026-10-20T08:00")
         self.assertEqual(got(), [("140", "2026-10-20"), ("Not detected", "2026-10-20")])
         self.assertEqual([r["in"] for r in visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]], [True, True], "in the prep already")
+        # added while its date is fixed, and that changed or undone since: there still, on another day
+        DB.execute("DELETE FROM visit_prep_items WHERE profile_id=?", (pid,))
+        for ref in refs:
+            body = visitprep.check_item(DB, pid, UID["robin"], {"kind": "result", "text": "", "ref": {**ref, "d": "2026-10-20", "was": "2020-01-01"}})
+            visitprep.add_item(DB, pid, WHO["robin"], None, body, False)
+        said = lambda: [i.get("gone") for i in visitprep.preps(DB, pid, UID["robin"], T)["general"]["items"]]   # noqa: E731
+        self.assertEqual(said(), [None, None])
+        with dbm.transaction(DB):
+            eid, _ = edits.add(DB, pid, UID["robin"], "date", draw, t="2026-10-22T08:00")
+        self.assertEqual(said(), ["Its date was changed; add it again"] * 2)
         with dbm.transaction(DB):
             edits.remove(DB, pid, eid)
-        self.assertEqual(got(), [("140", None), ("Not detected", None)])
+        self.assertEqual(said(), ["Its date was changed; add it again"] * 2)
+        kept = visitprep.preps(DB, pid, UID["robin"], T)["general"]["items"][0]["ref"]
+        self.assertEqual(visitprep._ref_shape("result", kept), {**refs[0], "d": "2026-10-20", "was": "2026-11-20"}, "an export's too")
+        DB.execute("DELETE FROM imports WHERE profile_id=?", (pid,))
+        with dbm.transaction(DB):
+            records._bump(DB, pid)
+        self.assertEqual(said(), ["No longer in the records"] * 2)
 
     def test_a_lab_flagged_then_in_range_lists_its_flagged_result(self):   # review M3: as the summary's out of range row
         pid = self.lab_profile([("CRP", "mg/L", [["2026-11-01T08:00:00", 12, 0, 5, "H"], ["2026-12-01T08:00:00", 3, 0, 5, ""]]),

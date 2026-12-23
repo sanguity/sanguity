@@ -21,6 +21,7 @@ KINDS = ("question", "note", "journal", "result", "followup")
 REFS = ("journal", "result", "followup")   # the kinds that point at a record, read live when shown
 STATES = ("open", "asked", "not_asked")
 GONE = "No longer in the records"   # a reference whose record is gone, kept so the person can remove it
+MOVED = "Its date was changed; add it again"   # a result's, there still on another day than it was added with (its "was", _ref)
 GONE_JOURNAL = "No longer in the journal"
 _ITEM_COLS = "id, prep_id, private_to, position, body, created_by, created_name, created, changed_by, changed_name, changed"
 _PREP_COLS = "id, body, created_by, created_name, created, changed_by, changed_name, changed"
@@ -187,6 +188,13 @@ def _moved(data):
     return out
 
 
+def _gone(ref, ps, was):
+    """What an item says whose result isn't on the day it was added with: ps, its test's results now; was(p), the day one
+    whose date is fixed was imported with."""
+    d = ref.get("was")
+    return MOVED if isinstance(d, str) and any((was(p) or p["w"]) == d for p in ps) else GONE
+
+
 def _on(p):
     """{"on": the day it was for the person reading} where that isn't the day as written (its "d", which a reference
     keeps, so it's found for a reader in any time zone), else {}."""
@@ -228,16 +236,18 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
                     target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on({**x, "w": d})}
                 i["target"] = target
                 if target is None:
-                    i["gone"] = GONE
+                    i["gone"] = _gone(ref, xs, was)
                 continue
             ps = [p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"])]
             pt = next((p for p in ps if p["w"] == d), None) or next((p for p in ps if d and was(p) == d), None)
             if pt is not None and isinstance(d, str):
                 target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
                           "flag": summary.out_of_range(pt), **_on({**pt, "w": d})}
+            if target is None:
+                i["gone"] = _gone(ref, ps, was)
         i["target"] = target
         if target is None:
-            i["gone"] = GONE_JOURNAL if i["kind"] == "journal" else GONE
+            i.setdefault("gone", GONE_JOURNAL if i["kind"] == "journal" else GONE)
 
 
 def preps(db, pid, uid, today, data=None, results=True):
@@ -682,9 +692,15 @@ def _ref(db, pid, uid, kind, ref, data=None):
         return None
     ref = _ref_shape(kind, ref)
     probe = {"kind": kind, "ref": ref}
-    _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)), [probe])
+    if kind == "result" and data is None:
+        data = _records(db, pid)
+    _resolve(db, pid, uid, data, [probe])
     if probe["target"] is None:
         raise NotHere(NO_RECORD)
+    if kind == "result":   # one whose date was fixed: the day it was imported with, so the item can say if that changes (_gone)
+        ref.pop("was", None)
+        if was := next((w for (name, t), w in _moved(data).items() if name == ref["name"] and t[:10] == ref["d"] and w != ref["d"]), None):
+            ref["was"] = was
     return ref
 
 
@@ -701,7 +717,9 @@ def _ref_shape(kind, ref):
     if not (isinstance(name, str) and 1 <= len(name) <= 200 and isinstance(unit, str) and len(unit) <= 50
             and isinstance(d, str) and _DAY.fullmatch(d)):
         raise PrepError(REF_SAID)
-    return {"name": name, "unit": unit, "d": d, **({"words": True} if r.get("words") is True else {})}   # (#1236: given in words)
+    was = r.get("was")   # (the day its result was imported with: _ref)
+    return {"name": name, "unit": unit, "d": d, **({"words": True} if r.get("words") is True else {}),   # (#1236: given in words)
+            **({"was": was} if isinstance(was, str) and _DAY.fullmatch(was) else {})}
 
 
 def kept_records(db, pid):
