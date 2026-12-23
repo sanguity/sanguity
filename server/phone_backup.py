@@ -580,6 +580,17 @@ def _files_inside(db):
     return True
 
 
+def _sound(db):
+    """Whether SQLite finds no fault in the database, once its indexes are made again if it did. They hold nothing the tables
+    don't, and a phone opens and makes backups with a wrong one, each of which has it too."""
+    def ok():
+        return [tuple(r) for r in db.execute("PRAGMA integrity_check(1)")] == [("ok",)]
+    if ok():
+        return True
+    db.execute("REINDEX")
+    return ok()
+
+
 def _drop_unreadable(db):
     """The person's own settings that can't be read, taken out: such a one costs that setting and not the backup."""
     from . import settings
@@ -615,7 +626,7 @@ def _make_ready(text, at):
             raise CannotRestore("newer", NEWER_SAID) from None
         version, newest = phone._version(db), len(dbm.SCHEMA)
         backup._refuse_foreign(db, version)   # before a step runs: a trigger added to it would run too
-        if [tuple(r) for r in db.execute("PRAGMA integrity_check(1)")] != [("ok",)]:   # before anything reads the tables
+        if not _sound(db):   # before anything reads the tables
             raise CannotRestore("file", DAMAGED_SAID)
         if version < newest and not (_rows_fit(db, version) and _files_inside(db)):
             raise CannotRestore("file", DAMAGED_SAID)

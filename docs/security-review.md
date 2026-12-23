@@ -2397,27 +2397,27 @@ plain on purpose (`AtRest`).
   kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
   a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
   ever get at the phone's data or an update's copy of it.
-- **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere, and the password as typed where
-  the file has one, with the engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before
-  anything is decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and
-  `languages/` are written, as plain files, into a new folder beside the data (mode 700). A database with a trigger or
-  table the engine doesn't make, before or after it's brought up to date, with any account but the built-in one, with
-  files of a profile it never made beside it, or that the file's keys don't open is refused. So is one SQLite's own check
-  finds a fault in (`PRAGMA integrity_check`), asked before the tables are read, and one with a row that names a file
-  anywhere but in the folder it belongs in, whatever state the row is in (`phone_backup._files_inside`: photos, insurance
-  cards, uploads and their lists, documents, a profile's watch file and its slot). That's asked before it's brought up to
-  date and again after. So is one the first screen couldn't be answered from, as the old records are gone by the time it's
-  asked: a value that isn't of its column's kind, a number or an id past any a phone could have reached, an install
-  setting that can't be read, or an account held at a step a phone has no screen for (`phone_backup._rows_fit`,
-  `_screen_opens`). A setting of the person's own that can't be read is taken out instead, so it costs that setting and
-  not the backup (`phone_backup._drop_unreadable`), and a document's path that can't be read stays as it is: it's found by
-  nobody. A backup whose manifest says a later version made it is refused as that, before its contents are judged; only
-  that answer is taken from it. Too little room is said first. What's said names no password, key or path; what's logged
-  is an error's kind. A refused file leaves the data here and the keys in use as they were. It stays in the app's
-  temporary folder, so another password can be tried, until the app removes it as the page is left, or the next start
-  clears it. A restore that waits is cleared only once the other file's keys and the first piece of its archive have
-  opened. Damage further in, or in what the archive holds, is found after that: the waiting restore is gone then, and the
-  data in use still isn't touched. The restored data keeps the password that opened the file, or none, whatever its
+- **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere, and the password as typed where the
+  file has one, with the engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is
+  decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/`
+  are written, as plain files, into a new folder beside the data (mode 700). A database with a trigger or table the engine
+  doesn't make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
+  never made beside it, or that the file's keys don't open is refused. So is one that SQLite's own check finds a fault in
+  (`PRAGMA integrity_check`, before the tables are read), but for a wrong index: those are made anew, as nothing is lost with
+  one (`phone_backup._sound`). So is one with a row that names a file anywhere but in the folder it belongs in, whatever
+  state the row is in (`phone_backup._files_inside`: photos, insurance cards, uploads and their lists, documents, a profile's
+  watch file and its slot). That's asked before it's brought up to date and again after. So is one the first screen couldn't
+  be answered from, as the old records are gone by the time it's asked: a value that isn't of its column's kind, a number or
+  an id past any a phone could have reached, an install setting that can't be read, or an account held at a step a phone has
+  no screen for (`phone_backup._rows_fit`, `_screen_opens`). A setting of the person's own that can't be read is taken out
+  instead, so it costs that setting and not the backup (`phone_backup._drop_unreadable`), and a document's path that can't be
+  read stays as it is: it's found by nobody. A backup whose manifest says a later version made it is refused as that, before
+  its contents are judged; only that answer is taken from it. Too little room is said first. What's said names no password,
+  key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they were. It
+  stays in the app's temporary folder, so another password can be tried, until the app removes it as the page is left, or the
+  next start clears it. A restore that waits is cleared only once the other file's keys and the first piece of its archive
+  have opened. Damage further in, or in what the archive holds, is found after that: the waiting restore is gone then, and
+  the data in use still isn't touched. The restored data keeps the password that opened the file, or none, whatever its
   database says. If the file's keys open the records already here (only the key was lost), nothing is unpacked and those
   stay, as they may be newer.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening

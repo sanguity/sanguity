@@ -535,6 +535,28 @@ with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
         self.assertEqual(run(home, restoring(home))["stopped"], None)
         self.opened(home, [A], before, None)
 
+    def test_an_index_thats_wrong_is_made_again(self):   # the phone it came from opens with it, and makes backups
+        def index(where):
+            return ("PRAGMA writable_schema=ON", "UPDATE sqlite_master SET sql='CREATE INDEX documents_profile ON "
+                    f"documents(profile_id){where}' WHERE name='documents_profile'", "PRAGMA writable_schema=RESET")
+        one = "CREATE TEMP TABLE one AS SELECT * FROM documents LIMIT 1"
+        gone, back = "DELETE FROM documents WHERE id=(SELECT id FROM one)", "INSERT INTO documents SELECT * FROM one"
+        cases = {"lacks": (one, gone, *index(" WHERE 0"), back, *index("")),   # an entry too few, and one too many
+                 "keeps": (one, *index(" WHERE 0"), gone, *index(""), back)}
+        for name, sql in cases.items():
+            home, unsound = phone_like(f"index-{name}", None), []
+
+            def spoilt(folder, manifest):
+                in_database(*sql)(folder, manifest)
+                with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"))) as db:
+                    unsound.extend(m for m, in db.execute("PRAGMA integrity_check"))
+            file = put_together(spoilt)
+            self.assertIn("index documents_profile", " ".join(unsound))
+            self.assertIsNone(run(home, restoring(home, file))["stopped"], name)
+            self.opened(home, [A], old_contents(), None)
+            with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+
     def test_a_setting_that_cant_be_read_costs_that_setting_alone(self):
         home = phone_like("setting", None)
         own = "INSERT INTO settings(key, user_id, {}, changed) SELECT '{}', id, ?, 0 FROM users"
