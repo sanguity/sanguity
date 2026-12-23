@@ -1388,6 +1388,21 @@ class SignInEnded(unittest.TestCase):
             with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
                 self.assertNotRegex(f.read(), r"""reach the server: ["'] \+ \w+\.message""", name)
 
+    def test_signing_out_leaves_no_lab_or_medication_name_in_the_browser(self):
+        with open(os.path.join(WWW, "js", "pwa.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = src[src.index("function forgetPicks()"):src.index("/* (#936)")] + src[src.index("function forgetWaiting()"):src.index("// signing out (any page's")]
+        run = """const box = o => Object.defineProperties(o, {length: {get() { return Object.keys(this).length; }}, key: {value(i) { return Object.keys(this)[i]; }}, getItem: {value(k) { return this[k] ?? null; }},
+            setItem: {value(k, v) { this[k] = v; }}, removeItem: {value(k) { delete this[k]; }}});
+          const localStorage = box({"ht-state:1": JSON.stringify({tab: "labs", preset: "1y", sel: ["Fictional A"], labTable: {"Fictional B": true}}), "ht-latest:1": JSON.stringify({q: "Fictional C", out: true})});
+          const sessionStorage = box({"sanguity-med-often-lost": "Fictional D is added, but its schedule isn't saved", "sg-palette": "{}"}), document = {documentElement: {dataset: {}}};
+          """ + code + "forgetPicks(); forgetWaiting(); console.log(JSON.stringify([JSON.parse(localStorage['ht-state:1']), JSON.parse(localStorage['ht-latest:1']), Object.keys(sessionStorage)]));"
+        r = subprocess.run(["node", "-e", run], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [{"tab": "labs", "preset": "1y"}, {"out": True}, []])
+        with open(os.path.join(WWW, "js", "medmine.js"), encoding="utf-8") as f:
+            self.assertIn('MM_OFTEN_LOST = "sanguity-med-often-lost"', f.read(), "the name pwa.js clears")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
