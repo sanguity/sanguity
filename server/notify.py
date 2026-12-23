@@ -8,8 +8,8 @@ see (notify_optins, schema 54; Settings → Notifications), for each kind:
             document added, a Health Link, a connected source's pull, the command line's import), at most one per
             person and profile every RESULTS_QUIET
   doses     a dose is due: each time of a schedule line with Remind me on, not paused, not As needed, of a medication
-            still in the records and not ended (med_reminders.py), in the line's own zone (the person who set it,
-            as the calendar feed reads it), else the zone of the first person who turned them on, else the server's
+            still in the records and not ended (med_reminders.py), with no dose logged for it when it's made or sent
+            (typed or the phone's), in the line's own zone (the person who set it, as the calendar feed reads it), else the zone of the first person who turned them on, else the server's
   refills   a supply running low: each current medication with Remind me on under its Supply, once per day its count
             ends (supply.remind_due: from its days before the end), from 09:00 in the profile's zone (the first person
             who turned them on, else the server's) (#1667)
@@ -47,7 +47,7 @@ time had passed WINDOW before it was noticed (the server was stopped) isn't made
 ("sanguity-notify", beside backup_jobs.py's and sync.py's) looks every TICK seconds for doses due, then sends what's
 queued, each tried TRIES times in all, BACKOFF apart; one that never goes through is logged in Install activity
 (notify.fail: its kind, the tries and why, never its words or its topic). One no longer wanted (the opt-in withdrawn,
-the access gone, the server taken away) or a dose's an hour late is dropped.
+the access gone, the server taken away, the dose logged meanwhile) or a dose's an hour late is dropped.
 
 The access token is a secret, never given to a page (only whether there is one), and sent only to the server it is
 for, by scheme and host (an origin: https://ntfy.example.com, never its http:// on the same host):
@@ -520,10 +520,62 @@ def _at(day, hm, zone):
     return (local.replace(tzinfo=zone) if zone is not None else local).timestamp()
 
 
-def due_doses(db, now=None):
-    """Make the notifications of the doses due now: for each person who wants them, a time that passed less than
-    WINDOW ago and after they turned them on. Returns how many were made."""
+def _dose_times(db, pid, since, until):
+    """[(line, day, "HH:MM", its moment)] of the profile's lines that remind, whose time is from since to until."""
+    from . import med_log, med_reminders
+    out = []
+    for r in med_reminders.listing(db, pid):
+        if not r["on"] or r["paused"] or r["asneeded"] or not r["times"] or not r["from"]:
+            continue
+        zone = _zone(db, r, pid)
+        today = (datetime.fromtimestamp(until, zone) if zone is not None else datetime.fromtimestamp(until)).date()
+        for day in (today - timedelta(days=1), today):
+            for hm in sorted({at for at, _ in med_log.scheduled([r], day)}):
+                at = _at(day, hm, zone)
+                if since <= at <= until:
+                    out.append((r, day, hm, at))
+    return out
+
+
+def _phone_doses(db, pid, zone):
+    """The doses the profile's phone sent, on the clock of zone (None: the server's); none from a file that can't be read."""
+    from . import med_log, watch_store
+    try:
+        return med_log.phone_doses(watch_store.load(db, pid), zone or datetime.fromtimestamp(time.time()).astimezone().tzinfo)
+    except Exception as e:   # weakened: its type alone; the dose is notified as if the phone had sent none
+        log.error("the phone's doses: %s", type(e).__name__)
+        return []
+
+
+def _open_doses(db, pid, due):
+    """Those of due (_dose_times') still to say: of a medication still in the records, not ended by the day they say it
+    stopped (#1161: nor on a day between the times it was taken; #1412: nor before it starts), and with no dose logged
+    for it, typed or the phone's, matched as Today matches them (med_log.match): another carer would give it again."""
     from . import med_log, med_reminders, medications
+    if not due:
+        return []
+    meds, lines, typed, out = med_reminders.current(db, pid), med_reminders.listing(db, pid), med_log.listing(db, pid), []
+    for r, day, hm, at in due:
+        m = meds.get(r["med"])
+        if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
+            continue
+        around = [day - timedelta(days=1), day, day + timedelta(days=1)]
+        near, mine = {d.isoformat() for d in around}, [x for x in lines if x["med"] == r["med"]]
+        sched = [(f"{d.isoformat()}T{t}", a) for d in around
+                 for t, a in med_log.scheduled(mine, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
+
+        def is_open(doses):
+            got, _ = med_log.match(sched, [d for d in doses if str(d.get("t") or "")[:10] in near])
+            return any(d is None for (t, _), d in zip(sched, got) if t == f"{day.isoformat()}T{hm}")
+        theirs = [d for d in typed if d["med"] == r["med"]]
+        if is_open(theirs) and is_open(theirs + [d for d in _phone_doses(db, pid, _zone(db, r, pid)) if medications.med_key(d["name"]) == r["med"]]):
+            out.append((r, day, hm, at))
+    return out
+
+
+def due_doses(db, now=None):
+    """Make the notifications of the doses due now, and not logged: for each person who wants them, a time that passed
+    less than WINDOW ago and after they turned them on. Returns how many were made."""
     if not configured():
         return 0
     now, made = now or time.time(), 0
@@ -531,30 +583,29 @@ def due_doses(db, now=None):
         people = {r[0]: r[1] for r in db.execute(_WANTED.format(what="o.user_id, o.created"), (pid, "doses"))}
         if not people:
             continue
-        since = min(people.values())
-        due = []   # (line, day, "HH:MM") whose time has come: the records read only when there's one
-        for r in med_reminders.listing(db, pid):
-            if not r["on"] or r["paused"] or r["asneeded"] or not r["times"] or not r["from"]:
-                continue
-            zone = _zone(db, r, pid)
-            today = (datetime.fromtimestamp(now, zone) if zone is not None else datetime.fromtimestamp(now)).date()
-            for day in (today - timedelta(days=1), today):
-                for hm in sorted({at for at, _ in med_log.scheduled([r], day)}):
-                    at = _at(day, hm, zone)
-                    if max(since, now - WINDOW) <= at <= now:
-                        due.append((r, day, hm, at))
-        if not due:
-            continue
-        meds = med_reminders.current(db, pid)
-        for r, day, hm, at in due:   # of a medication still in the records, and not ended by the day they say it stopped
-            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken; #1412: nor before it starts)
-            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
-                continue
+        key = lambda at, uid: f"doses:{pid}:{int(at)}:{uid}"   # noqa: E731
+        # those someone is still to be told of, so the records are read only when there's one
+        due = [x for x in _dose_times(db, pid, max(min(people.values()), now - WINDOW), now)
+               if any(x[3] >= created and not db.execute("SELECT 1 FROM notify_sent WHERE key=?", (key(x[3], uid),)).fetchone()
+                      for uid, created in people.items())]
+        for r, day, hm, at in _open_doses(db, pid, due):
             for uid, created in people.items():
-                if at >= created and not _made_before(db, pid, day, hm, uid, at) \
-                        and _make(db, f"doses:{pid}:{int(at)}:{uid}", uid, pid, "doses"):
+                if at >= created and not _made_before(db, pid, day, hm, uid, at) and _make(db, key(at, uid), uid, pid, "doses"):
                     made += 1
     return made
+
+
+def _still_due(db, r):
+    """Whether a dose's notification is still to be sent: one of the doses at its moment not logged since it was made (a
+    retry goes minutes after), nor its line changed. One made before 0.3.4, keyed by its clock time, is sent as it was."""
+    key = r["key"].split(":")
+    if len(key) != 4 or not key[2].isdigit():
+        return True
+    try:
+        return bool(_open_doses(db, r["profile_id"], _dose_times(db, r["profile_id"], int(key[2]), int(key[2]))))
+    except Exception as e:   # weakened: its type alone; it goes, and the rows after it go too
+        log.error("a dose's notification: %s", type(e).__name__)
+        return True
 
 
 def _made_before(db, pid, day, hm, uid, at):
@@ -624,7 +675,7 @@ def _refill_med(db, r):
 def _still_wanted(db, r, now):
     if r["profile_id"] is None or not wants(db, r["user_id"], r["profile_id"], r["kind"]):
         return False
-    return not ((r["kind"] == "doses" and now - r["created"] > DOSE_LATE)
+    return not ((r["kind"] == "doses" and (now - r["created"] > DOSE_LATE or not _still_due(db, r)))
                 or (r["kind"] == "refills" and now - r["created"] > REFILL_LATE))
 
 

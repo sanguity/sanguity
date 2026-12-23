@@ -29,8 +29,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, atrest, crypto, db as dbm, jobs, main, manage, med_reminders, med_supply, notify,   # noqa: E402
-                    profiles as prof, records, settings, supply, twofactor, uploads)
+from server import (accounts, activity, atrest, crypto, db as dbm, jobs, main, manage, med_log, med_reminders, med_supply, notify,   # noqa: E402
+                    profiles as prof, records, settings, supply, twofactor, uploads, watch_store)
 from tests import netguard   # noqa: E402
 from tests.fakentfy import FakeNtfy   # noqa: E402
 
@@ -812,6 +812,67 @@ class Notify(unittest.TestCase):
         self.assertEqual(self.bodies(), ["Sanguity: a dose is due for Ben"])
         self.assertEqual(notify.due_doses(db, now=self.at("20:20")), 0, "noticed too late (the server was stopped): none")
         self.assertEqual(notify.due_doses(db, now=self.at("08:05", day=TODAY + timedelta(days=1))), 1, "the next day's")
+
+    def logged(self, t, status="taken", slot=None, med=None):
+        """A dose logged of the medication (kim's), gone after the test."""
+        db = self.db()
+        with dbm.transaction(db):
+            did = med_log.add(db, self.pid, {"id": self.uid["kim"], "username": "kim"},
+                              {"med": med or self.med, "name": MED, "t": t, "status": status, "note": "", "slot": slot, "amount": None, "unit": ""})
+        self.addCleanup(self.db().execute, "DELETE FROM med_doses WHERE id=?", (did,))
+        return did
+
+    def phone(self, *rows):
+        """What the profile's phone sent of its medications, for this test."""
+        path = watch_store.own_path(self.pid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        crypto.write_file(path, json.dumps({"tz": "UTC", "med_doses": [list(r) for r in rows]}).encode())
+        db = self.db()
+        was = db.execute("SELECT watch_file FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]
+        db.execute("UPDATE profiles SET watch_file=? WHERE id=?", (path, self.pid))
+        self.addCleanup(self.db().execute, "UPDATE profiles SET watch_file=? WHERE id=?", (was, self.pid))
+
+    def test_a_dose_logged_already_isnt_said_to_be_due(self):
+        """Given at 07:50 and logged, by a tap or from the phone, or said to be skipped: 08:00 tells no one; another
+        medication's, another day's or the evening's logged says nothing of it, nor one of two at 08:00"""
+        self.set_server()
+        db = self.db()
+        for who in ("kim", "lee"):
+            self.opt_in(who, "doses", ago=3 * 86400)
+        self.line(times=("08:00", "20:00"))
+        due = lambda day=TODAY: notify.due_doses(db, now=self.at("08:01", day=day))   # noqa: E731
+        self.logged(D(0) + "T07:50", slot="08:00")
+        self.assertEqual(due(), 0)
+        self.logged(D(1) + "T07:50")   # typed with no time of the schedule
+        self.assertEqual(due(TODAY + timedelta(days=1)), 0)
+        self.logged(D(2) + "T07:50", "skipped", "08:00")
+        self.assertEqual(due(TODAY + timedelta(days=2)), 0)
+        self.phone((D(3) + "T07:52:00Z", MED, "taken", 1, "tablet", "Apple Health"))
+        self.assertEqual(due(TODAY + timedelta(days=3)), 0)
+        self.logged(D(4) + "T07:50", med="another")
+        self.logged(D(4) + "T07:51", slot="20:00")
+        self.assertEqual(due(TODAY + timedelta(days=4)), 2)
+        self.line(times=("08:00",))
+        self.logged(D(5) + "T07:50", slot="08:00")
+        self.assertEqual(due(TODAY + timedelta(days=5)), 2, "two at 08:00, one logged")
+
+    def test_a_dose_logged_before_its_notification_goes_drops_it(self):
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        rid = self.line(times=("08:00",))
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1)
+        self.ntfy.status = 500
+        self.assertEqual(notify.run_queued(db), 0)
+        self.ntfy.status = 200
+        self.logged(D(0) + "T08:02", slot="08:00")
+        state = lambda: db.execute("SELECT state FROM notify_sent ORDER BY id DESC LIMIT 1").fetchone()[0]   # noqa: E731
+        self.assertEqual(notify.run_queued(db, now=dbm.now() + notify.BACKOFF[0]), 0)
+        self.assertEqual((state(), len(self.ntfy.posts)), ("dropped", 1))
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01", day=TODAY + timedelta(days=1))), 1)
+        med_reminders.change(db, self.pid, rid, {"id": self.uid["kim"], "username": "kim"}, paused=True)
+        self.assertEqual(notify.run_queued(db), 0, "its line paused since")
+        self.assertEqual(state(), "dropped")
 
     def test_paused_remind_me_off_and_as_needed_lines_notify_nothing(self):
         self.set_server()
