@@ -120,13 +120,13 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
     open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
     sheet: (m, preset) => hhSheet(p, m, preset), newDay: () => { toast(HH_NEW_DAY); hhLoad(); },
-    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key)});
+    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key), undo: true});
   const news = [hhNews(p), hhWaits(p)].filter(Boolean);
   const low = hhLow(p), empty = !low && !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
   if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...news, L.msg); return sec; }
   body.append(el("h3", {text: "Today's medication doses"}), ...[low].filter(Boolean));
   const made = [...hhDoses(p).map(x => ({key: x.med.key, button: !x.d, li: L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})})),
-                ...hhAsNeeded(p).map(x => ({key: x.med.key, button: true, li: L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d)))}))];
+                ...hhAsNeeded(p).map(x => ({key: x.med.key, button: true, li: L.asNeeded(x.med, x.dose, x.logged.flatMap(d => [L.logged(d), L.takeBack(d, x.med.key + " ", x.med.name)].filter(Boolean)))}))];
   doseAlso(made, Object.fromEntries(Object.entries(p.also || {}).map(([k, ds]) => [k, ds.map(hhLogged)])));
   const rows = made.map(x => x.li);
   body.append(rows.length ? el("ul", {class: "doselist today"}, ...rows) : el("p", {class: "hint", text: "None scheduled today."}));

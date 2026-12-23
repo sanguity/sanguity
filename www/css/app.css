@@ -1868,7 +1868,7 @@ table.data.doseweeks td,table.data.doseweeks th{text-align:right}
 .dose-slot{flex:0 0 72px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .dose-today .dose-med{flex:1 1 160px;min-width:0;text-align:left}
 .dose-got,.dose-quick{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
-.dose-got .btn,.dose-quick .btn{margin:0}   /* the row's gap spaces them (#256) */
+.dose-got .btn,.dose-quick .btn,.dose-today>.dose-undo{margin:0}   /* the row's gap spaces them (#256) */
 .dose-done{display:inline-flex;gap:var(--sp-1);align-items:center;font-weight:var(--fw-medium);cursor:default}   /* a dose logged: a state, plain text with its mark (and ✓ when taken), never drawn as a button (#1676) */
 .dose-today>:is(.dose-also,.dose-told){flex:1 1 100%;margin:0}   /* (#1669) under the row: the day's doses on no row, and why one wasn't logged */
 .few .dose-slot{flex-basis:64px}
