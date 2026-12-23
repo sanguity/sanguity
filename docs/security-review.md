@@ -1990,7 +1990,7 @@ plain on purpose (`AtRest`).
     whole: nothing is marked, written or deleted, and the card says so while it lasts (`:813-865`).
   - **Accepted:** WebDAV has no object lock, and an account that can rename files can usually delete them, so "My storage does"
     doesn't keep copies from someone who controls this server; a server's trash bin can still hold a deleted key envelope
-    under an old phrase. README → Off-site copies → A WebDAV folder says both. The answer to an upload or a rename is
+    under an old phrase. `docs/off-site-copies.md`, A WebDAV folder, says both. The answer to an upload or a rename is
     waited for up to 10 minutes, a second at a time, so a stop isn't held up (`:511-523`).
   Tests: `tests/test_offsite_webdav.py`.
 - **Disaster recovery** (`server/offsite_recover.py`, `docker/setup.py:252`, off-site 5):
