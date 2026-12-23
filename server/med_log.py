@@ -134,6 +134,13 @@ def get(db, pid, did):
     return json.loads(crypto.dec(r["body"])) if r else None
 
 
+def current_rev(db, pid, did):
+    """A dose's version as it's saved now, or None when there's no such dose."""
+    from . import stale
+    r = db.execute("SELECT body, changed FROM med_doses WHERE id=? AND profile_id=?", (did, pid)).fetchone()
+    return stale.rev(r) if r else None
+
+
 def change(db, pid, did, who, dose):
     from . import db as dbm, records
     was = get(db, pid, did)
@@ -155,8 +162,10 @@ def remove(db, pid, did):
 
 
 def listing(db, pid, ids=None):
-    """The profile's doses, oldest first: {id, med, name, t, status, note, slot, amount, unit, by, at, changed, changed_by}. ids: only
-    those doses (a change's reply carries the dose it changed, #271)."""
+    """The profile's doses, oldest first: {id, med, name, t, status, note, slot, amount, unit, by, at, changed, changed_by, rev}. ids: only
+    those doses (a change's reply carries the dose it changed, #271). rev: its version (stale.py), sent back with a
+    correction."""
+    from . import stale
     out = []
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
     for r in db.execute(f"""SELECT id, body, created_name, created, changed_name, changed FROM med_doses
@@ -165,7 +174,7 @@ def listing(db, pid, ids=None):
         out.append({"id": r["id"], "med": d.get("med"), "name": d.get("name") or "", "t": d.get("t"), "status": d.get("status"),
                     "note": d.get("note") or "", "slot": d.get("slot"), "amount": d.get("amount"), "unit": d.get("unit") or "",
                     "asneeded": bool(d.get("asneeded")), "by": r["created_name"], "at": r["created"],
-                    "changed": r["changed"], "changed_by": r["changed_name"]})
+                    "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)})
     out.sort(key=lambda d: (str(d["t"] or ""), d["id"]))
     return out
 

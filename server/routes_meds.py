@@ -155,6 +155,7 @@ class Dose(BaseModel):
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
     seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
                                    # t's day that the page showed; another there is said and nothing added; none sent: not asked
+    was: Optional[str] = None      # a correction (PUT): the dose's version as the page read it (rev, stale.py; none sent: not asked)
 
 
 NEW_DAY = "It's a new day since today's doses were shown: they're shown again, and nothing was logged."
@@ -201,6 +202,8 @@ def change_dose(pid: int, did: int, body: Dose, request: Request, response: Resp
         raise HTTPException(404, "No such dose in the log.")
     d = _dose(db, pid, s, body, was.get("med"))
     with dbm.transaction(db):
+        if (now := med_log.current_rev(db, pid, did)) is not None:
+            stale.same(body.was, now)   # a page read before someone's correction: refused, theirs kept
         if med_log.change(db, pid, did, s, d) is None:
             raise HTTPException(404, "No such dose in the log.")
         activity.log(db, "medication", s, pid, med_log.log_detail("change", d), _client_ip(request))

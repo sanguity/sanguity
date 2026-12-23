@@ -144,6 +144,25 @@ class Log(unittest.TestCase):
         r = self.c["lee"].delete(self.path(f"/{j['id']}"), headers=H)
         self.assertEqual(r.json(), {"ok": True, "removed": [j["id"]]})
 
+    def test_a_correction_from_an_older_page_is_refused(self):
+        """Two correct one dose from pages read before either saved: the second is refused, in a sentence, and the first's
+        stays; read again, theirs saves; one that sends no version is saved as before"""
+        did = self.log()["id"]
+        read = lambda who: next(d for d in self.c[who].get(self.path()).json()["doses"] if d["id"] == did)   # noqa: E731
+        fix = lambda who, was, **kw: self.c[who].put(self.path(f"/{did}"), headers=H, json={   # noqa: E731
+            "med": "fictionamide", "t": D(-1) + "T08:05", "status": "taken", **({"was": was} if was is not None else {}), **kw})
+        a, b = read("robin"), read("lee")
+        self.assertEqual(fix("robin", a["rev"], note=NOTE).status_code, 200)
+        r = fix("lee", b["rev"], status="skipped")
+        self.assertEqual((r.status_code, r.json()["detail"][:44]), (409, "Someone changed this since you opened it: lo"))
+        now = read("lee")
+        self.assertEqual((now["status"], now["note"], now["changed_by"]), ("taken", NOTE, "robin"))
+        r = fix("lee", now["rev"], status="skipped", note=NOTE)
+        self.assertEqual((r.status_code, r.json()["doses"][0]["rev"]), (200, read("robin")["rev"]))
+        self.assertEqual(fix("robin", None).status_code, 200)
+        self.assertEqual(self.data()["doses"][0]["rev"], read("kim")["rev"], "as the records list it")
+        self.assertEqual(self.c["lee"].put(self.path("/999999"), json={"med": "fictionamide", "t": D(-1) + "T08:05", "status": "taken", "was": "x"}, headers=H).status_code, 404)
+
     def test_replies_say_the_records_revision(self):
         """#405: each change's reply says the records' revision after it, as the page's data does, so the offline copy
         can follow the change"""
@@ -876,6 +895,19 @@ class TodayRows(unittest.TestCase):
         got = page_js(expr, PAGE_FILES, PAGE)
         self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]], ["storePut", "doses"]])
         self.assertEqual(got["said"], ["Not logged. (fictional)", True])
+
+    def test_a_correction_says_which_it_was_and_a_refusal_can_be_loaded_again(self):
+        expr = "(async () => {" + SCENE + """
+          DATA.doses = [{id: 7, med: "a", name: "Fictionamide 10 mg tablet", t: "2026-12-11T08:12", status: "taken", rev: "r1"}]; medLogLoad();
+          drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+          let send, drawn = [], stale = null; doseSheet = o => { send = o.send; drawn.push(o.d.status); return {form: {}, first: {focus() {}}}; };
+          staleSaid = (msg, said, again) => { stale = [said, again]; };
+          api = async (p, o) => { CALLS.push([p, o.method, JSON.parse(o.body).was]); return {ok: false, status: 409, json: async () => ({detail: "Someone changed this (fictional)."})}; };
+          doseForm(MEDS[0], DOSES[0]); await send({med: "a", t: "2026-12-11T08:12", status: "late"}, {});
+          DATA.doses = [{...DATA.doses[0], status: "skipped", rev: "r2"}]; medLogLoad(); stale[1]();
+          return {calls: CALLS, said: stale[0], drawn}; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"calls": [["profiles/1/medications/doses/7", "PUT", "r1"]], "said": "Someone changed this (fictional).",
+                                                          "drawn": ["taken", "skipped"]})
 
     def test_todays_rows_say_only_what_they_draw(self):   # #1669
         """A dose logged from Today's rows says which of the day's doses the list drew, not one that came since; those of
