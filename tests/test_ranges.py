@@ -2023,6 +2023,13 @@ class OverviewSaysTrue(unittest.TestCase):
             bar = json.loads(re.search(r"^const PRESETS = (\[.*\]);$", f.read(), re.M).group(1))
         self.assertEqual(order, [k for k, _ in bar if k in order])
 
+    def test_the_steps_key_says_each_colours_steps_beside_it(self):
+        got = page_js("""(() => { useDates("UTC", "mdy"); ckCalendar = () => null; const end = Date.parse("2026-12-16T12:00:00Z");
+          SERIES.splice(0, 9, {key: "steps", watch: true, pts: Array.from({length: 20}, (_, i) => Object.assign([null, 5000], {ts: end - (19 - i) * DAY}))});
+          const key = ovSteps().find(x => x?.a.class === "ov-cal-key"), out = []; (function walk(x) { if (typeof x !== "object") return out.push(x); if (x.tag === "i") out.push(x.a.class); if (x.a.text) out.push(x.a.text); x.k.forEach(walk); })(key);
+          return out.map(s => s.trim()); })()""", SAY_FILES, "var ckCalendar;" + SAY_PAGE)
+        self.assertEqual(got, ["l0", "No data", "l1", "under 4,000", "l2", "4,000–8,000", "l3", "8,000 or more"])
+
     def test_a_range_off_a_charts_scale_is_still_said(self):
         """Cholesterol 231 to 260, range up to 200, on an axis from 228: the range's words stand at the plot's foot; at its top where it's above."""
         got = page_js("""(() => { var ckK = () => 1, said = []; %s
