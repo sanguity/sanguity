@@ -562,12 +562,12 @@ class Layouts(Written):
         self.assertEqual(said(row.format("Patient Name,DOB", "Ann Roe,1970-01-01", "ann  roe,1970-01-01", '"Roe, Ann",1970-01-01')),
                          ["n.csv: the columns “Patient Name” (column 4), “DOB” (column 5) weren't read."])
         two = said(row.format("Patient,MRN", "Ann Roe,", "Bob Poe,", "Ann Roe,"))
-        self.assertEqual(two, ["n.csv: the column “Patient” (column 4) wasn't read. It has more than one value, so the file seems to hold more than "
-                               "one person's results."])
+        self.assertEqual(two, ["n.csv: the column “Patient” (column 4) wasn't read. It has more than one value, so check that all of "
+                               "these results are one person's."])
         self.assertEqual(said(row.format("Status,MRN", "Cancelled,17", "Final,18", "Final,17")),
                          ["n.csv: the columns “Status” (column 4), “MRN” (column 5) weren't read. 1 row is marked cancelled, withdrawn or entered in error "
-                          "there, and was read as a result all the same (line 2). “MRN” (column 5) has more than one value, so the file seems to "
-                          "hold more than one person's results."])
+                          "there, and was read as a result all the same (line 2). “MRN” (column 5) has more than one value, so check that "
+                          "all of these results are one person's."])
         self.assertEqual(said(row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")), [], "any other column")
         named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"))   # may be the test's: said as that
         self.assertEqual((len(named), "could be the test name" in named[0]), (1, True))
