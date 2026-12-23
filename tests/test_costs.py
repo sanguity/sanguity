@@ -1028,6 +1028,18 @@ class Page(unittest.TestCase):
     def summary(self, bills, **year):
         return self.run_js({"oop": {"years": [{**self.YEAR, **year}], "bills": bills}}, "(costHero('summary'), said[0])")
 
+    def test_payments_and_bills_says_paid_and_unpaid_apart(self):
+        """Its headline says what was paid, and what isn't yet, as the Summary's does: a denied claim's share nobody has paid
+        is in no figure of what was paid, nor its tag in what an HSA paid."""
+        costs = [{"id": 9, "d": "2026-03-02", "owe": 1840, "prov": "Lakeside Imaging (fictional)", "status": "Denied"}]
+        data = {"costs": costs, "outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Pine Clinic", "amount": 100}, {"d": "2026-04-02", "payee": "Plan", "amount": 186}]},
+                "oop": {"payments": [{"i": 0, "src": "typed", "hsa": "HSA"}, {"i": 1, "src": "typed", "premium": True}],
+                        "claims": [{"id": 9, "owe": 1840, "counted": 1840, "hsa": "HSA"}]}}
+        say = lambda d: self.run_js(d, "(costHero('paid'), said)")   # noqa: E731
+        self.assertEqual(say(data), ["You paid $100 for care, $100 of it from an HSA; $1840 is not yet paid.", "All claims on file · premiums not included"])
+        data["oop"]["claims"][0]["counted"] = 0
+        self.assertEqual(say(data)[0], "You paid $100 for care, $100 of it from an HSA; nothing is recorded as not yet paid.")
+
     def test_a_bill_beyond_its_claims_share_is_said(self):
         """A denied claim's bill, or one for more than the plan says is owed, isn't in Not yet paid: said beside it, so the
         headline never says nothing is owed; one paid in full, or in another year, isn't."""
