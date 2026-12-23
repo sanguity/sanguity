@@ -123,6 +123,7 @@ CONTAINER = {
     "RECEIVER_PORT": "the receiver's published port (compose's ports:), which the app can't see, given in the phone's "
                      "upload address: the port mapping is the container's",
     "PATH": "the program search path, passed on to the text-recognition program",
+    "TMPDIR": "the system's temporary folder, set by the phone: phone mode clears there what a stopped backup or restore left",
     # owner OK 2026-12-18 (updater 3): the optional updater's two, read by docker/updater.py (#1598)
     "SANGUITY_IMAGE": "the image repository compose runs (from .env): the only one the optional updater updates to "
                       "(docker/updater.py, #1598)",
