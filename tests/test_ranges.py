@@ -1966,6 +1966,10 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual([x.count("Feb 14, 2026") for x in got], [1, 1, 1], got)
         self.assertEqual([("to " in x, "\u2013" in x, "AM" in x) for x in got], [(False, False, False), (False, False, False), (True, True, False)], got)
 
+    def test_an_allergys_reactions_are_a_list_or_one_text(self):
+        got = page_js("[['Hives', 'Rash'], ' Hives ', '', null, undefined, 5, {a: 1}].map(r => reactionsOf({reactions: r}))", SAY_FILES, SAY_PAGE)
+        self.assertEqual(got, [["Hives", "Rash"], ["Hives"], [], [], [], [], []])
+
     def test_a_shared_pages_medications_say_the_links_last_day(self):
         with open(os.path.join(ROOT, "www", "js", "share.js"), encoding="utf-8") as f:
             share = f.read()
