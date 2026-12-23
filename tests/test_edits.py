@@ -1215,6 +1215,28 @@ class Edits(unittest.TestCase):
         self.assertEqual(self._dated(pid)[0], {"Glucose": ["2025-01-10T08:00:00", "2025-01-11T08:00:00"], "Hemoglobin": ["2025-01-11T08:00:00"]},
                          "a day apart, as they were")
 
+    def test_a_draws_date_fixed_with_odd_records_still_loads(self):
+        """A lab day that lists nothing, or times that read as none: the report goes where it's sent, or the edit is
+        listed as not applied; the records load either way."""
+        for t in ("", "soon", "9999-12-31T23:59:00", "2025-11-20T03:00:00Z"):
+            for ids in ([], None):
+                with self.subTest(t=t, ids=ids):
+                    db = dbm.connect()
+                    with dbm.transaction(db):
+                        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+                        pid = prof.create_profile(db, "Odd (fictional)", owner_id=uid)
+                        records.store(db, pid, {"events": [{"id": 1, "t": t, "k": "lab", "title": "x", "sub": "", "key": "l:1"},
+                                                           {"id": 2, "t": t, "k": "labitem", "title": "y", "sub": "", "key": "i:1"}],
+                                                "details": {"1": {"type": "labday", "ids": ids}, "2": {"type": "result", "rows": [["Glucose", "95", "mg/dL", "", ""]]}},
+                                                "labs": [{"name": "Glucose", "unit": "mg/dL", "key": "s", "n": 1, "pts": [[t, 95, None, None, "", "95", "lab"]]}],
+                                                "costs": []}, "upload", "fhir")
+                    db.close()
+                    self.addCleanup(lambda pid=pid: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
+                    ids_ = {e["k"]: e["id"] for e in self._assembled(pid)["events"]}
+                    self._draw(pid, event=ids_["lab"], t="2026-01-02T09:00")   # onto a day of its own first
+                    self._draw(pid, event=ids_["labitem"], t="2026-01-02T09:00")
+                    self.assertEqual({e["t"][:10] for e in self._assembled(pid)["events"]}, {"2026-01-02"})
+
     def test_a_merged_visit_takes_the_line_it_had_none_of(self):   # (what a share link says of who and where)
         d = {"events": [{"id": 1, "t": "2026-05-20T10:00:00", "k": "visit", "title": "A", "sub": "", "key": "v:1"},
                         {"id": 2, "t": "2026-05-20T10:00:00", "k": "visit", "title": "B", "sub": "Dr. Folded · Clinic F", "key": "v:2"},
