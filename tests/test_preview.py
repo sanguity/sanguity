@@ -1079,6 +1079,43 @@ class Preview(unittest.TestCase):
         self.assertEqual((done["state"], done["counts"].get("changed")), ("done", 1), done)
         self.assertEqual(said(pid), ([("Metoprolol 25 mg tablet", "Active")], [("Atrial fibrillation", "Resolved")]), "the medication left as it was")
 
+    def test_a_later_apple_health_export_stops_a_medicine_and_resolves_a_problem(self):
+        """An iPhone's Health Records name no server, so a record here was never updated by a later export: a medicine
+        stopped since stayed Active, and a problem resolved since too. Now one id with the same name and date is one
+        record where neither says a server; an export made earlier (its ExportDate) still puts nothing back, and another
+        portal's record that happens to have the id, by its name or date, is left as it was."""
+        first = folder_files(os.path.join(FIX, "apple-health", "health-records"))
+        med, cond, xml = (next(k for k in first if k.endswith(n)) for n in ("MedicationRequest-FICT4.json", "Condition-FICT3.json", "/export.xml"))
+
+        def later(name=None, day="2025-05-21"):
+            m, c = json.loads(first[med]), json.loads(first[cond])
+            m.update(status="stopped", authoredOn=day)
+            m["medicationCodeableConcept"]["text"] = name or m["medicationCodeableConcept"]["text"]
+            c["clinicalStatus"] = {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "resolved"}]}
+            return {**first, med: json.dumps(m), cond: json.dumps(c),
+                    xml: first[xml].replace(b'<ExportDate value="2025-06-02', b'<ExportDate value="2025-08-20')}
+
+        def said(pid):
+            d = assembled(pid)
+            return ([(m["name"], m["spans"][-1]["status"]) for m in d["medications"]],
+                    [(p["name"], p["status"]) for p in d["problems"] if p["type"] != "Allergy"])
+        now, before = ([("Metformin 500 mg tablet", "Stopped")], [("Prediabetes", "Resolved")]), ([("Metformin 500 mg tablet", "Active")], [("Prediabetes", "Active")])
+        pid = self.profile("Two Apple Health exports")
+        self.assertEqual(self.save(pid, self.previewed(pid, first)[0])["state"], "done")
+        self.assertEqual(said(pid), before)
+        j, _ = self.previewed(pid, later())
+        self.assertEqual({k: j["duplicates"]["changed"][k] for k in ("n", "kinds")}, {"n": 2, "kinds": {"med": 1, "problem": 1}}, j["duplicates"])
+        self.assertEqual(self.save(pid, j)["counts"].get("changed"), 2)
+        self.assertEqual(said(pid), now)
+        j, _ = self.previewed(pid, first)   # June's export again, after August's: both hold the same latest record
+        self.assertEqual(j["duplicates"]["changed"]["n"], 0, j["duplicates"])
+        for other in ({"name": "Lisinopril 10 mg tablet"}, {"day": "2024-01-05"}):
+            with self.subTest(other=other):
+                pid = self.profile(f"Another portal's id, {list(other)[0]}")
+                self.save(pid, self.previewed(pid, first)[0])
+                j, _ = self.previewed(pid, later(**other))
+                self.assertEqual(j["duplicates"]["changed"]["kinds"], {"problem": 1}, "the medicine isn't the one here")
+
     def test_another_servers_record_with_the_same_id_is_added_as_its_own(self):   # #967
         """A FHIR resource's key is its plain id, fhir:<type>/<id>, unless one upload mixes servers: clinic B's export
         after hospital A's, with the same ids, was taken for hospital A's records, left out as duplicates (#955 stops it

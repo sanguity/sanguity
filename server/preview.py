@@ -501,20 +501,27 @@ def named(data, keys):
 def _same_source(key, sent, here, base=None, sent_d=None, here_d=None):
     """(#955) Whether a record here and the upload's under its key are one record of one source: a FHIR resource's
     plain id ("fhir:<type>/<id>", which another portal's resource can have too) on the same server (its VER's, else the
-    server of the connection that pulled the one here: base), never where either's is unknown; a claim of the same
-    insurer. Two portals' exports with the same plain ids put clinic B's medication and problem in place of hospital
+    server of the connection that pulled the one here: base), never where one's is unknown; where neither's is known (an
+    iPhone's Health Records name none), only with the same name and date too (_alike); a claim of the same insurer. Two portals' exports with the same plain ids put clinic B's medication and problem in place of hospital
     A's. (#968) Any other record whose VER says its source both here and in the upload (a C-CDA's custodian, a
     CareSpace export's clinic), the same one; where either doesn't, its importer (the key's prefix), as before."""
     if PLAIN_FHIR.match(str(key).split("#", 1)[0]):
         srv = lambda x: common.stable_source((x.get(VER) or {}).get("server"))   # (#1022) its stable part
         a, b = _server(srv(sent)), _server(srv(here) or base)
-        if not a or a != b:
+        if a != b or not a and not _alike(sent, here):
             return False
     elif (a := _source(sent)) and (b := _source(here)) and a != b:
         return False
     if isinstance(sent_d, dict) and isinstance(here_d, dict) and sent_d.get("insurer") and here_d.get("insurer"):
         return str(sent_d["insurer"]).strip().lower() == str(here_d["insurer"]).strip().lower()
     return True
+
+
+def _alike(sent, here):
+    """Whether two records under one plain id have the same name and date, so they can be one record where neither says
+    its server: a stopped medicine, a resolved problem."""
+    name = lambda x: " ".join(str(x.get("title") or x.get("name") or "").lower().split())   # noqa: E731
+    return bool(name(sent)) and (name(sent), sent.get("t") or sent.get("date")) == (name(here), here.get("t") or here.get("date"))
 
 
 def _before(a, b):
@@ -640,6 +647,14 @@ def _versioned(x, own):
     importer gave none (_own_date): so a later upload can tell whether it's older (_older)."""
     v = x.get(VER) if isinstance(x.get(VER), dict) else {}
     return {**x, VER: {**v, "of": own}} if own and not v.get("of") else x
+
+
+def dated(data, day):
+    """The records of an upload that says when it was made (an Apple Health export's ExportDate) say so (VER "of"), in
+    place: two exports whose latest record is the same are told apart (_older). Where day is None, as they were."""
+    mine = lambda x: isinstance(x, dict) and _record_key(x.get("key")) and x.get("k") not in ("lab", "labitem")   # noqa: E731
+    for items in [data.get("events") or [], *_meta_lists(data).values()]:
+        items[:] = [_versioned(x, day) if mine(x) else x for x in items]
 
 
 def _said(v):

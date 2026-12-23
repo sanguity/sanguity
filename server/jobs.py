@@ -354,6 +354,8 @@ def _import(db, j, options=None):
             if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
                 d["ext"] = posixpath.splitext(d["url"].split("#", 1)[0])[1].lstrip(".").lower()
         watch = data.pop("watch", None)   # daily wearable data: saved with watch_store, not as records
+        if mod.NAME == "apple-health" and isinstance(watch, dict):
+            preview.dated(data, watch.get("last_payload"))   # its Health Records say when the export was made
         labs, units = _plans(db, pid, mod.NAME, data)   # lab names to match and unit questions; remembered ones go first
         path = preview_path(pid, jid)
         # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
