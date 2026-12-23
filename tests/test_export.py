@@ -281,6 +281,11 @@ class Export(unittest.TestCase):
             self.assertEqual((load(copy, [line]), load(copy, edited), load(copy, edited)), (1, 0, 0))
             self.assertEqual([(x["times"], x["from"], x["until"]) for x in med_reminders.listing(db, copy)], [(["08:00"], D(-30), None)])
             self.assertEqual((load(new, edited), load(new, edited)), (2, 0))
+            # another medication's line set at the same moment is one of its own: put back when it isn't there
+            other = {**line, "med": "calmora", "name": "Calmora 5 mg tablet"}
+            both = prof.create_profile(db, "Both (fictional)", owner_id=self.uid["robin"])
+            self.assertEqual((load(both, [line]), load(both, [*edited, other]), load(both, [*edited, other])), (1, 1, 0))
+            self.assertEqual([(x["med"], x["times"]) for x in med_reminders.listing(db, both)], [(line["med"], ["08:00"]), ("calmora", ["08:00"])])
         finally:
             db.close()
 
