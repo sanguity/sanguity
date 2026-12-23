@@ -543,6 +543,26 @@ class FhirExport(unittest.TestCase):
         finally:
             profiles.delete_profile(self.db, pid)
 
+    def test_a_medicine_last_on_an_earlier_visits_list_goes_out_unknown_and_comes_back(self):
+        """Neither active nor stopped, as far as the records say: its status unknown, the reason when it was last listed,
+        which this app reads back as it was."""
+        last = "Last on a visit's list 2026-03-14"
+        pid = profiles.create_profile(self.db, "Last listed (fictional)", owner_id=self.uids["robin"])
+        try:
+            with dbm.transaction(self.db):
+                records.store(self.db, pid, {"events": [{"id": "a", "t": "2025-01-10T08:00:00", "k": "med", "title": "Fictorin 5 mg tablet", "key": "f:m1"}],
+                                             "details": {"a": {"type": "med", "instructions": "Once daily", "status": last, "prescriber": "Dr Example (fictional)"}}}, "upload")
+            blob = self.export(pid)
+            bundle = self.bundle(blob)[0]
+            self.assertEqual(fhir_schema_check.errors(bundle), [])
+            (st,) = [e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "MedicationStatement"]
+            self.assertEqual((st["status"], st["contained"][0]["status"], st["statusReason"]), ("unknown", "unknown", [{"text": last}]))
+            data = self.round_trip(pid, blob)[2]["data"]
+            self.assertEqual([data["details"][str(e["id"])]["status"] if str(e["id"]) in data["details"] else data["details"][e["id"]]["status"]
+                              for e in data["events"] if e["k"] == "med"], [last])
+        finally:
+            profiles.delete_profile(self.db, pid)
+
     def test_ids_are_stable_and_unique(self):
         a, _, _ = self.bundle(self.export())
         b, _, _ = self.bundle(self.export())

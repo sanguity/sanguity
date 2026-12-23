@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, main, medications, records   # noqa: E402
+from server import accounts, db as dbm, main, medications, records, summary   # noqa: E402
 from server.importers import fhir   # noqa: E402
 import logging   # noqa: E402
 
@@ -88,6 +88,29 @@ class Rules(unittest.TestCase):
                          [("Amlodipine 5 mg tablet", 1, True, 0), ("Amlodipine 5 mg-benazepril 20 mg capsule", 1, True, 0), ("Fictorin 5 mg tablet", 1, True, 0),
                           ("Potassium chloride ER 10 mEq tablet", 2, True, 1), ("Vitamin B12 1000 mcg tablet", 1, True, 0), ("Vitamin B6 50 mg tablet", 1, True, 0)],
                          "each current; potassium chloride's strength a dose change")
+
+    def test_a_medicine_last_on_an_earlier_visits_list_isnt_current_nor_said_to_be_stopped(self):
+        """The newest visit's list hasn't got it: its history ends on the day it was last listed, and nothing says it was
+        stopped. Where any listing still has it, that one is its latest, and it's current."""
+        last = "Last on a visit's list 2026-03-14"
+
+        def spans(*rows):
+            data = records_of(*[med(i, t, "Fictorin 5 mg tablet", instructions=dose, status=status, **more)
+                                for i, (t, dose, status, more) in enumerate(rows)])
+            (m,) = medications.history(data)
+            return [(s["from"], s["to"], s["open"], s["stopped"], s["status"]) for s in m["spans"]], bool(summary._medications({**data, "medications": [m]}, "2026-12-20"))
+        self.assertEqual(spans(("2025-01-10", "1 daily", last, {})), ([("2025-01-10", "2026-03-14", False, False, last)], False))
+        self.assertEqual(spans(("2025-01-10", "1 daily", last, {"end": "2027-01-10"})), ([("2025-01-10", "2026-03-14", False, False, last)], False),
+                         "an end date its list since then no longer gives")
+        self.assertEqual(spans(("2025-01-10", "1 daily", last, {"end": "2025-02-10"}))[0][0][1:4], ("2025-02-10", False, True), "it ended before")
+        for name, t in (("dated earlier", "2024-06-01"), ("the same day", "2025-01-10"), ("dated later", "2026-06-14")):
+            with self.subTest(name):
+                got, current = spans(("2025-01-10", "1 daily", last, {}), (t, "2 daily", "Active", {}))
+                self.assertEqual((got[-1][0], got[-1][1:], current), (t, (None, True, False, "Active"), True))
+        for one, two in ((last, "Active"), ("Active", last)):
+            self.assertEqual(spans(("2025-01-10", "1 daily", one, {}), ("2025-01-10", "1 daily", two, {})),
+                             ([("2025-01-10", None, True, False, "Active")], True), "another source still lists it")
+        self.assertEqual([medications.last_listed(s) for s in (last, "Active", "", None, "Last on a visit's list")], ["2026-03-14", None, None, None, None])
 
     def test_start_dose_change_and_stop_as_spans_with_fills_marked(self):
         data = records_of(

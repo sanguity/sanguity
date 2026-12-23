@@ -837,14 +837,15 @@ def _meds(b, data):
         if e.get("k") == "med":
             med = cc(e.get("title") or "Medication", coding(RXNORM, d.get("rxnorm")))
             end = b.t(d.get("end")) if d.get("end") else None
+            unsaid = "unknown" if medications.last_listed(d.get("status")) else "active"   # on an earlier visit's list, not the newest
             contained, based = [], []
             if _text(d.get("prescriber")):   # the prescription it's from, naming who prescribed it
-                contained.append(_clean({"resourceType": "MedicationRequest", "id": "rx", "status": "active" if not end else "completed",
+                contained.append(_clean({"resourceType": "MedicationRequest", "id": "rx", "status": unsaid if not end else "completed",
                                          "intent": "order", "medicationCodeableConcept": med, "subject": b.subject(), "authoredOn": t,
                                          "requester": b.party("Practitioner", d.get("prescriber"))}))
                 based.append({"reference": "#rx"})
             yield _clean({"resourceType": "MedicationStatement", "id": b.rid("MedicationStatement", b.keyed(e)), "contained": contained,
-                          "basedOn": based, "status": MED_STATUS.get(str(d.get("status") or "").lower(), "active" if not end else "completed"),
+                          "basedOn": based, "status": MED_STATUS.get(str(d.get("status") or "").lower(), unsaid if not end else "completed"),
                           "statusReason": [cc(d.get("status"))] if str(d.get("status") or "").lower() not in MED_STATUS and _text(d.get("status"))
                           else [cc(d["reason"])] if _text(d.get("reason")) else [],
                           "medicationCodeableConcept": med, "subject": b.subject(),

@@ -27,6 +27,8 @@ How listings become spans, as plainly as the records allow:
   - listings of the same medication on the same day with the same instructions are one (two sources saying it once)
   - each listing runs from its day to its own end date, or else to the next listing's day; the last one, without
     an end date and not stopped, is open (the records don't say it ended: the page draws it to today)
+  - a listing last on an earlier visit's list (LAST_LISTED) ends that day, not said to be stopped, unless a later one
+    follows; where the medication is still listed, that listing is its latest, whatever their days
   - a listing that is stopped but gives no end date ends where it starts: the records say it stopped, not when
   - consecutive listings with the same instructions and title are one span (a medication listed again unchanged)
   - where the instructions or the title (the strength) differ from the span before, that's a dose change
@@ -63,6 +65,9 @@ MED_KINDS = ("med", "rx")
 STOPPED = {"stopped", "completed", "discontinued", "inactive", "ended", "cancelled", "canceled", "aborted",
            "entered in error", "not taken", "held", "on hold", "suspended"}
 ACTIVE = {"active", "current", "taking", "ongoing", "in progress"}
+# a medicine that an earlier visit's list has and the newest one hasn't (the MyChart importer's status, with the day of
+# the last visit that listed it): not said to be stopped, nor counted as current
+LAST_LISTED = "Last on a visit's list "
 _FORM = (r"tab|tabs|tablet|tablets|cap|caps|capsule|capsules|oral|solution|injection|suspension|cream|ointment|patch|"
          r"inhaler|er|xr|sr|dr|hcl|hydrochloride|sodium|calcium|potassium|mg|mcg|ml")
 _FORM_WORD = re.compile(rf"^(?:{_FORM}|meq|units?|iu|g)$")
@@ -149,6 +154,12 @@ def _text(v):
 
 def _stopped(status):
     return status.lower() in STOPPED
+
+
+def last_listed(status):
+    """The day a listing with that status was last on a visit's list (LAST_LISTED); None for any other status."""
+    s = str(status or "")
+    return _day(s[len(LAST_LISTED):]) if s.lower().startswith(LAST_LISTED.lower()) else None
 
 
 # tried where a run of digits starts, not at each of its digits, and of at most 4 (#1186): int() refuses past 4,300
@@ -466,8 +477,13 @@ def _lay_out(key, g):
             same["sources"].append(x["source"])
         for k in ("end", "prescriber", "rxnorm"):
             same[k] = same[k] or x[k]
-        if x["status"] and (not same["status"] or _stopped(x["status"])):
-            same["status"] = x["status"]
+        if x["status"] and (not same["status"] or _stopped(x["status"]) or last_listed(same["status"])):
+            same["status"] = x["status"]   # (one source's list without it never ends what another's says)
+
+    live = [i for i, x in enumerate(merged) if not (x["end"] or _stopped(x["status"]) or last_listed(x["status"]))]
+    if live:   # still listed: what was last listed earlier, though dated later, isn't where its history ends
+        gone = [x for x in merged[live[-1]:] if last_listed(x["status"])]
+        merged = merged[:live[-1]] + gone + [x for x in merged[live[-1]:] if not last_listed(x["status"])]
 
     # the listings one of a later day took over from: of the same strength, or stopped, with the same instructions word for word
     over, later, wait, halted = set(), _Near(), [], set()
@@ -485,8 +501,10 @@ def _lay_out(key, g):
     spans, changes = [], []
     for i, x in enumerate(merged):
         nxt = next((m["t"] for m in merged[i + 1:] if m["t"] > x["t"]), None)
-        stopped = bool(x["end"]) or _stopped(x["status"])
-        to = x["end"] if x["end"] else x["t"] if stopped else nxt
+        gone = last_listed(x["status"])
+        end = x["end"] if not (gone and x["end"] and x["end"] > gone) else None   # its list since then hasn't got it
+        stopped = bool(end) or _stopped(x["status"])
+        to = end if end else x["t"] if stopped else nxt or gone
         if to and nxt and to > nxt:
             to, stopped = nxt, False   # a later listing takes over from its day
         to = max(to, x["t"]) if to else None
@@ -501,14 +519,15 @@ def _lay_out(key, g):
         prev = spans[-1] if spans else None
         if prev and prev["dose"].lower() == span["dose"].lower() and prev["title"].lower() == span["title"].lower() \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
-            prev.update({"to": span["to"], "open": span["open"], "stopped": span["stopped"], "status": span["status"] or prev["status"],
+            prev.update({"from": min(prev["from"], span["from"]), "to": span["to"], "open": span["open"], "stopped": span["stopped"], "status": span["status"] or prev["status"],
                          "prescriber": prev["prescriber"] or span["prescriber"], "rxnorm": prev["rxnorm"] or span["rxnorm"],
                          "ids": prev["ids"] + span["ids"],
                          "sources": prev["sources"] + [s for s in span["sources"] if s not in prev["sources"]],
                          **{k: span[k] for k in ("still", "until") if k in span}, "seen": span["from"]})
             continue
         if prev and (prev["dose"].lower() != span["dose"].lower() or prev["title"].lower() != span["title"].lower()) \
-                and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
+                and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"] \
+                and not (last_listed(prev["status"]) and prev["from"] >= span["from"]):
             changes.append({"t": span["from"], "from": _said(prev), "to": _said(span), "id": span["ids"][0]})
         spans.append(span)
 
