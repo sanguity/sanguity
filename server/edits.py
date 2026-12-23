@@ -466,9 +466,9 @@ def _apply_result_days(rd_rows, events, details, labs, days, draw=None):
     point_moves = []   # (series_dict, orig_p, to, edit_id); to: (its new day as written, its edit's (days, minutes))
 
     def moved_to(t, to):   # the time of the event a result is in, moved as far as it, onto its day as written
-        if callable(to[1]):   # (a draw's own date edit)
-            return _move_day(to[1](t), to[0])
         try:
+            if callable(to[1]):   # (a draw's own date edit)
+                return _move_day(to[1](t), to[0])
             return _move_day(shifted(t, *to[1]), to[0])
         except (ValueError, OverflowError):   # (an event whose own time isn't one: on the day alone)
             return _move_day(t, to[0])
@@ -696,6 +696,9 @@ def _apply_result_days(rd_rows, events, details, labs, days, draw=None):
     def _ensure_labday(imp, new_day, t, first_edit):
         existing = labdays_by.get((imp, new_day))
         if existing:
+            have = details.get(str(existing[0]["id"]))
+            if not (isinstance(have, dict) and isinstance(have.get("ids"), list)):   # (one that lists nothing, as imported)
+                details[str(existing[0]["id"])] = {**(have if isinstance(have, dict) else {"type": "labday"}), "ids": []}
             return existing[0]
         ld_id = fresh_id(SYNTH_BASE + first_edit * 2)
         ld_e = {"id": ld_id, "k": "lab", "imp": imp, "t": t,
