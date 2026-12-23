@@ -57,6 +57,7 @@
 .conn .walk-tag{color:var(--ink);background:color-mix(in srgb,var(--warn) 22%,var(--raised))}
 /* the Admin page (#167, admin.html): Settings' sidebar (main.sets), with Account's and Connected sources' cards */
 .adm .adm-dir{margin:var(--sp-1) 0 var(--sp-2);padding-left:var(--sp-4);font-size:var(--fs-3)}
+#pwHint{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--sp-3)}   /* the count under the hint where it can't fit beside it, as setup's */
 .adm .adm-gate{font-size:var(--fs-3);margin:var(--sp-2) 0 0}
 
 

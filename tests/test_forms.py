@@ -89,6 +89,29 @@ var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "
                       "Backups made before now stay as well.", said)
 
 
+class Password(unittest.TestCase):
+    """Settings' Password (account.js), a one-time password's replacing too."""
+    def refused(self, press, status=400, words="Use at least 12 characters."):
+        return page_js(f"""(async () => {{ acctLock(); const v = id => document.getElementById(id), type = (id, t) => {{ v(id).value = t; fire(v(id), "input"); }}, wait = async () => {{ for (let i = 0; i < 20; i++) await null; }};
+            const hint = () => v("pwHint").textContent, before = hint(); type("pwNew", "teapot12"); type("pwNew2", "teapot12"); const typed = hint(); v("{press}").focus();
+            fire(v("pwForm"), "submit"); await wait(); const n = v("pwNew"), e = v("pwErr");
+            const out = [before, typed, e.textContent, e.previousElementSibling === n.closest("label"), n.getAttribute("aria-invalid"), (n.getAttribute("aria-describedby") || "").split(" ").sort(), document.activeElement.id, v("pwMsg").textContent];
+            type("pwNew", "a much longer one"); out.push(hint()); return out; }})()""",
+                       ["util.js", "dates.js", "util-app.js", "groups.js", "account.js"], DOM_PAGE + page_html("settings.html") + f"""
+document.querySelector("#pwForm [type=submit]").id = "go"; document.getElementById("password").hidden = false;
+var ME = {{user: {{must_change_pw: true}}, password_min: 12}}, SgNav = {{lock() {{}}}}, say = (s, t, bad) => sayIn(document.querySelector(s), t, bad), sideFound = () => {{}};
+var call = async (path, how) => {{ if (how !== "POST") return {{}}; throw Object.assign(new Error({json.dumps(words)}), {{status: {status}}}); }};""")
+
+    def test_a_new_password_refused_says_so_at_its_field(self):
+        got = self.refused("go")
+        self.assertEqual(got, ["At least 12 characters. A few unrelated words make a strong password you can remember.0 of 12",
+                               "At least 12 characters. A few unrelated words make a strong password you can remember.8 of 12",
+                               "Use at least 12 characters.", True, "true", ["pwErr", "pwHint"], "pwNew", "",
+                               "At least 12 characters. A few unrelated words make a strong password you can remember. Long enough"])
+        self.assertEqual(self.refused("pwNew2")[2:7], got[2:6] + ["pwNew2"], "sent by Enter: focus stays where it was")
+        self.assertEqual(self.refused("go", 429, "Too many wrong passwords.")[2:8:5], ["", "Too many wrong passwords."], "what isn't about it, by the button")
+
+
 class ShareLinks(unittest.TestCase):
     def test_a_local_address_is_said_before_the_link_is_made(self):
         def form(at, base=None, sharing=None, then=""):
