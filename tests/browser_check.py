@@ -13466,6 +13466,8 @@ def idle_page_check(check, browser, base, cookies):
     # where it was, scrolled as it was and focus where it was
     ctx, pg, asked, st, th = signed_in()
     pg.set_viewport_size({"width": 390, "height": 800})
+    pg.wait_for_timeout(100)
+    pg.clock.run_for(1000)   # (the lists drawn again for the new width, before one of their controls is focused)
     was = pg.evaluate("""() => { scrollTo(0, 700); const b = [...document.querySelectorAll('main button, main a[href]')].find(b => b.getBoundingClientRect().top > 100
         && b.getBoundingClientRect().bottom < innerHeight); b.id ||= 'b1202'; b.focus({preventScroll: true}); return [scrollY, b.id, Math.round(b.getBoundingClientRect().top)]; }""")
     pg.clock.run_for(301000)   # (the server's sign-in not moved on: used elsewhere, as far as the page knows)
