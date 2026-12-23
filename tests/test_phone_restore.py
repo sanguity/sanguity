@@ -667,6 +667,12 @@ out["heard"] = heard.getvalue()
                                     "x.json.dumps = lambda v, r=x.json.dumps, **k: r({**v, 'pad': 'x' * 9**6} if 'revs' in v else v, **k)"),
                          [["NoRoom", None, pb.FULL_SAID, None]])
 
+        # and what it says where there's no room for the index of a log, as it looks at the data here
+        index = ("import sqlite3\nreal = sqlite3.connect\ndef no(p, *a, **k):\n    if '/data/sanguity.db' in str(p):\n"
+                 "        e = sqlite3.OperationalError('disk I/O error')\n        e.sqlite_errorcode = sqlite3.SQLITE_IOERR_SHMSIZE\n"
+                 "        raise e\n    return real(p, *a, **k)\nsqlite3.connect = no")
+        self.assertEqual(self.tried(home, [(FILE, w)], index), [["NoRoom", None, pb.FULL_SAID, None]])
+
     def test_too_little_room_is_said_first(self):
         # none at all; then as much as the archive needs, but not what's in it
         for free, said in ((0, r"This needs about .* free, and there's 0 bytes\."),

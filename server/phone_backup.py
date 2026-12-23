@@ -190,9 +190,10 @@ def _free():
 
 
 def _is_full(e):
-    """Whether e says the disk is full, from a file or from SQLite."""
+    """Whether e says the disk is full, from a file or from SQLite, which has another word for no room for a log's index."""
+    code = (getattr(e, "sqlite_errorcode", None) or 0) if isinstance(e, sqlite3.Error) else 0
     return (isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT)
-            or isinstance(e, sqlite3.Error) and (getattr(e, "sqlite_errorcode", None) or 0) & 0xff == sqlite3.SQLITE_FULL)
+            or code & 0xff == sqlite3.SQLITE_FULL or code == sqlite3.SQLITE_IOERR_SHMSIZE)
 
 
 def _why(e, need):
