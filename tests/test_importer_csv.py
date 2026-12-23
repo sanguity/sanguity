@@ -362,6 +362,32 @@ class Layouts(Written):
             self.assertFalse([w for w in warnings if "couldn't be read" in w], name)
         self.assertEqual([csv_labs.number(n) for n in nums], [None, 0.05, 1250, 12500], "Type them in's other records' numbers")
 
+    def test_a_value_not_fully_understood_is_kept_as_text(self):
+        """A number with more after it than its unit or a flag ("1l.9", "9 or 90") was cut to its first number, charted
+        and flagged by the range. Typed rows are read with read_row too."""
+        def read(value, unit=""):
+            row = {"test": "Probe", "date": "2025-01-01", "value": value, "unit": unit, "range": "3 - 500"}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"], r["flag"]
+        for value, unit in (("1l.9", "g/dL"), ("1O.2", "mmol/L"), ("9 or 90", "mg/dL"), ("0.9 to 1.1", "mg/dL"), ("4 repeat 14", "mmol/L"),
+                            ("13.8 see note 2", "g/dL"), ("1O", "g/dL"), ("1l", "L"), ("5.2 mmol/L", "mg/dL"), ("1.5 x10^3", "uL"),
+                            ("4.5x", "mmol/L"), ("1l.9", ""), ("1O.2 mmol/L", ""), ("1Og/dL", ""), ("1l g/dL", ""), ("1l/min", ""),
+                            ("9 or 90", ""), ("9 repeat/14", ""), ("4,5x", ""), ("1.5 x10^3", ""), ("2 fasting", "")):
+            self.assertEqual(read(value, unit), (None, unit, ""), (value, unit))
+        for value, unit, got in (("5.2 mg/dL", "", (5.2, "mg/dL", "")), ("5.2 mg/dl", "mg/dL", (5.2, "mg/dL", "")), ("180mg/dL", "", (180, "mg/dL", "")),
+                                 ("250 10^3/uL", "K/uL", (250, "K/uL", "")), ("250 x10E3/uL", "", (250, "x10E3/uL", "")),
+                                 ("6 10^9/L", "", (6, "10^9/L", "")), ("90 mL/min/1.73 m2", "", (90, "mL/min/1.73 m2", "")),
+                                 ("5.4 % of total Hgb", "", (5.4, "% of total Hgb", "")), ("12 mg/g creat", "", (12, "mg/g creat", "")),
+                                 ("4 /hpf", "", (4, "/hpf", "")), ("90 fL", "", (90, "fL", "")), ("15 mm/hr", "", (15, "mm/hr", "")),
+                                 ("30 mg/24 h", "", (30, "mg/24 h", "")), ("6 mIU/mL", "", (6, "mIU/mL", "")), ("2 L", "g/dL", (2, "g/dL", "L")),
+                                 ("600 mg/dL H", "mg/dL", (600, "mg/dL", "H")), ("5%", "", (5, "%", ""))):
+            self.assertEqual(read(value, unit), got, (value, unit))
+        f = self.write("n.csv", "Date,Test,Value,Unit,Range\n2025-01-01,Hemoglobin,1l.9,g/dL,13.5-17.5\n2025-01-02,Hemoglobin,14.2,g/dL,13.5-17.5\n")
+        out = csv_labs.parse(f)
+        s = out["data"]["labs"][0]
+        self.assertEqual(([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]), ([14.2], ["1l.9"]))
+        self.assertEqual(out["warnings"], ["1 value isn't a number, so it was kept as a text result, not charted: n.csv line 2 ('1l.9')."])
+
     def test_flag_column_wins_and_words(self):
         f = self.write("f.csv", "Date,Test,Value,Range,Flag\n2025-01-01,A,5,1-10,High\n2025-01-01,B,0.5,1-10,A\n"
                                 "2025-01-01,C,5,1-10,N\n2025-01-01,D,18.1 H,,\n")
