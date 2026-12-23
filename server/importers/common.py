@@ -4,7 +4,7 @@ Standard library only: build.py imports this module and must keep running on a b
 Everything here is a plain function of its arguments, so an importer can use any piece of it on its own.
 """
 import collections, contextlib, contextvars, functools, html, json, math, os, re
-from datetime import datetime
+from datetime import datetime, timezone
 
 # ------------------------------------------------------------------ dates, numbers, text
 
@@ -27,6 +27,15 @@ class NotRead(str):
         self = super().__new__(cls, text)
         self.file, self.why = file, why
         return self
+
+
+def instant(s):
+    """An instant with its time (ISO), as a time in UTC to compare; None for a date alone or what isn't one."""
+    try:
+        t = datetime.fromisoformat(s.replace("Z", "+00:00")) if isinstance(s, str) and len(s) > 10 else None
+        return t and (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 _whose = contextvars.ContextVar("whose", default=None)   # the list the people a parse meets are noted in, or None
