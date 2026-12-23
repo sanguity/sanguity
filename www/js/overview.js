@@ -363,12 +363,12 @@ function ovHomeLine(lastDraw) {
       ev.preventDefault(); pickTab("health"); }})] : []));
 }
 
-/* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): 6 months to All, or since the
+/* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): All to 6 months, or since the
    first milestone (only where it's before the latest draw), the featured trend drawn over it and Key labs' sparklines
    ("Trend in period") each up to its own latest result. Its own, not the records bar's (which the Overview hides):
    a lab opened from here opens on Labs at the same period (goSeries, #1681) */
 let ovSpan = "2y";
-const OV_SPANS = [["6m", "6 months", 182], ["1y", "1 year", 365], ["2y", "2 years", 730], ["all", "All", null]];
+const OV_SPANS = [["all", "All", null], ["2y", "2 years", 730], ["1y", "1 year", 365], ["6m", "6 months", 182]];   // in the records bar's order (core.js PRESETS)
 const ovSpans = end => { const pm = primaryMs(); return [...OV_SPANS, ...(pm && end && dayTs(pm.date) < end ? [["ms", "Since " + lcLabel(pm.label), null]] : [])]; };
 function ovSpanOf(end) {
   const sp = ovSpans(end);
