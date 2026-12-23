@@ -318,6 +318,13 @@ class HelpsPromises(unittest.TestCase):
             self.assertIn(w, text)
         self.assertIn("could give themselves access", " ".join(read("README.md").split()))
 
+    def test_backups_may_go_off_the_server(self):
+        text, readme = self.safe(), " ".join(read("README.md").split())
+        self.assertNotIn("Your records stay on the server that runs Sanguity.", text)
+        for w in ("encrypted copies of its backups to storage they choose", "can't read what's in them", "name medications only if"):
+            self.assertIn(w, text)
+        self.assertNotIn("Sanguity makes no outside requests and", readme)
+
 
 if __name__ == "__main__":
     unittest.main()

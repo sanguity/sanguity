@@ -949,11 +949,13 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
 
 ## Privacy and security
 
-- **Self-hosted only.** Your data stays on your server; Sanguity makes no outside requests and has no telemetry.
+- **Self-hosted only.** Your data is kept on your server. Sanguity has no telemetry, and makes no outside requests unless
+  someone here turns them on or asks for them. With [off-site copies](#off-site-copies) on, an encrypted copy of the
+  backups, every profile's records in it, goes to the storage an admin chose; that storage can't read what's in it.
   (A "?" beside a lab opens a short explanation of the test inside the app. Its "Read more" link, and a lab's "What is
   this test?" link, are opened by your browser, in a new tab, only when you follow them, and are the page's own address
   alone: nothing about the result or the person goes with them.)
-  Outside contact happens only when you ask for it: importing a pasted SMART Health Link (experimental) fetches it from its host
+  What makes outside contact: importing a pasted SMART Health Link (experimental) fetches it from its host
   (and, for a Health Card, the issuer's public keys) after you confirm, HTTPS only, and any other server the link
   names (its files elsewhere, a card's issuer) only once the page has named it and you've confirmed that too (#919);
   and, once an
