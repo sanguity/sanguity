@@ -1210,10 +1210,10 @@ def parse(files):
                 said, lo, hi, edge = f"{rep} {unit}".strip(), None, None, ""
         else:   # the series: lab-aliases.json's name when it knows the test (#1954), by a code of it it lists first
             spec = o.get("specimen") if isinstance(o.get("specimen"), dict) and isinstance(o["specimen"].get("reference", ""), str) else {}
-            where = (text_of((idx.get(spec, o) or {}).get("type")) or spec.get("display"), panel)
-            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc), *where)
+            of = text_of((idx.get(spec, o) or {}).get("type")) or spec.get("display")
+            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc), panel, specimen=of)
             if common.specimen_base(base):   # (in its key: a blood test's of the same code keeps its own)
-                apart = common.specimen_said(name, *where)
+                apart = common.specimen_said(name, panel, specimen=of)
         key = base
         s = labs.get(key)
         if s and s["unit"] and s_unit and unit_split(s["unit"]) != unit_split(s_unit):   # same name, other unit: keep apart (frozen: keys)

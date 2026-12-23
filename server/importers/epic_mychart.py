@@ -191,12 +191,12 @@ def _load_json(files, rel, out):
 
 # ------------------------------------------------------------------ test results
 
-def _series(out, name, unit, label, *where):
+def _series(out, name, unit, label, specimen, *panels):
     """The series a component goes into: its canonical name (lab-aliases.json) when the units agree with what's
     there, "<name> (<label>)" when they don't. "... (External)" names stay as they are until they're folded into
-    their canonical series at the end, as build.py does. where: the words of its specimen and its order (common.series_name:
+    their canonical series at the end, as build.py does. specimen, panels: the words of its specimen and its order (common.series_name:
     a urine glucose isn't the blood test's)."""
-    if (told := series_name(name, None, *where)) != name and specimen_base(told):
+    if (told := series_name(name, None, *panels, specimen=specimen)) != name and specimen_base(told):
         s = resolve_name(told, unit, label, out.labs)
         out.labs.setdefault(s, {"unit": unit, "pts": [], "txt": [], "code": None, "apart": True})
         return s
