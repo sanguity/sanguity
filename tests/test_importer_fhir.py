@@ -1115,6 +1115,41 @@ class Withdrawn(OneFile):
             self.parse(obs("a", status="entered-in-error"))
 
 
+class Said(OneFile):
+    def comments(self, out):
+        return [c for e in by_kind(out["data"], "labitem") for c in out["data"]["details"][e["id"]]["comments"]]
+
+    def test_a_labs_note_on_a_result_is_its_comment(self):
+        """What the lab notes on a result is among its comments, named where the report has other results."""
+        said = [{"text": "Specimen hemolyzed; result unreliable."}]
+        self.assertEqual(self.comments(self.parse(obs("a", note=said))), ["Specimen hemolyzed; result unreliable."])
+        out = self.parse(report("r", "a", "b"), obs("a", note=said), obs("b", "Sodium", 140, "2951-2"))
+        self.assertEqual(self.comments(out), ["Potassium: Specimen hemolyzed; result unreliable."])
+        self.assertEqual(self.comments(self.parse(obs("a", comment="Repeated and confirmed"))), ["Repeated and confirmed"])
+
+    def med(self, *doses):
+        out = self.parse({"resourceType": "MedicationRequest", "id": "m", "status": "active", "authoredOn": "2026-03-04",
+                          "medicationCodeableConcept": {"text": "Exampril"}, "dosageInstruction": list(doses)})
+        e, = by_kind(out["data"], "med")
+        return out["data"]["details"][e["id"]]["instructions"], len(out["warnings"])
+
+    def test_a_dose_given_only_in_parts_is_said_in_words(self):
+        """A dose with no text of its own is said from its parts; with a part not read, it isn't said in part, and a note
+        says so."""
+        mg = {"doseAndRate": [{"doseQuantity": {"value": 2.5, "unit": "mg"}}]}
+        every = lambda n, per, unit, **more: {"timing": {"repeat": {"frequency": n, "period": per, "periodUnit": unit, **more}}}   # noqa: E731
+        self.assertEqual(self.med({**mg, "route": {"text": "by mouth"}, **every(1, 1, "d")}), ("2.5 mg, by mouth, once a day", 0))
+        self.assertEqual(self.med({**mg, **every(2, 1, "d", boundsDuration={"value": 10, "code": "d"})}), ("2.5 mg, 2 times a day, for 10 days", 0))
+        self.assertEqual(self.med({**mg, **every(1, 8, "h"), "asNeededCodeableConcept": {"text": "pain"}}), ("2.5 mg, every 8 hours, as needed for pain", 0))
+        self.assertEqual(self.med({"text": "Take one daily", **mg}), ("Take one daily", 0))
+        self.assertEqual(self.med({**mg, "timing": {"code": {"coding": [{"code": "BID"}]}}}), ("2.5 mg, 2 times a day", 0))
+        for part in (every(1, 1, "wk", dayOfWeek=["mon"]), every(1, 1, "d", frequencyMax=3), {"maxDosePerPeriod": {}},
+                     {"doseAndRate": [{"rateQuantity": {"value": 5, "unit": "mL/h"}}]}, {"timing": {"event": ["2026-03-04"]}}, {"route": 7}):
+            with self.subTest(part):
+                self.assertEqual(self.med({**mg, **part}), ("", 1))
+        self.assertEqual(self.med(), ("", 0))
+
+
 class Versions(OneFile):
     def test_of_two_versions_of_a_result_the_newer_is_read(self):
         """The same Observation twice in one upload, as sent first and as corrected, is one result, whichever comes first."""
