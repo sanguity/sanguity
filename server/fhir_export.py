@@ -742,10 +742,11 @@ def _problems(b, data):
             crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower())
             system = {"SNOMED CT": "http://snomed.info/sct", "RxNorm": RXNORM}.get(p.get("system"), p.get("system")
                                                                                    if str(p.get("system") or "").startswith(("http", "urn:")) else None)
+            none = None if system and p.get("code") else problems.none_code(p)   # (none known: coded as that, never an allergy to it)
             yield _clean({"resourceType": "AllergyIntolerance", "id": b.rid("AllergyIntolerance", key),
                           "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
-                          "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding(system, p.get("code")) if system else None),
+                          "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding("http://snomed.info/sct", none) if none else coding(system, p.get("code")) if system else None),
                           "patient": b.subject(), "onsetDateTime": date,
                           "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
                                         "severity": sev if sev in ("mild", "moderate", "severe") else None}] if told else []})
