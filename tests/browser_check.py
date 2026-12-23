@@ -25271,8 +25271,12 @@ def doc_rule_words_1401_check(check, browser, base, cookies):
         one = says()
         page.fill("#drWords", "Harbor Lantern Health Plan")
         many = says()
+        heard = "(document.getElementById('sgStatus')?.textContent || '').includes('any one of these')"
+        early = js(heard)
+        page.wait_for_function(heard, timeout=5000)
+        check("…shown at once, and announced only after a pause in typing (#1401)", many[1] != "" and early is False, [many, early])
         check("a rule's form, Has “Any of these words” and more than one word typed: said at once, politely, in the words typed (#1401)",
-              one == ["status", "", False] and many == ["status", "Matches a document with any one of these: Harbor, Lantern, Health, "
+              one == [None, "", False] and many == [None, "Matches a document with any one of these: Harbor, Lantern, Health, "
                                                         "Plan. For the whole name, choose This phrase.", True], [one, many])
         page.select_option("#drMatch", "phrase")
         phrase = says()
@@ -25286,7 +25290,7 @@ def doc_rule_words_1401_check(check, browser, base, cookies):
             page.wait_for_timeout(200)
             found += phone_fits(page, f"Document rules' form saying what Any does, {w} px") if w == 320 else axe_check(page, "Document rules' form saying what Any does")[0]
         check("…gone for This phrase and All of these words, back for Any; it fits 320 px and axe finds nothing serious (#1401)",
-              phrase == ["status", "", False] and alls == ["status", "", False] and back == many and not found, [phrase, alls, back, found])
+              phrase == [None, "", False] and alls == [None, "", False] and back == many and not found, [phrase, alls, back, found])
         page.click("#drForm button:text-is('Cancel')")
         rid = js(f"""api('profiles/{pid}/doc-rules', {{method: 'POST', body: JSON.stringify({{words: 'harbor', field: 'name', kind: 'bill'}})}})
             .then(r => r.json()).then(j => j.rules[0].id)""")
@@ -25501,6 +25505,26 @@ def doc_signed_out_1400_check(check, browser, base, cookies):
                   got[1] == go and got[0].startswith("Your sign-in has ended. ") and kept == ["harbor", True], [got, kept])
             ctx.add_cookies(mine)
             page.click("#setBar button:text-is('Discard')") if new else page.fill(field, "")
+
+        r = page.request.post(f"{base}/api/profiles/{pid}/doc-tags", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
+                              data=json.dumps({"name": "Teeth (fictional)", "colour": 2}))
+        tag = r.json()["tag"]["id"]
+        page.reload()
+        page.wait_for_selector(f"#dtColour{tag}", timeout=20000)
+        ctx.clear_cookies()
+        page.select_option(f"#dtColour{tag}", "5")
+        said("#doctagsMsg")
+        colour = js(f"document.getElementById('dtColour{tag}').value")
+        page.click("#doctagsBody [data-act=r]")
+        page.fill("#dtRename", "Molars (fictional)")
+        page.click("dialog.sg-ask[open] button:text-is('Rename')")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask[open]') && document.getElementById('doctagsMsg').textContent.includes('Rename again')", timeout=10000)
+        page.click("#doctagsBody [data-act=r]")
+        again = js("document.getElementById('dtRename').value")
+        page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+        ctx.add_cookies(mine)
+        check("…a tag's colour refused goes back to the saved one, so choosing it again sends it, and a refused Rename offers the typed name again (#1400)",
+              colour == "2" and again == "Molars (fictional)", [colour, again])
     except Exception as e:
         check("What the Documents actions say once the sign-in has ended (#1400) ran", False, stopped(e))
     finally:
@@ -25542,6 +25566,139 @@ def doc_rules_link_1401_check(check, browser, base, cookies):
     except Exception as e:
         check("The link to Document rules from Documents (#1401) ran", False, stopped(e))
     finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
+def doc_waiting_1401_check(check, browser, base, cookies):
+    """(#1401) The wait for a document still to be read: time away doesn't use up its limit and it asks once on return;
+    words being typed in the facets and an open "Text in this PDF" are left as they are; a refused list ends it; the
+    count stays right. The list's and the text's answers are the check's, on a new profile of the owner's (deleted
+    after). Returns script errors."""
+    errs, name, held = [], "Zed 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    hdr = {"X-Sanguity": "1", "Content-Type": "application/json"}
+    waiting, asked, texts, state = set(), [], [], {"status": 200, "text": "waiting"}
+
+    def listing(route):
+        asked.append(1)
+        if state["status"] != 200:
+            return route.fulfill(status=state["status"], content_type="application/json", body='{"detail": "fictional"}')
+        got = route.fetch()
+        j = got.json()
+        for d in j["docs"]:
+            d["reading"] = d["doc"] in waiting
+            d["text"] = "waiting" if d["doc"] in waiting else "found"
+        route.fulfill(response=got, json=j)
+
+    def text(route):
+        texts.append(route.request.headers.get("x-sanguity-background"))
+        body = {"state": state["text"]}
+        if state["text"] == "found":
+            body.update(source="layer", text="Fictional words", pages=1, read=1, capped=None, max_pages=50, max_minutes=10)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    said = "(document.getElementById('docReading')?.textContent || '')"
+    try:
+        pid = docs1401_profile(page, base, name, ["letter one 1401", "letter two 1401", "letter six 1401"], held)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        one = docs["letter one 1401"]
+        page.wait_for_timeout(2500)
+        page.route(f"**/api/profiles/{pid}/documents", listing)
+        page.route(f"**/api/profiles/{pid}/document-text/*", text)
+
+        def begin(*ids):
+            waiting.clear()
+            waiting.update(ids or [one])
+            state.update(status=200)
+            js("() => { closeDrawer(); clearTimeout(docWait?.timer); docWait = null; docList = null; docLoad(); }")
+            page.wait_for_function(f"{said}.startsWith('Reading')", timeout=10000)
+
+        def rules_set(kind):
+            r = page.request.put(f"{base}/api/profiles/{pid}/documents/{one}/details", headers=hdr, data=json.dumps({"kind": kind}))
+            assert r.ok, r.status
+        row = f"document.querySelector('#docList .doc-row[data-doc=\"{one}\"]')"
+        hide = "h => { if (h) Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); else delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }"
+        later = "() => { window.now1401 ||= Date.now.bind(Date); const n = window.now1401; Date.now = () => n() + 600000; }"
+        back = "() => { Date.now = window.now1401; }"
+        for how, away, come in (("hidden", lambda: js(hide, True), lambda: js(hide, False)),
+                                ("another tab shown", lambda: js("switchTab('timeline')"), lambda: js("switchTab('documents')"))):
+            begin()
+            away()
+            js(later)
+            waiting.clear()
+            n = len(asked)
+            come()
+            try:
+                page.wait_for_function(f"{said} === ''", timeout=10000)
+            except Exception:
+                pass
+            got = [js(said), len(asked) > n]
+            js(back)
+            check(f"…ten minutes with the page {how}: asked once on return, and a document read by then isn't called unread (#1401)",
+                  got == ["", True], got)
+
+        begin()
+        page.click("#dvSaveOpen")
+        page.click("#dvName")
+        page.keyboard.type("Den")
+        rules_set("insurance")
+        waiting.clear()
+        page.wait_for_function(f"{row}.textContent.includes('Insurance')", timeout=20000)
+        page.keyboard.type("tal")
+        got = js("[document.getElementById('dvName').value, document.activeElement.id]")
+        check("…a name being typed for a saved view keeps its caret as the facets are drawn again (#1401)", got == ["Dental", "dvName"], got)
+        page.click("#dvCancel")
+
+        begin(*docs.values())
+        three = [js(said), js("document.getElementById('docReading').getAttribute('role')")]
+        waiting.discard(docs["letter six 1401"])
+        waiting.discard(docs["letter two 1401"])
+        try:
+            page.wait_for_function(f"{said} === 'Reading its text…'", timeout=15000)
+        except Exception:
+            pass
+        got = three + [js(said)]
+        check("…the count of documents being read stays right on screen, without each count announced (#1401)",
+              got == ["Reading the text of 3 documents…", None, "Reading its text…"], got)
+
+        state["text"] = "found"
+        begin()
+        page.click(f"#docList .doc-row[data-doc='{one}']")
+        page.wait_for_selector("#drawer.open .doc-text summary", timeout=15000)
+        page.click("#drawer .doc-text summary")
+        waiting.clear()
+        page.wait_for_function(f"{said} === ''", timeout=20000)
+        page.wait_for_timeout(800)
+        got = js("[!!document.querySelector('#drawer .doc-text details')?.open, document.activeElement === document.querySelector('#drawer .doc-text summary')]")
+        check("…an open “Text in this PDF” already showing the words stays open, focus kept (#1401)", got == [True, True], got)
+
+        state["text"] = "waiting"
+        del texts[:]
+        begin()
+        page.click(f"#docList .doc-row[data-doc='{one}']")
+        page.wait_for_selector("#drawer.open .doc-text .hint, #drawer.open .doc-text p", timeout=15000)
+        state["text"] = "found"
+        waiting.clear()
+        page.wait_for_selector("#drawer.open .doc-text summary", timeout=20000)
+        check("…the panel's text, asked again by the page itself, is asked in the background (#1401)", texts == [None, "1"], texts)
+
+        for status in (401, 403, 404):
+            begin()
+            state["status"] = status
+            n = len(asked)
+            page.wait_for_timeout(7000)
+            got = [len(asked) - n, js(said)]
+            check(f"…a list answered {status} is not asked again, and “Reading its text…” goes (#1401)", got == [1, ""], got)
+    except Exception as e:
+        check("The wait for a document being read (#1401) ran", False, stopped(e))
+    finally:
+        page.unroute_all(behavior="ignoreErrors")
         if held.get("pid"):
             docs1401_gone(page, base, held["pid"], name)
         ctx.close()
@@ -47659,6 +47816,8 @@ def main():
             check("…and no script fails once the sign-in has ended on Documents (#1400)", not errs_doc_signed_out_1400_check, errs_doc_signed_out_1400_check)
             errs_doc_rules_link_1401_check = doc_rules_link_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in the link to Document rules (#1401)", not errs_doc_rules_link_1401_check, errs_doc_rules_link_1401_check)
+            errs1401w = doc_waiting_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails while waiting for a document to be read (#1401)", not errs1401w, errs1401w)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
