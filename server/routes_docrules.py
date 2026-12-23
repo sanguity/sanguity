@@ -16,7 +16,8 @@
                                                         ({"change": "rule", "count": 1})
   POST   /api/profiles/{pid}/doc-rules/{rid}/apply      editors and up: the rule run on every document of the profile
                                                         (off or not), {dry}: with dry, what it would change ({"would":
-                                                        {docs, tags, kind, from}}, nothing written); else changed
+                                                        {docs, tags, kind, from}}, nothing written; with titles, "titles", the first ten
+                                                        it would change); else changed
                                                         ({"changed", "undo": {rule, apply, sig}}), logged as a count
                                                         ({"change": "rule", "count": n, "apply": true}) when one changed
   POST   /api/profiles/{pid}/doc-rules/{rid}/undo       editors and up: an Apply undone, {undo} (apply's own, signed):
@@ -97,6 +98,7 @@ def delete_doc_rule(pid: int, rid: int, request: Request, s=Depends(user), db=De
 
 class Apply(BaseModel):
     dry: StrictBool = False
+    titles: StrictBool = False   # with dry: also the titles of the first documents it would change
 
 
 class Undo(BaseModel):
@@ -113,7 +115,7 @@ def apply_doc_rule(pid: int, rid: int, body: Apply, request: Request, s=Depends(
     need(db, s, pid, "editor")
     try:
         if body.dry:   # what it would change: nothing written, nothing logged
-            return docrules.apply(db, pid, rid, s["id"], True)
+            return docrules.apply(db, pid, rid, s["id"], True, named=body.titles)
         found = docrules.matching(db, pid, rid)   # the reading (each text alone) before the write lock: only the writes hold it
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed while it was read

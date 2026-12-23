@@ -88,6 +88,8 @@
 #docrules .dr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--sp-3)}
 #docrules .dr-f{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
 #docrules .dr-f>:is(input,select){width:100%;min-width:0}
+#docrules .dr-any{overflow-wrap:anywhere}
+.sg-ask .dr-named{margin:var(--sp-2) 0 0;padding-left:var(--sp-5);overflow-wrap:anywhere}
 #docrules .dr-tags{margin:0;padding:0;border:0;min-width:0}
 #docrules .dr-tags>legend{padding:0;margin-bottom:var(--sp-1)}
 #docrules .dr-form>.row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:0}

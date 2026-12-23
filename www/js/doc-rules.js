@@ -134,6 +134,14 @@ async function drDraw(p, focus) {
   }
 }
 
+/* what Has “Any of these words” does with more than one word, said in the words typed (each once, capitals ignored, as
+   the server matches them); "" for one word, or another Has */
+function drAnySaid(match, typed) {
+  const seen = new Map();
+  for (const w of match === "any" ? typed.match(/[\p{L}\p{N}]+/gu) || [] : []) if (!seen.has(w.toLowerCase())) seen.set(w.toLowerCase(), w);
+  return seen.size > 1 ? `Matches a document with any one of these: ${[...seen.values()].join(", ")}. For the whole name, choose This phrase.` : "";
+}
+
 /* the form, New rule's (rule null) or Edit's (filled as the rule is kept): Look in, Has, Words, Add tags (the profile's,
    a checkbox each), Set Kind, Set From, On; Save rule and Cancel. Words typed mark the card changed */
 function drForm(p, rule, tags, kinds) {
@@ -143,6 +151,11 @@ function drForm(p, rule, tags, kinds) {
   const match = select("drMatch", [["any", "Any of these words"], ["all", "All of these words"], ["phrase", "This phrase"]], rule?.match || "any");
   const words = el("input", {type: "text", id: "drWords", maxlength: "200", autocomplete: "off", spellcheck: "false", "aria-describedby": "drWordsHint"});
   words.value = rule?.words || "";
+  const any = el("p", {class: "hint dr-any", id: "drAny", role: "status"});   // (in the page empty, so what it says next is heard)
+  const sayAny = () => { const t = drAnySaid(match.value, words.value); if (any.textContent !== t) any.textContent = t; };
+  words.addEventListener("input", sayAny);
+  match.addEventListener("change", sayAny);
+  sayAny();
   const had = new Set(rule?.tags || []);
   const picks = tags.length ? el("div", {class: "tag-picks"}, ...tags.map(t => el("label", {class: "check"},
     el("input", {type: "checkbox", class: "dr-tag", id: "drTag" + t.id, value: String(t.id), checked: had.has(t.id) || null}), docTagChip(t))))
@@ -154,7 +167,7 @@ function drForm(p, rule, tags, kinds) {
   const form = el("form", {id: "drForm", class: "dr-form", "aria-labelledby": "drFormHd", onsubmit: ev => { ev.preventDefault(); drSave(); }},
     el("h3", {class: "sub", id: "drFormHd", text: rule ? "Edit rule" : "New rule"}),
     el("div", {class: "dr-fields"}, field("Look in", look), field("Has", match),
-      field("Words", words, el("p", {class: "hint", id: "drWordsHint", text: "Whole words, capitals ignored: “shield” doesn't find “shields”."}))),
+      field("Words", words, el("p", {class: "hint", id: "drWordsHint", text: "Whole words, capitals ignored: “shield” doesn't find “shields”."}), any)),
     el("fieldset", {class: "dr-tags"}, el("legend", {text: "Add tags"}), picks),
     el("div", {class: "dr-fields"}, field("Set Kind", kind), field("Set From", from)),
     el("label", {class: "check dr-on"}, on, "On: runs on each document added"),
@@ -237,7 +250,7 @@ async function drApply(p, r, btn) {
   const busy = on => { for (const a of ["aria-disabled", "aria-busy"]) if (on) btn.setAttribute(a, "true"); else btn.removeAttribute(a); };
   const run = async dry => {
     busy(true);
-    try { return await drCall(`profiles/${p.id}/doc-rules/${r.id}/apply`, "POST", {dry}); }
+    try { return await drCall(`profiles/${p.id}/doc-rules/${r.id}/apply`, "POST", dry ? {dry, titles: true} : {dry}); }
     catch (e) { say(e.message, true); return null; }
     finally { busy(false); }
   };
@@ -245,7 +258,10 @@ async function drApply(p, r, btn) {
   if (!d) return;
   const w = d.would || {};
   if (!w.docs) { say("No document would change: none has its words, or each one that has them is set already."); return; }
-  if (!await ask({title: `Apply “${r.label}” to existing documents?`, message: drWould(w) + " What someone set by hand stays as it is.", action: "Apply"})) return;
+  const titles = Array.isArray(d.titles) ? d.titles : [], more = w.docs - titles.length;
+  const named = titles.length ? el("ul", {class: "dr-named"}, ...titles.map(t => el("li", {text: t})),
+    more > 0 ? el("li", {text: `and ${more.toLocaleString("en-US")} more`}) : null) : null;
+  if (!await ask({title: `Apply “${r.label}” to existing documents?`, message: [drWould(w) + " What someone set by hand stays as it is.", named], action: "Apply"})) return;
   const got = await run(false);
   if (!got) return;
   const text = `Changed ${drDocs(got.changed)}.`;
