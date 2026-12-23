@@ -1089,6 +1089,10 @@ class PageWords(unittest.TestCase):
                                ["not counted: the fills don't give a days' supply or quantity", ""],
                                ["", ""], ["counted to D2026-11-01", ""]])   # (turned off, ended: never a card row, said elsewhere)
 
+    def test_a_current_row_says_when_the_count_is_by_the_schedule(self):   # beside "last fill for 30 days", which may give another day
+        e = self.e(basis="units", days_left=4, end="2026-12-15", left=8, unit="tablet")
+        self.assertEqual(self.js(f"supplyCurrentSays({json.dumps(e)})"), " · about 4 days left, by the schedule and the doses logged")
+
     def test_where_a_count_comes_from(self):
         e, row = self.e, {"usual_days": 45, "usual_qty": {"amount": 60, "unit": "tablets"},
                           "counts": [{"day": "2026-12-01", "amount": 20, "unit": "tablets"}, {"day": "2026-12-10", "amount": 12, "unit": "tablets"}]}
