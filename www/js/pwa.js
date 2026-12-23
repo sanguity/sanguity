@@ -352,6 +352,12 @@ const SgIdle = (() => {
     cover();   // out of sight before the answer: what it shows may be signed out
     ask(true);
   }
+  // the kept copy's end (offline.js): as the sign-in's own end, unless the server has said since whose sign-in this is
+  function copyOver() {
+    if (who || asking || kept) return;
+    cover();
+    ask(true);
+  }
   // hiding the page tears its layout down: where it was scrolled to and what had focus are kept, and put back with it
   function cover() {
     unwarn();   // (focus back where it was first: kept below)
@@ -461,7 +467,7 @@ const SgIdle = (() => {
   addEventListener("pageshow", e => { if (e.persisted) shown(); });
   if (SgLogout.ch) SgLogout.ch.addEventListener("message", ({data}) => { if (data && data.in) shown(true); });
   addEventListener("focus", () => { if (signInLost && !kept) same().catch(() => {}); });   // (two windows side by side: never hidden)
-  return {check, same};
+  return {check, same, copyOver};
 })();
 
 /* the browser's bar in the app's colours, light or dark, following the page's own theme switch too */
