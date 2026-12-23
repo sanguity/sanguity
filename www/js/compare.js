@@ -15,11 +15,13 @@ const cmpPct = v => (Math.round(v) < 0 ? "−" : "") + Math.abs(Math.round(v)) +
 /* a result's place in words, said as a bound where its value is one (#752): "<5" against 0–5 is "<100%", not 100% */
 const cmpPlace = p => (BOUND_WORD[rangeCmp(p[5])] || "") + cmpPct(ckPos(p));
 /* and where that is in words, of its place alone ("in the lower third (20%)", "above it (117%)"): a percent by itself
-   read as a score. A bound's place isn't known, so its percent alone, but where it's past the limit whatever it is */
+   read as a score. The words go by the place itself, not its rounded percent: 401 against 150–400 is "above it (over
+   100%)". A bound's place isn't known, so its percent alone, but where it's past the limit whatever it is */
 function cmpWhere(p) {
-  const v = Math.round(ckPos(p)), c = rangeCmp(p[5]), pct = cmpPlace(p);
-  if (c && !(c[0] === ">" ? v > 100 : v < 0)) return pct;
-  return `${v < 0 ? "below it" : v > 100 ? "above it" : !v ? "at its low limit" : v === 100 ? "at its high limit" : `in the ${v <= 33 ? "lower" : v < 67 ? "middle" : "upper"} third`} (${pct})`;
+  const v = ckPos(p), c = rangeCmp(p[5]), r = Math.round(v), edge = r === 0 || r === 100;
+  if (c) return (c[0] === ">" ? v > 100 || c === ">" && v === 100 : v < 0 || c === "<" && v === 0) ? `${c[0] === ">" ? "above" : "below"} it (${cmpPlace(p)})` : cmpPlace(p);
+  const pct = edge && v !== r ? `${v > r ? "over" : "under"} ${r ? 100 : 0}%` : cmpPct(v);
+  return `${v < 0 ? "below it" : v > 100 ? "above it" : v === 0 ? "at its low limit" : v === 100 ? "at its high limit" : `in the ${v < 100 / 3 ? "lower" : v <= 200 / 3 ? "middle" : "upper"} third`} (${pct})`;
 }
 const cmpMed = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 const CMP_SLOT = ["Lab 1 of 3: a solid line, dots", "Lab 2 of 3: a dashed line, squares", "Lab 3 of 3: a dotted line, rings"];

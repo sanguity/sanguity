@@ -2057,6 +2057,11 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got, [f"Latest place in its range: Hemoglobin {w}." for w in (
             "in the lower third (20%)", "in the middle third (50%)", "in the upper third (88%)", "above it (125%)", "below it (\u221225%)", "at its low limit (0%)", "at its high limit (100%)",
             "<25%", "2 results: in the lower third (25%); in the middle third (50%)")])
+        # beside a limit: which side of it the result itself is, never what its rounded percent says
+        got = page_js("""[[401], [149], [400], [150], [151], [399], [149, "<149"], [150, "<150"], [400, ">400"], [400, ">=400"]].map(([v, as]) =>
+          cmpWhere([null, v, 150, 400, "", as || String(v)]))""", [*SAY_FILES, "compare.js"], SAY_PAGE + self.CMP)
+        self.assertEqual(got, ["above it (over 100%)", "below it (under 0%)", "at its high limit (100%)", "at its low limit (0%)", "in the lower third (over 0%)", "in the upper third (under 100%)",
+                               "below it (<0%)", "below it (<0%)", "above it (>100%)", "\u2265100%"])
 
     def test_compares_band_is_named_whole_in_larger_text(self):
         got = page_js("""(() => { var ckK = () => 1, labelW = t => t.length * 10; %s
