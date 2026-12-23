@@ -194,6 +194,7 @@ class Insurers(Written):
               "balance": {"patientResponsibility": {"value": "$1,142.00"}, "totalBilledAmount": "$2,000", "healthPlanPays": "1,2,3"}}], "details": {}}))
         self.assertEqual([uhc["data"]["costs"][0][k] for k in ("billed", "paid", "owe")], [2000.0, 0.0, 1142.0])
         self.assertEqual(uhc["warnings"], ["1 amount in the file couldn't be read, so it counts as $0."])
+        self.assertIsInstance(uhc["warnings"][0], Check, "shown open in the review: the claim's amounts are to be checked")
 
     def test_an_amount_too_large_to_be_one(self):   # release 0.3.0 security pass
         """An amount past common.MAX_MONEY ($1,000,000,000,000) was read as 0.0, so a claim billed 1e308 looked fully
@@ -322,6 +323,18 @@ class Spreadsheet(Written):
             self.assertIsInstance(w, Check)
             self.assertIn("in EUR", w)
             self.assertIn("converts no currency", w)
+
+    def test_a_currency_in_words_is_named_as_not_read(self):
+        """A Currency column whose cells aren't all a code or a sign is named among the columns not read; no word is a code."""
+        head = "Service date,Provider,Billed,Plan paid,You owe,Currency\n2026-04-03,Lakeside Clinic,100,60,40,{}\n"
+        said = lambda cell: list(claims_csv.parse(self.write("eob.csv", head.format(cell)))["warnings"])   # noqa: E731
+        for cell in ("Euro", "Canadian Dollar", "Swiss franc", "Not set"):
+            self.assertEqual(said(cell), ["eob.csv: column not read: Currency."], cell)
+        for cell in ("", "usd", "$", "US$"):
+            self.assertEqual(said(cell), [], cell)
+        for cell in ("eur", "€"):
+            w, = said(cell)
+            self.assertIn("in EUR", w)
 
     def test_duplicate_rows(self):
         row = "2026-05-01,Dr. Rowan Pike,Office visit,99213,120,80,40\n"

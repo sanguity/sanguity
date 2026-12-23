@@ -61,9 +61,14 @@ def money(x):
 _CURRENCIES = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 
 
+def currency_cell(text):
+    """The currency code a Currency column's cell is, as a code ("eur") or a sign ("€"); None for words ("Euro", "Not set")."""
+    t = str(text or "").strip().upper()
+    return _CURRENCIES.get(t) or (t if re.fullmatch(r"[A-Z]{3}", t) else None)
+
+
 def currency_of(text):
-    """The currency code an amount as written ("€12.50", "12.50 GBP") or a Currency column's cell ("eur") names; None
-    for none said."""
+    """The currency code an amount as written ("€12.50", "12.50 GBP") names; None for none said."""
     m = re.search(r"US\$|[$€£¥]|\b[A-Z]{3}\b", str(text or "").upper())
     return _CURRENCIES.get(m[0], m[0]) if m else None
 
@@ -354,8 +359,8 @@ class Claims:
         if (big := sum(c.get(k) is None for c in self.costs for k in ("billed", "paid", "owe"))):
             self.warnings.append(too_large_left_out(big))
         if self.unread:
-            self.warnings.append(f"{self.unread} amount{'s' if self.unread != 1 else ''} in the file couldn't be read, so "
-                                 f"{'they count' if self.unread != 1 else 'it counts'} as $0.")
+            self.warnings.append(Check(f"{self.unread} amount{'s' if self.unread != 1 else ''} in the file couldn't be read, so "
+                                       f"{'they count' if self.unread != 1 else 'it counts'} as $0."))
         self.warnings += self.left_out()
         if skipped_no_date:
             self.warnings.append(f"{skipped_no_date} claim{'s' if skipped_no_date != 1 else ''} had no service date and "
@@ -424,4 +429,4 @@ def head(path, n=64 * 1024):
         return f.read(n).decode("utf-8", "replace")
 
 
-__all__ = ["money", "unread", "currency_of", "currency_said", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "stage", "is_facility"]
+__all__ = ["money", "unread", "currency_cell", "currency_of", "currency_said", "deductible", "code_category", "care_category", "nice_drug", "hkey", "claim_keys", "Claims", "iso", "voided", "negatives", "stage", "is_facility"]

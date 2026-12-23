@@ -29,7 +29,8 @@ import io
 import re
 
 from . import csv_labs as _csv
-from ._claims import DENIED as _DENIED, Claims, currency_of, currency_said, hkey, nice_drug, stage
+from ._claims import DENIED as _DENIED, Claims, currency_cell, currency_of, currency_said, hkey, nice_drug, stage
+from ._payments import REREAD
 from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
 
 NAME = "claims-csv"
@@ -187,9 +188,16 @@ def currency_column(header, cols):
     return next((i for i, h in enumerate(header) if i not in cols.values() and _csv._norm(h) in ("currency", "currency code")), None)
 
 
+def currency_read(column, rows):
+    """The Currency column's index where each of its filled cells is a code or a sign, else None: named among those not read."""
+    if column is None or any(column < len(c) and c[column].strip() and not currency_cell(c[column]) for _, c in rows):
+        return None
+    return column
+
+
 def row_currencies(cells, column, amounts):
     """The currencies a row names: in its Currency column (column: its index, or None), else by its amounts' own signs."""
-    said = currency_of(cells[column]) if column is not None and column < len(cells) else None
+    said = currency_cell(cells[column]) if column is not None and column < len(cells) else None
     return {said} if said else {currency_of(a) for a in amounts}
 
 
@@ -226,14 +234,15 @@ def _not_read(warn, rel, header, cols, rows, also=()):
 _MONEY_JUNK = re.compile(r"[$€£¥\s]|USD|EUR|GBP", re.I)
 
 
-def _money(s, decimal_comma):
-    """An amount from "$1,234.56", "1.234,56", "(12.00)" or "-12"; 0.0 for "" or "-"; None when unreadable."""
+def _money(s, decimal_comma, before=False):
+    """An amount from "$1,234.56", "1.234,56", "(12.00)" or "-12"; 0.0 for "" or "-"; None when unreadable. before: as
+    it was read until 0.4.0 ("1.250" beside decimal commas as 1.25), which source keys made of amounts go on holding."""
     s = _MONEY_JUNK.sub("", s or "")
     neg = s.startswith("(") and s.endswith(")")
     s = s.strip("()")
     if s in ("", "-", "—", "–", "n/a", "N/A"):
         return 0.0
-    if decimal_comma and re.fullmatch(r"[-+]?[1-9][0-9]{0,2}(?:\.[0-9]{3})+", s):   # "1.250" beside "1.250,00": in thousands, as money has two decimals
+    if decimal_comma and not before and re.fullmatch(r"[-+]?[1-9][0-9]{0,2}(?:\.[0-9]{3})+", s):   # "1.250" beside "1.250,00": in thousands, as money has two decimals
         s = s.replace(".", "")
     x = number_text(s, decimal_comma)
     if x is None:
@@ -256,7 +265,7 @@ def parse(files, mapping=None, insurer=None):
             errors.append((rel, str(e)))
             continue
         currency = currency_column(header, cols)
-        _not_read(warn, rel, header, cols, rows, {currency})
+        _not_read(warn, rel, header, cols, rows, {currency_read(currency, rows)})
         found.append((rel, rows, cols, currency))
     if not found:
         if errors:
@@ -304,6 +313,7 @@ def parse(files, mapping=None, insurer=None):
             row = {"t": t, "end": end, "provider": get(cells, "provider"), "desc": get(cells, "desc"),
                    "code": get(cells, "code"), "status": get(cells, "status"), "kind": get(cells, "kind"),
                    "insurer": get(cells, "insurer"), "claim": get(cells, "claim"), **amt}
+            row["was"] = {f: _money(get(cells, f), decimal_comma, before=True) for f in amt if amt[f] is not None}
             group = ("claim", row["insurer"], row["claim"]) if row["claim"] else ("row", rel, line)
             claims.setdefault(group, []).append((rel, row))
 
@@ -343,7 +353,7 @@ def _add(out, rows, default_insurer, void):
     date = t[:10]
     last = max((r["end"] or r["t"]) for r in rows)[:10]
     billed, paid, owe = (round(sum(r[f] for r in rows), 2) for f in ("billed", "paid", "owe"))
-    was = (billed, paid, owe)   # its key without a claim number, the same once it's voided
+    was = (round(sum(r["was"][f] for r in rows), 2) for f in ("billed", "paid", "owe"))   # its key without a claim number, the same once it's voided
     ded = round(sum(r["ded"] or 0.0 for r in rows), 2) if any(r["ded"] is not None for r in rows) else None
     if void:
         billed = paid = owe = 0.0
@@ -361,6 +371,9 @@ def _add(out, rows, default_insurer, void):
     if not key:
         return
     out.voided += void
+    read = {name: r["was"][f] for r in rows for f, name in (("billed", "billed"), ("paid", "paid"), ("owe", "owe"), ("ded", "ded"), ("ded", "deductible"))
+            if f in r["was"] and r["was"][f] != r[f]}
+    reread = {REREAD: read} if read and not claim_id and not void else {}   # (without a number a claim is one row; a voided one's $0 corrects nothing)
     pharmacy = any(_PHARMACY.search(r["kind"]) for r in rows) or "pharmacy" in [r["kind"].lower() for r in rows]
     if pharmacy:
         name = first["desc"]
@@ -368,7 +381,7 @@ def _add(out, rows, default_insurer, void):
         i = out.add(t, "rx", drug, " · ".join(x for x in ["Pharmacy fill", prov, insurer] if x),
                     {"type": "claim", "insurer": insurer, "kind": "Pharmacy", "drug": name or None, "provider": prov or None,
                      "claimId": claim_id, "billed": billed, "paid": paid, "owe": owe, "status": status,
-                     **({"deductible": ded} if ded is not None else {})}, key, abn=1 if denied else None)
+                     **({"deductible": ded} if ded is not None else {})}, key, abn=1 if denied else None, **reread)
         out.cost(i, date, insurer, billed, paid, owe, status, "pharmacy", "Pharmacy", prov, drug, ded=ded)
         return
     lines = [{"date": (r["end"] or r["t"])[:10], "desc": r["desc"][:140], "code": r["code"], "billed": r["billed"], "denied": []}
@@ -379,5 +392,5 @@ def _add(out, rows, default_insurer, void):
     if last != date:
         detail["end"] = last
     i = out.add(t, "claim", title, " · ".join(x for x in [prov.title(), insurer] if x) + (" · denied" if denied else ""),
-                detail, key, end=last + "T12:00:00" if last != date else None, abn=1 if denied else None)
+                detail, key, end=last + "T12:00:00" if last != date else None, abn=1 if denied else None, **reread)
     out.cost(i, date, insurer, billed, paid, owe, status, "medical", out.category(title, lines, prov, date), prov, title, ded=ded)

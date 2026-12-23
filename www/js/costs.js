@@ -697,8 +697,9 @@ async function costSend(path, method, body, msg, then, again = null) {
    say) under the name, as a lab's range is under its */
 const planMeter = (label, got, of, note) => el("div", {class: "ov-row still plan-row"},
   el("span", {class: "n"}, label, note ? el("span", {class: "plan-note", text: note}) : null),
-  el("span", {class: "v", text: `${usd(got)} of ${usd(of)}`}), ckMeter(got, of),
+  el("span", {class: "v", text: gotOf(got, of)}), ckMeter(got, of),
   el("span", {class: "s", text: toGo(got, of)}));
+const gotOf = (got, of) => `${(of - got >= 0.005 && of - got < 1 ? usd2 : usd)(got)} of ${usd(of)}`;   // its cents where only cents are left
 const toGo = (got, of) => of - got >= 0.005 ? `${(of - got < 1 ? usd2 : usd)(of - got)} to go` : "Reached";
 const UNSAID = "Your claims don't say how much went to the deductible";   // (#1163: only some claims files do)
 const planUnsaid = label => el("div", {class: "ov-row still plan-row"}, el("span", {class: "n", text: label}), el("span", {class: "v", text: "Not said"}),

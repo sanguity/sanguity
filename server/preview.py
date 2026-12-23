@@ -64,7 +64,7 @@ from datetime import datetime, timezone
 
 from . import crossmatch, edits, oop, ranges, records
 from .importers import common
-from .importers._payments import BEFORE
+from .importers._payments import BEFORE, REREAD
 
 ROWS = records.ROWS
 ITEMS_SHOWN = 500   # duplicates listed for the page, at most
@@ -405,6 +405,18 @@ def _kept(here, sent, flags=()):
     return out
 
 
+def _amounts(here, sent, was):
+    """What's here with each amount that is still as it was read before (was: REREAD's {field: amount}) as sent has it
+    now, a claim's lines' too. One that isn't (a voided claim's $0, one corrected already) stays."""
+    if not isinstance(here, dict) or not isinstance(sent, dict) or not isinstance(was, dict):
+        return here
+    out = {**here, **{f: sent[f] for f, x in was.items() if f in sent and f in here and here[f] == x}}
+    a, b = here.get("lines"), sent.get("lines")
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        out["lines"] = [_amounts(x, y, was) for x, y in zip(a, b)]
+    return out
+
+
 def _server(x):
     return str(x or "").strip().rstrip("/").lower()
 
@@ -718,12 +730,16 @@ def _changed(db, pid, data, dups):
     (#955) Only from the same source (_same_source: a FHIR resource's plain id on the same server, never another
     portal's with the same id), never from an older version (_older), and never emptying a field the upload leaves out
     or sends empty (_kept): what it would be, kept from what's here, is what's compared with what's here. Each says
-    what it changes (_what), for the review to name, with a tick to leave it out (keep(): its "x:" ref)."""
+    what it changes (_what), for the review to name, with a tick to leave it out (keep(): its "x:" ref).
+
+    One whose key is a hash that holds an amount as it was read before (REREAD) has only such amounts corrected
+    (_amounts), as nothing tells whether the file is the older one: the rest stays as it is here."""
     events = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and "id" in e}
     details = {str(k): d for k, d in (data.get("details") or {}).items()}
     costs = {str(c["id"]): c for c in data.get("costs") or [] if isinstance(c, dict) and c.get("id") is not None}
     own = _own_date(data)
-    keyed = {i: events[i]["key"] for i in dups["events"] if i in events and _record_key(events[i].get("key"))
+    ours = lambda x: _record_key(x.get("key")) or isinstance(x.get(REREAD), dict) and isinstance(x.get("key"), str)   # noqa: E731
+    keyed = {i: events[i]["key"] for i in dups["events"] if i in events and ours(events[i])
              and events[i].get("k") not in ("lab", "labitem")}
     apart, first = {i for ids in _repeated(data).values() for i in ids}, {}
     for i, k in keyed.items():   # (#2041) of one key: said apart, each here already as it is (_others); the same, once
@@ -740,37 +756,43 @@ def _changed(db, pid, data, dups):
             here[r["key_hash"]].append(r)
     out, rows = set(), {}
     for i, k in keyed.items():
-        body = _versioned({x: v for x, v in events[i].items() if x not in ("id", "imp")}, own)
+        was = events[i].get(REREAD)
+        body = _versioned({x: v for x, v in events[i].items() if x not in ("id", "imp", REREAD)}, own)
         for r in here.get(hashes[k]) or []:
             old_b, old_d = records._dec(r["body"]) or {}, records._dec(r["detail"])
             old_c = records._dec(r["cost"]) if r["cost"] is not None else None
-            if not _same_source(k, body, old_b, bases.get(r["import_id"]), details.get(i), old_d, made.get(r["import_id"])) or _older(body, old_b):
+            if not _same_source(k, body, old_b, bases.get(r["import_id"]), details.get(i), old_d, made.get(r["import_id"])) or was is None and _older(body, old_b):
                 continue
-            b, d = _kept(old_b, body, FLAGS), _kept(old_d, details.get(i))
-            c = _kept(old_c, {**costs[i], "id": r["id"]}) if i in costs else old_c   # a Costs row the new one lacks stays
+            if was is not None:
+                b, d, c = old_b, _amounts(old_d, details.get(i), was), _amounts(old_c, costs.get(i), was)
+            else:
+                b, d = _kept(old_b, body, FLAGS), _kept(old_d, details.get(i))
+                c = _kept(old_c, {**costs[i], "id": r["id"]}) if i in costs else old_c   # a Costs row the new one lacks stays
             if (_canon(_bare(old_b)), _canon(_comparable(old_d)), _canon(old_c)) != (_canon(_bare(b)), _canon(_comparable(d)), _canon(c)):
                 out.add(i)
                 rows.setdefault(i, []).append((r["id"], b, d, c, _what([(_comparable(old_d), _comparable(d)), (old_b, b), (old_c, c)])))
+    lists = _meta_lists(data)
+    reread = {(path, k) for path, items in lists.items() for x in items if isinstance(x, dict) and isinstance(x.get(REREAD), dict) for k in (x.get("key"), x.get(BEFORE)) if isinstance(k, str) and k.strip()}
     have = collections.defaultdict(list)   # (path, key) -> [(import id, its entry, its connection's server)], the latest first
     for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=? ORDER BY id DESC", (pid,)):
         for path, items in _meta_lists(records._dec(r["meta"]) or {}).items():
             for x in items:
-                if isinstance(x, dict) and _record_key(x.get("key")):
+                if isinstance(x, dict) and isinstance(x.get("key"), str) and (_record_key(x["key"]) or (path, x["key"]) in reread):
                     have[(path, x["key"])].append((r["id"], x, bases.get(r["id"])))
     meta, entries = {}, {}
-    for path, items in _meta_lists(data).items():
+    for path, items in lists.items():
         for n in sorted(dups["meta"].get(path, ())):
             x = items[n] if n < len(items) and isinstance(items[n], dict) else None
             if x is None:
                 continue
-            sent = _versioned(x, own)
-            for target, old, base in have.get((path, x.get("key"))) or []:
-                if not _same_source(x["key"], sent, old, base, saved=made.get(target)) or _older(sent, old):
+            was, sent = x.get(REREAD), _versioned(x, own)
+            for target, old, base in [y for k in (x.get("key"), was is not None and x.get(BEFORE)) if isinstance(k, str) for y in have.get((path, k)) or []]:
+                if not _same_source(x["key"], sent, old, base, saved=made.get(target)) or was is None and _older(sent, old):
                     continue
-                now = _kept(old, sent)
+                now = _kept(old, sent) if was is None else _amounts(old, sent, was)
                 if _canon(_bare(old)) != _canon(_bare(now)):
                     meta.setdefault(path, set()).add(n)
-                    entries[(path, n)] = (target, x["key"], now, _what([(old, now)]))
+                    entries[(path, n)] = (target, old["key"], now, _what([(old, now)]))
                 break   # (the latest of its source's)
     return {"events": out, "meta": meta, "rows": rows, "entries": entries}
 
@@ -1253,7 +1275,10 @@ def trim(data, dups):
         items[:] = [_versioned(x, own) if mine(x) else x for x in items]
     pays = (out.get("outOfPocket") or {}).get("payments") if isinstance(out.get("outOfPocket"), dict) else None
     if isinstance(pays, list):   # (#1956) "before" finds a payment saved earlier; it is never saved
-        pays[:] = [{k: v for k, v in x.items() if k != BEFORE} if isinstance(x, dict) else x for x in pays]
+        pays[:] = [{k: v for k, v in x.items() if k not in (BEFORE, REREAD)} if isinstance(x, dict) else x for x in pays]
+    for e in out["events"]:
+        if isinstance(e, dict):
+            e.pop(REREAD, None)   # (never saved either)
     return out
 
 
@@ -1382,8 +1407,8 @@ def report(data, dups, summarise):
               "title": str(events[i].get("title") or ""),
               "what": [w for row in (changed.get("rows") or {}).get(i) or [] for w in row[4]][:8]}
              for i in sorted(changed["events"], key=lambda i: (str(events[i].get("t") or ""), i)) if i in events]
-    named += [{"ref": f"x:{path}#{n}", "kind": listed(path, lists[path][n]), "t": str(lists[path][n].get("date") or lists[path][n].get("t") or "")[:10],
-               "title": str(lists[path][n].get("name") or lists[path][n].get("title") or ""), "what": (changed.get("entries") or {}).get((path, n), (0, 0, 0, []))[3]}
+    named += [{"ref": f"x:{path}#{n}", "kind": listed(path, lists[path][n]), "t": str(lists[path][n].get("date") or lists[path][n].get("t") or lists[path][n].get("d") or "")[:10],
+               "title": _paid(lists[path][n]) if path == "outOfPocket.payments" else str(lists[path][n].get("name") or lists[path][n].get("title") or ""), "what": (changed.get("entries") or {}).get((path, n), (0, 0, 0, []))[3]}
               for path, ns in sorted(changed["meta"].items()) for n in sorted(ns) if n < len(lists.get(path, []))]
     items.sort(key=lambda x: (x["t"], x["title"]))
     out["duplicates"] = {"events": sum(kinds.values()), "kinds": dict(sorted(kinds.items())), "results": results,
