@@ -210,6 +210,7 @@ async function askedPage() {
   return u.href;
 }
 function signedIn(j) {
+  SgLogout.signedIn();   // (the other tabs ask whose sign-in it is now, before they show or save anything: pwa.js SgIdle)
   const asked = askedPage();
   // the account's own theme, remembered before the first page draws (theme.js), as signing out took the last one's
   // (#433): asked here, at most half a second, so a dark account's first page doesn't start light (#436)

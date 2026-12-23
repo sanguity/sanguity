@@ -1415,24 +1415,35 @@ class SignInEnded(unittest.TestCase):
             self.assertIn('HTTPException(401, "Not signed in.")', f.read(), "the words util.js knows it by")
 
     # a page of a sign-in: util.js's part above, all of pwa.js, and the two callers with a request of their own. WHO is
-    # signed in in this browser (null: nobody; 0: the server isn't reached); show(): the tab shown again; focus(): its window
+    # signed in in this browser (null: nobody; 0: the server isn't reached; 1 is robin, whose page it is, 2 sam); show(): the tab
+    # shown again; focus(): its window; signIn(who): login.js in another tab, this one ASLEEP or not; UNSAVED: something
+    # typed the page guards; NOW: ms gone by, of LEFT seconds; GATE: answers held till it's done; AT_CLEAR: hidden as it was cleared
     OPEN = AWAY_PAGE + r"""var WHO = 1, SENT = [], WENT = [], HEARD = {}, HID = [], KEPT = 1;
       var hear = (t, f) => (HEARD[t] ??= []).push(f), fire = async (t, e = {}) => { for (const f of HEARD[t] || []) f(e); await turns(); };
-      var part = () => ({children: [], addEventListener() {}, contains: () => false, querySelectorAll: () => [], replaceChildren() { WENT.push("cleared"); }, dataset: {}});
+      var part = () => ({children: [], addEventListener() {}, contains: () => false, querySelectorAll: () => [], replaceChildren() { WENT.push("cleared"); AT_CLEAR = root.hidden; }, append(x) { UP.push(x); }, dataset: {}});
+      var AT_CLEAR = null, UP = [], ASLEEP = false, UNSAVED = false, NOW = 0, LEFT = 1e6, GATE = null, T0 = Date.now(), BUS = [], MARKS = {}; Date.now = () => T0 + NOW;
+      var el0 = el; el = (...a) => Object.assign(el0(...a), {addEventListener() {}, close() {}, focus() {}, contains: () => false}); var openDialog = d => { d.open = true; };
+      var inside = (x, f) => !x || typeof x === "string" ? null : f(x) ? x : (x.kids || []).reduce((a, k) => a || inside(k, f), null);
+      var says = () => (inside(UP.at(-1), x => x.attrs.id === "sgEndedS") || {}).textContent, press = async t => { inside(UP.at(-1), x => x.attrs.text === t).attrs.onclick(); await turns(); };
+      var BroadcastChannel = window.BroadcastChannel = class { constructor(n) { this.n = n; this.f = []; BUS.push(this); } addEventListener(t, f) { this.f.push(f); } removeEventListener() {}
+        postMessage(data) { if (!ASLEEP) for (const c of BUS) if (c !== this && c.n === this.n) c.f.forEach(f => f({data})); } };
       var root = part(); Object.defineProperty(root, "hidden", {get: () => HID.at(-1) || false, set: v => HID.push(v)});
-      addEventListener = hear; scrollX = scrollY = 0; scrollTo = () => {}; navigator = {}; sgLeaving = false; HTMLIFrameElement = Event = class {}; dispatchEvent = () => true;
+      addEventListener = hear; scrollX = scrollY = 0; scrollTo = () => {}; navigator = {}; sgLeaving = false; HTMLIFrameElement = Event = class {}; dispatchEvent = e => { if (UNSAVED) e.defaultPrevented = true; return true; };
       Object.assign(document, {currentScript: {src: "https://sanguity.example.test/js/pwa.js"}, documentElement: root, body: part(), addEventListener: hear});
       Object.assign(location, {pathname: "/index.html", replace: u => WENT.push(String(u).split("/").at(-1))});
-      var bag = () => ({getItem: () => null, setItem() {}, removeItem() {}, length: 0}), localStorage = bag(), sessionStorage = bag();
+      var bag = () => ({getItem: () => null, setItem() {}, removeItem() {}, length: 0}), localStorage = {...bag(), getItem: k => MARKS[k] ?? null, setItem(k, v) { MARKS[k] = v; }}, sessionStorage = bag();
       var fetch = window.fetch = async (u, o = {}) => { SENT.push([o.method || "GET", String(u).replace("api/", ""), WHO]);
-        if (WHO === 0) throw new TypeError("Failed to fetch");
-        return new Response(JSON.stringify(!WHO ? {detail: "Not signed in."} : {user: {id: WHO}, session: {}, session_left: 1e6}), {status: WHO ? 200 : 401}); };
+        const who = WHO; if (GATE) await GATE;
+        if (globalThis.ODD) return new Response("{}", ODD);
+        if (who === 0) throw new TypeError("Failed to fetch");
+        if (FROM_COPY) { FROM_COPY = false; return new Response(JSON.stringify({user: {id: 0, username: "robin"}, profiles: [], offline: true})); }
+        return new Response(JSON.stringify(!who ? {detail: "Not signed in."} : {user: {id: who, username: who === 1 ? "robin" : "sam"}, session: {}, session_left: LEFT}), {status: who ? 200 : 401}); };
       window.addEventListener = hear; window.caches = caches = {delete: async () => { KEPT = 0; }};
       var show = () => fire("visibilitychange"), focus = () => fire("focus");
       var save = (p = "profiles/1/journal") => api(p, {method: "POST", body: "{}"}).then(async r => r.ok || (await r.json()).detail, e => e.message);
       """
 
-    def open_page(self, run):
+    def open_page(self, run, copy=False):   # copy: opened from the kept offline copy, which says a user name and no id
         def cut(name, a, b):
             with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
                 src = f.read()
@@ -1442,8 +1453,11 @@ class SignInEnded(unittest.TestCase):
         code = self.OPEN.replace("var SgOffline = ", "var STUB = ").replace("sgSignedOut = () => {}, ", "") + cut("util.js", "const apiHeard = [];", "/* (#1206) one create") \
             + "function onceKey() { return {}; } function sendingFrom() {} var ONCE = null;" + pwa \
             + "var jobs = (() => { " + cut("import-jobs.js", "function call(path, opts) {", "async function detail(") + " return call; })();" \
-            + cut("scan-check.js", "async function post(job, body) {", "// -----")
-        r = subprocess.run(["node", "-e", code + "(async () => { await api('me'); await turns(); SENT = []; " + run + " })().then(v => console.log(JSON.stringify(v)));"],
+            + cut("scan-check.js", "async function post(job, body) {", "// -----") \
+            + "var signIn = (() => { const location = {replace() {}}, askedPage = async () => './', applyTheme = () => {}, api = async () => ({ok: false});" \
+            + cut("pwa.js", "const SgLogout = (() => {", "/* and in every tab") + cut("login.js", "function signedIn(j) {", "pkBtn.addEventListener") \
+            + "return async who => { WHO = who; signedIn({}); await turns(); }; })();"
+        r = subprocess.run(["node", "-e", "var FROM_COPY = %s;" % json.dumps(copy) + code + "(async () => { await api('me'); await turns(); SENT = []; " + run + " })().then(v => console.log(JSON.stringify(v)));"],
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-3000:])
         return json.loads(r.stdout)
@@ -1466,6 +1480,65 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(out, [words, words, [0, False], True, [["GET", "me", 1], ["POST", "profiles/1/journal", 1], ["POST", "profiles/1/journal", 1]], []])
         self.assertEqual(self.open_page("WHO = null; await save(); WHO = 1; HID = []; SENT = []; await show(); await save(); return [HID, SENT.map(s => s[1]), WENT];"),
                          [[True, False], ["me", "profiles/1/journal"], []], "out of sight only until the answer")
+
+    # how the page's first sign-in ended, as the page came to know it or didn't
+    ENDS = {"a change refused": "WHO = null; await save();", "an upload refused": "WHO = null; await jobs('profiles/1/uploads', {method: 'POST'});",
+            "a read refused": "WHO = null; await api('profiles/1/x'); await turns();",
+            "the version question refused": "WHO = null; await api('me', {headers: {'X-Sanguity-Background': '1'}}); await turns();",
+            "ended elsewhere, not noticed here": "WHO = null;", "not ended": ""}
+    # how the page hears of the next one: told at once, or asleep then and shown again (from the browser's back too)
+    HEARS = {"told": "await signIn(%d);", "told, then shown": "await signIn(%d); await show(); await focus();", "asleep, then shown": "ASLEEP = true; await signIn(%d); await show();",
+             "asleep, then gone back to": "ASLEEP = true; await signIn(%d); await fire('pageshow', {persisted: true});"}
+
+    def test_a_sign_in_in_another_tab_whoever_it_is_and_however_the_first_ended(self):
+        """The page's own person goes on with what's typed, their change sent once; for anyone else the page is cleared out of
+        sight, and nothing is sent; the same for a page opened from the kept copy"""
+        run = "UNSAVED = true; %s SENT = []; %s const ok = await save(), sent = SENT.filter(s => s[1] !== 'me'); return [ok === true, sent, WENT, AT_CLEAR, root.hidden, UP.length];"
+        for copy in (False, True):
+            for end, ended in self.ENDS.items():
+                for hear, heard in self.HEARS.items():
+                    with self.subTest(copy=copy, end=end, hear=hear, who="the same person"):
+                        self.assertEqual(self.open_page(run % (ended, heard % 1), copy), [True, [["POST", "profiles/1/journal", 1]], [], None, False, 0])
+                    with self.subTest(copy=copy, end=end, hear=hear, who="someone else"):
+                        self.assertEqual(self.open_page(run % (ended, heard % 2), copy)[:4], [False, [], ["cleared", "login.html"], True])
+
+    def test_a_sign_in_that_reached_its_own_end_keeps_whats_typed_for_its_person(self):
+        """Out of sight with the question up, the page comes back by itself once its person has signed in; someone else is told
+        it isn't theirs, and it stays out of sight"""
+        for copy, over in ((False, "NOW += 2e9; WHO = null; await show();"),):
+            for hear in self.HEARS.values():
+                with self.subTest(over=over, hear=hear):
+                    run = "UNSAVED = true; " + over + "const up = UP.length, title = inside(UP[0], x => x.tag === 'h2').text(); SENT = []; "
+                    self.assertEqual(self.open_page(run + hear % 1 + "return [up, title, WENT, await save(), SENT.filter(s => s[1] !== 'me').length];", copy),
+                                     [1, "Your sign-in has ended", [], True, 1])
+                    self.assertEqual(self.open_page(run + hear % 2 + "const said = says(); await save(); return [up, WENT, said.split(':')[0], SENT.filter(s => s[1] !== 'me')];", copy),
+                                     [1, [], "Someone else is signed in in this browser now", []])
+
+    def test_after_a_sign_in_nothing_is_shown_or_sent_until_who_it_is_is_known(self):
+        words = "Couldn't reach the server: check the connection and try again."
+        for copy in (False, True):
+            run = "%s SENT = []; await signIn(0); const said = await save(), up = [UP.length, inside(UP[0], x => x.tag === 'h2').text(), WENT.length]; await press('Try again'); const again = says(); await show(); WHO = %d; await press('Try again');"
+            for ended in ("", "WHO = null; await save();"):
+                with self.subTest(copy=copy, ended=ended):
+                    self.assertEqual(self.open_page(run % (ended, 1) + "return [said, up, again, WENT, await save(), SENT.filter(s => s[1] !== 'me').length];", copy),
+                                     [words, [1, "Someone signed in in this browser", 0], words, [], True, 1])
+                    self.assertEqual(self.open_page(run % (ended, 2) + "await save(); return [WENT, says().split(':')[0], SENT.filter(s => s[1] !== 'me')];", copy),
+                                     [[], "Someone else is signed in in this browser now", []])
+        # a proxy's 502, or an answer that names nobody, is no answer
+        for answer in ("{status: 502}", "{status: 200}"):
+            with self.subTest(answer):
+                self.assertEqual(self.open_page("ODD = " + answer + "; await signIn(2); await save(); return [UP.length, WENT, SENT.filter(s => s[1] !== 'me')];"), [1, [], []])
+
+    def test_an_answer_asked_for_before_the_sign_in_doesnt_settle_whose_it_is(self):
+        """Asked while the first person was still signed in, answered after someone else had signed in"""
+        hold = "let go; GATE = new Promise(r => { go = r; }); const p = %s; await turns(); await signIn(2); GATE = null; go(); await p; await turns(); return [WENT, SENT.filter(s => s[1] !== 'me' && s[2] === 2)];"
+        for asks, before in (("save()", "WHO = null; await save(); WHO = 1;"), ("show()", "WHO = null; await save(); WHO = 1;"), ("api('me')", ""), ("show()", "NOW += 2e9;")):
+            with self.subTest(asks=asks, before=before):
+                self.assertEqual(self.open_page(before + hold % asks), [["cleared", "login.html"], []])
+
+    def test_a_page_left_for_someone_else_saves_nothing_as_it_goes(self):
+        self.assertEqual(self.open_page("WHO = 2; await api('me'); await turns(); SENT = []; await api('settings/user/units', {method: 'PUT', body: '{}', keepalive: true}); return [WENT, SENT];"),
+                         [["cleared", "login.html"], []])
 
     def test_typed_rows_can_be_saved_once_signed_in_again(self):
         """Type records in: the check that runs while typing met the ended sign-in; back on the page, it runs again"""
