@@ -289,7 +289,7 @@ function ovKeyLabs(lastDraw) {
   const hint = [lastDraw ? `Latest draw ${one ? fmtD(lastDraw).replace(/, \d{4}$/, "") : fmtD(lastDraw)}` : "", since ? `changes since ${fmtD(dayTs(since))}` : ""].filter(Boolean).join(" · ");
   const parts = [ovHead("Key labs", hint ? el("p", {class: "hint"}, keepDates(hint)) : null),
     aboutWords(`Each row: the latest result, where it sits in its reference range (the shaded middle of the track), its trend over the period shown (${ovSpanWords(lastDraw)}), and the change since the result before.`, "A row opens its lab's full trend on Labs."), flags,
-    el("div", {class: "lab-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "Trend in period", "Change"].map(t => el("span", {text: t})))];
+    el("div", {class: "lab-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Place in its range", "Trend in period", "Change"].map(t => el("span", {text: t})))];
   for (const g of groups) {
     if (groups.length > 1) parts.push(el("h3", {class: "ov-panel lab-panel", text: g.panel}));
     parts.push(el("div", {class: "tiles lab-list"}, ...g.labs.map(s => labTile(s, since, lastDraw, ovWordsAfter(s, words, newest)))));
