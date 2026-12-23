@@ -567,7 +567,7 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
 #view-costs .ov-card-h>.set-hd{min-width:0}
 .cost-hd-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-left:auto}
 #view-costs h4.sub{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:0 0 var(--sp-1);color:var(--ink2)}
-.cost-year{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
+.cost-year{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
 .cost-from{display:inline-flex;align-items:center;gap:var(--sp-1);max-width:100%}   /* where the claims came from, its ⓘ beside it (#1301) */
 /* (#1304) a Costs view in two columns where there's room, as the Overview's (.ov-grid): its figures, chart and list on
    the left (.cost-main), the cards beside them on the right (.cost-side), the list under the left's top (.cost-foot) so
