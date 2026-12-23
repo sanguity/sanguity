@@ -558,6 +558,24 @@ class Sending(Base):
         offsite_jobs.run_due()
         self.assertEqual(len(runs(self.db, "upload")), 3, "nothing newer: nothing sent")
 
+    def test_copies_dated_ahead_dont_hold_back_new_ones(self):
+        """The clock was in 2099 for a while: a copy sent then doesn't stop today's backups from being sent."""
+        for send in ("every", "daily"):
+            with self.subTest(send):
+                reset_install(self.db)
+                for p in glob.glob(os.path.join(FOLDER, "sanguity-backup-*")):
+                    os.remove(p)
+                self.backups("20990101-030000")
+                configure(self.db, self.fake, send=send)
+                then = backup.made_at("sanguity-backup-20990101-030000.tar.gz")
+                offsite_jobs.run_due(then + 60)
+                self.assertEqual(len(copies(self.db)), 1)
+                [name] = self.backups(D1)
+                offsite_jobs.run_due()
+                self.assertEqual([(r["file"], r["state"]) for r in runs(self.db, "upload")][1:], [(name, "done")])
+                offsite_jobs.run_due()
+                self.assertEqual(len(runs(self.db, "upload")), 2, "sent once")
+
     def test_daily_and_weekly_send_the_newest_once_due(self):
         for send, wait in (("daily", DAY), ("weekly", 7 * DAY)):
             with self.subTest(send):
