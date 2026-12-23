@@ -656,113 +656,12 @@ one: see [docs/anonymising-exports.md](docs/anonymising-exports.md)), or write a
 
 ### Connecting a phone (watch and scale data)
 
-Each profile has its own receiver secret, so each person's phone uploads to their own profile. Under **Sources →
-Phone and watch**, a profile's owners and editors see the upload address to give the phone app (each
-`PUBLIC_ORIGINS` host on `RECEIVER_PORT`, else the host the page was opened at, behind a reverse proxy the one it says
-it served; or the upload address under Settings → Install → General → Phone receiver, `WATCH_UPLOAD_URL`, if the
-receiver is behind your own HTTPS proxy: name that proxy there too, under Receiver's trusted proxies, so the receiver
-counts bad uploads by the address the proxy names and a stranger's hold up only the stranger) and
-**Make a secret**, and when the phone last sent something (the receiver notes when each upload came beside the
-summary, `received.json`, so a summary written again without one, after a restore say, doesn't move it). The secret is shown once, to copy into the app; **Make a new secret** replaces it (the old one
-stops working). A secret goes when the person who made it can no longer change the profile (removed, made a viewer, or
-their account disabled), so their phone stops uploading; Sharing's Remove says so first, and someone who can change the
-profile makes a new one. An install from before kept working: `auth/watch_secret` stays the first profile's secret until that
-profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`. If the receiver
-can't read that file (damaged, or sealed with a key it doesn't have), it keeps the secrets it read last, or with none
-read yet refuses every upload, `auth/watch_secret`'s too, and says so in its log until it can.
-
-**"The receiver got an upload, but this app can't see it."** The receiver notes in `WATCH_DIR/keys/` when it last
-wrote each profile's summary (`receiver-status.json`: only the profile's number and a time). When it wrote one more
-recently than the summary the app reads, or the app has none, **Phone and watch** says so, with when, in place of
-*Waiting for the first upload* or an old time: the app and the receiver use different watch folders, so the phone's
-uploads are taken but never shown. Give both the same `WATCH_DIR`: with compose, the app's watch volumes
-(`WATCH_DIR/public`, `WATCH_DIR/keys`, and `WATCH_DIR` itself) and the receiver's (`WATCH_DIR`) must come from the one
-folder; on TrueNAS, Unraid or CasaOS, the same Watch Data folder. Then restart them.
-
-**What the receiver keeps, and how long.** A profile's phone data (its database, every upload, its summary and ECG
-samples) stays in `WATCH_DIR` while the profile is there, and goes when the profile is deleted. Phone data no profile
-reads and no secret uploads to (left behind by a profile deleted with an older version) is deleted a week after the
-receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restore replaced, 30 days after the restore
-(`RESTORE_KEEP_DAYS`, on the receiver and on the app for its own, see [Backup and restore](#backup-and-restore)). Backups keep what they hold until they're deleted.
-
-One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
-and it signs each upload with the secret. Right after a secret is made, the **Phone and watch** section also shows a
-pairing code to scan with Life Dashboard's own QR scanner, which takes both.
-The section's live check asks the server for a new upload every 5 seconds while its setup steps are open (and while it
-waits for the first upload with a secret), every 30 seconds with them closed, and only while the section is in view
-and the tab is visible.
-
-- **Android:** Life Dashboard, on [Google Play](https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard)
-  as **Health Data for Home Assistant** (a one-time fee) or free from
-  [F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/) (Home Assistant isn't needed), reads
-  Health Connect.
-- **iPhone:** Life Dashboard for iPhone, listed on the [App Store](https://apps.apple.com/app/id6824075761) as
-  **Health Data for Home Assistant** (US$5.99 once; Home Assistant isn't needed: add a webhook destination), reads
-  Apple Health. An iPhone sends to a plain `http://` address only on the home network (an IP address or a `.local`
-  name); anywhere else the address needs `https://`.
-- **iPhone, optional: Health Auto Export**, for what Life Dashboard doesn't send: a watch's ECG recordings, irregular
-  rhythm notifications and Apple Health's Medications doses (its REST API automations need the app's Premium
-  subscription or trial). Add a REST API automation for each, with the upload address as its URL and a header
-  `Authorization` with the value `Bearer <the secret>`, synced daily since the last sync (an ECG recording is about
-  1 MB as the app sends it). Health Auto Export setups from before, with Health Metrics and Workouts, keep working;
-  where both apps send a day's reading, Life Dashboard's is used.
-
-The steps are on the **Phone and watch** section too. Repeated and overlapping uploads count once, and the days are made the same way as
-  for an uploaded Apple Health export, so both phones give the same Body and activity tab.
-
-The receiver is checked on every change against the
-[Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol)'s own checker, release 1.4.0
-(tests/protocol/README.md says what it checks).
-
-Garmin Connect, Fitbit, Withings and most other watches and scales reach Sanguity this way, with no integration of
-their own: turn on their app's sync to Health Connect (Android) or Apple Health (iPhone), and the phone app above
-passes the readings on.
-
-Blood glucose (#181) comes the same way, from a meter or a continuous glucose monitor (CGM: Dexcom, Libre and others
-write to Health Connect and Apple Health). Body and activity shows a meter's readings as they are and a CGM's days
-summarised: the average, the lowest and highest reading, the hours with readings (a gap in a sensor's readings shows
-as fewer), and the share of readings below 54, below 70, 70–180 and above 180 mg/dL, the standard published ranges
-(not advice), in mg/dL or mmol/L as chosen under **Settings → You → Display → Units**. A reading is a CGM's when it says so (Health
-Connect's specimen, interstitial fluid) or when its source sends readings minutes apart (`server/glucose.py`). The
-receiver keeps every reading, encrypted, so a reading sent twice counts once: a CGM adds about 10 MB a year to its
-`watch.db` and 3 MB to `raw/` in `WATCH_DIR` (both in the app's backups, see [Backup and restore](#backup-and-restore)),
-and only the days reach the page. An uploaded Apple Health `export.xml` brings its glucose in too (#223), read by the
-same rules, so a reading both brought counts once.
-
-Menstrual cycle tracking (#183) is off for every profile until one of its owners turns it on under **Sources → Phone
-and watch → Cycle tracking**: periods, flow, ovulation tests, cervical mucus and spotting from either phone app. Off,
-the receiver takes them out of each upload before keeping anything, so they're never stored, not even in `raw/`;
-sexual activity is never kept, on or off. On, owners and editors (not viewers) see them as a Timeline lane and, when
-ticked, under the Labs charts; they're never in a share link, and in an export or the visit summary only when ticked
-each time. **Delete all cycle data** (or turning it off) deletes the receiver's copy and every archived upload's; the
-card says what it can't reach (backups made before, files already downloaded, the phone). An uploaded Apple Health
-export's cycle records (#223) are read only while it's on, kept as that import's own (undoing the import removes
-them) and deleted with the rest; the uploaded file itself is written again without them then (#555), and one uploaded
-while it's off is kept without them, sexual activity never (one an older version kept is written so at the first
-start after updating). Nothing predicts periods or fertile days.
-ECG recordings and irregular rhythm notifications (#182) from an Apple Watch come through Health Auto Export, or in
-an uploaded Apple Health export (its `electrocardiograms/` folder and `export.xml`); Health Connect has no ECG type,
-so Android watches' ECGs don't reach it. Each is an event on the Timeline ("ECG & rhythm"), and the same recording
-sent both ways is one. Its drawer shows what the watch said, word for word: the classification ("Sinus Rhythm",
-"Atrial Fibrillation", "Inconclusive"...), the average heart rate (only Health Auto Export sends it), symptoms, the
-device, lead and software version; Sanguity doesn't read or judge the trace. The trace is drawn small with a time and
-mV scale, its 15,360 samples (30 seconds at 512 Hz) loaded only when the drawer opens and downloadable as CSV. The
-samples are kept apart from the summary, one sealed file per recording: about 50 KB each, beside the receiver's
-`daily.json` in `WATCH_DIR` (`ecg/`) or in the profile's folder for an import. ECGs are in a share link or the visit
-summary only when ticked there (#225): the date and what the watch said, never the trace; Export everything carries
-each recording's samples as `watch/ecg/<key>.json`. The name and birth date at the top of each of Apple's ECG files are read past and never kept.
-Heart rate zones on workouts (#197) are the commonly published five (50–60%, 60–70%, 70–80%, 80–90% and 90% and
-above of a maximum heart rate), from a maximum measured and typed in **About this person** (on the profile's page), or
-else estimated by the common formula, 220 minus the age on the workout's day; without a birth date or a maximum
-there are none. Health Auto Export sends each workout's heart rate minute by minute, and Health Connect keeps the
-watch's heart rate samples during it, so both give the time in each zone; an uploaded Apple Health export gives only
-each workout's average and highest. The receiver keeps a workout's readings as seconds at each heart rate, so a birth
-date or maximum entered later applies to every workout; the page gets the minutes in each zone, never the readings.
-A convention, labelled so, not advice.
-Medication doses (#235) logged in Apple Health's Medications (iOS 26 and later) come through Health Auto Export's
-medications automation: the receiver keeps those marked Taken or Skipped, once each, and drops one later marked
-otherwise (Not Logged, Snoozed...); they join the doses typed in on the medication's log, said to be from Apple Health,
-and can't be changed in Sanguity. Health Connect has no dose events, so from Android doses are typed in only.
+A phone app sends watch and scale readings, from Health Connect on Android or Apple Health on iPhone, to a profile's own
+upload address, with a secret made for it under **Sources → Phone and watch**, where the steps are too.
+[docs/connecting-a-phone.md](docs/connecting-a-phone.md) says how to set it up: the upload address and the secret, the
+apps for Android and iPhone, and the folders to check when the receiver isn't ready or the app can't see an upload. It also says what the receiver
+keeps and for how long, and how blood glucose, menstrual cycle tracking, ECG recordings, heart rate zones and medication
+doses are read.
 
 ### Uploading records in the app
 
@@ -1213,80 +1112,11 @@ who lost the phone holding them.
 
 ### Sign in with OIDC
 
-An install can have one OpenID Connect provider, set up by an admin under **Settings → Install → Accounts and sign-in → Sign-in
-provider**; the sign-in page then offers **Sign in with** it (the button's name is yours to choose). Nobody is
-contacted until it's set up.
-
-1. At the provider, make an app (a client) for Sanguity: OpenID Connect, the authorization code flow, confidential
-   (with a client secret) or public (PKCE alone; Sanguity always uses PKCE with S256), ID tokens signed with RS256 or
-   ES256. Its **redirect URI** is your Sanguity's sign-in page, exactly as Accounts and sign-in → Sign-in provider shows it:
-   `https://health.example.com/login.html` (made from the first address under General → Host, `PUBLIC_ORIGINS`).
-2. In Sanguity, give the **issuer** (exactly as the provider shows it), the **client ID** and the **client secret**,
-   and press **Test connection**. The secret is kept encrypted and never shown again. Or keep the provider in the
-   environment on purpose (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` or `OIDC_CLIENT_SECRET_FILE`...: see
-   The server's settings), which then wins, shown locked.
-3. Each person links their identity under **Settings → You → Sign-in and security → Sign-in provider** (with their
-   password, as for adding a passkey), or an admin links one for an account under **Settings → Install →
-   Accounts and sign-in**, by its subject (the provider's ID for the person, the `sub` of its ID tokens). No account is made
-   automatically: an identity linked to no account is refused.
-
-The provider's sign-in counts as two-factor sign-in when its ID token says so: `amr` saying `mfa`, or naming
-methods of two factors (a password and a code or key, say: `pwd` and `otp`; a code sent by email alone, or a password with
-a risk check, is one factor), or an `acr` you set under
-Sign-in provider. Otherwise Sanguity asks for the account's
-own code or passkey after it, where the account has one, as after a password. A sign-in with the provider counts as
-having just confirmed it's you (for changes that ask again) only while its ID token's `auth_time` says the provider
-signed you in within the last few minutes; a provider that sends no `auth_time` never counts, so there a code or a
-passkey confirms it's you.
-
-Logging out of Sanguity doesn't log you out of the provider: its own sign-in stays until you log out there. So that
-the next person on a shared browser isn't sent straight back as you, once a browser has signed in to Sanguity (any
-way, with a provider set up), every **Sign in with** in it asks the provider to sign its person in again
-(`prompt=login`), however the last sign-in ended: **Log out**, expired, signed out for being idle, or signed out by a
-change elsewhere. The browser keeps that mark (a cookie, nothing on the server) for the sign-in's length and 30 days
-more; a browser's first sign-in here uses the provider's own sign-in as it is. The sign-in page says logging out
-doesn't log out of the provider. On a shared device, log out at the provider as well.
-
-**Sign in with OIDC only** turns off passwords and passkeys on their own for every account: everyone signs in with the
-provider. It's offered only once your own identity there has signed in, and, unless you have a code or a passkey,
-once its ID tokens carry `auth_time` (until they do, your last code or passkey can't be removed while it's on); while it's on the provider's settings can't be changed. Where Sanguity would ask for the password (to confirm it's you, to turn on two-factor sign-in, to
-add a passkey), it asks for a code, a passkey or signing in again at the provider instead, and nobody is held at a
-password change. If the provider stops working, turn it back on the server:
+An install can have one OpenID Connect provider (Authentik, Keycloak, Authelia, Google and others), set up by an admin under
+**Settings → Install → Accounts and sign-in → Sign-in provider**; the sign-in page then offers **Sign in with** it.
+Nobody is contacted until it's set up. [docs/oidc.md](docs/oidc.md) has the steps, what counts as two-factor sign-in,
+logging out, and each of those providers' settings. If **Sign in with OIDC only** is on and the provider stops working, turn it off on the server:
 `docker compose exec app python -m server.manage oidc-only off`.
-
-Examples (`health.example.com` is your Sanguity's address):
-
-- **Authentik:** Applications → Providers → Create → OAuth2/OpenID Provider: client type Confidential, redirect URI
-  `https://health.example.com/login.html` (strict), signing key your certificate (RS256). Its issuer is
-  `https://auth.example.com/application/o/<application slug>/`, with the last slash. With an MFA stage in its flow,
-  its ID tokens say `amr: ["pwd", "mfa"]`.
-- **Keycloak:** your realm → Clients → Create client: OpenID Connect, Client authentication on, Standard flow,
-  valid redirect URI `https://health.example.com/login.html`; under Advanced, PKCE method S256. The issuer is
-  `https://auth.example.com/realms/<realm>`; the secret is under Credentials. Keycloak says two factors with `acr`
-  (set up under Authentication → Flows and the realm's ACR to LoA mapping): put that acr value under Sign-in provider.
-- **Authelia:** under `identity_providers.oidc.clients` in its configuration:
-
-  ```yaml
-  - client_id: sanguity
-    client_name: Sanguity
-    client_secret: '$pbkdf2-sha512$...'   # the hashed secret; give Sanguity the plain one
-    authorization_policy: two_factor
-    redirect_uris: ['https://health.example.com/login.html']
-    scopes: [openid, email, profile]
-    require_pkce: true
-    pkce_challenge_method: S256
-    token_endpoint_auth_method: client_secret_basic
-  ```
-
-  The issuer is Authelia's own address, like `https://auth.example.com`; with `two_factor` its ID tokens say
-  `amr` with `mfa`.
-- **Google:** Google Cloud console → APIs & Services → Credentials → Create credentials → OAuth client ID, type Web
-  application, authorized redirect URI `https://health.example.com/login.html`. The issuer is
-  `https://accounts.google.com`; its token endpoint and signing keys are on other hosts (`oauth2.googleapis.com`,
-  `www.googleapis.com`), which Sanguity contacts because Google's own discovery document names them, as listed under
-  Outside connections. Google's ID tokens don't say whether two factors were used, so the account's own code or
-  passkey follows, where it has one; and where they don't say when it signed you in (`auth_time`), its sign-in
-  never counts as having just confirmed it's you.
 
 ### Changing nginx's settings on a release install
 
@@ -1503,52 +1333,10 @@ A restore checks the key opens the backup, by a sealed file in it or, when it ha
 
 **Settings → Install → Backups → Off-site copies** (admins) sends a copy of every backup to storage you choose:
 S3-compatible storage (Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO), or a WebDAV folder (Nextcloud,
-ownCloud, a NAS; [below](#a-webdav-folder)). Each copy is encrypted again before it leaves, with a
-key made from this install's own, so the storage sees only file names (the backup's date and time), sizes and when
-they arrived. Off-site copies hold every profile on the server. The storage's address is the one host this contacts,
-listed under Outside connections, Off-site backups, whose switch turns it off.
-
-- **Setting up** takes three steps. *Where:* for S3, the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
-  `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
-  writes, lists and reads a small test file, deletes it too (unless “My storage does” is chosen), and says whether
-  the bucket has object lock, or that it couldn't tell (Sanguity then won't lock copies there); nothing is saved
-  until a test of those values has passed (a test with "My storage does" counts only for saving that). For WebDAV,
-  the folder's URL, a folder within it, a user name and a password. An S3
-  key needs permission to write, list, read and delete in that folder, or no
-  permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
-  if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
-  sending** asks you to confirm it's you, then sends the newest backup at once.
-- **The recovery phrase or the key file.** Your backups open only with this install's key. With the phrase (the
-  default), the key is kept at the storage in a key envelope that only the phrase opens; write the words down, or
-  print or download the recovery sheet, and keep them somewhere other than this server. The page asks for two of
-  them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; once it's
-  confirmed, the key envelope is written under it and this server keeps only the new one. Envelopes the storage still
-  holds under the old phrase (still locked, older versions the storage keeps, or any with “My storage does”) open with
-  the old phrase until they're deleted. Choosing to keep the key file yourself first deletes this server's key
-  envelopes from the storage, then forgets the phrase. Until the deleting has finished the phrase stays kept, the card
-  says so, and it's tried again every hour; any envelope that is still locked, or left because the storage deletes
-  old copies itself, is named on the card with the reason, tried again at each look, and still opens with the old phrase
-  until it is gone. Once none is left, the key file is the only way to open the copies. If the storage can't be reached
-  any more, **Change where** is allowed after that, and the card says the envelopes stay at the earlier place. If someone may hold both an envelope and the words, rotate the key (below, Rotate the key).
-- **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
-  7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
-  storage does", where Sanguity never deletes a copy there: set a lifecycle rule at the storage and give Sanguity a
-  key without permission to delete in a bucket that keeps older versions (such a key can still write over a copy),
-  which keeps copies safe even from someone who takes over this server (S3; for WebDAV, below). **Lock each
-  copy for (days):** object lock, on a bucket made with it on (S3 only); a locked copy can't be deleted by anyone
-  until its lock ends.
-- **Checks.** Monthly by default (or weekly, or never), the newest copy is downloaded and test-restored into a
-  temporary folder; **Check** beside a copy does it now. **Bring back** puts a copy back as a backup on this server.
-  The card says when a send failed, a check found a copy not good, or a copy has gone from the storage, and
-  "late" shows beside Backups in the sidebar.
-- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on (the copies stay at that
-  storage, named in the dialog, and Sanguity no longer deletes old ones there); or deletes
-  every copy and this server's key envelopes there, except what's still locked, and forgets both (not offered with "My
-  storage does"). Locked copies and envelopes stay until their lock ends, and the card says how many are left. **Change where** doesn't delete what is at the
-  earlier place either: the page says how many copies are still there, and the delete-a-profile dialog says records stay in them
-  until they're deleted at that storage. Where the storage keeps older
-  versions of files (Backblaze B2 does unless told not to), a deleted copy or key envelope stays there as an older version
-  until the storage's own rule removes it.
+ownCloud, a NAS). Each copy is encrypted again before it leaves. Keep the recovery phrase it gives you, or this
+install's key file, somewhere other than this server: without one of them the copies can't be opened.
+[docs/off-site-copies.md](docs/off-site-copies.md) says how to set it up, how often copies are sent and how long they're kept, locking and
+checking them, and what turning it off leaves at the storage.
 
 #### Settings by provider
 
@@ -1560,27 +1348,8 @@ They're listed because people use them. Sanguity has no tie to any of them.
 
 #### A WebDAV folder
 
-- **Address:** the folder's own URL, like `https://cloud.example.com/remote.php/dav/files/alice` (Nextcloud: Files →
-  Files settings shows it as WebDAV), and a folder within it (`sanguity`), made if it isn't there. `http://` works only for a
-  server on your local network. Give Sanguity a folder of its own: one with thousands of other
-  files can't be listed.
-- **Sign-in:** a user name and a password. On Nextcloud and ownCloud make an app password for it (in its own security settings),
-  so it can be revoked on its own and works with two-factor sign-in.
-- **What the server must allow:** creating, listing, reading, renaming and deleting files, and saying when each was last
-  changed. Each file goes up under a temporary name (`sanguity-sending-….sge`), its size is checked, and it's renamed
-  once it's whole, so an upload cut short never replaces a good copy. **Test connection** tries each of these, but with a
-  small file.
-- **Upload size limit:** each copy is sent as one upload. The server, and any reverse proxy before it, must take a file as
-  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; for
-  Nextcloud, PHP's and the web server's time limits). A refused or broken upload is said on the card.
-- **No object lock:** WebDAV has none, so copies can't be locked. With "My storage does" the server needs a rule of its own
-  that deletes old copies, and old key envelopes with them. An account that can rename files can usually delete them too, so
-  unlike an S3 key without permission to delete in a bucket that keeps older versions, this doesn't protect copies from someone who takes over this server.
-- **The trash bin:** what Sanguity deletes on Nextcloud or ownCloud goes to the account's trash bin and counts toward its
-  space until it's emptied. That includes key envelopes under an old recovery phrase, which the old phrase still opens:
-  after changing the phrase because someone else may have it, empty the trash bin too.
-- **A stopped upload:** if this server stops in the middle of one, the temporary file stays there until the next copy
-  is sent.
+[docs/off-site-copies.md](docs/off-site-copies.md#a-webdav-folder) says what to type, what the server must allow, and what its
+trash bin keeps.
 
 #### Recovering on a new machine
 

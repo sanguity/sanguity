@@ -343,6 +343,16 @@ class Links(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+    def test_the_apps_links_to_the_readme_go_to_a_heading_there(self):
+        """A README part moved to docs/ keeps its heading and says where it went: installs already out there link to it."""
+        text = re.sub(r"(?ms)^\s*```.*?^\s*```", "", read("README.md"))
+        there = {re.sub(r"[^\w\s-]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"(?m)^#+ (.*)", text)} | {"readme"}
+        linked = {a for p in [*glob.glob("www/**/*", root_dir=ROOT, recursive=True), "docker/setup.py", "deploy/store.yaml"]
+                  if p.endswith((".html", ".js", ".py", ".yaml")) for a in re.findall(r"github\.com/sanguity/sanguity#([\w-]+)", read(p))}
+        self.assertIn("connecting-a-phone-watch-and-scale-data", linked)
+        self.assertEqual(linked - there, set())
+
+
 class HelpsPromises(unittest.TestCase):
     """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
     def safe(self):
