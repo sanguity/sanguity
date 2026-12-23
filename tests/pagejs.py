@@ -54,7 +54,7 @@ DOM_PAGE = r"""
 class Ev { constructor(type, more) { Object.assign(this, {type}, more); } preventDefault() { this.defaultPrevented = true; } stopPropagation() { this.stopped = true; } stopImmediatePropagation() { this.stopped = true; } }
 const IN_SIGHT = [];
 class N {
-  constructor(tag, text) { this.nodeType = tag ? 1 : 3; this.tagName = tag; this.kids = []; this.attrs = {}; this.on = {}; this.style = {setProperty() {}}; this.parentNode = null; this.data = text; this.own = {};
+  constructor(tag, text) { this.nodeType = tag ? 1 : 3; this.tagName = tag; this.kids = []; this.attrs = {}; this.first = {}; this.on = {}; this.style = {setProperty() {}}; this.parentNode = null; this.data = text; this.own = {};
     const me = this, dash = k => "data-" + k.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
     this.dataset = new Proxy({}, {get: (t, k) => typeof k === "string" ? me.attrs[dash(k)] : undefined, set: (t, k, v) => { me.attrs[dash(k)] = String(v); return true; },
       deleteProperty: (t, k) => { delete me.attrs[dash(k)]; return true; }, has: (t, k) => dash(k) in me.attrs});
@@ -65,7 +65,7 @@ class N {
   get firstChild() { return this.kids[0] || null; } get lastChild() { return this.kids.at(-1) || null; } get parentElement() { return this.parentNode; }
   get isConnected() { return this === document.body || !!this.parentNode && this.parentNode.isConnected; }
   sib(d) { const s = this.parentNode ? this.parentNode.children : [], i = s.indexOf(this); return i < 0 ? null : s[i + d] || null; }
-  get nextElementSibling() { return this.sib(1); } get previousElementSibling() { return this.sib(-1); }
+  get lastElementChild() { return this.children.at(-1) || null; } get nextElementSibling() { return this.sib(1); } get previousElementSibling() { return this.sib(-1); }
   get textContent() { return this.nodeType === 3 ? this.data : this.kids.map(k => k.textContent).join(""); }
   set textContent(v) { this.kids = []; if (v !== "") this.append(String(v)); }
   take(xs) { return xs.map(x => { const n = x && x.nodeType ? x : new N(null, String(x)); if (n.parentNode) n.remove(); n.parentNode = this; return n; }); }
@@ -84,8 +84,9 @@ class N {
   checkVisibility() { for (let x = this; x; x = x.parentNode) if (x.hidden) return false; return this.isConnected; }
   scrollIntoView() { IN_SIGHT.push(this); } focus() { document.activeElement = this; } select() {} click() { fire(this, "click"); }
   contains(x) { for (; x; x = x.parentNode) if (x === this) return true; return false; }
-  addEventListener(t, f) { (this.on[t] ||= []).push(f); } removeEventListener() {}
-  dispatchEvent(ev) { ev.target ||= this; for (let x = this; x && !ev.stopped; x = x.parentNode) { ev.currentTarget = x; for (const f of [...(x.on[ev.type] || []), x["on" + ev.type]]) if (f) f.call(x, ev); } return !ev.defaultPrevented; }
+  addEventListener(t, f, o) { ((o === true || o?.capture ? this.first : this.on)[t] ||= []).push(f); } removeEventListener() {}
+  dispatchEvent(ev) { ev.target ||= this; const up = []; for (let x = this; x; x = x.parentNode) up.unshift(x); for (const x of up) for (const f of x.first[ev.type] || []) if (!ev.stopped) f.call(x, ev);
+    for (let x = this; x && !ev.stopped; x = x.parentNode) { ev.currentTarget = x; for (const f of [...(x.on[ev.type] || []), x["on" + ev.type]]) if (f) f.call(x, ev); } return !ev.defaultPrevented; }
   all() { return this.children.flatMap(c => [c, ...c.all()]); }
   is(one) { if (one.includes(":modal")) return !!this.open && this.is(one.replace(":modal", "")); if (one === ":scope") return true; const nots = [...one.matchAll(/:not\(([^)]*)\)/g)].map(m => m[1]), s = one.replace(/:not\([^)]*\)/g, "");
     return !nots.some(n => this.is(n)) && (s.match(/\[[^\]]*\]|[.#]?[\w-]+|\*/g) || []).every(p => p === "*" || (p[0] === "." ? this.classList.contains(p.slice(1)) : p[0] === "#" ? this.id === p.slice(1)
@@ -107,7 +108,7 @@ document.activeElement = document.body;
 class Event_ { constructor(t) { return new Ev(t); } }
 class MutationObserver { observe() {} disconnect() {} } class ResizeObserver { observe() {} disconnect() {} }
 const Event = Event_, HashChangeEvent = Event_, window = globalThis, navigator = {platform: "Linux", onLine: true}, performance = {now: () => 0}, matchMedia = () => ({matches: false, addEventListener() {}}),
-  requestAnimationFrame = f => { queueMicrotask(f); return 0; }, setTimeout = () => 0, clearTimeout = () => {}, store = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }}; },
+  requestAnimationFrame = f => { queueMicrotask(f); return 0; }, LATER = [], setTimeout = f => LATER.push(f), clearTimeout = i => { LATER[i - 1] = null; }, runTimers = () => { for (let i = 0; i < LATER.length; i++) { const f = LATER[i]; LATER[i] = null; f?.(); } }, store = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }}; },
   innerWidth = 1400, innerHeight = 900, CSS = {escape: s => s}, crypto = {getRandomValues: a => a}, localStorage = store(), sessionStorage = store(), location = {pathname: "/", search: "", hash: "", href: "http://testserver/"}, history = {state: null, replaceState() {}};
 """
 
