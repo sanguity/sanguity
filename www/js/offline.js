@@ -269,7 +269,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
   let watching = 0;
   const watchBack = () => { watching ||= setInterval(() => { if (!document.hidden) back(); }, 4000); };
   document.addEventListener("visibilitychange", () => {   // (#1202) shown again past the offline copy's end
-    if (!document.hidden && OFFLINE.on && Date.now() >= OFFLINE.copy.ends * 1000) sgSignedOut();
+    if (!document.hidden && OFFLINE.on && Date.now() >= OFFLINE.copy.ends * 1000) SgIdle.copyOver();
   });
 
   /* ---- what the page shows offline */
@@ -294,7 +294,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     // (#1202) not past the sign-in's end, which the server keeps to without hearing from this device (one timer: two
     // requests failing together each come here; shown again: the listener above)
     clearTimeout(offlineView.ends);
-    (function ends() { if (Date.now() >= c.ends * 1000) sgSignedOut(); else offlineView.ends = setTimeout(ends, Math.min(3600000, c.ends * 1000 - Date.now() + 1000)); })();
+    (function ends() { if (Date.now() >= c.ends * 1000) SgIdle.copyOver(); else offlineView.ends = setTimeout(ends, Math.min(3600000, c.ends * 1000 - Date.now() + 1000)); })();
     const loadedOn = () => `${plainText(c.profile.name)}, as loaded on ${fmtDT(c.loaded)}. `, when = document.createTextNode(loadedOn());
     banner(el("strong", {text: "Offline · read-only. "}),
       when, el("span", {class: "why", text: "Changes, documents, imports, settings and your account need the server; they come back when you're online."}));

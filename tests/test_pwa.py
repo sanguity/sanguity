@@ -1504,8 +1504,8 @@ class SignInEnded(unittest.TestCase):
 
     def test_a_sign_in_that_reached_its_own_end_keeps_whats_typed_for_its_person(self):
         """Out of sight with the question up, the page comes back by itself once its person has signed in; someone else is told
-        it isn't theirs, and it stays out of sight"""
-        for copy, over in ((False, "NOW += 2e9; WHO = null; await show();"),):
+        it isn't theirs, and it stays out of sight; past the kept copy's end too (offline.js)"""
+        for copy, over in ((False, "NOW += 2e9; WHO = null; await show();"), (True, "NOW += 2e9; WHO = null; SgIdle.copyOver(); await turns();"), (True, "WHO = 0; SgIdle.copyOver(); await turns();")):
             for hear in self.HEARS.values():
                 with self.subTest(over=over, hear=hear):
                     run = "UNSAVED = true; " + over + "const up = UP.length, title = inside(UP[0], x => x.tag === 'h2').text(); SENT = []; "
@@ -1513,6 +1513,10 @@ class SignInEnded(unittest.TestCase):
                                      [1, "Your sign-in has ended", [], True, 1])
                     self.assertEqual(self.open_page(run + hear % 2 + "const said = says(); await save(); return [up, WENT, said.split(':')[0], SENT.filter(s => s[1] !== 'me')];", copy),
                                      [1, [], "Someone else is signed in in this browser now", []])
+        self.assertEqual(self.open_page("WHO = null; SgIdle.copyOver(); await turns(); return [WENT, AT_CLEAR];", True), [["cleared", "login.html"], True], "nothing typed: it leaves, as before")
+        self.assertEqual(self.open_page("SgIdle.copyOver(); await turns(); return [WENT, root.hidden];", True), [[], False], "signed in still, as the server says")
+        kept = 'COPY = {profile: {id: 1, name: "Robin", role: "owner"}, user: "robin", ends: 1, loaded: 0, data: "{}", settings: "{}"}; SERVER.me = 0;'
+        self.assertEqual(away_page("var LEFT = []; SgIdle = {copyOver: () => LEFT.push('asked')}; sgSignedOut = () => LEFT.push('left');" + kept + "await get('me'); return LEFT;"), ["asked"])
 
     def test_after_a_sign_in_nothing_is_shown_or_sent_until_who_it_is_is_known(self):
         words = "Couldn't reach the server: check the connection and try again."
