@@ -347,7 +347,7 @@ const SgPalette = (() => {
   /* (#1129) the records whose documents' text has lq: null until the server has said, then the list drawn again */
   const TEXT = new Map();
   function textHits(lq) {
-    const p = pid(), k = p + " " + lq;
+    const p = pid(), k = DOCS_GEN + " " + p + " " + lq;
     if (lq.length < 3 || !p) return null;
     if (!TEXT.has(k)) {
       TEXT.set(k, null);

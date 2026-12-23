@@ -8,7 +8,8 @@
   DELETE /api/settings/install/ocr/languages/{code}     admin, after the fresh check: remove one added
   GET    /api/profiles/{pid}/document-text/{doc}        viewers and up: a document's text and state, for its drawer
                                                         (its text logged as opening the document is)
-  POST   /api/profiles/{pid}/documents/search           viewers and up, {q}: the records whose documents' text has q
+  POST   /api/profiles/{pid}/documents/search           viewers and up, {q}: the records whose documents' text has q,
+                                                        "reading": true while one's text is still to be read
                                                         (in the body, so what's searched is in no address); with
                                                         "snippets": true also each document's whose text has any
                                                         of q's words: which ("words"), and those around the match
@@ -113,4 +114,4 @@ def documents_search(pid: int, body: Query, s=Depends(user), db=Depends(get_db))
     need(db, s, pid, "viewer")
     if body.snippets:   # not logged either way: a search isn't an open (documents design §5.3)
         return ocr.words_found(db, pid, body.q)
-    return {"events": ocr.search(db, pid, body.q)}
+    return {"events": ocr.search(db, pid, body.q), **({"reading": True} if ocr.still_reading(db, pid) else {})}

@@ -437,7 +437,7 @@ const DOC_HITS = new Map();
 let DOC_GEN = 0;
 function docHits(q) {
   if (q.length < 3 || !PROFILE) return null;
-  const k = PROFILE.id + " " + q;
+  const k = DOCS_GEN + " " + PROFILE.id + " " + q;
   if (!DOC_HITS.has(k)) {
     DOC_HITS.set(k, null);
     docsFound(PROFILE.id, q).then(ids => { DOC_HITS.set(k, ids); if (ids.size) { DOC_GEN++; if (state.q === q) renderAll(); } });
