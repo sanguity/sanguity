@@ -126,6 +126,21 @@ class Install(unittest.TestCase):
         self.assertEqual(got, [["general", ["gen-instance"], 1, 1], ["accounts", ["users"], 1, 1], ["backups", ["backups"], 1, 1], ["logs", ["logging"], 1, 1],
                                ["connected", ["cs-switch"], 1, 1], ["outside", ["outside"], 0, 0], ["install-about", ["install-about"], 1, 1]])
 
+    def test_a_server_name_typed_and_not_saved_counts_as_a_change(self):
+        got = page_js("""(async () => { const out = [], card = document.getElementById("gen-instance"), wait = async () => { for (let i = 0; i < 20; i++) await null; };
+            const now = () => [document.getElementById("giName").value, card.getAttribute("data-dirty"), document.getElementById("giName").closest(".set-row").classList.contains("set-changed")];
+            const type = v => { const n = document.getElementById("giName"); n.value = v; fire(n, "input"); };
+            await loadGenInstance(); out.push(now()); type("Home"); out.push(now()); giDraw("Checked."); out.push(now());
+            giNameDiscard(); out.push(now()); type("Home"); const m = document.createElement("span"); await giNameSave(m, false); await wait(); out.push(now(), m.textContent, SENT);
+            type("Home lab"); type("Home"); out.push(now()); return out; })()""",
+                      ["util.js", "dates.js", "util-app.js", "groups.js", "gen-instance.js"], DOM_PAGE + page_html("settings.html") + """
+var ME = {}, SENT = [], NAME = "", bkLastSay = () => {}, guRow = () => null, fresh = f => f();
+var call = async (path, how, body) => { if (how === "PUT") { NAME = body.value.trim(); SENT.push([path, body.value]); return {}; }
+  return {name: NAME, updates: {on: false}, defaults: {}, date_formats: {}, units: {}}; };""")
+        self.assertEqual(got[:5], [["", None, False], ["Home", "1", True], ["Home", "1", True], ["", None, False], ["Home", None, False]],
+                         "typed: a change of the group's bar, which asks before leaving; kept while the card is drawn again; discarded, saved")
+        self.assertEqual(got[5:], ["This server is called “Home”.", [["settings/install/instance.name", "Home"]], ["Home", None, False]])
+
     def test_the_first_second_account_is_warned_of(self):
         one, two = {"id": 1, "username": "sam", "is_admin": True, "oidc": [], "sessions": 1}, {"id": 2, "username": "alex", "oidc": [], "sessions": 0}
         for users, two_factor, shown in (([one], False, True), ([one], True, False), ([one, two], True, False)):
