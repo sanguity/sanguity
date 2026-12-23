@@ -271,7 +271,7 @@ async function doseSend(path, opts, msg, after) {
    few (the Overview's, #440, so Upcoming stays on a phone's first screen): each row with nothing logged one line, Taken
    its one button and Taken late and Skipped under its ⋯ (one with doses logged wraps them under its name, as the
    Medications tab's do: .logged, #468); and only that many rows, from the latest scheduled time that has come (the
-   first while none has), the number left out in the card's data-more (the Overview links to the rest). Without few
+   first while none has; a viewer's, those with something logged first), the number left out in the card's data-more (the Overview links to the rest). Without few
    (the Medications tab's, #1291), all three buttons, and on a phone the same one line as the Overview's: Taken late
    and Skipped (.dose-wide) give way to the ⋯ (.dose-narrow) by the page's width, app.css, with no row left out */
 /* (#1206) the day today's doses were drawn for: when the person's day changes (their midnight passed with the page
@@ -325,18 +325,23 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"); stable, so a
   // medication's own keep their order
   rows.sort((a, b) => (a[0] > b[0]) - (a[0] < b[0]));
-  let from = 0, n = rows.length;
+  let pick = rows;
   if (few && rows.length > few) {
     const hm = doseHM({ts: Date.now()}), came = rows.filter(r => r[0].length === 5 && r[0] <= hm).at(-1);
-    from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few); n = few;
+    const from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few);
+    pick = rows.slice(from, from + few);
+    if (!write) {   // a viewer's: those with something logged first (the latest), so each is on its own row; then the rest
+      const got = rows.filter(r => r[2].ds.some(Boolean)).slice(-few), on = new Set([...got, ...pick.filter(r => !got.includes(r))].slice(0, few));
+      pick = rows.filter(r => on.has(r));
+    }
   }
   // (#1669) those of rows the Overview leaves out, named on the medication's own
-  const made = rows.slice(from, from + n).map(r => r[2]), drawn = new Set(made.flatMap(r => r.ds));
+  const made = pick.map(r => r[2]), drawn = new Set(made.flatMap(r => r.ds));
   doseAlso(made, Object.fromEntries([...new Set(made.map(r => r.key))].map(k => [k, held.filter(d => d.key === k && doseDay(d) === today && !drawn.has(d)).sort((a, b) => a.ts - b.ts)])));
-  return el("div", {class: "card", id, "data-more": rows.length - n || null}, head,
+  return el("div", {class: "card", id, "data-more": rows.length - pick.length || null}, head,
     el("p", {class: "hint", text: !write ? (shown ? "What was logged for today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
       : "For your own record: taken, late or skipped."}),
-    rows.length ? el("ul", {class: "doselist today" + (few ? " few" : "")}, ...rows.slice(from, from + n).map(r => r[1])) : null,
+    rows.length ? el("ul", {class: "doselist today" + (few ? " few" : "")}, ...pick.map(r => r[1])) : null,
     el("p", {class: "dose-week", text: doseWeekSaid(cur)}),
     aboutWords({name: "today's medication doses"}, `The times and amounts are those of the schedule set on each medication (its details, ${id === "ovDoses" ? "on the Medications tab" : "below"}). This keeps what is logged, nothing more. Doses logged in Apple Health's Medications come with the phone's data when Health Auto Export sends them, each beside the scheduled dose within two hours of it. This isn't medical advice.`),   // (#447: on the Medications tab, they're below it; one name on both, #460)
     L.msg);
