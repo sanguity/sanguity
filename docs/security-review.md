@@ -1681,12 +1681,14 @@ plain on purpose (`AtRest`).
   one's own or one's change to the records', an insurance plan, a bill and a medication's supply numbers (#1667) are
   listed with their version (`rev`), which the page sends back with a change (`was`); the change's transaction
   compares it with the row's as saved now, and
-  refuses (409) one someone else saved since, a missing one included (`server/stale.py` `check`, `held`). The
+  refuses (409) one someone else saved since, a missing one included (`server/stale.py` `check`, `held`). A logged
+  dose's correction and a journal entry's change are refused the same, but not one that sends no version (`same`). The
   version is a hash of the row's stored, encrypted body with its changed time, never of the plain text, so it says
   nothing of what the row holds; every save encrypts afresh, so each save has its own.
 - Tests: `tests/test_calendar.py` `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`;
   `tests/test_insurance.py` `test_a_save_from_an_older_page_is_refused`; `tests/test_supply.py`
-  `test_a_change_from_an_older_page_is_refused`.
+  `test_a_change_from_an_older_page_is_refused`; `tests/test_med_log.py`
+  `test_a_correction_from_an_older_page_is_refused`.
 
 ### About this person (#194)
 - Birth date, sex used for reference ranges and height history are three profile settings (`person.*`), sealed like

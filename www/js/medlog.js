@@ -209,7 +209,9 @@ function doseForm(m, d, preset = {}) {
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
   const held = DOSES, knew = doseKnew(day => doseSeen(held, m.key, day));   // (#1669) what the page held as the form opened
   const {form, first} = doseSheet({med: m, d, preset, send: (out, msg) => doseSend(d ? `/${d.id}` : "",
-      {method: d ? "PUT" : "POST", body: JSON.stringify(d ? out : {...out, seen: knew.seen(out.t.slice(0, 10))})}, msg, {med: m.key, named: knew.named}),
+      {method: d ? "PUT" : "POST", body: JSON.stringify(d ? {...out, was: d.rev} : {...out, seen: knew.seen(out.t.slice(0, 10))})}, msg, {med: m.key, named: knew.named, again: d && (() => {   // refused: someone corrected it since (stale.py), or removed it
+        const now = MEDS.find(x => x.key === m.key), dose = DOSES.find(x => x.id === d.id);
+        if (now && dose) doseForm(now, dose); else if (now) openMedication(now); else closeDrawer(); })}),
     cancel: ev => { drawerForget(ev.target); openMedication(m); }});   // (Cancel: what's typed is given up, drawer.js)
   body.append(form);
   showDrawer();
@@ -243,7 +245,11 @@ async function doseSend(path, opts, msg, after) {
     after.named?.(j.unseen);
     return doseRead();
   }
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true); return; }
+  if (!r.ok) {
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`;
+    if (r.status === 409 && after.again) staleSaid(msg, said, after.again); else sayIn(msg, said, true);
+    return;
+  }
   // saved from the drawer (its form, msg's, forgotten: drawer.js); drawn again only if it still shows what it was sent
   // from, not over a form opened meanwhile (review round 3: Log a dose, opened while a Remove was on its way)
   const same = after.med && drawerSaved(msg, at);
