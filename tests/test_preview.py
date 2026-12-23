@@ -1181,6 +1181,25 @@ class Preview(unittest.TestCase):
                     self.save(pid, j)
                 self.assertEqual((n, said(pid)), (changed, end))
 
+    def test_a_medicine_without_an_id_listed_again_is_current(self):
+        """Last on March's list, then listed again in September: without an id of its own it was taken for the record
+        already here, so it stayed off the card and nothing was said."""
+        def record(day, warfarin):
+            aspirin = V.med("Aspirin 81 mg", "20250110")
+            return V.visit(day, V.meds(aspirin, V.med("Warfarin 5 mg tablet", "20250110", "1 daily")) if warfarin else V.meds(aspirin))
+        march, june, september = record("20260314", True), record("20260614", False), record("20260914", True)
+        export = folder_files(os.path.join(FIX, "epic-mychart", "willowbrook-export"))
+        first = {**export, "visit-records/v1.xml": march, "visit-records/v2.xml": june}
+        then = {**first, "visit-records/v3.xml": september}
+        both, one = ["Aspirin 81 mg", "Warfarin 5 mg tablet"], ["Aspirin 81 mg"]
+        for name, steps in (("the newer export", ((first, one), (then, both), (then, both))), ("September's file", ((first, one), ({"v.xml": september}, both))),
+                            ("June's file first", (({"v.xml": june}, one), (first, one), (then, both))), ("the older export after", ((then, both), (first, both)))):
+            with self.subTest(name):
+                pid = self.profile(name)
+                for n, (files, current) in enumerate(steps):
+                    self.save(pid, self.previewed(pid, files)[0])
+                    self.assertEqual(sorted(m["name"] for m in summary._medications(assembled(pid), "2026-12-20")), current, n)
+
     def test_another_servers_record_with_the_same_id_is_added_as_its_own(self):   # #967
         """A FHIR resource's key is its plain id, fhir:<type>/<id>, unless one upload mixes servers: clinic B's export
         after hospital A's, with the same ids, was taken for hospital A's records, left out as duplicates (#955 stops it
