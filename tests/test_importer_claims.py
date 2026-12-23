@@ -323,6 +323,15 @@ class Payments(Written):
     def pays(self, text, **kw):
         return payments_csv.parse(self.write("payments.csv", text), **kw)
 
+    def test_columns_not_read_are_named_and_a_declined_payment_left_out(self):
+        out = self.pays("Date,Description,Amount,Status,Member,Extra\n2026-03-21,Lakeside Clinic,40.00,Declined,Ann,\n"
+                         "2026-03-22,Lakeside Clinic,40.00,Posted,Ann,\n2026-03-23,Corner Pharmacy,12.00,Pending,Ben,\n2026-03-24,Corner Pharmacy,9.00,CANCELLED,Ben,\n")
+        self.assertEqual([p["d"] for p in out["data"]["outOfPocket"]["payments"]], ["2026-03-22", "2026-03-23"])
+        self.assertEqual(out["warnings"], ["payments.csv: column not read: Member.",
+                                           "Skipped 2 rows marked declined, failed or cancelled: payments.csv line 2, payments.csv line 5."])
+        out = claims_csv.parse(self.write("claims.csv", "Member,Date of service,Provider,Billed,Allowed amount,Plan paid,You owe\nAnn,2025-03-14,Lab,142,90,61,29\n"))
+        self.assertEqual(out["warnings"], ["claims.csv: columns not read: Member, Allowed amount."])
+
     def test_detect_against_claims_and_labs(self):
         pay = self.write("payments.csv", "Date,Description,Amount,Account\n2026-01-02,Lakeside Clinic,40.00,HSA\n")
         self.assertEqual(reg.match(pay)["importer"].NAME, "payments-csv", "above the lab sheet's Date, Description, Amount")
