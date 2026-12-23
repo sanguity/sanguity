@@ -146,9 +146,10 @@ async function signedOutAnswer(r) {
 /* from then on the next sign-in in this browser may be someone else's: before the next change is sent (and as the tab is
    shown again, pwa.js SgIdle same()), who's signed in is asked. The page's own person: it's sent. Someone else: the page
    leaves, and it isn't. send: sends the change, -> its answer */
-let signInLost = false;
+let signInLost = 0, signInTurn = 0;   // (0: known to be its own person's; else which time it came into doubt, so an answer asked for before that doesn't settle it)
+const signInUnsure = () => { signInLost = ++signInTurn; };
 function signInGone() {
-  signInLost = true;
+  signInUnsure();
   if (typeof SgOffline !== "undefined") SgOffline.forget();   // (the records kept on this device go with the sign-in, though the page stays: pwa.js)
 }
 const asSelf = send => !signInLost || typeof SgIdle === "undefined" || !SgIdle ? send() : SgIdle.same().then(r => r || send());
