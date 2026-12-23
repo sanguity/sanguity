@@ -1335,21 +1335,29 @@ class Deleting(unittest.TestCase):
             r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": into, "action": "merge", "other": two["event"]})
             self.assertEqual(r.status_code, 400, r.text)
             self.assertIn(words, r.json()["detail"])
-            # one made before such were refused isn't applied: both documents are listed, and it says it wasn't
+            # one made before such were refused stays, and says that a document isn't shown; undone, it's back
             with dbm.transaction(db):
                 keys = [edits.event_key(db, self.pid, i) for i in (into, two["event"])]
                 old = edits._insert(db, self.pid, self.uid["robin"], "merge", keys[0], {"was": {}, "other": {}}, keys[1])
                 records._bump(db, self.pid)
-            self.assertLessEqual({one["doc"], two["doc"]}, shown())
-            self.assertEqual([x["found"] for x in edits.listing(db, self.pid) if x["id"] == old], [False])
+            self.assertNotIn(two["doc"], shown())
+            x = next(x for x in json.loads(records.served(db, self.pid))["edits"] if x["id"] == old)
+            self.assertEqual((x["found"], x.get("hides")), (True, True))
             with dbm.transaction(db):
                 edits.remove(db, self.pid, old)
+            self.assertLessEqual({one["doc"], two["doc"]}, shown())
         # a record with no document into one that has one: merged, and it's still listed
         with dbm.transaction(db):
             kept, _ = edits.add(db, self.pid, self.uid["robin"], "merge", one["event"], other_id=visit)
         self.assertLessEqual({one["doc"], two["doc"]}, shown())
+        self.assertNotIn("hides", next(x for x in json.loads(records.served(db, self.pid))["edits"] if x["id"] == kept))
         with dbm.transaction(db):
             edits.remove(db, self.pid, kept)
+        # two copies of one file (from two imports): merged, as nothing is lost
+        with dbm.transaction(db):
+            db.execute("UPDATE documents SET path=(SELECT path FROM documents WHERE id=?), sha=NULL WHERE id=?", (one["doc"], two["doc"]))
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": one["event"], "action": "merge", "other": two["event"]})
+        self.assertEqual(r.status_code, 201, r.text)
 
     def test_listing_says_which_can_be_deleted(self):
         added, _ = self.add("listed.pdf", LETTER8 + b"\n% listed\n")
