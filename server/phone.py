@@ -13,10 +13,11 @@ first account. on_start makes them once; a start cut short before that leaves no
 The app hands the key over before each start (crypto.keyring.hand_over): with none, or another one than the records', the
 start stops with atrest.NoKey, and no key is ever made here. A database a newer version wrote stops it with Newer, and an
 older one is copied before the start brings it up to date (copy_before_update).
+The full paths kept in the database follow the data folder when it's elsewhere (follow_folder).
 What the start prints is for a server's log, and names its folders: quiet_start leaves it out.
 Nothing contacts the outside (net.py), and only the import worker runs (main.background_workers).
 """
-import contextlib, errno, functools, logging, os, secrets, sqlite3, sys, threading, time, urllib.parse
+import contextlib, errno, functools, json, logging, os, secrets, sqlite3, sys, threading, time, urllib.parse
 
 from . import accounts, config, crypto, db as dbm
 
@@ -27,6 +28,7 @@ NOT_OWN_SAID = "Phone mode runs only on the phone app's own data. This folder ha
 BOTH_SAID = "Phone mode and demo mode can't both be on."
 SERVER_SAID = "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment."
 LOST_SAID = "The database is empty or missing, but records are beside it."
+FOLDER_META = "phone_folder"   # the meta row holding the data folder's paths as of the last start (follow_folder), plain
 COPY_DAYS = 30   # how long the copy made before an update stays
 log = logging.getLogger("sanguity")
 
@@ -255,6 +257,49 @@ def quiet_start(lifespan):
                 await running.enter_async_context(lifespan(app))
             yield
     return run
+
+
+def _folder_paths():
+    """The data folder's real path, then the one it's set by where that's another, a link in it."""
+    return list(dict.fromkeys((os.path.realpath(config.DATA_DIR), os.path.abspath(config.DATA_DIR))))
+
+
+def _folders_noted(db):
+    """FOLDER_META's paths, [] with none or a value this didn't write (a restored file's may hold anything)."""
+    try:
+        was = json.loads(dbm.meta_get(db, FOLDER_META) or "[]")
+    except (ValueError, RecursionError):
+        return []
+    fine = isinstance(was, list) and all(isinstance(p, str) and os.path.isabs(p) and p.strip(os.sep) for p in was)
+    return was if fine else []
+
+
+def _place_in(path, folders):
+    """path's place in the first of folders it's in; None if it's in none of them."""
+    for f in folders:
+        if isinstance(path, str) and path.startswith(f + os.sep):
+            rel = path[len(f) + 1:]
+            return None if ".." in rel.split(os.sep) else rel
+    return None
+
+
+def follow_folder(db):
+    """In phone mode, the full paths kept in the database made to follow the data folder: a new phone has it elsewhere, and
+    an iPhone at each update of the app. Those are documents.path (sealed, a real path) and profiles.watch_file (plain, by
+    the folder's set path). Called once the key opens, before anything looks for those files: one not found would be taken
+    for nobody's, and the start's clean-ups would delete it. A path outside the folder stays; without a note of where the
+    folder was (FOLDER_META), all do. The paths and the note change in one transaction."""
+    if not config.PHONE:
+        return
+    here, was = _folder_paths(), _folders_noted(db)
+    if was == here:
+        return
+    with dbm.transaction(db):
+        for table, col, folder, seal in (("documents", "path", here[0], crypto.enc), ("profiles", "watch_file", here[-1], str)):
+            for r in db.execute(f"SELECT id, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
+                if (rel := _place_in(crypto.dec(r[1]), was)) is not None:
+                    db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (seal(os.path.join(folder, rel)), r[0]))
+        dbm.meta_set(db, FOLDER_META, json.dumps(here))
 
 
 def on_start(db):

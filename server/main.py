@@ -141,6 +141,7 @@ async def lifespan(app):
             prof.check_folders(db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
+            phone.follow_folder(db)   # in phone mode, before anything looks for the files the database names
             # (#1158) once, on the first start of this version: what the environment set, into the settings file (the
             # restart ones: python -m server did it as it started, else here); then a change there is only warned about
             restart_settings.take_late()
@@ -264,7 +265,6 @@ class UrlBase:
             if path == base or path.startswith(base + "/"):
                 scope = {**scope, "path": path[len(base):] or "/", "raw_path": None}
         await self.inner(scope, receive, send)
-
 
 
 def _same_site(origin, request, origins=None):

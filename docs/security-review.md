@@ -2364,6 +2364,9 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
+- **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
+  database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
+  `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, `GET` and `POST /api/phone/backup/phrase`, and
   `POST /api/phone/backup/phrase/confirm`. Each asks for the session as any other; a write needs the app's header too.
@@ -2381,7 +2384,8 @@ plain on purpose (`AtRest`).
   (`phone.quiet_start`). A backup that fails logs its error's kind alone.
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
-- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`.
+- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
+  `tests/test_phone_restore.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
