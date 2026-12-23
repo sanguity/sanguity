@@ -34,8 +34,9 @@ refund is counted as a negative payment.
   payee or category says refund, return, reimbursement, reversal or credit settles it; else positive is money out.
 - money_out (the review's "Read positive amounts as paid out", or negative ones) says it outright: {file:
   "negative" or "positive"}.
-- Money in that says contribution or deposit in its payee, memo, category or Transaction Type (an HSA's employer
-  contributions) is neither a payment nor a refund: left out with a warning, and never counted towards the file's sign.
+- Money in that says contribution or deposit in its payee or Transaction Type, or in its memo or category where the row's
+  columns say it's money in (an HSA's employer contributions), and a contribution taken back, is neither a payment nor a
+  refund: left out with a warning, and never counted towards the file's sign.
   By its amount alone, a deposit is one only where the row names an HSA, FSA, payroll, an employer or a direct deposit, or
   says no more than Deposit (a deposit for a crown is a payment). With Every row is care unticked, a row chosen is kept.
 parse returns the reading of each file read by its amounts with both signs in "signs": {file: {"out": "negative" or
@@ -225,8 +226,9 @@ def _direction(value):
 
 
 def _put_in(texts, settled):
-    """Whether a row of money in, by its payee, memo, category and Transaction Type, is money put into an account
-    (settled: its own columns say it's money in)."""
+    """Whether a row of money in, by its payee and Transaction Type, is money put into an account; its memo and category too
+    where its own columns say it's money in (settled): in a list made by hand, "Deposit" there is a payment's."""
+    texts = texts if settled else texts[:2]
     said = " ".join(texts)
     if re.search(r"refund|reimburs", said, re.I):
         return False
@@ -348,8 +350,10 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         # (rows a Transaction Type settles count towards which sign the file writes money out with, and keep theirs);
         # (finance 7) decided by every row read, chosen or not, and said of the chosen ones
         flip = False
-        # money in, to an account care is paid from: a row its columns say is money in, or written positive
-        added = lambda r: (r[2] < 0 if r[7] else r[2] > 0) and _put_in((r[1], r[4], r[5], r[11]), r[7])   # noqa: E731
+        # money in, to an account care is paid from: a row its columns say is money in, or written positive; or a
+        # contribution taken back, written negative
+        added = lambda r: _put_in((r[1], r[11], r[4], r[5]), r[7]) if (r[2] < 0 if r[7] else r[2] > 0) else (   # noqa: E731
+            not r[7] and r[2] < 0 and bool(_CONTRIBUTION.search(r[1])))
         if not all(r[7] for r in read):
             every = [r for r in read if abs(r[8] or 0) >= 0.005 and not added(r)]
             loose = [r for r in read if not r[7] and abs(r[2]) >= 0.005 and not added(r)]
@@ -423,8 +427,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     if twice:
         warn.add(f"Left out {twice} payment{'s' if twice != 1 else ''} that another file of this upload has too.")
     if put_in:
-        warn.add(Check(f"Left out {put_in} row{'s' if put_in != 1 else ''} of money in that say{'s' if put_in == 1 else ''} contribution or deposit, as "
-                       "money put into an HSA or another account isn't a payment for care. If one is a payment, choose Change, untick "
+        warn.add(Check(f"Left out {put_in} row{'s' if put_in != 1 else ''} that say{'s' if put_in == 1 else ''} contribution or deposit, as money "
+                       "put into an HSA or another account, or taken back from it, isn't a payment for care. If one is a payment, choose Change, untick "
                        "Every row is care and choose its words."))
     payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
     lists = [pay.offer("categories", "Categories", counts)] if grouped and counts else []
