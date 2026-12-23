@@ -1141,7 +1141,8 @@ function similarChoice(e, rule) {
     if (j.items.length) {
       const checks = j.items.map(x => el("input", {type: "checkbox", value: x.id, "aria-label": `${fmtDT(x.t)} · ${x.title}`}));
       const all = el("input", {type: "checkbox", "data-similar": "all"});
-      [all, ...checks].forEach(c => c.checked = true);
+      // renaming a document: none chosen, as papers of one title ("Scanned pages") are each their own; else all of them
+      [all, ...checks].forEach(c => c.checked = rule || !e.doc || e.k === "visit");
       all.onchange = () => checks.forEach(c => c.checked = all.checked);
       checks.forEach(c => c.onchange = () => { all.checked = checks.every(x => x.checked); all.indeterminate = !all.checked && checks.some(x => x.checked); });
       const n = j.items.length;
