@@ -1402,6 +1402,14 @@ class LocalAddress(unittest.TestCase):
         for state in ("expired", "revoked", "maker_not_owner"):   # one that ended opens nowhere
             self.assertEqual([self.reach({**l, "state": state}, s) for l in (marked, plain) for s in (on, None)], [""] * 4, state)
 
+    def test_the_form_says_what_may_still_come_from_after_the_last_day(self):
+        from pagejs import page_js
+        got = page_js("[slLater('2026-02-14'), slLater(null)].map(p => p && said(p))", ["share-links.js"], LOCAL_PAGE)
+        self.assertEqual(got, ["With a last day, a few details can still come from what was added after it: the group a test is listed under, "
+                               "a medication's status left blank, a claim's amounts, which of the scale's weights are left out as unlikely, "
+                               "and the name the phone gives a dose.", None])
+        self.assertIn("slLater(c.to)", read("www", "js", "share-links.js"), "said with what a holder of the link sees")
+
     def test_no_note_beside_a_public_link(self):
         for url in ("https://records.example.com/share.html#tok", "https://records.example.com/sanguity/share.html#tok", "http://8.8.8.8/share.html#tok"):
             self.assertIsNone(self.note(url, True), url)
