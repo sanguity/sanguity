@@ -25302,7 +25302,7 @@ def doc_reading_1401_check(check, browser, base, cookies):
         js("() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }")
         page.wait_for_timeout(5000)
         check("…not asked while the page is hidden, asked again once shown (#1401)", hidden == 0 and len(asked) > n, [hidden, len(asked) - n])
-        js("() => { docWait.since = 0; }")
+        js("() => { docWait.spent = 1e9; }")
         page.wait_for_function(f"{said}.includes('Reload the page later')", timeout=30000)
         n = len(asked)
         page.wait_for_timeout(8000)
