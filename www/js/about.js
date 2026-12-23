@@ -108,7 +108,9 @@ async function aboutSave(parts, msg, had) {
     showAbout(p, got, keys);
     document.dispatchEvent(new Event("about:changed"));   // Settings' ranges match ages and sexes against these
     for (const m of [$("#aboutMsg"), $("#targetsMsg")]) sayIn(m, m === pmsg ? said : "", false, {say: false});
-    (had ? document.getElementById(keys[0] in DETAIL ? "aboutHd" : `tgt-${keys[0]}-hd`) : back && document.getElementById(back))?.focus({preventScroll: true});
+    const at = had ? document.getElementById(keys[0] in DETAIL ? "aboutHd" : `tgt-${keys[0]}-hd`) : back && document.getElementById(back);
+    const away = at?.closest(".tgt-form[hidden]");   // (a target emptied: its fields are away again, its Add a target there)
+    (away ? away.parentElement.querySelector(".tgt-add") : at)?.focus({preventScroll: true});
   }
   const was = Object.fromEntries(keys.map(k => [k, k in DETAIL ? (k === "maxHr" ? a.maxHr || 0 : a[k] || "") : typedTarget(k, a.targets?.[k])]));
   toast((ABOUT_P === p ? "" : `${p.name}: `) + said, {action: "Undo", onAction: () => aboutUndo(p, keys, was, got)});   // (#367)

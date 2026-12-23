@@ -392,7 +392,7 @@ class HouseholdChoose(unittest.TestCase):
           for (const list of [me(1), me(2), [me(1)[0], me(3)[2]]]) { SgNav.profiles(list); out.push(at()); }
           return out; })()"""
         got = page_js(expr, ("util.js", "dates.js", "util-app.js", "groups.js", "nav.js"), DOM_PAGE + page_html("household.html") + "var URLSearchParams = new URL(\"http://x/\").searchParams.constructor, fetch = () => new Promise(() => {}), getComputedStyle = () => ({fontSize: \"16px\"});")
-        self.assertEqual(got, [[[True, True]], [[True, False]], [[True, True]]], "in Manage, shown for two that aren't the demo")
+        self.assertEqual(got, [[[False, h], [False, h], [True, h]] for h in (True, False, True)], "the menus' and the one in Manage, shown for two that aren't the demo")
 
 
 if __name__ == "__main__":

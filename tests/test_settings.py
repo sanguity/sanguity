@@ -2837,6 +2837,43 @@ class PageWords(unittest.TestCase):
                      "How do I add someone in my family?", 'href="guide.html?new"', 'href="sharing.html#people" data-carry'):
             self.assertIn(says, " ".join(ask.split()))
 
+    @NODE
+    def test_help_offers_a_new_profile_to_those_who_may_create_one(self):
+        said = {}
+        for may in (True, False):
+            said[may] = page_js("""(async () => {
+              for (const f of READY) f();
+              await new Promise(r => setImmediate(r));
+              const p = document.querySelector("#ask").querySelectorAll("p").at(-1), link = p.querySelector('a[href="guide.html?new"]');
+              const shown = n => n.nodeType === 3 ? n.data : n.hidden ? "" : n.childNodes.map(shown).join("");
+              return [link.checkVisibility(), shown(p).replace(/\\s+/g, " ").split(". ")[0]]; })()""",
+                                ["util.js", "dates.js", "util-app.js", "groups.js", "nav.js"], DOM_PAGE + page_html("help.html") + """
+              const READY = [], setImmediate = f => { let n = 50; const step = () => n-- ? Promise.resolve().then(step) : f(); step(); };
+              document.addEventListener = (t, f) => { if (t === "DOMContentLoaded") READY.push(f); };
+              var URLSearchParams = new URL("http://x/").searchParams.constructor, getComputedStyle = () => ({fontSize: "16px"});
+              var fetch = async () => ({ok: true, status: 200, headers: {get: () => null}, json: async () =>
+                ({username: "robin", is_admin: false, profiles: [], may_create_profiles: %s})});""" % json.dumps(may))
+        self.assertEqual(said, {True: [True, "To keep someone's records, start a new profile for them"],
+                                False: [False, "To keep someone's records, ask an admin to start a profile for them"]})
+
+    @NODE
+    def test_a_target_emptied_and_saved_with_enter_keeps_focus_there(self):
+        got = page_js("""(async () => {
+          const mk = (id, ...kids) => el("section", {id}, ...kids);
+          document.body.append(mk("about", el("div", {id: "aboutBody"}), el("p", {id: "aboutMsg"})), mk("targets", el("div", {id: "targetsBody"}), el("p", {id: "targetsMsg"})));
+          const p = {id: 1, name: "P", role: "owner"}, was = {can_change: true, contacts: [], heights: [], targets: {weight: {low: null, high: 70, unit: "kg"}}};
+          ABOUT_P = p; ABOUT_A = was;
+          showAbout = (q, a) => { ABOUT_A = a; document.getElementById("targetsBody").replaceChildren(targetsCard(q, a, {}, null, null, () => {}, () => null)); };
+          showAbout(p, was);
+          const high = document.getElementById("tgt-weight-high");
+          high.value = ""; high.focus();
+          await aboutSave([document.getElementById("targets")], document.getElementById("targetsMsg"), false);
+          return [SENT, document.activeElement.id, document.activeElement.checkVisibility()]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "targets.js", "about.js"], DOM_PAGE + """
+          Object.defineProperty(N.prototype, "defaultValue", {get() { return this.attrs.value ?? ""; }});
+          var SENT = [], quoted = xs => xs.join(), call = async (path, method, body) => { document.dispatchEvent = () => true; SENT.push([method, body]); return {can_change: true, contacts: [], heights: [], targets: {}}; };""")
+        self.assertEqual(got, [[["PUT", {"targets": {"weight": None}}]], "tgt-weight-add", True])
+
 
 class SavedAtOnce(unittest.TestCase):
     """(#1563) a simple preference saved as it's changed (settings.js saveNow: Home readings, Measures ticked, Units) and
