@@ -1658,6 +1658,11 @@ class FixTheDateOnThePage(unittest.TestCase):
         got = self.moves([glucose, culture], [{"t": f"2025-03-14T{h}:00:00", "imp": 1, "rows": rows} for h in ("08", "20")])
         self.assertEqual(got, [["2025-03-14T08:00:00"] * 2, ["2025-03-14T20:00:00"] * 2])
 
+    def test_the_box_starts_from_the_time_as_shown(self):   # (a UTC time's own digits are another hour, or day, in New York)
+        got = page_js("(useDates('America/New_York'), ['2025-03-15T04:30:00Z', '2025-03-15T08:00:00', 'soon'].map(t => shownAt(zParse(t))))",
+                      ["dates.js", "ranges.js"], drawer_js("shownAt"))
+        self.assertEqual(got, ["2025-03-15T00:30", "2025-03-15T08:00", ""])
+
     def test_a_merge_that_hides_a_document_says_so(self):
         x = {"action": "merge", "was": {"title": "Visit"}, "other": {"title": "Letter"}, "value": {}}
         got = page_js("[describeEdit(%s), describeEdit(%s)]" % (json.dumps(x), json.dumps({**x, "hides": True})), [], drawer_js("quoted", "describeEdit"))
