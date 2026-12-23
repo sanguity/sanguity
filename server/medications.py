@@ -205,25 +205,35 @@ def _said(span):
 
 
 # a strength in a title: a number with its unit ("0.5 mg", "5-20 mg", "250 MG/5ML"), not one that's part of a name
-_STRENGTH = re.compile(r"(?<![a-z\d.,-])(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s*[-/]\s*(\d[\d,]*(?:\.\d+)?))?\s*(mcg|µg|μg|ug|mg|g|ml|meq|units?|iu|%)?(?![a-z\d])", re.I)
+_STRENGTH = re.compile(r"(?<![a-z\d.,-])(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s*[-/]\s*(\d[\d,]*(?:\.\d+)?))?\s*(mcg|µg|μg|ug|mg|g|ml|meq|(?:international\s+)?units?|unt|\[?iu\]?|%)?(?![a-z\d])", re.I)
+_PER_G = re.compile(r"\s*/\s*(?:g|gm|ml)\b", re.I)
 _IN_MG = {"mcg": 0.001, "µg": 0.001, "μg": 0.001, "ug": 0.001, "g": 1000}
 
 
 def _strengths(title):
-    """The strengths a title gives, {(number, unit)}: micrograms and grams as milligrams."""
-    out = set()
-    for m in _STRENGTH.finditer(title.lower()):
+    """The strengths a title gives, {(number, unit)}: micrograms and grams as milligrams, RxNorm's UNT and IU as units,
+    and MG/G and MG/ML as the percentage too. Beside one with a unit, a lone number without one ("#60", "90 day supply")
+    and a pack's size ("3 mL pen") aren't strengths; two together ("75/25") are."""
+    out, more, text = set(), set(), title.lower()
+    for m in _STRENGTH.finditer(text):
         unit = (m[3] or "").rstrip("s")
+        unit = "unit" if unit in ("unt", "iu", "[iu]") or unit.endswith("unit") else unit
+        pack = unit == "ml" and "/" not in text[max(m.start() - 2, 0):m.start()]
         for n in m.group(1, 2):
             if n:
                 v = float(n.replace(",", ""))
-                out.add((float(f"{v * _IN_MG[unit]:.6g}"), "mg") if unit in _IN_MG else (v, unit))
-    return out
+                into = more if pack or not (unit or m[2]) else out
+                into.add((float(f"{v * _IN_MG[unit]:.6g}"), "mg") if unit in _IN_MG else (v, unit))
+                if unit == "mg" and _PER_G.match(text, m.end()):
+                    out.add((float(f"{v / 10:.6g}"), "%"))
+    return out or more
 
 
 def apart(a, b):
     """Whether two titles of one medication give different strengths (their _strengths(); one that gives none, or fewer,
-    isn't another)."""
+    isn't another; where one gives no unit, by their numbers)."""
+    if not all(any(u for _, u in x) for x in (a, b)):
+        a, b = {n for n, _ in a}, {n for n, _ in b}
     return not (a <= b or b <= a)
 
 
