@@ -141,7 +141,7 @@ class Places(unittest.TestCase):
 
     def test_log_out(self):
         for typed in ("log out", "logout", "sign out"):
-            self.assertIn(["Actions", "Log out", "Your menu"], search([typed])[typed])
+            self.assertIn(["Actions", "Log out", "Your account"], search([typed])[typed])
         first = search(["log out", "logout", "sign out"])
         self.assertEqual(first["log out"][0][1], "Log out")
         for typed in ("logout", "sign out"):   # the other devices' first, as before
