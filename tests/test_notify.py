@@ -967,6 +967,26 @@ class Notify(unittest.TestCase):
         put_right(did, "09:58", note="With food")
         self.assertEqual(due("10:00"), 1)
 
+    def test_a_rows_dose_logged_on_another_clock_holds_back_one_soon_after_alone(self):
+        """Last night's 19:00 in Los Angeles, marked taken from its row in London's morning, is already the new day there:
+        tonight's is still said to be due. One logged on the line's own clock is its day's, however far ahead"""
+        from zoneinfo import ZoneInfo
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        la, london = "America/Los_Angeles", "Europe/London"
+        self.line(times=("19:00",), tz=la)
+        def due(hm, tz, status="taken"):
+            """Whether 19:00 is said to be due, its row's dose logged at hm in Los Angeles by someone whose clock is tz"""
+            for table in ("med_doses", "notify_sent"):
+                db.execute(f"DELETE FROM {table}")
+            there = datetime.fromtimestamp(self.at(hm, la), ZoneInfo(tz)).strftime("%Y-%m-%dT%H:%M")
+            self.logged(there, status, slot="19:00", tz=tz)
+            return notify.due_doses(db, now=self.at("19:00", la) + 60)
+        for hm, tz, status, want in (("00:50", london, "taken", 1), ("00:50", london, "skipped", 1), ("16:59", london, "taken", 1), ("17:00", london, "taken", 0),
+                                     ("18:50", london, "taken", 0), ("18:50", london, "late", 1), ("19:00", london, "late", 0), ("00:50", la, "taken", 0)):
+            self.assertEqual(due(hm, tz, status), want, (hm, tz, status))
+
     def test_a_phones_dose_of_a_medication_typed_in_isnt_said_to_be_due(self):
         self.set_server()
         db = self.db()

@@ -560,7 +560,7 @@ def _logged_for(typed, sent, times, at, zone):
     around [(moment, "HH:MM", day, zone, the zone's name)]; typed: its doses logged; sent: the phone's; zone: the
     clock of a dose that says none. All are compared as moments, whatever clock each was written by. One logged As
     needed is for none of them, and the phone's may be the same one."""
-    from . import med_reminders
+    from . import med_log, med_reminders
     moments, known, mine = [t[0] for t in times], [], 0
     for d in typed:
         z = med_reminders._zone(d.get("tz")) or zone
@@ -570,9 +570,10 @@ def _logged_for(typed, sent, times, at, zone):
             continue
         said, found = [t for t in (d.get("at"), d.get("changed")) if t is not None], None   # when it was logged, and last put right
         if not d.get("asneeded") and (not said or x <= max(said) + DOSE_AHEAD):
-            if d.get("slot"):   # logged for a time of the schedule: that time, on that line's day
+            if d.get("slot"):   # logged for a time of the schedule: that time, on that line's day; from another clock, where
+                # the evening's before may be on the next day there, one at most WINDOW ahead (none said to be late)
                 named = [t for t in times if t[1] == d["slot"] and t[2] == datetime.fromtimestamp(x, t[3]).date()
-                         and not (d["status"] == "late" and t[3] is not z and t[0] > x)]
+                         and not (t[3] is not z and t[0] > x + (0 if d["status"] == "late" else med_log.WINDOW * 60))]
                 named = [t for t in named if t[4] == d.get("tz")] or named
                 found = named[0][0] if len({t[0] for t in named}) == 1 else None
             else:
