@@ -213,6 +213,8 @@ def load_bytes(rel, raw):
     except ET.ParseError as e:
         raise ValueError(f"{rel} is not well-formed XML ({e}). The file may be cut short or damaged; "
                          "try downloading it from the portal again.") from None
+    except LookupError:   # (as _ofx.read_xml: an encoding nothing here knows)
+        raise ValueError(f"{rel} can't be read: it says it's written in a text encoding Sanguity doesn't know.") from None
     if root.tag != H + "ClinicalDocument":
         raise ValueError(f"{rel} is XML but not an HL7 C-CDA ClinicalDocument.")
     return root
@@ -234,7 +236,7 @@ def header_org(raw):
             pass
         root = target.root
         return org_of(root) if root is not None and root.tag == H + "ClinicalDocument" else ""
-    except (ValueError, ET.ParseError):
+    except (ValueError, LookupError, ET.ParseError):
         return ""
 
 

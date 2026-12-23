@@ -49,6 +49,15 @@ class Detect(unittest.TestCase):
         self.assertTrue(0 < ccda.detect({"c32.xml": p}) < 0.9)
 
 
+class Unreadable(unittest.TestCase):
+    def test_an_unknown_text_encoding_is_said(self):
+        raw = b"<?xml version='1.0' encoding='fictional-8'?><ClinicalDocument xmlns='urn:hl7-org:v3'/>"
+        with self.assertRaises(ValueError) as e:
+            ccda.load_bytes("visit.xml", raw)
+        self.assertEqual(str(e.exception), "visit.xml can't be read: it says it's written in a text encoding Sanguity doesn't know.")
+        self.assertEqual(ccda.header_org(raw), "")
+
+
 class Parse(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
