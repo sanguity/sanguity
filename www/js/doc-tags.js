@@ -68,18 +68,21 @@ async function drawDocTags(p, focus) {
     const colour = dtColourSelect("dtColour" + t.id, t.colour);
     colour.dataset.act = "c";
     colour.onchange = () => act(t.id + "c", async () => {
-      await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {colour: +colour.value});
+      try { await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {colour: +colour.value}); }
+      catch (e) { colour.value = String(t.colour); throw e; }   // (not saved: choosing it again sends it)
       say("Saved.");
-    });
+    }, "choose the colour again.");
+    let typed = t.name;   // a Rename refused with the card left as it is (#1400): the name typed is offered again
     const rename = btn("Rename", `Rename ${t.name}`, "r", async () => {
-      const field = el("input", {type: "text", id: "dtRename", value: t.name, maxlength: "60", autocomplete: "off", spellcheck: "false"});
+      const field = el("input", {type: "text", id: "dtRename", value: typed, maxlength: "60", autocomplete: "off", spellcheck: "false"});
       const yes = await ask({title: `Rename ${t.name}`, action: "Rename", field,
         message: [el("label", {for: field.id, text: "Name"}), field]});
+      typed = yes ? field.value : t.name;
       if (!yes || field.value === t.name) return;
       await act(t.id + "r", async () => {
         await dtCall(`profiles/${p.id}/doc-tags/${t.id}`, "PUT", {name: field.value});
         say("Saved.");
-      });
+      }, "press Rename again: what you typed is still there.");
     });
     const del = btn("Delete", `Delete ${t.name}`, "d", async () => {
       const n = +t.count || 0;

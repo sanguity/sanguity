@@ -63,12 +63,14 @@ function docLoad() {
 }
 /* (#1401) documents still to be read (the list's "reading": the server reads a new one's text in the background, then
    runs the Document rules on it and makes its suggestion): said over the list, and the list asked again until none is,
-   each wait half as long again as the last, up to 15 s, for 5 minutes at most after one is first seen, and only while
-   this tab is shown and the page isn't hidden. Asked in the background (no sign-in use, #1063). What came is put in
+   each wait half as long again as the last, up to 15 s, for 5 minutes of waiting at most after one is first seen (only
+   time waited with this tab shown and the page not hidden counts, and coming back asks once before giving up), and not
+   again once the list is refused (401, 403, 404). Asked in the background (no sign-in use, #1063). What came is put in
    place without moving focus or closing anything: the list, its counts and facets (docApply) and an open document's
    panel (docPanelFresh), never over an edit open in it */
 const DOC_WAIT_FIRST = 1500, DOC_WAIT_MOST = 15000, DOC_WAIT_FOR = 5 * 60 * 1000;
-let docWait = null;   // {pid, ids, since, delay, timer, busy, over}
+let docWait = null;   // {pid, ids, spent (ms waited), from (the wait planned began), delay, timer, busy, owed (ask at once), over, gone}
+const docShown = () => !document.hidden && state.tab === "documents";
 const docWaiting = () => docList?.docs && docList.pid === PROFILE?.id ? docList.docs.filter(d => d.reading).map(d => d.doc) : [];
 function docWaitWatch() {
   if (!docList?.docs || docList.pid !== PROFILE?.id) return;   // (a list on its way: looked at once it's here, the time as it was)
@@ -77,36 +79,56 @@ function docWaitWatch() {
   if (ids.length) {
     if (!docWait || ids.some(i => !docWait.ids.has(i))) {   // one more to wait for: the time starts again
       clearTimeout(docWait?.timer);
-      docWait = {pid: PROFILE.id, ids: new Set(ids), since: Date.now(), delay: DOC_WAIT_FIRST, timer: null};
+      docWait = {pid: PROFILE.id, ids: new Set(ids), spent: 0, delay: DOC_WAIT_FIRST, timer: null};
       docWaitSaid();
-    }
+      announce(docUI?.reading.textContent);
+    } else docWaitSaid();
     docWaitPlan();
   }
 }
 function docWaitSaid() {
   if (!docUI) return;
   const n = docWaiting().length;
-  const said = !n || !docWait ? "" : docWait.over ? "Still being read. Reload the page later to see what was found."
+  const said = !n || !docWait || docWait.gone ? "" : docWait.over ? "Still being read. Reload the page later to see what was found."
     : n === 1 ? "Reading its text…" : `Reading the text of ${n} documents…`;
   if (docUI.reading.textContent !== said) docUI.reading.textContent = said;
 }
 function docWaitPlan() {
   const w = docWait;
-  if (!w || w.timer || w.busy || w.over || document.hidden || state.tab !== "documents") return;
-  if (Date.now() - w.since >= DOC_WAIT_FOR) { w.over = true; docWaitSaid(); return; }
-  w.timer = setTimeout(() => docWaitAsk(w), w.delay);
+  if (!w || w.timer || w.busy || w.over || w.gone || !docShown()) return;
+  if (!w.owed && w.spent >= DOC_WAIT_FOR) { w.over = true; docWaitSaid(); announce(docUI.reading.textContent); return; }
+  w.from = Date.now();
+  w.timer = setTimeout(() => docWaitAsk(w), w.owed ? 0 : w.delay);
 }
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) return docWaitPlan();
-  if (docWait) { clearTimeout(docWait.timer); docWait.timer = null; }
-});
-async function docWaitAsk(w) {
+/* the wait planned put off (the page hidden, another tab shown), what was waited of it counted */
+function docWaitPause() {
+  const w = docWait;
+  if (!w?.timer) return;
+  clearTimeout(w.timer);
   w.timer = null;
-  if (docWait !== w || document.hidden || state.tab !== "documents" || PROFILE?.id !== w.pid) return;
+  w.spent += Date.now() - w.from;
+}
+/* shown again: asked once at once, even with the time used up */
+function docWaitBack() {
+  const w = docWait;
+  if (!w || !docShown()) return;
+  docWaitPause();
+  Object.assign(w, {owed: true, over: false, delay: DOC_WAIT_FIRST});
+  docWaitSaid();
+  docWaitPlan();
+}
+document.addEventListener("visibilitychange", () => document.hidden ? docWaitPause() : docWaitBack());
+async function docWaitAsk(w) {
+  if (docWait !== w || !docShown() || PROFILE?.id !== w.pid) { docWaitPause(); return; }
+  w.spent += Date.now() - w.from;
+  w.timer = null;
+  w.owed = false;
   w.busy = true;
   const pid = w.pid, list = docList, was = DATA;
   try {
     const r = list?.docs ? await api(`profiles/${pid}/documents`, background()) : null;
+    // signed out, or the profile no longer this account's: not asked again, and nothing left said to be on its way
+    if (r && [401, 403, 404].includes(r.status)) { w.gone = true; docWaitSaid(); }
     const j = r?.ok ? await r.json() : null;
     if (j && (j.rev !== list.rev || JSON.stringify(j.docs) !== JSON.stringify(list.docs))) {
       let data = null;
@@ -132,6 +154,10 @@ function docSpot() {
       const li = [...docUI.list.querySelectorAll(".doc-row")].find(b => b.dataset.doc === doc)?.closest("li");
       return li && ((cls ? li.querySelector("." + cls) : [...li.querySelectorAll("button")].find(b => b.textContent === text)) || li.querySelector(".doc-row"));
     };
+  }
+  if (docUI.facets.contains(a) && typeof a.selectionStart === "number" && a.id) {   // a name being typed (doc-views.js): its caret kept
+    const {id, selectionStart: from, selectionEnd: to, selectionDirection: way} = a;
+    return () => { const x = document.getElementById(id); x?.setSelectionRange(from, to, way); return x; };
   }
   if (docUI.facets.contains(a) && a.matches(".doc-facet input")) {
     const legend = a.closest("fieldset").querySelector("legend").textContent, value = a.labels[0].firstChild.textContent;
@@ -163,7 +189,9 @@ function docPanelFresh(next, was, until = Date.now() + DOC_WAIT_FOR) {
   if (!e || PROFILE?.id !== next.pid) return;
   const {doc, url} = cat.dataset, now = next.docs.find(d => d.doc === doc), before = was.docs.find(d => d.doc === doc);
   const box = $("#dbody .doc-text");
-  if (box && now && before?.text === "waiting" && now.text !== "waiting") box.replaceWith(docText({url, ext: now.ext}));
+  // (one already showing the words is left, open or not; asked by the page itself, so in the background)
+  if (box && !box.querySelector("details") && now && before?.text === "waiting" && now.text !== "waiting")
+    box.replaceWith(docText({url, ext: now.ext}, null, background()));
   if ($("#docCatForm")?.childElementCount || cat.querySelector("[aria-disabled=true]")) {
     if (Date.now() < until) docPanelTimer = setTimeout(() => docPanelFresh(next, {docs: next.docs}, until), 1000);
     return;
@@ -308,7 +336,7 @@ function docBuild() {
     el("label", {class: "vh", for: "docQ", text: "Search documents"}),
     el("span", {class: "search-box"}, icon("search"), q), sort, btn);
   const count = el("p", {id: "docCount", class: "doc-count", role: "status"});
-  const reading = el("p", {id: "docReading", class: "doc-reading", role: "status"});   // (#1401, docWaitSaid)
+  const reading = el("p", {id: "docReading", class: "doc-reading"});   // (#1401, docWaitSaid; announced once, not each count)
   const list = el("ul", {id: "docList", class: "doc-list"});
   const more = el("div", {class: "doc-more"});
   const empty = el("div", {class: "doc-empty"});
@@ -323,6 +351,9 @@ function docBuild() {
   const wrap = el("div", {class: "card docs-card"}, head, tools, body);
   docUI = {wrap, head, rules, add, tools, q, sort, btn, facets, sheet, count, reading, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
+  // the wait for a document being read: put off as another tab is shown, taken up as this one is shown again
+  const view = $("#view-documents");
+  new MutationObserver(() => view.hidden ? docWaitPause() : docWaitBack()).observe(view, {attributes: true, attributeFilter: ["hidden"]});
   // files dropped while the Documents tab is shown, by someone who can add: into Add documents (doc-add.js), not an
   // upload; on any other tab, or for a viewer, drop.js goes on as before (docAddPut leaves the list alone while an Add
   // is on its way)
