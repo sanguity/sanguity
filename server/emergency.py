@@ -212,11 +212,11 @@ def suggestions(db, pid, uid):
     def add(section, text, why, field=None):
         out.append({"key": _key(section + (f".{field}" if field else ""), text), "section": section, "text": text,
                     "from": why, **({"field": field} if field else {})})
-    allergies, nka, _ = problems.allergies(data)
+    allergies = problems.allergies(data)[0]
     for a in allergies:
         add("allergies", allergy_line(a), "records")
-    if nka and not allergies:
-        add("allergies", nka, "records")
+    for words, _ in [] if allergies else problems.none_known(data):
+        add("allergies", words, "records")
     lab = blood_from_labs(data, today)
     if lab:
         add("blood", blood_line(fmt, lab), "records")

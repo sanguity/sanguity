@@ -78,29 +78,52 @@ def _worst(said, grades):
     return sorted(out.values(), key=lambda x: (-_grade(x[0], grades), bool(_NO_WORD.match(plain(x[0]).replace("-", " ")))))
 
 
+def _allergy_name(p):
+    return _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
+
+
+def _says_none(p):
+    """The words of a record of no known allergies, or ""."""
+    name = _allergy_name(p)
+    return name if _NKA.match(name) else NKA_CODES.get(str(p.get("code") or ""), "")
+
+
+def _none_kind(words):
+    """What a record of none known is of, so that two of one kind are one line: food, drug, environment, all; else its words."""
+    kinds = [k for k, rx in (("food", r"food|nkfa"), ("drug", r"drug|medic|nkda"), ("environment", r"environment")) if re.search(rf"\b(?:{rx})", words, re.I)]
+    if len(kinds) == 1:
+        return kinds[0]
+    return "all" if re.match(r"(?:no known allerg\w*|no allerg\w*|nka)[^a-z]*$", words, re.I) else words.casefold()
+
+
+def none_known(data):
+    """What the records say there are no known allergies of, [(words, [sources])]: one for each kind (_none_kind)."""
+    out = {}
+    for p in (data or {}).get("problems") or []:
+        if isinstance(p, dict) and p.get("type") == "Allergy" and not _WRONG.match(_text(p.get("status"))) and not _ENDED.match(_text(p.get("status"))) \
+                and (words := _says_none(p)):
+            srcs = out.setdefault(_none_kind(words), (words, []))[1]
+            if (src := _text(p.get("src"))) and src not in srcs:
+                srcs.append(src)
+    return list(out.values())
+
+
 def allergies(data):
     """(allergies [{name, reactions, severity, criticality, date, src}], the words of the records saying there are none or
-    "", each once ("No known food allergies; No known drug allergy"), those records' sources or "").
+    "" (none_known; "No known food allergies (as recorded by Clinic A); NKDA"), the last one's sources or "").
 
     One row per substance, its reactions together, the newest record's date, and the worst severity and criticality any
     record gives, with the source that gives them (the newest record's where none gives either). Where records disagree
     on one, "said" has every word given, {"severity" or "criticality": [[words, [sources]]]}, the worst first, so none is
     lost. One whose records are all resolved or inactive is left out; beside one that isn't, theirs count as well, and
     "ended" has what they say, [[status, [sources]]]. Sorted by name."""
-    seen, nka, nka_src = {}, {}, {}
+    seen = {}
     rows = [p for p in (data or {}).get("problems") or [] if isinstance(p, dict) and p.get("type") == "Allergy" and not _WRONG.match(_text(p.get("status")))]
     ended = lambda p: bool(_ENDED.match(_text(p.get("status"))))   # noqa: E731
     for p in sorted(rows, key=ended):
-        name = _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
-        src = _text(p.get("src"))
-        if str(p.get("code") or "") in NKA_CODES or _NKA.match(name):
-            if ended(p):
-                continue
-            words = name if _NKA.match(name) else NKA_CODES[str(p.get("code"))]
-            nka.setdefault(words.casefold(), words)
-            if src:
-                nka_src[src] = 1
+        if _says_none(p):
             continue
+        name, src = _allergy_name(p), _text(p.get("src"))
         if not name or (ended(p) and name.lower() not in seen):
             continue
         a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": "", "_said": {"severity": [], "criticality": []}})
@@ -133,7 +156,10 @@ def allergies(data):
                                            if srcs and (not i or unranked(words, w)))) or a["src"]
         if several := {k: words for k, words in given.items() if len(words) > 1}:
             a["said"] = several
-    return sorted(seen.values(), key=lambda a: a["name"].lower()), "; ".join(nka.values()), ", ".join(nka_src)
+    # (the last one's source is told apart: summary.allergy_none says it, as with one)
+    none = none_known(data)
+    nka = "; ".join(w if i == len(none) else w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for i, (w, srcs) in enumerate(none, 1))
+    return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, ", ".join(none[-1][1]) if none else ""
 
 
 _LEFT_OUT = ("entered in error", "refuted")
