@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_key.py
 """
-import contextlib, errno, json, os, shutil, sqlite3, stat, subprocess, sys, time, unittest
+import base64, contextlib, errno, json, os, shutil, sqlite3, stat, subprocess, sys, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -93,6 +93,13 @@ def older(tmp):
         db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)")   # fictional
 
 
+def damaged(sealed):
+    """A sealed field with its last bit turned."""
+    raw = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
+    raw[-1] ^= 1
+    return crypto.FIELD + base64.b64encode(raw).decode()
+
+
 OLD = len(dbm.SCHEMA) - 2
 
 
@@ -161,6 +168,34 @@ class HandedOver(unittest.TestCase):
         self.assertEqual(mode.files(tmp), before)
         self.assertIsNone(start(tmp, [B, A])["stopped"])   # with the right one beside it, it opens
         self.assertIsNone(start(tmp, [B])["stopped"])   # and everything is the first one's from then on
+
+    def test_a_damaged_value_is_not_another_key(self):
+        """Any one thing that opens proves the key: a damaged document's path stops nothing, a damaged pepper stops the start as
+        no key would. Another key is told as one whatever is damaged, and so is any key where nothing opens."""
+        tmp = folder("damaged-")   # one folder for all: at a new place a start reads every path (phone.follow_folder)
+        docs = "; ".join(f"db.execute(\"INSERT INTO documents(id, profile_id, path, ext) VALUES('{n}', 1, ?, 'txt')\", "
+                         f"(crypto.enc('/elsewhere/{n}.txt'),))" for n in "ab")   # fictional
+        self.assertIsNone(start(tmp, then=f"{PROFILE}; {docs}")["stopped"])
+        whole = mode.files(tmp)["sanguity.db"]
+        first, every, pepper = ("UPDATE documents SET path=bad(path) WHERE path=(SELECT path FROM documents WHERE path LIKE 'enc:%' LIMIT 1)",
+                                "UPDATE documents SET path=bad(path)", "UPDATE meta SET v=bad(v) WHERE k='pepper'")
+        right = {(): None, (first,): None, (every,): None, (pepper,): "SystemExit", (first, pepper): "SystemExit", (every, pepper): "NoKey"}
+        for sql, stopped in right.items():
+            with open(path(tmp), "wb") as f:
+                f.write(whole)
+            with opened(path(tmp)) as db:
+                db.create_function("bad", 1, damaged)
+                for q in sql:
+                    db.execute(q)
+            before = mode.files(tmp)
+            said = start(tmp, [B])
+            self.assertEqual((said["stopped"], said["why"]), ("NoKey", "key"), sql)
+            said = start(tmp)
+            self.assertEqual((said["stopped"], said.get("why")), (stopped, "key" if stopped == "NoKey" else None), (sql, said))
+            if stopped:
+                self.assertNotIn(tmp, said["words"])
+                self.assertEqual(mode.files(tmp)["sanguity.db"], before["sanguity.db"])
+            self.assertEqual(names(path(tmp)), ["Olive"])
 
     def test_the_pepper_alone_tells_another_key(self):
         with contextlib.closing(sqlite3.connect(":memory:", isolation_level=None)) as db:

@@ -2356,7 +2356,8 @@ plain on purpose (`AtRest`).
   except that a write a stopped process left half done is undone first, by SQLite from its own journal.
 - **The key:** handed over by the app at each start (`crypto.keyring.hand_over`), which keeps it in the phone's secure
   storage: no key file is read or made. With none, or another one than the records', the start stops (`atrest.NoKey`)
-  and never makes one up; keys refused aren't quoted. `phone.holds_records` tells the app, without the key, whether the
+  and never makes one up; keys refused aren't quoted. It's another one only if neither the pepper nor any document's path
+  opens (`atrest.key_opens`): one damaged value isn't a lost key. `phone.holds_records` tells the app, without the key, whether the
   folder holds a profile, and counts a database it can't read as holding some, so no new key is made over records. So
   does an empty or missing database with SQLite's log, the copy below or a profile's files beside it, and a start then
   stops before it opens anything (`phone.check_install`).

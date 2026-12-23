@@ -21,6 +21,7 @@ import concurrent.futures, contextlib, inspect, io, json, os, re, shutil, sqlite
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+from test_phone_key import damaged
 from test_phone_backup import picture
 
 from server import backup, crypto, db as dbm, offsite, phone_backup as pb   # noqa: E402
@@ -977,6 +978,28 @@ class Kept(Case):
             self.assertEqual([said.get(k) for k in ("stopped", "kept", "waiting")], [None, False, True], (n, said))
         spoils = (deleted, journal, lambda db: (os.remove(db + "-wal"), os.truncate(db, 5000)), lambda db: os.truncate(db, 0), os.remove)
         side_by_side(replaced, [(n, spoil, self.own(f"spoilt-{n}")) for n, spoil in enumerate(spoils)])
+
+    def test_a_damaged_value_doesnt_make_them_another_keys(self):   # kept says what the next start does
+        first = "UPDATE documents SET path=bad(path) WHERE path=(SELECT path FROM documents WHERE path LIKE 'enc:%' LIMIT 1)"
+        pepper, every = "UPDATE meta SET v=bad(v) WHERE k='pepper'", "UPDATE documents SET path=bad(path)"
+
+        def damaged_there(case):
+            home, sql, file, kept, stopped = case
+            with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"), isolation_level=None)) as db:
+                db.create_function("bad", 1, damaged)
+                for q in sql:
+                    db.execute(q)
+            words = " ".join(THEIR_WORDS if file == THEIR_FILE else WORDS)
+            said = run(home, restoring(home, file, words, then="out['kept'] = kept\nphone_backup.before_start(keys)\nwith engine():\n    pass"))
+            self.assertEqual((said.get("kept"), said["stopped"], said.get("why")), (kept, stopped, None), (sql, said))
+            with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
+                names = [n for n, in db.execute("SELECT name FROM profiles")]
+            self.assertEqual(names, ["Robin Fairweather", "Ann"] if kept else ["Olive Marsh"] if file == THEIR_FILE else ["Robin Fairweather"], sql)
+        # (the path stops this start all the same, later on: at a new place every one is read)
+        cases = (((first,), FILE, True, "KeyError_"), ((pepper,), FILE, True, "SystemExit"), ((first, pepper), FILE, True, "SystemExit"),
+                 ((every, pepper), FILE, False, None), ((first,), THEIR_FILE, False, None), ((pepper,), THEIR_FILE, False, None),
+                 ((first, pepper), THEIR_FILE, False, None))
+        side_by_side(damaged_there, [(self.own(f"damaged-{n}"), *c) for n, c in enumerate(cases)])
 
     def test_records_that_cant_be_read_just_now_stop_it(self):   # never taken for ones the keys don't open
         busy = ("import sqlite3\nreal = sqlite3.connect\ndef no(p, *a, **k):\n    if '/data/sanguity.db' in str(p):\n"

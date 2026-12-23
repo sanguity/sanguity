@@ -466,9 +466,10 @@ _UNREADABLE = (sqlite3.SQLITE_IOERR_READ, sqlite3.SQLITE_IOERR_SHORT_READ, sqlit
 
 
 def _keys_open(folder):
-    """Whether the data in folder has a profile and the keys in use open it, asked as a start does (atrest.check_key, then the
-    pepper), writing nothing. False for data that can't be read; an error of the phone's that may pass is raised, as those
-    records would be taken for lost."""
+    """Whether the data in folder has a profile and the keys in use open it, asked as a start does (atrest.key_opens),
+    writing nothing. Not whether a start on it would work: with the right key, damaged records are still the person's. False
+    for data that can't be read; an error of the phone's that may pass is raised, as those records would be taken for
+    lost."""
     path = os.path.join(folder, "sanguity.db")
     if not phone._size(path):   # opening an empty one would delete its log
         return False
@@ -476,15 +477,11 @@ def _keys_open(folder):
         with phone._looked_at(path) as db:
             if not db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
                 return False
-            atrest.check_key(db)
-            crypto.dec(dbm.meta_get(db, "pepper") or "")
-            return True
+            return atrest.key_opens(db) is not False
     except sqlite3.Error as e:
         code = getattr(e, "sqlite_errorcode", None) or 0
         if code & 0xff in _PHONES and code not in _UNREADABLE:
             raise
-        return False
-    except (atrest.NoKey, crypto.KeyError_, ValueError):
         return False
 
 
