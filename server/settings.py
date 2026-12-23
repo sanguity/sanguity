@@ -1147,7 +1147,7 @@ def _range_check(f):
 
 
 section("ranges", "Reference ranges", "Your own ranges, used only for results whose report gives none.\nEach is "
-        "labelled “range from settings” wherever it colors a result; a range printed on a report is always the one used.")
+        "labeled “range from settings” wherever it colors a result; a range printed on a report is always the one used.")
 define("ranges.overrides", "ranges", "Ranges for results without one", [], _range_check(_ranges.check_overrides),
        kind="ranges", help="By the lab's name in the records and its unit. Leave the age empty for every age.\n"
                            "A result in another unit gets none, and nothing is converted. A row for female or male wins over "
