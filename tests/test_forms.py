@@ -72,5 +72,16 @@ class Rows(unittest.TestCase):
         self.assertEqual(got, [["Row 1: Surgery", "Row 2"], ["Row 1: Surgery", "Row 2: Therapy"], ["Row 1: Therapy"], ["Row 1: Therapy", "Row 2"]])
 
 
+class Deleting(unittest.TestCase):
+    def test_a_documents_delete_says_its_for_good(self):
+        said = page_js("""(async () => { let asked; ask = async o => { asked = o; return false; }; state.tab = "documents";
+            const p = docDeletePart({title: "Letter"}, {url: "api/profiles/1/documents/7"}); document.body.append(...p.part.filter(x => x.nodeType));
+            document.querySelector(".btn.danger").click(); for (let i = 0; i < 20; i++) await null; return [asked.title, asked.message]; })()""",
+                       ["util.js", "dates.js", "util-app.js", "drawer.js"], DOM_PAGE + """
+for (const id of ["drawer", "dclose", "dwide", "dbody"]) { const x = new N("div"); x.id = id; document.body.append(x); }
+var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "owner"}, docDeletable = () => "ok";""")
+        self.assertEqual(said, ["Delete Letter?", "Its file and the text found in it go too. This can't be undone."])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
