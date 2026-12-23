@@ -378,7 +378,7 @@ function docPlace() {
   else if (facets.parentElement !== body) body.prepend(facets);
 }
 function renderDocuments() {
-  tabHead("Documents");
+  tabHead();   // the tab's name, in the bar over it, said once
   const box = $("#view-documents");
   if (typeof OFFLINE !== "undefined" && OFFLINE.on) {   // documents' files are never kept offline
     box.replaceChildren(el("div", {class: "card empty-state"}, el("p", {text: "The list of documents needs the server: you're offline."})));
