@@ -182,6 +182,9 @@ def list_doses(pid: int, s=Depends(user), db=Depends(get_db)):
 def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     d = _dose(db, pid, s, body)
+    zone = med_log.zone_of(db, pid, d, settings.effective(db, None, s["id"])["dates.timeZone"][0] or "")
+    if zone:
+        d["tz"] = zone
     with dbm.transaction(db):
         # (#1669) a dose the page didn't show, another carer's say: "unseen", the ids of those named, tells it from a new
         # day's 409 (_dose), and is what the page knows of when it's pressed again
@@ -201,6 +204,8 @@ def change_dose(pid: int, did: int, body: Dose, request: Request, response: Resp
     if was is None:
         raise HTTPException(404, "No such dose in the log.")
     d = _dose(db, pid, s, body, was.get("med"))
+    if was.get("tz"):
+        d["tz"] = was["tz"]   # (its form gives the time in the zone it was logged in, and says so)
     with dbm.transaction(db):
         if (now := med_log.current_rev(db, pid, did)) is not None:
             stale.same(body.was, now)   # a page read before someone's correction: refused, theirs kept

@@ -566,6 +566,25 @@ class Log(unittest.TestCase):
             return [(x["times"], x["days"], x["from"], x["until"], x["by"]) for x in r.json()["reminders"]]
         return change
 
+    def test_a_dose_keeps_the_zone_its_time_is_in(self):
+        """Its person's, or its schedule line's when logged at the line's own time; kept by a correction, whoever makes it"""
+        zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)
+        self.addCleanup(zone, "")
+        self.assertEqual(self.log(t=D(-1) + "T07:00")["doses"][0]["tz"], "", "none set, none said")
+        zone("America/New_York")
+        lines = f"/api/profiles/{self.pid}/medications/reminders"
+        rid = self.c["robin"].post(lines, headers=H, json={"med": "fictionamide", "times": ["08:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                                                           "start": D(-5), "tz": "Europe/London"}).json()["id"]
+        self.addCleanup(self.c["robin"].delete, f"{lines}/{rid}", headers=H)
+        a = self.log(t=D(-1) + "T08:00", slot="08:00")["doses"][0]
+        b = self.log(t=D(-1) + "T09:30", slot="08:00")["doses"][0]
+        self.assertEqual((a["tz"], b["tz"]), ("Europe/London", "America/New_York"))
+        r = self.c["lee"].put(self.path(f"/{b['id']}"), json={"med": "fictionamide", "t": D(-1) + "T09:31", "status": "taken", "slot": "08:00"}, headers=H)
+        self.assertEqual(r.json()["doses"][0]["tz"], "America/New_York")
+        from server import export
+        x = {"med": "a", "t": D(-1) + "T08:00", "status": "taken"}
+        self.assertEqual([export._dose({**x, "tz": z}).get("tz") for z in ("Europe/London", "Nowhere/Else", 7, None)], ["Europe/London", None, None, None])
+
     def test_a_schedule_edited_counts_from_the_change_on(self):
         """A line's times, amounts or days changed: the days before keep what it gave, so the doses taken of those stay
         counted, and the change counts from today"""
@@ -1152,6 +1171,22 @@ class DoseRows(unittest.TestCase):
         got = page_js(expr, ROW_FILES, ROW_PAGE)
         self.assertEqual((got["row"], got["slot"], got["sheets"]), ("o ", "As needed 4 mg", [["o", {"amount": 4, "unit": "mg", "asneeded": True}]]))
         self.assertIn("Nothing logged", got["viewer"])
+
+    def test_a_time_in_another_zone_says_which(self):
+        """The row, what was logged on it and the form: a schedule line's, or a dose's, whose zone isn't the reader's"""
+        expr = "(() => {" + ROWS + """
+          const at = "2026-12-11T08:00", d = {id: 7, status: "taken", t: at, ts: zParse(at), amount: null, unit: "", note: ""}, form = o => text(doseSheet({med, send() {}, cancel() {}, ...o}).form);
+          const li = list().scheduled(med, {...s, tz: "Europe/London"}, null), far = {...d, tz: "Europe/London"}, near = {...d, tz: "America/New_York"};
+          return {name: !!named(li, "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0AM London time"), slot: text(li), same: text(list().scheduled(med, {...s, tz: "America/New_York"}, null)),
+                  logged: [text(list().logged(far)), text(list().logged(near))], fresh: form({zones: ["Europe/London", "America/New_York"]}), mine: form({zones: ["America/New_York", ""]}), old: form({d: far})}; })()"""
+        got = page_js(expr, ROW_FILES, SHEET_PAGE)
+        self.assertTrue(got["name"])
+        self.assertIn("8:00\u00a0AM London time", got["slot"])
+        self.assertNotIn("time", got["same"])
+        self.assertEqual(got["logged"], ["✓ Taken · 8:00\u00a0AM London time", "✓ Taken · 8:00\u00a0AM"])
+        self.assertIn("Give the time in New York time, your time zone. Its schedule is in London time.", got["fresh"])
+        self.assertIn("This time is in London time, the time zone it was logged in.", got["old"])
+        self.assertNotIn("time zone", got["mine"])
 
     def test_the_sheet_logs_and_corrects_without_the_drawer(self):
         expr = "(() => {" + ROWS + """

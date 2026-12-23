@@ -24,7 +24,7 @@ function hhDoses(p) {
   return p.doses.map(x => {
     const k = x.med + " " + x.at;
     seen[k] = (seen[k] || 0) + 1;
-    return {med: hhMed(p, x), s: {at: x.at, amount: x.amount, unit: x.unit}, d: hhLogged(x.logged), n: seen[k], of: total[k]};
+    return {med: hhMed(p, x), s: {at: x.at, amount: x.amount, unit: x.unit, tz: x.tz}, d: hhLogged(x.logged), n: seen[k], of: total[k]};
   });
 }
 
@@ -169,7 +169,7 @@ function hhSheet(p, med, preset) {
   const close = () => d.close();
   // (#1669) what's drawn as it opens; of another day Household shows nothing, so the server says what's logged there, once
   const today = HH.answer.day, held = hhSeen(p, med.key);
-  const sheet = doseSheet({med, preset, today, cancel: close,
+  const sheet = doseSheet({med, preset, today, zones: p.doses.filter(x => x.med === med.key).map(x => x.tz), cancel: close,
     send: hhSender(p.id, {knew: doseKnew(day => day === today ? held : []), done: j => { doseSaved(p.id, j); close(); announce("Dose logged."); hhLoad(); }})});
   d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhDlgT", text: "Log a dose"}),
       el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),

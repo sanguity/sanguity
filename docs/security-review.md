@@ -887,7 +887,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   the activity log saying only what was done and how many times a day. A calendar feed lists them only while they are
   on, minimal ("Medication") unless its person chose full details; the feed's own rules (above) are unchanged.
 - The medication log (#235, `med_doses`): the same again; the activity log keeps the dose's status, never the
-  medication or the note. A phone's doses arrive with the watch data (Health Auto Export, sealed like the rest of it).
+  medication or the note. The body says the time zone its time is in (that of the person who logged it, when set), read by
+  everyone who can view the profile, as a schedule line's is. A phone's doses arrive with the watch data (Health Auto Export, sealed like the rest of it).
 - Your own medications and your changes to the records' (#1091, `med_entries`): the same again, the body (the
   medication's key and every field) encrypted; the activity log says only what was done.
 - A medication's supply numbers (#1667, `med_supply`): the same again, the body (the medication's key and name, its

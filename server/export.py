@@ -607,9 +607,14 @@ def _dose(d):
         amount = med_reminders.amount(d)   # (#1095)
     except med_reminders.ReminderError as x:
         raise ValueError(f"its amount can't be kept: {x}") from None
+    try:
+        tz = settings.time_zone(d.get("tz") or "")
+    except settings.SettingError:
+        tz = ""   # (only said beside its time: one this server doesn't know is left out)
     return {"med": _str(d.get("med"), 300, "medication"), "name": _str(d.get("name") or d["med"], 300, "medication's name"),
             "t": t, "status": d["status"], "note": _str(d.get("note") or "", med_log.NOTE_MAX, "note", empty=True).strip(),
-            "slot": slot or None, **amount, **({"asneeded": True} if d.get("asneeded") and not slot else {})}
+            "slot": slot or None, **amount, **({"asneeded": True} if d.get("asneeded") and not slot else {}),
+            **({"tz": tz} if tz else {})}
 
 
 def _reminder(r):

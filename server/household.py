@@ -34,7 +34,7 @@ DOSE_DAYS = 3          # typed doses kept in a digest: the server's day and this
 log = logging.getLogger("sanguity.household")   # a profile that can't be read: its id, never its message (main.QuietTracebacks)
 
 
-def _also(doses, need, logged, iso):
+def _also(doses, need, logged, iso, zone=None):
     """(#1669) {medication's key: [that day's doses of it on none of its rows]}, oldest first, for the medications listed:
     one far from any scheduled time, or on a row past MOST_DOSES. As _logged, a typed one with who logged it ("by"), so
     the page draws every dose of the day that a log from it says it knew of."""
@@ -43,7 +43,7 @@ def _also(doses, need, logged, iso):
     for x in sorted(logged, key=lambda d: str(d.get("t") or "")):
         if str(x.get("t") or "")[:10] != iso or not any(r["med"] == x["med"] for r in (*doses, *need)):
             continue
-        d = _logged(x)
+        d = _logged(x, zone)
         if (x["med"], d) in drawn:
             drawn.remove((x["med"], d))   # (the phone's have no id: two alike are two)
             continue
@@ -76,7 +76,12 @@ def _as_needed(m, mine, iso):
     return None
 
 
-def _logged(d):
+def _zone_said(tz, zone):
+    """{"tz"} of a time whose zone (tz) isn't the caller's (zone: a name, "" when not set, None: not asked), else {}."""
+    return {"tz": tz} if tz and zone is not None and tz != zone else {}
+
+
+def _logged(d, zone=None):
     if d is None:
         return None
     out = {"id": d.get("id"), "status": d.get("status"), "t": d.get("t")}
@@ -86,15 +91,16 @@ def _logged(d):
         out["amount"], out["unit"] = d["amount"], d.get("unit") or ""
     if d.get("dose"):
         out["dose"] = d["dose"]
+    out.update(_zone_said(d.get("tz"), zone))
     return out
 
 
-def today_doses(meds, lines, doses, day):
+def today_doses(meds, lines, doses, day, zone=None):
     """([scheduled dose of day], [As needed medication]) for a profile. meds: {key: {"name", "spans", "start", "stop",
     "gaps"}} (the medications the page lists: one hidden, or whose import was undone, isn't there and gives none);
     lines: med_reminders.listing's; doses: typed and the phone's, {"id" (None for the phone's), "med", "t", "status",
-    "slot", "asneeded", "amount"?, "unit"?, "dose"?, "app"?}; day: the caller's date. Each dose {"med", "name", "at",
-    "amount", "unit", "logged": {"id", "status", "t", "amount"?, "unit"?, "app"?, "dose"?} | None}, by time then name;
+    "slot", "asneeded", "amount"?, "unit"?, "dose"?, "app"?}; day: the caller's date; zone: the name of their zone ("" when not set), for a time in another to say it. Each dose {"med", "name", "at",
+    "amount", "unit", "logged": {"id", "status", "t", "amount"?, "unit"?, "app"?, "dose"?, "tz"?} | None, "tz"? (its line's)}, by time then name;
     each As needed {"med", "name", "amount", "unit", "logged": [the same shape: that day's doses of it not matched to a
     scheduled one, oldest first]}, by name."""
     iso = day.isoformat()
@@ -108,21 +114,21 @@ def today_doses(meds, lines, doses, day):
         sched = []
         for d in around:
             di = d.isoformat()
-            sched += [(f"{di}T{at}", a) for at, a in med_log.scheduled(mine, d, m.get("stop"), m.get("gaps") or (), m.get("start"), m.get("ended"))]
+            sched += sorted(((f"{di}T{at}", {**(a or {}), "tz": r.get("tz")}) for r in mine
+                             for at, a in med_log.scheduled([r], d, m.get("stop"), m.get("gaps") or (), m.get("start"), m.get("ended"))), key=lambda x: x[0])
         theirs = [x for x in doses if x.get("med") == key and str(x.get("t") or "")[:10] in near]
         other = theirs
         if sched:
             matched, other = med_log.match(sched, theirs)
             for (at, a), x in zip(sched, matched):
                 if at[:10] == iso:
-                    a = a or {}
                     got.append({"med": key, "name": m.get("name") or "", "at": at[11:16], "amount": a.get("amount"),
-                                "unit": a.get("unit") or "", "logged": _logged(x)})
+                                "unit": a.get("unit") or "", "logged": _logged(x, zone), **_zone_said(a.get("tz"), zone)})
         r = _as_needed(m, mine, iso)
         if r is not None:
             usual = r.get("dose") if isinstance(r.get("dose"), dict) else {}
             need.append({"med": key, "name": m.get("name") or "", "amount": usual.get("amount"), "unit": usual.get("unit") or "",
-                         "logged": [_logged(x) for x in sorted(other, key=lambda x: str(x.get("t") or ""))
+                         "logged": [_logged(x, zone) for x in sorted(other, key=lambda x: str(x.get("t") or ""))
                                     if str(x.get("t") or "")[:10] == iso]})
     got.sort(key=lambda d: (d["at"], d["name"].lower(), d["med"]))
     need.sort(key=lambda d: (d["name"].lower(), d["med"]))
@@ -179,7 +185,7 @@ def _read(db, pid, key, held=None):
         phone = [r for r in rows if isinstance(r, list) and r and lo <= str(r[0])[:10] <= hi]
     lo, hi = near(DOSE_DAYS)
     doses = [{"id": d["id"], "med": d["med"], "t": d["t"], "status": d["status"], "slot": d["slot"], "asneeded": d["asneeded"],
-              "amount": d["amount"], "unit": d["unit"], "by": d["by"]}
+              "amount": d["amount"], "unit": d["unit"], "tz": d["tz"], "by": d["by"]}
              for d in med_log.listing(db, pid) if lo <= str(d["t"] or "")[:10] <= hi]
     fus = [{"id": f["id"], "text": f.get("text") or "", "due": f["due"],
             "about": {"id": f["about"].get("id"), "title": f["about"].get("title") or ""} if isinstance(f.get("about"), dict) else None}
@@ -273,10 +279,11 @@ def part(db, p, day, zone, held=None):
     phone = [{"id": None, "med": of(d["name"]), "t": d["t"], "status": d["status"], "slot": None,
               "asneeded": False, "app": d["app"], "dose": d["dose"]}
              for d in med_log.phone_doses({"med_doses": dg["phone"]}, zone or clock.now().astimezone().tzinfo)]
-    doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day)
+    mine = getattr(zone, "key", None) or ""
+    doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day, mine)
     last = (day + timedelta(days=FOLLOWUP_DAYS)).isoformat()
     iso = day.isoformat()
-    also = _also(doses[:MOST_DOSES], need, dg["doses"] + phone, iso)
+    also = _also(doses[:MOST_DOSES], need, dg["doses"] + phone, iso, mine)
     fus = sorted((f for f in dg["followups"] if f["due"] <= last), key=lambda f: (f["due"], f["id"]))
     return {"id": p["id"], "name": p["name"], "role": p["role"], "demo": bool(p.get("demo")),
             "doses": doses[:MOST_DOSES], "doses_more": max(0, len(doses) - MOST_DOSES), "asneeded": need,

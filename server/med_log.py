@@ -6,7 +6,8 @@ and it finds its medication by the medication's grouping key (medications.med_ke
 says is encrypted in body: {med: the key, name: what the medication was called when it was logged, t: the wall-clock
 time it happened, YYYY-MM-DDTHH:MM, in the person's own time, status: "taken" | "late" | "skipped", note, slot: the
 scheduled time "HH:MM" it was logged against from today's list, when it was, amount: a number or None, unit: "tablets"
-(#1095: from its scheduled time's, or typed), asneeded: true when logged As needed, never one of the schedule's}. Who logged or last changed it, and when,
+(#1095: from its scheduled time's, or typed), asneeded: true when logged As needed, never one of the schedule's, tz: the
+time zone t is in, when known (zone_of)}. Who logged or last changed it, and when,
 are plain. The records the page loads list them as "doses" (a change bumps profiles.records_rev); an export carries
 them in its data.json, and a backup has them with the rest of the database.
 
@@ -88,6 +89,18 @@ def check(db, pid, med, t, status, note=None, slot=None, today=None, keep_med=No
             **({"asneeded": True} if asneeded and not slot else {})}
 
 
+def zone_of(db, pid, dose, zone):
+    """The time zone a new dose's time is in: zone, its person's own ("" when not set), or its schedule line's when it was
+    logged at the line's own time (Mark taken). Said beside the time to someone in another zone; nothing counts by it."""
+    from . import med_reminders
+    if dose.get("slot") and dose["slot"] == dose["t"][11:]:
+        of = {r["tz"] for r in med_reminders.listing(db, pid) if r["med"] == dose["med"] and dose["slot"] in r["times"]
+              and str(r["from"] or "") <= dose["t"][:10] and not (r["until"] and r["until"] < dose["t"][:10])}
+        if len(of) == 1:
+            return of.pop() or zone
+    return zone
+
+
 def add(db, pid, who, dose):
     from . import db as dbm, records
     did = db.execute("INSERT INTO med_doses(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
@@ -162,7 +175,7 @@ def remove(db, pid, did):
 
 
 def listing(db, pid, ids=None):
-    """The profile's doses, oldest first: {id, med, name, t, status, note, slot, amount, unit, by, at, changed, changed_by, rev}. ids: only
+    """The profile's doses, oldest first: {id, med, name, t, status, note, slot, amount, unit, tz, by, at, changed, changed_by, rev}. ids: only
     those doses (a change's reply carries the dose it changed, #271). rev: its version (stale.py), sent back with a
     correction."""
     from . import stale
@@ -173,7 +186,7 @@ def listing(db, pid, ids=None):
         d = json.loads(crypto.dec(r["body"]))
         out.append({"id": r["id"], "med": d.get("med"), "name": d.get("name") or "", "t": d.get("t"), "status": d.get("status"),
                     "note": d.get("note") or "", "slot": d.get("slot"), "amount": d.get("amount"), "unit": d.get("unit") or "",
-                    "asneeded": bool(d.get("asneeded")), "by": r["created_name"], "at": r["created"],
+                    "asneeded": bool(d.get("asneeded")), "tz": d.get("tz") or "", "by": r["created_name"], "at": r["created"],
                     "changed": r["changed"], "changed_by": r["changed_name"], "rev": stale.rev(r)})
     out.sort(key=lambda d: (str(d["t"] or ""), d["id"]))
     return out
