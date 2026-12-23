@@ -722,6 +722,15 @@ def series_results(db, pid, series_ids):
     return out
 
 
+def series_texts(db, pid, series_ids):
+    """The text results of these series, by the import that has them: [(series id, import id, its txt)]."""
+    out = []
+    for ids in _chunks(sorted(set(series_ids))):
+        out += [(r["id"], r["import_id"], (_series_body(_dec(r["body"])) or {}).get("txt") or []) for r in
+                db.execute(f"SELECT id, import_id, body FROM series WHERE profile_id=? AND id IN ({','.join('?' * len(ids))})", (pid, *ids))]
+    return out
+
+
 def events_with_keys(db, pid, keys):
     """The profile's events with these source keys, as the page's records have them (with "imp" and their details
     as "detail"), for the rows of a result its source sends again (preview.py, #869)."""

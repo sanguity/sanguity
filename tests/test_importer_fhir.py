@@ -1154,10 +1154,19 @@ class Said(OneFile):
         self.assertEqual(self.med({"text": "Take one daily", **mg}), ("Take one daily", 0))
         self.assertEqual(self.med({**mg, "timing": {"code": {"coding": [{"code": "BID"}]}}}), ("2.5 mg, 2 times a day", 0))
         for part in (every(1, 1, "wk", dayOfWeek=["mon"]), every(1, 1, "d", frequencyMax=3), {"maxDosePerPeriod": {}},
-                     {"doseAndRate": [{"rateQuantity": {"value": 5, "unit": "mL/h"}}]}, {"timing": {"event": ["2026-03-04"]}}, {"route": 7}):
+                     {"doseAndRate": [{"rateQuantity": {"value": 5, "unit": "mL/h"}}]}, {"timing": {"event": ["2026-03-04"]}}, {"route": 7},
+                     {"timing": {"code": {"coding": [{"code": ["BID"]}]}}}):
             with self.subTest(part):
                 self.assertEqual(self.med({**mg, **part}), ("", 1))
         self.assertEqual(self.med(), ("", 0))
+
+    def test_steps_of_a_dose_are_said_in_order_and_together(self):
+        """Steps are said by their sequence; with one not read, none made from parts is said, as it'd read as the whole."""
+        step = lambda n, v, **more: {"sequence": n, "doseAndRate": [{"doseQuantity": {"value": v, "unit": "mg"}}],   # noqa: E731
+                                     "timing": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", **more}}}
+        self.assertEqual(self.med(step(2, 20), step(1, 40)), ("40 mg, once a day; 20 mg, once a day", 0))
+        self.assertEqual(self.med(step(1, 40), step(2, 20, dayOfWeek=["mon"])), ("", 1))
+        self.assertEqual(self.med({"sequence": 1, "text": "Take as told"}, step(2, 20), step(3, 20, dayOfWeek=["mon"])), ("Take as told", 1))
 
 
 class Versions(OneFile):
@@ -1173,6 +1182,29 @@ class Versions(OneFile):
                     self.assertEqual([p[1] for s in self.parse(*pair)["data"]["labs"] for p in s["pts"]], [4.9])
         self.assertEqual(len(self.rows(self.parse(obs("k"), obs("k")))), 1, "the same twice")
         self.assertEqual([r[1] for r in self.rows(self.parse(obs("k", v=4.1), obs("k", v=4.9)))], ["4.1", "4.9"], "nothing tells: both kept")
+
+    def test_two_records_of_one_id_are_both_kept(self):
+        """Two hospitals number their records alike: where the thing, the person or, with no server named, the day isn't
+        the same, neither is the other's older version."""
+        at = lambda day: {"meta": {"lastUpdated": f"2026-03-{day}T12:00:00Z"}}   # noqa: E731
+        names = lambda out: sorted(s["name"] for s in out["data"]["labs"])   # noqa: E731
+        k = obs("1", **at("05"))
+        self.assertEqual(names(self.parse(k, obs("1", "Sodium", 140, "2951-2", **at("09")))), ["Potassium, Blood", "Sodium, Blood"])
+        self.assertEqual(names(self.parse(k, obs("1", "Sodium", 140, "2951-2", status="entered-in-error", **at("09")))), ["Potassium, Blood"])
+        for more in ({"t": "2026-01-04T09:00:00-05:00"}, {"subject": {"reference": "Patient/b"}}):
+            self.assertEqual(len(self.rows(self.parse({**k, "subject": {"reference": "Patient/a"}}, obs("1", v=4.9, **at("09"), **more)))), 2)
+        cond = lambda what, day: {"resourceType": "Condition", "id": "1", "code": {"text": what}, **at(day)}   # noqa: E731
+        self.assertEqual({p["name"] for p in self.parse(cond("Atrial fibrillation", "05"), cond("Asthma", "09"))["data"]["problems"]},
+                         {"Atrial fibrillation", "Asthma"})
+        allergy = lambda what, day: {"resourceType": "AllergyIntolerance", "id": "1", "type": "allergy", "code": {"text": what}, **at(day)}   # noqa: E731
+        self.assertEqual(len(self.parse(allergy("Latex", "05"), allergy("Penicillin", "09"))["data"]["problems"]), 2)
+
+    def test_status_says_which_is_newer(self):
+        """With no version, a final result is newer than its preliminary one, and a cancelled one than either."""
+        for a, b, want in (("preliminary", "final", ["4.9"]), ("final", "cancelled", []), ("corrected", "entered-in-error", [])):
+            for pair in ((obs("k", v=4.1, status=a), obs("k", v=4.9, status=b)), (obs("k", v=4.9, status=b), obs("k", v=4.1, status=a))):
+                out = self.parse(*pair, obs("n", "Sodium", 140, "2951-2"))
+                self.assertEqual([r[1] for r in self.rows(out) if r[0] == "Potassium"], want, (a, b))
 
     def test_a_problem_sent_twice(self):
         c = {"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "meta": {"lastUpdated": "2026-03-05T12:00:00Z"},
@@ -1217,8 +1249,64 @@ class SeveralRanges(OneFile):
         self.assertEqual(self.read(3, self.WOMEN, phase, patient={"gender": "female"}), ((None, None, ""), "Female: 12 - 16; luteal: 1 - 2"))
         self.assertEqual(self.read(3, {**phase, "type": {}}, {"low": {"value": 5}})[1], "range: 1 - 2; range: >= 5")
 
+    def test_what_isnt_a_competing_range_is_set_aside(self):
+        """A note among the ranges, an empty entry, the critical limits or the same limits again leave the normal range
+        and its flag as they are."""
+        r = {"low": {"value": 3.5}, "high": {"value": 5.1}}
+        grave = {"low": {"value": 2.5}, "high": {"value": 6.5}}
+        for others in ([{"text": "Fasting specimen"}], [{}], [{**grave, "type": {"text": "critical"}}], [{**grave, "type": {"text": "Critical range"}}],
+                       [{**r, "text": "3.5-5.1 mmol/L"}], [{"text": "3.5-5.1 mmol/L"}],
+                       [{"text": "Fasting 8 to 12 hours"}], [{"text": "For adults 18-64"}]):
+            for rs in ([r, *others], [*others, r]):
+                with self.subTest(rs):
+                    self.assertEqual(self.read(6.2, *rs)[0], (3.5, 5.1, "H"))
+        normal = {**r, "type": {"coding": [{"code": "normal"}]}}
+        self.assertEqual(self.read(6.2, normal, {**grave, "type": {"text": "somebody's"}})[0], (3.5, 5.1, "H"))
+        self.assertEqual(self.read(6.2, r, grave)[0], (None, None, ""), "two that could be")
+        self.assertEqual(self.read(250, {"text": "Desirable <200"}, {"text": "High >=240"})[0], (None, None, ""), "steps, not a range")
+
     def test_only_one_is_taken_as_before(self):
         self.assertEqual(self.read(12.6, self.MEN, patient={"gender": "female"})[0], (13.5, 17.5, "L"))
+
+
+class OddShapes(OneFile):
+    """What isn't shaped as expected, legal or not, never stops an import."""
+    def whom(self, *resources):
+        from server.importers import common
+        with common.whose_heard() as whom:
+            self.assertEqual(len(self.rows(self.parse(*resources))), 1)
+        return whom
+
+    def test_names(self):
+        pat = lambda name, **m: {"resourceType": "Patient", "id": "p", "name": name, "birthDate": "1980-04-02", **m}   # noqa: E731
+        for name, want in (([{"family": "Example", "given": ["Robin", None], "_given": [None, {"extension": []}]}], "Robin Example"),
+                           ([None], ""), ([5], ""), (7, ""), ([{"family": 5, "given": "Robin"}], "Robin"),
+                           ([{"use": "maiden", "text": "Robin Old"}, {"use": "official", "text": "Robin Example"}], "Robin Example"),
+                           ([{"use": "old", "text": "Robin Old"}, {"text": "Robin Example"}], "Robin Example"), ([{"use": "old", "text": "Robin Old"}], "Robin Old")):
+            self.assertEqual(self.whom(pat(name), obs("a")), [(want, "1980-04-02")], name)
+        for more in ({"birthDate": 5}, {"gender": ["x"]}):
+            self.whom(pat("Robin Example", **more), obs("a"))
+
+    def test_only_a_patient_is_whose_records_they_are(self):
+        for subject, want in (({"reference": "Device/1", "display": "Freezer 4"}, []), ({"type": "Group", "display": "Ward"}, []),
+                              ({"display": "Robin Example"}, ["Robin Example"]), ({"reference": "https://x.example/f/Patient/9", "display": "Robin Example"}, ["Robin Example"]),
+                              ({"reference": 5, "display": ["x"]}, []), ([5], [])):
+            self.assertEqual([n for n, _ in self.whom(obs("a", subject=subject))], want, subject)
+        order = {"resourceType": "MedicationOrder", "id": "m", "status": "active", "dateWritten": "2026-01-01",
+                 "medicationCodeableConcept": {"text": "Exampril"}, "patient": {"display": "Robin Example"}}
+        self.assertEqual(self.whom(order, obs("a")), [("Robin Example", "")])
+
+    def test_ranges_and_statuses(self):
+        r = {"low": {"value": 3.5}, "high": {"value": 5.1}}
+        for odd in ({"type": 5}, {"type": {"coding": [5]}}, {"appliesTo": 5}, {"appliesTo": [None, 5]}, {"age": {"low": {"value": 1, "code": ["a"]}}}, {"text": 7}, {"age": 5}):
+            self.whom(obs("a", referenceRange=[{**r, **odd}, {"low": {"value": 1}}]))
+        self.whom(obs("a", referenceRange=5))
+        for status in (["final"], [5], {"text": "final"}, 5):
+            self.whom(obs("a", status=status))
+        self.assertEqual(self.rows(self.parse(obs("a", status=["entered-in-error"]), obs("b", "Sodium", 140, "2951-2")))[0][0], "Sodium")
+        for status in (["x"], [5], 5, {"coding": [{"code": "active"}]}):
+            out = self.parse({"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "verificationStatus": status, "clinicalStatus": status})
+            self.assertEqual(len(out["data"]["problems"]), 1, status)
 
 
 class NonAsciiDigits(unittest.TestCase):

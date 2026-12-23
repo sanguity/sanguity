@@ -399,7 +399,8 @@ def _often(timing):
     r = timing.get("repeat")
     if not r:
         code = next(iter(codes(timing.get("code"))), None)
-        return OFTEN.get(str(code)) or text_of(timing.get("code")) or None
+        said = OFTEN.get(str(code)) or text_of(timing.get("code"))
+        return said if isinstance(said, str) and said else None
     if not isinstance(r, dict) or set(r) - {"frequency", "period", "periodUnit", "periodUnits", "boundsDuration", "boundsPeriod"}:
         return None
     if isinstance(r.get("boundsPeriod"), dict) and r["boundsPeriod"].get("end"):
@@ -523,20 +524,22 @@ class Index:
 
 
 def human(n):
-    """A resource's name: text, or the first of its HumanNames; "" without one."""
-    if isinstance(n, str):
-        return n
-    if isinstance(n, dict):
-        n = [n]
-    if isinstance(n, list) and n:
-        h = n[0]
-        if h.get("text"):
-            return h["text"]
-        given = " ".join(h.get("given") or [])
-        pre = " ".join(h.get("prefix") or [])
-        fam = h.get("family") if isinstance(h.get("family"), str) else " ".join(h.get("family") or [])
-        return " ".join(x for x in (pre, given, fam) if x)
-    return ""
+    """A resource's name: text, or the first of its HumanNames; "" without one. Only what's text in it: a list may hold
+    null where an extension stands in its place."""
+    n = next((x for x in n if isinstance(x, (dict, str))), "") if isinstance(n, list) else n
+    if not isinstance(n, dict):
+        return n if isinstance(n, str) else ""
+    if isinstance(n.get("text"), str) and n["text"]:
+        return n["text"]
+    said = lambda k: [x for x in (n[k] if isinstance(n.get(k), list) else [n.get(k)]) if isinstance(x, str) and x]   # noqa: E731
+    return " ".join([*said("prefix"), *said("given"), *said("family")])
+
+
+def _called(n):
+    """The name someone goes by, of a Patient's several: the official or usual one, not a former one where there's another."""
+    names = [x for x in n if isinstance(x, dict)] if isinstance(n, list) else []
+    rank = lambda x: {"official": 0, "usual": 1, "old": 3, "maiden": 3}.get(str(x.get("use")), 2)   # noqa: E731
+    return next((x for x in map(human, sorted(names, key=rank)) if x), "") or human(n)
 
 
 # ------------------------------------------------------------------ parse
@@ -574,6 +577,18 @@ def _withdrawn(r):
     return str(r.get("status") or "").strip().lower() in WITHDRAWN
 
 
+def _statuses(r):
+    """A resource with each status it says as a word or a concept: one given as a list or an object is its first word, one
+    that's neither is left out."""
+    if not isinstance(r, dict):
+        return r
+    odd = [k for k in ("status", "clinicalStatus", "verificationStatus")
+           if k in r and not isinstance(r[k], str) and (k == "status" or not isinstance(r[k], dict))]
+    held = [_statuses(c) for c in r["contained"]] if isinstance(r.get("contained"), list) else None
+    return {**{k: v for k, v in r.items() if k not in odd}, **{k: said for k in odd if (said := _said(r[k]))},
+            **({"contained": held} if held is not None else {})}
+
+
 def _taken_back(r):
     """Whether a resource says its record was entered in error, or (for a kind that isn't imported then) cancelled."""
     error = "entered in error"
@@ -606,7 +621,8 @@ def _flag(interp, v, lo, hi, edge="", cmp=""):
 
 # a referenceRange's type (its code, else its words): the one healthy people have (none said is that), or a goal of
 # treatment; any other (a phase of a cycle, before or after something) can't be told to be this person's
-NORMAL, GOAL = {"", "normal", "normal range"}, {"recommended", "treatment", "therapeutic", "therapeutic desired level", "recommended range",
+# (GRAVE: the limits past which a result is critical)
+NORMAL, GRAVE, GOAL = {"", "normal", "normal range"}, re.compile(r"\b(?:critical|panic)\b"), {"recommended", "treatment", "therapeutic", "therapeutic desired level", "recommended range",
                                                "treatment range", "therapeutic range"}
 SEXES = {"m": "male", "male": "male", "males": "male", "men": "male", "man": "male", "248153007": "male",
          "f": "female", "female": "female", "females": "female", "women": "female", "woman": "female", "248152002": "female"}
@@ -627,8 +643,20 @@ def _at_age(born, n, unit):
         return None
 
 
+def _said(cc):
+    """text_of, "" for what isn't shaped as FHIR's concepts are."""
+    try:
+        return str(text_of(cc) or "")
+    except (AttributeError, TypeError):
+        return ""
+
+
 def _words(cc):
-    return [str(w).strip().lower() for w in (*codes(cc), text_of(cc)) if str(w or "").strip()]
+    try:
+        said = codes(cc)
+    except (AttributeError, TypeError):
+        said = []
+    return [str(w).strip().lower() for w in (*said, _said(cc)) if str(w or "").strip()]
 
 
 def _born(patient):
@@ -641,7 +669,7 @@ def _applies(rr, patient, t):
     """Whether a reference range is the one for healthy people like this patient at time t: True, False, or None where
     it can't be told."""
     said = _words(rr.get("type") or rr.get("meaning"))   # DSTU2: meaning
-    if any(w in GOAL for w in said):
+    if any(w in GOAL or GRAVE.search(w) for w in said):
         return False
     sure = not said or any(w in NORMAL for w in said)
     whom = rr.get("appliesTo") or []
@@ -680,24 +708,49 @@ def _limits_text(lo, hi):
             else f"<= {fmt(hi)}" if hi is not None else "")
 
 
+def _reach(rr):
+    """What a reference range's limits are, its text's where it gives none itself; (None, None) where neither is read."""
+    lo, hi = _limits(rr)
+    return (lo, hi) if (lo, hi) != (None, None) else range_text(rr.get("text"))[:2]
+
+
+def _ranges(rr):
+    """Whether a reference range says one: its limits, or a text that reads as them or seems to ("Desirable <200",
+    "200 to 239"); not a note among them ("Fasting specimen")."""
+    said = str(rr.get("text") or "")
+    return _reach(rr) != (None, None) or bool(re.search(r"[<>≤≥]", said)) or len(re.findall(r"[0-9]+", said)) > 1
+
+
 def _one_range(o, patient=None, t=None):
     """The reference range of an Observation (or a component) that's this patient's: its only one, or of several the
-    one that applies (_applies) where it alone does or could. Else one of only a text that says each, and for whom."""
-    rrs = [r for r in o.get("referenceRange") or [] if isinstance(r, dict)]
+    one that applies (_applies) where it alone does or could: one said to be the normal range before those of a type
+    not known, the same limits said twice as one. Else one of only a text that says each, and for whom."""
+    given = o.get("referenceRange")
+    rrs = [r for r in given if isinstance(r, dict)] if isinstance(given, list) else []
     if len(rrs) < 2:
         return rrs[0] if rrs else {}
-    fits = [(r, a) for r in rrs if (a := _applies(r, patient, t)) is not False]
-    if fits and all(a for _, a in fits) and len({(_limits(r), r.get("text") or "") for r, _ in fits}) == 1:
-        return fits[0][0]
+    typed = lambda r: _words(r.get("type") or r.get("meaning"))   # noqa: E731
+    normal = lambda r: any(w in NORMAL for w in typed(r))   # noqa: E731
+    fits = [(r, a) for r in rrs if _ranges(r) and (a := _applies(r, patient, t)) is not False]
+    if any(_limits(r) != (None, None) for r, _ in fits):   # a bare text beside limits is a note on them ("Fasting 8 to 12 hours")
+        fits = [(r, a) for r, a in fits if _limits(r) != (None, None) or typed(r) or r.get("appliesTo") or r.get("age")]
+    if any(a and normal(r) for r, a in fits):
+        fits = [(r, a) for r, a in fits if not typed(r) or normal(r)]
+    if fits and all(a for _, a in fits) and len({_reach(r) for r, _ in fits}) == 1 and _reach(fits[0][0]) != (None, None):
+        return next((r for r, _ in fits if r.get("text")), fits[0][0])   # (its text says whether its limit is in it)
     out = []
     for r in rrs:
         whom = r.get("appliesTo") or []
-        age = _age_range(r.get("age"))
-        who = ", ".join(x for x in [text_of(r.get("type") or r.get("meaning")),
-                                    *(text_of(c) for c in (whom if isinstance(whom, list) else [whom])),
+        try:
+            age = _age_range(r.get("age"))
+        except (AttributeError, TypeError):
+            age = ""
+        who = ", ".join(x for x in [_said(r.get("type") or r.get("meaning")),
+                                    *(_said(c) for c in (whom if isinstance(whom, list) else [whom])),
                                     f"age {age}" if age else ""] if x)
-        # (for whom first: a text starting with a range would be read as that range)
-        out.append(f"{who or 'range'}: {r.get('text') or _limits_text(*_limits(r))}")
+        if said := r.get("text") or _limits_text(*_limits(r)):
+            # (for whom first: a text starting with a range would be read as that range)
+            out.append(f"{who or 'range'}: {said}")
     return {"text": "; ".join(out)}
 
 
@@ -817,39 +870,92 @@ def hkey(*fields):
     return NAME + ":h:" + hashlib.sha256("\x1f".join(str(f).strip().lower() for f in fields).encode()).hexdigest()[:16]
 
 
+STANDING = {**dict.fromkeys(("registered", "preliminary", "partial"), 0), "final": 1, **dict.fromkeys(("corrected", "amended", "appended"), 2),
+            **dict.fromkeys(WITHDRAWN, 3)}   # how far along a result or report is, by its status
+
+
 def _newer(a, b):
-    """Of two versions of one resource, whether b is the newer: by lastUpdated, else versionId, else as the one its lab
-    says is corrected. None where nothing tells."""
+    """Of two versions of one resource, whether b is the newer: by lastUpdated, else versionId, else by how far along its
+    status says it is: final after preliminary, corrected after final, withdrawn last. None where nothing tells."""
     ma, mb = (r["meta"] if isinstance(r.get("meta"), dict) else {} for r in (a, b))
     if (x := common.instant(ma.get("lastUpdated"))) and (y := common.instant(mb.get("lastUpdated"))) and x != y:
         return y > x
     x, y = (int(v) if isinstance(v, str) and re.fullmatch(r"[0-9]{1,18}", v) else None for v in (ma.get("versionId"), mb.get("versionId")))
     if x is not None and y is not None and x != y:
         return y > x
-    x, y = (str(r.get("status") or "").lower() in ("corrected", "amended", "entered-in-error") for r in (a, b))
+    x, y = (str(r.get("status") or "").lower() for r in (a, b))
+    if a["resourceType"] in ("Observation", "DiagnosticReport"):
+        x, y = STANDING.get(x), STANDING.get(y)
+        return y > x if None not in (x, y) and x != y else None
+    x, y = (s == "entered-in-error" for s in (x, y))
     return y if x != y else None
 
 
+def _thing(r):
+    """What a resource is about: (its codings, its text), each where it's said."""
+    of = ("code", "substance", "medicationCodeableConcept", "medicationReference", "vaccineCode", "procedureCode", "type")
+    cc = next((r[k] for k in of if isinstance(r.get(k), (dict, list)) and r[k]), None)
+    cc = next((x for x in cc if isinstance(x, dict)), None) if isinstance(cc, list) else cc
+    if not isinstance(cc, dict):
+        return set(), ""
+    cs = [c for c in cc.get("coding") or [] if isinstance(c, dict) and c.get("code")] if isinstance(cc.get("coding"), list) else []
+    return {f"{c.get('system') or ''}|{c['code']}" for c in cs}, (_said(cc) or str(cc.get("reference") or "")).strip().lower()
+
+
+def _names(r, idx):
+    """What the records here may call a resource's record: what it's about, or its parts."""
+    parts = [c.get("code") for c in r["component"] if isinstance(c, dict)] if isinstance(r.get("component"), list) else []
+    said = [_said(x) for x in (*(r.get(k) for k in ("code", "substance", "medicationCodeableConcept", "vaccineCode", "description", "serviceType", "relationship",
+                                                    "appointmentType", "type")), *parts)]
+    return [x for x in (*said, idx.name(r["medicationReference"], r) if isinstance(r.get("medicationReference"), dict) else "") if x]
+
+
+def _whom(r):
+    """Whom a resource says it's about, as it refers to them ("" where it doesn't)."""
+    ref = r.get("subject") or r.get("patient")
+    if not isinstance(ref, dict):
+        return ""
+    m = _REF_TAIL.search(ref["reference"]) if isinstance(ref.get("reference"), str) else None
+    return m.group(1) if m else str(ref.get("reference") or ref.get("display") or "")
+
+
+def _said_when(r):
+    return next((r[k][:10] for k in HASH_TIME if isinstance(r.get(k), str)), None) or \
+        next((str(r[k].get("start") or "")[:10] for k in ("effectivePeriod", "period", "onsetPeriod") if isinstance(r.get(k), dict)), "")
+
+
+def _same_record(a, b):
+    """Whether two resources of one id and server are one record: the same thing (its code), of the same subject where both
+    say one. Without a server to tell their ids apart (two hospitals' "1"), of the same day too, and never where neither
+    says what it is."""
+    (ca, ta), (cb, tb) = _thing(a), _thing(b)
+    if (wa := _whom(a)) and (wb := _whom(b)) and wa != wb:
+        return False
+    if not (ca or ta) or not (cb or tb):
+        return bool(_server(a))
+    return (bool(ca & cb) if ca and cb else ta == tb) and (bool(_server(a)) or _said_when(a) == _said_when(b))
+
+
 def _latest(resources, mixed):
-    """The upload's resources, of two versions of one (the same id from the same server, by meta or its absence) the newer
-    alone, in the first one's place; both where nothing tells which that is, but once where they say the same."""
-    out, at = [], {}
+    """The upload's resources, of two versions of one record (the same id from the same server, by meta or its absence,
+    of the same thing: _same_record) the newer alone, in the first one's place; both where nothing tells which that is,
+    but once where they say the same."""
+    out, at = [], defaultdict(list)
+    bare = lambda x: {f: v for f, v in x.items() if not f.startswith("_") and f != "meta"}   # noqa: E731
     for r, rel in resources:
         k = (resource_key(r, mixed), _server(r)) if r.get("id") and r["resourceType"] not in SUPPORTING else None
-        had = at.get(k) if k else None
-        if had is not None:
-            a = out[had][0]
-            bare = lambda x: {f: v for f, v in x.items() if not f.startswith("_") and f != "meta"}   # noqa: E731
-            newer = _newer(a, r)
-            if newer is None and bare(a) == bare(r):
-                newer = False
-            if newer is not None:
+        for n in at[k] if k else ():
+            a = out[n][0]
+            same = bare(a) == bare(r)
+            newer = _newer(a, r) if same or _same_record(a, r) else None
+            if newer is not None or same:
                 if newer:
-                    out[had] = (r, rel)
-                continue
-        if k:
-            at.setdefault(k, len(out))
-        out.append((r, rel))
+                    out[n] = (r, rel)
+                break
+        else:
+            if k:
+                at[k].append(len(out))
+            out.append((r, rel))
     return out
 
 
@@ -1017,6 +1123,7 @@ def parse(files):
     if not resources:
         raise ValueError("No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one "
                          "resource per line, or a folder of .json resources.")
+    resources = [(_statuses(r), rel) for r, rel in resources]
     mixed = len({_server(r) for r, _ in resources} - {""}) > 1
     resources = _latest(resources, mixed)
     idx = Index(resources)
@@ -1076,8 +1183,11 @@ def parse(files):
         """The Patient a record is about: its subject's, else the only one in the upload."""
         ref = r.get("subject") or r.get("patient")
         if isinstance(ref, dict) and ref.get("reference"):
-            p = idx.get(ref, r)
-            return p if (p or {}).get("resourceType") == "Patient" else None
+            try:
+                p = idx.get(ref, r)
+                return p if p["resourceType"] == "Patient" else None
+            except (AttributeError, KeyError, TypeError):   # none, or not shaped as a reference is
+                return None
         return patients[0] if len(patients) == 1 else None
 
     def series_point(o, name, code_cc, value_src, t, panel, src):
@@ -1126,12 +1236,17 @@ def parse(files):
             and not (any(k.startswith("value") for k in o) or o.get("component") or o.get("interpretation") or _said_of(o))
 
     def instructions(doses):
-        """A medication's instructions, each dose in words; one that can't be is counted, for the notes."""
+        """A medication's instructions, each dose in words, in the order of its steps. Where one can't be, it's counted for
+        the notes, and only the source's own words are given: one step said alone would read as the whole dose."""
         nonlocal unread_dose
         doses = [d for d in doses or [] if isinstance(d, dict) and set(d) - {"id", "sequence"}] if isinstance(doses, list) else []
+        if all(num(d.get("sequence")) is not None for d in doses):
+            doses.sort(key=lambda d: num(d["sequence"]))
         said = [_dose(d) for d in doses]
-        unread_dose += None in said
-        return "; ".join(x for x in said if x)
+        if None in said:
+            unread_dose += 1
+            said = [x for x, d in zip(said, doses) if x and d.get("text") == x]
+        return "; ".join(said)
 
     def obs_rows(o, panel, src, default=None):
         """Detail rows for an Observation (one per component for panels such as blood pressure); none for one whose
@@ -1709,15 +1824,17 @@ def parse(files):
         kinds = Counter(r["resourceType"] for r, _ in resources)
         raise ValueError(" ".join(["This FHIR export has no records Sanguity can show yet (it holds "
                                    + ", ".join(f"{k} ({n})" for k, n in kinds.most_common()) + ").", *gone]))
-    # whose records they are: each Patient, else whom the records name as their subject
+    # whose records they are: each Patient, else whom the records name as the patient they're about
     for p in patients:
-        common.whose(human(p.get("name")), p.get("birthDate"))
+        common.whose(_called(p.get("name")), p.get("birthDate"))
     for r, _ in () if patients else resources:
-        if isinstance(r.get("subject"), dict):
-            common.whose(r["subject"].get("display"))
+        ref = r.get("subject") or r.get("patient")
+        if isinstance(ref, dict) and isinstance(ref.get("display"), str) and ref.get("type") in (None, "Patient") and (
+                not ref.get("reference") or _whom(r).startswith("Patient/")):
+            common.whose(ref["display"])
     out = {"data": data, "warnings": warnings}
-    # the records it takes back, for the review to name those here already (preview.withdrawn)
-    back = [{"key": rkey(r), **{k: v for k, v in _ver(r).items() if k in ("server", "at")}} for r, _ in resources
+    # the records it takes back, for the review to name those here already (preview.withdrawn), with what each is
+    back = [{"key": rkey(r), "what": _names(r, idx), **{k: v for k, v in _ver(r).items() if k in ("server", "at")}} for r, _ in resources
             if id(r) in withdrawn - kept_obs or _taken_back(r)]
     return {**out, "withdrawn": back} if back else out
 

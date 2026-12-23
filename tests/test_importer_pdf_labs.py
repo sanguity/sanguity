@@ -170,6 +170,21 @@ class Reports(Base):
         self.assertEqual(labs, {"Neutrophils": [58, 40, 74, "A"], "Basophils": [3, 0, 2, "H"], "Eosinophils": [2, None, None, "A"]})
 
 
+class Whose(unittest.TestCase):
+    def test_each_patient_a_file_names(self):
+        """Every name printed as the patient's, each with its own birth date; not a comment that starts the same way."""
+        from server.importers import common
+
+        def heard(*pages):
+            with common.whose_heard() as whom, mock.patch.object(pdf_labs, "_lines", lambda p: p):
+                pdf_labs._whose(pages)
+            return whom
+        self.assertEqual(heard(["Patient: ROE, ANN  DOB: 01/02/1950", "GLUCOSE 88"], ["Patient: ROE, BOB  DOB: 03/04/1960"]),
+                         [("ROE, ANN", "1950-01-02"), ("ROE, BOB", "1960-03-04")])
+        self.assertEqual(heard(["DOB: 01/02/1950", "Patient: ROE, ANN"]), [("ROE, ANN", "1950-01-02")])
+        self.assertEqual(heard(["Comment", "Patient: fasting status unknown", "DOB: 01/02/1950"]), [("", "1950-01-02")])
+
+
 class NeverGuess(Base):
     def test_a_value_read_by_the_one_reader_of_a_number(self):
         """#870: a report's value is read by common.value_number and its range by common.range_text, each with the decimal
