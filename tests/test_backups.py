@@ -429,6 +429,22 @@ class Backups(unittest.TestCase):
         self.assertIs(got["changed"], True)
         self.assertEqual(got["now"]["users"], got["counts"]["users"]["backup"] + 1)
 
+    def test_2b_a_checks_time_and_why_theres_no_watch_data(self):
+        """A check's run says the real moment its backup was made (the list's), whatever the reader's time zone; and a backup
+        without phone and watch data says why: the app couldn't see the receiver's folder, or there was nothing in it."""
+        from server import config
+        name = self.backup_now()["file"]
+        run = self.check(name)
+        self.assertEqual(run["made"], next(b["at"] for b in self.status()["backups"] if b["name"] == name))
+        for why, store in (("none", STORE), ("unseen", os.path.join(TMP, "no-such-store")), ("unseen", "")):
+            with mock.patch.object(config, "WATCH_STORE", store), mock.patch.object(backup, "_watch_slots", return_value={}), \
+                    mock.patch.object(backup, "_store_visible", side_effect=lambda s: s == STORE):   # weakened: a mount can't be made here
+                path = backup.create(os.path.join(TMP, "backups-2b"))
+                self.assertEqual((backup.check(path)["watch"], backup.check(path)["no_watch"]), (None, why))
+        said = {None: "made by an older version, or there was none", "none": "there was none when it was made",
+                "unseen": "the app couldn't see the watch receiver's folder when it was made"}
+        self.assertEqual({k: backup.no_watch_words(k) for k in said}, said)
+
     def test_3_check_damaged_backups(self):
         name = self.backup_now()["file"]
         src = os.path.join(FOLDER, name)

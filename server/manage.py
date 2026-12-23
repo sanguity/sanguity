@@ -633,7 +633,7 @@ def _backup_command(cmd, args):
             a = m.get("watch_aside")   # (#1189) none in the backup, but today's profile N's is another's
             if a:
                 which = ", ".join(f"profile {s}" if s else "the first profile" for s in a["slots"])
-                kept = ("This backup has no phone and watch data (made by an older version, or there was none): the watch "
+                kept = (f"This backup has no phone and watch data ({backup.no_watch_words(m.get('no_watch'))}): the watch "
                         f"receiver's data was left as it is, but for what it keeps for today's {which}, another profile "
                         "than the backup's with the same number, which the backup's would read once it has a phone set up.")
                 if a["staged"]:
@@ -655,7 +655,7 @@ def _backup_command(cmd, args):
                       f"{backup.KEEP_DAYS} days from now, or sooner with Delete now under Settings → Install → Backups, where it's listed: "
                       "it may hold profiles deleted since, and the backup still has it.")
             else:
-                print("This backup has no phone and watch data (made by an older version, or there was none): the "
+                print(f"This backup has no phone and watch data ({backup.no_watch_words(m.get('no_watch'))}): the "
                       "watch receiver's data was left as it is.")
         else:
             sys.exit(__doc__)
