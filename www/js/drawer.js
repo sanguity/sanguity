@@ -599,6 +599,22 @@ function resultTable(d, ev, resDayBox = null) {
         el("td", {class: out ? "abn" : ""}, ...flagNodes(f), (p ? p.crit : flagCritical(d.rows[i][4])) ? el("small", {class: "orig", text: CRITICAL_SAID}) : null));   // the mark and the word (#60); "What is this test?" (#163)
     }))));
 }
+/* a drawer of several results (main: its parts) offers a new date once, over them: Fix a result's date… shows each row's
+   own button, its panel opened, and hides them again (one beside each of a day's twelve results read as if their dates
+   were wrong). One result keeps its button in its row */
+function resDaysOnce(main) {
+  const all = main.flatMap(x => x ? [...x.querySelectorAll(".res-day-btn")] : []);
+  if (all.length < 2) return;
+  const first = main.findIndex(x => x && [...x.querySelectorAll(".res-day-btn")].length);
+  const show = on => { for (const b of all) { b.hidden = !on; const box = b.closest("details"); if (on && box) box.open = true; } };
+  const btn = el("button", {class: "btn quiet small", type: "button", id: "resDays", text: "Fix a result's date…", "aria-expanded": "false", onclick: () => {
+    const on = all[0].hidden;
+    show(on); btn.setAttribute("aria-expanded", String(on));
+    if (on) all[0].focus();
+  }});
+  show(false);
+  main.splice(first, 0, el("div", {}, btn));
+}
 /* #41: a converted row's value and range as reported (units.js), on its own line under the value, or its result's as
    Labs converted it (said: "Reported 5.2 mmol/L", units.js ucOrig); and (#1295) its range as its report printed it,
    where that isn't its result's (p) in other words: "Reported ref Negative", "…, ref <0.00566" */
@@ -876,6 +892,7 @@ function openEvent(e) {
     const info = explainPanelButton(panelName(d.order || title));
     if (info) { const dtl = $("#dtitle").parentElement; $("#dtitle").after(info); dtl.classList.add("has-info"); }
     main.push(...resultBody(d, e.id, true));
+    resDaysOnce(main);
   }
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
@@ -895,6 +912,7 @@ function openEvent(e) {
       const det = el("details", {class: "res", open: d.ids.length <= 3 || null}, el("summary", {}, el("h4", {text: panel}), el("span", {class: "spacer"}), el("span", {class: "res-t", text: fmtDT(ev2.ts).split(", ").pop()}), abn ? el("span", {class: "badge abn", "data-tip": `${abn} ${said}`, text: abn}, el("span", {class: "vh", text: " " + said})) : null, icon("chevron-down")), el("div", {}, ...resultBody({...r, order: null}, id), eventSource(ev2)));
       main.push(info ? el("div", {class: "res-w"}, info, det) : det);
     }
+    resDaysOnce(main);
   } else if (d.type === "conversation") {
     facts([["Messages", String(d.messages.length)], ["From", uniq(d.messages.map(m => m.from)).replace(/; /g, ", ")]]);
     for (const m of d.messages) {

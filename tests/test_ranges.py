@@ -1778,6 +1778,23 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertIsNone(self.home_line(None))
         self.assertEqual(self.home_line(bp(("2026-12-23T09:00:00", 185, 121)), tabs=())[1], [], "no way to a tab that isn't shown")
 
+    def test_a_lab_day_offers_a_new_date_once(self):
+        with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+            drawer = f.read()
+        fn = re.search(r"^function resDaysOnce\(.*?^}", drawer, re.S | re.M)
+        self.assertIsNotNone(fn)
+        run = lambda *panels: page_js("""(() => { %s; const btn = n => ({n, hidden: false, focus() { FOCUS = n; }}); var FOCUS = null;   // (each panel: how many results it lists)
+          const box = ns => { const bs = ns.map(btn), x = {tag: "details", open: false, bs, querySelectorAll: () => bs}; for (const b of bs) b.closest = () => x; return x; };
+          const facts = {querySelectorAll: () => []}, panels = %s.map((k, i) => box(Array.from({length: k}, (_, j) => i + "." + j))), main = [facts, null, ...panels];
+          resDaysOnce(main);
+          const c = main.find(x => x?.k)?.k[0], all = panels.flatMap(p => p.bs), state = () => [all.filter(b => !b.hidden).length, panels.map(p => p.open), c?.a["aria-expanded"], FOCUS];
+          if (!c) return state(); c.setAttribute = (k, v) => { c.a[k] = v; };
+          const out = [c.a.text, main.indexOf(main.find(x => x?.k)), state()]; c.a.onclick(); out.push(state()); FOCUS = null; c.a.onclick(); out.push(state()); return out; })()"""   # noqa: E731
+                                      % (fn.group(), json.dumps(panels)), SAY_FILES, SAY_PAGE)
+        self.assertEqual(run(1), [1, [False], None, None], "one result: its own button, as it was")
+        self.assertEqual(run(0, 2, 1), ["Fix a result\u2019s date\u2026".replace("\u2019", "'"), 3, [0, [False] * 3, "false", None], [3, [False, True, True], "true", "1.0"], [0, [False, True, True], "false", None]])
+        self.assertEqual(drawer.count("resDaysOnce(main)"), 3, "on a lab day and on one panel")
+
     def test_todays_doses_come_first_wherever_the_page_is_stacked(self):
         # the order in the page at each width, as records.css stacks it: the labs across the page under 1300 px, docked under 1900 px
         got = page_js("""(() => { const out = {};
