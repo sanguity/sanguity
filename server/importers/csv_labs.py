@@ -956,8 +956,8 @@ _NOT_A_RESULT = re.compile(r"(?<!not )\b(?:cancell?ed|withdrawn|entered[ -]in[ -
 
 def _unread_said(rel, header, cols, chosen, read, name):
     """What the review says of the columns that hold a result's status or a patient's name, id or birth date (_STATUS, _PATIENT), which
-    aren't read, or None: how many of the rows read as results one marks as cancelled, and whether the file seems to hold more than
-    one person's, never who. read: [(line, cells)] of those rows; name: a column as it's said. "Name" is one only where the
+    aren't read, or None: how many of the rows read as results one marks as cancelled, and whether a patient's column has more
+    than one value (two people, or one person's two numbers), never which. read: [(line, cells)] of those rows; name: a column as it's said. "Name" is one only where the
     test's column was chosen by hand, as it may be the test's."""
     patient = _PATIENT | ({"name"} if "test" in chosen else set())
     found = [(k, n) for k, h in enumerate(header) if k not in cols.values() for n in (_norm(h), bare_header(h)) if n in _STATUS or n in patient]
@@ -974,7 +974,7 @@ def _unread_said(rel, header, cols, chosen, read, name):
                 f"{', '.join(map(str, marked[:_Warnings.SHOW]))}{f' and {more} more' if more > 0 else ''}).")
     for k, n in found:
         if n in patient and len({" ".join(sorted(even_header(c[k][:200]).split())) for _, c in read if k < len(c) and c[k].strip()}) > 1:
-            return out + (f" {name(k) if len(ks) > 1 else 'It'} has more than one value, so the file seems to hold more than one person's results.")
+            return out + (f" {name(k) if len(ks) > 1 else 'It'} has more than one value, so check that all of these results are one person's.")
     return out
 
 
