@@ -382,8 +382,9 @@ def _labels():
 def _refusal(rel, pages):
     """Why a PDF was refused: no text at all (a scan), or a layout no template knows."""
     if not any((t or "").strip() for t in pages):
-        return (f"{rel} has no text in it: it looks like a scan or a photo of a report. Sanguity can't read scanned "
-                f"reports yet. Download the report from the lab's patient portal as a PDF instead, or type the results in.")
+        return (f"{rel} has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: "
+                f"add it as a document and choose “Read lab results from this…” in it, download the report from the lab's patient portal "
+                f"as a PDF, or type the results in.")
     return (f"{rel} isn't a lab report layout Sanguity knows. It can read reports from {_labels()}. If yours is from "
             f"one of those labs, its layout may have changed: please open an issue with an anonymised sample.")
 

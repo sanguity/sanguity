@@ -373,6 +373,7 @@ class NeverGuess(Base):
             reg.run({"scan.pdf": os.path.join(BASE, "scanned.pdf")})
         self.assertIn("scan.pdf has no text in it: it looks like a scan", str(e.exception))
         self.assertIn("can't read scanned reports yet", str(e.exception))
+        self.assertIn("add it as a document and choose “Read lab results from this…” in it", str(e.exception))   # what does read one
 
     def test_a_refused_pdf_beside_a_report_is_a_warning(self):
         out = reg.run({"a.pdf": os.path.join(BASE, "quest", "quest-report.pdf"), "b.pdf": os.path.join(BASE, "scanned.pdf")})
