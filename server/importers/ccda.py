@@ -680,6 +680,11 @@ def med_name(doc, sa):
     return doc.name(_f(mat, "h:code")) or _txt(_f(mat, "h:name"))
 
 
+def med_status(sa):
+    st = _f(sa, "h:statusCode")
+    return {"active": "Active", "completed": "Completed", "aborted": "Discontinued", "suspended": "On hold"}.get(st.get("code") if st is not None else "", "")
+
+
 def _meds(doc, out):
     """Medications into out; the names of those left out, having no start date (undated_said)."""
     skipped = []   # (#1432) named in the note, so the review says which
@@ -705,8 +710,7 @@ def _meds(doc, out):
                         break
             if instr and instr.lower().startswith(name.lower()):   # some portals start the sig with the drug name
                 instr = instr[len(name):].lstrip(" ,;:-") or instr
-            st = _f(sa, "h:statusCode")
-            status = {"active": "Active", "completed": "Completed", "aborted": "Discontinued", "suspended": "On hold"}.get(st.get("code") if st is not None else "", "")
+            status = med_status(sa)
             key = (t[:10], name.lower())   # with its instructions: insulin in the morning and at bedtime are two schedules
             if (*key, instr.lower()) in out.seen_meds or not instr and key in out.seen_meds:
                 continue

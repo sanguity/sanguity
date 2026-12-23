@@ -10,9 +10,11 @@ def _low(day):
     return f'<low value="{day}"/>' if day else '<low nullFlavor="UNK"/>'
 
 
-def visit(day, *sections, org="Willowbrook Health System", made="202612201000"):
-    """day: the visit's own (None: the document gives none). made: when the file was, the same for all by default."""
-    enc = f'<componentOf><encompassingEncounter><id root="1.2.9" extension="{day}"/><effectiveTime><low value="{day}"/></effectiveTime></encompassingEncounter></componentOf>' if day else ""
+def visit(day, *sections, org="Willowbrook Health System", made="202612201000", end=None):
+    """day: the visit's own (None: the document is of no visit; "": of one it gives no day), end: the day it ended. made:
+    when the file was, the same for all by default."""
+    high = f'<high value="{end}"/>' if end else ""
+    enc = f'<componentOf><encompassingEncounter><id root="1.2.9" extension="{day}"/><effectiveTime>{_low(day)}{high}</effectiveTime></encompassingEncounter></componentOf>' if day is not None else ""
     return ('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><templateId root="2.16.840.1.113883.10.20.22.1.1"/>'
             f'<effectiveTime value="{made}"/><custodian><assignedCustodian><representedCustodianOrganization><name>{org}</name>'
             f'</representedCustodianOrganization></assignedCustodian></custodian>{enc}<component><structuredBody>{"".join(sections)}</structuredBody></component></ClinicalDocument>')
@@ -52,8 +54,9 @@ def _given(root, i, never, sig, st, when, name):
             f'<consumable><manufacturedProduct><manufacturedMaterial>{code}</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration></entry>')
 
 
-def med(name, day, sig="", st="active", i=None, never=False):
-    return _given(3, i, never, sig, st, f'<effectiveTime xsi:type="IVL_TS">{_low(day)}</effectiveTime>', name)
+def med(name, day, sig="", st="active", i=None, never=False, end=None):
+    high = f'<high value="{end}"/>' if end else ""
+    return _given(3, i, never, sig, st, f'<effectiveTime xsi:type="IVL_TS">{_low(day)}{high}</effectiveTime>', name)
 
 
 def vaccine(name, day, st="completed", i=None):

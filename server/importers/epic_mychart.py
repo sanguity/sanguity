@@ -512,9 +512,10 @@ LISTS = ("vitals", "meds", "problems", "allergies", "immunizations", "family")  
 GIVEN = re.compile(r"\b(?:given|administered)\b", re.I)   # a section of what was given at the visit, not a list of what's taken
 
 
-def _med_list(doc):
-    """How many medicines the visit record's medication list has; None where it has some that can't be read, so it can't
-    say what isn't on it; 0 where it has no list, an empty one or "none known"."""
+def _med_list(doc, day):
+    """How many medicines the record's medication list has that are still taken that day; None where it has some that
+    can't be read, so it can't say what isn't on it; 0 where it has no list, an empty one, "none known", or only what
+    ended."""
     n = 0
     for sec in doc.sections("meds"):
         if GIVEN.search(ccda._txt(ccda._f(sec, "h:title"))):
@@ -528,14 +529,14 @@ def _med_list(doc):
                 continue
             if not ccda.med_name(doc, sa):
                 return None
-            n += 1
+            n += not _ended({}, {"status": ccda.med_status(sa), "end": ccda._when(sa, "high")}, day + "T99")
     return n
 
 
 def _lists(out, doc, org):
     """The visit record's medicines, problems, allergies, vaccines and family history, as the C-CDA importer reads
-    them, into out.lists for _add_lists: with whose they are, the visit's own day and time ("" where it gives none:
-    the file's date says when it was made, not when the visit was), and what its medication list has."""
+    them, into out.lists for _add_lists: with whose they are, the visit's day and time (_visit_time), and what its
+    medication list has."""
     got = ccda._Out()
     undated = ccda._meds(doc, got)
     out.undated.update(undated)
@@ -551,10 +552,31 @@ def _lists(out, doc, org):
             # every visit record repeats its lists: one copy of each record kept in memory, however many visits
             items.append(out.held.setdefault(json.dumps([kind, x, det], sort_keys=True), (kind, x, det)))
     out.shared |= got.shared
-    enc = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter")
-    at = (ccda._when(enc) or "") if enc is not None else ""
-    out.lists.append({"at": _instant(at), "day": at[:10], "org": doc.org or org, "items": items, "withdrawn": got.withdrawn,
-                      "meds": _med_list(doc), "undated": {_line(n) for n in undated}})
+    visit, at = _visit_time(doc)
+    # those without a start date aren't read, but they're on it: by name and by id
+    named = {("title", _line(n)) for n in undated} | {("id", ccda._idkey(sa)) for sec in (doc.sections("meds") if undated else ())
+                                                      for sa in sec.iter(ccda.H + "substanceAdministration") if not ccda._when(sa)}
+    out.lists.append({"visit": visit, "at": _instant(at), "day": at[:10], "org": doc.org or org, "items": items,
+                      "withdrawn": got.withdrawn, "meds": _med_list(doc, at[:10]), "undated": named})
+
+
+def _visit_time(doc):
+    """(whether the record is of a visit, when its lists are from): a visit's by its end, as a stay's say what was begun
+    during it, or its start where it gives no end, or one after the record itself was made; "" where it gives neither (the
+    file's date says when it was made, not when the visit was). A summary of no visit is from the day it was made."""
+    enc, made = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter"), ccda._when(doc.root) or ""
+    if enc is None:
+        return False, made
+    start, end = ccda._when(enc) or "", ccda._when(enc, "high") or ""
+    return True, start if made and _instant(end)[:10] > _instant(made)[:10] else max(start, end)
+
+
+def _before(v, last):
+    """Whether a record's lists are known to be from before another's: by the day where either gives no time, which
+    ccda.cda_time reads as noon."""
+    if "T12:00:00" in (v["at"][10:], last["at"][10:]):
+        return "" < v["day"] < last["day"]
+    return "" < v["at"] < last["at"]
 
 
 def _instant(t):
@@ -606,17 +628,33 @@ def _ended(x, det, by="9999"):
     return _line((det or x).get("status")) not in ("", "active") or "" < str((det or {}).get("end") or "") <= by
 
 
+def _newest_meds(out):
+    """{organisation: (its newest visit whose list names a medicine still taken, what is on that list or on one that may
+    be as new: the names _names gives)}: a medicine on neither isn't on the newest list. Without an organisation where
+    one of those lists can't be read, so it can't be told."""
+    lists, newest = collections.defaultdict(list), {}
+    for v in out.lists:
+        lists[v["org"]].append(v)
+    for org, vs in lists.items():
+        last = max((v for v in vs if v["visit"] and v["at"] and v["meds"] != 0), key=lambda v: v["at"], default=None)
+        since = [v for v in vs if last and not _before(v, last)]   # a summary made since, a visit of no known day
+        if last and all(v["meds"] is not None for v in since):
+            on = set().union(*(v["undated"] for v in since))
+            for kind, x, det in (i for v in since for i in v["items"]):
+                if kind == "events" and x["k"] == "med" and not _ended(x, det):
+                    rid, whole, _ = _names(out, org, kind, x, det)
+                    on |= {("id", rid), ("whole", whole)}
+            newest[org] = last, on - {("id", None)}
+    return newest
+
+
 def _add_lists(out):
     """What _lists held, into the records, each once: as the newest visit that has it says, by its id, or without one
     by its name and day. What a visit withdraws goes from the visits before it too. Of two whose order isn't known (a
-    visit without a date, two at one time), the one that says it ended. A medicine a visit's list had and the newest
+    visit without a date, two at one time), the one that says it ended. A medicine a list had and the newest visit's
     list since hasn't is neither stopped nor current as far as the records say: its status says when it was last
-    listed (common.LAST_LISTED)."""
-    newest, seen, gone = {}, _Seen(), {}
-    for v in out.lists:   # the newest visit of each organisation whose list has medicines, or some it can't read
-        was = newest.get(v["org"], {"at": ""})["at"]
-        if v["at"] and v["meds"] != 0 and (v["at"] > was or v["at"] == was and v["meds"] is None):
-            newest[v["org"]] = v
+    listed (common.LAST_LISTED). Where that isn't sure it stays current: to leave out one still taken is the worse error."""
+    newest, seen, gone = _newest_meds(out), _Seen(), {}
     order = sorted(range(len(out.lists)), key=lambda n: out.lists[n]["at"], reverse=True)
     for _, same in itertools.groupby(order, key=lambda n: out.lists[n]["at"]):
         same = sorted(same)
@@ -635,9 +673,9 @@ def _add_lists(out):
             seen.add(n, ("whole", whole), ("name", name), *([("id", rid)] if rid else [("bare", name)]))
             if taken:
                 continue
-            last = newest.get(v["org"])
-            if kind == "events" and x["k"] == "med" and last and v["at"] and v["at"] < last["at"] and last["meds"] is not None \
-                    and _line(x["title"]) not in last["undated"] and not _ended(x, det, last["day"] + "T99"):
+            last, on = newest.get(v["org"]) or (None, ())
+            if last and kind == "events" and x["k"] == "med" and _before(v, last) and x["t"][:10] <= last["day"] \
+                    and not _ended(x, det, last["day"] + "T99") and on.isdisjoint({("id", rid), ("whole", whole), ("title", _line(x["title"]))}):
                 det = {**det, "status": common.LAST_LISTED + v["day"]}
                 x = {**x, "sub": " · ".join(s for s in (det.get("instructions"), det["status"]) if s)}
                 what = ", ".join(s for s in (x["title"], det.get("instructions")) if s)
@@ -653,7 +691,8 @@ def _add_lists(out):
         meds, one = sorted(set(meds)), len(set(meds)) == 1
         said.append(f"Left out of the current medicines, as the newest visit's list ({day}) doesn't have {'it' if one else 'them'}: "
                     f"{'; '.join(meds[:20])}{f'; and {len(meds) - 20} more' if len(meds) > 20 else ''}. "
-                    f"The records don't say whether {'it was' if one else 'they were'} stopped.")
+                    f"The records don't say whether {'it was' if one else 'they were'} stopped. "
+                    f"If {'it' if one else 'one'}'s still taken, add it under Medications.")
     undated = sorted(out.undated - {x["title"] for v in out.lists for kind, x, _ in v["items"] if kind == "events"})
     if undated:
         said.append(ccda.undated_said("The visit records", undated))
