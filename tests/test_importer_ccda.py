@@ -816,6 +816,15 @@ class Given(unittest.TestCase):
         same = self.read(a=document(("30954-2", "Results", result("2345-7"))), b=document(("30954-2", "Results", result(""))))
         self.assertEqual([s["n"] for s in same["data"]["labs"]], [1])
 
+    def test_sections_not_read_are_named(self):
+        entries = lambda n: "<entry><act/></entry>" * n   # noqa: E731
+        d = document(("47519-4", "Procedures", entries(2)), ("18776-5", "Plan of Treatment", entries(1)), ("34109-9", "Notes", "<text>Seen today.</text>"),
+                     ("29762-2", "Social History", ""), ("10160-0", "Medications", med("Warfarin 5 mg tablet", "20260304", "1 daily")))
+        said = "Skipped sections Sanguity doesn't import yet: Notes, Plan of Treatment (1 entry), Procedures (2 entries)."
+        self.assertEqual(self.read(a=d)["warnings"], [said])
+        two = self.read(a=d, b=d)["warnings"]   # said once, however many documents
+        self.assertEqual(two, [said.replace("1 entry", "2 entries").replace("(2 entries).", "(4 entries).")])
+
 class Contract(unittest.TestCase):
     def test_output_passes_the_registry_check(self):   # the shape the app stores (server/importers/__init__.py)
         from server import importers as registry
