@@ -25,7 +25,7 @@ Fictional data only.
 
   python3 tests/test_emergency.py
 """
-import datetime, io, json, os, re, subprocess, sys, tempfile, unittest, zipfile, zlib
+import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-emergency-test-")
@@ -747,6 +747,23 @@ class Problems(unittest.TestCase):
         self.assertEqual(summary.allergy_level(r), "Moderate (Clinic A), Unknown (Clinic B) · Criticality: High (Clinic D), Unable to assess (Clinic C)")
         ((r,), _, _) = problems.allergies({"problems": [a, {**a, "src": "Clinic C", "date": "2020-01-01"}]})
         self.assertEqual((summary.allergy_level(r), r["src"]), ("Mild · Criticality: Low", "Clinic C"), "records that agree: said once")
+
+    def test_none_known_says_what_of(self):
+        """A record of no known food (drug, environmental) allergies says that, never "No known allergies"; every one kept; and
+        the Overview's count leaves them out."""
+        rows = [{**ALLERGY, "name": "Allergy: NKFA", "substance": "NKFA", "code": "429625007", "src": "Clinic A"},
+                {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "No known drug allergy", "src": "Clinic B"},
+                {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "no known drug allergy", "src": "Clinic B"}]
+        self.assertEqual(problems.allergies({"problems": rows}), ([], "No known food allergies; No known drug allergy", "Clinic A, Clinic B"))
+        for code, words in (("716186003", "No known allergies"), ("409137002", "No known drug allergies"), ("428607008", "No known environmental allergies")):
+            self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: None", "substance": "None", "code": code}]})[1], words)
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            peanut = {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut"}
+            js = open(os.path.join(ROOT, "www", "js", "overview.js"), encoding="utf-8").read()
+            self.assertIn("allergies.length - allergies.filter(ovNoneKnown).length", js)
+            line = next(x for x in js.splitlines() if x.startswith("const ovNoneKnown = "))
+            self.assertEqual(page_js(f"{json.dumps([*rows, peanut])}.map(ovNoneKnown)", [], line.replace("const ", "var ", 1)), [True, True, True, False])
 
     def test_conditions(self):
         got = problems.conditions({"problems": [

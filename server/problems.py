@@ -7,7 +7,9 @@ invented and nothing is judged. Malformed rows are skipped, never raised. Standa
 """
 import re
 
-NKA_CODES = {"716186003", "409137002", "429625007", "428607008"}   # SNOMED CT: no known allergy, drug, food, environmental
+# SNOMED CT's codes for none known, each in words for a record whose own don't say it (the Overview's ovNoneKnown too)
+NKA_CODES = {"716186003": "No known allergies", "409137002": "No known drug allergies", "429625007": "No known food allergies",
+             "428607008": "No known environmental allergies"}
 _NKA = re.compile(r"^\s*(no known|nka\b|nkda\b|no allerg)", re.I)
 _ENDED = re.compile(r"^(resolved|inactive|refuted|entered in error)$", re.I)
 
@@ -34,22 +36,24 @@ def _worst(said, grades):
 
 
 def allergies(data):
-    """(allergies [{name, reactions, severity, criticality, date, src}], the words of a record saying there are none or "",
-    that record's source or "").
+    """(allergies [{name, reactions, severity, criticality, date, src}], the words of the records saying there are none or
+    "", each once ("No known food allergies; No known drug allergy"), those records' sources or "").
 
     One row per substance, its reactions together, the newest record's date, and the worst severity and criticality any
     record gives, with the source that gives them (the newest record's where none gives either). Where records disagree
     on one, "said" has every word given, {"severity" or "criticality": [[words, [sources]]]}, the worst first, so none is
     lost. Resolved and ended ones left out; sorted by name."""
-    seen, nka, nka_src = {}, "", ""
+    seen, nka, nka_src = {}, {}, {}
     for p in (data or {}).get("problems") or []:
         if not isinstance(p, dict) or p.get("type") != "Allergy" or _ENDED.match(_text(p.get("status"))):
             continue
         name = _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
         src = _text(p.get("src"))
         if str(p.get("code") or "") in NKA_CODES or _NKA.match(name):
-            if not nka:
-                nka, nka_src = (name if _NKA.match(name) else "No known allergies"), src
+            words = name if _NKA.match(name) else NKA_CODES[str(p.get("code"))]
+            nka.setdefault(words.casefold(), words)
+            if src:
+                nka_src[src] = 1
             continue
         if not name:
             continue
@@ -73,7 +77,7 @@ def allergies(data):
         a["src"] = ", ".join(dict.fromkeys(words[0][1][0] for words in given.values() if words[0][1])) or a["src"]
         if several := {k: words for k, words in given.items() if len(words) > 1}:
             a["said"] = several
-    return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, nka_src
+    return sorted(seen.values(), key=lambda a: a["name"].lower()), "; ".join(nka.values()), ", ".join(nka_src)
 
 
 _LEFT_OUT = ("entered in error", "refuted")
