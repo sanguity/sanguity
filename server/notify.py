@@ -62,7 +62,7 @@ under Outside connections), to the server's host alone. https only, unless the h
 one, and connected to at the address checked (never looked up again).
 """
 import hashlib, hmac, json, logging, os, secrets, threading, time, urllib.parse
-from datetime import datetime, timedelta, time as Time
+from datetime import date, datetime, timedelta, time as Time
 
 from . import activity, config, crypto, db as dbm, net, outside, settings, updater
 
@@ -547,32 +547,81 @@ def _phone_doses(db, pid, zone):
         return []
 
 
+DOSE_AHEAD = 5 * 60   # a dose is logged once it has happened: one timed longer than this after it was logged says another day's
+DOSE_TWICE = 15 * 60  # the phone's dose this near a typed one, or the moment that was logged, may be the same one
+
+
+def _nearest(x, times, late):
+    """The one of times (moments) that a dose taken at x, logged for none by name, is surely for, or None: within
+    med_log.WINDOW of it and nearer than any other, a time still to come only when it's within SOON or none has come
+    (as med_log.match), never for one said to be late."""
+    from . import med_log
+    near = sorted((abs(t - x), t) for t in set(times) if abs(t - x) <= med_log.WINDOW * 60 and not (late and t > x))
+    if not near or len(near) > 1 and near[0][0] == near[1][0]:
+        return None
+    gap, t = near[0]
+    return None if t > x and gap > med_log.SOON * 60 and any(o <= x for _, o in near) else t
+
+
+def _logged_for(typed, sent, times, at, zone):
+    """Whether the dose at the moment at is surely logged already: as many typed for it, or sent by the phone, as are
+    scheduled then. In doubt it isn't: the reminder goes out. times: the medication's scheduled doses of the days
+    around [(moment, "HH:MM", day, zone, the zone's name)]; typed: its doses logged; sent: the phone's; zone: the
+    clock of a dose that says none. All are compared as moments, whatever clock each was written by."""
+    from . import med_reminders
+    moments, known, mine = [t[0] for t in times], [], 0
+    for d in typed:
+        if d.get("asneeded"):
+            continue
+        z = med_reminders._zone(d.get("tz")) or zone
+        try:
+            x = _at(date.fromisoformat(d["t"][:10]), d["t"][11:16], z)
+        except (ValueError, OverflowError, OSError):
+            continue
+        made, found = d.get("at"), None
+        if made is None or x <= made + DOSE_AHEAD:
+            if d.get("slot"):   # logged for a time of the schedule: that time, on that line's day
+                named = [t for t in times if t[1] == d["slot"] and t[2] == datetime.fromtimestamp(x, t[3]).date()
+                         and not (d["status"] == "late" and t[3] is not z and t[0] > x)]
+                named = [t for t in named if t[4] == d.get("tz")] or named
+                found = named[0][0] if len({t[0] for t in named}) == 1 else None
+            else:
+                found = _nearest(x, moments, d["status"] == "late")
+        known.append((found, x, made))
+        mine += found == at
+    theirs = 0
+    for d in sent:
+        x = _at(date.fromisoformat(d["t"][:10]), d["t"][11:16], zone)
+        if _nearest(x, moments, False) == at and not any(
+                found != at and (abs(x - t) <= DOSE_TWICE or made is not None and abs(x - made) <= DOSE_TWICE) for found, t, made in known):
+            theirs += 1
+    return max(mine, theirs) >= moments.count(at)
+
+
 def _open_doses(db, pid, due):
     """Those of due (_dose_times') still to say: of a medication still in the records, not ended by the day they say it
-    stopped, nor after Stopped taking was pressed on it (#1161: nor on a day between the times it was taken; #1412: nor before it starts), and with no dose logged
-    for it, typed or the phone's, matched as Today matches them (med_log.match): another carer would give it again."""
+    stopped, nor after Stopped taking was pressed on it (#1161: nor on a day between the times it was taken; #1412: nor before it starts), and not
+    surely logged already (_logged_for), typed or by the phone: another carer would give it again."""
     from . import med_log, med_reminders, medications
     if not due:
         return []
     meds, lines, typed, out = med_reminders.current(db, pid), med_reminders.listing(db, pid), med_log.listing(db, pid), []
     of = med_log.phone_med(meds.values())
     for r, day, hm, at in due:
-        m = meds.get(r["med"])
+        m, zone = meds.get(r["med"]), _zone(db, r, pid)
         if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
             continue
-        pressed = med_reminders.stopped_at(m, _zone(db, r, pid))
+        pressed = med_reminders.stopped_at(m, zone)
         if pressed is not None and at > pressed:   # Stopped taking pressed earlier that day
             continue
-        around = [day - timedelta(days=1), day, day + timedelta(days=1)]
-        near, mine = {d.isoformat() for d in around}, [x for x in lines if x["med"] == r["med"]]
-        sched = [(f"{d.isoformat()}T{t}", a) for d in around
-                 for t, a in med_log.scheduled(mine, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
-
-        def is_open(doses):
-            got, _ = med_log.match(sched, [d for d in doses if str(d.get("t") or "")[:10] in near])
-            return any(d is None for (t, _), d in zip(sched, got) if t == f"{day.isoformat()}T{hm}")
-        theirs = [d for d in typed if d["med"] == r["med"]]
-        if is_open(theirs) and is_open(theirs + [d for d in _phone_doses(db, pid, _zone(db, r, pid)) if of(d["name"]) == r["med"]]):
+        times, near = [], {(day + timedelta(days=n)).isoformat() for n in range(-2, 3)}
+        for x in lines:
+            if x["med"] == r["med"]:
+                z = _zone(db, x, pid)
+                times += [(_at(d, t, z), t, d, z, x["tz"]) for d in (day + timedelta(days=n) for n in range(-2, 3))
+                          for t, _ in med_log.scheduled([x], d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
+        if not _logged_for([d for d in typed if d["med"] == r["med"]],
+                           [d for d in _phone_doses(db, pid, zone) if d["t"][:10] in near and of(d["name"]) == r["med"]], times, at, zone):
             out.append((r, day, hm, at))
     return out
 
