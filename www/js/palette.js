@@ -3,7 +3,7 @@
    a <dialog> (openDialog, util.js). It finds, in groups:
    - Actions: what the top bar's Add menu offers here (Log a dose, Journal entry, Upload files…, as that menu shows
      them, so someone who can only view a profile isn't offered them), New share link (for the profile's owners), New
-     profile (the profile menu's) and light or dark mode;
+     profile (the profile menu's), light or dark mode and Log out;
    - Records tabs: the tabs the profile shows (nav.js's links to them);
    - Pages and settings: every page with a sidebar and every group in it (groups.js, the list those sidebars are drawn
      from), and the parts of a group worth going to by name (Password, Units…): Settings' Install's for admins (#991),
@@ -236,6 +236,10 @@ const SgPalette = (() => {
         server: !(onRecords && OFFLINE.copy), go: () => insDesk(pid())});   // (offline, from the copy kept: offline.js)
     const th = document.getElementById("theme");
     if (th && !th.hidden) out.push({icon: sgIcon("theme"), title: th.textContent.trim(), ctx: "Your menu", words: "theme dark light", go: () => th.click()});
+    // the menu's Log out (util-app.js logOut, which asks about what isn't saved), after what a word typed names itself:
+    // "logout" is Where you're signed in's too (#519), and "log" Log a dose's
+    const lo = document.getElementById("logout");
+    if (lo && !lo.hidden) out.push({icon: sgIcon("logout"), title: lo.textContent.trim(), ctx: "Your menu", words: "logout sign out signout", later: true, server: true, go: () => lo.click()});
     return out;
   }
   /* what else the actions are known by (#403): Add's ways in, as their Sources groups (groups.js), the rest here, and

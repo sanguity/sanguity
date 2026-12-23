@@ -106,6 +106,15 @@ class Places(unittest.TestCase):
         for q in words:
             self.assertIn(["Records tabs", "Body and activity", "Records tab"], got[q], q)
 
+    def test_log_out(self):
+        for typed in ("log out", "logout", "sign out"):
+            self.assertIn(["Actions", "Log out", "Your menu"], search([typed])[typed])
+        first = search(["log out", "logout", "sign out"])
+        self.assertEqual(first["log out"][0][1], "Log out")
+        for typed in ("logout", "sign out"):   # the other devices' first, as before
+            self.assertEqual(first[typed][0][1], "Where you're signed in")
+        self.assertEqual(pick("log out", "Log out", "CALLED"), ["log out"], "the menu's own, which asks about what isn't saved")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
