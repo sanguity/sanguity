@@ -467,6 +467,7 @@ const SgIdle = (() => {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) shown(); });
   addEventListener("pageshow", e => { if (e.persisted) shown(); });
   if (SgLogout.ch) SgLogout.ch.addEventListener("message", ({data}) => { if (data && data.in) shown(true); });
+  else addEventListener("storage", () => { if (SgLogout.lastIn() !== seenIn) shown(); });   // (no channel: the mark, as it changes)
   addEventListener("focus", () => { if (signInLost && !kept) same().catch(() => {}); });   // (two windows side by side: never hidden)
   return {check, same, copyOver};
 })();

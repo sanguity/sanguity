@@ -1526,6 +1526,15 @@ class SignInEnded(unittest.TestCase):
         self.assertEqual(self.open_page(run % "WHO = 0;", True), [1, 0, [], 1])
         self.assertEqual(self.open_page(run % "KEPT_ENDS += 3600;", True), [1, 1, [], 0])
 
+    def test_two_windows_side_by_side_hear_of_a_sign_in(self):
+        """The page in sight all along, never shown again: asked once, in a browser without the channel too"""
+        for channel in (True, False):
+            for focus in ("", "await focus();"):
+                run = "UNSAVED = true; SENT = []; await signIn(%d); " + focus + " const asked = SENT.length; await save(); return [asked, SENT.filter(s => s[1] !== 'me'), WENT, root.hidden];"
+                with self.subTest(channel=channel, focus=focus):
+                    self.assertEqual(self.open_page(run % 1, channel=channel), [1, [["POST", "profiles/1/journal", 1]], [], False])
+                    self.assertEqual(self.open_page(run % 2, channel=channel)[:3], [1, [], ["cleared", "login.html"]])
+
     def test_after_a_sign_in_nothing_is_shown_or_sent_until_who_it_is_is_known(self):
         words = "Couldn't reach the server: check the connection and try again."
         for copy in (False, True):
