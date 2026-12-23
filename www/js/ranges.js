@@ -250,8 +250,8 @@ const wordsNotJudged = names => `${names.slice(0, 3).join(", ")}${names.length >
    in words, before it 6.9 mmol/L ▲ High on Dec 13, 2026" */
 const flaggedNumber = (value, unit, flag, crit = false) => `${[value, unit].filter(Boolean).join(" ")} ${flagWord(flag)}${crit ? `, ${CRITICAL_SAID}` : ""}`;
 const beforeWords = (said, day) => `before it ${said}${said.endsWith(CRITICAL_SAID) ? "," : ""} on ${day}`;
-const flaggedBefore = xs => xs.slice(0, 3).map(([name, said, day]) => `; ${name}: latest given in words, ${beforeWords(said, day)}`).join("")
-  + (xs.length > 3 ? `; ${(xs.length - 3).toLocaleString("en-US")} more flagged before a latest result in words` : "");
+const flaggedBefore = (xs, how = "latest given in words") => xs.slice(0, 3).map(([name, said, day]) => `; ${name}: ${how}, ${beforeWords(said, day)}`).join("")
+  + (xs.length > 3 ? `; ${(xs.length - 3).toLocaleString("en-US")} more flagged before a result in words` : "");
 const NONE_IN_NUMBERS = "No result given in numbers";
 /* (#1670, whats-new 3) a count of flagged results by flaggedWords, as a heading ("3 results outside their reference
    range": What's new's lists) or with verb a sentence ("3 results are outside …": an import card's Saved, a typed-in

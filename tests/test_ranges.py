@@ -1697,7 +1697,7 @@ class OverviewSaysTrue(unittest.TestCase):
           const L = [{name: "Platelet Count", unit: "K/uL", pts: [["2026-11-20T08:00:00", 38, 150, 400, "L", "38"]], txt: [["2026-12-14T08:00:00", "TNP"]]}]; for (const p of L[0].pts) p.ts = zParse(p[0]); SERIES.push(...L);
           return said(resultFinding([[{rows: [["Sodium", "140", "", "135-145"], ["Platelets", %s, "", "150-400"]]}, {}]], zParse("2026-12-14T08:00:00"), %s)); })()"""
                                         % (fn, json.dumps(words), json.dumps(of)), SAY_FILES, "var rowPoint, rowFlag;" + SAY_PAGE)
-        was = "; Platelet Count: latest given in words, before it 38 K/uL ▼ Low on Nov 20, 2026."
+        was = "; Platelet Count: given in words, before it 38 K/uL ▼ Low on Nov 20, 2026."
         self.assertEqual(say("TNP", None), "Nothing from the Dec 14 draw is outside its reference range" + was)
         self.assertEqual(say("TNP", "this panel"), "Nothing from this panel is outside its reference range" + was)
         self.assertEqual(say("4", "this panel"), "Nothing from this panel is outside its reference range.", "another panel's words")
