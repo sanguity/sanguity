@@ -24863,7 +24863,7 @@ def unit_review_check(check, browser, base, cookies):
     ).encode()
     try:
         page.goto(base + "/sources.html#upload")
-        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=15000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
         lab_r = lambda n, u, k, pts, code=None: {"name": n, "unit": u, "loinc": code, "panel": "", "key": k, "n": len(pts), "txt": [],
                                                  "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
@@ -24877,7 +24877,7 @@ def unit_review_check(check, browser, base, cookies):
         finally:
             db.close()
         page.goto(base + f"/sources.html?profile={pid}#upload")
-        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=15000)
         page.set_input_files("#pickFiles", files=[{"name": "labs-b.csv", "mimeType": "text/csv", "buffer": csv_b}])
         page.wait_for_function(f"/^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
         review_r = js(f"""(c => {{
@@ -24951,7 +24951,7 @@ def unit_review_check(check, browser, base, cookies):
         # Undo forgets both answers; re-upload asks again
         undone_r = js(f"fetch('api/profiles/{pid}/imports/{iid}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
         page.goto(base + f"/sources.html?profile={pid}#upload")
-        page.wait_for_selector("#pickFiles", state="attached", timeout=15000)
+        page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=15000)
         n_before = js("document.querySelectorAll('.import-job').length")
         page.set_input_files("#pickFiles", files=[{"name": "labs-b.csv", "mimeType": "text/csv", "buffer": csv_b}])
         page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n_before} && /^Ready to import/.test(({last_card})?.textContent || '') && !!({last_card})?.querySelector('details.imp-units')", timeout=30000)
@@ -43981,7 +43981,7 @@ def main():
             # without a question, leaving B
             def pick512(name, row):
                 js("SgSources.show('upload')")
-                page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+                page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
                 n = js("document.querySelectorAll('#importer .import-job').length")
                 page.set_input_files("#pickFiles", files=[{"name": name, "mimeType": "text/csv",
                                                            "buffer": f"Date,Test,Result,Units,Reference Range\n2026-11-17,{row}\n".encode()}])
@@ -44057,7 +44057,7 @@ def main():
             # (#548) Upload files with focus on Choose files: an upload holding nothing is cancelled by the server, and that
             # is said (it was said only "Sending… Starting the import…"), focus left where it was
             js("SgSources.show('upload')")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
             js("window._said548 = []; for (const id of ['sgStatus', 'sgAlert']) new MutationObserver(() => { const t = document.getElementById(id).textContent; "
                "if (t) window._said548.push(t); }).observe(document.getElementById(id), {childList: true, characterData: true, subtree: true})")
             page.focus("#pickFiles")
@@ -44163,7 +44163,7 @@ def main():
             page.set_viewport_size({"width": 375, "height": 800})
             page.goto(base + f"/sources.html?profile={epid504}#upload")
             page.reload()   # (the same page: only its hash changed; loaded again, in the new format)
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
             for n522, row522 in enumerate(("14.4,g/dL", "144,g/L")):
                 page.set_input_files("#pickFiles", files=[{"name": f"same-{n522}.csv", "mimeType": "text/csv",
                     "buffer": f"Date,Time,Test,Result,Units,Reference Range\n2026-10-17,08:31,Hemoglobin,{row522},13.5 - 17.5\n".encode()}])
@@ -45477,7 +45477,7 @@ def main():
             pidL = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Waiting look (fictional)'})}).then(r => r.json()).then(j => j.id)")
             pidE = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Nothing waiting (fictional)'})}).then(r => r.json()).then(j => j.id)")
             page.goto(base + f"/sources.html?profile={pidL}#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
 
             def add_look(name, body):
                 n = js("document.querySelectorAll('#importer .import-job').length")
@@ -45739,10 +45739,10 @@ def main():
             # the drawer, its Merge with… open and the other chosen; axe on that; Escape asking nothing; Save; and the
             # other record gone, no form
             page.goto(base + "/sources.html#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
             pidV = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Visit twice (fictional)'})}).then(r => r.json()).then(j => j.id)")
             page.goto(base + f"/sources.html?profile={pidV}#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
             for x_v in ("a", "b"):
                 bundle_v = {"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
                     "resourceType": "Encounter", "id": f"look3-{x_v}", "status": "finished", "class": {"code": "AMB"},
@@ -45902,7 +45902,7 @@ def main():
             # Undo; Keep apart, Your answers and Ask again; a stale answer; 375 px; axe in light and dark; Add's count
             from server import db as dbm1648, records as rec1648
             page.goto(base + "/sources.html#upload")
-            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            page.wait_for_selector("#importer:not([hidden]) #pickFiles", state="attached", timeout=10000)
             pidU = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Unit look (fictional)'})}).then(r => r.json()).then(j => j.id)")
             lab_u = lambda name, unit, key, pts, code=None: {"name": name, "unit": unit, "loinc": code, "panel": "", "key": key, "n": len(pts), "txt": [],
                                                              "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
