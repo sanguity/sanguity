@@ -40,6 +40,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
   const write = () => copy && SgOffline.save(copy);
   function keep(path, r) {
     if (r.status === 401) { SgOffline.forget(); return; }
+    if (SgOffline.down(r)) return;   // (a proxy's answer for a server that isn't there says nothing of the records: the copy stays as it is)
     if (!SgOffline.on()) { if (path === "me") SgOffline.drop(); return; }   // turned off (perhaps in another tab)
     if (path === "me") {
       me = r.ok ? r.clone().json().catch(() => null) : null;
@@ -98,7 +99,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
      as a data: address, fetched again only once its plan has changed since */
   async function keepCards(pid) {
     const r = await realFetch(API + `profiles/${pid}/insurance`, {credentials: "same-origin", cache: "no-store"});
-    if (!copy || copy.profile.id !== pid) return;
+    if (!copy || copy.profile.id !== pid || SgOffline.down(r)) return;
     if (!r.ok) { copy.cards = null; await write(); return; }
     const list = await r.json(), had = (copy.cards && copy.cards.photos) || {}, photos = {};
     for (const c of list.plans || []) for (const s of ["front", "back"]) {
@@ -107,6 +108,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
       if (had[k] && had[k].v === v) { photos[k] = had[k]; continue; }
       const got = await realFetch(API + `profiles/${pid}/insurance/${k}`, {credentials: "same-origin", cache: "no-store"});
       if (got.ok) photos[k] = {v, url: await dataUrl(await got.blob())};
+      else if (SgOffline.down(got)) return;
     }
     if (!copy || copy.profile.id !== pid) return;
     copy.cards = {plans: list.plans || [], photos};

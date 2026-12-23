@@ -1345,6 +1345,24 @@ class ServerAway(unittest.TestCase):
         self.assertEqual(away_page("SERVER.me = 502; return [await get('me'), OFFLINE.on]"), [502, False], "no copy kept: the page says what's wrong")
         self.assertEqual(away_page(kept + "SERVER.me = 500; return [await get('me'), OFFLINE.on]"), [500, False], "the server's own failure is its own")
 
+    def test_a_proxys_answer_leaves_the_kept_copy_as_it_was(self):
+        """The records opened just as the server goes down: what this device kept stays, to open next; the server's own
+        answers count as before"""
+        run = """COPY = {v: 1, profile: {id: 1, name: "Robin", role: "owner"}, user: "robin", ends: 9e9, loaded: 0, data: "{}", settings: "{}", watch: "{}", details: {}, cards: {plans: [7], photos: {}}};
+          SgOffline.drop = async () => { COPY = null; }; SgOffline.save = async c => { COPY = JSON.parse(JSON.stringify(c)); };
+          Object.assign(SERVER, %s);
+          for (const p of ["me", "profiles/1/data", "profiles/1/settings", "profiles/1/watch"]) await get(p); await turns(900);
+          return COPY && [!!COPY.settings, !!COPY.watch, (COPY.cards || {plans: null}).plans];"""
+        pre = AWAY_PAGE.replace("return new Response(JSON.stringify({user", 'if (String(u).endsWith("/me")) return new Response(\'{"user": {"username": "robin"}, "session_ends": 9e9, "profiles": [{"id": 1, "name": "Robin", "role": "owner"}]}\', {status: s}); return new Response(JSON.stringify({plans: [8], user')
+        from pagejs import page_js
+        got = lambda server: page_js("(async () => { " + run % json.dumps(server) + " })()", ["offline.js"], pre)   # noqa: E731
+        for status in (502, 503, 504):
+            for part, want in (("data", [True, True, [7]]), ("settings", [True, True, [8]]), ("watch", [True, True, [8]]), ("insurance", [True, True, [7]])):
+                with self.subTest(status=status, part=part):
+                    self.assertEqual(got({part: status}), want)
+        self.assertIsNone(got({"data": 500}))
+        self.assertEqual([got({"settings": 500}), got({"insurance": 404})], [[False, True, [8]], [True, True, None]])
+
     def test_another_page_stays_offline_until_the_server_is_back(self):
         out = away_page("SERVER.me = 0; await get('me'); SERVER.me = 502; TICKS.forEach(f => f()); await turns(); const still = [HAD.reloads, OFFLINE.on];"
                         "SERVER.me = 200; TICKS.forEach(f => f()); await turns(); return [still, HAD.reloads]", ["offline-page.js"])
