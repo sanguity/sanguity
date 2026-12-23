@@ -284,7 +284,7 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
         sayIn(line(), "Saving…");
         let r, j;
         try { r = await api(`profiles/${pid}/medications/doses/${d.id}`, {method: "DELETE"}); j = await r.json().catch(() => ({})); }
-        catch (err) { sayIn(line(), "Couldn't reach the server: " + err.message, true); return; }
+        catch (err) { sayIn(line(), noServer(line()), true); return; }
         if (!r.ok) { sayIn(line(), typeof j.detail === "string" ? j.detail : `Couldn't remove the dose (${r.status}).`, true); return; }
         sayIn(line(), "");
         if (DOSE_TOAST_OF === d.id) DOSE_TOAST?.close();   // (its notice's Undo has nothing left to take back)

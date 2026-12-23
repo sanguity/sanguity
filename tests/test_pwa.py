@@ -1223,10 +1223,39 @@ class RecordsPageStart(unittest.TestCase):
         run = """(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-18T12:00:00Z"); RANGES_LOST = true;
           const draw = Date.parse("2026-11-18T09:00:00Z");
           SERIES.push({name: "Fictional lab", pts: [Object.assign([draw, 11, null, null, "", "11"], {ts: draw})]});
-          return [drawFinding(draw), drawFinding(draw, {flags: ["", "H"]}), labsOutWords(12, 0, 0, () => "at its latest result"), labsOutWords(12, 3, 0, () => "")]; })()"""
-        unsaid = "Whether %s is outside its reference range can't be said: your own ranges couldn't be loaded"
+          return [drawFinding(draw), drawFinding(draw, {flags: ["", "H"]}), labsOutWords(12, 0, 0, () => "at its latest result"), labsOutWords(12, 3, 0, () => "at their latest results"),
+            drawFinding(draw, {flags: ["", "A"]})]; })()"""
+        unsaid, more = "Whether %s is outside its reference range can't be said: your own ranges couldn't be loaded", "; your own ranges couldn't be loaded, so there may be more"
         self.assertEqual(page_js(run, ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, SERIES = [];"),
-                         [unsaid % "anything from the Nov 18 draw"] * 2 + [unsaid % "any of the 12 labs"] * 2)
+                         [unsaid % "anything from the Nov 18 draw", "1 of 2 results from the Nov 18 draw is outside its reference range" + more, unsaid % "any of the 12 labs",
+                          "3 of 12 labs are outside their reference range at their latest results" + more, unsaid % "anything from the Nov 18 draw" + "; 1 is flagged on its report"])
+
+    def test_one_labs_words_without_the_settings_say_only_what_its_reports_do(self):
+        from pagejs import page_js
+        run = """(() => { useDates("UTC", "mdy"); RANGES_LOST = true;
+          const at = ([lo, hi, flag], i) => Object.assign([0, 11, lo, hi, flag, "11"], {ts: Date.parse("2026-0" + (i + 1) + "-18T09:00:00Z")});
+          const say = (...rs) => { const pts = rs.map(at); return labFinding({name: "Fictional lab", unit: "g/dL", pts}, pts); };
+          const none = [null, null, ""], within = [10, 12, ""], high = [1, 2, "H"];
+          return [say(none), say(within, none), say(none, within), say(within, within), say(none, high, within), say(none, high)]; })()"""
+        latest = "Whether Fictional lab at its latest result is outside its reference range can't be said: your own ranges couldn't be loaded"
+        self.assertEqual(page_js(run, ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, nice = n => n;"),
+                         [latest, latest, "Fictional lab: 1 of the 2 results in this period came with no reference range; your own ranges couldn't be loaded",
+                          "Fictional lab stayed within its reference range over this period",
+                          "Fictional lab has been within its reference range since March 2026, after 1 result outside it in this period; your own ranges couldn't be loaded, so there may be more",
+                          "Fictional lab is High at 11 g/dL, as of Feb 18, 2026"])
+
+    def test_the_timeline_and_latest_say_what_is_known_without_the_settings(self):
+        from pagejs import page_js
+        cut = {}
+        for name, a, b in (("timeline.js", "  const out = !res ? null", "  const more = said"), ("latest.js", "f.flagged && !f.q ? ", " : \"No lab matches these filters")):
+            with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                src = f.read()
+            cut[name] = src[src.index(a):src.index(b, src.index(a))]
+        run = "[[0, 'its'], [2, 'their']].map(([abn, its]) => { const res = 9, what = 'result', odd = ''; " + cut["timeline.js"] + " return out; }).concat(['new', 'latest'].map(show => { const f = {flagged: true}, unsure = []; return " + cut["latest.js"] + " : ''; }))"
+        lost = "can't be said: your own ranges couldn't be loaded."
+        self.assertEqual(page_js("(RANGES_LOST = true, " + run + ")", ["dates.js", "ranges.js"], "var tlN = (n, w) => n + ' ' + w + 's';"),
+                         ["Whether any result is outside its reference range " + lost, "2 of 9 results are outside their reference range; your own ranges couldn't be loaded, so there may be more.",
+                          "Whether any lab's new result in this period is outside its reference range " + lost, "Whether any lab's latest result in this period is outside its reference range " + lost])
 
     def test_a_view_isnt_saved_while_the_settings_are_missing(self):
         from pagejs import page_js

@@ -118,11 +118,11 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
     if (!n) return null;
     const bare = ranged ? ranged.filter(r => !r).length : 0, thisYear = zdate(draw).getFullYear() === zdate(Date.now()).getFullYear();
     const from = of || `the ${thisYear ? fmtD(draw).replace(/, \d{4}$/, "") : fmtD(draw)} draw`;
-    if (RANGES_LOST) return rangesUnsaid(`anything from ${from}`);
+    if (RANGES_LOST && !out) return rangesUnsaid(`anything from ${from}`) + drawFlaggedWords(dia);
     if (bare === n && !dia) return `${nResults(n)} from ${from}, none with a reference range`;
     return (out ? `${out} of ${nResults(n)} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
       : `Nothing from ${from} is outside its reference range`) + drawFlaggedWords(dia)
-      + noRangeWords(bare, n, n === 1 ? " result" : " results") + unplacedWords(unplaced.filter(Boolean).length);
+      + (RANGES_LOST ? RANGES_MORE : noRangeWords(bare, n, n === 1 ? " result" : " results")) + unplacedWords(unplaced.filter(Boolean).length);
   }
   const labs = SERIES.filter(s => !s.watch), its = t => t >= draw - 2 * DAY && (upTo == null || t <= upTo);
   const drawn = draw ? labs.flatMap(s => s.pts.filter(p => its(p.ts))) : [];
@@ -137,12 +137,12 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
   const days = [...on.values()].map(t => year ? fmtD(t) : fmtD(t).replace(/, \d{4}$/, "")), bare = drawn.filter(p => !labHasRange(p)).length;
   const from = `the ${days.length > 1 ? days.slice(0, -1).join(", ") + " and " : ""}${days.at(-1)} draw${days.length > 1 ? "s" : ""}`;
   const num = labs.some(s => (s.txt || []).some(p => its(zParse(p[0])))) ? " given in numbers" : "";   // (its results in words aren't in the count)
-  if (RANGES_LOST) return rangesUnsaid(`anything from ${from}`);
+  if (RANGES_LOST && !out) return rangesUnsaid(`anything from ${from}`) + drawFlaggedWords(dia) + before;
   if (bare === drawn.length && !dia) return `${nResults(bare)}${num} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   return (out ? `${out} of ${drawn.length} results${num} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
-    : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, (drawn.length === 1 ? " result" : " results") + num)
+    : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + (RANGES_LOST ? "" : noRangeWords(bare, drawn.length, (drawn.length === 1 ? " result" : " results") + num))
     + unplacedWords(drawn.filter(rangeUnplaced).length) + before
-    + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+    + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "") + (RANGES_LOST ? RANGES_MORE : "");
 }
 /* a draw's results flagged on their report alone (◆, a flag that says neither way, #819), said after what's outside its
    range by drawFinding, with flags or without: "; 1 is flagged on its report", "; 2 are flagged on their report"; ""
@@ -160,9 +160,9 @@ const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flag
    -> the sentence, without its full stop; null for no labs */
 function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0, unplaced = 0, before = "") {   // unsure (#1236): the labs whose latest is in words that can't be told flagged or not
   if (!n) return null;
-  if (RANGES_LOST) return rangesUnsaid(n === 1 ? "the one lab" : `any of the ${n.toLocaleString("en-US")} labs`);
   const k = out + odd, its = k === 1 ? "its" : "their";
-  const more = (bare < n ? noRangeWords(bare, n) : "") + unplacedWords(unplaced) + before + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+  if (RANGES_LOST && !k) return rangesUnsaid(n === 1 ? "the one lab" : `any of the ${n.toLocaleString("en-US")} labs`) + before;
+  const more = (bare < n && !RANGES_LOST ? noRangeWords(bare, n) : "") + unplacedWords(unplaced) + before + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "") + (RANGES_LOST && (other || n > k) ? RANGES_MORE : "");
   if (!k && bare === n) return `${n === 1 ? "The one lab has no" : `None of the ${n.toLocaleString("en-US")} labs has a`} reference range ${when(0)}${more}`;
   if (!k && unsure.length) return `${NONE_IN_NUMBERS} is outside its reference range ${when(0)}${more}`;
   if (!k) return `${n === 1 ? "The one lab isn't" : `None of the ${n.toLocaleString("en-US")} labs is`} outside its reference range ${when(0)}${more}`;
@@ -173,7 +173,8 @@ function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0, u
 
 /* ---- a lab's finding over its results pts (the Overview's featured trend, #ovFeatured): its latest outside its range;
    else since when it's been in it, after how many outside it in pts; else in it throughout. "Within" only for results
-   that have a range to be within (labHasRange), so results with none are said as such. Its latest result given in
+   that have a range to be within (labHasRange), so results with none are said as such; with the person's own ranges not
+   loaded (RANGES_LOST), one with none may have theirs: not said of the latest. Its latest result given in
    words after them, before upTo (a time), is said as its latest, a flagged number before it as what it was. -> the
    sentence, without its full stop */
 function labFinding(s, pts, upTo = Infinity) {
@@ -183,11 +184,12 @@ function labFinding(s, pts, upTo = Infinity) {
     .filter(([t]) => t > last.ts && t < upTo).sort((a, b) => a[0] - b[0]).at(-1);
   if (words) return (last[4] ? `${name} was ${FLAG_OF(last[4]).word} at ${last[5] || fmtNum(last[1])} ${s.unit} on ${fmtD(last.ts)}` : `${name}: ${nResults(pts.length)} given in numbers in this period`)
     + `; its latest result, on ${fmtD(words[0])}, is given in words: “${words[1]}”`;
+  if (RANGES_LOST && !last[4] && !labHasRange(last)) return rangesUnsaid(`${name} at its latest result`);
   return last[4] ? `${name} is ${FLAG_OF(last[4]).word} at ${last[5] || fmtNum(last[1])} ${s.unit}, as of ${fmtD(last.ts)}`
     : !pts.some(labHasRange) ? `${name}: ${nResults(pts.length)} in this period, none with a reference range`
-    : bare ? `${name}: ${bare} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} came with no reference range`
+    : bare ? `${name}: ${bare} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} came with no reference range${RANGES_LOST ? "; your own ranges couldn't be loaded" : ""}`
     : vague ? `${name}: ${vague} of the ${nResults(after.length)} ${lastOut ? "since its last one outside its reference range" : "in this period"} may be in or out of ${vague === 1 ? "its" : "their"} range, given only as above or below a number`
-    : back ? `${name} has been within its reference range since ${zdate(back.ts).toLocaleDateString(undefined, {month: "long", year: "numeric"})}, after ${flagged.length} result${flagged.length === 1 ? "" : "s"} outside it in this period`
+    : back ? `${name} has been within its reference range since ${zdate(back.ts).toLocaleDateString(undefined, {month: "long", year: "numeric"})}, after ${flagged.length} result${flagged.length === 1 ? "" : "s"} outside it in this period${RANGES_LOST && !pts.every(labHasRange) ? RANGES_MORE : ""}`
     : pts.length === 1 ? `${name} was within its reference range at its one result in this period, on ${fmtD(pts[0].ts)}`
     : `${name} stayed within its reference range over this period`;
 }
