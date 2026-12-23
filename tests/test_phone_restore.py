@@ -47,13 +47,15 @@ def engine(keys=None):
                 yield db
         finally:
             r.run(up.__aexit__(None, None, None))
+def chain(e):
+    return [] if e is None else [str(e), *chain(e.__cause__), *chain(e.__context__)]
 def go():
 {body}
 try:
     go()
 except BaseException as e:
     out.update(stopped=type(e).__name__, why=getattr(e, "why", None), said=getattr(e, "said", None), words=str(e),
-               errno=getattr(e, "errno", None))
+               errno=getattr(e, "errno", None), behind=chain(e))
 print("SAID " + json.dumps(out))
 """
 DOCUMENTS = """
@@ -185,7 +187,7 @@ def old_contents():
 
 def side_by_side(do, items):
     """do of each item, several at a time, as each is a process or more of its own."""
-    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
         return list(pool.map(do, items))
 
 
@@ -197,7 +199,7 @@ def restoring(home, file=None, words=None, then=""):
     return f"keys = phone_backup.restore({incoming!r}, {words or ' '.join(WORDS)!r})\n" + then
 
 
-def put_together(change, sealed=True, entropy=None):
+def put_together(change, sealed=True, updated=None):
     """FILE as someone who has its words could make it: taken apart, change(folder, manifest) done to what's in it, and put
     together again as phone_backup does. Its path."""
     work = tempfile.mkdtemp(dir=TMP)
@@ -227,7 +229,7 @@ def put_together(change, sealed=True, entropy=None):
     out = os.path.join(work, "out")
     offsite.seal_file(archive, out, A)
     sealer.hand_over(None)
-    end = offsite.seal_envelope(phrase, envelope["keys"], envelope["writer"], envelope["updated"])
+    end = offsite.seal_envelope(phrase, envelope["keys"], envelope["writer"], envelope["updated"] if updated is None else updated)
     with open(out, "ab") as f:
         f.write(end + len(end).to_bytes(4, "big") + pb.MAGIC)
     return out
@@ -239,6 +241,28 @@ def in_database(*sql):
         with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"), isolation_level=None)) as db:
             for q in sql:
                 db.execute(q)
+    return change
+
+
+def of_version(old, *sql):
+    """A change for put_together: its database made by the version with old schema steps, the person and a profile in it, then
+    sql run in it."""
+    def change(folder, manifest):
+        path = os.path.join(folder, "sanguity.db")
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            (pepper,), = db.execute("SELECT v FROM meta WHERE k='pepper'")
+        os.remove(path)
+        shutil.rmtree(os.path.join(folder, "profiles"))
+        with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
+            with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:old]):   # weakened: the older version's steps, to make its database
+                dbm.upgrade(db)
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES('phone', 'x', 0)")
+            db.execute("INSERT INTO meta(k, v) SELECT 'phone_person', id FROM users")
+            db.execute("INSERT INTO meta(k, v) VALUES('pepper', ?)", (pepper,))
+            db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)")
+            for q in sql:
+                db.execute(q)
+        manifest["schema"] = old
     return change
 
 
@@ -309,6 +333,14 @@ class Moved(Case):
                 self.assertIsNone(said["stopped"], (value, said))
                 self.assertEqual(db.execute("SELECT id, path FROM documents ORDER BY id").fetchall(), paths)
                 self.assertEqual(json.loads(db.execute("SELECT v FROM meta WHERE k='phone_folder'").fetchone()[0]), [os.path.realpath(data(home))])
+
+    def test_a_path_that_climbs_out_of_the_folder_stays(self):
+        home = phone_like("climbs")
+        climbs = os.path.realpath(data(FIRST)) + "/profiles/../../elsewhere/note.txt"
+        with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"), isolation_level=None)) as db:
+            db.execute("UPDATE profiles SET watch_file=?", (climbs,))
+            self.assertIsNone(run(home, opening([A]))["stopped"])
+            self.assertEqual(db.execute("SELECT watch_file FROM profiles").fetchall(), [(climbs,)])
 
     def test_a_stop_part_way_follows_again(self):   # the paths and the note change together
         home = phone_like("part")
@@ -395,28 +427,67 @@ for typed in {typed!r}:
         self.assertEqual((said["stopped"], said["ok"]), (None, [True] * len(typed)), said)
 
     def test_a_backup_from_an_older_version_is_brought_up_to_date(self):
-        old = len(dbm.SCHEMA) - 2
-
-        def older(folder, manifest):
-            path = os.path.join(folder, "sanguity.db")
-            with contextlib.closing(sqlite3.connect(path)) as db:
-                (pepper,), = db.execute("SELECT v FROM meta WHERE k='pepper'")
-            os.remove(path)
-            shutil.rmtree(os.path.join(folder, "profiles"))
-            with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
-                with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:old]):   # weakened: the older version's steps, to make its database
-                    dbm.upgrade(db)
-                db.execute("INSERT INTO users(username, pw_hash, created) VALUES('phone', 'x', 0)")
-                db.execute("INSERT INTO meta(k, v) SELECT 'phone_person', id FROM users")
-                db.execute("INSERT INTO meta(k, v) VALUES('pepper', ?)", (pepper,))
-                db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)")
-            manifest["schema"] = old
         home = phone_like("older", THEIRS)
-        said = run(home, restoring(home, put_together(older), then=OPENED))
+        said = run(home, restoring(home, put_together(of_version(len(dbm.SCHEMA) - 2)), then=OPENED))
         self.assertIsNone(said["stopped"], said)
         with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
             self.assertEqual(db.execute("SELECT name FROM profiles").fetchall(), [("Olive",)])
+
+    def test_a_note_of_the_folder_that_is_a_number_counts_as_none(self):   # so the restored data still opens
+        file = put_together(in_database("ALTER TABLE meta RENAME TO old", "CREATE TABLE meta(k TEXT PRIMARY KEY, v)",
+                                        "INSERT INTO meta SELECT * FROM old", "DROP TABLE old",
+                                        "INSERT OR REPLACE INTO meta VALUES('phone_folder', 7)"))
+        home = phone_like("number", THEIRS)
+        self.assertIsNone(run(home, restoring(home, file, then=OPENED))["stopped"])
+
+    def test_a_file_that_cant_be_deleted_is_restored_all_the_same(self):
+        home = phone_like("undeleted", THEIRS)
+        said = run(home, restoring(home, then=f"out['same'], out['waiting'] = keys == [{A!r}], phone_backup.restored_waiting()"),
+                   "import os\nreal = os.remove\ndef no(p, *a, **k):\n    if str(p).endswith('incoming.sanguity'):\n"
+                   "        raise PermissionError(1, 'no', p)\n    return real(p, *a, **k)\nos.remove = no")
+        self.assertEqual([said.get(k) for k in ("stopped", "same", "waiting")], [None, True, True], said)
+        self.assertEqual(beside(home), ["data.restoring", "incoming.sanguity"])
+        self.opened(home, [A], old_contents(), None)
+
+    def test_all_of_it_is_on_disk_before_its_said_to_be_whole(self):
+        # each path fsynced since it was last written, as ready.json is opened; the drive's own cache emptied once, after them
+        watch = """
+import fcntl, os
+fcntl.F_FULLFSYNC, whole, synced, real = 51, [], [], (os.open, os.fsync, fcntl.fcntl)
+def path_of(fd):
+    return os.readlink(f"/proc/self/fd/{fd}")
+def fsync(fd):
+    if path_of(fd).endswith(%r):
+        raise OSError(5, "no")
+    real[1](fd)
+    synced.append(path_of(fd))
+def opened(p, flags, *a, **k):
+    if str(p).endswith("ready.json.part"):
+        top = os.path.realpath(os.path.dirname(p))
+        there = [top, *(os.path.join(r, n) for r, ds, ns in os.walk(top) for n in ds + ns if n != "ready.json.part")]
+        out["unsynced"], out["there"], out["whole"] = [x for x in [os.path.dirname(top), *there] if x not in synced], len(there), list(whole)
+    return real[0](p, flags, *a, **k)
+def full(fd, what, *a):
+    if what != 51:
+        return real[2](fd, what, *a)
+    whole.append(len(synced))
+    raise OSError(25, "no")   # as where the drive can't
+os.fsync, os.open, fcntl.fcntl = fsync, opened, full
+"""
+        home = phone_like("synced", THEIRS)
+        said = run(home, restoring(home, then="out['before'] = len(synced)"), watch % "nothing")
+        self.assertEqual((said["stopped"], said["unsynced"]), (None, []), said)
+        self.assertGreater(said["there"], 10)
+        self.assertEqual(len(said["whole"]), 1)
+        self.assertGreaterEqual(said["whole"][0], said["there"])   # not before the files' own
+        name = next(n for n in contents(data(OLD), [A]) if n.startswith("profiles/"))
+        for n, bad in enumerate((name, "data.restoring/sanguity.db")):
+            home = phone_like(f"unsynced-{n}", THEIRS)
+            files = mode.files(data(home))
+            said = run(home, restoring(home), watch % bad)
+            self.assertEqual((said["stopped"], said["errno"], said.get("there")), ("OSError", 5, None), said)
+            self.assertEqual((beside(home), mode.files(data(home))), (["incoming.sanguity"], files))
 
     def test_a_second_restore_before_the_first_opened(self):
         home = phone_like("second", None)
@@ -467,6 +538,7 @@ for file, words in {cases!r}:
         out["said"].append("restored")
     except (phone_backup.CannotRestore, phone_backup.NoRoom, OSError) as e:
         out["said"].append([type(e).__name__, getattr(e, "why", None), getattr(e, "said", str(e)), getattr(e, "errno", None)])
+        out.setdefault("behind", []).extend(chain(e))
     assert tree(config.DATA_DIR) == before, "changed"
     assert sorted(os.listdir({home!r})) == ["data", "records", "tmp"], os.listdir({home!r})
     assert os.path.getsize(incoming) == os.path.getsize(file) and crypto.keyring.load()[0] == {B!r}
@@ -474,7 +546,7 @@ out["heard"] = heard.getvalue()
 """, first)
         self.assertIsNone(said["stopped"], said)
         for secret in (TMP, *(w for _, words in cases for w in words.split() if len(w) > 5)):
-            self.assertNotIn(secret, said["heard"] + repr(said["said"]))
+            self.assertNotIn(secret, said["heard"] + repr(said["said"]) + repr(said["behind"]))
         return said["said"]
 
     def test_what_is_said(self):
@@ -508,8 +580,13 @@ out["heard"] = heard.getvalue()
             (put_together(in_database("UPDATE users SET is_admin=1")), w, damaged),
             (put_together(in_database("UPDATE meta SET v='enc:1:AAAA' WHERE k='pepper'")), w, damaged),
             (put_together(in_database("CREATE TRIGGER later AFTER INSERT ON profiles BEGIN DELETE FROM events; END")), w, damaged),
-            (put_together(in_database("CREATE TRIGGER now AFTER UPDATE ON profiles BEGIN DELETE FROM events; END",
-                                      f"PRAGMA user_version={len(dbm.SCHEMA) - 1}")), w, damaged),   # one an older version's steps would run
+            # each found by only one of the two looks: gone with the table version 72 makes again, after its steps could have
+            # run it; and the name of an index version 68 deletes with its table, on another table, which stays
+            (put_together(of_version(71, "CREATE TRIGGER now AFTER DELETE ON edits BEGIN DELETE FROM profiles; END")), w, damaged),
+            (put_together(of_version(67, "DROP INDEX summary_drafts_user", "CREATE INDEX summary_drafts_user ON events(id)")), w, damaged),
+            (put_together(lambda *a: None, updated=offsite.CALENDAR_END + 1), w, damaged),
+            (put_together(lambda folder, m: [("profiles/99/uploads/1/x", b"x")]), w, damaged),   # no start goes on with it there
+            (put_together(lambda folder, m: [("profiles/.deleting-99/x", b"x")]), w, damaged),
             (put_together(in_database("PRAGMA user_version=-3")), w, damaged),
             (put_together(lambda folder, m: os.truncate(os.path.join(folder, "sanguity.db"), 5000)), w, damaged),
             (put_together(lambda folder, m: os.remove(os.path.join(folder, "sanguity.db"))), w, damaged),
@@ -524,6 +601,26 @@ out["heard"] = heard.getvalue()
         ]
         for (file, typed, want), got in zip(cases, self.tried(phone_like("refused", THEIRS), [c[:2] for c in cases])):
             self.assertEqual(got, ["CannotRestore", *want, None], (cases.index((file, typed, want)), typed == w))
+
+    def test_no_more_is_read_at_once_than_a_backup_has(self):   # whatever size the file gives for a part of it
+        class Reads(io.BytesIO):
+            most = 0
+
+            def read(self, n=-1):
+                piece = super().read(n)
+                self.most = max(self.most, len(piece))
+                return piece
+        whole, much = read(FILE), 3 * crypto.CHUNK
+        n = int.from_bytes(whole[-12:-8], "big")
+        end = len(whole) - 12 - n
+        chunk = whole[:15] + much.to_bytes(4, "big") + whole[19:end] + bytes(2 * much) + whole[end:]
+        envelope = whole[:end] + bytes(much) + much.to_bytes(4, "big") + pb.MAGIC
+        for body in (chunk, envelope):
+            f = Reads(body)
+            with self.assertRaises((pb.CannotRestore, crypto.KeyError_)):
+                for _ in pb._open_file(f, offsite.entropy_of(WORDS))[1]:
+                    pass
+            self.assertLessEqual(f.most, crypto.CHUNK + 16)
 
     def test_an_archives_links_and_odd_entries(self):
         real, files = backup._seal_manifest, []
@@ -585,6 +682,13 @@ out["heard"] = heard.getvalue()
             home = phone_like("broken-" + code, THEIRS)
             (kind, why, said, number), = self.tried(home, [(FILE, " ".join(WORDS))], broken.format(code))
             self.assertEqual((why, number), (None, getattr(pb.errno, code)))
+        # as the archive is checked, where backup.py's own error, of a damaged file, hides it
+        reading = ("import errno, server.backup as b\nreal = b._reading\nclass No:\n    def __init__(self, f):\n        self.f = f\n"
+                   "    def __getattr__(self, n):\n        return getattr(self.f, n)\n    def read(self, *a):\n        if self.f.tell() > 0:\n"
+                   "            raise OSError(errno.EIO, 'no')\n        return self.f.read(*a)\n@contextlib.contextmanager\n"
+                   "def broken(*a):\n    with real(*a) as f:\n        yield No(f)\nb._reading = broken")
+        (kind, why, said, number), = self.tried(phone_like("read", THEIRS), [(FILE, " ".join(WORDS))], reading)
+        self.assertEqual((kind, why, number), ("OSError", None, pb.errno.EIO))
         home = phone_like("sql", THEIRS)
         sql = ("import sqlite3\nreal = sqlite3.connect\ndef no(p, *a, **k):\n    if '.restoring' in str(p):\n"
                "        e = sqlite3.OperationalError('disk I/O error')\n"
@@ -598,8 +702,11 @@ class BeforeStart(Case):
 
     def waiting(self, name):
         """A phone with THEIRS's data where a whole restore waits, and the paths beside its data folder."""
-        home = phone_like(name, THEIRS)
-        self.assertIsNone(run(home, restoring(home))["stopped"])
+        made, home = os.path.join(TMP, "waits"), os.path.join(TMP, name)
+        if not os.path.exists(made):   # once: each is a copy of it, as nothing in it holds its own path
+            phone_like("waits", THEIRS)
+            self.assertIsNone(run(made, restoring(made))["stopped"])
+        shutil.copytree(made, home)
         return home, os.path.join(home, "data.restoring"), os.path.join(home, "data.replaced")
 
     def test_another_key_clears_a_database_only_when_it_has_no_profile(self):
@@ -628,6 +735,31 @@ class BeforeStart(Case):
         cases = [(kept, gone) for kept in ("sanguity.db-wal", "before-update.db", "profiles/1/x") for gone in (False, True)]
         self.assertEqual(side_by_side(left_alone, cases), [True] * len(cases))
 
+    def test_nor_beside_a_database_with_no_profile(self):
+        def left_alone(case):
+            kept, moved = case
+            home = phone_like(f"none-{len(kept)}-{moved}", None)
+            self.assertIsNone(run(home, opening([C]))["stopped"])
+            os.makedirs(os.path.dirname(os.path.join(data(home), kept)), exist_ok=True)
+            shutil.copy(os.path.join(data(THEIRS), "sanguity.db"), os.path.join(data(home), kept))
+            if moved:   # with the person's own data still moved aside too: neither is anyone's to delete
+                shutil.copytree(data(THEIRS), os.path.join(home, "data.replaced"))
+            files = mode.files(home)
+            return self.before(home, [B])["stopped"] is None and mode.files(home) == files
+        cases = [(kept, moved) for kept in ("before-update.db", "profiles/1/uploads/x") for moved in (False, True)]
+        self.assertEqual(side_by_side(left_alone, cases), [True] * len(cases))
+
+    def test_no_error_names_a_path_nor_has_one_behind_it_that_does(self):
+        broken = ("import os\nreal = os.{0}\ndef no(p, *a, **k):\n    if str(p).endswith({1!r}):\n        raise OSError(5, 'no', p)\n"
+                  "    return real(p, *a, **k)\nos.{0} = no")
+        home, _, _ = self.waiting("told")
+        does = f"phone_backup.before_start([{A!r}])"
+        for body, first in ((does, broken.format("rename", "data.restoring")),
+                            (does + "\n" + opening([A]), broken.format("remove", "data/ready.json")),
+                            ("phone.check_install()", broken.format("stat", "sanguity.db"))):
+            said = run(home, body, first)
+            self.assertEqual((said["stopped"], said["errno"], said["behind"]), ("OSError", 5, ["[Errno 5] Input/output error"]))
+
     def test_a_restore_for_another_key_or_half_made_is_cleared(self):
         home, restoring_, _ = self.waiting("not-for")
         files = mode.files(data(home))
@@ -639,16 +771,16 @@ class BeforeStart(Case):
 
     def test_stopped_between_the_two_renames(self):
         def went_on(case):
-            key, want = case
-            home, _, replaced = self.waiting(f"between-{key[:1].decode()}")
+            keys, want = case
+            home, _, replaced = self.waiting(f"between-{keys[0][:1].decode()}")
             os.rename(data(home), replaced)
             # with an empty data folder, as the app makes one before it asks the engine anything
             said = run(home, "out['held'], out['waiting'] = phone.holds_records(), phone_backup.restored_waiting()")
             self.assertEqual((said["held"], said["waiting"]), (True, True))   # so the app makes no new key here
-            self.assertIsNone(self.before(home, [key], opening([key]))["stopped"])
-            self.same(contents(data(home), [key]), want)
+            self.assertIsNone(self.before(home, keys, opening(keys))["stopped"])
+            self.same(contents(data(home), keys[:1]), want)
             self.assertEqual(beside(home), [])
-        side_by_side(went_on, ((A, old_contents()), (B, contents(data(THEIRS), [B]))))
+        side_by_side(went_on, (([A, B], old_contents()), ([B], contents(data(THEIRS), [B]))))
 
     def test_an_opening_without_the_restores_key_goes_back(self):   # put in place, and then the phone lost the key it was told to keep
         home, _, _ = self.waiting("back")
@@ -681,6 +813,13 @@ class BeforeStart(Case):
         files = [mode.files(p) for p in (data(home), replaced)]
         self.assertEqual(self.before(home, [A])["errno"], pb.errno.EEXIST)
         self.assertEqual([mode.files(p) for p in (data(home), replaced)], files)
+        home, _, replaced = self.waiting("beside")   # and with no profile here, but a copy that may have one
+        os.rename(data(home), replaced)
+        self.assertIsNone(run(home, opening([C]))["stopped"])
+        shutil.copy(os.path.join(data(THEIRS), "sanguity.db"), os.path.join(data(home), "before-update.db"))
+        files = mode.files(data(home))
+        self.assertEqual(self.before(home, [A])["errno"], pb.errno.EEXIST)
+        self.assertEqual(mode.files(data(home)), files)
 
     def test_the_temporary_folder_is_cleared_on_a_full_phone_too(self):
         home = phone_like("temporary", THEIRS)
@@ -714,13 +853,16 @@ for keys in ([], [b"short"], [{A!r}, {A!r}], "keys"):
 
 
 # Ends the process as it comes to the step numbered stop, before that's done, counting from where counted is set to 0. A step
-# is a file or folder made, renamed, deleted or opened, or a database opened, on the phone itself
+# is a file or folder made, renamed or deleted, a file opened to be written, or a database opened, on the phone itself: one only
+# read changes nothing, so a stop there leaves what the next step's does
 STEPS = """
 import os, sys
 counted, stop, names, home = None, {stop}, [], os.path.dirname(os.environ["TMPDIR"])
 def step(event, args):
     global counted
     if counted is None or event not in ("os.rename", "os.remove", "os.rmdir", "os.mkdir", "shutil.rmtree", "open", "sqlite3.connect"):
+        return
+    if event == "open" and not args[2] & (os.O_WRONLY | os.O_RDWR):
         return
     name = str(args[0])
     if event in ("open", "sqlite3.connect") and home not in name:
@@ -736,7 +878,7 @@ sys.addaudithook(step)
 class Stopped(Case):
     """The phone ends the app as it comes to one step of a restore, from the file to the end of the engine's start on it.
 
-    The next opening is given the keys the app had kept by then: the phone's own, or the restore's once it had them. It
+    The next opening is given the keys the app had kept by then: the phone's own, or the restore's and then those. It
     finds the old data or the restored, whole, and nothing is left of the restore."""
     EVERY = 3   # with 1 every step is a stop, in about twice the time: over a hundred of them
 
@@ -744,7 +886,7 @@ class Stopped(Case):
         """The whole way at home, stopped at the step numbered stop (0: never): what it says, None once stopped."""
         kept = os.path.join(home, "kept")   # stands in for the phone's secure storage
         return run(home, "global counted\ncounted = 0\n"
-                   + restoring(home, then=f"with open({kept!r} + '.part', 'wb') as f:\n    f.write(keys[0])\n"
+                   + restoring(home, then=f"keys.append({B!r})\nwith open({kept!r} + '.part', 'wb') as f:\n    f.write(b''.join(keys))\n"
                                f"os.rename({kept!r} + '.part', {kept!r})\n"
                                "phone_backup.before_start(keys)\nwith engine():\n    pass\ncounted, out['names'] = None, names"),
                    STEPS.format(stop=stop), stops=True)
@@ -754,18 +896,19 @@ class Stopped(Case):
         home = phone_like(f"stop-{stop}-{again}", THEIRS)
         self.assertIsNone(self.whole(home, stop), "it wasn't stopped")
         kept = os.path.join(home, "kept")
-        key = read(kept) if os.path.exists(kept) else B
-        open_it = f"phone_backup.before_start([{key!r}])\nwith engine():\n    pass"
+        keys = [A, B] if os.path.exists(kept) else [B]
+        self.assertEqual(read(kept) if len(keys) > 1 else B, b"".join(keys))
+        open_it = f"phone_backup.before_start({keys!r})\nwith engine():\n    pass"
         if again:
             run(home, "global counted\ncounted = 0\n" + open_it, STEPS.format(stop=again), stops=True)
         said, wrong = run(home, open_it), []
-        got, want = contents(data(home), [key]), self.want[key]
+        got, want = contents(data(home), keys[:1]), self.want[keys[0]]
         left = [n for n in beside(home) if n.startswith(("data.", "backup", "incoming"))]   # not Python's own try of the folder
         if said["stopped"] or left or os.path.exists(os.path.join(data(home), pb.READY)):
             wrong.append((said, left))
         wrong += [k for k in {*got, *want} if got.get(k) != want.get(k)]
         shutil.rmtree(home)
-        return wrong, key
+        return wrong, keys[0]
 
     def test_at_any_step(self):
         self.want = {A: old_contents(), B: contents(data(THEIRS), [B])}

@@ -78,14 +78,17 @@ def _own_or_stop(mode):
             raise SystemExit(NOT_OWN_SAID)
 
 
-@contextlib.contextmanager
-def _no_path():
-    """An OSError from inside, of the same errno, without the path in its words."""
-    try:
-        yield
-    except OSError as e:
-        code = e.errno or errno.EIO
-        raise OSError(code, os.strerror(code)) from None
+def _no_path(do):
+    """do, its OSError raised as a new one of the same errno, with the path in neither its words nor an error behind it. So
+    not a with: that raises while the first is handled, and Python keeps it as the new one's __context__."""
+    @functools.wraps(do)
+    def run(*args, **kw):
+        try:
+            return do(*args, **kw)
+        except OSError as e:
+            code = e.errno or errno.EIO
+        raise OSError(code, os.strerror(code))
+    return run
 
 
 def _size(path):
@@ -112,6 +115,17 @@ def _records_beside(*ends):
         return False
 
 
+@_no_path
+def _none_yet():
+    """Whether the database is empty or missing. With records beside it, SQLite's DatabaseError (LOST_SAID)."""
+    if _size(config.DB_PATH):
+        return False
+    # not "-journal": phone mode's database has one only as its file is first made, before it holds anything
+    if _records_beside("-wal"):
+        raise sqlite3.DatabaseError(LOST_SAID)
+    return True
+
+
 def check_install():
     """Stop the start (exit code 1) beside demo mode, on a newer version's database (Newer) or on data that isn't the
     phone app's own (_not_own), before any schema step. With the database empty or missing and records beside it, SQLite's
@@ -121,12 +135,8 @@ def check_install():
     that can't be read stops the start with SQLite's error."""
     if config.DEMO:
         raise SystemExit(BOTH_SAID)
-    with _no_path():
-        if not _size(config.DB_PATH):
-            # not "-journal": phone mode's database has one only as its file is first made, before it holds anything
-            if _records_beside("-wal"):
-                raise sqlite3.DatabaseError(LOST_SAID)
-            return
+    if _none_yet():
+        return
     try:
         _own_or_stop("ro")
     except sqlite3.OperationalError as e:
@@ -181,7 +191,7 @@ def _unfinished(copy, live):
         return 0
 
 
-@_no_path()
+@_no_path
 def copy_before_update():
     """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
@@ -274,7 +284,7 @@ def _folders_noted(db):
     """FOLDER_META's paths, [] with none or a value this didn't write (a restored file's may hold anything)."""
     try:
         was = json.loads(dbm.meta_get(db, FOLDER_META) or "[]")
-    except (ValueError, RecursionError):
+    except (ValueError, TypeError, RecursionError):   # TypeError: a number, from a column with no type
         return []
     fine = isinstance(was, list) and all(isinstance(p, str) and os.path.isabs(p) and p.strip(os.sep) for p in was)
     return was if fine else []

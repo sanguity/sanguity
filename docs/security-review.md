@@ -2374,13 +2374,14 @@ plain on purpose (`AtRest`).
   as an off-site copy is, then the keys to the records, sealed under the recovery phrase. So whoever has the file and the
   ten words can read it all, and nobody can with only one of them. It's made in the app's temporary folder (mode 700,
   the file 600), read back whole before it's offered, and deleted once the app says whether it was saved, or cleared by
-  the next one. While it's made, the archive is there too, its fields and files sealed as in the data folder.
+  the next one or the next start. While it's made, the archive is there too, its fields and files sealed as in the data
+  folder.
 - **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere and the words as typed, with the
   engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is decrypted, the
   archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/` are written,
   as plain files, into a new folder beside the data (mode 700). A database with a trigger or table the engine doesn't
-  make, before or after it's brought up to date, with any account but the built-in one, or that the file's keys don't
-  open is refused. Too little room is said first. What's said names no word, key or path; what's logged is an error's
+  make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
+  never made beside it, or that the file's keys don't open is refused. Too little room is said first. What's said names no word, key or path; what's logged is an error's
   kind. A refused file leaves the data here and the keys in use as they were.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine

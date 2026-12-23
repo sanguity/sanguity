@@ -455,10 +455,10 @@ def clear_profile(db, pid, keep=("memberships",)):
     return gone
 
 
-def _numbered():
-    """profiles/' folders named by a profile id, a <id>/ or a .deleting-<id>/ (never a link, nor anything else there):
-    [(id, name, path)]."""
-    base = os.path.join(config.DATA_DIR, "profiles")
+def _numbered(data=None):
+    """profiles/' folders (the data folder's, or data's) named by a profile id, a <id>/ or a .deleting-<id>/ (never a link,
+    nor anything else there): [(id, name, path)]."""
+    base = os.path.join(data or config.DATA_DIR, "profiles")
     try:
         names = os.listdir(base)
     except OSError:
@@ -499,7 +499,7 @@ def _holds_a_file(path):
     return bool(failed)
 
 
-def check_folders(db):
+def check_folders(db, data=None):
     """(#1215) First at start-up, and before any server.manage command on the database: raises SystemExit, saying what
     to do, when profiles/ holds numbered folders (a <id>/ or .deleting-<id>/) above the ids this database has given out.
     They aren't a deleted profile's of its own (sweep removes those): it's a new database, or not theirs, and going on
@@ -507,17 +507,18 @@ def check_folders(db):
     the next start would (create_profile, #588). Nothing is changed before it stops. A database from before schema
     version 39 gave its ids out uncounted (UNCOUNTED): it takes the folders it finds as its own, once, the count moved
     past them, as they were before. A folder with no file in it (create_profile's, its transaction rolled back: first-run
-    setup's) holds nothing to lose: it's left to sweep, as before."""
+    setup's) holds nothing to lose: it's left to sweep, as before. With data, a folder the database isn't in place in yet
+    (phone_backup's restore), its profiles/ is the one looked at."""
     if dbm.meta_get(db, UNCOUNTED):
         with dbm.transaction(db):
-            if (top := max((pid for pid, _, _ in _numbered()), default=0)):
+            if (top := max((pid for pid, _, _ in _numbered(data)), default=0)):
                 _count_past(db, top)
             dbm.meta_set(db, UNCOUNTED, None)
     top = _given(db)
-    found = sorted((pid, n) for pid, n, path in _numbered() if pid > top and _holds_a_file(path))
+    found = sorted((pid, n) for pid, n, path in _numbered(data) if pid > top and _holds_a_file(path))
     if not found:
         return
-    base = os.path.join(config.DATA_DIR, "profiles")
+    base = os.path.join(data or config.DATA_DIR, "profiles")
     names = ", ".join(f"{n}/" for _, n in found)
     raise SystemExit(
         f"{base} holds {len(found)} profile folder{'s' if len(found) > 1 else ''} this database never made ({names}): "
