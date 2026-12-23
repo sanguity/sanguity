@@ -245,6 +245,16 @@ class HouseholdSection(unittest.TestCase):
           return [DRAWN, HH.answer.tag]; })()"""
         self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [["newer"], "newer"])
 
+    def test_read_again_by_itself_its_drawn_only_when_something_is_new(self):
+        expr = "(async () => {" + BEN + """
+          document.getElementById = () => null; background = () => ({});
+          let drawn = 0, who = "Ben"; hhDraw = () => { drawn++; };
+          api = async () => ({ok: true, status: 200, json: async () => ({day: "2026-12-11", profiles: [{...P, name: who}]})});
+          const got = []; for (const own of [false, true, true, false]) { await hhLoad(own); got.push(drawn); }
+          who = "Bea"; await hhLoad(true); got.push(drawn);
+          return got; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [1, 1, 1, 2, 3])
+
     def test_a_stale_failure_draws_nothing_over_a_good_answer(self):
         expr = "(async () => {" + BEN + """
           const PEND = [], DRAWN = [], msg = el("p", {});

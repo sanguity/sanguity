@@ -98,8 +98,9 @@ function doseAlso(made, also) {
   }
 }
 /* read() when the page is shown again (back from another tab or app, or from the browser's cache), as another carer may
-   have logged a dose: once per SHOWN_MS at most, while ready(), and not with a change on its way */
-const SHOWN_MS = 30000;
+   have logged a dose: once per SHOWN_MS at most, while ready(), and not with a change on its way. Left open and in view,
+   again every STAYS_MS, though not under an open menu or while something is typed or picked */
+const SHOWN_MS = 30000, STAYS_MS = 120000;
 function onShownAgain(ready, read) {
   let last = -Infinity;
   const go = () => {
@@ -109,6 +110,7 @@ function onShownAgain(ready, read) {
   };
   document.addEventListener("visibilitychange", go);
   globalThis.addEventListener?.("pageshow", ev => { if (ev.persisted) go(); });
+  setInterval(() => { if (!document.querySelector("[aria-haspopup=menu][aria-expanded=true]") && !document.activeElement?.matches?.("input, select, textarea")) go(); }, STAYS_MS);
 }
 
 /* one list of a profile's doses for a day: its rows and its one status line (msg, last in its card).
