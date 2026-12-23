@@ -44,7 +44,7 @@ function joinSeries(labs) {
     if (flagged || other) for (const p of ps) p.unknown = p.other = other;
   }
   for (const s of out) {
-    if (s.imps.length > 1) s.pts.sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
+    if (s.imps.length > 1 || !s.watch) s.pts = [...s.pts].sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);   // (one import too: two results of a day, from a spreadsheet with dates alone; a new list, as the records' marks go by their own's order)
     const at = new Map(), pts = s.watch ? s.pts : s.pts.filter(p => {   // at: the points kept at a time
       const there = at.get(p.ts), was = there?.find(q => isCopy(q, p));
       if (!there) at.set(p.ts, [p]); else if (!was) there.push(p);
