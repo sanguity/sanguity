@@ -336,6 +336,17 @@ class NeverGuess(Base):
         d = self.run_files(**{"r.pdf": self.pdf("two.pdf", pages)})["data"]
         self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], ["Final", "Preliminary"])
 
+    def test_urinalysis_microscopy_is_read(self):
+        q = self.pdf("q.pdf", gen.quest([("URINALYSIS, COMPLETE", None), ("WBC", "10-20", "A", "< OR = 5", "/HPF"), ("RBC", "NONE SEEN", "", "< OR = 2", "/HPF"),
+                                         ("CASTS", "0-5", "", "", "")]))
+        out = self.run_files(**{"q.pdf": q})
+        self.assertEqual(rows_of(out), {("URINALYSIS, COMPLETE", "WBC"): ["WBC", "10-20", "/HPF", "< OR = 5", "A"],
+                                        ("URINALYSIS, COMPLETE", "RBC"): ["RBC", "NONE SEEN", "/HPF", "< OR = 2", ""]})
+        self.assertEqual({s["name"]: (s["pts"], [t[1] for t in s["txt"]]) for s in out["data"]["labs"]}, {"WBC (urine)": ([], ["10-20"]), "RBC (urine)": ([], ["NONE SEEN"])})
+        self.assertIn('"CASTS 0-5 AMD"', out["warnings"][0])   # a range alone may be the expected one: never taken for a result
+        lab = self.pdf("l.pdf", gen.labcorp([("Urinalysis, Routine", None), ("WBC", "6-10", "Abnormal", "/hpf", "0-5")]))
+        self.assertEqual(rows_of(self.run_files(**{"l.pdf": lab})), {("Urinalysis, Routine", "WBC"): ["WBC", "6-10", "/hpf", "0-5", "Abnormal"]})
+
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
         with self.assertRaises(ValueError) as e:

@@ -61,7 +61,9 @@ _NUMERIC_VALUE = re.compile(rf"(?:{BOUNDS})?\s*{NUMBER}")   # a number as printe
 _OTHER_VALUE = re.compile(r"\d+\+|1:\d+|[A-Za-z][A-Za-z ,'/-]{0,39}")   # "2+", "1:40", "NON-REACTIVE", "Yellow"
 NOT_VALUES = {"see note", "see below", "see comment", "tnp", "dnr", "qns", "cancelled", "canceled", "pending",
               "not performed", "test not performed", "comment", "note"}
-_UNIT = re.compile(r"[A-Za-z%µμ][A-Za-z0-9%µμ/.*^ ]*|[x×]?10\^?[Ee]?\d+/[A-Za-z]+")
+PER_FIELD = re.compile(r"/[HL]PF", re.I)   # cells or casts seen per microscope field
+_FIELD_VALUE = re.compile(r"\d{1,3} ?- ?\d{1,3}")   # ... as a count: "10-20"
+_UNIT = re.compile(r"/[HhLl][Pp][Ff]|[A-Za-z%µμ][A-Za-z0-9%µμ/.*^ ]*|[x×]?10\^?[Ee]?\d+/[A-Za-z]+")
 _UNIT_WORDS = re.compile(r"(?i)fl|pg|sec|seconds|ratio|index|units?|copies|mm|cm|kg|lbs?|titer|cells|mosm|mIU|IU|U")
 NOT_ESTABLISHED = re.compile(r"(?i)not estab(?:lished|\.)?")
 
@@ -80,6 +82,11 @@ def is_value(s):
     if not s or s.lower() in NOT_VALUES:
         return False
     return is_number(s) or bool(_OTHER_VALUE.fullmatch(s))
+
+
+def is_field_value(s, unit):
+    """A count per microscope field ("10-20", "/HPF"): a value only with that unit, as "0-5" alone may be the range."""
+    return bool(PER_FIELD.fullmatch((unit or "").strip()) and _FIELD_VALUE.fullmatch((s or "").strip()))
 
 
 def is_text_value(s):
@@ -113,7 +120,7 @@ def range_and_unit(s):
     cell (pdf_labs.py)."""
     s = (s or "").strip()
     rng, rest = range_part(s)
-    if rng and (not rest or re.fullmatch(r"[A-Za-z%µμ][^<>]*", rest)):
+    if rng and (not rest or re.fullmatch(r"[A-Za-z%µμ][^<>]*", rest) or PER_FIELD.fullmatch(rest)):
         return rng, rest
     if is_unit(s):
         return "", s

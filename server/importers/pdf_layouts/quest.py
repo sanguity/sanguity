@@ -13,7 +13,7 @@ marks a calculated value and is dropped from the unit.
 """
 import re
 
-from . import is_value, range_and_unit
+from . import is_field_value, is_value, range_and_unit
 
 NAME = "quest"
 LABEL = "Quest Diagnostics"
@@ -47,7 +47,7 @@ def row(cells):
         return None
     name, mid = cells[0], cells[1:-1]
     m = _VALUE_FLAG.fullmatch(mid[0])
-    if not m or not is_value(m["value"]):
+    if not m:
         return None
     rng = unit = ""
     if len(mid) == 2:
@@ -55,5 +55,7 @@ def row(cells):
         if ru is None:
             return None
         rng, unit = ru
+    if not is_value(m["value"]) and not is_field_value(m["value"], unit):
+        return None
     unit = re.sub(r"(?<!\s)\s*+\(calc\)$", "", unit, flags=re.I)
     return {"name": name, "value": m["value"], "flag": m["flag"] or "", "unit": unit, "range": rng}
