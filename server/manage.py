@@ -11,7 +11,7 @@
                                          it updated on every rebuild (for after the build's profile was deleted)
   import PROFILE_ID DIR|EXPORT.zip [--yes]
                                          load DIR/data.json (and settings.json), or an export from Sharing → Export everything,
-                                         into a profile, replacing its records: when it has any, after a typed yes. In
+                                         into a profile, replacing its records and settings: when it has any, after a typed yes. In
                                          Docker the path is the container's: a zip in the backups folder is /backups/NAME.zip
   import-apple-health PROFILE_ID PATH    load an iPhone's Health export (the zip from Export All Health Data, or its
                                          export.xml) as the profile's watch and scale summary; a later export
@@ -778,13 +778,29 @@ def _pid(text):
         sys.exit(f"{text} isn't a profile's number: python -m server.manage list shows them.")
 
 
-def _ask_import(db, pid, yes):
-    """Before import replaces a profile's records: what it has now, and a typed yes. Nothing asked of an empty one."""
+def _has_settings(src):
+    """Whether an import's folder or zip has a settings.json, which replaces the profile's settings."""
+    if not os.path.isfile(src):
+        return os.path.isfile(os.path.join(src, "settings.json"))
+    try:
+        with zipfile.ZipFile(src) as z:
+            return "settings.json" in z.namelist()
+    except (OSError, ValueError, zipfile.BadZipFile):   # (the import says it)
+        return False
+
+
+def _ask_import(db, pid, src, yes):
+    """Before import replaces a profile's records, or the settings set for it: what it has now, and a typed yes. Nothing
+    asked where nothing is replaced."""
     n, docs = (db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("events", "documents"))
-    if not (n or docs or records.imports(db, pid)):
+    own = _has_settings(src) and any(
+        (s := settings.SETTINGS.get(r["key"])) and s.scope == "profile"
+        for r in db.execute("SELECT key FROM settings WHERE profile_id=? AND user_id IS NULL", (pid,)))
+    if not (n or docs or own or records.imports(db, pid)):
         return
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
-    print(f"Profile {pid}, \"{name}\", has {n} record{'s' if n != 1 else ''} and {docs} document{'s' if docs != 1 else ''}. "
+    print(f"Profile {pid}, \"{name}\", has {n} record{'s' if n != 1 else ''} and {docs} document{'s' if docs != 1 else ''}"
+          f"{', and settings of its own' if own else ''}. "
           "Importing replaces all of them, records typed in or uploaded included, with the import's, and its settings when the "
           "import has some. That can't be undone: make a backup first (python -m server.manage backup), or import into a new "
           "profile (create-profile).")
@@ -853,7 +869,7 @@ def _command(db, argv):
             sys.exit(f"No profile {pid}.")
         if not os.path.exists(args[1]):
             raise FileNotFoundError(errno.ENOENT, NOT_HERE, args[1])   # (main says it)
-        _ask_import(db, pid, yes)
+        _ask_import(db, pid, args[1], yes)
         linked = db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0]
         db.execute("UPDATE profiles SET linked_build=0 WHERE id=?", (pid,))   # it now holds its own data...
         try:

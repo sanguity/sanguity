@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, export, main, manage, med_reminders, med_supply, profiles as prof, records, units, uploads   # noqa: E402
+from server import accounts, crypto, db as dbm, export, main, manage, med_reminders, med_supply, profiles as prof, records, settings, units, uploads   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -2637,6 +2637,31 @@ class CommandLineImport(unittest.TestCase):
         self.assertIsNone(run(str(pid), folder, "--yes")[1])
         self.assertEqual(titles(), ["Third visit"])
         self.assertIn("import PROFILE_ID DIR|EXPORT.zip", run(str(pid), folder, "--force")[1])
+
+        # settings of its own and nothing else: asked when the import has a settings.json, which replaces them
+        pid = db.execute("INSERT INTO profiles(name, created) VALUES('Settings only (fictional)', 1)").lastrowid
+        mine = [{"date": "2020-01-02", "label": "Mine"}]
+        settings.put(db, "milestones", mine, "profile", pid)
+        with open(os.path.join(folder, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"milestones": []}, f)
+        archive = os.path.join(TMP, "settings-only.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            for n in ("data.json", "settings.json"):
+                z.write(os.path.join(folder, n), n)
+        for src in (folder, archive):
+            said, stopped = run(str(pid), src)
+            self.assertIn("has 0 records and 0 documents, and settings of its own.", said)
+            self.assertEqual(stopped, "Nothing changed. (Add --yes to import without being asked.)")
+            self.assertEqual((settings.stored(db, "profile", pid)["milestones"], titles()), (mine, []))
+        broken = os.path.join(TMP, "broken.zip")
+        with open(broken, "w") as f:
+            f.write("not a zip")
+        self.assertIn("Couldn't import", run(str(pid), broken)[1])
+        os.remove(os.path.join(folder, "settings.json"))
+        self.assertIsNone(run(str(pid), folder)[1], "nothing of the profile's is replaced: not asked")
+        self.assertEqual(settings.stored(db, "profile", pid)["milestones"], mine)
+        self.assertIsNone(run(str(pid), archive, "--yes")[1])
+        self.assertNotIn("milestones", {k: v for k, v in settings.stored(db, "profile", pid).items() if v})
 
 
 if __name__ == "__main__":
