@@ -928,6 +928,24 @@ class TodayRows(unittest.TestCase):
         self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["first"])
         self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["on"])
 
+    def test_a_viewers_overview_shows_each_logged_dose_on_its_row(self):
+        """The Overview's few rows are, for a viewer, those with something logged first; an editor's stay from the latest time
+        that has come"""
+        expr = "(() => {" + SCENE + """
+          const make = el; el = (...a) => { const x = make(...a); x.append = (...k) => x.kids.push(...k); return x; };
+          const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).filter(Boolean).join(" ");
+          DATA.reminders = [line(1, "a", ["07:30", "18:00"]), line(2, "b", ["12:00", "20:00"])]; MEDS = MEDS.slice(0, 2);
+          DOSES = [dose(7, "a", "Fictionamide 10 mg tablet", "2026-12-11T13:28", {status: "skipped", slot: "07:30"})];
+          Date.now = () => zParse("2026-12-11T18:30");
+          const rows = role => { PROFILE.role = role; const got = [], card = todayDoses({few: 2});
+            (function go(x) { if (x && typeof x === "object") { if (x.attrs && x.attrs["data-dose-row"]) got.push([x.attrs["data-dose-row"], text(x)]); (x.kids || []).forEach(go); } })(card);
+            return {keys: got.map(x => x[0]), first: got[0][1], also: got.some(x => x[1].includes("Also logged")), more: card.attrs["data-more"]}; };
+          return {viewer: rows("viewer"), editor: rows("editor")}; })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        self.assertEqual((got["viewer"]["keys"], got["viewer"]["also"], got["viewer"]["more"]), (["a 07:30", "a 18:00"], False, 2))
+        self.assertIn("Skipped · 1:28\u00a0PM", got["viewer"]["first"])
+        self.assertEqual((got["editor"]["keys"], got["editor"]["also"]), (["a 18:00", "b 20:00"], True))
+
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
         expr = "(async () => {" + SCENE + """
