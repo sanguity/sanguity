@@ -1053,7 +1053,8 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 @media (forced-colors:active){ .doc-view[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px} }
 /* the page's head and Add documents (documents 2, #1400; doc-add.js): the files listed in order, each moved or taken out
    by its own buttons (a finger's 44 px on a phone), how to add them, and what the server refused, said in the dialog */
-.doc-head{display:flex;justify-content:flex-end;margin-bottom:var(--sp-3)}
+.doc-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.doc-rules-link{display:inline-flex;align-items:center;min-height:44px}
 /* a document's Details in its drawer (documents 3, #1401; doc-details.js): the list, and the form Edit opens under it.
    A tag's chip is its name on one of the twelve grounds (tokens.css --tag-N), with an edge in --field-line, 3:1 on the
    card, since the palest grounds barely stand off white; in forced colours the system's edge and text, no ground */

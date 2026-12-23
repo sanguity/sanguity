@@ -316,9 +316,12 @@ function docBuild() {
   const body = el("div", {class: "doc-body"}, facets, main);
   // the page's head (documents 2, #1400): Add documents (doc-add.js) for those who can add, with documents or none
   const add = el("button", {class: "btn primary", type: "button", id: "docAdd", text: "Add documents", onclick: () => docAddOpen()});
-  const head = el("div", {id: "docHead", class: "doc-head"}, add);
+  // (#1401) and to the profile's Document rules, for those who may change them (the head is theirs alone); its address set
+  // as the tab is drawn, with the profile's id
+  const rules = el("a", {id: "docRulesLink", class: "doc-rules-link", text: "Document rules"});
+  const head = el("div", {id: "docHead", class: "doc-head"}, rules, add);
   const wrap = el("div", {class: "card docs-card"}, head, tools, body);
-  docUI = {wrap, head, add, tools, q, sort, btn, facets, sheet, count, reading, list, more, empty, body};
+  docUI = {wrap, head, rules, add, tools, q, sort, btn, facets, sheet, count, reading, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
   // files dropped while the Documents tab is shown, by someone who can add: into Add documents (doc-add.js), not an
   // upload; on any other tab, or for a viewer, drop.js goes on as before (docAddPut leaves the list alone while an Add
@@ -349,6 +352,7 @@ function renderDocuments() {
   if (docUI.q.value !== docState.q) docUI.q.value = docState.q;
   docUI.sort.value = docState.sort;
   docUI.head.hidden = !canEdit();   // (offline it isn't drawn: above)
+  docUI.rules.href = `sharing.html?profile=${PROFILE.id}#docrules`;
   if (box.firstChild !== docUI.wrap || box.childNodes.length > 1) box.replaceChildren(docUI.wrap);
   docPlace();
   if (docFound.pid !== (PROFILE && PROFILE.id)) docTextSearch();   // another profile: its own text search
