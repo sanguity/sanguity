@@ -279,6 +279,68 @@ def check(out, files=None, imports=False):
     return p
 
 
+# ------------------------------------------------------------------ the files the chosen importer doesn't read
+
+# what a file's name may end in for any importer to read it (an OFX or QIF file is known by its content, but is named so)
+_PROBED = (".xml", ".cda", ".ccd", ".ccda", ".txt", ".json", ".ndjson", ".jsonl", ".csv", ".tsv", ".ofx", ".qfx",
+           ".qbo", ".qif", ".pdf")
+_BESIDE = ("thumbs.db", "desktop.ini")   # (and a name starting with a dot) what a computer leaves beside files
+PROBE_MAX = 300   # files of other kinds tried against every importer, at most: a big upload stays bounded
+PDF_PROBE_MAX = 5   # ...and PDFs, each read in a process of its own
+SAID_UNREAD = 5   # files named in the warning; the rest are counted
+
+
+def unread(files, mod, done=()):
+    """The upload's files that `mod` doesn't read and another importer (or a second export of its own kind) would read
+    by itself, sorted by path: what the person is told wasn't read. A file is mod's when its reads(files) names it (an
+    export's own files, the rest of its kind left beside them), else when mod.detect finds it alone to be its kind; done:
+    the paths read some other way (a spreadsheet's matched columns). Other files nothing reads (stylesheets, READMEs,
+    pictures) aren't said. PDFs and pictures at the top are offered as documents instead (jobs.aside_candidates)."""
+    reads = getattr(mod, "reads", None)
+    ours = set(done) | (set(reads(files)) if reads else set())
+    left = sorted((r for r in files if r not in ours), key=lambda r: (r.count("/"), r))
+    mods, rest = importers(), {r: files[r] for r in left}
+    out, quiet, probes, pdfs = [], set(), 0, 0
+    for rel in left:
+        name = rel.rsplit("/", 1)[-1].lower()
+        pdf = name.endswith(".pdf")
+        if rel in quiet or name.startswith(".") or name in _BESIDE or ("." in name and not name.endswith(_PROBED)) \
+                or pdf and "/" not in rel:
+            continue
+        one = {rel: files[rel]}
+        if not reads and scores(one, [mod])[0][0] >= THRESHOLD:
+            continue
+        if pdf:
+            if pdfs >= PDF_PROBE_MAX:
+                continue
+            pdfs += 1
+        elif probes >= PROBE_MAX:
+            continue
+        probes += 1
+        # a PDF only when a lab report's layout is recognised: any PDF scores low, to be told why it can't be read
+        hit = next((m for s, m in scores(one, mods) if s >= (0.9 if pdf else THRESHOLD)), None)
+        if hit is None and name.endswith((".csv", ".tsv")):   # a spreadsheet read by matching its columns by hand (#1383)
+            from . import csv_labs
+            hit = get("csv") if csv_labs.sniff(one) else None
+        if hit is None:
+            continue
+        out.append(rel)
+        if (its := getattr(hit, "reads", None)):   # a second export: named once, not file by file
+            quiet |= set(its(rest)) - {rel}
+    return sorted(out)
+
+
+def unread_said(names):
+    """The warning naming unread()'s files, with what to do."""
+    from .csv_labs import _file
+    said = ", ".join(_file(n) for n in names[:SAID_UNREAD])
+    if len(names) > SAID_UNREAD:
+        said += f" and {len(names) - SAID_UNREAD:,} more"
+    one = len(names) == 1
+    return (f"Not read in this import: {said}. Sanguity reads one kind of file at a time: add "
+            f"{'it again by itself' if one else 'them again by themselves'}.")
+
+
 # ------------------------------------------------------------------ read in a child process (server.sandbox, #1186)
 
 CHOSE_NOTHING = "it returned payments before anything was chosen"
@@ -396,6 +458,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
+            "unread": unread(files, mod, csv_columns or ()),
             "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
             "check": [str(w) for w in out.get("warnings") or [] if isinstance(w, Check)],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
