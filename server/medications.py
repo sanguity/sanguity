@@ -189,7 +189,7 @@ def _void(d):
 
 def history(data, keyed=None):
     """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records."""
-    details, groups = data.get("details") or {}, {}
+    details, groups, keys = data.get("details") or {}, {}, {}   # keys: each title's, worked out once
     for e in data.get("events") or []:
         if not isinstance(e, dict) or e.get("k") not in MED_KINDS or e.get("hidden"):
             continue
@@ -198,7 +198,9 @@ def history(data, keyed=None):
             continue
         d = details.get(str(e.get("id")))
         d = d if isinstance(d, dict) else {}
-        g = groups.setdefault((keyed or med_key)(title), {"listings": [], "fills": []})
+        if title not in keys:
+            keys[title] = (keyed or med_key)(title)
+        g = groups.setdefault(keys[title], {"listings": [], "fills": []})
         if e["k"] == "rx":
             g["fills"].append({"t": day, "id": e.get("id"), "title": title,
                                "pharmacy": _text(d.get("provider") or d.get("pharmacy")) or None, "supply": _supply(d, e),
@@ -477,14 +479,13 @@ def _end(s, day, reason="", given=True):
 
 def _lay_out(key, g):
     listings = sorted(g["listings"], key=lambda x: (x["t"], not last_listed(x["status"]), str(x["id"])))
-    merged = []   # the same day, title and instructions from two sources: one listing
+    merged, alike = [], {}   # the same day, title and instructions from two sources: one listing
     for x in listings:
         if x["end"] and x["end"] > (last_listed(x["status"]) or _NO_END):
             x = {**x, "end": None}   # (its list since then hasn't got it, so an end after that isn't given any more)
-        same = next((m for m in merged if m["t"] == x["t"] and m["dose"].lower() == x["dose"].lower()
-                     and m["title"].lower() == x["title"].lower()), None)
+        same = alike.get(what := (x["t"], x["dose"].lower(), x["title"].lower()))
         if same is None:
-            merged.append({**x, "ids": [x["id"]], "sources": [x["source"]] if x["source"] else []})
+            merged.append(alike.setdefault(what, {**x, "ids": [x["id"]], "sources": [x["source"]] if x["source"] else []}))
             continue
         same["ids"].append(x["id"])
         if x["source"] and x["source"] not in same["sources"]:
@@ -497,9 +498,10 @@ def _lay_out(key, g):
             same["status"] = x["status"]
 
     # the listings one of a later day took over from: of the same strength, or stopped, with the same instructions word for word
-    over, later, wait, halted = set(), _Near(), [], set()
+    over, later, wait, halted, read = set(), _Near(), [], set(), {}   # read: each title's strengths, once
     for i in range(len(merged) - 1, -1, -1):
-        x, mine = merged[i], _strengths(merged[i]["title"])
+        x = merged[i]
+        mine = read[x["title"]] if x["title"] in read else read.setdefault(x["title"], _strengths(x["title"]))
         while wait and wait[0][0] > x["t"]:
             _, theirs, m = wait.pop(0)
             if last_listed(m["status"]):   # (no longer listed: it took over from none)
@@ -1056,6 +1058,43 @@ def with_entries(meds, rows):
         if held(m):
             m["held"] = True
     return sorted(out, key=lambda m: (m["name"].lower(), m["key"])), sorted(hidden, key=lambda h: h["name"].lower())
+
+
+def as_on(data, day):
+    """The medications of data (records.served's: "medications" with the profile's own and changes) as they were on day:
+    laid out anew from the listings dated by then, so each strength is as it was: its status, its end, what it's listed
+    beside. An end, a stop or a last listing after that day hasn't happened, nor the status that says it. A change typed in
+    has no day of its own: it's made where the listing it's for was there by then (its name always is)."""
+    has = {m["key"]: m for m in data.get("medications") or [] if isinstance(m, dict) and m.get("key")}
+    events, details, given = [], {}, data.get("details") or {}
+    for e in data.get("events") or []:
+        if not isinstance(e, dict) or e.get("k") not in MED_KINDS or (_day(e.get("t")) or _NO_END) > day:
+            continue
+        d = given.get(str(e.get("id")))
+        d = d if isinstance(d, dict) else {}
+        end, gone = _day(d.get("end") or d.get("stop") or e.get("end")), last_listed(d.get("status"))
+        if (end or "") > day:
+            e = {**e, "end": None}
+            d = {**d, "end": None, "stop": None, **({"status": ""} if _stopped(_text(d.get("status"))) else {})}
+        if (gone or "") > day:
+            d = {**d, "status": ""}
+        events.append(e)
+        details[str(e.get("id"))] = d
+    rows = []
+    for m in has.values():
+        row = m.get("own") or m.get("change")
+        if not row:
+            continue
+        row = dict(row)
+        if (row.get("stop") or "") > day:
+            row = {k: v for k, v in row.items() if k not in ("stop", "reason") and not (k == "status" and _stopped(v or ""))}
+        row["again"] = [{**a, **({"to": "", "reason": ""} if (a.get("to") or "") > day else {})} for a in row.get("again") or [] if a["from"] <= day]
+        was = (m.get("listed") or {}).get("spans")
+        if was and lead(was)["from"] > day:   # (for a listing since: what it says of the dose and status isn't this one's)
+            row = {k: v for k, v in row.items() if k not in ("strength", "dose", "prescriber") and not (k == "status" and not row.get("stop"))}
+        rows.append(row)
+    meds, _ = with_entries([m for m in history({"events": events, "details": details}) if m["key"] in has], rows)
+    return [m for m in meds if m["spans"] and m["spans"][0]["from"] <= day]
 
 
 def assembled(db, pid, data):
