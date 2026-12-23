@@ -58,7 +58,7 @@ function docDetailsPart(e, d) {
   const byRule = [["kind", "Kind"], ["from", "From"]].filter(([f]) => ruleOf(doc.ruled?.[f])).map(([f, w]) => `${w}, by the rule “${ruleOf(doc.ruled[f]).label}”`)
     .concat(Object.entries(doc.ruled?.tags || {}).filter(([t, r]) => docTagOf(+t) && ruleOf(r)).map(([t, r]) => `Tag ${docTagOf(+t).name}, by the rule “${ruleOf(r).label}”`));
   if (byRule.length) rows.push(["Set by a rule", el("span", {class: "doc-ruled"}, ...byRule.map(t => el("span", {class: "doc-ruled-line", text: t})))]);
-  const sect = el("section", {class: "doc-cat", id: "docCat", "aria-labelledby": "docCatHead"}, el("h4", {id: "docCatHead", text: "Details"}));
+  const sect = el("section", {class: "doc-cat", id: "docCat", "data-doc": id, "data-url": d.url, "aria-labelledby": "docCatHead"}, el("h4", {id: "docCatHead", text: "Details"}));
   const dl = el("dl", {class: "kv"}, ...rows.flatMap(([k, v]) => [el("dt", {text: k}), el("dd", {}, v)]));
   // one save at a time, from the form or Mark filed; the records come back with it (afterEdit draws the drawer again)
   const send = async (body, from, button) => {

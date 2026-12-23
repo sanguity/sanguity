@@ -41,7 +41,8 @@ const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
 let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", snips: new Map()};   // the text search's last answer
 let docUI = null;
-storeOn(["events"], () => { docList = null; });   // the records changed (an edit, an import): asked again as the tab is drawn
+let docNext = null;   // (docWaitAsk) the list just asked for, put in place with the records it came with
+storeOn(["events"], () => { docList = docNext && docNext.pid === PROFILE?.id ? docNext : null; });   // the records changed (an edit, an import): asked again as the tab is drawn
 
 const docCount = n => `${n} document${n === 1 ? "" : "s"}`;
 const docWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -57,7 +58,120 @@ function docLoad() {
       if (docList?.pid === pid && !docList.loading && state.tab === "documents" && docUI?.wrap.isConnected) keepFocus(docDraw);
       docDrawerAgain(pid);
       docReadAgain(pid);
+      docWaitWatch();
     });
+}
+/* (#1401) documents still to be read (the list's "reading": the server reads a new one's text in the background, then
+   runs the Document rules on it and makes its suggestion): said over the list, and the list asked again until none is,
+   each wait half as long again as the last, up to 15 s, for 5 minutes at most after one is first seen, and only while
+   this tab is shown and the page isn't hidden. Asked in the background (no sign-in use, #1063). What came is put in
+   place without moving focus or closing anything: the list, its counts and facets (docApply) and an open document's
+   panel (docPanelFresh), never over an edit open in it */
+const DOC_WAIT_FIRST = 1500, DOC_WAIT_MOST = 15000, DOC_WAIT_FOR = 5 * 60 * 1000;
+let docWait = null;   // {pid, ids, since, delay, timer, busy, over}
+const docWaiting = () => docList?.docs && docList.pid === PROFILE?.id ? docList.docs.filter(d => d.reading).map(d => d.doc) : [];
+function docWaitWatch() {
+  const ids = docWaiting();
+  if (!ids.length || docWait && docWait.pid !== PROFILE.id) { clearTimeout(docWait?.timer); docWait = null; }
+  if (ids.length) {
+    if (!docWait || ids.some(i => !docWait.ids.has(i))) {   // one more to wait for: the time starts again
+      clearTimeout(docWait?.timer);
+      docWait = {pid: PROFILE.id, ids: new Set(ids), since: Date.now(), delay: DOC_WAIT_FIRST, timer: null};
+      docWaitSaid();
+    }
+    docWaitPlan();
+  } else docWaitSaid();
+}
+function docWaitSaid() {
+  if (!docUI) return;
+  const n = docWaiting().length;
+  const said = !n || !docWait ? "" : docWait.over ? "Still being read. Reload the page later to see what was found."
+    : n === 1 ? "Reading its text…" : `Reading the text of ${n} documents…`;
+  if (docUI.reading.textContent !== said) docUI.reading.textContent = said;
+}
+function docWaitPlan() {
+  const w = docWait;
+  if (!w || w.timer || w.busy || w.over || document.hidden || state.tab !== "documents") return;
+  if (Date.now() - w.since >= DOC_WAIT_FOR) { w.over = true; docWaitSaid(); return; }
+  w.timer = setTimeout(() => docWaitAsk(w), w.delay);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return docWaitPlan();
+  if (docWait) { clearTimeout(docWait.timer); docWait.timer = null; }
+});
+async function docWaitAsk(w) {
+  w.timer = null;
+  if (docWait !== w || document.hidden || state.tab !== "documents" || PROFILE?.id !== w.pid) return;
+  w.busy = true;
+  const pid = w.pid, list = docList, was = DATA;
+  try {
+    const r = list?.docs ? await api(`profiles/${pid}/documents`, background()) : null;
+    const j = r?.ok ? await r.json() : null;
+    if (j && (j.rev !== list.rev || JSON.stringify(j.docs) !== JSON.stringify(list.docs))) {
+      let data = null;
+      if (j.rev !== list.rev) {
+        const d = await api(`profiles/${pid}/data`, background());
+        data = d.status === 200 ? await d.json() : null;
+      }
+      // (not over another profile or tab, records or a list that came meanwhile, or a row's change on its way)
+      if ((data || j.rev === list.rev) && PROFILE?.id === pid && state.tab === "documents" && docList === list && DATA === was
+          && !docUI.list.querySelector("[aria-busy=true]")) docApply({pid, docs: j.docs || [], rev: j.rev}, data, list);
+    }
+  } catch (e) {}   // not reached: asked again
+  w.busy = false;
+  w.delay = Math.min(w.delay * 1.5, DOC_WAIT_MOST);
+  if (docWait === w) docWaitWatch();
+}
+/* where focus is in the list or the facets, by what it is rather than by its place or words, which a read changes */
+function docSpot() {
+  const a = document.activeElement;
+  if (docUI.list.contains(a)) {
+    const doc = a.closest("li")?.querySelector(".doc-row")?.dataset.doc, cls = ["doc-row", "doc-pick", "doc-file"].find(c => a.classList.contains(c)), text = a.textContent;
+    return () => {
+      const li = [...docUI.list.querySelectorAll(".doc-row")].find(b => b.dataset.doc === doc)?.closest("li");
+      return li && ((cls ? li.querySelector("." + cls) : [...li.querySelectorAll("button")].find(b => b.textContent === text)) || li.querySelector(".doc-row"));
+    };
+  }
+  if (docUI.facets.contains(a) && a.matches(".doc-facet input")) {
+    const legend = a.closest("fieldset").querySelector("legend").textContent, value = a.labels[0].firstChild.textContent;
+    return () => [...docUI.facets.querySelectorAll(".doc-facet input")].find(x => x.closest("fieldset").querySelector("legend").textContent === legend
+      && x.labels[0].firstChild.textContent === value);
+  }
+  return null;
+}
+function docApply(next, data, was) {
+  const spot = docSpot();
+  if (data) {
+    docReadRev = `${next.pid}:${next.rev}`;
+    docNext = next;
+    try { storeRecords(data); } finally { docNext = null; }
+  } else {
+    docList = next;
+    keepFocus(docDraw);
+  }
+  const to = spot?.();
+  if (to && to !== document.activeElement) to.focus({preventScroll: true});
+  docPanelFresh(next, was);
+}
+/* the open document's panel: its Details, and its text's part once it's read, drawn again where they are (the file
+   shown beside them isn't loaded again). An edit open there is left as it is, and looked at again until it's closed */
+let docPanelTimer = null;
+function docPanelFresh(next, was, until = Date.now() + DOC_WAIT_FOR) {
+  clearTimeout(docPanelTimer);
+  const cat = drawer.classList.contains("open") && $("#docCat"), e = cat && state.selEv != null ? byId.get(state.selEv) : null;
+  if (!e || PROFILE?.id !== next.pid) return;
+  const {doc, url} = cat.dataset, now = next.docs.find(d => d.doc === doc), before = was.docs.find(d => d.doc === doc);
+  const box = $("#dbody .doc-text");
+  if (box && now && before?.text === "waiting" && now.text !== "waiting") box.replaceWith(docText({url, ext: now.ext}));
+  if ($("#docCatForm")?.childElementCount || cat.querySelector("[aria-disabled=true]")) {
+    if (Date.now() < until) docPanelTimer = setTimeout(() => docPanelFresh(next, {docs: next.docs}, until), 1000);
+    return;
+  }
+  const fresh = docDetailsPart(e, {type: "file", url})?.part[0];
+  if (!fresh || fresh.textContent === cat.textContent) return;
+  const at = cat.contains(document.activeElement) ? document.activeElement.id : null;
+  cat.replaceWith(fresh);
+  if (at) (document.getElementById(at) || $("#docEdit"))?.focus({preventScroll: true});
 }
 /* (#1402) what the list says of a document's Kind, From and the rest (cat) is newer than what the records the page holds
    say (a Document rule run once its text was read): the records read again and drawn in place, and the drawer showing one
@@ -193,16 +307,17 @@ function docBuild() {
     el("label", {class: "vh", for: "docQ", text: "Search documents"}),
     el("span", {class: "search-box"}, icon("search"), q), sort, btn);
   const count = el("p", {id: "docCount", class: "doc-count", role: "status"});
+  const reading = el("p", {id: "docReading", class: "doc-reading", role: "status"});   // (#1401, docWaitSaid)
   const list = el("ul", {id: "docList", class: "doc-list"});
   const more = el("div", {class: "doc-more"});
   const empty = el("div", {class: "doc-empty"});
-  const main = el("div", {class: "doc-main"}, count, list, more, empty);
+  const main = el("div", {class: "doc-main"}, count, reading, list, more, empty);
   const body = el("div", {class: "doc-body"}, facets, main);
   // the page's head (documents 2, #1400): Add documents (doc-add.js) for those who can add, with documents or none
   const add = el("button", {class: "btn primary", type: "button", id: "docAdd", text: "Add documents", onclick: () => docAddOpen()});
   const head = el("div", {id: "docHead", class: "doc-head"}, add);
   const wrap = el("div", {class: "card docs-card"}, head, tools, body);
-  docUI = {wrap, head, add, tools, q, sort, btn, facets, sheet, count, list, more, empty, body};
+  docUI = {wrap, head, add, tools, q, sort, btn, facets, sheet, count, reading, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
   // files dropped while the Documents tab is shown, by someone who can add: into Add documents (doc-add.js), not an
   // upload; on any other tab, or for a viewer, drop.js goes on as before (docAddPut leaves the list alone while an Add
@@ -238,6 +353,7 @@ function renderDocuments() {
   if (docFound.pid !== (PROFILE && PROFILE.id)) docTextSearch();   // another profile: its own text search
   docLoad();
   docDraw();
+  docWaitWatch();
 }
 /* one facet: a fieldset of labelled checkboxes, each with its count; none drawn with fewer values than least (a Kind
    or a Year every document shares says nothing; a tag or a From only some have does); drawn whenever one of its

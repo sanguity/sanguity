@@ -1001,6 +1001,8 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 .doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
 .doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
 .doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
+.doc-reading{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
+.doc-reading:empty{margin:0}
 .doc-list{list-style:none;margin:0;padding:0;display:grid}
 .doc-row{display:flex;gap:var(--sp-3);align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:var(--r-sm);
   padding:var(--sp-2);color:inherit;font:inherit;cursor:pointer;min-height:44px}

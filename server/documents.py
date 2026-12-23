@@ -173,9 +173,10 @@ def disposition(name):
 
 def listing(db, pid):
     """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "cat", "ext", "pages", "text", "size", "delete",
-    "links"}]}, newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its
+    "links", "reading"}]}, newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its
     own, "ok", or why not ("import", "bill"; doc_add.why_not, documents 2). links: its linked records (documents 3b,
-    #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?, "hidden"?}]), kept with the records. One query for the rows and their text's state, and a file's
+    #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?, "hidden"?}]), kept with the records. reading: its background read or the Document rules after it are still to run
+    (documents.rules_run; the page asks again while any is). One query for the rows and their text's state, and a file's
     first 19 bytes for its size: no file is read (1,000 documents answer at once). A document the records link to that
     has no row (removed by hand) isn't listed; a row whose file is gone is, with no size (its download is a 404)."""
     from . import crypto, doc_add, ocr, records
@@ -185,7 +186,7 @@ def listing(db, pid):
     rev, doc_list = got
     rows = {}
     if doc_list:
-        for r in db.execute("""SELECT d.id, d.ext, d.path, t.state, t.tries, t.pages FROM documents d
+        for r in db.execute("""SELECT d.id, d.ext, d.path, d.rules_run, t.state, t.tries, t.pages FROM documents d
                                LEFT JOIN document_text t ON t.doc_id = d.id WHERE d.profile_id=?""", (pid,)):
             rows[r["id"]] = r
     out, why = [], doc_add.why_not(db, pid, doc_list)
@@ -198,7 +199,7 @@ def listing(db, pid):
         out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "cat": x["cat"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,
                     "size": crypto.plain_size(path) if path else None, "delete": why.get(doc, "import"),
-                    "links": [dict(link) for link in x.get("links") or []], "_t": x["t"] or ""})
+                    "links": [dict(link) for link in x.get("links") or []], "reading": r["rules_run"] < 2, "_t": x["t"] or ""})
     out.sort(key=lambda d: d["doc"])
     out.sort(key=lambda d: d["_t"], reverse=True)
     for d in out:
