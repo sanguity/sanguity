@@ -2075,6 +2075,25 @@ class Api(unittest.TestCase):
         self.assertEqual(owner.get("/api/me").status_code, 200)
         db.close()
 
+    def test_a_passkey_whose_attestation_is_nested_too_deeply_is_refused(self):
+        """An attestation can hold JSON of its own, read by the WebAuthn library: 400, and no passkey is added."""
+        import cbor2
+        from server import accounts
+        pw = "una keeps a long passphrase"
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        if not db.execute("SELECT 1 FROM users WHERE username='una'").fetchone():
+            accounts.create(db, "una", password=pw)
+        una, key = self.login("una", pw), SoftKey()
+        o = una.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        c = key.create(o["options"])
+        att = cbor2.loads(key.unb64(c["response"]["attestationObject"]))
+        token = ".".join(key.b64(x) for x in (b"[" * 20_000, b"{}", b"x")).encode()
+        c["response"]["attestationObject"] = key.b64(cbor2.dumps({**att, "fmt": "android-safetynet", "attStmt": {"ver": "1", "response": token}}))
+        r = una.post("/api/me/passkeys", json={"state": o["state"], "credential": c, "name": "Phone"}, headers=O)
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": "The passkey couldn't be checked."}))
+        self.assertEqual(una.get("/api/me/passkeys").json()["passkeys"], [])
+
     def test_adding_a_passkey_from_a_session_ended_mid_request_is_refused(self):   # #1750
         """Adding a passkey from a session ended (Sign out all other devices, from the owner's other session) after
         the request's session was read is refused as from a session that has ended: no passkey is added, and the
