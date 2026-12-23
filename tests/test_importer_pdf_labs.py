@@ -283,6 +283,11 @@ class NeverGuess(Base):
                                  ("pdf-labs:quest:ZX555000B|comprehensive metabolic panel", "2026-04-20", "ZX555000B", "ROE, SAM")])
         self.assertEqual([p[1] for p in d["labs"][0]["pts"]], [4.3, 4.8])
         self.assertEqual(out["warnings"], [])
+        # another panel's: the key it had when a PDF's results all took its first specimen number, so it's found as here again
+        pages = self.report(potassium("4.3")) + self.report([("LIPID PANEL", None), ("HDL CHOLESTEROL", "50", "", ">40", "mg/dL")], "ZX555000B", "04/20/2026 / 09:00 EDT")
+        d = self.run_files(**{"p.pdf": self.pdf("p.pdf", pages)})["data"]
+        lipid = next(e for e in d["events"] if e["title"] == "LIPID PANEL")
+        self.assertEqual((lipid["key"], d["details"][lipid["id"]]["specimen"]), ("pdf-labs:quest:ZX918273A|lipid panel", "ZX555000B"))
         # one specimen number at two times
         pages = self.report(potassium("4.3")) + self.report(potassium("4.8"), collected="03/14/2026 / 12:00 EDT")
         d = self.run_files(**{"s.pdf": self.pdf("s.pdf", pages)})["data"]

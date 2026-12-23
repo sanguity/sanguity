@@ -1209,7 +1209,7 @@ def parse(files):
             if x != v:   # converted: its value as reported keeps its unit ("37 Cel"), its range (in that unit) left out
                 said, lo, hi, edge = f"{rep} {unit}".strip(), None, None, ""
         else:   # the series: lab-aliases.json's name when it knows the test (#1954), by a code of it it lists first
-            spec = o.get("specimen") if isinstance(o.get("specimen"), dict) else {}
+            spec = o.get("specimen") if isinstance(o.get("specimen"), dict) and isinstance(o["specimen"].get("reference", ""), str) else {}
             where = (text_of((idx.get(spec, o) or {}).get("type")) or spec.get("display"), panel)
             base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc), *where)
             if common.specimen_base(base):   # (in its key: a blood test's of the same code keeps its own)
