@@ -377,24 +377,37 @@ class NamedApart(unittest.TestCase):
                 self.assertIs(units.may_alias(canon, a, b), want)
                 self.assertIs(units.may_alias(canon, b, a), want, "either way round")
 
-    def test_counts_convert_and_are_never_said_alike(self):
-        """Cells per microlitre are thousandths of K/uL: converted exactly, never offered as the same unit written another
-        way; nor is a count in millions beside thousands, a log beside the number itself, or D-dimer in FEU beside one
-        that doesn't say or says DDU."""
+    def test_counts_are_never_said_alike(self):
+        """Two counts of cells per volume are offered as one unit written two ways only where both are known and are one:
+        never cells beside thousands, thousands beside millions, or one of a spelling nobody knows. Nor is a log beside the
+        number itself, or D-dimer in FEU beside one that doesn't say or says DDU."""
         anc = "Automated Abs Neutrophil Cnt"
-        for a, b, f in (("cells/uL", "x10E3/uL", "0.001"), ("/uL", "K/uL", "0.001"), ("cells/µL", "10*9/L", "0.001"), ("cells/uL", "/uL", "1"),
-                        ("cells/mm3", "K/uL", "0.001"), ("M/uL", "K/uL", "1000"), ("Million/uL", "M/uL", "1"), ("Million/uL", "x10E6/uL", "1"), ("K/uL", "10*3/mL", "1000")):
+        one = [["/uL", "cells/uL", "cells/mcL", "cell/uL", "/mcL", "/mm3", "cells/cmm", "#/uL", "cells/µL", "10*6/L"],
+               ["K/uL", "K/mcL", "x10E3/uL", "10*3/uL", "Thousand/uL", "10*9/L", "Tsd/uL", "/nL"],
+               ["M/uL", "Million/uL", "million/mcL", "Mill/uL", "Mio/uL", "10*6/uL", "10*12/L", "T/L", "/pL"], ["cells/mL", "/mL"]]
+        for n, spelled in enumerate(one):
+            for a in spelled:
+                for b in (u for m, us in enumerate(one) if m != n for u in us):
+                    with self.subTest(a=a, b=b):
+                        self.assertFalse(units.may_alias(anc, a, b))
+                for b in ("Thsnd/uL", "x1000/mcL", "zz/uL", "G/L"):
+                    with self.subTest(a=a, b=b):
+                        self.assertFalse(units.may_alias(anc, a, b) or units.may_alias(anc, b, a))
+        self.assertFalse(units.may_alias(anc, "Thsnd/uL", "x1000/mcL"))
+        for canon, a, b in ((anc, "cells/mcL", "/uL"), ("RBC", "Million/uL", "x10E6/uL"), ("CMV PCR", "copies/mL", "cp/mL")):
             with self.subTest(a=a, b=b):
-                self.assertEqual(units.exact_factor(anc, a, b), Decimal(f))
-                self.assertFalse(units.may_alias(anc, a, b) or units.may_alias(anc, b, a))
+                self.assertTrue(units.may_alias(canon, a, b) and units.may_alias(canon, b, a), "one unit: the person may say so")
         for a, b, want in (("ng/mL", "ug/mL FEU", False), ("ug/mL", "ug/mL FEU", False), ("ug/mL DDU", "ug/mL FEU", False), ("mg/L FEU", "ug/mL FEU", True),
                            ("IU/mL", "log IU/mL", False), ("copies/mL", "log10 copies/mL", False), ("log IU/mL", "log10 IU/mL", True)):
             with self.subTest(a=a, b=b):
                 self.assertIs(units.may_alias("D-Dimer", a, b), want)
                 self.assertIs(units.may_alias("D-Dimer", b, a), want)
-        d = units.annotate(units.name_apart({"labs": [lab(anc, "x10E3/uL", self.PT), lab(anc, "cells/uL", [["2026-11-02T08:10:00", 4150.0, None, None, "", "4150"]])]},
-                                            lambda *a: self.fail("asked")))
-        self.assertEqual(d["labs"][1]["join"], ["x10E3/uL", 0.001])
+        # a count in cells/uL keeps a chart of its own beside one in thousands, and in millions beside x10E6/uL
+        for name, a, b, v in ((anc, "x10E3/uL", "cells/uL", 4150.0), ("RBC", "x10E6/uL", "Million/uL", 4.6)):
+            with self.subTest(b):
+                self.assertIsNone(units.exact_factor(name, b, a))
+                d = units.annotate(units.name_apart({"labs": [lab(name, a, self.PT), lab(name, b, [["2026-11-02T08:10:00", v, None, None, "", str(v)]])]}, lambda *a: None))
+                self.assertEqual((d["labs"][1]["name"], d["labs"][1].get("join")), (f"{name} ({b})", None))
 
     def test_the_test_not_the_name(self):
         from server import labmap
