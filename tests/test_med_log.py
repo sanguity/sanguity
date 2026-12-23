@@ -1169,6 +1169,90 @@ class Log(unittest.TestCase):
         self.assertEqual((due(), shown()), ([(n, "08:00") for n in ("Halfmed", "Lastmed", "Livemed", "Planmed")],) * 2)
         self.assertEqual([d["name"] for d in listed()["doses"] if d["logged"]], ["Gonemed 5 mg tablet"])
 
+    def places(self, db, pid):
+        """The medicines (their name's first word) with a dose today: (reminded, in the calendar feed, on Household, on the page's Today)."""
+        from server import household, med_reminders, notify
+        today, zone = date.fromisoformat(D(0)), med_reminders._zone("UTC")
+        household._digests.clear()
+        data = self.c["robin"].get(f"/api/profiles/{pid}/data").json()
+        name = {m["key"]: m["name"].split()[0] for m in data["medications"]}
+        due = [x for t in ("08:00", "23:59") for x in notify._dose_times(db, pid, *[notify._at(today, t, zone)] * 2)]
+        out = [[name[r["med"]] for r, *_ in notify._open_doses(db, pid, due)],
+               [e["summary"].split()[0] for e in med_reminders.feed_events(db, pid, True, today)[0]],
+               [name[d["med"]] for d in household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, zone)["doses"]]]
+        if shutil.which("node") or os.environ.get("CI"):
+            out.append([name[k] for k in page_js("""(() => { useDates("UTC", "ymd"); Date.now = () => zParse(%s); DATA = %s; medsLoad();
+              return MEDS.filter(mrOnToday).flatMap(m => mrDoses(m, zToday(), mrToday(m)).map(() => m.key)); })()"""
+                                                 % (json.dumps(D(0) + "T12:00"), json.dumps({k: data.get(k) for k in ("medications", "reminders")})), PAGE_FILES, PAGE + "var WATCH = null;")])
+        return [sorted(x) for x in out]
+
+    def scheduled(self, db, pid, *keys, at="08:00"):
+        from server import med_reminders
+        with dbm.transaction(db):
+            for k in keys:
+                med_reminders.add(db, pid, {"id": self.uid["robin"], "username": "robin"}, {
+                    "med": k, "name": k, "times": [at], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS),
+                    "from": D(-20), "until": None, "tz": "UTC", "asneeded": False, "dose": None}, True)
+
+    def test_whats_reminded_is_whats_listed_today_whatever_the_status_and_stop(self):
+        """Every status by every kind of stop day, by the records and by the person (a change of the records', of ones they have as
+        completed, an entry of their own): a dose today is reminded, in the calendar feed, on Household and on Today, or on none of
+        them. On hold or completed there's none, on a stop day still to come neither, nor on the stop day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for who in ("records", "a change", "a change of a completed one", "own"):   # (a profile each: Household lists only so many)
+            pid = prof.create_profile(db, "Every status (fictional)", owner_id=self.uid["robin"])
+            p, events, details, edits, own, want, why = f"/api/profiles/{pid}/medications", [], {}, [], [], [], {}
+            for i, st in enumerate(("Active", "On hold", "Completed", "Stopped", "")):
+                for j, stop in enumerate((None, -5, 0, 9)):
+                    k, day = "Fict" + "abcde"[i] + "abcd"[j], {} if stop is None else {"stop": D(stop)}
+                    why[k] = (st, stop)
+                    if who == "own":
+                        own.append({"name": k, "start": D(-30), "status": st, **day})
+                    else:
+                        events.append({"id": k, "t": D(-30), "k": "med", "title": k + " 5 mg tablet"})
+                        details[k] = {"type": "med", "instructions": "1 daily", "status": {"records": st, "a change": "Active"}.get(who, "Completed"),
+                                      **({"end": D(stop)} if who == "records" and day else {})}
+                        if who != "records" and (st or day):   # (its stop cleared: taken still)
+                            edits.append({"key": k.lower(), "was": "", **({"status": st} if st else {}), **({"stop": ""} if st == "Active" else {}), **day})
+                    # one the records have as stopped was over by that record, whatever end they give; with no status given, theirs stands
+                    over = ("On hold", "Completed", *(["Stopped"] if who == "records" else [""] if who == "a change of a completed one" else []))
+                    if st not in over and (st != "Stopped" if stop is None else stop >= 0):
+                        want.append(k)
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": events, "details": details}, "upload")
+            for b in edits:
+                r = self.c["robin"].put(p + "/listed", headers=H, json=b)
+                self.assertEqual(r.status_code, 200, (b, r.text))
+            for b in own:
+                r = self.c["robin"].post(p + "/own", headers=H, json=b)
+                self.assertEqual(r.status_code, 201, (b, r.text))
+            self.scheduled(db, pid, *(e["id"].lower() for e in events), *(m["key"] for m in medications.listing(db, pid) if m["own"]))
+            for where, got in zip(("reminded", "calendar", "Household", "Today"), self.places(db, pid)):
+                with self.subTest(who=who, where=where):
+                    self.assertEqual([why[k] for k in got], [why[k] for k in sorted(want)])
+
+    def test_a_medicine_on_hold_keeps_its_schedule_and_stop_day(self):
+        """On hold with a stop day to come: nothing of it today, and the page says so of its schedule; its status taken away, its doses are back, to that day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "On hold (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "a", "t": D(-30), "k": "med", "title": "Fictorin 5 mg tablet"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+        self.scheduled(db, pid, "fictorin")
+        was = ""
+        for status, there in (("On hold", False), ("", True)):
+            r = self.c["robin"].put(f"/api/profiles/{pid}/medications/listed", headers=H, json={"key": "fictorin", "status": status, "stop": D(9), "was": was})
+            self.assertEqual(r.status_code, 200, r.text)
+            was = medications.change_rev(db, pid, "fictorin")
+            got = self.places(db, pid)
+            self.assertEqual(got, [["Fictorin"] * there] * len(got))
+            data = self.c["robin"].get(f"/api/profiles/{pid}/data").json()
+            self.assertEqual((data["medications"][0]["stop"], len(data["reminders"])), (D(9), 1))
+            if len(got) > 3:
+                self.assertEqual(page_js("(() => { DATA = %s; medsLoad(); return mrState(mrAll(MEDS[0])[0], MEDS[0]).text; })()" % json.dumps({k: data.get(k) for k in ("medications", "reminders")}), PAGE_FILES, PAGE + "var WATCH = null;"),
+                                 "Remind me on: in the calendar feed" if there else "Not on Today or in the calendar feed while its status is On hold")
+
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_stopped_taking_hides_a_line_of_another_clocks_doses_too(self):
         """Stopped taking pressed at 02:00 for today, a line on Los Angeles time (still yesterday there): none of its doses that day

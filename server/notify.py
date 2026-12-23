@@ -600,7 +600,7 @@ def _open_doses(db, pid, due):
     of = med_log.phone_med(meds.values())
     for r, day, hm, at in due:
         m, zone = meds.get(r["med"]), _zone(db, r, pid)
-        if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
+        if not m or m.get("held") or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
             continue
         pressed = med_reminders.stopped_at(m)
         if pressed is not None and at > pressed:   # Stopped taking pressed earlier that day

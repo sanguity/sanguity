@@ -375,6 +375,7 @@ const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day =
 const mrLineOff = (r, day) => (r.resumed || []).some(([a, b]) => b && a < day && day < b);
 function mrState(r, m) {
   const end = mrEnds(r, m);
+  if (m.held && !(end && end.day < zToday())) return {cls: "ended", text: `Not on Today or in the calendar feed while its status is ${medLead(m).status}`};
   if (end && end.why === "stopped" && !mrCurrent(m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: this medication stopped then`};
   if (mrAsleep(r, m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: one listing of this medication stopped then. It stays off until it’s turned on`};
   if (end && end.day < zToday()) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}`};
@@ -391,8 +392,8 @@ const mrOff = (m, day) => !m.spans.some(s => s.from <= day && (s.until ? s.until
 const medUnlisted = m => (s => !!s && !s.stopped && !s.open && !s.still && !s.until && /^last on a visit's list \d{4}-\d{2}-\d{2}/i.test(s.status || ""))(medLead(m));
 /* its lines whose doses Today lists (server/med_reminders.on_today, Household's): all of a current one that has started;
    of one only no longer listed, or on its last day, the timed ones with Remind me on, as their reminders go out; none
-   once Stopped taking is pressed that day */
-const mrToday = m => mrStarted(m) ? mrOf(m) : medUnlisted(m) || m.stop === zToday() && !mrPressed(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
+   once Stopped taking is pressed that day, or while it's on hold by the person's word (held: server/medications.held) */
+const mrToday = m => mrStarted(m) ? mrOf(m) : m.held ? [] : medUnlisted(m) || m.stop === zToday() && !mrPressed(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
 /* whether Stopped taking was pressed for the day it stopped, not ahead of it (server/med_reminders.stopped_at) */
 const mrPressed = m => (x => !!x && x.day === m.stop && typeof x.at === "number" && !x.ahead)((m.own || m.change)?.marked);
 /* whether Today lists it: a current one always (Any time), any other for a dose of today's */

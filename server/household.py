@@ -97,7 +97,7 @@ def _logged(d, zone=None):
 
 def today_doses(meds, lines, doses, day, zone=None):
     """([scheduled dose of day], [As needed medication]) for a profile. meds: {key: {"name", "spans", "start", "stop",
-    "gaps", "unlisted", "change"}} (the medications the page lists: one hidden, or whose import was undone, isn't there and gives none);
+    "gaps", "held", "unlisted", "change"}} (the medications the page lists: one hidden, or whose import was undone, isn't there and gives none);
     lines: med_reminders.listing's; doses: typed and the phone's, {"id" (None for the phone's), "med", "t", "status",
     "slot", "asneeded", "amount"?, "unit"?, "dose"?, "app"?}; day: the caller's date; zone: the name of their zone ("" when not set), for a time in another to say it. Each dose {"med", "name", "at",
     "amount", "unit", "logged": {"id", "status", "t", "amount"?, "unit"?, "app"?, "dose"?, "tz"?} | None, "tz"? (its line's)}, by time then name;
@@ -154,7 +154,7 @@ def _key(db, pid):
 
 
 def _meds(db, pid, rev, held=None):
-    """{key: {"name", "spans", "start", "stop", "ended", "gaps", "unlisted", "change"}} of the medications the records page lists (none hidden). held:
+    """{key: {"name", "spans", "start", "stop", "ended", "gaps", "held", "unlisted", "change"}} of the medications the records page lists (none hidden). held:
     a dict the records read are left in, {"key": rev, "data"} (digest)."""
     from . import medications, records
     body = records.cached_body(pid, rev)
@@ -168,7 +168,7 @@ def _meds(db, pid, rev, held=None):
                              "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")), "title": x.get("title") or "",
                                         **{k: x[k] for k in ("still", "until") if k in x}}
                                        for x in m.get("spans") or [] if isinstance(x, dict)],
-                             "gaps": medications.gaps(m), "unlisted": bool(m.get("spans")) and medications.unlisted(medications.lead(m["spans"])),
+                             "gaps": medications.gaps(m), "held": bool(m.get("held")), "unlisted": bool(m.get("spans")) and medications.unlisted(medications.lead(m["spans"])),
                              "change": {"marked": (m.get("own") or m.get("change") or {}).get("marked")}}   # (med_reminders.stopped_at)
     return out
 
