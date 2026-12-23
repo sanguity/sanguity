@@ -2133,11 +2133,19 @@ def foot_walk(page, limit=200):
     return out
 
 
+# what a page folds away, opened, so a check of all it can show looks at it too: Sign-in rules' Advanced, and the fields
+# of each target not in use (as its Add a target opens them, focus left where it was)
+OPEN_FOLDED_JS = """() => { for (const d of document.querySelectorAll('main details.gs-more')) d.open = true;
+  for (const f of document.querySelectorAll('main .tgt-form[hidden]')) targetOpen(f); }"""
+
+
 def open_group(page, g, nav=".set-nav"):
     """Show a group of a page with a sidebar as a person would: its link in the sidebar; or on Sources at phone width,
-    where the sidebar gives way to the Overview's cards (#283), its card there, back on the Overview first."""
+    where the sidebar gives way to the Overview's cards (#283), its card there, back on the Overview first. What the
+    group folds away is opened."""
     if page.evaluate(f"!!document.querySelector(`{nav} a[data-group='{g}']`)?.checkVisibility()"):
         page.click(f"{nav} a[data-group='{g}']")
+        page.evaluate(OPEN_FOLDED_JS)
         return
     page.wait_for_selector("main[data-group]:not([data-group=''])", state="attached", timeout=10000)   # a group shown: the role known
     if page.evaluate("document.querySelector('main').dataset.group") != "overview":
@@ -3031,6 +3039,7 @@ def general_env_check(browser, base, cookies, check, db_path):
                          ("connected", "#genExpBody [role=switch]"), ("install-about", "#genAbout .kv")):
             pg.click(f"#setNav a[data-group={grp}]")
             pg.wait_for_selector(sel, state="visible", timeout=10000)
+            pg.evaluate(OPEN_FOLDED_JS)
             got["fixed"] += pg.evaluate(fixed_js)
             got["tags"] += pg.evaluate(tags_js)
         seen["days"] = [pg.evaluate("document.getElementById('gs-sessionDays')?.value"), pg.evaluate("document.getElementById('genActDays')?.value")]
@@ -3060,6 +3069,7 @@ def general_env_check(browser, base, cookies, check, db_path):
             pg.set_viewport_size({"width": 1400, "height": 900})
             pg.evaluate("document.adoptedStyleSheets = []")
             pg.click(f"#setNav a[data-group={grp}]")
+            pg.evaluate(OPEN_FOLDED_JS)
             pg.wait_for_timeout(300)
             serious += axe_check(pg, f"{name}, the environment setting it too")[0]
             pg.set_viewport_size({"width": 320, "height": 800})
@@ -13069,6 +13079,7 @@ def general_security_check(check, browser, base, cookies):
           drawn[0] == ["security." + k for k in keys] and drawn[2:] == [True, "accounts", False, ["users", "signin-rules", "signin-provider"], False]
           and ["gs-sessionHours", "0", "12"] in drawn[1] and ["gs-idleMinutes", "0", "1440"] in drawn[1] and ["gs-reauthMinutes", "1", "5"] in drawn[1], drawn)
     page.click("#gs-more > summary")   # (the rarer rules are folded under Advanced, open from here on)
+    page.wait_for_selector('#genSecBody [data-key="security.triesAccount"]', state="visible", timeout=10000)
     # past its bound: the bar's Save says why, and it stays as typed
     page.fill("#gs-triesHere", "6")
     marked = js("[document.getElementById('signin-rules').dataset.dirty, document.querySelector('[data-key=\"security.triesHere\"]').classList.contains('set-changed')]")
@@ -26763,7 +26774,7 @@ def main():
             # ---- #286 one setting row: in every group of Settings, Sharing, Account and Admin with something to set, each
             # setting is a row, its name and help on the left (about 38%) and its control on the right at 1400 px (a .wide
             # one, a table, under its name), and the two one under the other at 375 px, as wide as the row
-            rows_js = """() => { const out = {}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
+            rows_js = """() => { const out = {}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click(); (""" + OPEN_FOLDED_JS + """)();
             const rows = [...document.querySelectorAll('main .set-row')].filter(r => r.checkVisibility() && r.querySelector(':scope > .set-row-lbl').checkVisibility());   // (a card's one setting, nothing to mark: its control alone, #494)
             if (rows.length) out[a.dataset.group] = rows.map(r => { const b = r.getBoundingClientRect(), l = r.querySelector(':scope > .set-row-lbl').getBoundingClientRect(),
               c = r.querySelector(':scope > .set-row-ctl').getBoundingClientRect();
@@ -26789,7 +26800,7 @@ def main():
             # side), never a hint in a name's place; a card whose rows follow its head has its line of hint there and its first
             # rule right under it (Display's, Units, Account's, Offline records, Calendar feed); each list empty says so
             # through emptyState(); Create account is a setting row, as Share with someone is. At 1400 and 375 px
-            con494_js = r"""() => { const out = {align: [], rule: [], nameless: [], rows: 0}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
+            con494_js = r"""() => { const out = {align: [], rule: [], nameless: [], rows: 0}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click(); (""" + OPEN_FOLDED_JS + r""")();
           const vis = n => !!n && n.checkVisibility();
           const first = box => [...box.querySelectorAll('*')].find(n => vis(n) && n.getBoundingClientRect().height > 0 && !n.closest('.vh'));
           for (const r of document.querySelectorAll('main .set-row')) {
@@ -26992,6 +27003,7 @@ def main():
                     strict.evaluate("SgSources.ready.then(() => true)")
                 for g in strict.evaluate("[...document.querySelectorAll('main > nav.set-nav a[data-group]')].map(a => a.dataset.group)"):
                     strict.click(f"main > nav.set-nav a[data-group='{g}']")
+                    strict.evaluate(OPEN_FOLDED_JS)
                     help_here(f"{page_} {g}")
             strict.goto(base + "/guide.html?profile=1")
             help_here("guide")
@@ -28499,6 +28511,7 @@ def main():
                     strict.click(f".set-nav a[data-group={g}]")
                     if g in ready352:
                         strict.wait_for_selector(ready352[g], state="attached", timeout=10000)
+                    strict.evaluate(OPEN_FOLDED_JS)
                     strict.wait_for_timeout(300)
                     if path.startswith("sources") and g == "manual":
                         strict.evaluate("() => { document.getElementById('manKind-visit').click(); document.getElementById('manKind-labs').click(); }")
@@ -41781,7 +41794,9 @@ def main():
                             p1074.evaluate(ADOPT_CSS_JS, BIG_TEXT_CSS if big else "")
                             for g in gs1074:
                                 p1074.evaluate("g => document.querySelector(`.set-nav a[data-group='${g}']`).click()", g)
-                                p1074.wait_for_timeout(500)
+                                p1074.wait_for_timeout(300)
+                                p1074.evaluate(OPEN_FOLDED_JS)
+                                p1074.wait_for_timeout(200)
                                 got = p1074.evaluate(SEG1074_JS, "main")
                                 n1074s += got["n"]
                                 if got["bad"] or not got["n"] or (not big and any(n > 1 for n in got["lines"])):
@@ -41877,6 +41892,7 @@ def main():
                     if g1012 != groups1012[0]:
                         p1012.evaluate("h => { location.hash = h; }", g1012)
                         p1012.wait_for_timeout(600)
+                    p1012.evaluate(OPEN_FOLDED_JS)
                     for f1012 in (1.5, 2):
                         p1012.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", big785(f1012))
                         p1012.wait_for_timeout(300)
@@ -47375,6 +47391,7 @@ def main():
                 js("loadDirectory()")
             for gid in ("general", "accounts", "backups", "logs", "connected", "outside", "install-about"):   # (#1114: no labmaps; #1153)
                 page.click(f"#setNav a[data-group={gid}]")
+                page.evaluate(OPEN_FOLDED_JS)
                 page.set_viewport_size({"width": 375, "height": 800})
                 settle(150)
                 if js("document.documentElement.scrollWidth") > 375:
@@ -50630,6 +50647,7 @@ def main():
             js("fetch('api/profiles/1/person', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({targets: {spo2: null}})})")
             pick_profile(page, "1")
             page.wait_for_selector("#about[data-profile='1']", timeout=10000)
+            page.evaluate(OPEN_FOLDED_JS)
             t234_bad, t234_axe = [], []
             for width in (1400, 375):
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
@@ -51138,13 +51156,16 @@ def main():
               for (const a of [...document.querySelectorAll('.set-nav-list a[data-group]')].filter(a => a.checkVisibility())) {
                 location.hash = a.dataset.group;
                 await wait(150);
-                groups[a.dataset.group] = [...new Set([...[...document.querySelectorAll('main :is(button, a.btn, [role^=menuitem])')]
+                const labels = () => [...[...document.querySelectorAll('main :is(button, a.btn, [role^=menuitem])')]
                   .filter(x => !x.closest('nav, dialog, .pre-offer') && !x.matches('.chip, .pw-show, #walkTest, [aria-pressed], [role=radio], [role=switch], [role=tab], [role=checkbox]')
                     && !/^About /.test(x.getAttribute('aria-label') || '') && (x.checkVisibility() || (x.matches('[role^=menuitem]') && menuShown(x))))
                   .map(x => x.textContent),
                   ...[...document.querySelectorAll('main :is(fieldset:has(.seg), input:not([type=radio], [type=checkbox], [type=hidden], [type=file], [role=switch]), select, textarea)')]
                   .filter(x => !x.closest('nav, dialog, .pre-offer') && x.checkVisibility()).flatMap(named)]
-                  .filter(Boolean).map(t => t.replace(/\\s+/g, ' ').trim().replace(/…$/, '')).filter(t => t && !SAME.has(t) && !/\\d/.test(t)))];
+                  .filter(Boolean).map(t => t.replace(/\\s+/g, ' ').trim().replace(/…$/, '')).filter(t => t && !SAME.has(t) && !/\\d/.test(t));
+                const shown = labels();   // as it's shown, then with what it folds away opened
+                (""" + OPEN_FOLDED_JS + """)();
+                groups[a.dataset.group] = [...new Set([...shown, ...labels()])];
               }
               SgPalette.open();
               await wait(1000);   // (who's signed in, asked as it opens)
@@ -56066,6 +56087,7 @@ def main():
                         page.goto("about:blank")   # a page load each time (the theme is read as it loads)
                         page.goto(base + f"/sharing.html?profile={pid_}#about")
                         about(pid_)
+                        page.evaluate(OPEN_FOLDED_JS)
                         settle(150)
                         a_bad += phone_fits(page, f"About this person {pid_} at {width} px, {theme}")
                         b_, o_ = axe_check(page, f"About this person {pid_} at {width} px, {theme}")
@@ -58502,6 +58524,7 @@ def main():
                                 ("/sharing.html?profile=1#people", "#memberList tbody tr"), ("/sharing.html?profile=1#activity", "#actBody tbody tr")):
                 page.goto(base + path)
                 page.wait_for_selector(ready, timeout=10000)
+                page.evaluate(OPEN_FOLDED_JS)
                 settle(200)
                 tables, bad = cell_labels(page, path)
                 cl_seen[path] = [t for t in tables if t[1] and t[3]]
@@ -59384,6 +59407,7 @@ def main():
             page.set_viewport_size({"width": 375, "height": 800})
             for g in ("about", "insurance", "emergency", "milestones", "profile", "dashboard", "labs", "people", "links", "calendar", "summary", "export", "activity"):   # (#1166: the profile's page)
                 page.click(f"#setNav a[data-group={g}]")
+                page.evaluate(OPEN_FOLDED_JS)
                 settle(200)
                 check(f"Profile → {g} fits 375 px, its item in sight in the sidebar's row", js("document.documentElement.scrollWidth") <= 375
                       and js(f"(() => {{ const a = document.querySelector('#setNav a[data-group={g}]').getBoundingClientRect(), b = document.querySelector('#setNav ul').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }})()"),
