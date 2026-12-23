@@ -881,6 +881,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A medication with a stop day still to come (a course of antibiotics, a planned stop) stays current until that day
   everywhere, unless it's on hold: Medications, its schedule, Supply, Household and the FHIR export. A planned stop
   can be moved sooner with Stopped taking.
+- A medication you set to On hold or Completed no longer reminds you or shows in the calendar feed, also with a stop day
+  still to come.
 - Today and Household list a dose wherever its reminder goes out: for a medication your source no longer lists while
   the schedule you set goes on, and on the day a medication stops. Pressing Stopped taking ends both that day, and the
   calendar's entries for the times still to come.
