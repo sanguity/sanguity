@@ -10001,9 +10001,15 @@ def payments_settings_check(browser, base, cookies, check):
         check("…CSV words: add lab and remove dental by keyboard, focus returns to the word box",
               chips_add == [["clinic", "dental", "lab"], True] and chips_rm == [["clinic", "lab"], True], [chips_add, chips_rm])
 
+        def saved_and_back():
+            # a save ends by drawing its section again and putting focus on the section's heading, a moment after it stops
+            # being dirty: a key pressed in between goes to the heading (an Undo's Enter did, on a slow run)
+            pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty') && document.activeElement?.id === 'sec-costs-hd'",
+                                 timeout=10000)
+
         # 6. Save via group bar
         pg.click("#setBar button:text-is('Save')")
-        pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty')", timeout=10000)
+        saved_and_back()
         saved = api(f"profiles/{pid}/settings")[1]["costs"]["paymentChoices"]
         check("…Save keeps typed word optometr, updated Firefly III, and untouched OFX labels",
               saved == {"csv": {"words": ["clinic", "lab", "optometr"]},
@@ -10025,7 +10031,7 @@ def payments_settings_check(browser, base, cookies, check):
         pg.locator(f"{ROW} button[aria-label='Forget what counts as care in OFX or QFX files']").focus()
         pg.keyboard.press("Enter")
         pg.click("#setBar button:text-is('Save')")
-        pg.wait_for_function("!document.getElementById('sec-costs').hasAttribute('data-dirty')", timeout=10000)
+        saved_and_back()
         after_forget = api(f"profiles/{pid}/settings")[1]["costs"]["paymentChoices"]
         check("…Forget removes the line, offers Undo with focus, Undo puts it back; Save forgets OFX",
               s7a == [False, "OFX or QFX: forgotten. The next file of this kind asks again. Undo", "Undo"]
@@ -62163,11 +62169,16 @@ def main():
             fp.wait_for_selector("#step-records:not([hidden])", timeout=10000)
             steps_js = "[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent.replace(/^\\d/, '').replace(' (done)', ''))"
             done_js = "[...document.querySelectorAll('#guideSteps li.done')].map(li => (li.querySelector('.guide-n svg.i-check') ? '✓' : '') + li.textContent)"
+            for _ in range(50):   # the guide tells the server it was shown as it opens: that can arrive after its steps are drawn
+                if guide_is() == "shown":
+                    break
+                fp.wait_for_timeout(100)
+            first290 = [fp.evaluate(steps_js), fp.evaluate(done_js), fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))"),
+                        fp.is_visible("#skipGuide"), guide_is()]
             check("first run: setup signs in and the guide opens by itself on the new, empty profile, past whose records it holds (asked in setup, "
                   "never twice: that step done) at the first records (#290)",
-                  fp.evaluate(steps_js) == ["Whose records", "First records", "Phone (optional)", "Sign-in", "Backups", "Overview"] and fp.evaluate(done_js) == ["✓Whose records (done)"]
-                  and fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.map(p => p.name))") == ["Robin"]
-                  and fp.is_visible("#skipGuide") and guide_is() == "shown", [fp.evaluate(steps_js), fp.evaluate(done_js)])
+                  first290 == [["Whose records", "First records", "Phone (optional)", "Sign-in", "Backups", "Overview"], ["✓Whose records (done)"], ["Robin"], True, "shown"],
+                  first290)
             # the guide opens by itself once (a first user's feedback, 2026-12-06): seen, the records page's own address
             # (the logo, a bookmark: no tab chosen) is the records page, never sent back to the guide again and again
             fp.goto(fbase + "/?profile=1")
