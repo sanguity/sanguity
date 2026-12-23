@@ -94,6 +94,14 @@ function aplDueLine(a, today = zToday()) {
   const d = a.due;
   return {text: d.day ? `${d.lead} ${fmtD(dayTs(d.day))}` : d.lead, why: d.why ? `(${d.why})` : "", past: d.day && d.day < today ? APL_PAST : ""};
 }
+/* what a drafting one with no date to file by yet needs for it, or "" (its rule gives none at this level, or your own days
+   aren't typed: a date wouldn't help) */
+function aplNeedsDate(a) {
+  if (a?.status !== "drafting" || a.due || a.denied || (a.rule === "other" ? !a.days?.file : a.level === "internal2")) return "";
+  const label = aplNoticeLabel(a.rule, a.level, aplIsBill(a) ? "bill" : "claim");
+  return `Add ${{"Denial notice": "the denial notice's date", "Bill dated": "the bill's date"}[label]
+    || `the date of the decision you're ${aplIsBill(a) ? "disputing" : "appealing"}`} to see the file-by date.`;
+}
 /* "In question: $260.00 · Plan's reference: AP-1" (core.js usd2: with its cents, as typed) */
 const aplMoneyLine = a => [a.amount != null ? `In question: ${usd2(a.amount)}` : "", a.ref ? `Plan's reference: ${a.ref}` : ""].filter(Boolean).join(" · ");
 /* the date an appeal starts from: the denial notice at a rule's first level, the decision appealed after it; (claim
@@ -180,9 +188,10 @@ function aplCostsCard(of = "claim") {
   const whose = a => bill ? (b => b ? {prov: b.provider, ts: dayTs(b.service)} : null)(billOf(a))
     : (e => e ? {prov: aplProvider(a.claim), ts: e.ts} : null)(ev(a));
   const line = a => {
-    const e = ev(a), l = aplCardLine(a, whose(a), today);
+    const e = ev(a), l = aplCardLine(a, whose(a), today), needs = canEdit() ? aplNeedsDate(a) : "";
     return el("li", {}, el("button", {class: "cell-btn apl-line", type: "button", "data-apl": a.id,
-      onclick: () => drawerGuard(() => e ? openEvent(e) : openAppeal(a.id))}, l.text, l.past ? [" · ", el("span", {class: "abn", text: l.past})] : null));
+      onclick: () => drawerGuard(() => e ? openEvent(e) : openAppeal(a.id))}, l.text, l.past ? [" · ", el("span", {class: "abn", text: l.past})] : null),
+      needs ? el("p", {class: "hint", text: needs}) : null);
   };
   const at = a => whose(a)?.ts ?? -Infinity, sorted = [...all].sort((x, y) => at(y) - at(x) || y.id - x.id);
   const open = sorted.filter(aplOpen), rest = sorted.filter(a => !aplOpen(a));
@@ -210,10 +219,11 @@ const aplWho = a => aplIsBill(a) ? String(aplBill(a)?.provider || "").trim() : a
    the bill from Lakeside Clinic", or "Dispute of a bill" once its bill is removed */
 const aplTitle = a => aplIsBill(a) ? (aplWho(a) ? `Dispute of the bill from ${aplWho(a)}` : "Dispute of a bill")
   : `${aplLevel(a)} of ${aplProvider(a.claim) || "a claim"}`;
-/* the date line and the rule that gave it: [p.apl-due, p.hint.apl-why], none without a date */
+/* the date line and the rule that gave it: [p.apl-due, p.hint.apl-why], without a date what's missing
+   for one (aplNeedsDate), for owners and editors, or none */
 function aplDueParts(a) {
-  const d = aplDueLine(a);
-  if (!d) return [];
+  const d = aplDueLine(a), needs = canEdit() ? aplNeedsDate(a) : "";
+  if (!d) return needs ? [el("p", {class: "hint apl-needs", text: needs})] : [];
   return [el("p", {class: "apl-due"}, d.text, d.past ? [" · ", el("span", {class: "abn", text: d.past})] : null),
     d.why ? el("p", {class: "hint apl-why", text: d.why}) : null];
 }

@@ -1589,6 +1589,23 @@ class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, th
         self.assertEqual(got[1], [[9, 2], [8, 4]], "each claim's latest appeal")
         self.assertEqual(got[2], [True, True, False, False])
 
+    def test_a_drafting_one_says_which_date_is_missing(self):
+        """No date to file by, as none was typed: what to add for it, on the drawer's line and the card, to those who can;
+        nothing where a date wouldn't give one."""
+        def a(rule="aca", level="internal", **f):
+            return {"status": "drafting", "rule": rule, "level": level, "due": None, "denied": None, **f}
+        dispute = {"of": "bill", "bill": 3, "days": {"file": 30}}
+        rows = [a(), a(level="external"), a("other", "provider", **dispute), a("other", "independent", **dispute), a("medicare", "alj"), a("other", days={"file": 60}),
+                a(level="internal2"), a("other"), a(denied="2026-03-01"), a(status="sent"), a("ma", "ire", due={"day": None, "lead": "x"})]
+        got = apl_js(f"{json.dumps(rows)}.map(aplNeedsDate)")
+        notice, decision = "Add the denial notice's date to see the file-by date.", "Add the date of the decision you're appealing to see the file-by date."
+        self.assertEqual(got, [notice, decision, "Add the bill's date to see the file-by date.", decision.replace("appealing", "disputing"), decision, notice] + [""] * 5)
+        self.assertNotRegex(" ".join(got), JUDGING)
+        for x, said in list(zip(rows, got))[:8]:   # said where the server's rules give a date once it's added, and only there
+            self.assertEqual(bool(appeals.due({**x, "denied": "2026-03-01"})), bool(said), x)
+        part = "((e, c) => { el = (t, at, ...k) => ({t, ...at}); canEdit = () => c; return aplDueParts(e).map(p => p.text); })"
+        self.assertEqual(apl_js(f"[{part}({json.dumps(rows[0])}, true), {part}({json.dumps(rows[0])}, false)]"), [[notice], []])
+
     def test_the_card_and_summary_lines(self):
         sent = {**b(status="sent", filed="2026-04-02", care="after"), "id": 1}
         sent["due"] = appeals.due(sent)
