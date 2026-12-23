@@ -725,6 +725,30 @@ class Suggesting(unittest.TestCase):
             self.assertEqual(docsuggest.title(line, person="Dana Rivera"), line)
         self.assertEqual(docsuggest.title("Welcome, Dana", person="Dana"), "Welcome, Dana", "no label: not known to be a surname")
 
+    def test_a_salutations_comma_fields_and_longer_names(self):
+        def t(line, me="Dana Rivera"):
+            return docsuggest.title(line + "\nCrown appointment", person=me)
+        for me, line in (("Dana Rivera", "Dear Dana Marie Rivera,"), ("Dana Rivera", "Dana Marie Rivera,"),
+                         ("Dana Rivera", "Patient: Dana Rivera Sex: F"), ("Dana Rivera", "Member Age: 44"),
+                         ("Dana", "Patient: Dana Rivera"), ("Dana", "Dear Dana Rivera,"), ("Dana", "Member name:\nDana Q Rivera"),
+                         ("Dana Rivera Jr", "Dana Marie Rivera"), ("Dr. Dana Rivera", "Dana Marie Rivera"),
+                         ("Dana Garcia Lopez", "GARCIA LOPEZ, DANA MARIE"), ("Dana Rivera-Lopez", "Rivera-Lopez, Dana Marie"),
+                         ("Dana Rivera", "Guarantor: Dana Rivera"), ("Dana Rivera", "Account holder: Dana Rivera"),
+                         ("Dana Rivera", "Guarantor name:")):
+            self.assertEqual(t(line, me), "Crown appointment", (me, line))
+        for me, line in (("Dana Rivera", "Patient age 5-11 vaccine consent form"), ("Dana Rivera", "Member ID 1234 replacement card"),
+                         ("Dana Rivera", "Patient ID: how to find it"), ("Dana Rivera", "Patient sex: how we use it"),
+                         ("Dana Rivera", "Rivera Dental Care"), ("Dana Rivera", "Rivera & Rivera, MD"), ("Hope", "Hope Medical Center"),
+                         ("Ann Pap", "Pap test result"), ("Ann Barr", "Epstein Barr virus"), ("Dana", "Dear patient, welcome"),
+                         ("Dana Rivera", "Account holder responsibilities")):
+            self.assertEqual(docsuggest.title(line, person=me), line)
+
+    def test_an_insurers_letter_is_titled_by_its_subject_not_its_addressee(self):
+        letter = "\n".join(("Harbor Lantern Health Plan", "PO Box 4410", "Springfield, IL 62704", "", "Dana Marie Rivera",
+                            "18 Juniper Court", "Springfield, IL 62704", "", "Dear Dana Marie Rivera,",
+                            "Your coverage summary for next year"))
+        self.assertEqual(docsuggest.title(letter, ["Harbor Lantern Health Plan"], "Dana Rivera"), "Your coverage summary for next year")
+
     def test_what_the_document_has_already_is_left_out(self):
         text = "Crown appointment\nSeen 10/26/2026 by Dr. Lin"
         self.assertEqual(docsuggest.suggest(text, NAMES, T, {"title": "crown appointment", "date": "2026-10-26", "from": ""}),
