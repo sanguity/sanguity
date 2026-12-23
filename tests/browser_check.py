@@ -25583,6 +25583,26 @@ def doc_waiting_1401_check(check, browser, base, cookies):
         page.wait_for_selector("#drawer.open .doc-text summary", timeout=20000)
         check("…the panel's text, asked again by the page itself, is asked in the background (#1401)", texts == [None, "1"], texts)
 
+        # ---- the list asked while another tab is shown (a record's drawer asks it too): announced once Documents is shown
+        js("switchTab('labs')")
+        page.wait_for_timeout(1500)
+        js("""() => { window.said1401 = []; new MutationObserver(() => { const t = document.getElementById('sgStatus').textContent;
+            if (t.includes('Reading its text…')) said1401.push(t); }).observe(document.getElementById('sgStatus'), {childList: true}); }""")
+        waiting.clear()
+        waiting.add(one)
+        state.update(status=200)
+        js("() => { closeDrawer(); clearTimeout(docWait?.timer); docWait = null; docList = null; docLoad(); }")
+        page.wait_for_timeout(2500)
+        away = js("said1401.length")
+        js("switchTab('documents')")
+        page.wait_for_timeout(1000)
+        shown = js("said1401.length")
+        js("switchTab('labs')")
+        js("switchTab('documents')")
+        page.wait_for_timeout(1000)
+        got = [away, shown, js("said1401.length")]
+        check("…not announced with another tab shown, announced once when Documents is next shown (#1401)", got == [0, 1, 1], got)
+
         for status in (401, 403, 404):
             begin()
             state["status"] = status
