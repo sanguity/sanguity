@@ -365,6 +365,14 @@ def turned_on(r, med, day):
     return r if not ended or _turned_on(r, ended) else {**r, "resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]}
 
 
+def on_today(m, lines, started):
+    """Those of lines (medication m's schedule, its paused ones left out) that Today and Household list the doses of
+    (meds.js mrToday): all of a current medication that has started; of one its source only no longer lists, the timed
+    ones with Remind me on, as the person set them and their reminders go out until they end them (notify._open_doses);
+    of any other, none. m: with "unlisted" (medications.unlisted, of the listing it's known by)."""
+    return list(lines) if started else [r for r in lines if r.get("on") and not r.get("asneeded")] if m.get("unlisted") else []
+
+
 def off(r, iso):
     """Whether a day is between the one a line ended and the one it was turned on again: it gives nothing."""
     return any(b and a < iso < b for a, b in r.get("resumed") or ())

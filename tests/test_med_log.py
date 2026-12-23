@@ -1040,6 +1040,65 @@ class Log(unittest.TestCase):
         m = {"key": "fictionamide", "name": "Fictionamide 1 mg capsule", "spans": spans}
         self.assertEqual([med_log.told(m, f"Fictionamide {n} mg") for n in ("1", "0.5", "5", "20")], [1, 1, 1, 0])
 
+    def test_today_and_household_list_what_a_reminder_goes_out_for(self):
+        """A medicine only no longer listed by its source keeps the schedule set for it: each reminder of it due today is a
+        dose on Today, online or not, and on Household, and logged there it's done. Its line ended, paused or with Remind me
+        off, the medicine stopped by the person or by its records' stop date: on none of them."""
+        from server import household, med_reminders, notify
+        last, today = "Last on a visit's list " + D(-20), date.fromisoformat(D(0))
+        meds = {"Gonemed": last, "Livemed": "Active", "Endmed": last, "Offmed": last, "Pausemed": last, "Selfmed": "Active", "Sourcemed": "Active", "Needmed": last, "Halfmed": last}
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        who = {"id": self.uid["robin"], "username": "robin"}
+        pid = prof.create_profile(db, "No longer listed (fictional)", owner_id=who["id"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": n, "t": D(-90), "k": "med", "title": f"{n} 5 mg tablet"} for n in meds],
+                                    "details": {n: {"type": "med", "instructions": "1 daily", "status": status, **({"end": D(-1)} if n == "Sourcemed" else {})}
+                                                for n, status in meds.items()}}, "upload")
+            line = lambda n, at="08:00", on=True, **more: med_reminders.add(db, pid, who, {   # noqa: E731
+                "med": n.lower(), "name": n, "times": [at] if at else [], "amounts": [{"amount": 1, "unit": "tablet"}] if at else [], "days": list(med_reminders.DAYS),
+                "from": D(-60), "until": None, "tz": "UTC", "asneeded": not at, "dose": None, **more}, on)
+            for n in meds:
+                if n not in ("Endmed", "Offmed", "Needmed"):
+                    rid = line(n)
+                    if n == "Pausemed":
+                        med_reminders.change(db, pid, rid, who, paused=True)
+            line("Endmed", until=D(-1))
+            line("Offmed", on=False)
+            line("Halfmed", "20:00", on=False)
+            line("Needmed", None)
+        self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "selfmed", "day": D(-1)}).status_code, 200)
+
+        def due():
+            zone = med_reminders._zone("UTC")
+            return sorted((r["name"], hm) for t in ("08:00", "20:00") for at in [notify._at(today, t, zone)] for r, _, hm, _ in notify._open_doses(db, pid, notify._dose_times(db, pid, at, at)))
+
+        def listed():
+            return household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, med_reminders._zone("UTC"))
+
+        def shown():
+            got = listed()
+            rows = sorted((d["name"].split()[0], d["at"]) for d in got["doses"] if not d["logged"])
+            self.assertEqual(got["asneeded"], [])
+            if shutil.which("node") or os.environ.get("CI"):
+                data = self.c["robin"].get(f"/api/profiles/{pid}/data").json()
+                page = page_js("""(() => { useDates("UTC", "ymd"); Date.now = () => zParse(%s); DATA = %s; medsLoad(); medLogLoad();
+                  const all = (x, out = []) => { if (x && typeof x === "object") { if (x.attrs?.class?.split(" ").includes("dose-today")) out.push(x); (x.kids || []).forEach(k => all(k, out)); } return out; };
+                  const text = x => x == null || x === false ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).join(" ");
+                  return [false, true].map(off => { OFFLINE.on = off; return all(todayDoses()).filter(x => !x.attrs.class.split(" ").includes("logged")).map(text); }); })()"""
+                               % (json.dumps(D(0) + "T12:00"), json.dumps({k: data.get(k) for k in ("medications", "reminders", "doses")})), PAGE_FILES,
+                               PAGE + "var WATCH = null, byId = new Map(), medLogControls = () => {};")
+                for got in page:
+                    self.assertEqual(sorted(next(n for n in meds if n in t) for t in got), [n for n, _ in rows], got)
+            return rows
+        self.assertEqual(due(), [("Gonemed", "08:00"), ("Halfmed", "08:00"), ("Livemed", "08:00")])
+        self.assertEqual(shown(), due())
+        # logged from there: on it as logged, and no reminder of it
+        r = self.c["robin"].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": "gonemed", "t": D(0) + "T00:00", "status": "taken", "slot": "08:00", "day": D(0), "seen": []})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual((due(), shown()), ([("Halfmed", "08:00"), ("Livemed", "08:00")],) * 2)
+        self.assertEqual([d["name"] for d in listed()["doses"] if d["logged"]], ["Gonemed 5 mg tablet"])
+
     def test_summary_and_share_links_only_when_ticked(self):
         zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
         self.addCleanup(zone, "")

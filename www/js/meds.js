@@ -387,12 +387,19 @@ function mrState(r, m) {
    next starts: Started again), when its schedule gives nothing (server/medications.gaps) */
 const mrOff = (m, day) => !m.spans.some(s => s.from <= day && (s.until ? s.until >= day : s.still || !s.to || s.to >= day))
   && m.spans.some(s => s.from <= day) && m.spans.some(s => s.from > day);
+/* whether its source only no longer lists it: not current, and not said to be stopped (server/medications.unlisted) */
+const medUnlisted = m => (s => !!s && !s.stopped && !s.open && !s.still && !s.until && /^last on a visit's list \d{4}-\d{2}-\d{2}/i.test(s.status || ""))(medLead(m));
+/* its lines whose doses Today lists (server/med_reminders.on_today, Household's): all of a current one that has started;
+   of one only no longer listed, the timed ones with Remind me on, which go on until the person ends them */
+const mrToday = m => mrStarted(m) ? mrOf(m) : medUnlisted(m) ? mrOf(m).filter(r => r.on && !r.asneeded) : [];
+/* whether Today lists it: a current one always (Any time), one no longer listed for a dose of today's */
+const mrOnToday = m => mrStarted(m) || mrDoses(m, zToday(), mrToday(m)).length > 0;
 /* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit, tz: its line's, when set}], two at one time two (medlog.js);
    none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */
-function mrDoses(m, day) {
+function mrDoses(m, day, lines = mrOf(m)) {
   const k = MR_DAYS[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7][0];
   if (mrOff(m, day) || m.start > day) return [];
-  return mrOf(m).filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day))
+  return lines.filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day))
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i], ...(r.tz ? {tz: r.tz} : {})})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
