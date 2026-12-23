@@ -345,7 +345,7 @@ class Parse(Tmp):
             self.assertEqual(sorted((p["name"], p["status"], p["src"]) for p in d["problems"]),
                              [("Allergy: Penicillin G", "Active", self.ORG), ("Atrial fibrillation", "Resolved", self.ORG)])
             keyed = [e for e in d["events"] if e["k"] in ("med", "immunization")] + d["problems"]
-            self.assertTrue(all(x["key"].startswith("epic-mychart:1.2.") and x["ver"] == {"source": self.ORG} for x in keyed), keyed)
+            self.assertTrue(all(x["key"].startswith("ccda:1.2.") and x["ver"] == {"source": self.ORG} for x in keyed), keyed)
             self.assertEqual(out["warnings"][:2], [   # (then the fixture's own)
                 "The visit records: left out Vitamin D: it has no start date. Add it under Medications, with the date it was started, to keep it.",
                 "The visit records' sections Sanguity doesn't read were left out: Plan of Treatment (1 entry)."])

@@ -232,7 +232,10 @@ It's optional, but give one whenever you can.
   whatever order it comes. Never use random values, counters or the input's order.
 - **Unique** within one importer's output: no two events share a key, and no two series do. Events and series are
   separate, so one key may appear in each.
-- **Prefixed with your `NAME`** for events: `"fhir:Observation/abc123"`, `"ccda:<id root>^<extension>"`.
+- **Prefixed with your `NAME`** for events: `"fhir:Observation/abc123"`, `"ccda:<id root>^<extension>"`. An entry of a
+  C-CDA inside another export (a MyChart visit record's medicines, problems, allergies, vaccines and family history, a
+  CareSpace chart's allergies, vaccines and family history) keeps the C-CDA importer's key, so that file added by itself
+  and the whole export hold one record.
 - **No id in the source?** Use `"<NAME>:h:"` plus the first 16 hex characters of a SHA-256 over the normalised fields
   that identify the record (date, kind, title, value...):
 

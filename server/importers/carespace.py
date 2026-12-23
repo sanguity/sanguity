@@ -345,7 +345,7 @@ def parse(files, org=None, tag=None):
         for read in (ccda._allergies, ccda._immunizations, ccda._family):
             read(doc, coded)
         for x in coded.events + coded.problems + coded.family:
-            x["key"] = NAME + x["key"][len("ccda"):]
+            # (its key the C-CDA importer's: that file added by itself holds the same record)
             if said and ":h:" not in x["key"]:   # (#968) named by its own id: whose it is
                 x["ver"] = {"source": said}
         for e in coded.events:

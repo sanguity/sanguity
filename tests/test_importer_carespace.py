@@ -334,7 +334,7 @@ class Edges(unittest.TestCase):
                  '</playingEntity></participantRole></participant></observation></entryRelationship></act></entry>')
         read = self.edited(ccd=add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'))
         allergy, = [p for p in read["data"]["problems"] if p["type"] == "Allergy"]
-        self.assertEqual((allergy["name"], allergy["src"], allergy["key"], allergy["ver"]), ("Allergy: Penicillin G", ORG, "carespace:1.2.4^a1", {"source": ORG}))
+        self.assertEqual((allergy["name"], allergy["src"], allergy["key"], allergy["ver"]), ("Allergy: Penicillin G", ORG, "ccda:1.2.4^a1", {"source": ORG}))
         self.assertEqual(read["warnings"], [])
         gone = self.edited(ccd=lambda x: add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'.replace('"active"', '"nullified"'))(x)
                            .replace("<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Completed",
