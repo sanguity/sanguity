@@ -493,6 +493,13 @@ def _withdrawn(r):
     return str(r.get("status") or "").strip().lower() in WITHDRAWN
 
 
+def _taken_back(r):
+    """Whether a resource says its record was entered in error, or (for a kind that isn't imported then) cancelled."""
+    error = "entered in error"
+    return str(r.get("status") or "").replace("-", " ") == error or status_of(r.get("verificationStatus")).lower() == error \
+        or r["resourceType"] in ("Observation", "DiagnosticReport", "Appointment", "Encounter") and _withdrawn(r)
+
+
 def _category(r):
     cats = r.get("category") or []
     if isinstance(cats, dict):
@@ -1568,7 +1575,11 @@ def parse(files):
     for r, _ in () if patients else resources:
         if isinstance(r.get("subject"), dict):
             common.whose(r["subject"].get("display"))
-    return {"data": data, "warnings": warnings}
+    out = {"data": data, "warnings": warnings}
+    # the records it takes back, for the review to name those here already (preview.withdrawn)
+    back = [{"key": rkey(r), **{k: v for k, v in _ver(r).items() if k in ("server", "at")}} for r, _ in resources
+            if id(r) in withdrawn - kept_obs or _taken_back(r)]
+    return {**out, "withdrawn": back} if back else out
 
 
 def _find(files, url, rel):
