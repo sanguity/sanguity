@@ -804,6 +804,24 @@ class UpdaterJob(unittest.TestCase):
         dump = [st for st in job["steps"] if st.get("if") == "failure()"]
         self.assertIn("updater-path2.log", dump[0]["run"])
 
+    def test_the_upgrade_is_from_the_last_release_people_have(self):
+        """The upgrade job's "previous" is the release before this commit, never a prerelease of the one being made: at
+        v0.4.0, after v0.4.0-rc.1, it's v0.3.7, which is what people upgrade from."""
+        run = next(st["run"] for st in workflow()["jobs"]["upgrade"]["steps"] if "git describe" in str(st.get("run")))
+        line = next(l.strip() for l in run.splitlines() if "git describe" in l)
+        with tempfile.TemporaryDirectory() as d:
+            def git(*a):
+                subprocess.run(["git", "-c", "user.name=ci", "-c", "user.email=ci@example.org", *a], cwd=d, check=True, capture_output=True)
+            git("init", "-q")
+            for tag in ("v0.3.6", "v0.3.7", "v0.4.0-rc.1", "v0.4.0"):
+                git("commit", "-q", "--allow-empty", "-m", tag)
+                git("tag", tag)
+            got = {}
+            for at in ("v0.3.7", "v0.4.0-rc.1", "v0.4.0"):
+                git("checkout", "-q", at)
+                got[at] = subprocess.run(["bash", "-c", line + '; echo "$prev"'], cwd=d, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(got, {"v0.3.7": "v0.3.6", "v0.4.0-rc.1": "v0.3.7", "v0.4.0": "v0.3.7"})
+
     def test_path_3(self):
         """(#1971) Path 3a restarts Docker mid-update and checks recovery mode finishes it; path 3b makes a run stuck
         between compose files with different services, checks WHAT-HAPPENED.txt (PUID, 0600), the stuck words on
