@@ -35,6 +35,10 @@ refused, saying how much it needs. nginx passes large answers (Export everything
 After installing, the app's notes (on its page under Apps) say where the setup code is: the logs of the app container
 (Apps → Sanguity → Workloads → app → logs), and `setup-code.txt` in the Data storage.
 
+For commands and restoring a backup, see the README's
+[Running a command on each kind of install](../../README.md#running-a-command-on-each-kind-of-install) and
+[Backup and restore](../../README.md#backup-and-restore).
+
 ## Before the catalog: install it as a custom app
 
 Until it's in the catalog, `compose.release.yaml` installs as a custom app: Apps → Discover → ⋮ → Install via YAML.

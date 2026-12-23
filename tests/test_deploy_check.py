@@ -107,6 +107,36 @@ class SlowStart(unittest.TestCase):
                          "the updater job's path 3b swaps this block, whole, for one that fails fast")
 
 
+class CommandsPerInstall(unittest.TestCase):
+    """README's commands and restore steps for the installs that aren't run with docker compose by hand."""
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            self.readme = f.read()
+
+    def test_a_command_for_each_kind(self):
+        part = re.search(r"^### Running a command on each kind of install\n(.*?)^### ", self.readme, re.M | re.S).group(1)
+        with open(os.path.join(ROOT, "deploy", "casaos", "Sanguity", "docker-compose.yml"), encoding="utf-8") as f:
+            app = yaml.safe_load(f)["services"]["app"]
+        for kind, need in (("Docker Compose", "docker compose exec app"), ("CasaOS", f"docker exec -it {app['container_name']} "),
+                           ("TrueNAS", "docker exec -it"), ("Unraid", "docker exec -it -u 99:100 Sanguity "), ("all-in-one", "docker exec -it")):
+            row = next((l for l in part.splitlines() if l.startswith("|") and kind in l.split("|")[1]), "")
+            self.assertIn(need, row, kind)
+            self.assertIn("-m server.manage", row, kind)
+
+    def test_the_casaos_restore_uses_the_apps_own_folders(self):
+        block = re.search(r"\*\*Restoring on CasaOS:\*\*.*?```sh\n(.*?)```", self.readme, re.S).group(1)
+        self.assertIn("server.manage restore /backups/", block)
+        given = dict(reversed(v.split(":")) for v in re.findall(r"-v (\S+)", block))
+        with open(os.path.join(ROOT, "deploy", "casaos", "Sanguity", "docker-compose.yml"), encoding="utf-8") as f:
+            setup = yaml.safe_load(f)["services"]["setup"]
+        own = {v.split(":")[1]: v.split(":")[0].replace("$AppID", "sanguity") for v in setup["volumes"]}
+        self.assertEqual(given, {k: own[k] for k in ("/data", "/run/secrets/sanguity", "/backups", "/watch")})
+        self.assertIn("**Restoring on TrueNAS:**", self.readme)
+
+
 class UnraidHardening(unittest.TestCase):
     def setUp(self):
         if not HAVE_YAML:
