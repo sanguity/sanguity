@@ -111,6 +111,9 @@ class Connections(unittest.TestCase):
         db = dbm.connect()
         self.pid = prof.create_profile(db, "Robin (fictional)", owner_id=self.uids["robin"])
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uids["kim"], self.pid))
+        # the admin's sign-in counts as just now for each test: an install setting asks for one in the last REAUTH_MINUTES,
+        # and on a slow machine this file takes longer than that
+        db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now(), self.uids["robin"]))
         db.close()
         self.sleeps.clear()
 
