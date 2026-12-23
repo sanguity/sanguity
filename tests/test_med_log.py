@@ -1196,11 +1196,11 @@ class Log(unittest.TestCase):
 
     def test_whats_reminded_is_whats_listed_today_whatever_the_status_and_stop(self):
         """Every status by every kind of stop day, by the records and by the person (a change of the records', of ones they have as
-        completed, an entry of their own): a dose today is reminded, in the calendar feed, on Household and on Today, or on none of
-        them. On hold or completed there's none, on a stop day still to come neither, nor on the stop day."""
+        completed, an entry of their own), alone or with a course of another strength that ends in three days: a dose today is
+        reminded, in the calendar feed, on Household and on Today, or on none of them. On hold or completed there's none, on a stop day still to come neither, nor on the stop day."""
         db = dbm.connect()
         self.addCleanup(db.close)
-        for who in ("records", "a change", "a change of a completed one", "own"):   # (a profile each: Household lists only so many)
+        for who, two in [(w, t) for t in (False, True) for w in ("records", "a change", "a change of a completed one", "own")][:-1]:   # (a profile each: Household lists only so many)
             pid = prof.create_profile(db, "Every status (fictional)", owner_id=self.uid["robin"])
             p, events, details, edits, own, want, why = f"/api/profiles/{pid}/medications", [], {}, [], [], [], {}
             for i, st in enumerate(("Active", "On hold", "Completed", "Stopped", "")):
@@ -1213,11 +1213,15 @@ class Log(unittest.TestCase):
                         events.append({"id": k, "t": D(-30), "k": "med", "title": k + " 5 mg tablet"})
                         details[k] = {"type": "med", "instructions": "1 daily", "status": {"records": st, "a change": "Active"}.get(who, "Completed"),
                                       **({"end": D(stop)} if who == "records" and day else {})}
+                        if two:
+                            events.append({"id": k + "2", "t": D(-20), "k": "med", "title": k + " 1 mg tablet"})
+                            details[k + "2"] = {"type": "med", "instructions": "1 daily", "status": "Active", "end": D(3)}
                         if who != "records" and (st or day):   # (its stop cleared: taken still)
                             edits.append({"key": k.lower(), "was": "", **({"status": st} if st else {}), **({"stop": ""} if st == "Active" else {}), **day})
-                    # one the records have as stopped was over by that record, whatever end they give; with no status given, theirs stands
-                    over = ("On hold", "Completed", *(["Stopped"] if who == "records" else [""] if who == "a change of a completed one" else []))
-                    if st not in over and (st != "Stopped" if stop is None else stop >= 0):
+                    # one the records have as stopped was over by that record, whatever end they give; with no status given, theirs stands.
+                    # With a course beside it: taken still by the records' word, and what a change is of where the other is completed
+                    over = ("On hold", "Completed", *(["Stopped"] if who == "records" else [""] if who == "a change of a completed one" and not two else []))
+                    if two and who == "records" or st not in over and (st != "Stopped" if stop is None else stop >= 0):
                         want.append(k)
             with dbm.transaction(db):
                 records.store(db, pid, {"events": events, "details": details}, "upload")
@@ -1227,10 +1231,32 @@ class Log(unittest.TestCase):
             for b in own:
                 r = self.c["robin"].post(p + "/own", headers=H, json=b)
                 self.assertEqual(r.status_code, 201, (b, r.text))
-            self.scheduled(db, pid, *(e["id"].lower() for e in events), *(m["key"] for m in medications.listing(db, pid) if m["own"]))
+            self.scheduled(db, pid, *(e["id"].lower() for e in events if e["id"] in why), *(m["key"] for m in medications.listing(db, pid) if m["own"]))
             for where, got in zip(("reminded", "calendar", "Household", "Today"), self.places(db, pid)):
-                with self.subTest(who=who, where=where):
+                with self.subTest(who=who, two=two, where=where):
                     self.assertEqual([why[k] for k in got], [why[k] for k in sorted(want)])
+
+    def test_on_hold_is_every_strengths(self):
+        """5 mg, and a 1 mg course that ends in 3 days; On hold or completed by the person, their stop day after that: neither is
+        current, has a dose or is on the emergency card. A strength over before keeps its days; a planned stop leaves both."""
+        from server import emergency
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for status, there in (("On hold", False), ("Completed", False), ("Stopped", True)):
+            with self.subTest(status=status):
+                pid = prof.create_profile(db, "Two on hold (fictional)", owner_id=self.uid["robin"])
+                one = lambda i, n, mg, **k: ({"id": i, "t": D(n), "k": "med", "title": f"Fictorin {mg} mg tablet"}, {"type": "med", "instructions": f"take {mg}", "status": "Active", **k})   # noqa: E731
+                rows = [one("a", -60, 2, end=D(-40)), one("b", -30, 5), one("c", -20, 1, end=D(3))]
+                with dbm.transaction(db):
+                    records.store(db, pid, {"events": [e for e, _ in rows], "details": {e["id"]: d for e, d in rows}}, "upload")
+                self.scheduled(db, pid, "fictorin")
+                r = self.c["robin"].put(f"/api/profiles/{pid}/medications/listed", headers=H, json={"key": "fictorin", "status": status, "stop": D(9), "was": ""})
+                self.assertEqual(r.status_code, 200, r.text)
+                (m,) = self.c["robin"].get(f"/api/profiles/{pid}/data").json()["medications"]
+                got = self.places(db, pid)
+                self.assertEqual((medications.current(m, D(0)), m["stop"], got), (there, D(9), [["Fictorin"] * there] * len(got)))
+                self.assertEqual([(s["from"], s["to"]) for s in m["spans"]][::2], [(D(-60), D(-40)), (D(-20), D(3))])
+                self.assertEqual(len([x for x in emergency.suggestions(db, pid, self.uid["robin"]) if x["section"] == "medications"]), 2 * there)
 
     def test_a_medicine_on_hold_keeps_its_schedule_and_stop_day(self):
         """On hold with a stop day to come: nothing of it today, and the page says so of its schedule; its status taken away, its doses are back, to that day."""

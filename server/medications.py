@@ -979,6 +979,10 @@ def apply(m, row):
                 at["seen"] = at["to"]
             for s in more:
                 _end(s, ch["stop"], ch.get("reason"), given=planned)
+            if not planned:   # (nor is one taken still whose own end comes before that day: on hold is every strength's)
+                for s in spans:
+                    if s is not at and s["from"] <= ch["stop"] and clock.today().isoformat() < till(s) <= ch["stop"]:
+                        _end(s, till(s), ch.get("reason"), given=False)
         elif _stopped(ch.get("status") or ""):   # marked stopped, whatever end the records give: in every strength
             for s in [at, *(s for s in spans if s is not at and till(s))]:   # (no day given: none ends after the one it's known by)
                 _end(s, min(s["to"] or s["from"], at["to"] or at["from"]), given=False)
