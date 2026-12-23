@@ -1,6 +1,6 @@
 /* Sanguity · family history (#1134; server/family.py). DATA.familyHistory: each relative's entry as a record says it
    (FHIR's FamilyMemberHistory, a C-CDA's Family History section) or one of your own ("own": {id, by, at}); grouped here
-   by relative, its relation and name. DATA.hiddenFamily: the records' entries hidden by hand. The Overview's Health
+   by relative, its relation and name, and which of several with no name it is ("apart", the server's). DATA.hiddenFamily: the records' entries hidden by hand. The Overview's Health
    record lists each relative (ovFamily); one opens in the drawer with its entries, each saying where it's from, and for
    owners and editors Edit and Remove on their own and Hide on the records' (which are never edited: they say what the
    record says). Add a relative opens the form in the drawer. Facts as recorded, nothing read into them. Every change's
@@ -9,12 +9,18 @@
 "use strict";
 const FAM_RELATIONS = ["Mother", "Father", "Sister", "Brother", "Daughter", "Son", "Maternal grandmother", "Maternal grandfather",
   "Paternal grandmother", "Paternal grandfather", "Aunt", "Uncle", "Cousin", "Half-sister", "Half-brother", "Niece", "Nephew"];
-const famOf = x => [x.relation, x.name].map(v => String(v || "").trim().toLowerCase()).join("|");
+const famOf = x => [x.relation, x.name, x.apart].map(v => String(v || "").trim().toLowerCase()).join("|");
+const famNow = x => (DATA.familyHistory || []).find(y => y.key === x.key) || x;   // the entry as the records have it now
 const famWho = x => x.name ? `${x.relation} (${x.name})` : x.relation;
 const famCond = c => c.name + [c.onset ? `onset age ${c.onset}` : "", c.death ? "contributed to death" : ""].filter(Boolean).map(w => ` (${w})`).join("");
+/* where a relative's entries differ, the newest's, or deceased where one has no date to tell by (family.py status) */
 function famStatus(xs) {
-  const a = xs.find(x => x.deathAge), d = xs.find(x => typeof x.deceased === "boolean");
-  return a ? `Deceased, age ${a.deathAge}` : d ? (d.deceased ? "Deceased" : "Living") : "";
+  const day = x => String(x.date || "").slice(0, 10) || (x.own?.changed || x.own?.at ? new Date((x.own.changed || x.own.at) * 1000).toISOString().slice(0, 10) : "");
+  const told = xs.filter(x => typeof x.deceased === "boolean" || x.deathAge).map(x => ({day: day(x), dead: !!(x.deceased || x.deathAge)}));
+  if (!told.length) return "";
+  const last = told.reduce((a, b) => b.day > a.day ? b : a).day, by = told.every(x => x.day) ? told.filter(x => x.day === last) : told;
+  const age = xs.find(x => x.deathAge)?.deathAge;
+  return !by.some(x => x.dead) ? "Living" : age ? `Deceased, age ${age}` : "Deceased";
 }
 function famGroups() {
   const g = new Map();
@@ -58,7 +64,7 @@ function ovFamily() {
       el("span", {class: "mr-says", text: famWho(h)}),
       canEdit() ? el("button", {class: "btn small needs-server", type: "button", text: "Show again", "aria-label": `Show ${famWho(h)} again`, onclick: async () => {
         if (!await famSend("PUT", "hidden", {key: h.key, hidden: false})) return;
-        document.querySelector(`#ovFamily [data-fam="${CSS.escape(famOf(h))}"]`)?.focus();
+        document.querySelector(`#ovFamily [data-fam="${CSS.escape(famOf(famNow(h)))}"]`)?.focus();
         announce(`${famWho(h)} is shown again.`);
       }}) : null)))));
   return card;
@@ -89,13 +95,13 @@ async function famRemove(x) {
   const j = await famSend("DELETE", `own/${x.own.id}`);
   if (!j) return;
   mmAfterGone(toast(`Removed ${famWho(x)}.`, {action: "Undo", onAction: async () => {
-    if (await famSend("POST", "own", j.removed)) { openFamily(famOf(x)); announce(`${famWho(x)} is back.`); }
+    if (await famSend("POST", "own", j.removed)) { openFamily(famOf(famNow(x))); announce(`${famWho(x)} is back.`); }
   }}));
 }
 async function famHide(x) {
   if (!await famSend("PUT", "hidden", {key: x.key, hidden: true})) return;
   mmAfterGone(toast(`Hid ${famWho(x)}: its records are kept. Hidden, under Family history, shows it again.`, {action: "Undo", onAction: async () => {
-    if (await famSend("PUT", "hidden", {key: x.key, hidden: false})) { openFamily(famOf(x)); announce(`${famWho(x)} is shown again.`); }
+    if (await famSend("PUT", "hidden", {key: x.key, hidden: false})) { openFamily(famOf(famNow(x))); announce(`${famWho(x)} is shown again.`); }
   }}));
 }
 
@@ -131,7 +137,7 @@ function famEditForm(x) {
     el("div", {class: "jwhen"}, field("status", "Living or deceased", status, st), field("deathAge", "Age at death (optional)", text(40, {inputmode: "numeric"}), x?.deathAge)),
     field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: 2000}), x?.note),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: x ? "Save" : "Add relative"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); x ? openFamily(famOf(x)) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); x ? openFamily(famOf(famNow(x))) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   const refused = fieldBad(msg);   // (util-app.js: said under the field, which is marked)
   form.onsubmit = async ev => {
     ev.preventDefault();
@@ -147,7 +153,7 @@ function famEditForm(x) {
     const now = () => (DATA.familyHistory || []).find(y => y.own?.id === x.own.id);
     const at = drawerNow(), j = await famSend(x ? "PUT" : "POST", x ? `own/${x.own.id}` : "own", out, msg, x && (() => now() ? famEditForm(now()) : closeDrawer()));
     if (!j) return;
-    if (drawerSaved(form, at)) openFamily(famOf(out));   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
+    if (drawerSaved(form, at)) openFamily(famOf((DATA.familyHistory || []).find(y => y.own?.id === (x ? x.own.id : j.id)) || out));   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(x ? "Saved." : `${famWho(out)} added.`);
   };
   body.append(form);
