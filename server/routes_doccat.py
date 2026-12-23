@@ -116,13 +116,14 @@ class Details(BaseModel):
 
 def _changed_since(db, pid, eid, key, sent, was):
     """{field: what it holds now} of the fields sent that someone changed since the page read them (was), to something
-    other than what's sent. The Kind only once it's picked, and Title and Date as the record eid is shown."""
+    other than what's sent. The Kind only once it's picked, and Title and Date as the record eid is shown (a Title
+    without the spaces at its ends, as the page sends it)."""
     have = doccat.row(db, pid, key)
     now = {k: v for k, v in (have["body"] if have else {}).items() if k in was}
     if "title" in was or "date" in was:
         e = next((e for e in json.loads(records.served(db, pid) or b"{}").get("events") or [] if e.get("id") == eid), {})
-        now.update({k: v for k, v in (("title", e.get("title")), ("date", str(e.get("t") or "")[:10])) if k in was})
-    return {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k)) and (now.get(k) or "") not in (was[k] or "", (sent[k] or "").strip())}
+        now.update({k: v for k, v in (("title", str(e.get("title") or "").strip()), ("date", str(e.get("t") or "")[:10])) if k in was})
+    return {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k)) and (now.get(k) or "") not in ((was[k] or "").strip(), (sent[k] or "").strip())}
 
 
 def _clock(db, pid, e):
