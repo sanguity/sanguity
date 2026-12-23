@@ -293,6 +293,66 @@ class Parse(Tmp):
         again = epic.parse(reg.files_in(d))
         self.assertEqual([s["key"] for s in out["data"]["labs"]], [s["key"] for s in again["data"]["labs"]])
 
+    ORG = "Willowbrook Health System"
+
+    def clinical_record(self, day, warfarin, afib, extra="", med_id="m1"):
+        """A fictional visit record of that day: its lists of medicines, problems, allergies and vaccines, each visit's
+        the same but for what changed."""
+        entry = lambda x: f"<entry>{x}</entry>"   # noqa: E731
+        section = lambda code, title, body: f'<component><section><code code="{code}" codeSystem="2.16.840.1.113883.6.1"/><title>{title}</title>{body}</section></component>'   # noqa: E731
+        med = lambda name, i, sig, st, low: entry(   # noqa: E731
+            f'<substanceAdministration classCode="SBADM" moodCode="EVN"><id root="1.2.3" extension="{i}"/><text>{sig}</text><statusCode code="{st}"/>'
+            f'<effectiveTime xsi:type="IVL_TS">{low}</effectiveTime><consumable><manufacturedProduct><manufacturedMaterial><code displayName="{name}"/>'
+            '</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>')
+        act = lambda i, st, obs: entry(f'<act classCode="ACT" moodCode="EVN"><id root="1.2.4" extension="{i}"/><statusCode code="{st}"/><entryRelationship typeCode="SUBJ">{obs}</entryRelationship></act>')   # noqa: E731
+        low = '<low value="20250110"/>'
+        body = (section("10160-0", "Medications", med("Warfarin 5 mg tablet", med_id, warfarin[1], warfarin[0], low) + med("Vitamin D", "m2", "", "active", '<low nullFlavor="UNK"/>'))
+                + section("11450-4", "Problems", act("p1", afib, f'<observation><effectiveTime>{low}</effectiveTime><value xsi:type="CD" code="49436004" displayName="Atrial fibrillation"/></observation>'))
+                + section("48765-2", "Allergies", act("a1", "active", f'<observation><effectiveTime>{low}</effectiveTime><participant typeCode="CSM"><participantRole><playingEntity>'
+                                                      '<code code="7980" displayName="Penicillin G"/></playingEntity></participantRole></participant></observation>'))
+                + section("11369-6", "Immunizations", entry('<substanceAdministration classCode="SBADM" moodCode="EVN"><id root="1.2.5" extension="i1"/><effectiveTime value="20251002"/>'
+                                                            '<consumable><manufacturedProduct><manufacturedMaterial><code displayName="Influenza vaccine"/></manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>'))
+                + extra)
+        return ('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><templateId root="2.16.840.1.113883.10.20.22.1.1"/>'
+                f'<effectiveTime value="{day}"/><custodian><assignedCustodian><representedCustodianOrganization><name>{self.ORG}</name></representedCustodianOrganization></assignedCustodian></custodian>'
+                f'<component><structuredBody>{body}</structuredBody></component></ClinicalDocument>')
+
+    def with_records(self, *records):
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        for i, x in enumerate(records):
+            with open(os.path.join(d, "visit-records", f"DOCV{i}.XML"), "w", encoding="utf-8") as f:
+                f.write(x)
+        out = epic.parse(reg.files_in(d))
+        self.assertEqual(reg.check(out, reg.files_in(d)), [])
+        return out
+
+    def test_the_visit_records_medicines_problems_allergies_and_vaccines_are_read(self):
+        """They were dropped without a word. Each visit record repeats the lists: each is kept once, as the latest visit
+        has it, whatever order the files come in; what isn't read is named."""
+        plan = ('<component><section><code code="18776-5"/><title>Plan of Treatment</title><entry><act/></entry></section></component>')
+        march, june = (self.clinical_record("20260314", ("active", "1 daily"), "active"),
+                       self.clinical_record("20260614", ("completed", "1 daily"), "completed", plan))
+        for order in ((march, june), (june, march)):
+            out = self.with_records(*order)
+            d = out["data"]
+            got = [(e["k"], e["title"], d["details"][e["id"]].get("status") or "") for e in d["events"] if e["k"] in ("med", "immunization")]
+            self.assertEqual(sorted(got), [("immunization", "Influenza vaccine", ""), ("med", "Warfarin 5 mg tablet", "Completed")])
+            self.assertEqual(sorted((p["name"], p["status"], p["src"]) for p in d["problems"]),
+                             [("Allergy: Penicillin G", "Active", self.ORG), ("Atrial fibrillation", "Resolved", self.ORG)])
+            keyed = [e for e in d["events"] if e["k"] in ("med", "immunization")] + d["problems"]
+            self.assertTrue(all(x["key"].startswith("epic-mychart:1.2.") and x["ver"] == {"source": self.ORG} for x in keyed), keyed)
+            self.assertEqual(out["warnings"][:2], [   # (then the fixture's own)
+                "The visit records: left out Vitamin D: it has no start date. Add it under Medications, with the date it was started, to keep it.",
+                "The visit records' sections Sanguity doesn't read were left out: Plan of Treatment (1 entry)."])
+
+    def test_a_medicine_whose_directions_changed_is_the_latest_visits(self):
+        old = self.clinical_record("20260314", ("active", "1 daily"), "active")
+        d = self.with_records(old, self.clinical_record("20260614", ("active", "half daily"), "active"))["data"]
+        meds = [d["details"][e["id"]]["instructions"] for e in d["events"] if e["k"] == "med"]
+        self.assertEqual(meds, ["half daily"], "one record by its id: as the latest visit has it")
+        d = self.with_records(old, self.clinical_record("20260614", ("active", "half daily"), "active", med_id="m9"))["data"]
+        self.assertEqual(sorted(d["details"][e["id"]]["instructions"] for e in d["events"] if e["k"] == "med"), ["1 daily", "half daily"], "two records")
+
     def test_provider_comments_are_their_text(self):
         """(#1227) a provider comment is shown as its words, not as the JSON object the export holds it in: the lab
         drawer showed {"text": " White count a little high; recheck in a month. "}. A plain string comment is kept as

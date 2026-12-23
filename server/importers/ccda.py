@@ -359,13 +359,18 @@ class Doc:
                 yield sec
 
 
+def _rows(sec):
+    """The rows of a section's table, its heading's aside: how many it lists where it has no entries."""
+    return sum(1 for tr in sec.iterfind("h:text//h:tr".replace("h:", H)) if _f(tr, "h:td") is not None)
+
+
 def unread_sections(doc, read=SECTIONS):
     """Counter {title: entries} of the document's sections of kinds other than `read` (SECTIONS' names): what its
     importer leaves out, to be said (sections_said). One with text alone counts 0; one with nothing in it, or that says
     it has no information, isn't listed, nor one with neither a title nor a name for its code."""
     known, n = {id(s) for kind in read for s in doc.sections(kind)}, collections.Counter()
     for sec in doc.root.iter(H + "section"):
-        entries, title = len(_all(sec, "h:entry")), _txt(_f(sec, "h:title")) or doc.name(_f(sec, "h:code"))
+        entries, title = len(_all(sec, "h:entry")) or _rows(sec), _txt(_f(sec, "h:title")) or doc.name(_f(sec, "h:code"))
         if id(sec) not in known and title and not sec.get("nullFlavor") and (entries or _txt(_f(sec, "h:text"))):
             n[title[:60]] += entries
     return n
@@ -652,6 +657,7 @@ def _vitals(doc, out):
 
 
 def _meds(doc, out):
+    """Medications into out; the names of those left out, having no start date (undated_said)."""
     skipped = []   # (#1432) named in the note, so the review says which
     for sec in doc.sections("meds"):
         for sa in sec.iter(H + "substanceAdministration"):
@@ -690,10 +696,13 @@ def _meds(doc, out):
                 det["rxnorm"] = code.get("code")
             out.add(t, "med", name, " · ".join(x for x in [instr, status] if x), det,
                     key=_idkey(sa) or _hkey(t, "med", det.get("rxnorm") or name, instr))
-    if skipped:   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
-        one = len(skipped) == 1
-        out.warnings.append(f"{doc.rel}: left out {', '.join(dict.fromkeys(skipped))}: {'it has' if one else 'they have'} no start date. "
-                            f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
+    return skipped
+
+
+def undated_said(where, skipped):   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
+    one = len(skipped) == 1
+    return (f"{where}: left out {', '.join(dict.fromkeys(skipped))}: {'it has' if one else 'they have'} no start date. "
+            f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
 
 
 def _problem_rows(doc, kind):
@@ -934,7 +943,8 @@ def parse(files):
         _visits(doc, out)
         _results(doc, out)
         _vitals(doc, out)
-        _meds(doc, out)
+        if undated := _meds(doc, out):
+            out.warnings.append(undated_said(doc.rel, undated))
         _problems(doc, out)
         _allergies(doc, out)
         _immunizations(doc, out)

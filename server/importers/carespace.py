@@ -10,7 +10,8 @@ The export is a folder (often zipped, sometimes inside a folder of its own) laid
 Lab results become one hidden `labitem` per panel and day under a `lab` day event, and a chart series for each test,
 named as lab-aliases.json names it where it knows the test and as the export does where it doesn't (#851: those were
 left in the drawer alone), a value that isn't a number among its text results. The C-CDA's narrative tables give visits (future ones become `upcoming`), medications,
-problems and vitals; weights go to `clinicWeights`. build.py reads a CareSpace export through this module, with
+problems and vitals, its entries allergies, vaccines and family history, and any other section is named as left out;
+weights go to `clinicWeights`. build.py reads a CareSpace export through this module, with
 the clinic's name and tag from sources.json (parse's org= and tag=).
 
 The organisation is the C-CDA's custodian (or its author's organisation). An export that names neither is
@@ -39,6 +40,8 @@ CCDS = ("carespace_ccd_full.xml", "carespace_ccd.xml")   # first found wins
 MAX_BYTES = ccda.MAX_BYTES   # each file, as a C-CDA (#1218: parsed at about 22 times its size)
 H = "{urn:hl7-org:v3}"
 NS = {"h": "urn:hl7-org:v3"}
+
+TABLES = ("ENCOUNTERS", "PROCEDURES", "MEDICATIONS", "PROBLEMS", "VITAL SIGNS", "RESULTS")   # sections read by their tables; the results are the api/'s
 
 VITALS = [("Body weight", "Weight", "lb"), ("Body height", "Height", "in"), ("Body temperature", "Temperature", "°F"),
           ("Heart rate", "Heart rate (clinic)", "bpm"), ("Systolic", "Blood pressure, systolic", "mmHg"),
@@ -270,7 +273,7 @@ def parse(files, org=None, tag=None):
             key=f"{NAME}:labday:{day}", abn=sum(1 for rows in pans.values() for r in rows if r[4]) or None, src=tag)
 
     # ---- the C-CDA: weights in its entries, then its narrative tables
-    upcoming, problems = [], []
+    upcoming, problems, family = [], [], []
     if ccd is None:
         warnings.append("The export has no carespace_ccd.xml, so only its lab results and documents were read "
                         "(no visits, medications, problems or vitals).")
@@ -333,6 +336,26 @@ def parse(files, org=None, tag=None):
                 add(iso(d), "med", r.get("Medications", "Medication"), " · ".join(x for x in [r.get("Instructions"), r.get("Status")] if x),
                     {"type": "med", "instructions": r.get("Instructions"), "status": r.get("Status"), "src": org},
                     key=hkey("med", d, r.get("Medications"), r.get("Instructions"), r.get("Status")))
+        doc, coded = ccda.Doc(ccd_rel, ccd), ccda._Out()   # allergies, vaccines and family history: where they have entries
+        doc.org = doc.src = org
+        for read in (ccda._allergies, ccda._immunizations, ccda._family):
+            read(doc, coded)
+        for x in coded.events + coded.problems + coded.family:
+            x["key"] = NAME + x["key"][len("ccda"):]
+            if said and ":h:" not in x["key"]:   # (#968) named by its own id: whose it is
+                x["ver"] = {"source": said}
+        for e in coded.events:
+            add(e["t"], e["k"], e["title"], e["sub"], coded.details.get(e["id"]), key=e["key"], ver=e.get("ver"))
+        family = coded.family
+        read = {k for k, had in (("allergies", coded.problems), ("immunizations", coded.events), ("family", family)) if had}
+        unread = {t: n for t, n in ccda.unread_sections(doc, read | {"results"}).items() if t.upper() not in TABLES}
+        for sec in ccd.iter(H + "section"):   # a section of weights alone is read, whatever its title
+            if any(c.get("code") == "29463-7" for at in ("h:entry/h:observation/h:code", "h:entry/h:organizer/h:component/h:observation/h:code")
+                   for c in sec.iterfind(at, NS)):
+                unread.pop(_text(sec.find("h:title", NS))[:60], None)
+        if unread:
+            warnings.append(f"The export's sections Sanguity doesn't read were left out: {ccda.sections_said(unread)}. "
+                            "Add what you need from them by hand.")
         prob_keys = set()
         for r in _table(ccd, "PROBLEMS"):
             p = {"name": r.get("Problem"), "type": r.get("Problem Type"), "date": ymd(r.get("Date Observed")),
@@ -343,6 +366,7 @@ def parse(files, org=None, tag=None):
                 continue
             prob_keys.add(p["key"])
             problems.append(p)
+        problems += coded.problems
         for r in _table(ccd, "VITAL SIGNS"):
             obs, d = r.get("Observation", ""), ymd(r.get("Date Recorded"))
             m = re.match(rf"\s*({NUMBER})\s*([a-zA-Z%/]*)", r.get("Value", ""))   # "72 bpm", "98,6 F": by number_text (#870)
@@ -398,5 +422,5 @@ def parse(files, org=None, tag=None):
     order = sorted(events, key=lambda e: e["t"])
     return {"data": {"source": f"CareSpace export · {org}", "events": order, "details": details, "labs": series,
                      "upcoming": upcoming, "problems": problems, "costs": [],
-                     "clinicWeights": sorted(clinic_w.values())},
+                     "clinicWeights": sorted(clinic_w.values()), **({"familyHistory": family} if family else {})},
             "warnings": warnings}
