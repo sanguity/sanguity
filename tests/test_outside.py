@@ -789,7 +789,7 @@ class View(unittest.TestCase):
         for current, latest, newer in (("0.4.0-rc.1", "0.4.0", True), ("0.4.0-rc.1", "0.4.1", True), ("0.4.0-rc.1", "0.3.7", False),
                                        ("0.4.0", "0.4.0", False), ("0.4.0", "0.4.1", True), ("nightly", "0.4.0", False)):
             dbm.meta_set(db, updates.META, json.dumps({"checked": dbm.now(), "latest": latest, "url": updates.RELEASES_PAGE}))
-            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": current}), mock.patch.object(updates, "on", lambda: True):
+            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": current}), mock.patch.object(updates, "on", lambda: True):   # weakened: the switch only, on; the versions compared run unmocked
                 self.assertIs(updates.state(db)["newer"], newer, (current, latest))
 
     def test_one_click_update_is_listed_with_the_update_check(self):   # #1598
