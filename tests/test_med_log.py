@@ -1253,6 +1253,44 @@ class Log(unittest.TestCase):
                 self.assertEqual(page_js("(() => { DATA = %s; medsLoad(); return mrState(mrAll(MEDS[0])[0], MEDS[0]).text; })()" % json.dumps({k: data.get(k) for k in ("medications", "reminders")}), PAGE_FILES, PAGE + "var WATCH = null;"),
                                  "Remind me on: in the calendar feed" if there else "Not on Today or in the calendar feed while its status is On hold")
 
+    def test_undo_of_started_again_keeps_the_moment_stopped_taking_was_pressed(self):
+        """Stopped taking today, Started again today, Undo: the rest of today's doses stay off, as before Started again. Stopped again
+        and both undone, the same; Undo of Stopped taking itself brings them back."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Undo (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "a", "t": D(-30), "k": "med", "title": "Fictorin 5 mg tablet"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+        self.scheduled(db, pid, "fictorin", at="23:59")
+
+        def press(what):
+            r = self.c["robin"].post(f"/api/profiles/{pid}/medications/{what}", headers=H, json={"key": "fictorin", "day": D(0), **({"ahead": False} if what == "stopped" else {})})
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()["was"]
+
+        def undo(was):
+            self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/medications/taking", headers=H, json={"key": "fictorin", "was": was}).status_code, 200)
+
+        def listed(there):
+            got = self.places(db, pid)
+            self.assertEqual([got[0], *got[2:]], [["Fictorin"] * there] * (len(got) - 1))
+        listed(True)
+        first = press("stopped")
+        listed(False)
+        second = press("again")
+        listed(True)
+        undo(second)
+        listed(False)
+        second = press("again")
+        third = press("stopped")
+        listed(False)
+        undo(third)
+        listed(True)
+        undo(second)
+        listed(False)
+        undo(first)
+        listed(True)
+
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_stopped_taking_hides_a_line_of_another_clocks_doses_too(self):
         """Stopped taking pressed at 02:00 for today, a line on Los Angeles time (still yesterday there): none of its doses that day
