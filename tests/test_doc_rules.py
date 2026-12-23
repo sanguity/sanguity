@@ -1374,6 +1374,16 @@ class Applying(RouteCase):
         self.assertNotIn("from", docs["Paper 2"])
         self.assertEqual((docs["Paper 3"]["kind"], docs["Paper 3"]["tags"]), ("other", []))
 
+    def test_undo_once_the_rules_tag_was_deleted(self):
+        before = {t: (d["kind"], d.get("from"), d["tags"]) for t, d in self.docs().items()}
+        with dbm.transaction(db):
+            tag = doccat.make_tag(db, self.pid, "Soon gone (fictional)", 3)["id"]
+        rule = self.make_rule(tags=[tag])
+        u = self.apply(False, rid=rule).json()["undo"]
+        self.assertEqual(self.call("eddie", "DELETE", f"/api/profiles/{self.pid}/doc-tags/{tag}").status_code, 200)
+        self.assertEqual(self.undo(u, rid=rule).json(), {"restored": 12, "kept": 0})
+        self.assertEqual({t: (d["kind"], d.get("from"), d["tags"]) for t, d in self.docs().items()}, before)
+
     def test_a_forged_undo(self):
         u = self.apply(False).json()["undo"]
         b = self.make_rule(words="Another phrase entirely")
