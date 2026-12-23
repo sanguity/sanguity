@@ -73,7 +73,7 @@ const docWaiting = () => docList?.docs && docList.pid === PROFILE?.id ? docList.
 function docWaitWatch() {
   if (!docList?.docs || docList.pid !== PROFILE?.id) return;   // (a list on its way: looked at once it's here, the time as it was)
   const ids = docWaiting();
-  if (!ids.length || docWait && docWait.pid !== PROFILE.id) { clearTimeout(docWait?.timer); docWait = null; }
+  if (docWait && (!ids.length || docWait.pid !== PROFILE.id)) { clearTimeout(docWait.timer); docWait = null; docWaitSaid(); }
   if (ids.length) {
     if (!docWait || ids.some(i => !docWait.ids.has(i))) {   // one more to wait for: the time starts again
       clearTimeout(docWait?.timer);
@@ -81,7 +81,7 @@ function docWaitWatch() {
       docWaitSaid();
     }
     docWaitPlan();
-  } else docWaitSaid();
+  }
 }
 function docWaitSaid() {
   if (!docUI) return;
