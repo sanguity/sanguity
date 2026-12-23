@@ -793,6 +793,10 @@ class Unread(_Files, unittest.TestCase):
         self.assertEqual(self.unread_of(self.folder("Epic", self.EPIC)), [])
         self.assertEqual(self.unread_of({"apple.zip": apple, **self.folder("Epic", self.EPIC)}), ["Epic"])
 
+    def test_a_zip_in_a_dropped_folder_is_named_as_the_zip(self):
+        got = self.unread_of({"My records/export.xml": self.APPLE, "My records/clinic.zip": self.zip_of(self.EPIC)})
+        self.assertEqual(got, ["My records/clinic.zip"])
+
     def test_a_file_or_export_deep_in_a_dropped_folder(self):
         got = self.unread_of({"My records/summary.xml": self.CCD, "My records/UHC/claims.json": self.CLAIMS,
                               **self.folder("My records/Sanguity export", EMPTY_EXPORT)})
