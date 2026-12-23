@@ -1580,6 +1580,10 @@ def todays_database():
     return os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db"))
 
 
+NO_COMPOSE = "On Unraid or TrueNAS: stop the app, then run it as Backup and restore in the README shows."
+HOW_TO_RUN = "With Docker Compose: docker compose run --rm --no-deps app python -m server.manage restore ... " + NO_COMPOSE
+
+
 def unfinished_words(state):
     """What happened to a restore stopped before it finished, and how to finish it or go back."""
     path = os.path.join(config.DATA_DIR, UNDER_WAY)
@@ -1593,13 +1597,13 @@ def unfinished_words(state):
     said = f"A restore of {state.get('backup') or 'a backup'} is under way here, or was stopped before it finished"
     if not os.path.isdir(aside):
         return (f"{said}, and {aside}, where it moved the data that was here, isn't there any more. Nothing starts on what is "
-                "left. Put that folder back if you have it, or restore a backup: python -m server.manage restore ARCHIVE.")
+                "left. Put that folder back if you have it, or restore a backup: python -m server.manage restore ARCHIVE. " + HOW_TO_RUN)
     was = (f"The data from before it is kept in {aside}, and nothing deletes it" if state["existed"] else
            "There was no data here before it")
     return (f"{said}, so the data folder may hold only part of the data, and nothing starts on it. {was}. If that restore "
             "still runs, wait for it. Otherwise, with the app stopped, either run the restore again (it first puts back what "
-            "was here, then restores), or go back to how it was before: python -m server.manage restore --put-back. In "
-            "Docker: docker compose run --rm --no-deps app python -m server.manage restore ...")
+            "was here, then restores), or go back to how it was before: python -m server.manage restore --put-back. "
+            + HOW_TO_RUN)
 
 
 def refuse_unfinished():
@@ -1694,7 +1698,7 @@ def put_back_unfinished():
 
 
 RUNNING = ("The app is running, or another restore is. Stop it first (docker compose stop app, or stop the app in TrueNAS), "
-           "then restore with: docker compose run --rm --no-deps app python -m server.manage restore ...")
+           "then restore with: docker compose run --rm --no-deps app python -m server.manage restore ... " + NO_COMPOSE)
 REPLACES = ("sanguity.db", "sanguity.db-wal", "sanguity.db-shm", *CONTENTS)   # what a restore moves aside, by name
 
 

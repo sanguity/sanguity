@@ -1452,6 +1452,40 @@ then still asks it to). Where the app can't write `WATCH_DIR/keys/`, the restore
 `before-restore-<time>/` folders, and the app deletes it 30 days after the restore too, or sooner with **Delete now**
 (the backup still has it).
 
+**If a restore is cut off** (the power, a full disk, a closed terminal), Sanguity doesn't start on what is left, which may
+be only part of the data: its log says so and names the `before-restore-<time>/` folder that holds what was here, which
+nothing deletes meanwhile. With the app stopped, run the same restore again, which first puts back what was here, or only
+go back to how it was before:
+
+```sh
+docker compose stop app web receiver
+docker compose run --rm --no-deps app python -m server.manage restore --put-back
+docker compose up -d
+```
+
+On Unraid:
+
+```sh
+docker stop Sanguity
+docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdata/sanguity-key:/run/secrets/sanguity \
+  -v /mnt/user/appdata/sanguity/backups:/backups -v /mnt/user/appdata/sanguity/watch:/watch ghcr.io/sanguity/sanguity \
+  python3 -m server.manage restore --put-back
+docker start Sanguity
+```
+
+On TrueNAS, stop Sanguity under Apps, run that `docker run` command in System → Shell (with `sudo`) with the app's own Data,
+Encryption Key, Backups and Watch Data folders and the version it runs (`ghcr.io/sanguity/sanguity:X.Y.Z`), then start it again.
+
+**Loading an export into a profile** (`server.manage import`, with the zip in the backups folder and the profile's number
+from `server.manage list`) replaces what the profile has. When it has records, documents or settings of its own, the
+command says so and asks for a typed yes; `--yes` answers for it in a script, where nobody can type:
+
+```sh
+docker compose exec app python -m server.manage import N /backups/EXPORT.zip
+docker exec -it -u 99:100 Sanguity python3 -m server.manage import N /backups/EXPORT.zip   # Unraid
+sudo docker exec -it ix-sanguity-app-1 python3 -m server.manage import N /backups/EXPORT.zip   # TrueNAS (docker ps has the name)
+```
+
 **Restoring on another machine** needs the `auth/data_key` the backup was made with: put it in place first. With off-site copies, `recover-offsite` puts the key in place (Off-site copies → Recovering on a new machine).
 A restore checks the key opens the backup, by a sealed file in it or, when it has none, by its database, and refuses before replacing anything if it doesn't.
 

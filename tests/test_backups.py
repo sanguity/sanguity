@@ -3879,6 +3879,7 @@ class Backups(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 backup.refuse_unfinished()
             self.assertIn("There was no data here before it", str(cm.exception.code))
+            self.assertIn("On Unraid or TrueNAS: stop the app, then run it as Backup and restore in the README shows.", str(cm.exception.code))
             with contextlib.redirect_stdout(io.StringIO()):
                 manage.run(["restore", "--put-back", "--yes"])
             self.assertEqual(set(os.listdir(folder)) - {"app.lock"}, set())
