@@ -430,6 +430,23 @@ class Layouts(Written):
         self.assertEqual(([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]), ([14.2], ["1l.9"]))
         self.assertEqual(out["warnings"], ["1 value isn't a number, so it was kept as a text result, not charted: n.csv line 2 ('1l.9')."])
 
+    def test_a_flag_word_after_the_number_is_its_flag(self):
+        def read(value, unit="mmol/L", rng="3.5 - 5.1", flag=""):
+            row = {"test": "Probe", "date": "2025-01-01", "value": value, "unit": unit, "range": rng, "flag": flag}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"], r["flag"]
+        for word, flag in (("A", "A"), ("AA", "A"), ("Abnormal", "A"), ("Critical", "A"), ("N", ""), ("Normal", ""), ("HI", "H"), ("LO", "L"), ("h", "H"),
+                           ("H*", "H"), ("(H)", "H"), ("Critical High", "H"), ("Panic low", "L"), ("H", "H"), ("low", "L")):
+            for value, unit in ((f"4.1 {word}", "mmol/L"), (f"4.1 mmol/L {word}", "mmol/L"), (f"4.1 mmol/L {word}", ""), (f"4.1 {word} mmol/L", "")):
+                self.assertEqual(read(value, unit), (4.1, "mmol/L", flag), (value, unit))
+        self.assertEqual(read("5.9 A"), (5.9, "mmol/L", "H"), "placed by the range")
+        self.assertEqual(read("4.1 A", flag="L")[2], "L", "the flag column first")
+        self.assertEqual(read("4.1 N", unit=""), (4.1, "", ""))
+        for value, unit, got in (("30 mg/24 h", "", (30, "mg/24 h", "H")), ("2 l", "", (2, "l", "L")), ("2 L", "L", (2, "L", "L")), ("5 h", "", (5, "h", ""))):
+            self.assertEqual(read(value, unit), got, "a unit, not a flag")
+        for value in ("9 or 90 A", "4.1 final", "13.8 see note 2", "4.1 yes", "4.1 no", "4.1 y", "1l.9 A", "4.1 A 5.2"):
+            self.assertIsNone(read(value)[0], value)
+
     # units as a US, a UK and a German sheet write them in the value's own cell, and others labs print
     UNITS = ("g/dL|mg/dL|K/uL|K/mcL|M/mcL|x10^3/mcL|x10E3/uL|x 10(3)/uL|10*3/uL|10*6/uL|x10*3/uL|Thousand/uL|Thousands/uL|Thousand/mcL|"
              "Million/uL|Millions/uL|Mill/uL|cells/mcL|cells/uL|/mcL|/uL|10^3 cells/uL|%|fL|pg|mEq/L|U/L|IU/L|units/L|mcg/dL|ug/dL|ng/mL|pg/mL|"
