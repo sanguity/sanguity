@@ -1969,6 +1969,8 @@ class RecordsRequests(unittest.TestCase):
         self.assertEqual((y["status"], y["received"], y["import"]["id"], y["import"]["records"]), ("received", day, iid, 2))
         self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/requests", headers=H).json()["requests"][0]["import"]["id"], iid)
         self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/requests", headers=H).status_code, 200)
+        listed = {e["id"]: e.get("requests") for e in self.c["lee"].get(f"/api/profiles/{self.pid}/imports").json()["imports"]}
+        self.assertEqual(listed[iid], 1, "Import history says a request stays received, before its Undo")
         r = self.c["lee"].post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
         db = dbm.connect()
         try:

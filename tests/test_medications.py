@@ -2462,7 +2462,7 @@ var drawerHeld = () => false, BODY = new N("div"), drawer = new N("aside"); docu
 { const v = new N("div"); v.id = "view-medications"; document.body.append(v); }
 $ = s => document.querySelector(s); var drawerHead = () => { BODY.replaceChildren(); return BODY; }, showDrawer = () => {}, renderTimeline = () => {}, drawerFacts = () => null, dosesOf = () => [];
 var ckSoloRO = {observe() {}}, ckSpanStrip = () => new N("i"), ckMonth = t => "M" + t, medMineSection = () => [], supplyPart = () => [el("div", {class: "sect", text: "Supply"})], medLogSection = () => [];
-var hideTip = () => {}, doseCounts = () => ({}), canEdit = () => false, shownTabs = () => [], tabHead = () => {}, todayDoses = () => null, supplyCard = () => null, supplyEst = () => null, supplyCurrentSays = () => "", medAddBtn = () => null, medHiddenCard = () => null, importName = () => "";
+var hideTip = () => {}, ckK = () => 1, doseCounts = () => ({}), canEdit = () => false, shownTabs = () => [], tabHead = () => {}, todayDoses = () => null, supplyCard = () => null, supplyEst = () => null, supplyCurrentSays = () => "", medAddBtn = () => null, medHiddenCard = () => null, importName = () => "";
 """
 
     def run_js(self, expr, m):

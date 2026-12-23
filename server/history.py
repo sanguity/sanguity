@@ -172,7 +172,8 @@ def _source(db, cid):
 def entries(db, pid):
     """The profile's imports, newest first: those it has, then (in the same order of time) those undone. "also": how many
     of a live one's allergies, results, problems and other records the file of an import saved since had too
-    (preview.held_by): undone, they go from both, which Undo's question says."""
+    (preview.held_by): undone, they go from both, which Undo's question says. "requests": how
+    many records requests linked to a live one are marked received (they stay so when it's undone, which the question says too)."""
     live = [_entry(db, pid, r) for r in db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE profile_id=?", (pid,))]
     also = {}
     for r in db.execute("""SELECT j.summary FROM jobs j JOIN imports i ON i.id = j.import_id
@@ -180,9 +181,13 @@ def entries(db, pid):
         for iid, n in (json.loads(crypto.dec(r["summary"])).get("held_by") or {}).items():
             n = n if isinstance(n, dict) else {}
             also[int(iid)] = max(also.get(int(iid), {}), n, key=lambda x: sum(x.values()))
+    from . import rec_requests
+    got = rec_requests.received_by(db, pid)
     for e in live:
         if also.get(e["id"]):
             e["also"] = also[e["id"]]
+        if got.get(e["id"]):
+            e["requests"] = got[e["id"]]
     gone = []
     for r in db.execute("SELECT at, by_name, entry FROM import_undos WHERE profile_id=?", (pid,)):
         e = json.loads(crypto.dec(r["entry"]))
