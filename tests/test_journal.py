@@ -1216,6 +1216,18 @@ class Form(unittest.TestCase):
         self.assertIn("Severity 8/10", got[0][1])
         self.assertEqual((got[1], int(got[2])), ("symptom", 8))
 
+    def test_a_part_the_forms_kind_has_no_place_for_is_not_said_to_be_in_it(self):
+        now = {**self.WAS, "severity": 8, "note": "More", "rev": "b"}
+        got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps(now)}, () => pickKind("note")); return [SAID, top()];""")
+        self.assertIn("now in the form: Note.", got[0])
+        self.assertIn("Severity 8/10", got[1], "said with the kind it goes with")
+        # a mood has no photos and no time
+        was = {k: v for k, v in self.WAS.items() if k != "photos"}
+        now = {**was, "t": "2026-05-01T10:15", "photos": [{"id": 3, "alt": "New", "spot": ""}], "rev": "b"}
+        got = self.page(f"""await again({json.dumps(was)}, {json.dumps(now)}, () => {{ pickKind("mood"); field("mood-on").checked = true; type("mood", "4"); }}); return [SAID, top()];""")
+        self.assertNotIn("now in the form", got[0])
+        self.assertIn("Time 10:15; 1 photo", got[1])
+
     def test_what_only_the_other_changed_is_named(self):
         got = self.page(f"""await again({json.dumps(self.WAS)}, {json.dumps({**self.WAS, "severity": 8, "photos": [*self.WAS["photos"], {"id": 3, "alt": "New", "spot": ""}], "rev": "b"})}, () => type("note", "Mine")); return [top(), SAID];""")
         self.assertEqual(got[0], "")
