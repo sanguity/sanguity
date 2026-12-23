@@ -693,6 +693,17 @@ class Suggesting(unittest.TestCase):
         self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment", NAMES), "Crown appointment", "a letterhead's name is who it's from")
         self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment"), "DR. AVERY LIN")
 
+    def test_the_persons_own_name_is_never_the_title(self):
+        me = "Dana Rivera"
+        for line in ("Dana Rivera", "DANA Q. RIVERA", "Rivera, Dana", "Rivera, Dana Q", "Patient: Dana Rivera",
+                     "Patient name: RIVERA, DANA", "Member name: Dana Rivera", "Re: Dana Rivera", "Dear Dana,",
+                     "Dear Ms. Rivera:"):
+            self.assertEqual(docsuggest.title(line + "\nCrown appointment", person=me), "Crown appointment", line)
+        for line in ("Dana Rivera visit summary", "Rivera Dental Care", "Dear patient", "Re: crown appointment"):
+            self.assertEqual(docsuggest.title(line, person=me), line)
+        self.assertEqual(docsuggest.title("Dana Rivera"), "Dana Rivera", "no name known")
+        self.assertEqual(docsuggest.suggest("Patient: Dana Rivera\nCrown appointment", [], T, {}, me), {"title": "Crown appointment"})
+
     def test_what_the_document_has_already_is_left_out(self):
         text = "Crown appointment\nSeen 10/26/2026 by Dr. Lin"
         self.assertEqual(docsuggest.suggest(text, NAMES, T, {"title": "crown appointment", "date": "2026-10-26", "from": ""}),
@@ -988,6 +999,12 @@ class Suggestions(RunCase):
         doc = self.served(got["event"])["doc"]
         self.assertEqual(doc["suggest"], {"date": "2026-10-26", "from": "Dr. Avery Lin", "title": "Crown appointment"})
         self.assertEqual(self.run_state(got["doc"]), 2)
+
+    def test_the_profiles_name_is_never_the_suggested_title(self):
+        got = self.add("own-name.pdf", "A fictional letter with a name on top")
+        self.found(got["doc"], "Member name: Suggestions, Robin\nCrown appointment")
+        docrules.step(db)
+        self.assertEqual(self.served(got["event"])["doc"]["suggest"]["title"], "Crown appointment")
 
     def test_no_suggestion_is_used_without_use_these(self):
         got = self.added("Unused (fictional).pdf")
