@@ -25,10 +25,11 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, settings, uploads   # noqa: E402
+from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, settings, summary, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "tests"))
+import visit_records as V   # noqa: E402
 import ranges_matrix as M   # noqa: E402  (#752's matrix: RESENT, #869)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -1115,6 +1116,37 @@ class Preview(unittest.TestCase):
                 self.save(pid, self.previewed(pid, first)[0])
                 j, _ = self.previewed(pid, later(**other))
                 self.assertEqual(j["duplicates"]["changed"]["kinds"], {"problem": 1}, "the medicine isn't the one here")
+
+    def test_a_visits_file_by_itself_and_its_mychart_export_are_one_of_each(self):
+        """The visit record a person added by itself, the only way to get these before, then the whole MyChart export
+        (and the other way round): its medicines, problems, allergies, vaccines and family history were there twice,
+        each importer naming the same entry another way."""
+        def record(day, warfarin, asthma):
+            meds = [V.med("Aspirin 81 mg", "20250110", i="m2")] + ([V.med("Warfarin 5 mg tablet", "20250110", "1 daily", i="m1")] if warfarin else [])
+            return V.visit(day, V.meds(*meds), V.problems(V.problem("Asthma", "20200101", asthma, i="p1")), V.allergies(V.allergy("Penicillin", "20200101", i="a1")),
+                           V.vaccines(V.vaccine("Flu", "20251002", i="i1")), V.family(V.relative("MTH", ["Stroke"], i="f1")))
+        march, june = record("20260314", True, "active"), record("20260614", False, "completed")
+        export = folder_files(os.path.join(FIX, "epic-mychart", "willowbrook-export"))
+        whole = {**export, "visit-records/v1.xml": march, "visit-records/v2.xml": june}
+
+        def said(pid):
+            d = assembled(pid)
+            return (sorted((m["name"], len(m["spans"]), m["spans"][-1]["status"], m["spans"][-1]["open"]) for m in d["medications"]),
+                    sorted((p["name"], p["status"]) for p in d["problems"]), [e["title"] for e in d["events"] if e["k"] == "immunization"],
+                    [f["relation"] for f in d["familyHistory"]], [m["name"] for m in summary._medications(d, "2026-12-20")])
+        end = ([("Aspirin 81 mg", 1, "Active", True), ("Warfarin 5 mg tablet", 1, "Last on a visit's list 2026-03-14", False)],
+               [("Allergy: Penicillin", "Active"), ("Asthma", "Resolved")], ["Flu"], ["Mother"], ["Aspirin 81 mg"])
+        for name, steps, changed in (("March's file, then the export", ({"v.xml": march}, whole, whole), [0, 2, 0]),
+                                     ("June's file, then the export", ({"v.xml": june}, whole), [0, 0]),
+                                     ("the export, then March's file", (whole, {"v.xml": march}, whole), [0, 0, 0]),
+                                     ("the export, then June's file", (whole, {"v.xml": june}), [0, 0])):
+            with self.subTest(name):
+                pid, n = self.profile(name), []
+                for files in steps:
+                    j, _ = self.previewed(pid, files)
+                    n.append(j["duplicates"]["changed"]["n"])
+                    self.save(pid, j)
+                self.assertEqual((n, said(pid)), (changed, end))
 
     def test_another_servers_record_with_the_same_id_is_added_as_its_own(self):   # #967
         """A FHIR resource's key is its plain id, fhir:<type>/<id>, unless one upload mixes servers: clinic B's export

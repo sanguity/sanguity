@@ -169,7 +169,7 @@ class _Out:
         self.eid += 1
         e = {"id": self.eid, "t": t, "k": kind, "title": title, "sub": sub}
         if key:
-            if key.startswith("ccda:"):          # from ccda._visit(): the same id, under this importer's name
+            if key.startswith("ccda:") and kind in ("visit", "stay"):   # from ccda._visit(): the same id, under this importer's name
                 key = NAME + key[len("ccda"):]
             e["key"] = self.unique(key, t, kind, title, sub)
         if end:
@@ -643,7 +643,7 @@ def _add_lists(out):
             if kind == "events":
                 out.add(x["t"], x["k"], x["title"], x["sub"], det, key=x["key"], ver=x.get("ver"))
             else:
-                key = out.unique(NAME + x["key"][len("ccda"):], kind, *whole, x.get("status"))
+                key = out.unique(x["key"], kind, *whole, x.get("status"))
                 (out.problems if kind == "problems" else out.family).append({**x, "key": key})
     said = []
     for day, meds in sorted(gone.items()):
