@@ -1728,6 +1728,13 @@ class OverviewSaysTrue(unittest.TestCase):
                          "1 of 3 results from the Dec 12, Dec 13 and Dec 14 draws is outside its reference range")
         self.assertEqual(self.says(lab("Potassium", ("10T09", 6.9, 3.5, 5.1, "H")), self.NA)[2], "Nothing from the Dec 14 draw is outside its reference range")
 
+    def test_of_two_results_at_one_time_the_flagged_one_is_the_latest(self):
+        """A spreadsheet with dates alone: magnesium 1.0 (Low) and 2.0 at the same minute, in either order, as the visit summary and share links read them."""
+        low, fine = ["2026-12-14T12:00:00", 1.0, 1.7, 2.4, "L", "1.0"], ["2026-12-14T12:00:00", 2.0, 1.7, 2.4, "", "2.0"]
+        for pts in ([low, fine], [fine, low]):
+            flags, _, _ = self.says({"name": "Magnesium", "unit": "mg/dL", "imp": 3, "pts": pts}, keys=["Magnesium"])
+            self.assertIn("1.0 mg/dL ▼ Low", flags[1:] and flags[1])
+
     def test_a_share_link_says_how_many_tests_came_with_no_range(self):
         one = lambda n, lo, hi, f="": {"label": n, "results": [{"t": "2026-12-14T08:00:00", "value": "7", "lo": lo, "hi": hi, "flag": f}]}   # noqa: E731
         find = lambda *r: self.share_find({"sections": [{"id": "results"}], "results": list(r)})[0]   # noqa: E731
