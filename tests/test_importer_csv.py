@@ -430,6 +430,34 @@ class Layouts(Written):
         self.assertEqual(([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]), ([14.2], ["1l.9"]))
         self.assertEqual(out["warnings"], ["1 value isn't a number, so it was kept as a text result, not charted: n.csv line 2 ('1l.9')."])
 
+    # units as a US, a UK and a German sheet write them in the value's own cell, and others labs print
+    UNITS = ("g/dL|mg/dL|K/uL|K/mcL|M/mcL|x10^3/mcL|x10E3/uL|x 10(3)/uL|10*3/uL|10*6/uL|x10*3/uL|Thousand/uL|Thousands/uL|Thousand/mcL|"
+             "Million/uL|Millions/uL|Mill/uL|cells/mcL|cells/uL|/mcL|/uL|10^3 cells/uL|%|fL|pg|mEq/L|U/L|IU/L|units/L|mcg/dL|ug/dL|ng/mL|pg/mL|"
+             "uIU/mL|mIU/L|mL/min/1.73m2|mL/min/1.73 m2|mL/min/1.73m^2|mL/min/1.73|mm/hr|mg/g creat|ug/mg creat|mcg/mg creat|% of total Hgb|"
+             "% A1c|ng/mL FEU|ug/mL FEU|/HPF|/100 WBC|WBC/hpf|mg/24 h|mg/24 hours|log10 IU/mL|log10 copies/mL|copies/mL|mOsm/kg|sec|seconds|ratio|"
+             "mg/dL calc|S/CO|10^9/L|x 10^9/L|10*9/L|10 9/L|10^12/L|g/L|mmol/L|umol/L|µmol/L|nmol/L|pmol/L|fmol/L|miu/L|mU/L|kU/L|ml/min/1.73m2|"
+             "mg/mmol|mg/mmol Cr|mmol/mol|mmol/mol Hb|ug/L|% HbA1c|% Hb|mm/h|mm/1h|Bil/L|Billion/L|Trillion/L|"
+             "Tsd/µl|Tsd./µl|Mio/µl|Mio./µl|Mrd/l|Gpt/l|Tpt/l|G/l|T/l|Giga/L|Tera/L|mg/dl|µg/l|ng/ml|µU/ml|mU/l|µkat/l|mval/l|mg/g Krea|l/l|"
+             "UI/L|mUI/L|µUI/mL|kIU/L|kUA/L|gm|mg|nmol/min/mL|U/g Hb|lakhs/cumm").split("|")
+    NOT_UNITS = ("or 90|- 5|to 7|(repeat)|, 4.2|x10^3|x 10(3)|10*6|casts|repeat|nicht auswertbar|see note 2|of 3|fasting|O.2 mmol/L|l g/dL|O/L|"
+                 "14 mg/dL|/80 mmHg|/10|n/a|H/L|repeat/14|or 90 mg/dL|- 5/hpf|mg/dL 10 mg/dL|mg/dL see note|mg/dL (repeat)|g/dL or 14|h after a meal/drink").split("|")
+
+    def test_a_unit_in_the_values_cell_is_known_by_its_shape(self):
+        """Where the row has no unit, what follows the number is one by its shape, not only by a list; never a letter used as a
+        digit, a second value, the number's own power of ten or a comment."""
+        def read(value):
+            row = {"test": "Probe", "date": "2025-01-01", "value": value, "range": "3 - 500"}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"], r["flag"]
+        for u in self.UNITS:
+            self.assertEqual(read("5.2 " + u), (5.2, u, ""), u)
+        for u in self.NOT_UNITS:
+            self.assertEqual(read("9 " + u), (None, "", ""), u)
+        for v in ("1l.9", "1O.2", "1O.2 mmol/L", "1Og/dL", "1Omg/dL", "1lg/dL", "1l g/dL", "1l/min", "1Smg/dL", "4.5x", "1O", "1l"):
+            self.assertEqual(read(v), (None, "", ""), v)
+        for v, u in (("6.1K/mcL", "K/mcL"), ("5IU/L", "IU/L"), ("6,1Tsd/µl", "Tsd/µl"), ("12sec", "sec"), ("280mOsm/kg", "mOsm/kg")):
+            self.assertEqual(read(v)[1], u, v)
+
     def test_a_range_in_brackets_is_read_and_one_unread_said(self):
         def read(rng, **more):
             row = {"test": "Probe", "date": "2025-01-01", "value": "12", "range": rng, **more}

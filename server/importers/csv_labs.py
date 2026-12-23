@@ -518,23 +518,49 @@ _UNIT_RE = re.compile(r"(?=.*[A-Za-z%µμ])[A-Za-zµμ%/^*0-9.\s]+")
 _TRAILING_FLAG = re.compile(r"(?<!\S)(HH|LL|H|L|(?i:high|low))\s*+\*?$")   # a flag after the value or unit, searched for
 
 
-# a unit written after its number, in a file that gives the row none of its own (_is_unit): the units that stand alone,
-# and the parts of one with a slash, in lower case
-_UNITS_ALONE = frozenset("""% g mg mcg ug ng pg fg kg lb lbs l dl ml ul fl mol mmol umol nmol pmol meq mosm iu miu uiu u mu ku
-    units unit sec secs seconds min minutes hr hours mm cm in mmhg bpm ph ratio index titer copies cells ai gpl mpl apl inr""".split()) | {"mm hg", "% of total hgb", "% of total hb", "% of hgb", "% of total"}
-_UNIT_PARTS = _UNITS_ALONE - {"in", "ph", "ratio", "index", "titer", "inr"} | frozenset("""k m thou thousand tho mil million eq osm s h d day
-    kat ukat nkat gm cfu eu au ru hpf lpf field cmm cumm mm3 mm^3 m2 m^2 co wbc rbc hgb hb creat creatinine cr beats breaths""".split()) | {
-    "1.73m2", "1.73 m2", "1.73m^2", "1.73 m^2", "24h", "24 h", "24hr", "24 hr", "24 hours", "100wbc", "100 wbc", "g creat", "g creatinine",
-    "g cr", "g hb", "g hgb", "mmol creat", "mmol creatinine", "ml feu", "l feu", "ml ddu", "log copies", "log iu"}
-_POWER = re.compile(r"x? ?10(?:\^|e)?\d{1,2}", re.ASCII)   # "x10^3", "10E9", "x103"
+# (_is_unit) what's a unit written alone after its number, in lower case, "u" for a "µ"
+_UNITS_ALONE = frozenset("""% g gm gms gram grams mg mcg ug ng pg fg kg lb lbs l dl ml ul mcl nl pl fl mol mmol umol nmol pmol fmol meq mosm iu ui miu
+    mui uiu uui kiu u mu uu ku kua units unit sec secs seconds sek s min minutes h hr hrs hours mm cm in mmhg kpa bpm ph ratio index titer copies
+    cells hpf lpf cfu feu ai mom gpl mpl apl inr mg% g% gm% vol%""".split()) | {"mm hg"}
+_POWER = re.compile(r"(?:x ?)?10(?: ?[\^*(e] ?| )\d{1,2}\)?(?!\d)|x ?10\d{0,3}(?!\d)", re.ASCII)   # "x10^3", "10*6", "10 9", "x 10(3)", "x103", "x1000"
+_COUNT = re.compile(r"1(?:\.73|0{0,3})(?!\d)|(?:12|24|48|72)(?!\d)", re.ASCII)   # what a unit counts per: "1.73 m2", "24 h", "100 WBC", "1h"
+_UNIT_WORD = re.compile(r"[a-z%]{1,14}\.?(?:[\^*]?[23])?", re.ASCII)   # "mg", "tsd.", "mm3", "m^2"
+_BEFORE_UNIT = {"log", "log10", "arb", "gpl", "mpl", "cu", "sq", "cells"}   # a word before a unit's own: "log10 copies", "sq m"
+_AFTER_UNIT = {"cr", "crea", "creat", "creatinine", "krea", "kreatinin", "hb", "hgb", "hemoglobin", "haemoglobin", "a1c", "hba1c", "feu", "ddu", "prot",
+               "protein", "bce", "h2o", "calc", "calculated"}   # and after it: "g creat", "ml feu"
+_PERCENT_OF = _AFTER_UNIT | {"of", "total", "normal", "activity", "sat", "saturation", "ngsp", "dcct", "rbc", "wbc", "nrbc", "cells", "inhibition"}
+_NO_UNIT = re.compile(r"o|i|or|to|and|see|note|no|not|repeat|repeated|pos|neg|positive|negative|trace|normal|abnormal|high|low|hi|lo")   # words, or a digit's look-alike
+_ONE_FOR_ANOTHER = "loisbz"   # letters like a digit, where they touch the number: "1l" (11), "1O" (10), "1S" (15)
 
 
-def _is_unit(s):
-    """Whether text after a number is a unit and nothing else: "mg/dL", "x10^3/uL", "mL/min/1.73 m2"; never "O.2 mmol/L",
-    "or 90", or "x10^3", which is part of the number."""
+def _unit_part(p, first):
+    """Whether one part of a unit, between its slashes, is one: a power of ten, a count (never in the first: "9 14 mg/dL" is
+    a second value), and a word of letters, with the few that go before or after it."""
+    m = _POWER.match(p) or not first and _COUNT.match(p)
+    words = p[m.end():].split() if m else p.split()
+    if not words:
+        return bool(m) and (first or p == "1.73")
+    if len(words) > 1 and words[0] in _BEFORE_UNIT:
+        words = words[1:]
+    return bool(_UNIT_WORD.fullmatch(words[0])) and not _NO_UNIT.fullmatch(words[0]) and all(w in _AFTER_UNIT for w in words[1:]) and len(words) < 4
+
+
+def _is_unit(s, touching=False):
+    """Whether text after a number is a unit and nothing else, by its shape: one written alone, or parts joined by "/"
+    ("mg/dL", "x10^3/mcL", "mL/min/1.73 m2"); never "O.2 mmol/L", "or 90", or "x10^3", which is part of the number.
+    touching: no space between them, so a letter like a digit starts one only in a unit known ("5IU/L", never "1Og/dL")."""
     s = " ".join(s.lower().replace("µ", "u").replace("μ", "u").split())
+    if not s or len(s) > 40 or s in ("n/a", "h/l", "l/h"):
+        return False
+    start = re.match(r"[a-z]*", s)[0]
+    if touching and s[0] in _ONE_FOR_ANOTHER and (start == "l" or start not in _UNITS_ALONE | {"osm", "log", "bil", "billion"}):
+        return False
+    if s in _UNITS_ALONE or s[0] == "%" and all(w in _PERCENT_OF for w in s[1:].split()):
+        return True
     first, *rest = (p.strip() for p in s.split("/"))
-    return s in _UNITS_ALONE or bool(rest) and all(p in _UNIT_PARTS or _POWER.fullmatch(p) for p in ([first] if first else []) + rest)
+    if not first:   # "/hpf", "/100 WBC"; never "/80 mmHg", a second value
+        return len(rest) == 1 and _unit_part(rest[0], not re.match(r"100 ?[a-z]", rest[0]))
+    return bool(rest) and _unit_part(first, True) and all(_unit_part(p, False) for p in rest)
 
 
 def _value(s, decimal_comma):
@@ -1091,8 +1117,8 @@ def read_row(get, decimal_comma=False, order=None, bounds=True):
             flag_text, rest = flag_text or fm.group(1), rest[:fm.start()].rstrip() or None
         # "5.2 mg/dL" in one cell: the row's own unit again or, where it has none, a unit; a small l against the number is
         # as likely a 1 ("1l")
-        if rest and _UNIT_RE.fullmatch(rest) and (unit_norm(rest) == unit_norm(unit) if unit else _is_unit(rest)) and \
-                not re.search(r"\dl(?![A-Za-z])", reported):
+        touching = not reported[_VALUE_RE.match(reported).start(3) - 1].isspace()
+        if rest and (unit_norm(rest) == unit_norm(unit) if unit else _is_unit(rest, touching)) and not (touching and rest == "l"):
             unit = unit or rest
         elif rest:
             x = None                 # "1 of 3", "2+ casts", "1O.2", "9 or 90": text, never its first number
