@@ -1580,6 +1580,30 @@ class Plain(unittest.TestCase):
                     self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0])
         with_refund = f"Date,Description,Amount,Category\n{rows}2026-02-03,Lakeside Clinic (fictional),-40.00,\n2026-02-09,Lakeside Clinic (fictional) refund,15.00,\n"
         self.assertEqual([p["amount"] for p in self.pays(self.pc.parse(self.write(with_refund)))], [40.0, -15.0])
+        # a deposit that came back from whoever was paid it is a refund, by the file's sign or its own columns
+        sign = "Date,Description,Amount,Memo\n2026-03-01,Bayview Surgery (fictional){a},-500.00,{b}\n2026-04-01,Bayview Surgery (fictional){c},500.00,{d}\n2026-04-03,Corner Pharmacy (fictional),-60.00,\n"
+        cols = "Date,Description,Debit,Credit,Memo\n2026-03-01,Bayview Surgery (fictional){a},500.00,,{b}\n2026-04-01,Bayview Surgery (fictional){c},,500.00,{d}\n2026-04-03,Corner Pharmacy (fictional),60.00,,\n"
+        for a, b, c, d in ((" deposit", "", " deposit", ""), (" deposit", "", " deposit returned", ""), ("", "Deposit", "", "Deposit reversed"),
+                           ("", "", " deposit 0401", ""), ("", "", "", '"Deposit, HSA card"')):
+            for form in (sign, cols):
+                with self.subTest(c, memo=d, form=form[:35]):
+                    out = self.pc.parse(self.write(form.format(a=a, b=b, c=c, d=d)))
+                    self.assertEqual([p["amount"] for p in self.pays(out)], [500.0, -500.0, 60.0])
+        # returned, with what was paid not in the file
+        out = self.pc.parse(self.write(head + "2026-04-01,Bayview Surgery (fictional) deposit returned,500.00\n" + paid.format("-")))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0, -500.0])
+        # a refund written negative says positive is money out, however few the rows
+        out = self.pc.parse(self.write("Date,Paid to,Amount,Memo\n2026-03-01,Bayview Surgery (fictional),500.00,Deposit\n2026-04-01,Bayview Surgery (fictional),-20.00,Refund\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [500.0, -20.0])
+        for rows, want in (("500.00,Deposit|300.00,Deposit|-20.00,Refund", [500.0, 300.0, -20.0]), ("500.00,Deposit|-20.00,overcharged", [500.0, -20.0])):
+            out = self.pc.parse(self.write("Date,Paid to,Amount,Memo\n" + "".join(f"2026-03-0{n},Bayview Surgery (fictional),{r}\n" for n, r in enumerate(rows.split("|"), 1))))
+            self.assertEqual([p["amount"] for p in self.pays(out)], want)
+        # money put in stays that where the bank it came through also took a fee
+        for what in ("Contribution", "HSA deposit", "Deposit"):
+            rows = "".join(f"2026-0{m}-01,Example Bank,150.00,{what}\n" for m in range(1, 7))
+            with self.subTest("a fee", what=what):
+                out = self.pc.parse(self.write("Date,Description,Amount,Category\n" + rows + "2026-02-02,Example Bank,-5.00,Fee\n" + paid.format("-").replace("\n", ",\n")))
+                self.assertEqual([p["amount"] for p in self.pays(out)], [5.0, 40.0, 10.0])
         # an employer's or payroll's are never a payment for care, with no payment yet or taken back
         rows = "Date,Description,Amount,Category\n2026-01-01,Example Bank,150.00,Employer contribution\n"
         for more, want in (("", []), ("2026-01-09,Example Bank,-150.00,Employer contribution correction\n2026-02-03,Lakeside Clinic (fictional),-40.00,\n", [40.0])):
