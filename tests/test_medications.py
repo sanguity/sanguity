@@ -189,6 +189,27 @@ class Rules(unittest.TestCase):
         self.assertEqual([(s["from"], s["to"], s["stopped"]) for s in m["spans"]], [("2025-01-01", "2025-04-01", False), ("2025-04-01", None, False)])
         self.assertEqual(len(m["changes"]), 1)
 
+    def test_one_strength_written_two_ways_is_one(self):
+        """RxNorm's spellings beside a clinic's (UNT and unit, MG/G or MG/ML and %), a count or a pack's size: one strength,
+        so one current listing; strengths that differ stay two."""
+        apart = lambda a, b: medications.apart(medications._strengths(a), medications._strengths(b))   # noqa: E731
+        for a, b in (("Insulin glargine 100 UNT/ML Injectable Solution", "Insulin glargine 100 unit/mL"), ("Vitamin D3 1,000 IU", "Vitamin D3 1000 unit capsule"),
+                     ("Mupirocin 20 MG/G Topical Ointment", "Mupirocin 2% ointment"), ("Hydrocortisone 10 MG/G Topical Cream", "Hydrocortisone 1% cream"),
+                     ("Timolol 5 MG/ML Ophthalmic Solution", "Timolol 0.5% eye drops"), ("Metformin 500 mg (#60)", "Metformin 500 mg (#180)"),
+                     ("Heparin 5000 UNT/ML", "Heparin 5,000 units/mL"), ("Lispro 100 [IU]/mL", "Lispro 100 unit/mL"), ("Lispro 100 unit/mL 3 mL pen", "Lispro 100 unit/mL 10 mL vial"),
+                     ("Tacrolimus 1mg capsule, 90 day supply", "Tacrolimus 1 mg capsule 30 ct"), ("Levothyroxine 0.05 MG", "Levothyroxine 50 mcg"),
+                     ("Morphine 10 MG/ML", "Morphine 10 mg"), ("Lisinopril 10", "Lisinopril 10 mg tablet"), ("Lisinopril", "Lisinopril 10 mg")):
+            self.assertEqual((apart(a, b), apart(b, a)), (False, False), (a, b))
+        for a, b in (("Tacrolimus 1 mg", "Tacrolimus 0.5 mg"), ("Insulin 100 unit/mL", "Insulin 300 unit/mL"), ("Insulin 100 UNT/ML", "Insulin 300 unit/mL"), ("Humalog Mix 75/25", "Humalog Mix 50/50"),
+                     ("Humalog Mix 75/25 100 unit/mL", "Humalog Mix 50/50 100 unit/mL"), ("Hydrocortisone 1%", "Hydrocortisone 2.5%"), ("Hydrocortisone 10 MG/G", "Hydrocortisone 2.5%"),
+                     ("Amlodipine-benazepril 5-20 mg", "Amlodipine-benazepril 10-20 mg"), ("Warfarin 5 mg (#30)", "Warfarin 1 mg (#30)"), ("Lisinopril 10", "Lisinopril 20"),
+                     ("Lisinopril 10", "Lisinopril 20 mg"), ("Amoxicillin 125 mg/5 mL", "Amoxicillin 250 mg/5 mL")):
+            self.assertEqual((apart(a, b), apart(b, a)), (True, True), (a, b))
+        from server import summary
+        data = records_of(med(1, "2026-01-05", "Insulin glargine 100 UNT/ML Injectable Solution", status="Active"), med(2, "2026-03-05", "Insulin glargine 100 unit/mL", status="Active"))
+        data["medications"] = medications.history(data)
+        self.assertEqual([x["since"] for x in summary._medications(data, "2026-11-29")], ["2026-03-05"])
+
     def test_two_strengths_listed_as_active_are_both_current(self):
         """A listing the records give as active isn't ended by a later one of another strength: which it is, taken together
         or a dose changed, can't be told, so the summary and the card list both. One the records stopped, or one listed
