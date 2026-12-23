@@ -826,7 +826,7 @@ function docDeletePart(e, d) {
   const title = e.title || "Document";
   button.onclick = () => drawerGuard(async () => {
     if (button.getAttribute("aria-disabled") === "true") return;   // one at a time: pressed again while it's on its way
-    if (!await ask({title: `Delete ${title}?`, message: "Its file and the text found in it go too.", action: "Delete", danger: true})) return;
+    if (!await ask({title: `Delete ${title}?`, message: "Its file and the text found in it go too. This can't be undone.", action: "Delete", danger: true})) return;
     const pid = PROFILE.id, at = drawerNow();
     button.setAttribute("aria-disabled", "true");
     try {
