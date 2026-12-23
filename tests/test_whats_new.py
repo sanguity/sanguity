@@ -849,6 +849,11 @@ class PageWords(unittest.TestCase):
                                "1 reading taken at home · records of 2026-12-09 · 1 result dated ahead of today",
                                "2 attached files", ""])
 
+    def test_each_link_opens_where_the_records_are(self):   # home readings aren't in the timeline: they're on Body and activity
+        got = page_js("""(tabs => [[{readings: 8}, 0], [{watch_days: 3, kinds: {}}, 0], [{results: 5, kinds: {visit: 1}, readings: 2}, 1], [{results: 5}, 1], [{kinds: {letter: 1}}, 0]]
+            .map(([c, flagged]) => newsLinks(c, flagged, tabs).map(l => l[1])).concat([newsLinks({readings: 8}, 0, ["timeline"])]))(["labs", "timeline", "health"])""", NEWS_FILES)
+        self.assertEqual(got, [["#health"], ["#health"], ["#labs-latest", "#timeline", "#health"], ["#labs-latest", "#timeline"], ["#timeline"], []])
+
     def test_the_flagged_heading_says_them_as_every_view_does(self):   # ranges.js flaggedWords (#819)
         got = page_js('[newsFlagHead(["L"]), newsFlagHead(["H", "L"]), newsFlagHead(["H", "A", "L", "L"]), newsFlagHead(["A"]), '
                       'newsFlagHead(["H"], 60), newsMoreLine(1), newsMoreLine(12), newsAllWords(4, false), newsAllWords(4, true)]', NEWS_FILES)
