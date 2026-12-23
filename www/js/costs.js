@@ -166,10 +166,11 @@ function costHero(view) {
       + `; your share was ${usd(owe)}.`, `${per} · ${rows.length.toLocaleString("en-US")} claim${rows.length === 1 ? "" : "s"}`);
   }
   if (!oopRows().length) return tabHead();
-  // out of pocket as the view's first figure counts it (oopOf), and the part of it tagged HSA or FSA; premiums apart
-  const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.hsa === t).reduce((a, r) => a + r.counted, 0);
+  // what was paid for care, the part of it tagged HSA or FSA, and what isn't yet paid, apart, as the Summary's says them
+  const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.type === "pay" && r.hsa === t).reduce((a, r) => a + r.counted, 0);
   const from = [["HSA", tagged("HSA")], ["FSA", tagged("FSA")]].filter(([, v]) => v >= 0.5).map(([t, v], i) => `${usd(v)}${i ? "" : " of it"} from an ${t}`);
-  tabHead(`${usd(o.total)} out of pocket${from.length ? ", " + listOf(from) : ""}.`, per + (o.prem.length ? " · premiums not included" : ""));
+  tabHead((o.paid >= 0.5 ? `You paid ${usd(o.paid)} for care${from.length ? ", " + listOf(from) : ""}` : "No payment for care is recorded")
+    + unpaidWords(o.shares + o.bills, billsBeyond(inDates)), per + (o.prem.length ? " · premiums not included" : ""));
 }
 /* where the claims came from, one wording (#1163): imported from the insurer's files (each insurer's name and months),
    a health plan's connection, or typed in. named false: shorter, the months only, first to last, no insurer named
@@ -524,8 +525,8 @@ function renderPaid(box, claimRows) {
   // the figures (#278): out of pocket and its two parts first (with no claims, the HSA's), the rest under More
   // figures; premiums on a tile of their own, never in out of pocket (#1163)
   const hsaTile = tile("Paid with an HSA", usd(hsa), "tagged HSA", "oopHsa");
-  const head = [tile("Total out of pocket", usd(o.total), `${n(forCare.length, "payment")} for care${shares.length ? ` + ${n(shares.length, "claim share")}` : ""}${owed.length ? ` + ${n(owed.length, "bill")} not yet paid` : ""}; premiums not included`, "oopTotal"),
-    tile("Paid for care", usd(o.paid), [typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
+  const head = [tile("Total out of pocket", usd(o.total), `${usd(o.paid)} paid for care${shares.length || owed.length ? ` + ${usd(o.shares + o.bills)} not yet paid` : ""}; premiums not included`, "oopTotal"),
+    tile("Paid for care", usd(o.paid), [forCare.length && n(forCare.length, "payment"), typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
     // (#1379) what's not yet paid, as the Summary counts it: claim shares and bills with no payment recorded
     claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(inDates)), "oopOwed") : hsaTile];
   const tiles = [];
@@ -570,11 +571,12 @@ function renderPaid(box, claimRows) {
       requestAnimationFrame(() => drawPaidCum(svg, claimRows, bills));
     }
   }
-  // breakdowns, then every amount
+  // breakdowns, what was paid and what isn't yet paid apart, then every amount
   const two = el("div", {class: "ov-cols mt-3"});
   const g1 = el("div", {}, el("h4", {class: "sub", text: "What it was for"})), g2 = el("div", {}, el("h4", {class: "sub", text: "Who was paid"}));
-  two.append(g1, g2); card.append(costHead("Every amount paid or owed"), two);
-  const grp = keyFn => { const m = new Map(); for (const r of counted) { const k = keyFn(r), g = m.get(k) || {key: k, n: 0, v: 0}; g.n++; g.v += r.counted; m.set(k, g); } return [...m.values()].sort((a, b) => b.v - a.v); };
+  const g3 = shares.length || owed.length ? el("div", {}, el("h4", {class: "sub", text: "Not yet paid"})) : null;
+  two.append(...present(g1, g2, g3)); card.append(costHead("Every amount paid or owed"), two);
+  const who = r => r.who || "(no payee)", grp = (rs, keyFn) => { const m = new Map(); for (const r of rs) { const k = keyFn(r), g = m.get(k) || {key: k, n: 0, v: 0}; g.n++; g.v += r.counted; m.set(k, g); } return [...m.values()].sort((a, b) => b.v - a.v); };
   // the list scrolled to, focus on its first control, in sight (HSA only, Reset filters or a date), not left on the
   // row above the screen (#462)
   const pick = k => { paidState.q = paidState.q === k ? "" : k; keepFocus(renderCosts); $("#paidTable").scrollIntoView({behavior: smoothly(), block: "nearest"});
@@ -590,14 +592,15 @@ function renderPaid(box, claimRows) {
         el("span", {class: "cost-bar-run"}, el("span", {class: "cost-bar", style: {width: Math.max(0, g.v / max * 100) + "%", background: OTHER}})),
         el("span", {class: "cost-bar-note", text: `${g.n} amount${g.n === 1 ? "" : "s"}`}))));
   };
-  bars(g1, grp(r => r.group)); bars(g2, grp(r => r.who || "(no payee)"));
+  if (!pays.length) for (const g of [g1, g2]) g.append(el("p", {class: "hint", text: "No payment is recorded."}));
+  bars(g1, grp(pays, r => r.group)); bars(g2, grp(pays, who)); if (g3) bars(g3, grp([...shares, ...owed], who));
   // every amount, with where it came from
   const fil = paidState.q;
   const list = rows.filter(r => !fil || r.group === fil || (r.who || "(no payee)") === fil || r.hsa === fil)
     .sort((a, b) => b.d.localeCompare(a.d) || a.type.localeCompare(b.type));
   const tw = el("div", {id: "paidTable", class: "mt-3", tabindex: -1});
   // filtered (HSA only, or a row above picked): what it keeps, with Reset filters, the total for those shown (#190)
-  const kept = fil === "HSA" || fil === "FSA" ? `paid with an ${fil}` : rows.some(r => r.group === fil) ? `for ${fil}` : `paid to ${fil}`;
+  const kept = fil === "HSA" || fil === "FSA" ? `paid with an ${fil}` : rows.some(r => r.group === fil) ? `for ${fil}` : list.every(r => r.type === "pay") ? `paid to ${fil}` : list.some(r => r.type === "pay") ? `paid or owed to ${fil}` : `owed to ${fil}`;
   tw.append(el("div", {class: "toolbar mb-2"},
     el("span", {class: "hint", style: {margin: 0}, text: fil ? `For the amounts shown: ${usd(sum(list))} counted` : `${list.length} amount${list.length === 1 ? "" : "s"} · ${usd(sum(list))} counted`}),
     ...["HSA", "FSA"].filter(t => all.some(r => r.hsa === t)).map(t => el("button", {class: "toggle", type: "button", "aria-pressed": fil === t, text: `${t} only`,   // on/off chips (#193)
@@ -616,7 +619,7 @@ function renderPaid(box, claimRows) {
   // the amounts in the page's own scroll, the first 25, then Show all (#1304), as the claims are: no box that scrolls inside it
   // (#448; none on Costs, app.css, #456)
   tw.append(scrollBox({class: "tablewrap", "aria-label": "Every amount paid or owed"}, stacked(el("table", {class: "data oop"},
-    el("thead", {}, el("tr", {}, ["Date", "Paid to", "For", "Where the number came from", "HSA/FSA", "Amount"].map((h, i) => el("th", {class: i === 5 ? "num" : null, text: h})))),
+    el("thead", {}, el("tr", {}, ["Date", "Paid or owed to", "For", "Where the number came from", "HSA/FSA", "Amount"].map((h, i) => el("th", {class: i === 5 ? "num" : null, text: h})))),
     // a row opens its editor in a row of its own under it (#448: not under the whole list), from anywhere on it by
     // pointer; its date is the button that says whether it's open (#202: a table's row can't be expanded itself)
     el("tbody", {}, list.slice(0, shown).flatMap(r => [el("tr", {class: "link" + (r.dup != null ? " oop-dup" : ""), "data-oop": oopKey(r), onclick: () => toggle(r)},
