@@ -231,9 +231,13 @@ _STATUS = re.compile(r"(?:Report )?Status:\s*(\w+)|(\w+) Report", re.I)
 _STATUSES = {"final": "Final", "preliminary": "Preliminary", "partial": "Partial", "corrected": "Corrected", "amended": "Amended"}
 _CHANGED = ("Corrected", "Amended")
 _IS = "(?:" + "|".join(_STATUSES) + ")"
-# where a header says the report's own status: after "status", or as what a cell (they're parted by "|" here) starts with and is about
+_REPORT = r"(?:lab(?:oratory)? )?report"
+_DATED = r"(?: issued| dated?)?:?(?: (?:#|no\.? )?\d[\d/.: -]*(?:[AP]M)?(?: ?[ECMP][SD]T)?)?"   # "03/16/2026", "Issued 03/16/2026", "#2"
+# where a header says the report's own status: after "status", or as all a cell (they're parted by "|" here) says before a
+# comma, a dash or its end: "CORRECTED REPORT 03/16/2026", "PRELIMINARY - not all tests complete", "This report has been corrected"
 _SAYS_STATUS = re.compile(rf"(?:\breport |(?:^|\|)[*\-: ]*)status[ :|-]*({_IS}(?:[ ,/&(-]+{_IS})*)\b"
-                          rf"|(?:^|\|)[*\-: ]*(?:this (?:is an?|report is) )?({_IS}(?:[ ,/&-]+{_IS})*)(?: (?:report|results?|copy))?[* ]*(?=$|[|(,;:.-])", re.I)
+                          rf"|(?:^|\|)[*\-: ]*(?:(?:this is an? )?({_IS}(?:(?: {_REPORT})?[ ,/&-]+{_IS})*)(?: (?:{_REPORT}|results?|copy){_DATED})?"
+                          rf"|(?:this )?{_REPORT}(?: is| has been)?:? ({_IS}){_DATED})[* ]*(?=$|[|(,;:.-])", re.I)
 
 
 def _status(line):
@@ -241,7 +245,7 @@ def _status(line):
     REPORT **", "PRELIMINARY" alone. The first it gives, but corrected or amended before all ("CORRECTED FINAL"). Never a
     word in a sentence about other reports or results ("This report supersedes any preliminary report")."""
     found = _SAYS_STATUS.findall("|".join(re.split(r"\s{2,}", line.strip())))
-    said = [_STATUSES[w] for of in found for w in re.findall(r"\w+", " ".join(of).lower())]
+    said = [_STATUSES[w] for of in found for w in re.findall(r"\w+", " ".join(of).lower()) if w in _STATUSES]
     return next((s for s in said if s in _CHANGED), said[0] if said else None)
 
 
@@ -277,6 +281,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None, owns=None):
             bad_pages.append(p)
             continue
         in_table, header_indent, headed, dated, begun, top = False, 0, False, False, "", {}   # top: what this page's header says
+        sure = 0   # how plainly it says its status: corrected or amended, then "Report Status: ...", then a final heading, then any other
         if not any(lay.HEADER.match(line) for line in _lines(text)):   # (True: it may hold results)
             untabled.append((p, not text.strip() or any(lay.row(re.split(r"\s{2,}", line.strip())) for line in _lines(text))))
         for n, line in enumerate(_lines(text), 1):
@@ -296,8 +301,10 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None, owns=None):
                         collected = collected if dated or owns is None else None   # (a scan's number may be a misreading)
                     top[field], meta[field] = got, meta[field] or got
                     own.update(top)
-                if (said := _status(line)) and top.get("status") not in _CHANGED:
-                    top["status"] = said
+                if said := _status(line):
+                    how = 3 if said in _CHANGED else 2 if "status" in line.lower() else 1 if said == "Final" else 0
+                    if how >= sure:
+                        top["status"], sure = said, how
                 m = getattr(lay, "REPORTED", None) and lay.REPORTED.search(line)
                 if m:
                     top["reported"] = _when(m) or ""

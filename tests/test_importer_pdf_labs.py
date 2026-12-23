@@ -373,7 +373,19 @@ class NeverGuess(Base):
                             ((final, "Corrected results are marked C"), "Final"), ((final, "Partial thromboplastin time report"), "Final"), (("Previous report: Preliminary, see page 2",), "Final"),
                             (("Report Status: Preliminary", "The final report will follow"), "Preliminary"), (("THIS IS A PRELIMINARY REPORT",), "Preliminary"),
                             (("PRELIMINARY - FINAL REPORT TO FOLLOW",), "Preliminary"), (("Preliminary results",), "Preliminary"), ((final + "  Amended Copy",), "Amended"),
-                            (("CORRECTED REPORT", final), "Corrected"), ((final, "CORRECTED REPORT"), "Corrected"), (("Report Status: Final, corrected",), "Corrected")):
+                            (("CORRECTED REPORT", final), "Corrected"), ((final, "CORRECTED REPORT"), "Corrected"), (("Report Status: Final, corrected",), "Corrected"),
+                            # a heading with its date or number, or its words the other way round
+                            (("CORRECTED REPORT 03/16/2026",), "Corrected"), (("Corrected Report Issued 03/16/2026",), "Corrected"), (("Corrected Report Date: 03/16/2026 06:45 AM EDT",), "Corrected"),
+                            (("AMENDED REPORT #2",), "Amended"), (("AMENDED REPORT NO. 2",), "Amended"), (("PRELIMINARY LAB REPORT",), "Preliminary"), (("PRELIMINARY LABORATORY REPORT 03/15/2026",), "Preliminary"),
+                            (("REPORT CORRECTED",), "Corrected"), (("Report corrected 03/16/2026",), "Corrected"), (("This report has been corrected",), "Corrected"),
+                            (("FINAL REPORT - CORRECTED",), "Corrected"), ((final, "CORRECTED REPORT 03/16/2026"), "Corrected"),
+                            # ... but a sentence with them, or the date of an earlier report, isn't this one's status
+                            (("Preliminary report 24 hours after receipt",), "Final"), (("Corrected report issued when a result changes",), "Final"), (("Amended report 2 replaces the first",), "Final"),
+                            (("This lab report supersedes any preliminary lab report",), "Final"), (("Lab report corrected results are marked C",), "Final"), (("Report amended ranges to your doctor",), "Final"),
+                            (("Final report, corrected results are marked C",), "Final"), (("Previous report corrected 03/14/2026",), "Final"),
+                            ((final, "Preliminary report issued 03/14/2026"), "Final"), (("Preliminary Report 03/14/2026", final), "Final"),
+                            (("Preliminary Report 03/14/2026", "Final Report 03/16/2026"), "Final"), (("Final Report 03/16/2026", "Preliminary Report 03/14/2026"), "Final"),
+                            (("Report Status: Preliminary", "Final Report"), "Preliminary")):
             with self.subTest(lines):
                 pdf_labs._cache.clear()
                 pages = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")])
