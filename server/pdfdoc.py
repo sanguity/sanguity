@@ -16,7 +16,7 @@ Coordinates are PDF points (1/72 inch) from the bottom-left corner of the page.
 from_jpegs (documents 2, #1400) writes one PDF of photos, a page each at DPI, each JPEG put in as it is (never decoded),
 the page turned by /Rotate so a phone's portrait photo stands upright; no information dictionary, no dates.
 """
-import re, struct, unicodedata, zlib
+import contextlib, contextvars, re, struct, unicodedata, zlib
 
 WIDTH, HEIGHT = 612, 792   # US Letter
 
@@ -116,6 +116,45 @@ def changed(text):
     return list(seen.items())
 
 
+# what a PDF being drawn shows otherwise: watched() collects each text given to wrap() or Page.text() that changed()
+# finds something in, under the part (part()) it's drawn in
+_WATCH = contextvars.ContextVar("pdf_watch", default=None)
+SAID_MOST = 20
+
+
+@contextlib.contextmanager
+def watched():
+    """While a PDF is drawn: the lines its fonts can't show as they are, for said()."""
+    w = {"part": "", "lines": {}}
+    token = _WATCH.set(w)
+    try:
+        yield w
+    finally:
+        _WATCH.reset(token)
+
+
+def part(name):
+    """What's drawn from here on is in the part of this name."""
+    w = _WATCH.get()
+    if w is not None:
+        w["part"] = name
+
+
+def _see(text):
+    w, text = _WATCH.get(), str(text)
+    if w is not None and not text.isascii() and changed(text):
+        w["lines"].setdefault((w["part"], text))
+
+
+def said(w):
+    """What to tell before it's printed: {"pdfChanged": [{char, prints}], "pdfLines": the first SAID_MOST lines with one
+    [{part, text, prints}], "pdfMore": how many more}."""
+    lines = list(w["lines"])
+    return {"pdfChanged": [{"char": c, "prints": p} for c, p in changed("\n".join(t for _, t in lines[:SAID_MOST]))],
+            "pdfLines": [{"part": h, "text": " ".join(t.split()), "prints": " ".join(plain(t).split())} for h, t in lines[:SAID_MOST]],
+            "pdfMore": max(0, len(lines) - SAID_MOST)}
+
+
 def width(text, size, bold=False):
     """How wide text is, in points, at this font size."""
     table, total = _BOLD if bold else _REG, 0
@@ -147,6 +186,7 @@ def _broken(word, size, room, bold):
 def wrap(text, size, room, bold=False):
     """text broken into lines that fit room points (a word longer than a line is broken across lines, never cut).
     A tuple."""
+    _see(text)
     lines = []
     for para in str(text).split("\n"):
         if width(para, size, bold) <= room:   # kept as it is, spaces and all ("11.8 Low  Nov 3")
@@ -195,6 +235,7 @@ class Page:
 
     def text(self, x, y, s, size=10, bold=False, color=0):
         if s:
+            _see(s)
             self.ops.append(f"BT /{'F2' if bold else 'F1'} {size:g} Tf {_rgb(color)} rg {x:.2f} {y:.2f} Td {_string(s)} Tj ET")
 
     def text_right(self, x, y, s, size=10, bold=False, color=0):

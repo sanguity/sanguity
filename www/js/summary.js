@@ -297,6 +297,8 @@ function renderPreview(s) {
     el("p", {text: `Since: ${since}${s.since.label ? ` (${s.since.label})` : ""}`}),
     s.fits ? null : el("p", {class: "fitwarn", text: "Not everything fits on two pages; left out: " +
       Object.entries(s.left_out).map(([k, n]) => `${labels[k] || k}${n ? ` (${n})` : ""}`).join(", ") + ". Untick a section, or remove some questions or notes."}))];
+  const chars = pdfCharsSaid(s);   // what the PDF will print as "?", before it's downloaded
+  if (chars) parts.push(el("p", {class: "hint", id: "sumPdfChars", text: chars + " This preview has them as they are."}));
   const none = t => el("p", {class: "muted", text: t});
   // under a table and the charts, what their flags are judged against, as the PDF says it (the server's notes, #752)
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
