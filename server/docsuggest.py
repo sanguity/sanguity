@@ -12,10 +12,10 @@ characters.
                              characters, two words or more, at least half of it letters, and not a date, a phone (7
                              digits or more, or starting with the word tel, phone or fax) or an address line, nor one
                              of the records' names alone (a letterhead's: who it's from), nor the person's own name
-                             alone (the profile's: an addressee line)
+                             alone (the profile's: an addressee line, _only_person)
   suggest(text, names, today, have, person)   those three, each left out when there's none or it's what the document has
 """
-import datetime, re
+import datetime, re, unicodedata
 
 from . import doccat, docrules
 
@@ -36,9 +36,13 @@ _ZIP = re.compile(r"(?<!\d)\d{5}(?:-\d{4})?(?!\d)")
 _HOUSE = re.compile(r"^\d+[a-z]?\s", re.I)
 _PO_BOX = re.compile(r"\bp\.?\s*o\.?\s*box\b", re.I)
 _PHONE = re.compile(r"(?:tel|phone|fax)\b", re.I)   # starting with one of these words (never "Telehealth", "Faxed")
-# what may stand before the person's own name on a line of its own, and around it
-_ADDRESSED = re.compile(r"^(?:(?:(?:patient|member)(?:\s+name)?|name|re)\b\s*:?|dear\b)", re.I)
-_HONORIFICS = frozenset(("mr", "mrs", "ms", "mx", "miss", "dr", "jr", "sr", "ii", "iii", "iv"))
+# what may stand before the person's own name on a line, a field that may follow it, and words around it
+_PERSON_LABEL = re.compile(
+    r"^(?:dear\b|(?:re|regarding|to|attn|attention)\b|name\s+of\s+(?:the\s+)?(?:patient|member|subscriber|insured)\b|"
+    r"(?:patient|member|subscriber|insured)(?:['\u2019]s)?\b(?:\s+name\b)?|name\b)\s*(?:\(\s*name\s*\))?\s*[:\-\u2013]?\s*")
+_PERSON_FIELD = re.compile(r"\b(?:age|sex|gender|dob|mrn|id)\b\s*(?:[:#]|(?=\d)).*")
+_AROUND = frozenset(("mr", "mrs", "ms", "mx", "miss", "dr", "jr", "sr", "ii", "iii", "iv", "and"))
+_IN_BRACKETS = re.compile(r"\([^()]{0,80}\)")
 WORDS = "its suggestion isn't one Sanguity makes"
 
 
@@ -100,13 +104,51 @@ def _a_title(line):
     return sum(c.isalpha() for c in line) * 2 >= len(line)
 
 
-def _only_person(line, person):
-    """Whether line is only person's name: after a label such as "Patient:", "Member name:", "Re:" or "Dear", every word
-    one of the name's (in any order, "Last, First" among them), an initial or an honorific, at least one of them a word
-    of the name longer than a letter."""
-    known = set(docrules.tokens(person))
-    words = [w for w in docrules.tokens(_ADDRESSED.sub("", line, count=1)) if w not in _HONORIFICS]
-    return any(len(w) > 1 and w in known for w in words) and all(len(w) == 1 or w in known for w in words)
+def _plain(s):
+    """s casefolded with its accents taken off, composed or not ("Jos\u00e9" and "Jose" alike)."""
+    return "".join(c for c in unicodedata.normalize("NFKD", s.casefold()) if not unicodedata.combining(c))
+
+
+def _after_labels(line):
+    """(what's left of line, plain, once the labels before a name are taken off, whether it had one). After "Dear" no
+    more is taken ("Dear patient" isn't a form's label)."""
+    rest, labelled = _plain(line), False
+    while True:
+        m = _PERSON_LABEL.match(rest)
+        if not m:
+            return rest, labelled
+        rest, labelled = rest[m.end():], True
+        if m.group().startswith("dear"):
+            return rest, labelled
+
+
+def _only_person(line, person, after_label=False):
+    """Whether line is only person's name, or only a label for it. After its labels ("Patient:", "Member name:", "Re:",
+    "Dear"…) and before a field such as "Age: 44", every word is one of the name's (in any order), an initial or an
+    honorific; or it is the first and last name around one or two middle names; or "Last, First Middle". With a one-word
+    name, "Surname, Name" only where a label says a name comes (on the line, or alone on the one before: after_label)."""
+    known = set(docrules.tokens(_plain(person)))
+    if not known:
+        return False
+    rest, labelled = _after_labels(line)
+    rest = _PERSON_FIELD.sub("", rest)
+    words = [w for w in docrules.tokens(rest) if w not in _AROUND]
+    if not words:
+        return labelled
+    if any(len(w) > 1 and w in known for w in words) and all(len(w) == 1 or w in known for w in words):
+        return True
+    own = docrules.tokens(_IN_BRACKETS.sub(" ", _plain(person)))
+    before, comma, after = rest.partition(",")
+    last = [w for w in docrules.tokens(before) if w not in _AROUND]
+    given = [w for w in docrules.tokens(after) if w not in _AROUND]
+    if len(own) == 1:
+        return bool(comma) and (labelled or after_label) and len(last) == 1 and given == own
+    if not own:
+        return False
+    first, family = own[0], own[-1]
+    if comma:
+        return last == [family] and given[:1] == [first] and len([w for w in given[1:] if w not in known]) <= 1
+    return 3 <= len(words) <= 4 and words[0] == first and words[-1] == family
 
 
 def title(text, names=(), person=""):
@@ -116,10 +158,15 @@ def title(text, names=(), person=""):
     if not isinstance(text, str):
         return None
     named = {_joined(n) for n in names or () if isinstance(n, str)}
+    after_label = False   # the line before was a name's label alone
     for line in text[:SCAN].splitlines():
         line = doccat._folded(line) or ""
-        if _a_title(line) and _joined(line) not in named and not _only_person(line, person):
+        if not line:
+            continue
+        rest, labelled = _after_labels(line)
+        if _a_title(line) and _joined(line) not in named and not _only_person(line, person, after_label):
             return line
+        after_label = labelled and not docrules.tokens(rest)
     return None
 
 
