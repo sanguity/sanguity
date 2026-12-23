@@ -395,6 +395,15 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
   they're added (#1863).
 - Licence: an [exception](LICENSE-EXCEPTION.md) to the AGPL-3.0 lets Sanguity's code be published in app stores, with its
   full source still free to everyone; contributions are made under both (#2017)
+- Built-in HTTPS's and the sharing port's lines go in `compose.override.yaml`, which an upgrade leaves alone, and no
+  longer in `compose.yaml`, which it replaces. One-click updates keep working with them there.
+- Export as FHIR: the page and the zip's README.txt name everything that stays out (logged doses, dose schedules,
+  visit questions, follow-ups, bills, insurance cards and more), and README.txt says how many of each.
+- Help and the README say what an admin can do: one could give themselves access to a profile. They also say that an
+  admin may send encrypted backup copies to storage they choose.
+- README: running a command and restoring a backup on CasaOS and TrueNAS, and what you need before installing (Docker
+  Compose 2.24 or later).
+- The released image carries Sanguity's licence and Tesseract's, in `/app/licenses`.
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -720,6 +729,13 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Phone receiver: steps, distance and calories an iPhone sent before this version are now kept as the iPhone's too, once,
   when the receiver next starts, so the day it was updated on, and any earlier day the iPhone sends again, shows the
   iPhone's newest figure and not the one from before (#2043).
+- The update steps for CasaOS and for a TrueNAS custom app say to change the image's tag: those apps stay on the
+  version their file names.
+- A one-click update gives the new version the 20 minutes it says to upgrade a large database. It could be called
+  unhealthy after about 3.
+- Someone running a prerelease, such as 0.4.0-rc.1, is told when its release is out.
+- On a release install, About's commands no longer name a file the README has you save under another name.
+- A first start by hand on a new data folder no longer says it couldn't write its settings.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
@@ -769,6 +785,24 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 ### Upgrade notes
 - If the `build` or `web` folder in `DATA_DIR`, or `public` or `keys` in `WATCH_DIR`, is a link to another disk, setup now stops and
   says so: mount that disk's folder there instead (#1523).
+- Built-in HTTPS on a release install: if you uncommented its ports in `compose.yaml`, put them in a file beside it,
+  `compose.override.yaml`, before you upgrade. The upgrade replaces `compose.yaml`, and without them that address
+  stops answering. The README's "Ports and other changes of your own" has the lines, and how to move a port you
+  changed rather than added (`ports: !override`).
+- CasaOS, and TrueNAS as a custom app: the app stays on the version its file names. Change the image's tag to `0.4.0`
+  on all four services (setup, app, web, receiver). On TrueNAS, set `SANGUITY_DEPLOYMENT` to `truenas` too, so
+  Sanguity shows TrueNAS's update steps.
+- Your own `nginx.conf` on a release install: move its line from `compose.yaml` to `compose.override.yaml` too, or
+  your copy is no longer used. And compare it with this release's, or the new Household and Help pages answer 404.
+- Unraid: if the container has an empty "Built-in HTTPS port" field, edit it and remove that field, or Docker
+  publishes it on a port it picks (#2019).
+- Urine and other coded tests that were filed under a blood test's name stay on that test's chart until their import
+  is undone and imported again (#1954).
+- C-CDA files imported before 0.4.0 need importing again for a condition's or an allergy's second status, which the
+  emergency card and the visit summary now show.
+- A backup made by 0.3.7 or earlier has no seal: Check a backup says it can't tell whether it was changed, and a
+  restore asks you to type yes.
+- This update can't be made with one click: update by hand, as the README's Updating says.
 
 ## [0.3.7] - 2026-12-12
 
