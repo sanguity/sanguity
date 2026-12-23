@@ -24,11 +24,13 @@ matched with the dose logged for it: one logged against its time (slot) takes th
 WINDOW minutes of it, the day before's and the day after's too (#1581: a 23:30 dose taken at 00:10); one logged As
 needed (asneeded), and any left, is "also" (logged, but not one of the schedule's).
 """
-import json, re
+import json, logging, re
 from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta
 
 from . import crypto
+
+log = logging.getLogger("sanguity.med_log")
 
 STATUSES = ("taken", "late", "skipped")
 LABEL = {"taken": "Taken", "late": "Taken late", "skipped": "Skipped"}
@@ -112,9 +114,35 @@ def add(db, pid, who, dose):
 def unseen(db, pid, dose, seen):
     """(#1669) The typed doses logged of a dose's medication on its day that aren't among seen, the ids of those its page
     showed: logged since, or never shown there. Call inside the transaction that adds it, so two at once can't both find
-    none. A dose the page showed that's gone since isn't one; nor is the phone's, which has no id."""
+    none. A dose the page showed that's gone since isn't one; the phone's are phone_on's."""
     seen = set(seen)
     return [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] == dose["t"][:10] and d["id"] not in seen]
+
+
+PHONE_ASKED = 100   # more of one medication in a day than this isn't a person's doses: none asked about, so one can still be logged
+
+
+def phone_on(db, pid, med, day, zone):
+    """(#1669) The phone's doses of a medication on a day ("YYYY-MM-DD") on the clock of zone (a tzinfo), oldest first, as
+    said_unseen reads them: {"id", "t", "status", "by": None, "app"}. The id is made of its minute, below 0 as no typed one
+    is (minutes since 1970, negated), which the page works out too (doserow.js doseSentAt). None from a file that can't
+    be read."""
+    from . import records, watch_store
+    try:
+        rows = (watch_store.load(db, pid) or {}).get("med_doses") or []
+        d = date.fromisoformat(day)
+        near = {(d + timedelta(days=n)).isoformat() for n in (-1, 0, 1)}
+        sent = [x for x in phone_doses({"med_doses": [r for r in rows if isinstance(r, list) and r and str(r[0])[:10] in near]}, zone)
+                if x["t"][:10] == day]
+        if not sent:
+            return []
+        of = phone_med(json.loads(records.served(db, pid) or "{}").get("medications"))
+        out = [{"id": -int(datetime.strptime(x["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=zone).timestamp() // 60), "t": x["t"],
+                "status": x["status"], "by": None, "app": x["app"][:60]} for x in sent if of(x["name"]) == med]
+    except Exception as e:   # weakened: its type alone; the dose is logged as if the phone had sent none
+        log.error("the phone's doses: %s", type(e).__name__)
+        return []
+    return sorted(out, key=lambda x: x["t"]) if len(out) <= PHONE_ASKED else []
 
 
 UNSEEN_NAMED = 3   # doses a refusal names, and so gives the ids of: the person knows of no more than those
@@ -133,11 +161,11 @@ def said_unseen(doses, today, fmt=""):
     named, n = doses[:UNSEEN_NAMED], len(doses)
     if n == 1:
         d = doses[0]
-        what = f"{d['by']} logged a dose of this ({when(d)})" if d["by"] else f"A dose of this is logged ({when(d)})"
+        what = f"{d['by']} logged a dose of this ({when(d)})" if d["by"] else f"A dose of this came from {d['app']} ({when(d)})" if d.get("app") else f"A dose of this is logged ({when(d)})"
         said = f"Not logged. {what}, which this page didn't show."
     else:
         said = (f"Not logged. This page didn't show {n} logged doses of this: "
-                + "; ".join(when(d) + (f", by {d['by']}" if d["by"] else "") for d in named)
+                + "; ".join(when(d) + (f", by {d['by']}" if d["by"] else f", from {d['app']}" if d.get("app") else "") for d in named)
                 + (f"; and {n - len(named)} more" if n > len(named) else "") + ".")
     return said, [d["id"] for d in named]
 

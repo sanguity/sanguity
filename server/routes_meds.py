@@ -155,6 +155,8 @@ class Dose(BaseModel):
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
     seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
                                    # t's day that the page showed; another there is said and nothing added; none sent: not asked
+    seen_phone: Optional[List[StrictInt]] = Field(None, max_length=1000)   # with seen: the phone's doses of med that the page
+                                   # showed, each by its minute (minutes since 1970); one there that isn't among them is said too
     was: Optional[str] = None      # a correction (PUT): the dose's version as the page read it (rev, stale.py; none sent: not asked)
 
 
@@ -185,10 +187,14 @@ def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depen
     zone = med_log.zone_of(db, pid, d, settings.effective(db, None, s["id"])["dates.timeZone"][0] or "")
     if zone:
         d["tz"] = zone
+    # the phone's of that day, by the person's own clock (not set: not asked, as the page's clock isn't known)
+    mine = mr._zone(settings.effective(db, None, s["id"])["dates.timeZone"][0]) if body.seen is not None else None
+    known = {*(body.seen or ()), *(-x for x in body.seen_phone or ())}
+    sent = [x for x in med_log.phone_on(db, pid, d["med"], d["t"][:10], mine) if x["id"] not in known] if mine else []
     with dbm.transaction(db):
         # (#1669) a dose the page didn't show, another carer's say: "unseen", the ids of those named, tells it from a new
         # day's 409 (_dose), and is what the page knows of when it's pressed again
-        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen)):
+        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen) + sent):
             said, ids = med_log.said_unseen(new, settings.local_now(db, s["id"]).date(), settings.effective(db, None, s["id"])["dates.format"][0] or "")
             return JSONResponse({"detail": said + " If you gave another, log it again.", "said": said, "unseen": ids}, status_code=409)
         did = med_log.add(db, pid, s, d)

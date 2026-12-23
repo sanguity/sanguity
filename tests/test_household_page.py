@@ -124,6 +124,15 @@ class HouseholdModel(unittest.TestCase):
         self.assertIn("Also logged today: 3:00\u00a0AM, taken, by robin; 2:00\u00a0PM, taken, 1 tablet, from Apple Health", got["open"])
         self.assertNotIn("Also", got["done"])
 
+    def test_a_row_says_which_of_the_phones_doses_it_draws(self):
+        expr = "(async () => {" + BEN + """
+          document.getElementById = () => null;
+          const s = hhSection(P, {day: "2026-12-11"}), at = Date.parse("2026-12-11T13:03:00Z") / 6e4;
+          named(s, "Mark taken: Examplol 5 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, first of 2").attrs.onclick();
+          named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0PM").attrs.onclick();
+          return [CALLS[0][2].seen_phone[0] - at, "seen_phone" in CALLS[1][2]]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [0, False])
+
     def test_household_reads_nothing_of_one_profile(self):
         src = open(os.path.join(ROOT, "www", "js", "household.js"), encoding="utf-8").read()
         code = re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)

@@ -9,7 +9,7 @@ activity as opened on Household, once a session. Fictional data only.
   python3 tests/test_household.py
 """
 import atexit, json, os, re, shutil, sys, tempfile, unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -750,6 +750,34 @@ class Answer(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["unseen"]), (409, [a.json()["id"]]))
         self.assertEqual(r.json()["said"], "Not logged. robin logged a dose of this (8:00 AM, taken), which this page didn't show.")
         self.assertEqual(len(self.c["pat"].get(f"/api/profiles/{pid}/medications/doses").json()["doses"]), 1)
+
+    def test_a_dose_the_phone_sent_since_the_page_was_drawn_is_said(self):
+        """Robin's page shows the 8:00 dose open; the phone sends it; Robin's Mark taken is refused, naming it. A page that
+        showed it, or was told of it, logs another"""
+        pid = self.own()
+        path = f"/api/profiles/{pid}/medications/doses"
+        def post(**kw):
+            return self.c["robin"].post(path, headers=H, json={"med": "fictionamide", "t": "2026-12-11T08:00", "status": "taken", "slot": "08:00", "seen": [], **kw})
+        watch_summary(pid, [["2026-12-11T13:05:30Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"],
+                            ["2026-12-11T13:05:00Z", "Examplol 5 mg", "taken", 1, "tablet", "Apple Health"], ["2026-12-12T13:05:00Z", "Fictionamide 10 mg tablet", "taken"]])
+        at = int(datetime(2026, 12, 11, 13, 5, tzinfo=timezone.utc).timestamp() // 60)
+        r = post()
+        self.assertEqual((r.status_code, r.json().get("unseen")), (409, [-at]))
+        self.assertEqual(r.json()["said"], "Not logged. A dose of this came from Apple Health (8:05 AM, taken), which this page didn't show.")
+        self.assertEqual(self.c["robin"].get(path).json()["doses"], [])
+        a = post(seen=[-at])                                    # told of it, logged again
+        self.assertEqual(a.status_code, 201, a.text)
+        r = post(seen_phone=[at])                               # showed the phone's, not the one just typed
+        self.assertEqual((r.status_code, r.json()["unseen"]), (409, [a.json()["id"]]))
+        self.assertEqual(post(seen=[a.json()["id"]], seen_phone=[at]).status_code, 201)
+        self.assertEqual(post(seen=None).status_code, 201, "not asked")
+        self.assertEqual(post(seen_phone=["x"]).status_code, 422)
+        self.assertEqual(self.c["kim"].post(path, headers=H, json={"med": "fictionamide", "t": "2026-12-11T08:00", "status": "taken", "seen": []}).status_code, 404)
+        # a phone file with rows of any shape, or hundreds of one day's doses, doesn't keep a dose from being logged
+        known = [d["id"] for d in self.c["robin"].get(path).json()["doses"]]
+        watch_summary(pid, [7, [], [None, 3], ["2026-12-11Tx", "Fictionamide 10 mg tablet", "taken"],
+                            *([f"2026-12-11T{6 + i // 60:02d}:{i % 60:02d}:00Z", "Fictionamide 10 mg tablet", "taken"] for i in range(300))])
+        self.assertEqual(post(seen=known).status_code, 201)
 
     def test_hidden_or_gone_medication_gives_none(self):
         pid = self.own()
