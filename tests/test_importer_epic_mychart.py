@@ -864,6 +864,14 @@ class Parse(Tmp):
         self.assertTrue(r.ok, r)
         self.assertFalse([x for x in r.value["warnings"] if "big.zip" in x], r.value["warnings"])
 
+    def test_a_json_file_nested_too_deeply_is_left_out_in_words(self):
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        with open(os.path.join(d, "letters", "willowbrook_letters.json"), "w") as f:
+            f.write('{"letters":%s}' % ("[" * 200 + "]" * 200))
+        out = epic.parse(reg.files_in(d))
+        self.assertIn("letters/willowbrook_letters.json is nested more than 100 levels deep, so it wasn't read.", out["warnings"])
+        self.assertTrue(any(e["k"] == "lab" for e in out["data"]["events"]))
+
     def test_a_damaged_json_file_is_left_out(self):
         d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
         with open(os.path.join(d, "letters", "willowbrook_letters.json"), "w") as f:
