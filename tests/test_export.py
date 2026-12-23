@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, export, main, med_reminders, med_supply, profiles as prof, records, units, uploads   # noqa: E402
+from server import accounts, crypto, db as dbm, export, main, manage, med_reminders, med_supply, profiles as prof, records, units, uploads   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -2573,6 +2573,52 @@ class HtmlParts(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(b"".join(export.stream(p, "robin")))) as z:
             got = [n for n in z.namelist() if n.startswith("documents/")]
         self.assertEqual(got, ["documents/d1/visit.html", "documents/d1/x.png"])
+
+
+
+class CommandLineImport(unittest.TestCase):
+    """server.manage import over a profile that has records: it says what it replaces, and asks."""
+
+    def test_it_asks_before_replacing_records(self):
+        dbm.init()
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = db.execute("INSERT INTO profiles(name, created) VALUES('Asked (fictional)', 1)").lastrowid
+        folder = tempfile.mkdtemp(dir=TMP)
+
+        def data(title):
+            with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+                json.dump({"events": [{"id": 1, "t": "2026-02-05T09:00:00", "k": "visit", "title": title}], "details": {},
+                           "labs": [], "costs": []}, f)
+        titles = lambda: [records._dec(r["body"])["title"] for r in db.execute("SELECT body FROM events WHERE profile_id=?", (pid,))]   # noqa: E731
+
+        def run(*args, answer=None):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: answer is not None)), \
+                    mock.patch("builtins.input", side_effect=[answer]):
+                try:
+                    manage.run(["import", *args])
+                except SystemExit as e:
+                    return out.getvalue(), str(e.code)
+            return out.getvalue(), None
+        data("First visit")
+        said, stopped = run(str(pid), folder)
+        self.assertIsNone(stopped, "an empty profile: nothing to ask")
+        db.execute("UPDATE profiles SET linked_build=1 WHERE id=?", (pid,))
+        data("Second visit")
+        for how in ({}, {"answer": "no"}):
+            said, stopped = run(str(pid), folder, **how)
+            self.assertIn(f'Profile {pid}, "Asked (fictional)", has 1 record and 0 documents.', said)
+            self.assertIn("replaces all of them, records typed in or uploaded included", said)
+            self.assertEqual(stopped, "Nothing changed. (Add --yes to import without being asked.)")
+            self.assertEqual(titles(), ["First visit"])
+        self.assertEqual(db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0], 1)
+        self.assertIsNone(run(str(pid), folder, answer="yes")[1])
+        self.assertEqual(titles(), ["Second visit"])
+        data("Third visit")
+        self.assertIsNone(run(str(pid), folder, "--yes")[1])
+        self.assertEqual(titles(), ["Third visit"])
+        self.assertIn("import PROFILE_ID DIR|EXPORT.zip", run(str(pid), folder, "--force")[1])
 
 
 if __name__ == "__main__":

@@ -401,6 +401,9 @@ no longer need.
 To load it into a Sanguity install (into an empty profile, or replacing one's records):
   python -m server.manage create-profile "Name" USERNAME      (prints the new profile's number)
   python -m server.manage import PROFILE_NUMBER /path/to/this.zip
+In Docker, copy this zip to the backups folder first, and give its place in the container:
+  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip
+It asks before it replaces the records of a profile that has some.
 That brings back the records, the corrections made to them (which can still be undone there), the journal and its
 photos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's
 import page instead, the records with their documents, corrections, journal, medication log and reminders are added

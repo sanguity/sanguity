@@ -1315,7 +1315,7 @@ class Notify(unittest.TestCase):
         folder = tempfile.mkdtemp(dir=TMP)
         with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
             json.dump(RECORDS, f)   # Ben's own records again: the import replaces them with the same
-        manage.run(["import", str(self.pid), folder])
+        manage.run(["import", str(self.pid), folder, "--yes"])
         self.assertEqual(notify.run_queued(self.db()), 2)
         self.assertEqual(self.told(), sorted([(self.topic("kim"), "Sanguity: new records for Ben"),
                                               (self.topic("lee"), "Sanguity: new records for Ben")]))

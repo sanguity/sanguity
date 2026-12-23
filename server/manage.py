@@ -9,8 +9,10 @@
   create-profile NAME USERNAME           a new, empty profile owned by USERNAME (prints its number)
   link-build PROFILE_ID                  load the setup build (your exports via sources.json) into a profile, and keep
                                          it updated on every rebuild (for after the build's profile was deleted)
-  import PROFILE_ID DIR|EXPORT.zip       load DIR/data.json (and settings.json), or an export from Sharing → Export everything,
-                                         into a profile (replacing its records)
+  import PROFILE_ID DIR|EXPORT.zip [--yes]
+                                         load DIR/data.json (and settings.json), or an export from Sharing → Export everything,
+                                         into a profile, replacing its records: when it has any, after a typed yes. In
+                                         Docker the path is the container's: a zip in the backups folder is /backups/NAME.zip
   import-apple-health PROFILE_ID PATH    load an iPhone's Health export (the zip from Export All Health Data, or its
                                          export.xml) as the profile's watch and scale summary; a later export
                                          replaces the days and workouts it overlaps
@@ -750,6 +752,20 @@ def run(argv):
         db.close()
 
 
+def _ask_import(db, pid, yes):
+    """Before import replaces a profile's records: what it has now, and a typed yes. Nothing asked of an empty one."""
+    n, docs = (db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("events", "documents"))
+    if not (n or docs or records.imports(db, pid)):
+        return
+    name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+    print(f"Profile {pid}, \"{name}\", has {n} record{'s' if n != 1 else ''} and {docs} document{'s' if docs != 1 else ''}. "
+          "Importing replaces all of them, records typed in or uploaded included, with the import's, and its settings when the "
+          "import has some. That can't be undone: make a backup first (python -m server.manage backup), or import into a new "
+          "profile (create-profile).")
+    if not yes and (not sys.stdin.isatty() or input("Type yes to replace them: ").strip().lower() != "yes"):
+        sys.exit("Nothing changed. (Add --yes to import without being asked.)")
+
+
 def _command(db, argv):
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
     if cmd not in ("", "list"):   # passwords are hashed with the pepper, which the data key unlocks
@@ -804,10 +820,13 @@ def _command(db, argv):
         pid, u = int(args[0]), _user(db, args[1])
         share(db, pid, u, args[2])
         print(f"{u['username']} is now {args[2]} of profile {pid}.")
-    elif cmd == "import" and len(args) == 2:
+    elif cmd == "import" and len([a for a in args if a != "--yes"]) == 2 and not any(a.startswith("--") for a in args if a != "--yes"):
+        yes, args = "--yes" in args, [a for a in args if a != "--yes"]
         pid = int(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
+        if os.path.exists(args[1]):   # (a path that isn't there fails below, before anything is changed)
+            _ask_import(db, pid, yes)
         linked = db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0]
         db.execute("UPDATE profiles SET linked_build=0 WHERE id=?", (pid,))   # it now holds its own data...
         try:
