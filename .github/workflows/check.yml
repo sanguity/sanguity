@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25   # shards 1-3 about 5-9 minutes each; shard 4 the performance budgets, about 16-17 on a full run (13, and ColdLoad's 3-4, #1321)
     # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources and the import preview, 2 the importers and the slower import tests, 3 the rest, 4 on a full run
+    # connected sources and the import preview, 2 the importers, the slower import tests and phone mode's, 3 the rest, 4 on a full run
     # the performance budgets (in shard 1 they took it past its 20 minutes; on other runs shard 4 only sets up). A step
     # with no `if:` runs in every shard, so one added without it is run (four times), never left out.
     strategy:
@@ -214,19 +214,19 @@ jobs:
         run: python tests/test_demo_mode.py
 
       - name: "Phone mode, the engine inside the phone app: only a caller in its own process is answered, on a few routes; never a server"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_phone_mode.py
 
       - name: "Phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; a copy before an update"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_phone_key.py
 
       - name: "The phone app's backup: one encrypted file its ten recovery words open, whole or not there; asked for when there are new records"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_phone_backup.py
 
       - name: "The phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_phone_restore.py
 
       - name: "Demo mode's nightly reset (#1176): the demo made again for a new day in one transaction, nothing left over"
