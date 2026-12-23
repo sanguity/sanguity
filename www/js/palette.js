@@ -239,7 +239,7 @@ const SgPalette = (() => {
     // the menu's Log out (util-app.js logOut, which asks about what isn't saved), after what a word typed names itself:
     // "logout" is Where you're signed in's too (#519), and "log" Log a dose's
     const lo = document.getElementById("logout");
-    if (lo && !lo.hidden) out.push({icon: sgIcon("logout"), title: lo.textContent.trim(), ctx: "Your menu", words: "logout sign out signout", later: true, server: true, go: () => lo.click()});
+    if (lo && !lo.hidden) out.push({icon: sgIcon("logout"), title: lo.textContent.trim(), ctx: "Your account", words: "logout sign out signout", later: true, server: true, go: () => lo.click()});
     return out;
   }
   /* what else the actions are known by (#403): Add's ways in, as their Sources groups (groups.js), the rest here, and
