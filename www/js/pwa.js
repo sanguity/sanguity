@@ -73,7 +73,9 @@ const SgOffline = (() => {
     }
     return flat;
   }
-  return {base, works, on, set, save, load, drop, forget, still, withUser, mine};
+  // an answer that says the server isn't there: a proxy's, in front of one that's off or restarting (sw.js has the same)
+  const down = r => r.status >= 502 && r.status <= 504;
+  return {base, works, down, on, set, save, load, drop, forget, still, withUser, mine};
 })();
 
 if (SgOffline.works()) navigator.serviceWorker.register(new URL("sw.js", SgOffline.base), {scope: SgOffline.base.pathname})

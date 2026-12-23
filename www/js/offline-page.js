@@ -42,6 +42,7 @@ const OFFLINE = {on: false, copy: null};   // the same flag as offline.js's: on,
       away();
       throw Object.assign(new Error(NEEDS_SERVER), {offline: true});
     }
+    if (SgOffline.down(r)) return r;   // (a proxy's answer for a server that isn't there: not back)
     reached = true;
     if (OFFLINE.on && !document.body.classList.contains("offline-page")) back();
     const method = ((opts && opts.method) || (input instanceof Request ? input.method : "GET")).toUpperCase();
@@ -134,7 +135,8 @@ const OFFLINE = {on: false, copy: null};   // the same flag as offline.js's: on,
   function again() {
     if (!OFFLINE.on || asking) return;
     asking = true;
-    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(() => {   // (#1063: not use)
+    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(r => {   // (#1063: not use)
+      if (!r.ok && r.status !== 401) return;   // (a proxy's answer, or an error: not back yet)
       if (document.body.classList.contains("offline-page")) location.reload(); else back();
     }, () => {}).finally(() => { asking = false; });
   }

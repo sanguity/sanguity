@@ -112,6 +112,8 @@ async function fromNetworkThenKept(req, path) {
   const key = new URL(path, SCOPE).href;   // without the query (?profile=...): the file is the same
   try {
     const r = await fetch(req);
+    // a proxy answering for a server that's off or restarting: the kept file, where there is one (pwa.js SgOffline.down)
+    if (r.status >= 502 && r.status <= 504) return await caches.match(key, {cacheName: SHELL}) || r;
     if (r.ok && r.type === "basic" && !r.redirected) {
       const copy = r.clone();
       caches.open(SHELL).then(c => c.put(key, copy)).catch(() => {});
