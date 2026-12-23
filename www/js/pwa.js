@@ -174,7 +174,10 @@ const SG_SIGNED_IN = !/\/(login|setup|share)\.html$/.test(location.pathname);   
    same account */
 if (SG_SIGNED_IN && location.href.startsWith(SgOffline.base.href)) try { sessionStorage.setItem("sg-asked", location.href.slice(SgOffline.base.href.length)); } catch (e) {}
 /* a page whose sign-in has ended (Log out elsewhere, idle sign-out): what it shows goes at once, then the sign-in page */
+let sgLeft = false;   // (once: a second going there would cut the first off)
 function sgSignedOut() {
+  if (sgLeft) return;
+  sgLeft = true;
   try { sgLeaving = true; } catch (e) {}   // (util.js's: the page's "Leave site?" guards stand aside)
   try { sessionStorage.removeItem("sg-asked"); sessionStorage.removeItem("sg-asked-who"); } catch (e) {}
   try { document.body.replaceChildren(); } catch (e) {}

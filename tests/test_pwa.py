@@ -1484,6 +1484,10 @@ class SignInEnded(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(json.loads(r.stdout), [True, "Couldn't check the rows: Ended (fictional).", 1, False, 2])
 
+    def test_a_page_found_signed_out_twice_leaves_once(self):
+        """Shown again, the version line and the sign-in's end each ask who's signed in: a second leaving cut the first off"""
+        self.assertEqual(self.open_page("WHO = 2; api('me'); api('me'); await turns(); return WENT;"), ["cleared", "login.html"])
+
     def test_what_the_device_kept_goes_once_the_server_says_signed_out(self):
         for run in ("save()", "jobs('profiles/1/uploads', {method: 'POST'})", "post({profile_id: 1, id: 2}, {})", "api('me')", "api('profiles/1/data')"):
             with self.subTest(run):
