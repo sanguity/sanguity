@@ -329,6 +329,35 @@ class Costs(unittest.TestCase):
         for imp in {pays[i]["imp"] for _, i in mine}:   # undone, for the tests after
             self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
 
+    def test_8c_a_second_copay_of_a_day_saved_on_purpose(self):
+        """The same copay typed in again with "Save again what's already there": a second payment, counted, with a key of its
+        own, so a tag on one isn't the other's; a payments file listing both is matched to them one to one. Undone, the
+        first is as it was."""
+        item = {"kind": "payment", "date": "2026-06-08", "payee": "Birch Copay Clinic (fictional)", "amount": "25"}
+
+        def mine():
+            d, pays, _ = self.oop()
+            rows = d["outOfPocket"]["payments"]
+            return [p for i, p in pays.items() if "BIRCH COPAY" in rows[i]["payee"].upper()]
+        imps = [self.type_in([item])["import_id"]]
+        try:
+            for _ in range(2):
+                r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"items": [item], "save": True, "keep_duplicates": True}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                imps.append(r.json()["import_id"])
+            got = mine()
+            self.assertEqual([(p["dup"], p["twin"]) for p in got], [(None, None)] * 3)
+            self.assertEqual([p["key"].split(":")[3:] for p in got], [[], ["2"], ["3"]])
+            self.mark(payment=got[1]["key"], hsa="HSA")
+            self.assertEqual([p["hsa"] for p in mine()], [None, "HSA", None])
+            self.mark(payment=got[1]["key"], hsa="auto")
+            rows = b"Date,Paid to,Amount\n" + b"2026-06-08,BIRCH COPAY CLINIC 0423,25.00\n" * 2
+            imps.append(self.saved(self.job(self.upload("copays.csv", rows))[0])["import_id"])
+            self.assertEqual(sum(p["dup"] is None for p in mine()), 3)
+        finally:
+            for imp in reversed(imps):
+                self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
+
     def test_5_matching_rules(self):
         """oop.annotate on its own: dates outside the window, other providers, refunds and premiums aren't matched."""
         data = {"imports": {"1": {"format": "sanguity-data"}},

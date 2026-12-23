@@ -299,6 +299,16 @@ def _nearest(seekers, items, lo, hi, free_seeker, free_item, link):
         k = j
 
 
+_TYPED = re.compile(r"(manual:h:[0-9a-f]+)(?::\d+)?")
+
+
+def _again(a, b):
+    """Whether two payments typed in are one saved again on purpose (manual_items.own_payment_keys: one key, then ":2"): two
+    payments, as the person who saved the second said."""
+    ka, kb = _TYPED.fullmatch(str(a["key"])), _TYPED.fullmatch(str(b["key"]))
+    return bool(ka and kb) and ka[1] == kb[1] and a["key"] != b["key"]
+
+
 def _account_tag(account):
     a = str(account or "")
     if re.search(r"\bHSA\b|health\s+savings", a, re.I):
@@ -363,7 +373,7 @@ def _same_payments(out_p):
             for day_b, b_n, b, wb, cb in row[k + 1:k + 1 + MAX_SAME]:
                 if day_b - day > DUP_DAYS:
                     break
-                if cb == ca or not _alike(wa, wb):
+                if cb == ca or not _alike(wa, wb) or _again(a, b) and not (a["_m"].get("same") is True or b["_m"].get("same") is True):
                     continue
                 gap = day_b - day
                 x, y = (a, b) if a_n < b_n else (b, a)   # the one earlier in the list first, as each pair was listed

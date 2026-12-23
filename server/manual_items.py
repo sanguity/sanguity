@@ -808,6 +808,19 @@ def build(records, base_id=0):
     return {"data": data, "watch": watch, "files": files, "heights": [h for _, h in heights]}, origin
 
 
+def own_payment_keys(data, have):
+    """In place: each payment of data saved again on purpose (its key is one of have's, the profile's, or an earlier one's
+    here) gets a key of its own, ":2", ":3"..., as a payments file's second row the same does: a second copay of a day is a
+    payment of its own (oop._again), and what's said of one isn't said of the other."""
+    have = set(have)
+    for p in (data.get("outOfPocket") or {}).get("payments") or []:
+        key, n = p["key"], 1
+        while p["key"] in have:
+            n += 1
+            p["key"] = f"{key}:{n}"
+        have.add(p["key"])
+
+
 def watch_duplicates(have, origin):
     """The records whose watch data the profile has already (have: watch_store.load): a daily point with the same
     value on that day, a workout with the same key or start."""
