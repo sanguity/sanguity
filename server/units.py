@@ -151,7 +151,7 @@ def _count(canon, u):
     top = re.sub(r"\(?cells?\)?", "", top)
     top = re.sub(r"^[x×](?=.)", "", re.sub(r"[⁰¹²³⁴-⁹]+", lambda m: "^" + unicodedata.normalize("NFKC", m[0]), top))
     ten = _TEN.fullmatch(top)
-    size = _CELLS.get(top) if ten is None else int(ten[1]) if ten[1] else 1 + len(ten[2])
+    size = None if top == "t" and bottom != "l" else _CELLS.get(top) if ten is None else int(ten[1]) if ten[1] else 1 + len(ten[2])
     return size - _CELLS_VOL[bottom] if size is not None else "count" if _COUNTISH.match(top) else None
 
 

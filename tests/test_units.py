@@ -396,7 +396,7 @@ class NamedApart(unittest.TestCase):
                 for b in spelled:
                     with self.subTest(a=a, b=b):
                         self.assertTrue(common.unit_key(a) == common.unit_key(b) or units.may_alias(anc, a, b), "one unit: the person may say so")
-                for b in ("Thsnd/uL", "10-3/uL", "105/uL", "zz/uL", "g/L", "cells", "cells/HPF"):
+                for b in ("Thsnd/uL", "10-3/uL", "105/uL", "zz/uL", "g/L", "cells", "cells/HPF", "T/cumm"):
                     with self.subTest(a=a, b=b):
                         self.assertFalse(units.may_alias(anc, a, b) or units.may_alias(anc, b, a))
         self.assertFalse(units.may_alias(anc, "Thsnd/uL", "105/mcL"))
@@ -422,6 +422,7 @@ class NamedApart(unittest.TestCase):
         anc, pt = "Automated Abs Neutrophil Cnt", [["2026-11-02T08:10:00", 4.9, None, None, "", "4.9"]]
         for unit, to, kept in (("x10(3)/mcL", "x10E3/uL", True), ("G/L", "x10E3/uL", True), ("Thousands/uL", "x10E3/uL", True), ("10*3/mcL", "K/uL", True),
                                ("Thsnd/uL", "K/uL", True), ("K/uL", "Thsnd/uL", True), ("105/uL", "K/uL", True), ("Thsnd/uL", "x10 3/mcL", True), ("cells/mcL", "/uL", True),
+                               ("T/cumm", "K/uL", True), ("T/uL", "x10E3/uL", True), ("T/L", "M/uL", True), ("T/L", "K/uL", False),   # (a T is 10^12 per litre alone)
                                ("cells/uL", "K/uL", False), ("cells/uL", "x10(3)/mcL", False), ("cells/uL", "G/L", False), ("K/uL", "/mcL", False), ("M/mcL", "K/uL", False), ("x10(6)/mcL", "x10(3)/mcL", False),
                                ("cells per uL", "K/uL", False), ("10*6 cells/uL", "10*3 cells/uL", False), ("IU/mL", "IU/L", False), ("mmol/L", "mg/dL", False)):
             with self.subTest(unit=unit, to=to):
