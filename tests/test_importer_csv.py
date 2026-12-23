@@ -540,6 +540,33 @@ class Layouts(Written):
         self.assertIn("“Value” (column 15), and 387 more were left out", wide[0])
         self.assertLess(len(wide[0]), 700)
 
+    def test_a_status_or_a_patients_column_not_read_is_said(self):
+        def said(text, mapping=None):
+            w = csv_labs.parse(self.write("n.csv", text), mapping)["warnings"]
+            self.assertTrue(all(isinstance(x, Check) for x in w), w)   # open on the review
+            return w
+        row = "Date,Test,Value,{}\n2025-01-01,Potassium,4.4,{}\n2025-01-02,Potassium,9.9,{}\n2025-01-03,Potassium,4.5,{}\n"
+        self.assertEqual(said(row.format("Result Status", "Final", "Corrected", "Not cancelled")), ["n.csv: the column “Result Status” (column 4) wasn't read."])
+        self.assertEqual(said(row.format("Status", "Final", "Cancelled - hemolyzed", "entered-in-error")),
+                         ["n.csv: the column “Status” (column 4) wasn't read. 2 rows are marked cancelled, withdrawn or entered in error there, "
+                          "and were read as results all the same (lines 3, 4)."])
+        self.assertIn("1 row is marked cancelled, withdrawn or entered in error there, and was read as a result all the same (line 3).",
+                      said(row.format("Order Status", "Final", "WITHDRAWN", ""))[0])
+        self.assertEqual(said(row.format("Patient Name,DOB", "Ann Roe,1970-01-01", "ann  roe,1970-01-01", '"Roe, Ann",1970-01-01')),
+                         ["n.csv: the columns “Patient Name” (column 4), “DOB” (column 5) weren't read."])
+        two = said(row.format("Patient,MRN", "Ann Roe,", "Bob Poe,", "Ann Roe,"))
+        self.assertEqual(two, ["n.csv: the column “Patient” (column 4) wasn't read. It has more than one value, so the file seems to hold more than "
+                               "one person's results."])
+        self.assertEqual(said(row.format("Status,MRN", "Cancelled,17", "Final,18", "Final,17")),
+                         ["n.csv: the columns “Status” (column 4), “MRN” (column 5) weren't read. 1 row is marked cancelled, withdrawn or entered in error "
+                          "there, and was read as a result all the same (line 2). “MRN” (column 5) has more than one value, so the file seems to "
+                          "hold more than one person's results."])
+        self.assertEqual(said(row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")), [], "any other column")
+        named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"))   # may be the test's: said as that
+        self.assertEqual((len(named), "could be the test name" in named[0]), (1, True))
+        named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"), {"test": "Test"})   # not where the test's was chosen
+        self.assertIn("the column “Name” (column 4) wasn't read. It has more than one value", named[0])
+
     def test_flag_column_wins_and_words(self):
         f = self.write("f.csv", "Date,Test,Value,Range,Flag\n2025-01-01,A,5,1-10,High\n2025-01-01,B,0.5,1-10,A\n"
                                 "2025-01-01,C,5,1-10,N\n2025-01-01,D,18.1 H,,\n")

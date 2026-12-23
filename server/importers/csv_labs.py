@@ -943,6 +943,38 @@ _AFTER_COMMA = re.compile(r"(?:\d{3}\.\d++|\d{1,4})(?:\s*+%|\s*+[A-Za-zµμ][A-Z
 _UNIT_ALONE = re.compile(r"%|[A-Za-zµμ][A-Za-z0-9µμ^.]*+/[A-Za-z0-9µμ^.]++", re.ASCII)
 
 
+# (_unread_said) columns that say whether a result stands or whose it is, which nothing here reads
+_STATUS = {"status", "result status", "order status", "test status", "report status", "lab status", "observation status", "specimen status"}
+_PATIENT = {"patient", "patient name", "patient full name", "patient first name", "patient last name", "first name", "last name", "surname", "given name",
+            "family name", "full name", "patient id", "patient number", "patient mrn", "mrn", "medical record number", "dob", "date of birth", "birth date",
+            "birthdate", "patient dob", "patient date of birth", "patient birth date", "member name", "member id", "subject", "subject id"}
+_NOT_A_RESULT = re.compile(r"(?<!not )\b(?:cancell?ed|withdrawn|entered[ -]in[ -]error)\b", re.I)
+
+
+def _unread_said(rel, header, cols, chosen, read, name):
+    """What the review says of the columns that hold a result's status or a patient's name, id or birth date (_STATUS, _PATIENT), which
+    aren't read, or None: how many of the rows read as results one marks as cancelled, and whether the file seems to hold more than
+    one person's, never who. read: [(line, cells)] of those rows; name: a column as it's said. "Name" is one only where the
+    test's column was chosen by hand, as it may be the test's."""
+    patient = _PATIENT | ({"name"} if "test" in chosen else set())
+    found = [(k, n) for k, h in enumerate(header) if k not in cols.values() for n in (_norm(h), bare_header(h)) if n in _STATUS or n in patient]
+    found = [(k, n) for k, n in dict(found).items() if any(k < len(c) and c[k].strip() for _, c in read)]
+    if not found:
+        return None
+    ks = [k for k, _ in found][:SAID_COLUMNS]
+    out = f"{rel}: the column{'s' if len(ks) > 1 else ''} {', '.join(map(name, ks))} {'weren' if len(ks) > 1 else 'wasn'}'t read."
+    marked = [line for line, c in read if any(n in _STATUS and k < len(c) and _NOT_A_RESULT.search(c[k][:200]) for k, n in found)]
+    if marked:
+        n, more = len(marked), len(marked) - _Warnings.SHOW
+        out += (f" {n} row{'s are' if n > 1 else ' is'} marked cancelled, withdrawn or entered in error there, and "
+                f"{'were read as results' if n > 1 else 'was read as a result'} all the same (line{'s' if n > 1 else ''} "
+                f"{', '.join(map(str, marked[:_Warnings.SHOW]))}{f' and {more} more' if more > 0 else ''}).")
+    for k, n in found:
+        if n in patient and len({" ".join(sorted(even_header(c[k][:200]).split())) for _, c in read if k < len(c) and c[k].strip()}) > 1:
+            return out + (f" {name(k) if len(ks) > 1 else 'It'} has more than one value, so the file seems to hold more than one person's results.")
+    return out
+
+
 def _left_columns(header, cols, chosen, rows):
     """[(field, its column read, [the others])] where more than one column's name is a field's (_columns takes the first): those
     with anything in them, but for the fields whose column was chosen by hand."""
@@ -1069,8 +1101,8 @@ def parse(files, mapping=None, header_rows=None):
                      f"(line{'s' if n != 1 else ''} {', '.join(str(i) for i in above[:warn.SHOW])}{f' and {more} more' if more > 0 else ''}).")
         for line in inside:
             warn.row('inside a quote mark (") left open on an earlier line', f"{rel} line {line}")
+        name = lambda i: f"“{_named([header.cells[i]])}” (column {i + 1})"   # noqa: E731
         for f, k, others in _left_columns(header.cells, cols, chosen, [c for (_, c), named in zip(rows, again) if not named]):
-            name = lambda i: f"“{_named([header.cells[i]])}” (column {i + 1})"   # noqa: E731
             more = len(others) - SAID_COLUMNS
             warn.add(Check(f"{rel}: more than one column could be {PARTS[f]}: {name(k)} was read, and "
                            f"{', '.join(map(name, others[:SAID_COLUMNS]))}{f', and {more} more' if more > 0 else ''} "
@@ -1094,6 +1126,7 @@ def parse(files, mapping=None, header_rows=None):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")
         bounds = "low" in cols or "high" in cols
+        as_results = []   # the rows read as results, for what's said of the columns that aren't
         unsure = False   # a number left unread as its comma can be either
         commas = _Commas([c for (_, c), named in zip(rows, again) if not named], header.cells, cols) if delim == "," else None
         for (line, cells), named in zip(rows, again):
@@ -1121,6 +1154,9 @@ def parse(files, mapping=None, header_rows=None):
             if r["x"] is None and not any(part == "value" for part, _ in r["unread"]):   # (#1356)
                 warn.kept("text", f"{where} ({_said(r['reported'])})")
             results.append({**r, "file": rel})
+            as_results.append((line, cells))
+        if left := _unread_said(rel, header.cells, cols, chosen, as_results, name):
+            warn.add(Check(left))
         if unsure:
             warn.add(Check(f"{rel}: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups "
                            f"thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."))
