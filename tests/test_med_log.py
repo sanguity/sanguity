@@ -529,6 +529,60 @@ class Log(unittest.TestCase):
         for word in ("due", "should", "missed", "adherence"):
             self.assertNotIn(word, json.dumps(b).lower())
 
+    def lines(self):
+        """The profile's schedule lines, none left from another test."""
+        db = dbm.connect()
+        db.execute("DELETE FROM med_reminders")
+        db.close()
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        body = {"med": "fictionamide", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                "start": D(-30), "tz": "UTC", "on": False}
+        r = self.c["lee"].post(base, json=body, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        line = r.json()["reminders"][0]
+        def change(code=200, **kw):
+            line.update(next(x for x in self.c["kim"].get(base).json()["reminders"] if x["id"] == line["id"]))
+            r = self.c["robin"].put(f"{base}/{line['id']}", json={**body, "start": line["from"], "until": line["until"], "was": line["rev"], **kw}, headers=H)
+            self.assertEqual(r.status_code, code, r.text)
+            return [(x["times"], x["days"], x["from"], x["until"], x["by"]) for x in r.json()["reminders"]]
+        return change
+
+    def test_a_schedule_edited_counts_from_the_change_on(self):
+        """A line's times, amounts or days changed: the days before keep what it gave, so the doses taken of those stay
+        counted, and the change counts from today"""
+        every = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM med_reminders")
+        taken = lambda: measures.blocks(measures.Ctx({"tz": "UTC"}, self.data(), {}), ["medlog"], lambda d: D(-30) <= d <= D(-1))["medlog"]["lead"]   # noqa: E731
+        change = self.lines()
+        for n in range(1, 31):
+            self.log(t=D(-n) + "T08:05", slot="08:00")
+        whole = ["Fictionamide 10 mg tablet: 30 of 30 scheduled doses taken"]
+        self.assertEqual(taken(), whole)
+        self.assertEqual(change(times=["09:00"]), [(["09:00"], every, D(0), None, "lee"), (["08:00"], every, D(-30), D(-1), "lee")])
+        self.assertEqual(taken(), whole, "its time moved")
+        self.assertEqual(change(times=["09:00"], days=["mo"]), [(["09:00"], ["mo"], D(0), None, "lee")], "changed again the same day: in place")
+        self.assertEqual(taken(), whole)
+        for n, kw in enumerate(({"days": ["mo", "tu", "we", "th", "fr"]}, {"times": ["08:00", "20:00"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2},
+                                {"amounts": [{"amount": 2, "unit": "tablet"}]}, {"times": [], "amounts": None, "asneeded": True})):
+            change = self.lines()
+            self.assertEqual([x[2:4] for x in change(**kw)], [(D(0), None), (D(-30), D(-1))], kw)
+            self.assertEqual(taken(), whole, kw)
+
+    def test_which_changes_to_a_schedule_are_made_in_place(self):
+        self.addCleanup(self.lines)
+        self.assertEqual([x[2:4] for x in self.lines()(on=True)], [(D(-30), None)], "Remind me alone")
+        self.assertEqual([x[2:4] for x in self.lines()(until=D(-3))], [(D(-30), D(-3))], "its end alone")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(-20))], [(D(-20), None)], "its From alone, put right")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(-5), times=["09:00"])], [(D(-5), None), (D(-30), D(-6))], "a change the person dates")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(4), times=["09:00"])], [(D(4), None), (D(-30), D(3))], "and one to come")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(-40), times=["09:00"])], [(D(0), None), (D(-40), D(-1))], "its From put earlier")
+        change = self.lines()
+        change(until=D(-10))
+        self.assertEqual([x[2:4] for x in change(times=["09:00"], until=D(-10))], [(D(-30), D(-10))], "a line that ended, put right")
+        self.assertEqual([x[2:4] for x in change(times=["07:00"], until=None)], [(D(0), None), (D(-30), D(-10))], "taken up again: from today")
+
     def test_a_dose_matches_across_midnight(self):   # #1581
         """A 23:30 dose taken at 00:10 the next day, and a 00:30 dose taken at 23:50 the evening before: each the
         dose it's nearest, within two hours, either side of midnight, so taken and not "other", in the week's counts

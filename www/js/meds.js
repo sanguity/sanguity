@@ -317,7 +317,8 @@ function medHistoryAction(e) {
 /* ---------------------------------------------------------------- a medication's schedule, and its reminders (#1094, #162)
    Set here, for a current medication (the records give no end for its latest listing): one or more lines, each its
    times of day with the amount at each (two at one time, two doses), its days, from and until; or As needed, with no
-   times. Every day at 8:00 and Mondays and Fridays at 20:00 is two lines (the owner, on #1094). Today lists each dose
+   times. Every day at 8:00 and Mondays and Fridays at 20:00 is two lines (the owner, on #1094). A line edited counts
+   from the day it's changed; the days before stay as a line that ended. Today lists each dose
    a line gives that day (medlog.js todayDoses), and the weeks count them. With Remind me on, a line's times reach the
    person's calendar app through the calendar feed, with the amounts. A line ends on its until day, or sooner on the
    day the records say the medication stopped, and the list here says which. Owners and editors set, change, turn
@@ -442,6 +443,8 @@ function medReminderForm(m, r, draft = null, said = "") {
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   const line = mrFields(r || draft, r ? "" : m.start, msg, {zoneOf: !!r});
   const form = el("form", {class: "jform", novalidate: true}, ...line.nodes,
+    // (server/med_reminders.py counted_from) said where it's saved: its From is today after, the days before a line that ended
+    r && !r.asneeded && !r.paused && r.from < zToday() ? el("p", {class: "hint", text: "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had."}) : null,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = ev => {
