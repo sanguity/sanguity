@@ -64,8 +64,8 @@ const labChgSigned = w => w === "no change" ? "\u00b10" : w.replace(/^↑ /, "+"
      converted (#41), else null;
    - spark: the 6 months up to it (chartkit.js ckSpark), or up to upTo (a time) where given, as a visit summary would
      end at its visit; from (a time) where given, from it instead of 6 months before (a share link's page: every
-     result in the link's dates, #1314); flags: each earlier result out of its range marked on it too (ckSpark); its room kept but nothing drawn under two results (#1103: a lone dot in a band says nothing
-     about a trend);
+     result in the link's dates, #1314); flags: each earlier result out of its range marked on it too (ckSpark); its room kept but nothing drawn under three results, ckSpark's fewest for a line (#1103: a lone
+     dot in a band says nothing about a trend);
    - chg: the change since prev as ↑ / ↓ or "no change", in the words Latest says it (labChgWords, below, #1201),
      never from a value given as "<5" or ">90" (#718: "<5" then 6 was "↑ 1"): "change not worked out", as the lab
      panel says it (labSure), and sure false; null without prev. Never ▲ / ▼, a result's own flags (#623). signed: the
@@ -79,7 +79,7 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
     posWords: labRangeWords(last), posBare: labRangeWords(last, "bare"), posFigures: labRangeWords(last, "figures"), trendWords: labTrendWords(recent, from == null),   // (#1532) for a screen reader, beside the strip and the sparkline, which are aria-hidden
     val: el("span", {class: "val"}, last[5] || fmtNum(last[1]), el("small", {text: s.unit})),
     orig: ucOrig(s, last) ? el("span", {class: "orig", text: "Reported " + ucOrig(s, last)}) : null,
-    spark: labSpark(s, recent.filter(p => Number.isFinite(p[1])).length < 2 ? [] : recent, {flags}),
+    spark: labSpark(s, recent.filter(p => Number.isFinite(p[1])).length < 3 ? [] : recent, {flags}),
     chg: !prev ? null : sure ? labChgWords(prev, last) : "change not worked\u00a0out", sure,
     signed: prev && sure ? labChgSigned(labChgWords(prev, last)) : null,
   };
