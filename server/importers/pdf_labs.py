@@ -229,15 +229,20 @@ def _superseded(reports):
 # a report's status, on a line of its own among the results
 _STATUS = re.compile(r"(?:Report )?Status:\s*(\w+)|(\w+) Report", re.I)
 _STATUSES = {"final": "Final", "preliminary": "Preliminary", "partial": "Partial", "corrected": "Corrected", "amended": "Amended"}
+_CHANGED = ("Corrected", "Amended")
+_IS = "(?:" + "|".join(_STATUSES) + ")"
+# where a header says the report's own status: after "status", or as what a cell (they're parted by "|" here) starts with and is about
+_SAYS_STATUS = re.compile(rf"(?:\breport |(?:^|\|)[*\-: ]*)status[ :|-]*({_IS}(?:[ ,/&(-]+{_IS})*)\b"
+                          rf"|(?:^|\|)[*\-: ]*(?:this (?:is an?|report is) )?({_IS}(?:[ ,/&-]+{_IS})*)(?: (?:report|results?|copy))?[* ]*(?=$|[|(,;:.-])", re.I)
 
 
 def _status(line):
-    """The status a report's header prints on a line, or None: "Report Status: Corrected", "** PRELIMINARY REPORT **",
-    "PRELIMINARY" alone. The first it names, but corrected or amended before all ("CORRECTED FINAL"); never a sentence's."""
-    parts = [c for c in re.split(r"\s{2,}", line.strip()) if len(c) <= 60 and not c.endswith(".")]
-    about = any(re.search(r"\b(?:report|status)\b", c, re.I) for c in parts)
-    said = [_STATUSES[w] for c in parts for w in (re.findall(r"\w+", c.lower()) if about else [c.strip("*-: ").lower()]) if w in _STATUSES]
-    return next((s for s in said if s in ("Corrected", "Amended")), said[0] if said else None)
+    """The status a report's header gives the report on a line, or None: "Report Status: Corrected", "** PRELIMINARY
+    REPORT **", "PRELIMINARY" alone. The first it gives, but corrected or amended before all ("CORRECTED FINAL"). Never a
+    word in a sentence about other reports or results ("This report supersedes any preliminary report")."""
+    found = _SAYS_STATUS.findall("|".join(re.split(r"\s{2,}", line.strip())))
+    said = [_STATUSES[w] for of in found for w in re.findall(r"\w+", " ".join(of).lower())]
+    return next((s for s in said if s in _CHANGED), said[0] if said else None)
 
 
 def _name_begun(line, name, lay):
@@ -291,7 +296,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None, owns=None):
                         collected = collected if dated or owns is None else None   # (a scan's number may be a misreading)
                     top[field], meta[field] = got, meta[field] or got
                     own.update(top)
-                if said := _status(line):
+                if (said := _status(line)) and top.get("status") not in _CHANGED:
                     top["status"] = said
                 m = getattr(lay, "REPORTED", None) and lay.REPORTED.search(line)
                 if m:

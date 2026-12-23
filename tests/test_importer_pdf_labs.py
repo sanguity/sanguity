@@ -366,6 +366,22 @@ class NeverGuess(Base):
                 path = self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")], status=status))
                 d = self.run_files(**{"r.pdf": path})["data"]
                 self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], [want])
+        # what a header says of another report, or of results in general, isn't this one's status
+        final = "Report Status: Final"
+        for lines, want in (((final, "This report supersedes any preliminary report"), "Final"), ((final, "Report includes partial results"), "Final"),
+                            ((final, "See final report for amended ranges"), "Final"), ((final, "Preliminary results may change before the final report"), "Final"),
+                            ((final, "Corrected results are marked C"), "Final"), ((final, "Partial thromboplastin time report"), "Final"), (("Previous report: Preliminary, see page 2",), "Final"),
+                            (("Report Status: Preliminary", "The final report will follow"), "Preliminary"), (("THIS IS A PRELIMINARY REPORT",), "Preliminary"),
+                            (("PRELIMINARY - FINAL REPORT TO FOLLOW",), "Preliminary"), (("Preliminary results",), "Preliminary"), ((final + "  Amended Copy",), "Amended"),
+                            (("CORRECTED REPORT", final), "Corrected"), ((final, "CORRECTED REPORT"), "Corrected"), (("Report Status: Final, corrected",), "Corrected")):
+            with self.subTest(lines):
+                pdf_labs._cache.clear()
+                pages = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")])
+                for n, line in enumerate(lines):
+                    for i, cell in enumerate(line.split("  ")):
+                        pages[0].append(gen._t(40 + 260 * i, 722 - 7 * n, cell, 6))
+                d = self.run_files(**{"r.pdf": self.pdf("r.pdf", pages)})["data"]
+                self.assertEqual([x["status"] for x in d["details"].values() if x["type"] == "result"], [want])
         pdf_labs._cache.clear()   # the second of two reports, its status printed above its specimen number
         pages = self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")]) + self.report([self.CMP, ("GLUCOSE", "90", "", "65-99", "mg/dL")], "ZX555000B", "04/20/2026 / 09:00 EDT")
         pages[1].append(gen._t(230, 720, "PRELIMINARY REPORT"))
