@@ -375,6 +375,8 @@ def finish(db, pid, upload_id, unzip=True):
             prefix = "" if len(pending) == 1 else z["p"][:-4] + "/"
             before = len(unpacked)
             bytes_left = _unzip(upload_id, dest, z, prefix, files_left, bytes_left, unpacked)
+            for e in unpacked[before:]:
+                e["z"] = z["p"]   # (#1671) the zip it came from: what the person chose (zip_names)
             files_left -= len(unpacked) - before
         with dbm.transaction(db):
             _receiving(db, pid, upload_id)
@@ -428,6 +430,12 @@ def ready_entries(db, pid, upload_id):
     [] unless it's ready."""
     r, entries = _entries(db, pid, upload_id)
     return entries if r["state"] == "ready" else []
+
+
+def zip_names(db, pid, upload_id):
+    """(#1671) {relpath: the zip it was unpacked from} of the upload's files; none for loose files, nor for an upload
+    finished before this was noted."""
+    return {e["p"]: e["z"] for e in ready_entries(db, pid, upload_id) if "z" in e}
 
 
 @contextlib.contextmanager

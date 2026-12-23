@@ -317,6 +317,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     };
     const draw = () => {
       $("#exportParts").hidden = !fhir();
+      $("#exportNotByUpload").hidden = fhir();   // (#1671) a FHIR zip's home readings come back by an upload
       link.textContent = fhir() ? "Export as FHIR" : "Export everything";
       link.href = href();
     };

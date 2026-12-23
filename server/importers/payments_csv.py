@@ -132,6 +132,12 @@ def _header(lines):
     return best[1:] if best else None
 
 
+def reads(files):
+    """(importers.unread) The spreadsheets parse() reads: those whose column names it knows."""
+    return {rel for rel, path in _csv._candidates(files)
+            if (h := _header(_csv._read_text(path, limit=16384).split("\n"))) and all(f in h[3] for f in REQUIRED)}
+
+
 def detect(files):
     """0.85 with a date, payee and amount column and none of a claims or lab spreadsheet's (billed, you owe, unit,
     range, flag): above the lab spreadsheet's best (0.75), which a "Date, Description, Amount" file would otherwise

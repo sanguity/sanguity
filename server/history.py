@@ -136,9 +136,12 @@ def _entry(db, pid, imp):
     else:
         by = BY.get(origin, activity.COMMAND_LINE)
     names = _names(db, pid, job["upload_id"], summary) if job else []
-    missed = set(summary.get("unread") or [])   # (#1671) in the upload, but not read: never listed as what came in
-    not_read = sorted(_payments.masked_filename(n) for n in names if n in missed)
-    names = _shown(imp["format"], [n for n in names if n not in missed])
+    # (#1671) what was in the upload but not read is never listed as what came in. A payments file's saved names are
+    # masked, and the upload's, when another job still holds it, aren't: compared masked
+    key = _payments.masked_filename if str(imp["format"]).startswith("payments-") else str
+    missed = {key(n) for n in summary.get("unread_files") or []}
+    not_read = summary.get("unread") or []
+    names = _shown(imp["format"], [n for n in names if key(n) not in missed])
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()

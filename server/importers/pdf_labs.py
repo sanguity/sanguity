@@ -161,6 +161,11 @@ def _layout_for(lines):
 
 
 # ------------------------------------------------------------------ detect
+def reads(files):
+    """(importers.unread) Every PDF, in an upload of PDFs alone: parse() reads each, or says why not."""
+    return {rel for rel, _ in _pdfs(files) or []}
+
+
 def detect(files):
     """0.9 for an upload of PDFs whose first page a layout recognises; 0.3 for any other upload of PDFs only, so an
     unrecognised or scanned report gets this importer's explanation rather than "nothing matched"; 0 otherwise."""

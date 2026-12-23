@@ -18,6 +18,7 @@ from .common import Check, NOT_FINITE, finite_json, load_json
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
 
+EXPORT = True   # reads() is one export's files: a thing of its own where not read (importers.unread)
 IMPORTS = True   # (#2041) its events and lab series say which of the export's imports each came from
 
 SIGNATURE = ('"events":', '"details":')
@@ -64,12 +65,9 @@ def own(files):
 
 
 def reads(files):
-    """(importers.unread) data.json, its export's own files, and whatever else is in the folder it sits in."""
+    """(importers.unread) data.json, and the files of its export."""
     rel = _data_file(files)
-    if not rel:
-        return set()
-    base = posixpath.dirname(rel)
-    return {rel} | own(files) | {p for p in files if base and p.startswith(base + "/")}
+    return {rel} | own(files) if rel else set()
 
 
 def detect(files):

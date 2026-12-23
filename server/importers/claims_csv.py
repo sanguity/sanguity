@@ -115,6 +115,12 @@ def _header(lines):
     return best[1:] if best else None
 
 
+def reads(files):
+    """(importers.unread) The spreadsheets parse() reads: those whose column names it knows."""
+    return {rel for rel, path in _csv._candidates(files)
+            if (h := _header(_csv._read_text(path, limit=16384).split("\n"))) and all(f in h[3] for f in REQUIRED)}
+
+
 def detect(files):
     """How sure we are that the upload is a claims spreadsheet, from header rows only.
 
