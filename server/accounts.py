@@ -31,11 +31,11 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
     write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
     name = sec.username_typed(username)
-    if (p := sec.username_problem(name)):
+    if (p := sec.username_problem(username) or sec.username_problem(name)):   # (as typed too: sign-in reads no more than 64)
         raise AccountError(p, field="username")
     if password is not None and (p := sec.password_problem(password, name)):
         raise AccountError(p, field="password")
-    if db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+    if taken(db, name):
         raise AccountError("That username is taken.", 409, "username")
     temp = None if password is not None else temp if temp is not None else temp_password()
     try:
@@ -46,6 +46,13 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     except sqlite3.IntegrityError:   # created by someone else since the check above (the UNIQUE index decides)
         raise AccountError("That username is taken.", 409, "username")
     return uid, temp
+
+
+def taken(db, name):
+    """Whether a new account can't be kept as name: one has it, or an older one's, stored with invisible characters, is the
+    same without them. The case of ASCII letters doesn't matter, as in the table's own index."""
+    same = lambda n: sec.username_typed(n).encode().lower()   # noqa: E731 (bytes: lower() changes A to Z alone)
+    return any(same(r["username"]) == same(name) for r in db.execute("SELECT username FROM users"))
 
 
 def named(db, typed):

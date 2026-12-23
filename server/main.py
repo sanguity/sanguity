@@ -945,9 +945,9 @@ def _oidc_only(db, request, step):
 @app.post("/api/login")
 def login(body: Login, request: Request, response: Response, db=Depends(get_db)):
     _oidc_only(db, request, "password")
-    typed = body.username[:1000]   # (a username is at most 64 characters, and any invisible ones typed with it)
+    typed = body.username.strip()[:64]   # (a name is at most 64 characters as typed: accounts.create)
     u = accounts.named(db, typed)
-    name = u["username"] if u is not None else sec.username_typed(typed)[:64]   # tries are counted under the account's own name
+    name = u["username"] if u is not None else sec.username_typed(typed)   # tries are counted under the account's own name
     if u is not None and demo.builtin(db, u["id"]):
         u = None   # (#1176) the demo's built-ins never sign in: answered as no such account
     device = _known_device(request, db, u)
