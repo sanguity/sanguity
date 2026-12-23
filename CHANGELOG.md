@@ -770,8 +770,7 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   or its kind changed. Deleting an entry someone changed meanwhile is refused, with a button to load it again.
 - Journal: a new mood entry saves only what was rated, Mood, Energy or both.
 - Renaming one scan renames only that one, unless the similar ones are ticked.
-- A document's Details: a field someone else changed meanwhile is shown before yours is saved over it, and a tag typed
-  but not added is added by Save.
+- A document's Details: a tag typed but not added is added by Save.
 - A document held by two records keeps its Kind, tags, From and note when one of them is hidden or merged.
 - Add documents: Escape, a swipe down or ✕ asks before files chosen or pages scanned are dropped, and Cancel stops an
   Add on its way.
