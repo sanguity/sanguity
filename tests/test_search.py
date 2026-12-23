@@ -5,6 +5,7 @@ finds for what's typed, on the records page and on another, and where each one f
   python3 tests/test_search.py
 """
 import json, os, sys, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -120,6 +121,18 @@ class HealthRecord(unittest.TestCase):
         got = search(["vaccine", "vaccines", "immunizations", "shot"], records=False, name="sources.html")
         for q, xs in got.items():
             self.assertIn("Influenza, seasonal", [t for g, t, _ in xs if g == "Events"], q)
+
+    def test_a_document_is_found_by_its_details(self):
+        doc = {"id": 8, "t": "2025-03-05T09:00:00", "k": "document", "title": "Scanned pages",
+               "doc": {"kind": "other", "from": "Harbour Clinic (fictional)", "note": "Ask about the splint", "tags": [3]}}
+        with mock.patch.dict(RECORDS, {"events": [*RECORDS["events"], doc], "docTags": [{"id": 3, "name": "Physio", "colour": 1}]}):
+            for records in (True, False):
+                pre = page(records, name="index.html" if records else "sources.html") + (
+                    "EV = RECORDS.events.map(e => ({...e, ts: Date.parse(e.t), _q: e.title.toLowerCase()}));" if records else "")
+                got = page_js(ASK % json.dumps(["splint", "harbour", "physio", "splinter"]), FILES, pre)
+                for q in ("splint", "harbour", "physio"):
+                    self.assertEqual([(t, c.split(" · ")[0]) for g, t, c in got[q] if g == "Events"], [("Scanned pages", "Found in its details")], (q, records))
+                self.assertEqual([x for x in got["splinter"] if x[0] == "Events"], [])
 
     def test_one_found_opens_where_it_is(self):
         rows = ("const c = el('div', {id: 'ovAllergies'}, el('div', {class: 'ov-row'}, el('span', {class: 'n', text: 'Penicillin'}))); document.body.append(c);"

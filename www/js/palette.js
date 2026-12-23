@@ -131,6 +131,9 @@ const SgPalette = (() => {
      them (a visit's Vitals aside). And what the records page adds to the records (#470), with the ids and words it
      gives them there: the watch's workouts (store.js storeWatch) and ECGs (ecg.js ecgLoad), the journal's entries
      (journal.js journalLoad, but where on the body) and cycle tracking's (cycle.js cycleLoad) */
+  /* what people wrote in a document's Details, as Documents' own search finds it: its From, its note, its tags' names
+     (only here: the Timeline's search stays as it is) */
+  const paperWords = (doc, tags) => doc ? [doc.from, doc.note, ...(doc.tags || []).map(t => (tags || []).find(x => x.id === t)?.name)].filter(x => typeof x === "string").join(" ").toLowerCase() : "";
   function fromData(d, w, c, s) {
     const nick = s && s.labNicknames && typeof s.labNicknames === "object" ? s.labNicknames : {}, by = new Map(), ts = new Map(), title = new Map(), lab = [];
     for (const x of d.labs || []) if (x && x.name && (x.pts || []).length) {
@@ -146,7 +149,7 @@ const SgPalette = (() => {
     const own = labDraws(draws, lab, p => zParse(p[0]), isoDay);
     const labDay = e => { const names = [...new Set(own.get(e.id).map(([x]) => x.name))]; return [...(d.details?.[e.id]?.ids || []).map(i => title.get(i)), ...names, ...names.map(n => labNameShown(n, nick, d.labNames)),
       ...wordsOnly(d.labs, listed(e).map(i => ts.get(i)))]; };   // (#1436: a result in words only, util-app.js wordsOnly)
-    const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, _q: words.filter(Boolean).join(" ").toLowerCase()});
+    const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, paper: paperWords(e.doc, d.docTags), _q: words.filter(Boolean).join(" ").toLowerCase()});
     const events = (d.events || []).map(e => ev(e, [e.title, e.sub, KIND_LABEL[e.k], KIND_WORDS[e.k], keyDocWords(e), ...(e.k === "lab" ? labDay(e) : [])], ts.get(e.id)));   // (a key document's kind, #1135)
     const wids = new Set();
     for (const x of w?.exercise || []) { const t = x.name.replace(/_/g, " "); events.push(ev({id: watchId(x, "exercise", wids), k: "exercise", t: x.start, title: t}, [t, "workout exercise"])); }
@@ -454,11 +457,13 @@ const SgPalette = (() => {
       // names it, as the drawer it opens does
       // (#1129) and those whose documents' text has it (util-app.js docsFound), after those found by their own words
       const lq = typed.trim().toLowerCase(), inText = off ? null : textHits(lq), kind = k => KIND_LABEL[k];
-      const hit = E.filter(e => !e.hidden && (e._q.includes(lq) || inText?.has(e.id)));
-      const found = ranked(hit.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
+      // (and those whose document's From, note or tags have it, not counted among the Timeline's: its search has none of them)
+      const paper = e => (e.paper ?? paperWords(e.doc, onRecords && DATA.docTags)).includes(lq), byText = e => e._q.includes(lq) || !!inText?.has(e.id);
+      const all = E.filter(e => !e.hidden && (byText(e) || paper(e))), hit = all.filter(byText);
+      const found = ranked(all.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
         return {icon: kindIcon(e.k), title, ts: e.ts || 0, s: own ? score(title, e._q, words) : 3.5,
-          ctx: [!own && "Found in its text", kind(e.k), isFinite(e.ts) && fmtD(e.ts)].filter(Boolean).join(" · "), go: () => openEv(e.id)}; }), words, 6, (a, b) => b.ts - a.ts);
-      if (hit.length > found.length) found.push([found.length ? found.at(-1)[0] : 3, {icon: "arrow-right", title: `Search the Timeline for “${typed.trim()}”`,
+          ctx: [!own && (paper(e) ? "Found in its details" : "Found in its text"), kind(e.k), isFinite(e.ts) && fmtD(e.ts)].filter(Boolean).join(" · "), go: () => openEv(e.id)}; }), words, 6, (a, b) => b.ts - a.ts);
+      if (hit.length && all.length > found.length) found.push([found.length ? found.at(-1)[0] : 3, {icon: "arrow-right", title: `Search the Timeline for “${typed.trim()}”`,
         ctx: tlCount(lq, hit), go: () => timeline(typed.trim())}]);
       groups.push(["Events", found]);
     }
