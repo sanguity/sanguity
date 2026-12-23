@@ -26,7 +26,7 @@ import fhir_schema_check   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server.importers import common   # noqa: E402
-from server import (accounts, atrest, crypto, cycle_tracking, db as dbm, export, fhir_export, importers, journal, main, profiles,   # noqa: E402
+from server import (accounts, atrest, crypto, cycle_tracking, db as dbm, ecard, export, fhir_export, importers, journal, main, problems, profiles,   # noqa: E402
                     records, settings, watch_store)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -566,19 +566,70 @@ class FhirExport(unittest.TestCase):
         finally:
             profiles.delete_profile(self.db, pid)
 
+    def allergy_codes(self, *rows):
+        """{words: [code, ...]} of each allergy a profile's records go out as; a row: its words, or (words, more of its fields)."""
+        rows = [(r, {}) if isinstance(r, str) else r for r in rows]
+        data = {"problems": [{"type": "Allergy", "name": f"Allergy: {w}", "substance": w, "status": "Active", "key": f"f:a{i}", **more} for i, (w, more) in enumerate(rows)]}
+        got = [r for r in fhir_export._problems(fhir_export.Bundle({"pid": 1, "created": 0}, None), data) if r["resourceType"] == "AllergyIntolerance"]
+        self.assertTrue(all(x["system"] == "http://snomed.info/sct" for r in got for x in r["code"].get("coding", []) if x["code"] in problems.NKA_CODES))
+        return {r["code"]["text"]: [x["code"] for x in r["code"].get("coding", [])] for r in got}
+
     def test_a_record_of_no_known_allergies_is_coded_as_that(self):
         """None known, of all allergies or of drug, food or environmental ones, goes out with the code that says so where
-        the record has none, in its own words, so no reader takes it for an allergy; anything else stays as recorded."""
-        sct = "http://snomed.info/sct"
-        said = {"No known allergies": "716186003", "NKA": "716186003", "No Known Drug Allergies": "409137002", "NKDA": "409137002", "No known food allergy": "429625007",
-                "No known environmental allergies": "428607008", "No known food or drug allergies": None, "No known drug allergies except penicillin": None,
-                "No known latex allergy": None, "Penicillin": None}
-        rows = [{"type": "Allergy", "name": f"Allergy: {w}", "substance": w, "status": "Active", "key": f"f:a{i}"} for i, w in enumerate(said)]
-        own = {"type": "Allergy", "name": "Allergy: No known allergies", "status": "Active", "code": "1234", "system": "RxNorm", "key": "f:own"}
-        got = [r["code"] for r in fhir_export._problems(fhir_export.Bundle({"pid": 1, "created": 0}, None), {"problems": [*rows, own]})]
-        self.assertEqual({c["text"]: [(x["system"], x["code"]) for x in c.get("coding", [])] for c in got[:-1]},
-                         {w: [(sct, code)] if code else [] for w, code in said.items()})
-        self.assertEqual([x["code"] for x in got[-1]["coding"]], ["1234"], "a code the record has is kept")
+        the record has none, in its own words, so no reader takes it for an allergy."""
+        said = {"No known allergies": ["716186003"], "NKA": ["716186003"], "No Known Drug Allergies": ["409137002"], "NKDA": ["409137002"],
+                "No known food allergy": ["429625007"], "No known environmental allergies": ["428607008"]}
+        self.assertEqual(self.allergy_codes(*said), said)
+        self.assertEqual(self.allergy_codes("NKFA"), {"NKFA": ["429625007"]})
+        self.assertEqual(self.allergy_codes(("No known allergies", {"code": "1234", "system": "RxNorm"})), {"No known allergies": ["1234"]}, "a code the record has is kept")
+        for words in ("No known food or drug allergies", "No known drug allergies except penicillin", "No known latex allergy", "Penicillin"):
+            with self.subTest(words):
+                self.assertEqual(self.allergy_codes(words), {words: []}, "as recorded")
+
+    def test_none_known_isnt_coded_beside_an_allergy(self):
+        """Records that disagree: while any says there's an allergy, one that says none is known goes out in its words alone."""
+        rx = {"code": "7980", "system": "RxNorm"}
+        for rows, want in (
+                (["No known allergies", "Penicillin"], {"No known allergies": [], "Penicillin": []}),
+                ([("Penicillin", rx), "NKDA"], {"Penicillin": ["7980"], "NKDA": []}),
+                (["NKDA", "Birch pollen"], {"NKDA": [], "Birch pollen": []}),
+                (["NKDA", ("Penicillin", {"status": ""})], {"NKDA": [], "Penicillin": []}),
+                (["NKDA", "No known drug allergies except penicillin"], {"NKDA": [], "No known drug allergies except penicillin": []}),
+                (["NKDA", ("Allergy to penicillin", {"type": "Problem", "name": "Allergy to penicillin", "substance": None})], {"NKDA": []}),
+                (["NKDA", ("Hypertension", {"type": "Problem", "name": "Hypertension", "substance": None})], {"NKDA": ["409137002"]}),
+                *((["NKDA", ("Penicillin", {"status": s})], {"NKDA": ["409137002"], "Penicillin": []})
+                  for s in ("Resolved", "Inactive", "Entered in error", "entered-in-error", "Refuted"))):
+            with self.subTest(rows):
+                self.assertEqual(self.allergy_codes(*rows), want)
+
+    def test_none_known_taken_back_isnt_coded(self):
+        for status in ("Entered in error", "entered-in-error", "Refuted"):
+            with self.subTest(status):
+                self.assertEqual(self.allergy_codes(("No known allergies", {"status": status})), {"No known allergies": []})
+
+    def test_none_known_isnt_coded_beside_an_allergy_on_the_emergency_card(self):
+        """An allergy only on the emergency card, typed there: a record of none known goes out in its words alone, and
+        nothing of the card with it. The card's other sections, or a line there that says none known too, change nothing."""
+        pid = profiles.create_profile(self.db, "Card allergy (fictional)", owner_id=self.uids["robin"])
+        try:
+            with dbm.transaction(self.db):
+                records.store(self.db, pid, {"events": [], "details": {}, "problems": [
+                    {"type": "Allergy", "name": "Allergy: No known allergies", "substance": "No known allergies", "status": "Active", "key": "f:a1"}]}, "upload")
+            for section, lines, want in ((None, [], ["716186003"]), ("allergies", ["No known allergies"], ["716186003"]), ("alerts", ["Zinnwaldite implant"], ["716186003"]),
+                                         ("allergies", ["No known allergies", "Zinnwaldite: hives"], [])):
+                with self.subTest(section, lines=lines):
+                    card = ecard.empty()
+                    if section:
+                        card["sections"][section]["lines"] = [{"text": t, "from": ""} for t in lines]
+                    with dbm.transaction(self.db):
+                        settings.put(self.db, "emergency.card", card, "profile", pid)
+                    blob = self.export(pid)
+                    bundle, _, readme = self.bundle(blob)
+                    (code,) = [e["resource"]["code"] for e in bundle["entry"] if e["resource"]["resourceType"] == "AllergyIntolerance"]
+                    self.assertEqual((code["text"], [x["code"] for x in code.get("coding", [])]), ("No known allergies", want))
+                    self.assertNotIn("Zinnwaldite", json.dumps(bundle) + readme)
+        finally:
+            profiles.delete_profile(self.db, pid)
 
     def test_ids_are_stable_and_unique(self):
         a, _, _ = self.bundle(self.export())
