@@ -552,14 +552,17 @@ class FhirExport(unittest.TestCase):
             with dbm.transaction(self.db):
                 records.store(self.db, pid, {"events": [{"id": "a", "t": "2025-01-10T08:00:00", "k": "med", "title": "Fictorin 5 mg tablet", "key": "f:m1"}],
                                              "details": {"a": {"type": "med", "instructions": "Once daily", "status": last, "prescriber": "Dr Example (fictional)"}}}, "upload")
+                records.store(self.db, pid, {"events": [{"id": "b", "t": "2025-01-10T08:00:00", "k": "med", "title": "Examplol 5 mg tablet", "key": "f:m2"}],   # with an end its list since no longer gives
+                                             "details": {"b": {"type": "med", "status": last, "end": "2027-01-10", "prescriber": "Dr Example (fictional)"}}}, "upload:2")
             blob = self.export(pid)
             bundle = self.bundle(blob)[0]
             self.assertEqual(fhir_schema_check.errors(bundle), [])
-            (st,) = [e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "MedicationStatement"]
-            self.assertEqual((st["status"], st["contained"][0]["status"], st["statusReason"]), ("unknown", "unknown", [{"text": last}]))
+            for st in (sts := [e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "MedicationStatement"]):
+                self.assertEqual((st["status"], st["contained"][0]["status"], st["statusReason"], st["effectivePeriod"].get("end")), ("unknown", "unknown", [{"text": last}], None))
+            self.assertEqual(len(sts), 2)
             data = self.round_trip(pid, blob)[2]["data"]
             self.assertEqual([data["details"][str(e["id"])]["status"] if str(e["id"]) in data["details"] else data["details"][e["id"]]["status"]
-                              for e in data["events"] if e["k"] == "med"], [last])
+                              for e in data["events"] if e["k"] == "med"], [last, last])
         finally:
             profiles.delete_profile(self.db, pid)
 
