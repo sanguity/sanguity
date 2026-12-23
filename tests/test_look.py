@@ -975,6 +975,37 @@ class Visits(Profiles):
         self.assertEqual(look.same_visits({"events": [None, "x (fictional)", 3, {"k": "visit"}], "imports": None}), [])
         self.assertEqual(look.same_visits({}), [])
 
+    def test_one_claim_from_two_kinds_of_file(self):
+        def row(n, imp, key, d="2026-05-01", billed=142.0, owe=40.0, prov="Dr. Rowan Pike", **e):
+            return {"id": n, "imp": imp, "t": d + "T12:00:00", "k": "claim", "title": "Office visit", "key": key, **e}, {"id": n, "d": d, "billed": billed, "owe": owe, "prov": prov}
+        data = lambda *rs: {"events": [e for e, _ in rs], "costs": [c for _, c in rs], "imports": {"1": {"name": "A"}, "2": {"name": "B"}}}   # noqa: E731
+        a = row(1, 1, "claims-uhc:X1")
+        (x,) = look.same_claims(data(row(2, 2, "claims-csv:EX-1", prov="ROWAN PIKE MD"), a))
+        self.assertEqual((x["kind"], x["k"], x["a"], x["b"]), ("visit", "claim", {"event": 1, "label": "A"}, {"event": 2, "label": "B"}))
+        for what, b in (("one format", row(2, 2, "claims-uhc:X2")), ("one import", row(2, 1, "claims-csv:1")), ("another day", row(2, 2, "claims-csv:1", d="2026-05-02")),
+                        ("another share", row(2, 2, "claims-csv:1", owe=41.0)), ("another provider", row(2, 2, "claims-csv:1", prov="Dr. Ana Moss")),
+                        ("hidden", row(2, 2, "claims-csv:1", hidden=1)), ("nothing billed", row(2, 2, "claims-csv:1", billed=0))):
+            with self.subTest(what):
+                self.assertEqual(look.same_claims(data(a, b)), [])
+        self.assertEqual(look.same_claims(data(a, row(2, 2, "claims-csv:EX-1")), frozenset({lookmarks.target("event", "claims-uhc:X1", "claims-csv:EX-1")})), [])
+        self.assertEqual(look.same_claims({"events": [None], "costs": [None, 3]}), [])
+        with mock.patch.object(look, "PAIRS_MOST", 7):   # many copies: found up to the ceiling
+            self.assertEqual(len(look.same_claims(data(*[row(n, 1 + n % 2, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)]))), 7)
+
+    def test_a_claim_from_two_files_is_listed_until_answered(self):
+        """In Waiting for you, answered Not the same (kept) or gone once merged; Costs counts it once then."""
+        def store(key, name):
+            e = {"id": 1, "t": "2026-05-01T12:00:00", "k": "claim", "title": "Office visit", "key": key}
+            c = {"id": 1, "d": "2026-05-01", "billed": 142.0, "paid": 102.0, "owe": 40.0, "prov": "Dr. Rowan Pike", "title": "Office visit"}
+            self.store({"events": [e], "details": {}, "labs": [], "costs": [c]}, name)
+        store("claims-uhc:X1", "Claims A")
+        store("claims-csv:EX-1", "Claims B")
+        (x,) = self.visits()
+        self.assertEqual((x["k"], self.listing()[0]["counts"]["same"]), ("claim", 1))
+        self.edit(event=x["a"]["event"], action="merge", other=x["b"]["event"])
+        self.assertEqual(self.visits(), [])
+        self.assertEqual(sum(c["owe"] for c in self.data()["costs"]), 40.0)
+
     def test_listed_and_counted(self):
         ia, ib = self.two()
         data = self.data()

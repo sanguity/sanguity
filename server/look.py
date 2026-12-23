@@ -26,6 +26,10 @@ by a route that already exists, and is gone from the list once it is.
             import's first. Settled by Merge with… (edits merge: the other leaves the records) or "Not the same"
             (say(), kept in lookmarks.py by both keys, so it stays through a re-import, an import's Undo and
             Export everything). crossmatch.py says why nothing looser is asked.
+  claim     (listed as a "visit" of the claim's own kind, and settled the same ways) one claim that arrived in two kinds
+            of file (an insurer's own and a spreadsheet, or typed in: their keys' format differs), so Costs counts it
+            twice until it's merged: the same day, the same amounts billed and owed, and a provider with a word that
+            tells it apart in common (oop.named). Two claims of one format have claim numbers to tell them apart.
   units     (needs-a-look 4, #1648) a test's results in a unit with no exact conversion to its chart's, named for it
             (units.name_apart, from records._assemble) and not yet chosen for: one item per (test, unit). Answered here
             (choose_unit): kept apart or the same unit written another way (unitchoices.py, which moves the records'
@@ -195,6 +199,35 @@ def same_visits(data, said=frozenset()):
     return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
 
 
+def same_claims(data, said=frozenset()):
+    """Two Costs rows that may be one claim from two kinds of file (the module's docstring), one item per pair, oldest
+    first, shaped as same_visits' items; said as its. At most PAIRS_MOST pairs, only pairs that are ones gone through."""
+    events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")}
+    groups = collections.defaultdict(lambda: collections.defaultdict(list))   # (day, billed, owed, a word) -> {format: [(import, key, event)]}
+    for c in data.get("costs") or []:
+        e = events.get(c.get("id")) if isinstance(c, dict) else None
+        if e is None or not isinstance(e.get("imp"), int) or isinstance(e["imp"], bool) or not _day(c.get("d")) or oop._money(c.get("billed")) <= 0:
+            continue
+        k = edits.key_of(e)
+        if not isinstance(k, str) or "\x1e" in k:
+            continue
+        for w in oop.named(c.get("prov") or c.get("title")):
+            groups[(_day(c["d"]), oop._cents(oop._money(c["billed"])), oop._cents(oop._money(c.get("owe"))), w)][k.split(":")[0]].append((e["imp"], k, e))
+    found = {}
+    for by in groups.values():
+        for one, two in itertools.combinations(by.values(), 2):
+            for x, y in itertools.product(one, two):
+                (ia, ka, a), (ib, kb, b) = sorted((x, y), key=lambda m: m[:2])
+                r = lookmarks.target("event", ka, kb)
+                if ia == ib or r in said or r in found:
+                    continue
+                found[r] = {"ref": r, "kind": "visit", "k": a.get("k"), "title": a.get("title"), "t": a.get("t"),
+                            "a": {"event": a.get("id"), "label": _label(data, ia)}, "b": {"event": b.get("id"), "label": _label(data, ib)}}
+                if len(found) >= PAIRS_MOST:
+                    return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
+    return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
+
+
 # ---------------------------------------------------------------- dates that can't be right
 
 def _day(t):
@@ -333,7 +366,7 @@ _cache, _cache_lock = {}, threading.Lock()   # pid -> {"key", "part"}, at most r
 
 
 def records_part(db, pid, uid):
-    """{"rev", "units" (needs-a-look 4), "same" (results, then payments, then visits), "dates", "counts": {"units",
+    """{"rev", "units" (needs-a-look 4), "same" (results, then payments, then visits, then claims), "dates", "counts": {"units",
     "same", "dates"}, "said" (Your answers: _said)} of profile pid, read from its records; kept per (the records'
     revision, the answers' revision, the birth date, today): a unit choice moves the records' revision. With no records,
     the answers alone, read each time (Ask again still works once every import is undone)."""
@@ -366,10 +399,11 @@ def _found(db, pid, data, rev, birth, today):
     said = lookmarks.said(db, pid)
     results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
     visits = same_visits(data, said.get("not_same_visit", frozenset()))
+    claims = same_claims(data, said.get("not_same_visit", frozenset()))
     found = dates(data, birth, today, said.get("date_ok", frozenset()))
     asked = unit_items(data)   # (needs-a-look 4, #1648)
-    return {"rev": rev, "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
-            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
+    return {"rev": rev, "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED] + claims[:LISTED],   # none pushes another off
+            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits) + len(claims), "dates": len(found)},
             "said": _said(db, pid)}
 
 
