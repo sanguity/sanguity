@@ -158,6 +158,10 @@ function applyRangeOverrides(series, cfg) {
 // summary's Questions and notes say it too (#1668, visit-prep 5)
 const RANGE_NOTE = "Out-of-range values are flagged against the reference ranges in your own lab reports. This isn't medical advice.";
 let RANGES_USED = 0;   // how many results took a range from settings (app.js)
+/* the profile's settings couldn't be loaded (app.js): its own ranges aren't used, so nothing is said to be in or out of range
+   as a whole. rangesUnsaid(what): that sentence, without its full stop */
+let RANGES_LOST = false;
+const rangesUnsaid = what => `Whether ${what} is outside its reference range can't be said: your own ranges couldn't be loaded`;
 const RANGE_NOTE_SETTINGS = " Results whose report gives no range are coloured against a range you set (Profile → Labs and ranges), marked “range from settings”.";
 /* ---- each result against its own range on a chart (#58): never one range across results or labs.
    A result's range (p[2], p[3]) is already in the units shown (units.js converts it with the value, #41), so ranges

@@ -263,7 +263,7 @@ function ovKeyLabs(lastDraw) {
   const unsureNames = expectedFirst(unsure, x => x.other).map(x => x.name);
   const ovInfo = explainTermsButton("overview-keylabs");
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
-  const outSay = el("p", {class: "ov-out-say", text: out.length
+  const outSay = el("p", {class: "ov-out-say", text: RANGES_LOST && !out.length ? rangesUnsaid("anything") + "." : out.length
     ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
     : (bare && bare === looked ? "No latest result here has a reference range to be outside of"
       : `${unsure.length ? `${NONE_IN_NUMBERS} is` : "Nothing"} outside its reference range at its latest result${noRangeWords(bare, looked)}${unplacedWords(vague)}`)

@@ -67,7 +67,8 @@ function pickTable(k, want) {
   if (isLabKey(k)) { labPicks.set(k, want); save(); }
 }
 let stateRestored = false, pendingPeriod = null;
-function save() { if (!stateRestored) return; if (state.preset !== periodShown) periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, labTable: Object.fromEntries(labPicks), tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
+// (not while the settings couldn't be loaded, ranges.js RANGES_LOST: a period since a milestone, unknown then, would be kept as All)
+function save() { if (!stateRestored || typeof RANGES_LOST !== "undefined" && RANGES_LOST) return; if (state.preset !== periodShown) periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, labTable: Object.fromEntries(labPicks), tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
 function restore() {
   stateRestored = true;
   try {
