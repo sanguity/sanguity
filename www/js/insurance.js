@@ -311,7 +311,7 @@ async function drawInsurance(p, focus, change = null) {
       dates ? el("p", {class: "muted", text: dates}) : null,
       c.appeals && INS_APPEALS[c.appeals] ? el("p", {class: "muted", text: "Appeal rules: " + INS_APPEALS[c.appeals]}) : null,   // (#1673)
       c.website ? el("p", {}, el("a", {href: c.website, target: "_blank", rel: "noopener noreferrer", text: c.website.replace(/^https?:\/\//, "")})) : null,
-      ...c.phones.map(ph => el("p", {class: "muted"}, ph.label ? ph.label + ": " : "", el("a", {href: "tel:" + ph.number.replace(/[^0-9+*#,]/g, ""), text: ph.number}))),
+      ...c.phones.map(ph => el("p", {class: "muted"}, ph.label ? ph.label + ": " : "", el("a", {href: telHref(ph.number), text: ph.number}))),
       links.length ? el("p", {class: "muted", text: "Linked to " + links.join("; ")}) : null,
       pics.length ? el("div", {class: "jpics"}, ...pics) : el("p", {class: "muted", text: "No photo of the card."})],
       acts, {tag: "section", "aria-labelledby": hd, "data-plan": c.id});

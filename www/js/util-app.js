@@ -24,6 +24,23 @@ function docTagChip(tag) {
   const c = Number.isInteger(tag?.colour) && tag.colour >= 0 && tag.colour < 12 ? tag.colour : 0;
   return el("span", {class: "tag-chip", "data-c": String(c), text: tag?.name || ""});
 }
+/* a phone number as written, as a link that dials it: letters as their keys (1-800-MEDICARE), an extension after a pause
+   (a comma), and words before it, in brackets or after a whole number left out */
+function telHref(number) {
+  let s = String(number || ""), ext = "";
+  s = s.replace(/(^|[^a-z])(?:extension|extn?|x)[\s.:#]*(\d+)\D*$/i, (_, before, n) => { ext = "," + n; return before; })
+    .replace(/\([^)]*[a-z][^)]*\)/gi, " ").replace(/^[^\d+(]*(?=.*\d)/, "");
+  let out = "", spelled = false;   // spelled: inside a word being dialed
+  for (const c of s) {
+    if (/[0-9+*#,]/.test(c)) { out += c; continue; }
+    const key = "abcdefghijklmnopqrstuvwxyz".indexOf(c.toLowerCase());
+    if (key < 0) spelled = false;
+    if (key < 0 && !"(/;".includes(c)) continue;
+    if (!spelled && out.replace(/^\+?1|\D/g, "").length >= 7) break;   // the number is whole: words or another number after it
+    if (key >= 0) { out += "22233344455566677778889999"[key]; spelled = true; }
+  }
+  return "tel:" + out + ext;
+}
 /* a claim's status that says it wasn't paid, as the importers read it (claims_csv.py _DENIED, medications.VOID_STATUS) */
 const claimDenied = s => /denied|rejected|not[ _]covered/i.test(s || "");
 const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Chart activity",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};

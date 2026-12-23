@@ -76,7 +76,7 @@ async function insDesk(pid, first) {
       !src && !sides.length ? el("p", {class: "muted", text: "No photo of this card."}) : null,
       big.length ? el("dl", {class: "dk-ids"}, ...big.map(([k, v]) => el("div", {}, el("dt", {text: k}), el("dd", {text: v})))) : null,
       rx.length ? el("p", {class: "dk-rx", text: rx.map(([k, v]) => `${k} ${v}`).join(" · ")}) : null,
-      ...c.phones.map(ph => el("p", {class: "dk-rx"}, ph.label ? ph.label + ": " : "", el("a", {href: "tel:" + ph.number.replace(/[^0-9+*#,]/g, ""), text: ph.number})))));
+      ...c.phones.map(ph => el("p", {class: "dk-rx"}, ph.label ? ph.label + ": " : "", el("a", {href: telHref(ph.number), text: ph.number})))));
     if (said) { announce(alt); main.querySelector(".dk-card")?.focus(); }
   }
   draw();
