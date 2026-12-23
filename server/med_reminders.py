@@ -202,12 +202,37 @@ def _gives(r):
     return [(t, {**none, **(a or {})}) for t, a in zip(times, amounts)], sorted(r.get("days") or DAYS)
 
 
-def counted_from(was, r, today):
+def logged_today(db, pid, was, today, meds, sent):
+    """Whether a dose of a line's medication is logged today that is one of the line's, or none of another's: matched as
+    Today matches them (med_log.match), an As needed one aside. was: the line (get()'s); today: a date, on its clock;
+    meds: current()'s; sent: the phone's doses, on its clock (med_log.phone_doses)."""
+    from . import med_log, medications
+    med, zone, iso = was.get("med"), _zone(was.get("tz")), today.isoformat()
+    m, days = meds.get(med) or {}, [today + timedelta(days=n) for n in (-1, 0, 1)]
+    lines = [x for x in listing(db, pid) if x["med"] == med]
+    sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
+    of, doses = med_log.phone_med(meds.values()), []
+    for d in med_log.listing(db, pid):
+        if d["med"] == med:
+            z = _zone(d["tz"])
+            if zone is not None and z is not None and z is not zone:   # logged on another clock: read on the line's
+                d = {**d, "t": datetime.strptime(d["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=z).astimezone(zone).strftime("%Y-%m-%dT%H:%M")}
+            doses.append(d)
+    near = {d.isoformat() for d in days}
+    doses += [d for d in sent if d["t"][:10] in near and of(d["name"], d["t"][:10]) == med]
+    got, other = med_log.match(sched, [d for d in doses if d["t"][:10] in near])
+    return any(d and at[:10] == iso and at[11:] in was["times"] for (at, _), d in zip(sched, got)) \
+        or any(d["t"][:10] == iso and not d.get("asneeded") for d in other)
+
+
+def counted_from(was, r, today, logged=False):
     """A change to a line counts from the day it's made: (the line as it was for the days before, or None; the line as
     kept from then on). was: the line before (get()'s); r: as changed (check()'s); today: a date. Its times, amounts or
     days changed, the days before keep what it gave, as a line of their own that ended, so what was scheduled then, the
     doses taken of those and the supply count stay as they were. The new line starts today, or on its From when that was
-    moved later (a change dated by the person). Changed in place: a line still to begin, or begun today, one paused or As
+    moved later (a change dated by the person). logged: a dose of today's is logged already (logged_today): today keeps the
+    line as it was, whatever From is given, and the new one starts tomorrow, so no one is asked for that dose again at a
+    new time, and those of today still open stay where they were. Changed in place: a line still to begin, or begun today, one paused or As
     needed (it gave nothing), and one given an until before the change."""
     start = was.get("from")
     if start and start > today.isoformat():
@@ -215,6 +240,10 @@ def counted_from(was, r, today):
     if not start or was.get("paused") or was.get("asneeded") or _gives(was) == _gives(r):
         return None, r
     day = r["from"] if r["from"] > start else today.isoformat()
+    if logged and day <= today.isoformat() and not (r["until"] and r["until"] < today.isoformat()):
+        day = (today + timedelta(days=1)).isoformat()
+        if r["until"] and r["until"] < day:   # it ends today: today as it was, and nothing after
+            return None, {**r, **{k: was.get(k) for k in ("times", "amounts", "days", "asneeded", "dose")}, "from": start}
     if start >= day or (r["until"] and r["until"] < day):
         return None, r
     last = (date.fromisoformat(day) - timedelta(days=1)).isoformat()

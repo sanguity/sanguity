@@ -119,6 +119,16 @@ def unseen(db, pid, dose, seen):
     return [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] == dose["t"][:10] and d["id"] not in seen]
 
 
+def sent(db, pid, zone):
+    """The doses the profile's phone sent, on the clock of zone (None: the server's); none from a file that can't be read."""
+    from . import clock, watch_store
+    try:
+        return phone_doses(watch_store.load(db, pid), zone or clock.now().astimezone().tzinfo)
+    except Exception as e:   # weakened: its type alone; what asks goes on as if the phone had sent none
+        log.error("the phone's doses: %s", type(e).__name__)
+        return []
+
+
 PHONE_ASKED = 100   # more of one medication in a day than this isn't a person's doses: none asked about, so one can still be logged
 
 

@@ -924,6 +924,22 @@ class Notify(unittest.TestCase):
             self.phone((D(0) + "T07:52:00Z", "Calmora 20 mg tablet", "taken", 1, "tablet", "Apple Health"))
             self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "another strength than the one scheduled")
 
+    def test_a_schedule_moved_after_todays_dose_doesnt_remind_twice(self):
+        """Over the app, 08:00 taken and its line moved to 09:00: 09:00 tells no one today, and does tomorrow"""
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        rid = self.line(times=("08:00",))
+        self.logged(D(0) + "T08:00", slot="08:00")
+        path = f"/api/profiles/{self.pid}/medications/reminders"
+        c = self.signed_in("kim")
+        line = next(x for x in c.get(path).json()["reminders"] if x["id"] == rid)
+        r = c.put(f"{path}/{rid}", headers=H, json={"med": self.med, "times": ["09:00"], "days": line["days"], "start": line["from"], "tz": "UTC", "was": line["rev"]})
+        self.assertEqual((r.status_code, r.json().get("tomorrow")), (200, True), r.text)
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 0)
+        self.assertEqual(notify.due_doses(db, now=self.at("09:01")), 0)
+        self.assertEqual(notify.due_doses(db, now=self.at("09:01", day=TODAY + timedelta(days=1))), 1)
+
     def test_a_dose_logged_before_its_notification_goes_drops_it(self):
         self.set_server()
         db = self.db()

@@ -94,19 +94,23 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
     if was is None:
         raise HTTPException(404, "No such reminder.")
     r = _checked(db, pid, s, body, was.get("med"))
+    meds, sent = mr.current(db, pid), med_log.sent(db, pid, mr._zone(was.get("tz")))
     if r["med"] == was.get("med") and was.get("resumed"):
         r["resumed"] = was["resumed"]
-    r = mr.turned_on(r, mr.current(db, pid).get(r["med"]), _today(db, s))
+    r = mr.turned_on(r, meds.get(r["med"]), _today(db, s))
     with dbm.transaction(db):
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
         # the days before keep what the line gave them: a line of their own, listed in the reply after the one changed
-        before, r = mr.counted_from(mr.get(db, pid, rid) or was, r, mr.today_of(db, s["id"], r["tz"]))
+        was, today = mr.get(db, pid, rid) or was, mr.today_of(db, s["id"], r["tz"])
+        logged = mr.logged_today(db, pid, was, today, meds, sent)
+        before, r = mr.counted_from(was, r, today, logged)
+        tomorrow = bool(logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
         kept = [mr.keep_before(db, pid, rid, s, before)] if before else []
         if mr.change(db, pid, rid, s, r, body.on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)
-    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept])}
+    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"tomorrow": True} if tomorrow else {})}
 
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")
