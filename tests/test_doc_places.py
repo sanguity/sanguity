@@ -306,5 +306,18 @@ class SecurityReviewTests(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class HelpsPromises(unittest.TestCase):
+    """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
+    def safe(self):
+        return " ".join(re.sub(r"<[^>]+>", " ", re.search(r'<section class="card" id="safe".*?</section>', read("www/help.html"), re.S).group(0)).split())
+
+    def test_an_admin_looks_after_the_accounts_and_could_give_themselves_access(self):
+        text = self.safe()
+        self.assertNotIn("even an admin can't", text)
+        for w in ("one could give themselves access", "resetting someone's password", "themselves included"):
+            self.assertIn(w, text)
+        self.assertIn("could give themselves access", " ".join(read("README.md").split()))
+
+
 if __name__ == "__main__":
     unittest.main()
