@@ -642,19 +642,63 @@ class Log(unittest.TestCase):
         self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(0)))], ["08:00", "20:00"])
         self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(1)))], ["09:00", "21:00"])
 
+    def test_an_as_needed_line_given_times_counts_them_from_today(self):
+        """It ends yesterday, still As needed, so the days before have no doses scheduled: today's logged or not, paused or not"""
+        left = dbm.connect()
+        self.addCleanup(left.close)
+        self.addCleanup(left.execute, "DELETE FROM med_reminders")
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        days = [date.fromisoformat(D(-n)) for n in range(1, 31)]
+        def given(doses=(), phone=(), since=D(-30), paused=False, **kw):
+            """The lines [(As needed, from, until)] of one As needed for 30 days, changed; and the doses scheduled in those days"""
+            left.execute("DELETE FROM med_doses")
+            left.execute("DELETE FROM med_reminders")
+            r = self.c["lee"].post(base, headers=H, json={"med": "fictionamide", "times": [], "asneeded": True, "dose": {"amount": 1, "unit": "tablet"},
+                                                          "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": since, "tz": "UTC", "on": False})
+            self.assertEqual(r.status_code, 201, r.text)
+            line = r.json()["reminders"][0]
+            for d in doses:
+                self.log(**d)
+            patch = lambda v: self.assertEqual(self.c["lee"].patch(f"{base}/{line['id']}", json={"paused": v}, headers=H).status_code, 200)   # noqa: E731
+            if paused:
+                patch(True)
+            now = next(x for x in self.c["lee"].get(base).json()["reminders"] if x["id"] == line["id"])
+            with mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": list(phone)}):   # weakened: stands in for the phone's file; how a line is kept is what's tested
+                r = self.c["robin"].put(f"{base}/{line['id']}", headers=H, json={"med": "fictionamide", "times": ["08:00"], "days": now["days"], "start": now["from"],
+                                                                                "tz": "UTC", "on": True, "was": now["rev"], **kw})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("tomorrow", r.json())
+            if paused:
+                patch(False)
+            lines = self.c["lee"].get(base).json()["reminders"]
+            return [(x["asneeded"], x["from"], x["until"]) for x in r.json()["reminders"]], sum(len(med_log.scheduled(lines, d)) for d in days)
+        split = ([(False, D(0), None), (True, D(-30), D(-1))], 0)
+        self.assertEqual(given(), split)
+        self.assertEqual(given([{"t": D(0) + "T00:00", "asneeded": True}]), split, "one logged As needed today")
+        self.assertEqual(given([{"t": D(0) + "T00:00"}]), split, "one logged with no more said")
+        self.assertEqual(given(phone=[[D(0) + "T00:00:00Z", "Fictionamide 10 mg tablet", "taken"]]), split, "one the phone sent")
+        self.assertEqual(given(paused=True), split, "paused, then resumed")
+        self.assertEqual(given([{"t": D(0) + "T00:00"}], start=D(1)), ([(False, D(1), None), (True, D(-30), D(0))], 0), "from tomorrow, by its From")
+        self.assertEqual(given(start=D(-40)), ([(False, D(0), None), (True, D(-40), D(-1))], 0), "a From put earlier")
+        self.assertEqual(given(times=[], asneeded=True, dose={"amount": 2, "unit": "tablet"}), ([(True, D(-30), None)], 0), "its usual amount alone: in place")
+        self.assertEqual(given(since=D(0)), ([(False, D(0), None)], 0), "set today: in place")
+
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_the_edit_form_says_from_when_a_change_counts(self):
         expr = "(() => {" + SCENE + """
           const says = (r, ds = []) => { DOSES = ds; return mrCounts(r, MEDS[0]); }, r = DATA.reminders[0], d = (t, kw) => dose(7, "a", "Fictionamide 10 mg tablet", t, kw);
           return {open: says(r), logged: says(r, [d("2026-12-11T08:12")]), skipped: says(r, [d("2026-12-11T08:12", {slot: "08:00", status: "skipped"})]),
                   far: says(r, [d("2026-12-11T04:00")]), needed: says(r, [d("2026-12-11T08:12", {asneeded: true})]), before: says(r, [d("2026-12-10T08:12")]),
-                  begun: says({...r, from: "2026-12-11"}), ahead: says({...r, from: "2026-12-12"}), paused: says({...r, paused: true})}; })()"""
+                  begun: says({...r, from: "2026-12-11"}), ahead: says({...r, from: "2026-12-12"}), paused: says({...r, paused: true}),
+                  given: ((n, ds) => [says(n), says(n, ds), says({...n, paused: true})])({...r, times: [], amounts: [], asneeded: true}, [d("2026-12-11T08:12")]),
+                  later: says({...r, times: [], amounts: [], asneeded: true, from: "2026-12-12"})}; })()"""
         got = page_js(expr, PAGE_FILES, PAGE)
         for k in ("open", "needed", "before", "begun"):
             self.assertTrue(got[k].startswith("A change to its times, amounts or days counts from today"), (k, got[k]))
         for k in ("logged", "skipped", "far"):
             self.assertTrue(got[k].startswith("From tomorrow: today's dose is already logged."), (k, got[k]))
-        self.assertEqual((got["ahead"], got["paused"]), ("", ""))
+        self.assertEqual((got["ahead"], got["paused"], got["later"]), ("", "", ""))
+        self.assertEqual(got["given"], ["Times given to it count from today, or from a later From you give. The days before stay As needed."] * 3)
 
     def test_which_changes_to_a_schedule_are_made_in_place(self):
         self.addCleanup(self.lines)
