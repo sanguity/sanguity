@@ -1184,7 +1184,7 @@ var location = {search: "", hash: "", pathname: "/", replace(u) { HAD.went = u; 
 var SgNav = {TABS: ["overview", "health"], profiles: () => 1, layout: () => ({order: ["overview", "health"], hidden: new Set()}), fit() {}, synced() {}};
 var CFG = {visitWorkouts: []}, DATA = null, WATCH = null, EV = [], MEDS = [], PROFILE = null, ME = null, RANGES_LOST = false, RANGES_USED = 0, OFFLINE = {on: false};
 var state = {tab: "overview", preset: "2y", sel: new Set(["Hemoglobin"]), from: 0, to: 1}, TAB_ALIAS = {}, LABS_VIEWS = [];
-document.getElementById = id => NODES.find(n => n.attrs.id === id && !n.gone) || null; document.querySelector = () => null; document.querySelectorAll = () => [];
+document.getElementById = id => NODES.find(n => n.attrs.id === id && !n.gone) || null; document.querySelector = q => q === 'main' ? {prepend() {}, before() {}, replaceChildren() {}, childNodes: []} : null; document.querySelectorAll = () => [];
 var applySettings = s => { HAD.settings = s; }, applyTheme = () => { THEMED++; }, renderOverview = () => { DREW++; };
 var drawerHolds = () => false, drawerStale = () => false, catsKept = null, sgConnected = () => false, present = (...k) => k.flat().filter(x => x != null);
 var keepFocus = f => f(), sgEarlyEnd = () => {}, drawer = {classList: {contains: () => false}}, medCostsArrive = () => null;
@@ -1260,6 +1260,15 @@ class RecordsPageStart(unittest.TestCase):
         # read again (an import saved): there now, no longer said
         out = records_page({"watch": [500, 500, 200]}, "ANSWER.watch = 200; await recordsAgain(DATA); await turns(); return %s" % self.MISS, files)
         self.assertEqual(out, [])
+
+    def test_loading_is_said_and_the_page_isnt_held_by_what_it_can_do_without(self):
+        run = """const line = () => NODES.some(n => !n.gone && n.text() === 'Loading your records…'), after = async ms => { LATER.filter(x => x[0] === ms).forEach(x => x[1]()); await turns(); };
+          const got = []; await after(400); got.push([line(), DREW]); await after(2000); got.push([line(), DREW]); HAD.letGo(); await turns(); got.push([line(), DREW]); return got;"""
+        self.assertEqual(records_page({"watch": "held"}, run), [[True, 0], [True, 0], [False, 1]], "said until what must be there is in")
+        for part in ("news", "seen", "explanations"):
+            with self.subTest(part):
+                self.assertEqual(records_page({part: "held"}, run), [[True, 0], [False, 1], [False, 2]], "drawn without it after 2 s, and again with it")
+        self.assertEqual(records_page({}, "LATER.forEach(x => x[1]()); await turns(); return [DREW, NODES.filter(n => /^Loading/.test(n.text())).length]"), [1, 0], "all in at once: drawn once, nothing said")
 
 
 if __name__ == "__main__":

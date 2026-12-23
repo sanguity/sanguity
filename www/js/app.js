@@ -240,6 +240,7 @@ storeOn(STORE_PARTS, parts => {
    title with it */
 let mainKids = null;   // the tabs' sections, kept for an empty profile's first records (recordsFirst)
 function emptyCard(head, ...kids) {
+  loaded();
   $(".tabs").hidden = true; $(".filters").hidden = true;
   const one = kids.length === 1 && kids[0].nodeType ? kids[0] : el("div", {class: "card"}, ...kids);
   one.classList.add("empty");
@@ -357,6 +358,12 @@ function missedSay() {
   p.replaceChildren(...present(Object.keys(MISSED_SAYS).filter(k => MISSED.has(k)).map(k => MISSED_SAYS[k]).join(" ") + " ",
     OFFLINE.on ? null : el("button", {class: "btn small", type: "button", text: "Try again", onclick: () => location.reload()})));
 }
+/* while the records are on their way, a line saying so (not for a load quicker than 400 ms); loaded(): it goes */
+const loaded = (() => {
+  let line = null;
+  const t = setTimeout(() => { line = el("p", {class: "hint tab-wait", role: "status", text: "Loading your records…"}); document.querySelector("main").prepend(line); }, 400);
+  return () => { clearTimeout(t); line?.remove(); };
+})();
 (async function boot() {
   const dates = datesReady();   // this person's time zone and date format (dates.js), read alongside the rest
   let data;
@@ -384,7 +391,7 @@ function missedSay() {
     // the top bar's picker (nav.js, #170): the profile the address names, else this browser's last, else the first
     const pid = SgNav.profiles(ME.profiles);
     PROFILE = ME.profiles.find(p => p.id === pid);
-    if (!PROFILE) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); return; }   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
+    if (!PROFILE) { loaded(); if (typeof sgEarlyEnd === "function") sgEarlyEnd(); return; }   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
@@ -424,8 +431,12 @@ function missedSay() {
 async function recordsDraw(data) {
   applyTabs(CFG.tabs);
   if (!RANGES_LOST) applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
-  const seen = ltSeenLoad();   // what's new to this account on Latest (core.js, #1259), alongside the rest
-  const news = newsLoad();   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
+  // these three are waited for 2 s at most: the page is drawn without one still on its way, and again in place once it's in
+  const enough = new Promise(r => setTimeout(r, 2000));
+  const soon = got => { let late = false; got.then(() => { if (late && booted) keepFocus(renderAll); }); return Promise.race([got, enough.then(() => { late = true; })]); };
+  const explained = soon(explainLoad());   // the labs' explanations, so the ?s are there at the first draw (#163, #1520)
+  const seen = soon(ltSeenLoad());   // what's new to this account on Latest (core.js, #1259), alongside the rest
+  const news = soon(newsLoad());   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
   const workouts = hAsk(data);   // the visits the workout rules count (health-data.js, #1468), so Body is drawn once, with them
   await watchLoad();
   await datesReady();   // before any time is read: one without an offset is this person's wall-clock time
@@ -463,8 +474,9 @@ async function recordsDraw(data) {
   const drug = medCostsArrive(arrived?.[0] === "costs");   // (a drug's claims opened in a new tab, #452, #1524)
   if (!state.sel.size) state.sel = startLabs();   // the default saved view, else trends.defaultLabs (trends.js)
   if (state.preset !== "custom" || !(state.to > state.from)) setPeriod(state.preset);
-  await explainLoad();   // before the first draw, so the ?s are there (#163, #1520)
+  await explained;
   await tabFiles(shownTabs().includes(state.tab) ? state.tab : shownTabs()[0]).catch(() => {});   // (#1321) a deep link's tab drawn at ready, with its scripts
+  loaded();
   missedSay();
   switchTab(state.tab);
   if (drug) medCostsShow();   // the drug's claims in sight, focus in their search, as a click on the link (#456)
