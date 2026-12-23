@@ -377,6 +377,25 @@ class NamedApart(unittest.TestCase):
                 self.assertIs(units.may_alias(canon, a, b), want)
                 self.assertIs(units.may_alias(canon, b, a), want, "either way round")
 
+    def test_counts_convert_and_are_never_said_alike(self):
+        """Cells per microlitre are thousandths of K/uL: converted exactly, never offered as the same unit written another
+        way; nor is a count in millions beside thousands, a log beside the number itself, or D-dimer in FEU beside one
+        that doesn't say or says DDU."""
+        anc = "Automated Abs Neutrophil Cnt"
+        for a, b, f in (("cells/uL", "x10E3/uL", "0.001"), ("/uL", "K/uL", "0.001"), ("cells/µL", "10*9/L", "0.001"), ("cells/uL", "/uL", "1"),
+                        ("cells/mm3", "K/uL", "0.001"), ("M/uL", "K/uL", "1000"), ("Million/uL", "M/uL", "1"), ("Million/uL", "x10E6/uL", "1"), ("K/uL", "10*3/mL", "1000")):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(units.exact_factor(anc, a, b), Decimal(f))
+                self.assertFalse(units.may_alias(anc, a, b) or units.may_alias(anc, b, a))
+        for a, b, want in (("ng/mL", "ug/mL FEU", False), ("ug/mL", "ug/mL FEU", False), ("ug/mL DDU", "ug/mL FEU", False), ("mg/L FEU", "ug/mL FEU", True),
+                           ("IU/mL", "log IU/mL", False), ("copies/mL", "log10 copies/mL", False), ("log IU/mL", "log10 IU/mL", True)):
+            with self.subTest(a=a, b=b):
+                self.assertIs(units.may_alias("D-Dimer", a, b), want)
+                self.assertIs(units.may_alias("D-Dimer", b, a), want)
+        d = units.annotate(units.name_apart({"labs": [lab(anc, "x10E3/uL", self.PT), lab(anc, "cells/uL", [["2026-11-02T08:10:00", 4150.0, None, None, "", "4150"]])]},
+                                            lambda *a: self.fail("asked")))
+        self.assertEqual(d["labs"][1]["join"], ["x10E3/uL", 0.001])
+
     def test_the_test_not_the_name(self):
         from server import labmap
         before = self.vitd("nmol/L", key="loinc:1989-3|nmol/L")
