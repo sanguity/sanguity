@@ -515,11 +515,16 @@ def not_judged_said(names, expected):
 
 
 def none_out(s):
-    """What the out-of-range list says with nothing in it: none are, but for the results in words that can't be told, and
-    which tests have results dated ahead of today."""
-    said = ("No results given in numbers since then are outside the reference range on their own report. " + s["not_judged_said"]
-            if s.get("not_judged") else "No results since then are outside the reference range on their own report.")
-    return said + (f" {ahead_said(s['ahead'])}" if s.get("ahead") else "")
+    """What the out-of-range list says with nothing in it: none are, but for the results that came with no range to be
+    outside of and those in words that can't be told, and which tests have results dated ahead of today."""
+    numbers = " given in numbers" if s.get("not_judged") else ""
+    bare, of = s.get("no_range") or (0, 0)
+    if bare and bare == of:
+        said = f"{of:,} result{'' if of == 1 else 's'}{numbers} since then, {'with no' if of == 1 else 'none with a'} reference range."
+    else:
+        said = (f"No results{numbers} since then are outside the reference range on their own report."
+                + (f" {bare:,} of {of:,} results{numbers} came with no reference range." if bare else ""))
+    return said + (f" {s['not_judged_said']}" if numbers else "") + (f" {ahead_said(s['ahead'])}" if s.get("ahead") else "")
 
 
 def words(data, day=_day):
@@ -783,6 +788,9 @@ def build(db, pid, uid, profile_name, opts):
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
         out["out_of_range"] = rows
+        numbers = [p for s in each(series) for p in s["pts"] if since < p["d"] <= now]   # (not judged: said with none out)
+        if bare := sum(p["lo"] is None and p["hi"] is None and not p["flag"] for p in numbers):
+            out["no_range"] = [bare, len(numbers)]
     if "trends" in wanted:
         rows, late = [], {}
         for name, s in ((n, s) for n in trend_names for s in [series[n], *series[n]["also"]]):   # each unit its row (#781)
