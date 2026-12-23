@@ -381,7 +381,11 @@ def lead(spans):
 
 def _longest(spans):
     """The latest of spans, or where that one stops or is no longer listed, the one current the longest (of those alike
-    the lead(), else the latest), one no longer listed by the day it was."""
+    the lead(), else the latest), one no longer listed by the day it was, unless the same strength ended that day or
+    later in a listing that says so (another source's)."""
+    over = [s for s in spans if s["stopped"] or s.get("until")]
+    spans = [s for s in spans if not (unlisted(s) and any(
+        (s["to"] or "") <= (x.get("until") or x["to"] or "") and not apart(_strengths(s["title"]), _strengths(x["title"])) for x in over))]
     return spans[-1] if not spans[-1]["stopped"] and not unlisted(spans[-1]) \
         else max(reversed(spans), key=lambda s: (till(s) or s["to" if unlisted(s) else "from"], bool(s.get("lead"))))
 
