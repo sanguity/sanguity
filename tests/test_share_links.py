@@ -364,8 +364,8 @@ class ShareLinks(unittest.TestCase):
         self.assertGreater(reads(2), 0)
         self.assertEqual(reads(2), reads(20))
 
-    def test_a_dose_or_journal_entry_names_its_medication_as_it_was_then(self):
-        """On a link with a last day, in the medication log (its rows and the line over them) and the journal: one
+    def test_a_dose_names_its_medication_as_it_was_then(self):
+        """On a link with a last day, in the medication log (its rows and the line over them): one
         written since carries the name of that day, one of a medication first listed since no strength. Without a last
         day, each as it was written."""
         ev = lambda i, n, title: {"id": i, "t": D(n), "k": "med", "title": title, "sub": ""}
@@ -376,34 +376,61 @@ class ShareLinks(unittest.TestCase):
         for key, t in (("changedol", -60), ("changedol", -55), ("laterol", -58)):
             r = c.post(p + "/medications/doses", json={"med": key, "t": D(t) + "T08:00", "status": "taken"}, headers=H)
             self.assertEqual(r.status_code, 201, r.text)
-            r = c.post(p + "/journal", json={"kind": "side_effect", "t": D(t), "title": "Nausea", "severity": 3,
-                                             "med": key.capitalize() + " 40 mg tablet"}, headers=H)
-            self.assertEqual(r.status_code, 201, r.text)
         db = dbm.connect()
-        try:   # one dose and one entry written on their day, with the name of then
+        try:   # one dose written on its day, with the name of then
             with dbm.transaction(db):
-                for table in ("med_doses", "journal"):
-                    row = db.execute(f"SELECT id, body FROM {table} WHERE profile_id=? ORDER BY id", (pid,)).fetchone()
-                    body = {**json.loads(crypto.dec(row["body"])), ("name" if table == "med_doses" else "med"): "Changedol 10 mg tabs"}
-                    db.execute(f"UPDATE {table} SET body=?, created=? WHERE id=?", (crypto.enc(json.dumps(body)), dbm.now() - 60 * 86400, row["id"]))
+                row = db.execute("SELECT id, body FROM med_doses WHERE profile_id=? ORDER BY id", (pid,)).fetchone()
+                body = {**json.loads(crypto.dec(row["body"])), "name": "Changedol 10 mg tabs"}
+                db.execute("UPDATE med_doses SET body=?, created=? WHERE id=?", (crypto.enc(json.dumps(body)), dbm.now() - 60 * 86400, row["id"]))
                 records.keep_doses(db, pid)
-                records._bump(db, pid)
         finally:
             db.close()
 
         def got(to):
-            token, _ = self.make(pid=pid, sections=["medications", "medlog", "journal"], to=to)
+            token, _ = self.make(pid=pid, sections=["medications", "medlog"], to=to)
             j = self.view(token).json()
-            return [m["name"] for m in j["medications"]], j["medlog"]["lead"], [r[1] for r in j["medlog"]["rows"]], [e["med"] for e in j["journal"]]
+            return [m["name"] for m in j["medications"]], j["medlog"]["lead"], [r[1] for r in j["medlog"]["rows"]]
         self.assertEqual(got(D(-50)), (
             ["Changedol 10 mg tablet"], ["Changedol 10 mg tablet: 2 of 2 logged doses taken", "Laterol: 1 of 1 logged dose taken"],
-            ["Changedol 10 mg tablet", "Laterol", "Changedol 10 mg tabs"], ["Changedol 10 mg tablet", "Laterol", "Changedol 10 mg tabs"]))
+            ["Changedol 10 mg tablet", "Laterol", "Changedol 10 mg tabs"]))
         self.assertEqual(got(None), (
             ["Changedol 40 mg tablet", "Laterol 40 mg tablet"], ["Changedol 40 mg tablet: 2 of 2 logged doses taken", "Laterol 40 mg tablet: 1 of 1 logged dose taken"],
-            ["Changedol 40 mg tablet", "Laterol 40 mg tablet", "Changedol 10 mg tabs"], ["Changedol 40 mg tablet", "Laterol 40 mg tablet", "Changedol 10 mg tabs"]))
+            ["Changedol 40 mg tablet", "Laterol 40 mg tablet", "Changedol 10 mg tabs"]))
         for name, bare in (("Laterol 40 mg tablet", "Laterol"), ("Vitamin B12 500 mcg", "Vitamin B12"), ("Potassium chloride 20 mEq", "Potassium chloride"),
                            ("Amlodipine 5 mg-benazepril 20 mg", "Amlodipine-benazepril"), ("Laterol", "Laterol"), ("40 mg", "Medication"), ("", "Medication")):
             self.assertEqual(medications.bare_name(name), bare)
+
+    def test_a_journal_entry_keeps_the_medication_its_person_picked(self):
+        """With or without a last day on the link, whichever strength it was and whenever the entry was written or saved: its
+        own day, corrected today, saved again unchanged, or written today about a day long past. One picked under a name
+        the records have dropped since keeps it too; one hidden by hand is left out as ever."""
+        ev = lambda i, n, title: {"id": i, "t": D(n), "k": "med", "title": title, "sub": ""}   # noqa: E731
+        data = {**DATA, "labs": [], "costs": [], "upcoming": [], "details": {}, "events": [
+            ev(1, -200, "Changedol 10 mg tablet"), ev(2, -100, "Changedol 20 mg tablet"), ev(3, -20, "Changedol 40 mg tablet"), ev(4, -20, "Laterol 5 mg")]}
+        pid = self.records_of("Picked (fictional)", data)
+        p, c, want = f"/api/profiles/{pid}/journal", self.c["robin"], {}
+        r = c.post(f"/api/profiles/{pid}/medications/own", headers=H, json={"name": "Ownol 5 mg", "start": D(-200), "status": "Active"})
+        self.assertEqual(r.status_code, 201, r.text)
+        entry = lambda title, n, med, note="": {"kind": "side_effect", "t": D(n), "title": title, "severity": 3, "med": med, "note": note}   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for title, n, med, saved in (("on its day", -150, "Changedol 10 mg tablet", None), ("corrected", -149, "Changedol 10 mg tablet", "put right"),
+                                     ("saved again", -148, "Changedol 10 mg tablet", ""), ("the later one by then", -60, "Changedol 20 mg tablet", ""),
+                                     ("written today", -147, "Changedol 10 mg tablet", 0), ("picked as listed since", -61, "Changedol 40 mg tablet", 0),
+                                     ("first listed since", -62, "Laterol 5 mg", 0), ("typed in", -63, "Ownol 5 mg", 0)):
+            r = c.post(p, json=entry(title, n, med), headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+            jid = db.execute("SELECT max(id) FROM journal WHERE profile_id=?", (pid,)).fetchone()[0]
+            if saved != 0:   # written on its day, and saved again today where that's said
+                db.execute("UPDATE journal SET created=? WHERE id=?", (dbm.now() + n * 86400, jid))
+                if saved is not None:
+                    self.assertEqual(c.put(f"{p}/{jid}", json=entry(title, n, med, saved), headers=H).status_code, 200)
+            want[title] = med
+        with dbm.transaction(db):
+            records._bump(db, pid)
+        got = lambda to: {e["title"]: e.get("med") for e in self.view(self.make(pid=pid, sections=["journal"], to=to)[0]).json()["journal"]}   # noqa: E731
+        self.assertEqual(got(D(-50)), want)
+        self.assertEqual(got(None), want)
 
     def test_a_change_typed_in_after_the_links_last_day_is_shown_and_the_form_says_so(self):
         pid = self.records_of("Typed since (fictional)", {
