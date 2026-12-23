@@ -37,6 +37,7 @@
   const unitPicks = new Map();   // stable unitKey -> {choice, target?} kept across debounced checks
   // a save that failed: its words stay until something's changed, past a check scheduled before it (#387)
   let failed = false;
+  let unchecked = false;   // the last check wasn't answered (the sign-in ended, no connection): run again as the page is back to
 
   const pid = () => +$("#profile").value;
   const tell = (text, isBad = false, link = null, urgent = isBad) => {   // urgent: said at once (sayIn, util.js)
@@ -122,13 +123,13 @@
     const mine = ++seq, rs = rows(), sent = body(false, rs);
     if (!pid()) return;
     if (sent.length > BODY_MAX) { checking = false; lastCheckedBody = null; saveBtn.disabled = true; tell("That's more than can be checked at once: save some of it first.", true); return; }
-    checking = true; saveBtn.disabled = true;
+    checking = true; unchecked = false; saveBtn.disabled = true;
     let j;
     try {
       const r = await api(`profiles/${pid()}/manual`, {method: "POST", body: sent});
       j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "The server answered " + r.status + ".");
-    } catch (e) { if (mine === seq) { checking = false; lastCheckedBody = null; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
+    } catch (e) { if (mine === seq) { checking = false; unchecked = true; lastCheckedBody = null; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
     if (mine !== seq) return;   // a newer check is on its way
     checking = false; dirty = false; lastCheckedBody = sent;
     show(rs, j.rows || [], j.items || [], j.units || []);
@@ -456,6 +457,12 @@
       }
     }
   };
+
+  // a check that failed is run again once the page is back to (signed in again in another tab) or the connection is, so Save
+  // comes back with nothing typed
+  const recheck = () => { if (unchecked && !checking && !saving && !document.hidden) check(); };
+  document.addEventListener("visibilitychange", recheck);
+  for (const t of ["focus", "online"]) addEventListener(t, recheck);
 
   /* ---------------------------------------------------------------- start */
   // arriving with another kind's form already there (Costs' "Type in a payment", sources.html#payment, import-records.js):
