@@ -333,6 +333,8 @@ def parse(files, org=None, tag=None):
                 {"type": "visit", "where": where, "who": r.get("Performer", ""), "dx": dx, "procs": procs, "src": org,
                  "note": CHART_NOTE if title == "Chart review" else ""}, key=key)
         for r in _table(ccd, "MEDICATIONS"):
+            if ccda._in_error(r.get("Status")):
+                continue
             d = ymd(r.get("Date"))
             if d:
                 add(iso(d), "med", r.get("Medications", "Medication"), " · ".join(x for x in [r.get("Instructions"), r.get("Status")] if x),
@@ -360,6 +362,8 @@ def parse(files, org=None, tag=None):
                             "Add what you need from them by hand.")
         prob_keys = set()
         for r in _table(ccd, "PROBLEMS"):
+            if ccda._in_error(r.get("Status")):
+                continue
             p = {"name": r.get("Problem"), "type": r.get("Problem Type"), "date": ymd(r.get("Date Observed")),
                  "status": r.get("Status"), "src": org,
                  "key": hkey("problem", r.get("Problem"), r.get("Problem Type"), r.get("Date Observed"), r.get("Status"))}

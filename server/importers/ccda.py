@@ -409,12 +409,14 @@ class _Out:
         self.problems, self.weights, self.warnings = [], {}, []
         self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), {}
         self.seen_immunizations, self.seen_family, self.family = set(), set(), []
+        self.shared, self.withdrawn = set(), []   # ids more than one entry has; entries withdrawn: _withdraw's
         self.keys, self.odd_units = set(), set()   # (what was measured, its unit, when, its value) of those in a unit not known
         self.withdrawn = 0
 
     def unique(self, key, *fields):
         """`key`, or (when another record already holds it) a content hash; a numbered suffix only for identical content."""
         if key in self.keys:
+            self.shared.add(key)
             key = _hkey(*fields)
         base, n = key, 1
         while key in self.keys:
@@ -659,16 +661,36 @@ def _vitals(doc, out):
         out.panel_votes[sname]["Vitals"] += 1
 
 
+def _withdraw(out, kind, key, name, day, never=False):
+    """An entry its record withdraws (nullified, entered in error, or negated: never, said of its name whatever the
+    date), so left out: kept in out.withdrawn for a reader of several visits' records, whose older copy goes too."""
+    out.withdrawn.append((kind, key, " ".join((name or "").lower().split()), None if never else (day or "")[:10]))
+
+
+def _nullified(*els):
+    return any(_f(el, "h:statusCode") is not None and _f(el, "h:statusCode").get("code") == "nullified" for el in els)
+
+
+def _in_error(status):
+    return " ".join((status or "").replace("-", " ").lower().split()) == "entered in error"
+
+
+def med_name(doc, sa):
+    mat = _f(sa, "h:consumable/h:manufacturedProduct/h:manufacturedMaterial")
+    return doc.name(_f(mat, "h:code")) or _txt(_f(mat, "h:name"))
+
+
 def _meds(doc, out):
     """Medications into out; the names of those left out, having no start date (undated_said)."""
     skipped = []   # (#1432) named in the note, so the review says which
     for sec in doc.sections("meds"):
         for sa in sec.iter(H + "substanceAdministration"):
-            if sa.get("negationInd") == "true":
+            if sa.get("negationInd") == "true" or _nullified(sa):
+                _withdraw(out, "med", _idkey(sa), med_name(doc, sa), _when(sa, "low"))
                 continue
             mat = _f(sa, "h:consumable/h:manufacturedProduct/h:manufacturedMaterial")
             code = _f(mat, "h:code")
-            name = doc.name(code) or _txt(_f(mat, "h:name"))
+            name = med_name(doc, sa)
             if not name or (code is not None and code.get("nullFlavor") and not name):
                 continue
             t, end = _when(sa, "low"), _when(sa, "high")
@@ -684,10 +706,7 @@ def _meds(doc, out):
             if instr and instr.lower().startswith(name.lower()):   # some portals start the sig with the drug name
                 instr = instr[len(name):].lstrip(" ,;:-") or instr
             st = _f(sa, "h:statusCode")
-            status = {"active": "Active", "completed": "Completed", "aborted": "Discontinued", "suspended": "On hold",
-                      "nullified": "Entered in error"}.get(st.get("code") if st is not None else "", "")
-            if status == "Entered in error":
-                continue
+            status = {"active": "Active", "completed": "Completed", "aborted": "Discontinued", "suspended": "On hold"}.get(st.get("code") if st is not None else "", "")
             key = (t[:10], name.lower())   # with its instructions: insulin in the morning and at bedtime are two schedules
             if (*key, instr.lower()) in out.seen_meds or not instr and key in out.seen_meds:
                 continue
@@ -718,9 +737,10 @@ def _problem_rows(doc, kind):
 
 def _problems(doc, out):
     for obs, act in _problem_rows(doc, "problems"):
-        if obs.get("negationInd") == "true":        # "no known problems"
-            continue
         v = _f(obs, "h:value")
+        if obs.get("negationInd") == "true" or _nullified(obs, act):        # "no known problems", or withdrawn
+            _withdraw(out, "problem", _idkey(act), doc.name(v), _when(obs) or _when(act), obs.get("negationInd") == "true")
+            continue
         if v is None or (v.get("nullFlavor") and not doc.name(v)):
             continue
         name = doc.name(v) or v.get("code") or ""
@@ -736,6 +756,8 @@ def _problems(doc, out):
             status = PROBLEM_STATUS.get(st.get("code") if st is not None else "", None)
             if status == "Active" and _when(obs, "high"):          # an active concern with a resolved date
                 status = "Resolved"
+        if _in_error(status):
+            _withdraw(out, "problem", _idkey(act), name, _when(obs) or _when(act))
         p = {"name": name, "type": typ.capitalize() if typ.islower() else typ,
              "date": (_when(obs) or _when(act) or "")[:10] or None, "status": status, "src": doc.src}
         if v.get("code"):
@@ -756,10 +778,15 @@ def _has_template(el, root):
 def _allergies(doc, out):
     for obs, act in _problem_rows(doc, "allergies"):
         agent = _f(obs, "h:participant/h:participantRole/h:playingEntity/h:code")
+        name = doc.name(agent) or _txt(_f(obs, "h:participant/h:participantRole/h:playingEntity/h:name"))
+        if _nullified(obs, act):
+            _withdraw(out, "allergy", _idkey(act), name, _when(obs) or _when(act))
+            continue
         if obs.get("negationInd") == "true":
             # "no known allergies" (#1126): kept, as the FHIR importer keeps one, when it names no substance (one that
             # does says it isn't an allergy to that substance: neither an allergy nor "none known")
             if agent is not None and agent.get("code") and not agent.get("nullFlavor"):
+                _withdraw(out, "allergy", _idkey(act), name, None, True)
                 continue
             kind = _f(obs, "h:value")
             said = NO_KNOWN.get(kind.get("code") if kind is not None else "", "No known allergies")
@@ -769,7 +796,6 @@ def _allergies(doc, out):
                 p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "allergy", said), p["date"], "allergy", said, said)
                 out.problems.append(p)
             continue
-        name = doc.name(agent) or _txt(_f(obs, "h:participant/h:participantRole/h:playingEntity/h:name"))
         if not name:
             continue
         inner = [r for r in obs.iter(H + "observation") if r is not obs and r.get("classCode", "OBS") == "OBS"]
@@ -799,6 +825,8 @@ def _immunizations(doc, out):
             st = _f(sa, "h:statusCode")
             if sa.get("negationInd") == "true" or sa.get("moodCode", "EVN") != "EVN" or \
                     (st is not None and st.get("code") in ("nullified", "cancelled", "aborted")):
+                if _nullified(sa) or sa.get("negationInd") == "true":
+                    _withdraw(out, "immunization", _idkey(sa), med_name(doc, sa), _when(sa))
                 continue
             t = _when(sa)
             prod = _f(sa, "h:consumable/h:manufacturedProduct")
@@ -840,6 +868,9 @@ def _family(doc, out):
         for org in _all(sec, "h:entry/h:organizer"):
             rs = _f(org, "h:subject/h:relatedSubject")
             rc = _f(rs, "h:code")
+            if _nullified(org):
+                _withdraw(out, "family", _idkey(org), "", None)
+                continue
             code = rc.get("code") or "" if rc is not None and rc.get("codeSystem") in (None, common.ROLE_OID) else ""
             person = _f(rs, "h:subject")
             dead = person.find(SDTC + "deceasedInd") if person is not None else None

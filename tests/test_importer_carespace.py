@@ -336,6 +336,13 @@ class Edges(unittest.TestCase):
         allergy, = [p for p in read["data"]["problems"] if p["type"] == "Allergy"]
         self.assertEqual((allergy["name"], allergy["src"], allergy["key"], allergy["ver"]), ("Allergy: Penicillin G", ORG, "carespace:1.2.4^a1", {"source": ORG}))
         self.assertEqual(read["warnings"], [])
+        gone = self.edited(ccd=lambda x: add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'.replace('"active"', '"nullified"'))(x)
+                           .replace("<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Completed",
+                                    "<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Entered in error")
+                           .replace("<td>2026-03-02</td><td>Active</td></tr></tbody></table></text></section></component><component><section><title>VITAL",
+                                    "<td>2026-03-02</td><td>Entered in Error</td></tr></tbody></table></text></section></component><component><section><title>VITAL"))["data"]
+        self.assertEqual(([p["name"] for p in gone["problems"]], [e["title"] for e in by_kind(gone, "med")]),
+                         (["Malignant neoplasm of breast"], ["Ondansetron 8 mg tablet"]), "what's withdrawn or entered in error isn't there")
         named = self.edited(ccd=add(f"<section><title>ALLERGIES</title>{table}</section>"))
         self.assertEqual(len(named["data"]["problems"]), 2)
         self.assertEqual(named["warnings"], ["The export's sections Sanguity doesn't read were left out: ALLERGIES (2 entries). "
