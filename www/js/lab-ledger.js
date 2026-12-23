@@ -85,6 +85,19 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
   };
 }
 
+/* the tests whose latest result up to upTo (a time) is given in words, the last number before it flagged, in any of their
+   units. -> [{test, s, p, ts, words}]: the number's series and point (of two at its time, a flagged one), the words and their time */
+function flaggedBeforeWords(upTo = Infinity) {
+  const by = new Map();
+  for (const s of SERIES) if (!s.watch) {
+    const t = s.unitAsk?.test ?? s.name, x = by.get(t) || by.set(t, {test: t, s: null, p: null, ts: -Infinity, words: ""}).get(t);   // (its test, as units.js testOf)
+    for (const p of s.pts || []) if (p.ts <= upTo && (!x.p || p.ts > x.p.ts || p.ts === x.p.ts && p[4] && !x.p[4])) { x.s = s; x.p = p; }
+    for (const w of s.txt || []) { const ts = zParse(String(w[0])); if (ts <= upTo && ts > x.ts) { x.ts = ts; x.words = String(w[1] ?? ""); } }
+  }
+  return [...by.values()].filter(x => x.p && x.p[4] && x.ts > x.p.ts);
+}
+const flaggedBeforeSaid = xs => flaggedBefore(xs.map(({s, p}) => [nice(s.name), flaggedNumber(p[5] || fmtNum(p[1]), s.unit, p[4], p.crit), fmtD(p.ts)]));
+
 /* ---- a draw's finding (the Overview's headline, in the page header: #tabHead, #1270): how many of the results from
    the draw at time `draw` are outside their reference range, or that none is. Every result of the two days up to it is
    counted, not only each lab's last, and each day they're from is named ("the Nov 20 and Nov 21 draws"). upTo (a
@@ -116,15 +129,16 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
   // (#1236) a result of the draw given in words ("Detected") that its own report flags: flagged, a High one too, as it
   // has no range to be outside of
   const inWords = is => labs.filter(s => (s.txt || []).some(p => is(p) && its(zParse(p[0]))));
+  const before = flaggedBeforeSaid(flaggedBeforeWords(upTo ?? Infinity).filter(x => its(x.ts) && !its(x.p.ts)));   // (one of these days is counted)
   const words = inWords(p => p.flag).length, others = inWords(p => p.other), unsure = expectedFirst(inWords(p => p.unknown), s => others.includes(s)).map(s => nice(s.name));   // (unsure: whether their report flags them can't be told)
   const fl = drawn.map(p => p[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length + words;
   const on = new Map([draw, ...drawn.map(p => p.ts), ...labs.flatMap(s => (s.txt || []).map(p => zParse(p[0])).filter(its))].sort((a, b) => a - b).map(t => [isoDay(t), t]));
   const days = [...on.values()].map(t => year ? fmtD(t) : fmtD(t).replace(/, \d{4}$/, "")), bare = drawn.filter(p => !labHasRange(p)).length;
   const from = `the ${days.length > 1 ? days.slice(0, -1).join(", ") + " and " : ""}${days.at(-1)} draw${days.length > 1 ? "s" : ""}`;
-  if (bare === drawn.length && !dia) return `${nResults(bare)} from ${from}, none with a reference range` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+  if (bare === drawn.length && !dia) return `${nResults(bare)} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   return (out ? `${out} of ${drawn.length} results from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
     : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, drawn.length === 1 ? " result" : " results")
-    + unplacedWords(drawn.filter(rangeUnplaced).length)
+    + unplacedWords(drawn.filter(rangeUnplaced).length) + before
     + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
 }
 /* a draw's results flagged on their report alone (◆, a flag that says neither way, #819), said after what's outside its
@@ -139,11 +153,12 @@ const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flag
    reference range at its latest result". other (#1268, Key labs' count of those its list leaves out): the flagged ones
    alone, "2 other labs are outside their reference range at their latest results".
    bare: how many of the n came with no range to be outside of, unplaced: how many are a bound theirs can't place, said too.
+   before: the labs flagged before a latest result in words, as flaggedBeforeSaid says them.
    -> the sentence, without its full stop; null for no labs */
-function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0, unplaced = 0) {   // unsure (#1236): the labs whose latest is in words that can't be told flagged or not
+function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0, unplaced = 0, before = "") {   // unsure (#1236): the labs whose latest is in words that can't be told flagged or not
   if (!n) return null;
   const k = out + odd, its = k === 1 ? "its" : "their";
-  const more = (bare < n ? noRangeWords(bare, n) : "") + unplacedWords(unplaced) + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
+  const more = (bare < n ? noRangeWords(bare, n) : "") + unplacedWords(unplaced) + before + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   if (!k && bare === n) return `${n === 1 ? "The one lab has no" : `None of the ${n.toLocaleString("en-US")} labs has a`} reference range ${when(0)}${more}`;
   if (!k && unsure.length) return `${NONE_IN_NUMBERS} is outside its reference range ${when(0)}${more}`;
   if (!k) return `${n === 1 ? "The one lab isn't" : `None of the ${n.toLocaleString("en-US")} labs is`} outside its reference range ${when(0)}${more}`;
