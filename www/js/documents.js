@@ -69,7 +69,7 @@ function docLoad() {
    place without moving focus or closing anything: the list, its counts and facets (docApply) and an open document's
    panel (docPanelFresh), never over an edit open in it */
 const DOC_WAIT_FIRST = 1500, DOC_WAIT_MOST = 15000, DOC_WAIT_FOR = 5 * 60 * 1000;
-let docWait = null;   // {pid, ids, spent (ms waited), from (the wait planned began), delay, timer, busy, owed (ask at once), over, gone}
+let docWait = null;   // {pid, ids, spent (ms waited), from (the wait planned began), delay, timer, busy, owed (ask at once), over, gone, announced}
 const docShown = () => !document.hidden && state.tab === "documents";
 const docWaiting = () => docList?.docs && docList.pid === PROFILE?.id ? docList.docs.filter(d => d.reading).map(d => d.doc) : [];
 function docWaitWatch() {
@@ -80,9 +80,8 @@ function docWaitWatch() {
     if (!docWait || ids.some(i => !docWait.ids.has(i))) {   // one more to wait for: the time starts again
       clearTimeout(docWait?.timer);
       docWait = {pid: PROFILE.id, ids: new Set(ids), spent: 0, delay: DOC_WAIT_FIRST, timer: null};
-      docWaitSaid();
-      announce(docUI?.reading.textContent);
-    } else docWaitSaid();
+    }
+    docWaitSaid();
     docWaitPlan();
   }
 }
@@ -95,7 +94,10 @@ function docWaitSaid() {
 }
 function docWaitPlan() {
   const w = docWait;
-  if (!w || w.timer || w.busy || w.over || w.gone || !docShown()) return;
+  if (!w || w.gone || !docShown()) return;
+  // (announced with Documents shown, once: a record's drawer asks for the list on other tabs too)
+  if (!w.announced) { w.announced = true; announce(docUI?.reading.textContent); }
+  if (w.timer || w.busy || w.over) return;
   if (!w.owed && w.spent >= DOC_WAIT_FOR) { w.over = true; docWaitSaid(); announce(docUI.reading.textContent); return; }
   w.from = Date.now();
   w.timer = setTimeout(() => docWaitAsk(w), w.owed ? 0 : w.delay);
