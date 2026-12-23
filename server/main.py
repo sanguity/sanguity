@@ -167,8 +167,8 @@ async def lifespan(app):
                 print(f"Encrypted {sealed['files']} files and {sealed['fields']} database fields that weren't yet.", flush=True)
             if (moved := prof.migrate_files(db)):
                 print(f"Moved the records of {moved} profile(s) into the database.", flush=True)
-            if (gone := prof.sweep_imported(db)):   # exports server.manage import loaded: no import's any more (#945), or
-                # what one loaded before #918 kept (#948)
+            if (gone := phone.clean_up(lambda: prof.sweep_imported(db))):
+                # exports server.manage import loaded: no import's any more (#945), or what one loaded before #918 kept (#948)
                 print(f"Removed {gone} folder(s) and file(s) of exports loaded with server.manage import that are no longer "
                       "kept: what no import is loaded from any more, and their activity logs and cycle records.", flush=True)
             # (#812) once: a one-sided range's edge for results imported before #780; after migrate_files, which loads a
@@ -188,8 +188,8 @@ async def lifespan(app):
                 print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", flush=True)
             pid = prof.bootstrap(db)
             from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
-            cycle_tracking.restored(db)   # (#964) cycle records a restore a stop cut short brought back and doesn't keep, and
-            # (#1205) a deletion whose rewrite of the uploads a stop cut short or that failed
+            phone.clean_up(lambda: cycle_tracking.restored(db))   # (#964) cycle records a restore a stop cut short brought
+            # back and doesn't keep, and (#1205) a deletion whose rewrite of the uploads a stop cut short or that failed
             cycle_tracking.forget_done(db)
             watch_keys.publish(db)   # the watch receiver's secrets, from the database (#46)
             if pid:
@@ -203,28 +203,30 @@ async def lifespan(app):
                 print(f"Moved the milestones of {moved} profile(s) into their settings; milestones are changed on the "
                       "profile's page now (Profile → Milestones), and corrections.json is no longer needed.", flush=True)
             prof.sync_build(db)
-            if (gone := uploads.cleanup(db)):
+            if (gone := phone.clean_up(lambda: uploads.cleanup(db))):
                 print(f"Removed {gone} upload(s) left unfinished for over a day.", flush=True)
             if (gone := uploads.sweep_plain()):   # (#1537) before jobs and syncs start, below
                 print(f"Removed {gone} folder(s) of decrypted copies a hard stop left in the temporary folder.",
                       flush=True)
-            if (gone := export.strip_all(db)):   # what an uploaded export kept that its profile doesn't import (#918)
+            if (gone := phone.clean_up(lambda: export.strip_all(db))):
+                # what an uploaded export kept that its profile doesn't import (#918)
                 print(f"Took {gone} file(s) out of uploaded exports: an activity log, or cycle records while cycle tracking "
                       "is off.", flush=True)
-            if (gone := cycle_tracking.strip_old(db)):   # Apple Health exports an older version kept as they came (#555)
+            if (gone := phone.clean_up(lambda: cycle_tracking.strip_old(db))):
+                # Apple Health exports an older version kept as they came (#555)
                 print(f"Took {gone} record(s) out of uploaded Apple Health exports: sexual activity, and cycle records, basal "
                       "body temperature and other reproductive records where cycle tracking is off.", flush=True)
-            if (stopped := jobs.recover(db)):
+            if (stopped := phone.clean_up(lambda: jobs.recover(db))):
                 print(f"Marked {stopped} import(s) the last stop interrupted as failed; nothing of them was saved.", flush=True)
             try:
-                if (waited := jobs.sweep_waiting(db)):
+                if (waited := phone.clean_up(lambda: jobs.sweep_waiting(db))):
                     print(f"Discarded {waited} payments file import(s) left waiting {jobs.WAIT_DAYS} days, with their files.", flush=True)
             except Exception:   # weakened: a failed sweep is logged and start-up carries on; the next start tries again
                 log.exception("discarding payments file imports left waiting")
             from . import journal_photos   # photos sent for a journal entry never saved, a day on (#591)
-            journal_photos.sweep_all(db)
+            phone.clean_up(lambda: journal_photos.sweep_all(db))
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
-            insurance.sweep_all(db)
+            phone.clean_up(lambda: insurance.sweep_all(db))
             backup_jobs.recover(db)   # backups and checks a stop interrupted (#200)
             updater.at_start(db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
             offsite_jobs.recover(db)   # off-site runs a stop interrupted, and the older keys copies need (#156)

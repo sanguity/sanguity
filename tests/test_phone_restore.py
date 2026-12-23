@@ -211,6 +211,11 @@ def side_by_side(do, items):
         return list(pool.map(do, items))
 
 
+def later(days):
+    """What run does first for a phone whose clock is so many days on."""
+    return f"import time\nreal = time.time\ntime.time = lambda: real() + {days * 86400}\n"
+
+
 def restoring(home, file=None, password=None, then=""):
     """The body that restores file (FILE) at home as the app does, with its own copy, and then its own body."""
     incoming = os.path.join(home, "tmp", pb.INCOMING)
@@ -345,6 +350,21 @@ class Moved(Case):
         old = os.path.realpath(data(FIRST))
         held = {k: v for k, v in contents(data(home), [A]).items() if old.encode() in (v if isinstance(v, bytes) else repr(v).encode())}
         self.assertEqual({k: len([r for r in v if old in repr(r)]) for k, v in held.items()}, {})
+
+    def test_a_path_that_cant_be_read_is_passed_over(self):   # and its file isn't taken for nobody's
+        home = phone_like("unreadable")
+        crypto.keyring.hand_over([A])
+        self.addCleanup(crypto.keyring.hand_over, None)
+        with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"), isolation_level=None)) as db:
+            (doc, path), = [(d, p) for d, p in db.execute("SELECT id, path FROM documents") if "/uploads/" in crypto.dec(p)]
+            db.execute("UPDATE documents SET path=? WHERE id=?", (damaged(path), doc))
+        file = os.path.join(data(home), os.path.relpath(crypto.dec(path), os.path.realpath(data(FIRST))))
+        for days in (0, 9):   # an upload with no document in it goes after a day
+            said = run(home, opening([A], DOCUMENTS.replace('FROM documents")', f"FROM documents WHERE id!='{doc}'\")")), later(days))
+            self.assertEqual((said["stopped"], said.get("documents")), (None, {k: v for k, v in OPEN["documents"].items() if k != doc}), said)
+            with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
+                self.assertEqual(db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchall(), [(damaged(path),)])
+            self.assertTrue(os.path.exists(file))
 
     def test_a_document_outside_the_folder_stays(self):
         home = phone_like("outside")
@@ -514,6 +534,69 @@ with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
         self.assertEqual([len(before[t]) for t in ("journal_photos", "insurance_plans", "upload_files")], [2, 1, 1])
         self.assertEqual(run(home, restoring(home))["stopped"], None)
         self.opened(home, [A], before, None)
+
+    def test_a_setting_that_cant_be_read_costs_that_setting_alone(self):
+        home = phone_like("setting", None)
+        own = "INSERT INTO settings(key, user_id, {}, changed) SELECT '{}', id, ?, 0 FROM users"
+
+        def spoilt(folder, manifest):
+            on_first(own.format("value", "household.start"), plain=("[" * 99999,))(folder, manifest)
+            on_first(own.format("value", "theme"), plain=('"dark"',))(folder, manifest)   # one that can, which stays
+            on_first(own.format("sealed", "documents.views"), plain=(damaged(crypto.enc("true")),))(folder, manifest)
+            on_first(own.format("sealed", "textSize"), plain=(damaged(crypto.enc("true")),))(folder, manifest)
+        said = run(home, restoring(home, put_together(spoilt), then=OPENED))
+        self.assertEqual((said["stopped"], said["status"]["password"]), (None, False), said)
+        with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
+            self.assertEqual(db.execute("SELECT key, value FROM settings WHERE user_id IS NOT NULL").fetchall(), [("theme", '"dark"')])
+
+    def test_what_a_start_clears_away_never_stops_it(self):   # nor a later one, by when more of it is due
+        now, day = pb.dbm.now(), 86400
+        photo = "INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES({p}, 'made-up', 'png', 1, ?)"
+        upload = "INSERT INTO uploads(id, profile_id, created, state, files, bytes, put_back, manifest) VALUES(70, {p}, %d, 'ready', 1, 1, %d, ?)"
+        document = "INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', {p}, ?, 'txt')"
+        job = "INSERT INTO jobs(id, profile_id, upload_id, state, importer, created) SELECT 70, {p}, MIN(id), 'preview', 'payments-csv', ? FROM uploads"
+        export = manifest_of({"f": "a" * 32, "p": "README.txt"}, {"f": "b" * 32, "p": "data.json"}, {"f": "a" * 32, "p": "activity.json"})
+
+        def made(*changes, **files):
+            def change(folder, manifest):
+                for c in changes:
+                    c(folder, manifest)
+                for path, body in files.items():
+                    path = os.path.join(folder, "profiles", "1", *path.split("__"))
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with crypto.StreamWriter(path) as w:
+                        w.write(body)
+            return change
+        unused = on_first(upload % (now + day, 0), manifest_of({"f": "a" * 32}))
+        files = [f"uploads__70__{c * 32}" for c in "ab"]
+        cases = {
+            "photo": made(on_first(photo, plain=(now + day,)), **{"journal__made-up__x": b"x"}),
+            "export": made(on_first(upload % (now, 1), export), **{files[0]: b"Sanguity export", files[1]: b"{}"}),
+            "preview": made(on_first(job, plain=(now,)), **{"previews__70__x": b"x"}),
+            "damaged": made(unused, lambda *a: on_first(document, plain=(damaged(crypto.enc("/x")),))(*a), **{files[0]: b"x"}),
+            "zero": made(unused, on_first(document, "{folder}/profiles/{p}/a\0b"), **{files[0]: b"x"}),
+        }
+        asks = "\nout['me'], out['heard'] = inside('GET', '/api/me').status_code, heard.getvalue()"
+
+        def tried(name):
+            home = phone_like("clears-" + name, None)
+            hears = "import io, logging\nheard = io.StringIO()\nlogging.getLogger('sanguity').addHandler(logging.StreamHandler(heard))\n"
+            said = [run(home, restoring(home, put[name], then="phone_backup.before_start(keys)\n" + opening([A], asks)), hears)]
+            for days in (9, 18):
+                said.append(run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A], asks),
+                                hears + later(days)))
+            there = os.path.exists(os.path.join(data(home), "profiles", "1", *files[0].split("__")))
+            return [(x["stopped"], x.get("me")) for x in said], there, "".join(x.get("heard", "") for x in said)
+        put = {name: put_together(change) for name, change in cases.items()}
+        for name, (opened, there, words) in zip(cases, side_by_side(tried, cases)):
+            with self.subTest(name):
+                self.assertEqual(opened, [(None, 200)] * 3)
+                if name in ("damaged", "zero"):   # which files are still a document's can't be told, so none goes
+                    self.assertTrue(there)
+                self.assertIn("a clean-up at the start failed: ", words)
+                if name != "preview":   # (what the import itself says of that one is its own)
+                    for x in ("made-up", "Traceback", os.path.basename(TMP)):
+                        self.assertNotIn(x, words)
 
     def test_a_file_that_cant_be_deleted_is_restored_all_the_same(self):
         home = phone_like("undeleted", THEIRS)
@@ -727,6 +810,23 @@ out["heard"] = heard.getvalue()
         for (file, typed, want), got in zip(cases, self.tried(phone_like("refused", THEIRS), [c[:2] for c in cases])):
             self.assertEqual(got, ["CannotRestore", *want, None], cases.index((file, typed, want)))
 
+    def test_a_number_no_phone_could_have_reached(self):   # nothing more can be counted from it, or a backup can't hold it
+        photo = "INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES(%s, 'made-up', 'png', 1, 0)"
+        most = 2**63 - 1
+        self.damaged("numbers", [
+            in_database("PRAGMA foreign_keys=OFF", photo % "9e999"), in_database("UPDATE profiles SET records_rev=1.5"),
+            in_database(f"UPDATE profiles SET records_rev={most}"),
+            *(in_database(f"UPDATE sqlite_sequence SET seq={v} WHERE name='profiles'") for v in (most, 2**53 + 1, -1, "'x'", "1.5", "NULL")),
+            in_database(f"UPDATE sqlite_sequence SET seq={most} WHERE name='imports'"),
+            in_database(f"INSERT INTO profiles(id, name, created) VALUES({most}, 'Ann', 0)"),
+            in_database("INSERT INTO meta(k, v) VALUES('watch_deleted', '{\"%d\": \"1-a\"}')" % most),   # a new profile's is past these too
+        ])
+
+    def test_an_index_that_isnt_one(self):   # its first page is another table's
+        self.damaged("index", [in_database(
+            "PRAGMA writable_schema=ON",
+            "UPDATE sqlite_master SET rootpage=(SELECT rootpage FROM sqlite_master WHERE name='profiles') WHERE name='documents_profile'")])
+
     def damaged(self, home, changes):
         """Each change makes a file that's refused as damaged."""
         for n, got in enumerate(self.tried(phone_like(home, THEIRS), [(put_together(c), None) for c in changes])):
@@ -789,7 +889,6 @@ out["heard"] = heard.getvalue()
             *(meta("oidc", v) for v in ("[]", "7", "[" * 99999, '{"issuer": 7, "client_id": 7}',
                                         '{"issuer": "https://id.example.test", "client_id": "x"}')),
             meta("require_2fa", "1"), in_database("UPDATE users SET must_change_pw=1"),
-            setting("household.start", "[" * 99999),
             in_database("INSERT INTO settings(key, value, changed) VALUES('offsite.kind', '\"s3\"', 0)"),
         ])
 
@@ -1205,8 +1304,8 @@ class Kept(Case):
             with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
                 names = [n for n, in db.execute("SELECT name FROM profiles")]
             self.assertEqual(names, ["Robin Fairweather", "Ann"] if kept else ["Olive Marsh"] if file == THEIR_FILE else ["Robin Fairweather"], sql)
-        # (the path stops this start all the same, later on: at a new place every one is read)
-        cases = (((first,), FILE, True, "KeyError_"), ((pepper,), FILE, True, "SystemExit"), ((first, pepper), FILE, True, "SystemExit"),
+        # (a path that can't be read stays as it is, at a new place too)
+        cases = (((first,), FILE, True, None), ((pepper,), FILE, True, "SystemExit"), ((first, pepper), FILE, True, "SystemExit"),
                  ((every, pepper), FILE, False, None), ((first,), THEIR_FILE, False, None), ((pepper,), THEIR_FILE, False, None),
                  ((first, pepper), THEIR_FILE, False, None))
         side_by_side(damaged_there, [(self.own(f"damaged-{n}"), *c) for n, c in enumerate(cases)])

@@ -329,12 +329,26 @@ def _place_in(path, folders):
     return None
 
 
+def clean_up(do):
+    """What do gives: one of a start's clean-ups, which each start does again. In phone mode one that fails is passed over (0),
+    as nothing but the app itself could put right what stops it, and a start that stops there would never go further. Its
+    error's kind alone is logged: the words can hold a path or a name. On a server it stops the start."""
+    if not config.PHONE:
+        return do()
+    try:
+        return do()
+    except Exception as e:   # weakened: the start goes on, and the next one tries again
+        log.error("a clean-up at the start failed: %s", type(e).__name__)
+        return 0
+
+
 def follow_folder(db):
     """In phone mode, the full paths kept in the database made to follow the data folder: a new phone has it elsewhere, and
     an iPhone at each update of the app. Those are documents.path (sealed, a real path) and profiles.watch_file (plain, by
     the folder's set path). Called once the key opens, before anything looks for those files: one not found would be taken
     for nobody's, and the start's clean-ups would delete it. A path outside the folder stays; without a note of where the
-    folder was (FOLDER_META), all do. The paths and the note change in one transaction."""
+    folder was (FOLDER_META), all do. So does one its key doesn't open: it's found by nobody, wherever it is. The paths and
+    the note change in one transaction."""
     if not config.PHONE:
         return
     here, was = _folder_paths(), _folders_noted(db)
@@ -343,7 +357,11 @@ def follow_folder(db):
     with dbm.transaction(db):
         for table, col, folder, seal in (("documents", "path", here[0], crypto.enc), ("profiles", "watch_file", here[-1], str)):
             for r in db.execute(f"SELECT id, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
-                if (rel := _place_in(crypto.dec(r[1]), was)) is not None:
+                try:
+                    path = crypto.dec(r[1])
+                except (crypto.KeyError_, ValueError):
+                    continue
+                if (rel := _place_in(path, was)) is not None:
                     db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (seal(os.path.join(folder, rel)), r[0]))
         dbm.meta_set(db, FOLDER_META, json.dumps(here))
 

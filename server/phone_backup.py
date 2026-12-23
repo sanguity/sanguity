@@ -504,14 +504,16 @@ def _unpack(pieces, size):
     os.remove(archive)
 
 
-_KINDS = {"TEXT": str, "INTEGER": (int, float), "BLOB": bytes}   # what a column of each type holds as Python reads it
+_KINDS = {"TEXT": str, "INTEGER": int, "BLOB": bytes}   # what a column of each type holds as Python reads it
+_MOST = 1 << 53   # far past any number or id a phone could have reached, and far enough from SQLite's last to go on counting
 _PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}")   # a file's own name, never one that leads out of its folder
 
 
 def _rows_fit(db, version):
     """Whether the tables hold what a database at that schema version does: its columns, and in each its own kind of value.
-    SQLite keeps bytes or a word where a number or text goes, and text no one can decode, all of which stop whatever reads
-    them. So every value is read, once."""
+    SQLite keeps bytes or a word where a number or text goes, a fraction or infinity in a whole number's place, and text no one
+    can decode, all of which stop whatever reads them. So every value is read, once. Nor may a number, or the ids given out,
+    be past _MOST: SQLite gives no id after its last."""
     with contextlib.closing(sqlite3.connect(":memory:", isolation_level=None)) as fresh:
         for sql in dbm.SCHEMA[:version]:
             fresh.executescript(sql)
@@ -523,9 +525,14 @@ def _rows_fit(db, version):
             return False
         fits = [(_KINDS.get(kind, object), not needed) for _, _, kind, needed, _, _ in columns]
         for row in db.execute("SELECT {} FROM {}".format(", ".join(f'"{n}"' for n in names), f'"{table}"')):
-            if not all(may_lack if v is None else isinstance(v, kind) for v, (kind, may_lack) in zip(row, fits)):
+            if not all(may_lack if v is None else isinstance(v, kind) and (type(v) is not int or -_MOST <= v <= _MOST)
+                       for v, (kind, may_lack) in zip(row, fits)):
                 return False
-    return True
+    counts = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='sqlite_sequence'").fetchone():   # an older version's has none
+        counts = [seq for seq, in db.execute("SELECT seq FROM sqlite_sequence")]
+    counts += [int(slot) for slot in watch_keys.deleted(db) if slot.isdigit()]   # a new profile's id is past these too
+    return all(type(n) is int and 0 <= n <= _MOST for n in counts)
 
 
 def _plain(name):
@@ -573,6 +580,16 @@ def _files_inside(db):
     return True
 
 
+def _drop_unreadable(db):
+    """The person's own settings that can't be read, taken out: such a one costs that setting and not the backup."""
+    from . import settings
+    for r in db.execute("SELECT id, value, sealed FROM settings WHERE user_id IS NOT NULL").fetchall():
+        try:
+            settings._load(r)
+        except (crypto.KeyError_, ValueError, TypeError, RecursionError):
+            db.execute("DELETE FROM settings WHERE id=?", (r["id"],))
+
+
 def _screen_opens(db):
     """Whether the first screen can be answered from the database (main.me), once it's the one in use: what that reads is read
     here, which raises where the screen would. main.me itself would read the data still in use too. Nor may the person be
@@ -598,12 +615,15 @@ def _make_ready(text, at):
             raise CannotRestore("newer", NEWER_SAID) from None
         version, newest = phone._version(db), len(dbm.SCHEMA)
         backup._refuse_foreign(db, version)   # before a step runs: a trigger added to it would run too
+        if [tuple(r) for r in db.execute("PRAGMA integrity_check(1)")] != [("ok",)]:   # before anything reads the tables
+            raise CannotRestore("file", DAMAGED_SAID)
         if version < newest and not (_rows_fit(db, version) and _files_inside(db)):
             raise CannotRestore("file", DAMAGED_SAID)
         dbm.upgrade(db)
         backup._refuse_foreign(db, newest)
         if not (_rows_fit(db, newest) and _files_inside(db)):   # first, so what's asked next can count on it
             raise CannotRestore("file", DAMAGED_SAID)
+        _drop_unreadable(db)
         person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone._person_id(db),)).fetchone()
         if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
                 or not _screen_opens(db)):
