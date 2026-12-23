@@ -327,6 +327,23 @@ class NeverGuess(Base):
         self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Triglycerides"])
         self.assertIn('("NON HDL"), page 1 line 13 ("CHOLESTEROL 150 H <130 mg/dL AMD")', out["warnings"][0])
 
+    def test_a_comment_in_capitals_keeps_the_result_under_it(self):
+        """A comment printed over a result isn't the start of its name where the name is a listed lab's by itself: only
+        the comment is left out and said, never the result (an abnormal one's is the likeliest to have one)."""
+        for said in ("VERIFIED BY REPEAT ANALYSIS", "SLIGHT HEMOLYSIS", "NO VISIBLE HEMOLYSIS", "FASTING", "CRITICAL VALUE CALLED TO DR LIN",
+                     "RESULTS CONFIRMED BY REPEAT TESTING", "CORRECTED REPORT PREVIOUSLY REPORTED AS 6.0"):
+            with self.subTest(said):
+                pdf_labs._cache.clear()
+                out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), said, ("POTASSIUM", "6.2", "H", "3.5-5.3", "mmol/L")]))})
+                self.assertEqual({s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}, {"Glucose, Blood": [88], "Potassium, Blood": [6.2]})
+                self.assertNotIn("POTASSIUM", " ".join(out["warnings"]))
+        # a name the list doesn't know may be the end of one: left out and said, as is a name that ends in a comma
+        for first, name in (("ZORBLAX", "FACTOR"), ("TESTOSTERONE, FREE,", "CALCIUM")):
+            with self.subTest(first):
+                pdf_labs._cache.clear()
+                out = self.run_files(**{"r.pdf": self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), first, (name, "9", "", "3-12", "mg/dL")]))})
+                self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Glucose, Blood"])
+
     def test_a_preliminary_report_says_so(self):
         for status, want in ((None, "Final"), ("Report Status: PRELIMINARY", "Preliminary"), ("PRELIMINARY REPORT", "Preliminary"), ("Report Status: Final", "Final"),
                              ("Report Status: Corrected", "Corrected")):
