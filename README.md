@@ -1491,7 +1491,9 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 #### Settings by provider
 
 [docs/off-site-storage.md](docs/off-site-storage.md) has the address, the permissions and the deletion rule for Amazon S3,
-Backblaze B2, Cloudflare R2, Hetzner Storage Box, Nextcloud and Wasabi, each checked against the provider's own pages.
+Backblaze B2, Cloudflare R2, Hetzner Storage Box, Nextcloud and Wasabi, taken from the provider's own pages.
+Sanguity's tests recover a server from copies in MinIO; none of the providers has been tried yet. So after setting up,
+press **Check** on the first copy, which downloads it and test-restores it.
 They're listed because people use them. Sanguity has no tie to any of them.
 
 #### A WebDAV folder
