@@ -1112,7 +1112,8 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 .sup-row>.btn{flex:none}
 .sup-off{margin-top:var(--sp-2);font-size:var(--fs-3)}
 #medSupply>:is(.sup-state,.sup-none){margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-3)}   /* what it says of the count: its content, under its one line of hint (#280) */
-#ovDoses>.ov-supply{margin:0 0 var(--sp-2);font-weight:var(--fw-medium)}
+#ovDoses>.ov-supply{margin:0 0 var(--sp-1);font-weight:var(--fw-medium)}
+#ovSupply>a{display:inline-block;padding:var(--sp-1) 0}   /* a 24 px target, alone on its line (2.5.8) */
 section.sup .sup-now{margin:var(--sp-1) 0;font-weight:var(--fw-medium)}
 section.sup .sup-counts{list-style:none;margin:var(--sp-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 section.sup .sup-counts>li,section.sup .sup-qty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
