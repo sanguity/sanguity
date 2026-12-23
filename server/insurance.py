@@ -515,7 +515,7 @@ def from_records(data, plans, years):
                                                             "payers": [ins] if ins else []})
         s["claims"] += 1
         s["last"] = max(s["last"], str(c.get("d") or "")[:10])
-        s["kinds"].add(c.get("kind"))
+        s["kinds"].add(c.get("kind") if isinstance(c.get("kind"), str) else None)
         for k in ("group", "rxbin", "rxpcn", "rxgroup"):
             if (v := _plain(cov.get(k), ID_MAX)):
                 s.setdefault(k, v)

@@ -325,6 +325,36 @@ class Registry(unittest.TestCase):
                 self.assertEqual(p, [f"lab series 0: its {field} must be an object"], (field, bad))
                 self.assertNotIn("SECRET", " ".join(p))
 
+    def test_a_value_of_another_kind_where_a_page_reads_text_or_a_list(self):
+        """Refused at the review, in words naming the field, never what it held: one such value and a page of the
+        profile couldn't load. One stored before is read as if it weren't there."""
+        def out(detail=None, cost=None, problem=None, watch=None):
+            return {"data": {"events": [{"id": 1, "t": "2026-01-01", "k": "visit", "title": "X"}], "labs": [],
+                             "details": {"1": {"type": "visit"} if detail is None else detail}, "costs": [cost or {"id": 1}],
+                             "problems": [problem or {"name": "X"}], "watch": watch or {}}}
+        for fine in ({}, {"detail": {}}, {"detail": {"type": None}}, {"cost": {"kind": "pharmacy"}}, {"cost": {"kind": None}},
+                     {"problem": {"reactions": ["Hives"]}}, {"problem": {"reactions": None}},
+                     {"watch": {"tz": "UTC", "metrics": [{"key": "steps", "unit": ""}, {"key": "x"}]}}):
+            self.assertEqual(reg.check(out(**fine), {}), [], fine)
+        for bad, said in (({"detail": "SECRET"}, "details['1'] must be an object"), ({"detail": ["SECRET"]}, "details['1'] must be an object"),
+                          ({"detail": {"type": ["SECRET"]}}, "details['1']: its type must be text"),
+                          ({"detail": {"type": {"a": "SECRET"}}}, "details['1']: its type must be text"),
+                          ({"detail": {"type": "file", "url": ["SECRET"]}}, "details['1']: its url must be text"),
+                          ({"cost": {"kind": ["SECRET"]}}, "costs 0: its kind must be text"),
+                          ({"problem": {"reactions": 5}}, "problems 0: its reactions must be a list"),
+                          ({"problem": {"reactions": "SECRET"}}, "problems 0: its reactions must be a list"),
+                          ({"watch": {"tz": ["SECRET"]}}, "the watch data's tz must be text"),
+                          ({"watch": {"metrics": [{"key": "x"}, {"key": "y", "unit": 7}]}}, "the watch data's metric 1: its unit must be text")):
+            self.assertEqual(reg.check(out(**bad), {}), [said], bad)
+        from server import emergency, hrzones, insurance, problems, records, units
+        for odd in ([], ["x"], {"a": 1}, 5):
+            self.assertIsNone(records._listed({"type": odd}))
+            self.assertEqual(problems.allergies(out(problem={"type": "Allergy", "substance": "Peanut", "reactions": 5 if odd == ["x"] else odd})["data"])[0][0]["reactions"], [])
+            self.assertEqual(emergency._providers(out(detail=odd or "x")["data"]), [])
+            self.assertIsNone(hrzones._zone(odd))
+            self.assertEqual(units.conversions("glucose", odd), units.conversions("glucose", None))
+        self.assertEqual(len(insurance.from_records({"costs": [{"id": 1, "kind": [], "ins": "Fictional Plan"}]}, [], [])["plans"]), 1)
+
     def test_long_texts(self):
         """(#1186) any other text a record holds, at any depth, over MAX_TEXT is refused: a visit's sub of 100 million
         letters after an escaped emoji took the server's memory up by 1.1 GB as the child sent it back. And json_cost

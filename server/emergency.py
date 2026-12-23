@@ -180,6 +180,8 @@ def _providers(data):
             if isinstance(e, dict) and e.get("k") == "visit" and not e.get("hidden")]
     rows += [(str(u.get("t") or ""), u) for u in (data or {}).get("upcoming") or [] if isinstance(u, dict)]
     for _, d in sorted(rows, key=lambda r: r[0], reverse=True):
+        if not isinstance(d, dict):   # (whatever was stored)
+            continue
         who, where = _text(d.get("who")), _text(d.get("where"))
         if (who or where) and (who or where).lower() not in seen:
             seen[(who or where).lower()] = f"{who}, {where}" if who and where else who or where

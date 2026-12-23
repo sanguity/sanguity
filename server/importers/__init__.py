@@ -181,6 +181,11 @@ def ahead_of_today(data, today=None):
             f"cancel and correct the file: saved, {'they' if n != 1 else 'it'} would be shown as dated ahead of today."]
 
 
+def _said(v):
+    """Whether v is what a field of words may hold: text, or nothing."""
+    return v is None or isinstance(v, str)
+
+
 def check(out, files=None, imports=False):
     """Problems with what a parse() returned, as plain sentences; [] when it keeps to the contract. Checks the shape
     the app relies on, not the medical content. With `files`, document links must name a file in the upload. imports
@@ -231,7 +236,14 @@ def check(out, files=None, imports=False):
     for k, d in data["details"].items():
         if str(k) not in keys:
             p.append(f"details[{k!r}] belongs to no event")
+        if d is not None and not isinstance(d, dict):
+            p.append(f"details[{k!r}] must be an object")
+        elif d and not _said(d.get("type")):
+            p.append(f"details[{k!r}]: its type must be text")
         if isinstance(d, dict) and d.get("type") == "file" and files is not None:
+            if not _said(d.get("url")):
+                p.append(f"details[{k!r}]: its url must be text")
+                continue
             url = (d.get("url") or "").split("#", 1)[0]
             if url and url not in files:
                 p.append(f"document {url!r} isn't in the upload")
@@ -253,6 +265,19 @@ def check(out, files=None, imports=False):
             p.append(f"lab series {i}: its name or unit is longer than {MAX_NAME:,} characters")
             continue
         key_ok(f"lab series {s['name']!r}", s, lab_keys)
+    # what the pages read as text or a list: one value of another kind would leave a page unable to load
+    for i, x in enumerate(data["costs"]):
+        if isinstance(x, dict) and not _said(x.get("kind")):
+            p.append(f"costs {i}: its kind must be text")
+    for i, x in enumerate(data.get("problems") or []):
+        if isinstance(x, dict) and x.get("reactions") is not None and not isinstance(x["reactions"], list):
+            p.append(f"problems {i}: its reactions must be a list")
+    watch = data.get("watch") or {}
+    if not _said(watch.get("tz")):
+        p.append("the watch data's tz must be text")
+    for i, x in enumerate(watch["metrics"] if isinstance(watch.get("metrics"), list) else []):
+        if isinstance(x, dict) and not _said(x.get("unit")):
+            p.append(f"the watch data's metric {i}: its unit must be text")
     for k in data:   # any text, at any depth (walked, not recursed: a crafted file may nest deeply)
         stack = [data[k]]
         while stack:

@@ -115,7 +115,7 @@ def max_for(birth, measured, day):
 
 def _zone(name):
     try:
-        return ZoneInfo(name) if name else None
+        return ZoneInfo(name) if name and isinstance(name, str) else None
     except (ZoneInfoNotFoundError, ValueError):
         return None
 
