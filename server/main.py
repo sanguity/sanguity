@@ -945,8 +945,9 @@ def _oidc_only(db, request, step):
 @app.post("/api/login")
 def login(body: Login, request: Request, response: Response, db=Depends(get_db)):
     _oidc_only(db, request, "password")
-    name = body.username.strip()[:64]
-    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone() if sec.valid_utf8(name) else None
+    typed = body.username[:1000]   # (a username is at most 64 characters, and any invisible ones typed with it)
+    u = accounts.named(db, typed)
+    name = u["username"] if u is not None else sec.username_typed(typed)[:64]   # tries are counted under the account's own name
     if u is not None and demo.builtin(db, u["id"]):
         u = None   # (#1176) the demo's built-ins never sign in: answered as no such account
     device = _known_device(request, db, u)
@@ -2107,8 +2108,8 @@ def share(pid: int, body: MemberIn, request: Request, s=Depends(user), db=Depend
     """Share the profile with an account, or change that account's role."""
     from . import whats_new
     need(db, s, pid, "owner")
-    u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
-    if not u:
+    u = accounts.named(db, body.username)
+    if not u or u["disabled"]:
         raise HTTPException(404, "No active account with that username. An admin can create it under Settings → Install → Accounts and sign-in.")
     with dbm.transaction(db):
         accounts.end_lost_access(db)   # what they had before losing access stays ended (#590)
@@ -2417,8 +2418,8 @@ def _remove_check(db, uid, body):
         raise HTTPException(409, "That's the last active admin.")
     hand_to = None
     if body.hand_to:
-        h = db.execute("SELECT id FROM users WHERE username=? AND disabled=0", (body.hand_to.strip(),)).fetchone()
-        if not h or h["id"] == uid:
+        h = accounts.named(db, body.hand_to)
+        if not h or h["disabled"] or h["id"] == uid:
             raise HTTPException(404, "No other active account with that username to hand the profiles to.")
         hand_to = h["id"]
     sole = [name for _, name in accounts.sole_owned(db, uid)]
@@ -2473,8 +2474,8 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
     p = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()
     if not p:
         raise HTTPException(404, "No such profile.")
-    u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
-    if not u:
+    u = accounts.named(db, body.username)
+    if not u or u["disabled"]:
         raise HTTPException(404, "No active account with that username.")
     if dbm.active_owners(db, pid):   # (said before the check: nothing to confirm)
         raise HTTPException(409, "That profile has an active owner, who can share it.")

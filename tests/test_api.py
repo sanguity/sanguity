@@ -2928,9 +2928,8 @@ class Api(unittest.TestCase):
         sec.throttle.clear(*list(sec.throttle._fails))
 
     def test_a_username_is_kept_without_invisible_characters(self):
-        """A control or direction character in a new account's name is left out, as in a profile's, so two accounts never
-        look the same: the name of one there already is taken, one of such characters alone is no name. Letters of any
-        script are kept."""
+        """A control or direction character in a new account's name is left out, as in a profile's: the name of one there
+        already is taken, one of such characters alone is no name. Letters of any script are kept."""
         ben = self.login("ben")
         make = lambda name: ben.post("/api/users", json={"username": name}, headers=H)
         for typed, kept in (("\u202eabc", "abc"), ("a\x00b", "ab"), ("no\u200bra\ufeff", "nora"), ("أح\u200fمد", "أحمد"), ("דנה", "דנה")):
@@ -2941,6 +2940,55 @@ class Api(unittest.TestCase):
             self.assertEqual((again.status_code, again.json()["detail"]), (409, "That username is taken."))
             self.assertEqual(ben.request("DELETE", f"/api/users/{r.json()['id']}", json={"confirm_name": kept}, headers=H).status_code, 200)
         self.assertEqual((make("\u202e\u2066").status_code, make("\u202e\u2066").json()["detail"]), (400, "Usernames are 1 to 64 characters."))
+
+    def test_an_account_is_found_by_its_name_as_it_was_typed(self):
+        """A name typed with a joiner, as ordinary Persian spelling has, is kept without it, and finds its account both
+        ways: to sign in, to share with, to hand a profile to, to give one an owner and on the command line. An older
+        account whose name was kept with one is found by that name, and never taken for the other. Tries are counted
+        under the account found."""
+        from server import accounts, crypto, manage, profiles as prof, twofactor
+        typed, kept, older = "علی\u200cرضا", "علیرضا", "علی\u200cاکبر"
+        pw, db = "twelve humble otters singing", dbm.connect()
+        self.addCleanup(db.close)
+        before = [r["id"] for r in db.execute("SELECT id FROM users")], [r["id"] for r in db.execute("SELECT id FROM profiles")]
+
+        def tidy():
+            for table, ids in zip(("profiles", "users"), reversed(before)):
+                db.execute(f"DELETE FROM {table} WHERE id NOT IN ({','.join('?' * len(ids))})", ids)
+        self.addCleanup(tidy)
+        mine = accounts.create(db, "namer3", is_admin=True, password=pw)[0]
+        namer = self.login("namer3", pw)
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), mine))   # (an admin's pages ask for one)
+        uid = accounts.create(db, typed, password=pw)[0]
+        old = db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, ?)", (older, sec.hash_password(pw), dbm.now())).lastrowid
+        gone = accounts.create(db, "leaving3", password=pw)[0]
+        sign_in = lambda name, p=pw: client().post("/api/login", json={"username": name, "password": p}, headers=H).status_code
+        sec.throttle._fails.clear()
+        self.addCleanup(sec.throttle._fails.clear)
+        self.assertEqual([sign_in(n) for n in (typed, kept, older, older.replace("\u200c", ""))], [200, 200, 200, 401])
+        self.assertIsNone(accounts.named(db, "\ud800"), "text that can't be kept names nobody")
+        # shared with, by either name
+        pid = prof.create_profile(db, "Shared by name (fictional)", owner_id=mine)
+        share = lambda name: namer.put(f"/api/profiles/{pid}/members", json={"username": name, "role": "viewer"}, headers=H).status_code
+        members = lambda p: {m["user_id"] for m in db.execute("SELECT user_id FROM memberships WHERE profile_id=?", (p,))}
+        self.assertEqual((share(typed), share(older), share("nobody\u200chere")), (200, 200, 404))
+        self.assertEqual(members(pid) & {uid, old}, {uid, old})
+        # handed over, and given to an owner
+        left = prof.create_profile(db, "Handed over (fictional)", owner_id=gone)
+        r = namer.request("DELETE", f"/api/users/{gone}", json={"confirm_name": "leaving3", "hand_to": typed}, headers=H)
+        self.assertEqual((r.status_code, members(left)), (200, {uid}), r.text)
+        lost = prof.create_profile(db, "Without an owner (fictional)")
+        r = namer.post(f"/api/ownerless/{lost}/owner", json={"username": typed}, headers=H)
+        self.assertEqual((r.status_code, members(lost)), (200, {uid}), r.text)
+        self.assertEqual([manage._user(db, n)["id"] for n in (typed, kept, older)], [uid, uid, old])
+        # an account disabled under the very name typed isn't passed over for another
+        accounts.create(db, older, password=pw)
+        db.execute("UPDATE users SET disabled=1 WHERE id=?", (old,))
+        self.assertEqual((share(older), sign_in(older)), (404, 401))
+        # wrong tries under any spelling count against the one account
+        sec.throttle._fails.clear()
+        got = [sign_in(kept[:i] + "\u200c" + kept[i:], "wrong") for i in range(1, 6)]
+        self.assertEqual((got, sign_in(kept, "wrong")), ([401] * 5, 429))
 
     def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
         """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
