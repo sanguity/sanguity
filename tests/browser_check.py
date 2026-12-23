@@ -25245,6 +25245,76 @@ def manual_unit_check(check, browser, base, cookies):
     return errs
 
 
+def doc_rule_words_1401_check(check, browser, base, cookies):
+    """(#1401) A rule's form says what “Any of these words” does with more than one word, in the words typed; Apply to
+    existing documents names the documents it would change (ten, then how many more), on a new profile of the owner's
+    (deleted after). Returns script errors."""
+    errs, name, held = [], "Uma 1401 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        titles = [f"harbor paper {i:02d}" for i in range(1, 13)]
+        pid = docs1401_profile(page, base, name, titles, held)
+        page.wait_for_timeout(2500)   # (their own background run done: there's no rule yet)
+        page.goto(base + f"/sharing.html?profile={pid}#docrules")
+        page.wait_for_selector("#drNew", timeout=20000)
+        page.click("#drNew")
+        page.wait_for_selector("#drWords", timeout=5000)
+        said = "[(x => x && [x.getAttribute('role'), x.textContent, x.checkVisibility() && x.textContent !== ''])(document.getElementById('drAny'))]"
+
+        def says():
+            return js(said)[0]
+        page.fill("#drWords", "Harbor")
+        one = says()
+        page.fill("#drWords", "Harbor Lantern Health Plan")
+        many = says()
+        check("a rule's form, Has “Any of these words” and more than one word typed: said at once, politely, in the words typed (#1401)",
+              one == ["status", "", False] and many == ["status", "Matches a document with any one of these: Harbor, Lantern, Health, "
+                                                        "Plan. For the whole name, choose This phrase.", True], [one, many])
+        page.select_option("#drMatch", "phrase")
+        phrase = says()
+        page.select_option("#drMatch", "all")
+        alls = says()
+        page.select_option("#drMatch", "any")
+        back = says()
+        found = []
+        for w in (320, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(200)
+            found += phone_fits(page, f"Document rules' form saying what Any does, {w} px") if w == 320 else axe_check(page, "Document rules' form saying what Any does")[0]
+        check("…gone for This phrase and All of these words, back for Any; it fits 320 px and axe finds nothing serious (#1401)",
+              phrase == ["status", "", False] and alls == ["status", "", False] and back == many and not found, [phrase, alls, back, found])
+        page.click("#drForm button:text-is('Cancel')")
+        rid = js(f"""api('profiles/{pid}/doc-rules', {{method: 'POST', body: JSON.stringify({{words: 'harbor', field: 'name', kind: 'bill'}})}})
+            .then(r => r.json()).then(j => j.rules[0].id)""")
+        page.reload()
+        page.wait_for_selector(f"#docrulesBody [data-docrule='{rid}'] [data-act=a]", timeout=20000)
+        page.click(f"#docrulesBody [data-docrule='{rid}'] [data-act=a]")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        got = js("(d => [d.querySelector('.sg-ask-msg p').textContent, [...d.querySelectorAll('.sg-ask-msg li')].map(li => li.textContent)])"
+                 "(document.querySelector('dialog.sg-ask[open]'))")
+        fits = []
+        page.set_viewport_size({"width": 320, "height": 700})
+        page.wait_for_timeout(200)
+        fits += phone_fits(page, "Apply's question naming documents, 320 px")
+        fits += axe_check(page, "Apply's question naming documents")[0]
+        items = got[1]
+        check("…Apply to existing documents… names what it would change before it's confirmed: ten titles, then “and 2 more” (#1401)",
+              got[0].startswith("It would set the Kind of 12 documents.") and len(items) == 11 and items[-1] == "and 2 more"
+              and set(items[:10]) <= set(titles) and len(set(items[:10])) == 10 and not fits, [got, fits])
+        page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+    except Exception as e:
+        check("What a rule matches, said before it's saved and applied (#1401) ran", False, stopped(e))
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -47348,6 +47418,8 @@ def main():
             check("…and no script fails in a document's panel after a change (#1402)", not errs1402p, errs1402p)
             errs1398 = doc_list_again_1398_check(check, browser, base, page.context.cookies())
             check("…and no script fails when the list of documents couldn't be read (#1398)", not errs1398, errs1398)
+            errs_doc_rule_words_1401_check = doc_rule_words_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in what a rule's form and Apply say (#1401)", not errs_doc_rule_words_1401_check, errs_doc_rule_words_1401_check)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
