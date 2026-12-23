@@ -755,6 +755,40 @@ class Log(unittest.TestCase):
         self.assertEqual([(d["t"], d["status"], d["dose"], d["app"], d["amount"], d["unit"]) for d in got],
                          [("2026-11-16T08:05", "taken", "1 count", "Apple Health", 1, "count"), ("2026-11-16T20:00", "skipped", "", "Apple Health", None, "")])
 
+    # a medication as listed: its key, its name, whether it's taken now
+    PHONE_MEDS = [[["fictionamide", "Fictionamide 10 mg tablet", True]], [["own:aa11aa11", "Fictionamide", True]],
+                  [["fictionamide", "Fictionamide 10 mg tablet", False], ["own:aa11aa11", "Fictionamide 10 mg", True]],
+                  [["own:aa11aa11", "Fictionamide 10 mg", True], ["fictionamide", "Fictionamide 10 mg tablet", True]],
+                  [["own:aa11aa11", "Fictionamide 5 mg", True], ["own:bb22bb22", "Fictionamide 10 MG  tablet", True]],
+                  [["own:aa11aa11", "Fictionamide 5 mg", True], ["own:bb22bb22", "Fictionamide 20 mg", True]],
+                  [["own:aa11aa11", "Examplol", True]], []]
+    PHONE_KEYS = ["fictionamide", "own:aa11aa11", "own:aa11aa11", "fictionamide", "own:bb22bb22", "fictionamide", "fictionamide", "fictionamide"]
+
+    def test_a_phones_dose_is_of_your_own_medication_too(self):
+        """Matched by its name: a medication typed in, whose key is its own, a current one before a past one; of two typed
+        in that it fits alike, neither"""
+        for meds, key in zip(self.PHONE_MEDS, self.PHONE_KEYS):
+            of = med_log.phone_med([{"key": k, "name": n, "spans": [{"open": now}]} for k, n, now in meds])
+            self.assertEqual(of("Fictionamide 10 mg tablet"), key, meds)
+        self.assertEqual(med_log.phone_med(None)("Examplol 5 mg"), "examplol")
+        # the visit summary's counts and rows, one of the records of the same name hidden by hand
+        data = {"medications": [{"key": "own:aa11aa11", "name": "Fictionamide", "spans": [{"from": D(-9), "open": True}]}],
+                "hiddenMeds": [{"key": "fictionamide", "name": "Fictionamide 10 mg tablet"}],
+                "reminders": [{"med": "own:aa11aa11", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}],
+                               "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": D(-2), "until": None, "asneeded": False}]}
+        watch = {"tz": "UTC", "med_doses": [[D(-1) + "T08:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]]}
+        b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-2) <= d <= D(-1))["medlog"]
+        self.assertEqual((b["lead"], len(b["rows"])), (["Fictionamide: 1 of 2 scheduled doses taken"], 1))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_finds_a_phones_dose_as_the_server(self):
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          WATCH = {med_doses: [["2026-12-11T08:05:00-05:00", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]]};
+          return %s.map(meds => { MEDS = meds.map(([key, name, open]) => ({key, name, spans: [{from: "2026-10-01", open}], fills: []})); medLogLoad(); return DOSES[0].key; });
+        })()""" % json.dumps(self.PHONE_MEDS)
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), self.PHONE_KEYS)
+
     def test_summary_and_share_links_only_when_ticked(self):
         self.log(t=D(-1) + "T08:05", note=NOTE)
         self.log(t=D(-2) + "T08:10", status="skipped")

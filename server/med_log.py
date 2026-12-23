@@ -202,6 +202,31 @@ def phone_doses(watch, tz=None):
     return out
 
 
+def phone_med(meds):
+    """name -> the key of the profile's medication a phone's dose of that name is of. meds: the profile's as the page lists
+    them (medications.history's, your own among them: each with its key, name and spans). A medication of the records is
+    kept by its name's key (medications.med_key), your own by a key of its own, so it's found by its name: of those the
+    name fits, a current one before a past one, then the records' own, then the one named exactly so. Two of your own
+    it fits alike (two strengths typed in, the phone naming neither): neither, as which it was isn't known."""
+    from . import medications
+    fits = {}
+    for m in meds or ():
+        if isinstance(m, dict) and m.get("key"):
+            for k in {m["key"], medications.med_key(m.get("name"))}:
+                fits.setdefault(k, []).append(m)
+    plain = lambda t: " ".join(str(t or "").lower().split())   # noqa: E731
+
+    def key(name):
+        k = medications.med_key(name)
+
+        def rank(m):
+            spans = m.get("spans") or []
+            return bool(spans and spans[-1].get("open")), m["key"] == k, plain(m.get("name")) == plain(name)
+        best = sorted(fits.get(k) or [], key=rank, reverse=True)
+        return k if not best or len(best) > 1 and rank(best[0]) == rank(best[1]) else best[0]["key"]
+    return key
+
+
 def week_of(day):
     """The Monday of a day's week."""
     return day - timedelta(days=day.weekday())

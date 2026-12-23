@@ -856,6 +856,19 @@ class Notify(unittest.TestCase):
         self.logged(D(5) + "T07:50", slot="08:00")
         self.assertEqual(due(TODAY + timedelta(days=5)), 2, "two at 08:00, one logged")
 
+    def test_a_phones_dose_of_a_medication_typed_in_isnt_said_to_be_due(self):
+        self.set_server()
+        db = self.db()
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.line(times=("08:00",))
+        m = {**med_reminders.current(db, self.pid)[self.med], "key": "own:aa11aa11", "name": "Calmora"}
+        db.execute("UPDATE med_reminders SET body=?", (med_reminders._enc({**med_reminders.listing(db, self.pid)[0], "med": m["key"]}),))
+        self.phone((D(0) + "T07:52:00Z", "Calmora 5 mg tablet", "taken", 1, "tablet", "Apple Health"))
+        # weakened: stands in for a medication typed in; whose dose the phone's is, is what's tested
+        with mock.patch.object(med_reminders, "current", return_value={m["key"]: m}):
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 0)
+            self.assertEqual(notify.due_doses(db, now=self.at("08:01", day=TODAY + timedelta(days=1))), 1)
+
     def test_a_dose_logged_before_its_notification_goes_drops_it(self):
         self.set_server()
         db = self.db()

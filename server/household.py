@@ -229,11 +229,12 @@ def _hm(at, zone):
 def part(db, p, day, zone, held=None):
     """One profile's part of the answer: p is a row of main._profiles_for (the caller's membership, read in this
     request); day the caller's date; zone the caller's (a ZoneInfo, or None for the server's own); held: digest's."""
-    from . import calendar, medications
+    from . import calendar
     dg = digest(db, p["id"], held)
     if dg is None:
         raise LookupError("no such profile")
-    phone = [{"id": None, "med": medications.med_key(d["name"]), "t": d["t"], "status": d["status"], "slot": None,
+    of = med_log.phone_med([{**m, "key": k} for k, m in dg["meds"].items()])
+    phone = [{"id": None, "med": of(d["name"]), "t": d["t"], "status": d["status"], "slot": None,
               "asneeded": False, "app": d["app"], "dose": d["dose"]}
              for d in med_log.phone_doses({"med_doses": dg["phone"]}, zone or clock.now().astimezone().tzinfo)]
     doses, need = today_doses(dg["meds"], dg["lines"], dg["doses"] + phone, day)
