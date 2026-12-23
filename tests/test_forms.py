@@ -209,6 +209,17 @@ class PeriodBar(unittest.TestCase):
         self.assertEqual(got, ["none"] * 4 + ["", "none"])
 
 
+class UndoAsks(unittest.TestCase):
+    def test_a_records_request_that_stays_received_is_said(self):
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            fn = re.search(r"  function undoAsks\(e\) \{.*?\n  }\n", f.read(), re.S).group(0)
+        none, one, two = page_js("[0, 1, 2].map(requests => undoAsks({origin: 'upload', label: 'FHIR', counts: {}, requests}))", [],
+                                 "var importCounts = () => 'No records', plural = (n, w) => n + ' ' + w[n === 1 ? 0 : 1];" + fn)
+        self.assertNotIn("request", none)
+        self.assertIn("The records request linked to it stays marked received: change its status if you're still waiting for records.", one)
+        self.assertIn("The 2 records requests linked to it stay marked received", two)
+
+
 class Install(unittest.TestCase):
     """Settings' Install for an admin without a second factor (admin.js)."""
     FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "admin.js"]

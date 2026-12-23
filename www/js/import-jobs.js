@@ -1381,6 +1381,8 @@
       (!n ? "" : n === 1 ? " The lab-name match made for it is forgotten too: the next import of that name asks about it again."
        : ` The ${n.toLocaleString("en-US")} lab-name matches made for it are forgotten too: the next import of those names asks about them again.`) +
       (also ? ` The file of a later import had ${also} of these too: they go as well, and importing that file again brings them back.` : "") +
+      (!e.requests ? "" : e.requests === 1 ? " The records request linked to it stays marked received: change its status if you're still waiting for records."
+       : ` The ${e.requests} records requests linked to it stay marked received: change their status if you're still waiting for records.`) +
       ` This can't be reversed; you can ${typed ? "type them in" : "import the files"} again.`;
   }
   /* an import saved or undone, told to the page (#508) as document's "sg:imports", detail {pid, id, undone, wait(p),
