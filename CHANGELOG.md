@@ -284,6 +284,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   spreadsheet, a photo), the import's review, or its card when nothing could be imported, offers Add as documents,
   to keep them on the Documents tab. Files dropped while Sources → Documents is shown open Add documents (#1863).
 - Loading an Export everything file now says how many links between documents and records were left out because their records weren't in the file (#1899).
+- Search finds allergies, problems and relatives in the family history by name, on every page, and opens each where
+  it's listed. An allergy recorded as resolved, inactive or refuted, which the Overview leaves out, is said to be on
+  file, with its status. "Vaccine" finds immunizations, and "log out" finds Log out.
+- Password: a count toward the shortest password allowed as a new one is typed.
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -404,6 +408,17 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - README: running a command and restoring a backup on CasaOS and TrueNAS, and what you need before installing (Docker
   Compose 2.24 or later).
 - The released image carries Sanguity's licence and Tesseract's, in `/app/licenses`.
+- Search finds blood pressure, heart rate, oxygen and the other measurements on Body and activity, where they're
+  charted, not only where one is typed in.
+- Settings, Install: until an admin has two-factor sign-in, each page says so once, with a button that goes to set it
+  up, not on every card.
+- Creating the first other account says beforehand that the admin will then need two-factor sign-in to manage the
+  server.
+- New share link: a link that would open only on the home network says so before it's made, and offers the visit
+  summary to print or download instead.
+- Settings, General: a server name typed and not saved counts as a change: leaving the page asks first, and Save and
+  Discard take it in.
+- The getting-started guide's last step is shorter: how a medication's supply is counted opens when it's wanted.
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -736,6 +751,18 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Someone running a prerelease, such as 0.4.0-rc.1, is told when its release is out.
 - On a release install, About's commands no longer name a file the README has you save under another name.
 - A first start by hand on a new data folder no longer says it couldn't write its settings.
+- Medications: on a phone, a medication running low keeps its whole name on Supply, with the count under it.
+- Add a medication, a follow-up, a records request or a relative: what's missing is said under its field, which is
+  marked, not at the foot of the form, How often's too. A new password refused is said the same way.
+- Deleting a profile says the files uploaded to it go too; only the exports kept elsewhere and older backups stay.
+  Deleting a document says it can't be undone.
+- Lab names, milestones and visits counted as workouts: each row is named, so a screen reader says which one Remove
+  this row removes.
+- Share link: in a lab's history, the Reference range heading is over its values.
+- In a high contrast theme, Add in the sidebar shows its + and arrow again.
+- The time zone setting, the visit summary and an Apple Health import name the right tab or page: Body and activity,
+  not Health; key labs on the profile's page, not Settings. Labs with nothing to draw says "in this period", as the
+  rest of the page does.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
