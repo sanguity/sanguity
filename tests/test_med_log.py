@@ -619,6 +619,14 @@ class Log(unittest.TestCase):
         change = self.lines()
         change(until=D(-10))
         self.assertEqual([x[2:4] for x in change(times=["09:00"], until=D(-10))], [(D(-30), D(-10))], "a line that ended, put right")
+        change = self.lines()
+        change(start=D(5))
+        self.assertEqual([(x[0], *x[2:4]) for x in change(start=D(10), times=["09:00"])], [(["09:00"], D(10), None)], "one not begun, put off: nothing before it")
+        change = self.lines()
+        change(times=["09:00"])
+        self.assertEqual([x[2:4] for x in change(start=D(4), times=["10:00"])], [(D(4), None), (D(0), D(3))], "one begun today, put off: given till then")
+        change = self.lines()
+        change(until=D(-10))
         self.assertEqual([x[2:4] for x in change(times=["07:00"], until=None)], [(D(0), None), (D(-30), D(-10))], "taken up again: from today")
 
     def test_a_dose_matches_across_midnight(self):   # #1581

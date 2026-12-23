@@ -444,7 +444,7 @@ function medReminderForm(m, r, draft = null, said = "") {
   const line = mrFields(r || draft, r ? "" : m.start, msg, {zoneOf: !!r});
   const form = el("form", {class: "jform", novalidate: true}, ...line.nodes,
     // (server/med_reminders.py counted_from) said where it's saved: its From is today after, the days before a line that ended
-    r && !r.asneeded && !r.paused && r.from < zToday() ? el("p", {class: "hint", text: "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had."}) : null,
+    r && !r.asneeded && !r.paused && r.from <= zToday() ? el("p", {class: "hint", text: "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had."}) : null,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = ev => {
