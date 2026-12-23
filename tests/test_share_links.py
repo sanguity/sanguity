@@ -274,6 +274,88 @@ class ShareLinks(unittest.TestCase):
         self.assertEqual(shared(**{"from": D(-40)})[1:], [("Fictorin 5 mg tablet", D(-90), D(-30), last)])
         self.assertEqual(shared(**{"from": D(-20)}), [("Examplol 5 mg tablet", D(-90), None, "Active")])
 
+    def records_of(self, name, data):
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, pid, data, "dataset")
+        finally:
+            db.close()
+        return pid
+
+    def test_a_link_that_ends_on_a_day_shows_medications_as_they_were_then(self):
+        """Its dose, strength and status by the last day chosen; a stop, a status or a listing after it isn't sent.
+        One given again unchanged since keeps the status it had by then. Without a last day, each as it is now."""
+        meds = {1: ("Changedol 10 mg tablet", -200, {"instructions": "One daily", "status": "Active"}),
+                2: ("Changedol 40 mg tablet", -20, {"instructions": "LATERDOSE four daily", "status": "Stopped", "end": D(-10)}),
+                3: ("Stoppedol 5 mg", -200, {"instructions": "At night", "status": "Completed", "end": D(-20)}),
+                4: ("Againol 5 mg", -200, {"instructions": "Weekly", "status": "Active"}),
+                5: ("Againol 5 mg", -20, {"instructions": "Weekly", "status": "Stopped", "end": D(-15)}),
+                6: ("Endedol 5 mg", -200, {"instructions": "At noon", "status": "Stopped", "end": D(-60)}),
+                7: ("Laterol 5 mg", -20, {"instructions": "Daily", "status": "Active"}),
+                8: ("Longagol 5 mg", -300, {"instructions": "Daily", "status": "Stopped", "end": D(-250)}),
+                9: ("Longagol 5 mg", -20, {"instructions": "Daily", "status": "Active"})}
+        pid = self.records_of("As it was (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [],
+            "events": [{"id": i, "t": D(n), "k": "med", "title": t, "sub": ""} for i, (t, n, _) in meds.items()],
+            "details": {str(i): d for i, (_, _, d) in meds.items()}})
+        p, c = f"/api/profiles/{pid}", self.c["robin"]
+        r = c.post(p + "/medications/own", headers=H, json={"name": "Typedol", "strength": "10 mg", "dose": "One", "start": D(-100),
+                                                            "stop": D(-20), "status": "Stopped"})
+        self.assertEqual(r.status_code, 201, r.text)
+        got = lambda **span: [tuple(m.get(k) for k in ("name", "strength", "instructions", "since", "until", "status")) for m in
+                              self.view(self.make(pid=pid, sections=["medications"], **span)[0]).json()["medications"]]
+        self.assertEqual(got(**{"from": D(-150), "to": D(-50)}), [
+            ("Againol 5 mg", None, "Weekly", D(-200), None, "Active"),
+            ("Changedol 10 mg tablet", None, "One daily", D(-200), None, "Active"),
+            ("Endedol 5 mg", None, "At noon", D(-200), D(-60), "Stopped"),
+            ("Stoppedol 5 mg", None, "At night", D(-200), None, ""),
+            ("Typedol", "10 mg", "One", D(-100), None, "")])
+        self.assertEqual(got(**{"from": D(-150)}), [
+            ("Againol 5 mg", None, "Weekly", D(-200), D(-15), "Stopped"),
+            ("Changedol 10 mg tablet", None, "One daily", D(-200), None, "Active"),
+            ("Endedol 5 mg", None, "At noon", D(-200), D(-60), "Stopped"),
+            ("Laterol 5 mg", None, "Daily", D(-20), None, "Active"),
+            ("Longagol 5 mg", None, "Daily", D(-300), None, "Active"),
+            ("Stoppedol 5 mg", None, "At night", D(-200), D(-20), "Completed"),
+            ("Typedol", "10 mg", "One", D(-100), D(-20), "Stopped")])
+
+    def test_a_strength_changed_on_a_later_listing_stays_off_an_earlier_day(self):
+        pid = self.records_of("Changed since (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [],
+            "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Changedol", "sub": ""}, {"id": 2, "t": D(-20), "k": "med", "title": "Changedol", "sub": ""}],
+            "details": {"1": {"instructions": "One daily", "status": "Active"}, "2": {"instructions": "Two daily", "status": "Active"}}})
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"}, {"key": "changedol", "strength": "77 mg", "dose": "LATERDOSE"})
+        finally:
+            db.close()
+        for to, want in ((D(-50), (None, "One daily")), (None, ("77 mg", "LATERDOSE"))):
+            m = self.view(self.make(pid=pid, sections=["medications"], to=to)[0]).json()["medications"]
+            self.assertEqual([(x.get("strength"), x["instructions"]) for x in m], [want])
+
+    def test_a_stay_that_ended_after_the_links_last_day_shows_no_later_day(self):
+        pid = self.records_of("Stays (fictional)", SOURCES_DATA)
+        view = lambda to: {v["title"]: (v["t"], v["end"], v["sub"]) for v in
+                           self.view(self.make(pid=pid, sections=["visits"], to=to)[0]).json()["visits"]}
+        self.assertEqual(view(D(-14)), {"Hospital stay · Fictional General": (D(-15), None, "Ward 5"),
+                                        "Hospital stay": (D(-50) + "T00:00:00", D(-48) + "T23:59:00", f"Admitted {D(-50)} · last inpatient result {D(-48)}")})
+        self.assertEqual(view(D(-49)), {"Hospital stay": (D(-50), None, f"Admitted {D(-50)}")})
+        self.assertEqual(view(D(-12))["Hospital stay · Fictional General"],
+                         (D(-15) + "T00:00:00", D(-12) + "T23:59:00", "Ward 5 · 3 nights · transferred to Other Fictional Hospital"))
+
+    def test_a_target_set_after_the_links_last_day_isnt_shown(self):
+        pid = self.phone_profile()
+        r = self.c["robin"].put(f"/api/profiles/{pid}/settings/person.targets", headers=H, json={"value": {
+            "bp": {"sysHigh": 133, "by": "Dr. Fictional Example", "on": D(-1)}, "spo2": {"low": 91, "on": D(-30)}, "temp": {"high": 38}}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(self.c["robin"].delete, f"/api/profiles/{pid}/settings/person.targets", headers=H)
+        rows = lambda **span: [x[0] for x in self.view(self.make(pid=pid, sections=["targets"], **span)[0]).json()["targets"]["rows"]]
+        self.assertEqual(rows(**{"from": D(-20), "to": D(-3)}), ["Temperature", "Blood oxygen"])
+        self.assertEqual(rows(**{"from": D(-20)}), ["Blood pressure", "Temperature", "Blood oxygen"])
+
     def test_direction_controls_in_a_name_are_left_out(self):   # #1747
         """A name with a right-to-left override (or another direction control) typed in is kept without it, so what's
         shown is what was typed, never letters turned round; one only of controls is no name. A name already stored

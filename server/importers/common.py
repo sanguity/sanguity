@@ -1218,9 +1218,12 @@ _DEGREES = {**dict.fromkeys(("", "f", "fahrenheit"), "F"), **dict.fromkeys(("c",
 LAST_LISTED = "Last on a visit's list "
 
 
+_LAST_LISTED = re.compile(re.escape(LAST_LISTED) + r"([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I)
+
+
 def last_listed(status):
     """The day a listing with that status was last on a visit's list (LAST_LISTED); None for any other status."""
-    m = re.match(re.escape(LAST_LISTED) + r"([0-9]{4}-[0-9]{2}-[0-9]{2})", str(status or ""), re.I)
+    m = _LAST_LISTED.match(str(status or ""))
     return m[1] if m else None
 
 
