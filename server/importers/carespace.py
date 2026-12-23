@@ -403,13 +403,13 @@ def parse(files, org=None, tag=None):
                 key=f"{NAME}:document/{name}", ver={"source": said} if said else None)   # (#968) whose, as the export says
     upcoming.sort(key=lambda x: x["t"])
 
-    # ---- lab series: same-day repeats of one value count once, as in build.py
+    # ---- lab series: one value repeated at one time counts once (two of a day are two)
     by_base = collections.Counter(s["base"] for s in labs.values())
     series = []
     for name, s in labs.items():
         seen, pts = set(), []
         for p in s["pts"]:
-            k = (p[0][:10], round(p[1], 4))
+            k = (p[0][:16], round(p[1], 4))
             if k not in seen:
                 seen.add(k)
                 pts.append(p)

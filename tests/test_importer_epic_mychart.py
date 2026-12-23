@@ -362,6 +362,25 @@ class Parse(Tmp):
         self.assertFalse([w for w in out["data"]["clinicWeights"] if w[0].startswith("2026-02-15")])
         self.assertIn("1 reading in a unit Sanguity doesn't know was left out: weight (firkin).", out["warnings"])
 
+    def test_the_same_result_twice_in_a_day_is_two_points(self):
+        """The export's own results at two times of a day are two, whatever their values; another system's copy of one
+        ("(External)") is still that one."""
+        d = copy_tree(FIXTURE, os.path.join(self.tmp(), "export"))
+        p = os.path.join(d, "test-results", "willowbrook_test_results_raw.json")
+        doc = load(p)
+
+        def result(name, at):
+            return {"results": [{"orderMetadata": {"prioritizedInstantISO": at, "resultType": "LAB"}, "resultComponents": [
+                {"componentInfo": {"name": name, "units": "mmol/L"}, "componentResultInfo": {"value": "3.3", "numericValue": 3.3}}]}]}
+        for i, (name, at) in enumerate((("Potassium", "2025-05-01T08:00:00-05:00"), ("Potassium", "2025-05-01T19:00:00-05:00"),
+                                        ("Potassium", "2025-05-01T19:00:00-05:00"), ("Potassium (External)", "2025-05-01T12:00:00-05:00"))):
+            doc["details"][f"x{i}"] = result(name, at)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        labs = {s["name"]: s for s in epic.parse(reg.files_in(d))["data"]["labs"]}
+        got = [x[0] for s in labs.values() if s["name"].startswith("Potassium") for x in s["pts"] if x[0].startswith("2025-05-01")]
+        self.assertEqual(sorted(got), ["2025-05-01T08:00:00-05:00", "2025-05-01T19:00:00-05:00"])
+
     def test_provider_comments_are_their_text(self):
         """(#1227) a provider comment is shown as its words, not as the JSON object the export holds it in: the lab
         drawer showed {"text": " White count a little high; recheck in a month. "}. A plain string comment is kept as
