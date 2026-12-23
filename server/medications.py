@@ -251,13 +251,33 @@ def current(m, day):
 
 def lead(spans):
     """The span a medication is known by: its latest, or where that one stopped, the latest still active beside it."""
-    return next((s for s in reversed(spans) if s.get("still")), spans[-1]) if spans[-1]["stopped"] else spans[-1]
+    return next((s for s in reversed(spans) if s.get("still") or s.get("open")), spans[-1]) if spans[-1]["stopped"] else spans[-1]
 
 
-def beside(spans):
+def others(spans):
     """The other spans listed as active beside the lead(): another strength, or another listing of the same day."""
     known = lead(spans) if spans else None
     return [s for s in spans if s is not known and (s.get("still") or s.get("open"))]
+
+
+def beside(spans):
+    """The others() to list as current medicines of their own: those of another strength ("twin": the same one in another
+    source's words, _twins)."""
+    return [s for s in others(spans) if not s.get("twin")]
+
+
+def _twins(spans):
+    """Marks each of the others() that gives no other strength than the lead or a later one of them: the same
+    prescription as two sources list it, one current medicine."""
+    if not spans or not (more := others(spans)):
+        return
+    kept = [_strengths(lead(spans)["title"])]
+    for s in reversed(more):
+        mine = _strengths(s["title"])
+        if all(apart(mine, k) for k in kept):
+            kept.append(mine)
+        else:
+            s["twin"] = True
 
 
 def _stop(spans):
@@ -324,6 +344,7 @@ def _lay_out(key, g):
             changes.append({"t": span["from"], "from": _said(prev), "to": _said(span), "id": span["ids"][0]})
         spans.append(span)
 
+    _twins(spans)
     fills = sorted(g["fills"], key=lambda f: (f["t"], str(f["id"])))
     name = (lead(spans)["title"] if spans else fills[-1]["title"]) if (spans or fills) else key
     starts = [s["from"] for s in spans] + [f["t"] for f in fills]
@@ -725,16 +746,16 @@ def apply(m, row):
             first["from"] = min(ch["start"], first["to"]) if first["to"] else ch["start"]
         stop = ch["stop"] if "stop" in ch else was["stop"]
         if ch.get("stop"):
-            others = [s for s in beside(spans) if s is not at and s["from"] <= ch["stop"]]   # (stopped in every strength)
+            more = [s for s in others(spans) if s is not at and s["from"] <= ch["stop"]]   # (stopped in every strength)
             at.update(to=max(ch["stop"], at["from"]), open=False, stopped=True)
             at.pop("still", None)
             at["until"] = at["to"]
-            for s in others:
+            for s in more:
                 _end(s, ch["stop"], ch.get("reason"))
         elif not stop and _stopped(ch.get("status") or ""):
-            others = [s for s in beside(spans) if s is not at]
+            more = [s for s in others(spans) if s is not at]
             at.update(to=at["to"] or at["from"], open=False, stopped=True)
-            for s in [at, *others]:
+            for s in [at, *more]:
                 _end(s, s["to"] or s["from"], given=False)
             at["status"] = ch["status"]
         elif not stop and ("stop" in ch or ch.get("status")):   # its stop taken away, or a status that isn't: taken still
