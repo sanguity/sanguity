@@ -347,6 +347,12 @@ class NeverGuess(Base):
         lab = self.pdf("l.pdf", gen.labcorp([("Urinalysis, Routine", None), ("WBC", "6-10", "Abnormal", "/hpf", "0-5")]))
         self.assertEqual(rows_of(self.run_files(**{"l.pdf": lab})), {("Urinalysis, Routine", "WBC"): ["WBC", "6-10", "/hpf", "0-5", "Abnormal"]})
 
+    def test_words_that_say_there_is_no_result(self):
+        out = self.run_files(**{"q.pdf": self.pdf("q.pdf", gen.quest([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("CALCIUM", "NOT REPORTED", "", "8.6-10.4", "mg/dL"),
+                                                                      ("SODIUM", "DUPLICATE", "", "135-146", "mmol/L"), ("POTASSIUM", "SPECIMEN HEMOLYZED", "", "3.5-5.3", "mmol/L")]))})
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Glucose, Blood"])
+        self.assertTrue(out["warnings"][0].startswith("q.pdf: 3 lines in the results table"), out["warnings"])
+
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
         with self.assertRaises(ValueError) as e:

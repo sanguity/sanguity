@@ -60,7 +60,8 @@ def layouts():
 _NUMERIC_VALUE = re.compile(rf"(?:{BOUNDS})?\s*{NUMBER}")   # a number as printed, a bound's too: read by number_text (#870)
 _OTHER_VALUE = re.compile(r"\d+\+|1:\d+|[A-Za-z][A-Za-z ,'/-]{0,39}")   # "2+", "1:40", "NON-REACTIVE", "Yellow"
 NOT_VALUES = {"see note", "see below", "see comment", "tnp", "dnr", "qns", "cancelled", "canceled", "pending",
-              "not performed", "test not performed", "comment", "note"}
+              "not performed", "test not performed", "comment", "note", "not reported", "test not reported", "duplicate", "duplicate order",
+              "specimen hemolyzed", "sample hemolyzed"}
 PER_FIELD = re.compile(r"/[HL]PF", re.I)   # cells or casts seen per microscope field
 _FIELD_VALUE = re.compile(r"\d{1,3} ?- ?\d{1,3}")   # ... as a count: "10-20"
 _UNIT = re.compile(r"/[HhLl][Pp][Ff]|[A-Za-z%µμ][A-Za-z0-9%µμ/.*^ ]*|[x×]?10\^?[Ee]?\d+/[A-Za-z]+")
