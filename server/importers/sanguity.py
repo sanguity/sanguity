@@ -13,7 +13,7 @@ their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
-from .common import NOT_FINITE, finite_json, load_json
+from .common import Check, NOT_FINITE, finite_json, load_json
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -185,8 +185,8 @@ def parse(files):
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
     if _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
-        warnings.append(f"This export's {out} aren't added by an upload. The command in the export's README.txt brings them "
-                        "back; keep the zip until then.")
+        warnings.append(Check(f"This export's {out} aren't added by an upload. The command in the export's README.txt "
+                              "brings them back; keep the zip until then."))
     if missing:
         warnings.append(f"{missing} document{'s are' if missing != 1 else ' is'} linked in {rel} but not in the upload; "
                         "the records are kept without them.")
