@@ -1854,6 +1854,20 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(self.says(*self.BARE, words)[2], "2 results given in numbers from the Dec 14 draw, none with a reference range")
         self.assertEqual(self.says(self.BARE[0], self.NA, words)[2], "Nothing from the Dec 14 draw is outside its reference range; 1 of 2 results given in numbers came with no reference range")
 
+    def test_a_lab_days_row_keeps_its_reports_critical(self):
+        """A report's row printed "HH" whose result was stored as High before the word was kept."""
+        with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+            fn = re.search(r"^function resultTable\(.*?^}", f.read(), re.S | re.M).group()
+        row = lambda printed, flag, stored: page_js("""(() => { %s; const p = [null, 6.9, 3.5, 5.1, %s, "6.9"], s = {name: "Potassium", unit: "mmol/L", pts: [p]};
+          scrollBox = (a, ...k) => el("div", a, ...k); labRowShown = n => n; labLedgerCells = () => ({val: Object.assign(el("b"), {querySelector: () => null}), pos: null, spark: null}); canEdit = () => false;
+          rowPoint = () => %s ? {s, p} : null; rowFlag = () => %s; rowResult = () => null; rowOrig = () => []; rangeDash = x => x; flagNodes = f => [flagWord(f)]; renameButton = () => null;
+          return said(resultTable({rows: [["Potassium", "6.9", "mmol/L", "3.5-5.1", %s]]}, {})); })()"""   # noqa: E731
+                                                    % (fn, json.dumps(flag), json.dumps(stored), json.dumps(flag), json.dumps(printed)), SAY_FILES, "var canEdit, rowPoint, rowFlag, rowResult, rowOrig, rangeDash, flagNodes, renameButton;" + SAY_PAGE)
+        self.assertIn("High" + "critical on its report", row("HH", "H", True))
+        self.assertIn("critical on its report", row("HH", "H", False))
+        self.assertNotIn("critical", row("H", "H", True))
+        self.assertNotIn("critical", row("HH", "", True), "never beside a result shown with no flag")
+
     def test_a_lab_day_offers_a_new_date_once(self):
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
             drawer = f.read()
