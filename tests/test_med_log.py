@@ -25,7 +25,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
-from server import accounts, db as dbm, main, measures, med_log, profiles as prof, records, share_links, watch_store   # noqa: E402
+from server import accounts, db as dbm, main, measures, med_log, medications, profiles as prof, records, share_links, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -1039,6 +1039,70 @@ class Log(unittest.TestCase):
                  {"from": "2026-10-01", "open": True, "title": "Fictionamide 5 mg capsule"}]
         m = {"key": "fictionamide", "name": "Fictionamide 1 mg capsule", "spans": spans}
         self.assertEqual([med_log.told(m, f"Fictionamide {n} mg") for n in ("1", "0.5", "5", "20")], [1, 1, 1, 0])
+
+    # the records' own and one typed in, each (from, to, status, strength), and doses by (name, day): whether it's the records'
+    GONE = "Last on a visit's list 2026-11-20"
+    PHONE_STRENGTHS = [
+        ("no longer listed, its schedule goes on", ("2026-08-01", "2026-11-20", GONE, "5 mg"), ("2026-10-01", None, "", "1 mg"),
+         [["Fictionamide 5 mg", "2026-12-01", True], ["Fictionamide 1 mg", "2026-12-01", False], ["Fictionamide", "2026-12-01", False], ["Fictionamide", "2026-11-19", True],
+          ["Fictionamide 1 mg", "2026-09-01", True]]),
+        ("no longer listed, of the same strength as the one typed in since", ("2026-08-01", "2026-11-20", GONE, "5 mg"), ("2026-10-01", None, "", "5 mg"), [["Fictionamide 5 mg", "2026-12-01", False]]),
+        ("no longer listed, the one typed in stopped", ("2026-08-01", "2026-11-20", GONE, "5 mg"), ("2026-10-01", "2026-11-25", "Stopped", "1 mg"), [["Fictionamide", "2026-12-01", True]]),
+        ("stopped, not only no longer listed", ("2026-08-01", "2026-11-20", "Stopped", "5 mg"), ("2026-10-01", None, "", "1 mg"), [["Fictionamide 5 mg", "2026-12-01", False]]),
+        ("both taken", ("2026-08-01", None, "Active", "5 mg"), ("2026-10-01", None, "", "1 mg"),
+         [["Fictionamide 1 mg", "2026-12-01", False], ["Fictionamide 1000 mcg", "2026-12-01", False], ["Fictionamide 5 mg", "2026-12-01", True], ["Fictionamide", "2026-12-01", True],
+          ["Fictionamide 2 mg", "2026-12-01", True], ["Fictionamide 1 mg", "2026-09-01", True]]),
+        ("both taken, in one strength", ("2026-08-01", None, "Active", "5 mg"), ("2026-10-01", None, "", "5 mg"), [["Fictionamide 5 mg", "2026-12-01", True]]),
+        ("both taken, the records' without a strength", ("2026-08-01", None, "Active", ""), ("2026-10-01", None, "", "1 mg"), [["Fictionamide 1 mg", "2026-12-01", True]])]
+
+    def phone_strengths(self):
+        def m(key, name, a, b, status, mg):
+            title = f"Fictionamide {mg}".strip()
+            return {"key": key, "name": name or title, "fills": [], "spans": [{"from": a, "to": b, "open": not b, "stopped": status == "Stopped", "status": status, "title": title}]}
+        return [(why, [m("fictionamide", "", *theirs), m("own:aa11aa11", "Fictionamide", *own)], [d[:2] for d in days],
+                 ["fictionamide" if d[2] else "own:aa11aa11" for d in days]) for why, theirs, own, days in self.PHONE_STRENGTHS]
+
+    def test_a_phones_dose_is_of_the_one_of_its_strength(self):
+        """Of two taken that day, the one of the strength the phone says, when the other is of another: before the records' own. One
+        its source only no longer lists is taken still, as its schedule goes on: on Household too, whose spans say no status."""
+        for why, meds, doses, want in self.phone_strengths():
+            brief = [{**m, "unlisted": medications.unlisted(m["spans"][0]), "spans": [{k: v for k, v in s.items() if k not in ("status", "stopped")} for s in m["spans"]]} for m in meds]
+            for listed in (meds, brief):
+                of = med_log.phone_med(listed)
+                self.assertEqual([of(*d) for d in doses], want, why)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_gives_a_phones_dose_to_the_one_of_its_strength(self):
+        rows = self.phone_strengths()
+        expr = """(() => { useDates("UTC", "ymd"); Date.now = () => zParse("2026-12-11T09:00");
+          return %s.map(([meds, doses]) => { const of = phoneMed(meds); return doses.map(d => of(...d)); }); })()""" % json.dumps([[meds, doses] for _, meds, doses, _ in rows])
+        for (why, _, _, want), got in zip(rows, page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;")):
+            self.assertEqual(got, want, why)
+
+    def test_a_phones_dose_of_one_no_longer_listed_ends_its_reminder(self):
+        """The records' 5 mg, no longer listed, still reminded; a 1 mg of the person's own beside it. The phone's dose of the 5 mg
+        is its dose: no reminder of it after, and logged on Household."""
+        from server import household, med_reminders, notify, watch_store
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        who, today, zone = {"id": self.uid["robin"], "username": "robin"}, date.fromisoformat(D(0)), med_reminders._zone("UTC")
+        pid = prof.create_profile(db, "The phone's dose (fictional)", owner_id=who["id"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "g", "t": D(-90), "k": "med", "title": "Gonemed 5 mg tablet"}],
+                                    "details": {"g": {"type": "med", "instructions": "1 daily", "status": "Last on a visit's list " + D(-20)}}}, "upload")
+            med_reminders.add(db, pid, who, {"med": "gonemed", "name": "Gonemed", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS),
+                                             "from": D(-60), "until": None, "tz": "UTC", "asneeded": False, "dose": None}, True)
+        r = self.c["robin"].post(f"/api/profiles/{pid}/medications/own", headers=H, json={"name": "Gonemed", "strength": "1 mg", "start": D(-60)})
+        self.assertEqual(r.status_code, 201, r.text)
+        at = notify._at(today, "08:00", zone)
+
+        def says():
+            household._digests.clear()
+            return (len(notify._open_doses(db, pid, notify._dose_times(db, pid, at, at))),
+                    [(d["name"], bool(d["logged"])) for d in household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, zone)["doses"]])
+        self.assertEqual(says(), (1, [("Gonemed 5 mg tablet", False)]))
+        with mock.patch.object(watch_store, "load", return_value={"med_doses": [[D(0) + "T08:02:00+00:00", "Gonemed 5 mg", "taken", 1, "tablet", "Phone"]]}):
+            self.assertEqual(says(), (0, [("Gonemed 5 mg tablet", True)]))
 
     def test_today_and_household_list_what_a_reminder_goes_out_for(self):
         """A medicine only no longer listed by its source keeps the schedule set for it: each reminder of it due today is a

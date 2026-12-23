@@ -28,15 +28,20 @@ function doseStrengths(text) {
 }
 /* (name, day "YYYY-MM-DD") -> the key of the medication a phone's dose of that name, that day, is of (server/med_log.phone_med):
    the records' by its name's key, your own, whose key is its own, by its name; one taken that day before one that wasn't,
-   then the records' own, then by the strength said, then a current one (meds.js medRuns), then the one named exactly so; two it fits
-   alike, neither, as which it was isn't known */
+   one only no longer listed since (meds.js medUnlisted: its schedule goes on) taken too; then the one of the strength said
+   where the others taken are of another; then one listed that day, then the records' own, then by the strength said, then a
+   current one (medRuns), then the one named exactly so; two it fits alike, neither, as which it was isn't known */
 function phoneMed(meds) {
   const fits = new Map(), plain = t => String(t || "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
   for (const m of meds) for (const k of new Set([m.key, medKeyOf(m.name)])) fits.set(k, [...(fits.get(k) || []), m]);
   const told = (m, name) => { const mine = new Set([m.name, m.spans?.at(-1)?.title, ...(m.spans || []).filter(s => s.open || s.still || s.until).map(s => s.title)].flatMap(t => [...doseStrengths(t)])), said = doseStrengths(name), both = [...mine].filter(x => said.has(x)).length;
     return !mine.size || !said.size ? 1 : both === mine.size && both === said.size ? 2 : both ? 1 : 0; };
+  /* 2 taken that day, 1 only no longer listed by then, 0 neither */
+  const when = (m, day) => m.spans?.some(s => (s.from || "") <= day && (medRuns(s, day) || day <= (s.to || ""))) ? 2 : m.spans?.length && medUnlisted(m) && m.spans.some(s => (s.from || "") <= day) ? 1 : 0;
   return (name, day) => {
-    const k = medKeyOf(name), rank = m => 32 * !!m.spans?.some(s => (s.from || "") <= day && (medRuns(s, day) || day <= (s.to || ""))) + 16 * (m.key === k) + 4 * told(m, name)
+    const k = medKeyOf(name), taken = (fits.get(k) || []).filter(m => when(m, day));
+    const only = m => taken.includes(m) && told(m, name) === 2 && !taken.some(o => o !== m && told(o, name));
+    const rank = m => 128 * !!when(m, day) + 64 * only(m) + 32 * (when(m, day) === 2) + 16 * (m.key === k) + 4 * told(m, name)
       + 2 * !!m.spans?.some(s => medRuns(s)) + (plain(m.name) === plain(name));
     const best = [...(fits.get(k) || [])].sort((a, b) => rank(b) - rank(a));
     return !best.length || best.length > 1 && rank(best[0]) === rank(best[1]) ? k : best[0].key;

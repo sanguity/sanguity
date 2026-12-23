@@ -290,9 +290,11 @@ def phone_med(meds):
     """(name, day) -> the key of the profile's medication a phone's dose of that name on that day ("YYYY-MM-DD"; None:
     now) is of. meds: the profile's as the page lists them (medications.history's, your own among them: each with its
     key, name and spans). A medication of the records is kept by its name's key (medications.med_key), your own by a key
-    of its own, so it's found by its name: of those the name fits, one taken on that day before one that wasn't, then the
-    records' own, then by the strength said, then a current one (medications.current), then the one named exactly so. Two of your own it fits
-    alike (the phone naming neither's strength): neither, as which it was isn't known."""
+    of its own, so it's found by its name: of those the name fits, one taken on that day before one that wasn't, one only no longer
+    listed by its source since (medications.unlisted: its schedule goes on) taken too; then the one of the strength said where
+    the others taken are of another; then one listed that day; then the records' own, then by the strength said, then a
+    current one (medications.current), then the one named exactly so. Two of your own it fits alike (the phone naming
+    neither's strength): neither, as which it was isn't known."""
     from . import medications
     fits, keys, today = {}, {}, clock.today().isoformat()
     for m in meds or ():
@@ -304,11 +306,18 @@ def phone_med(meds):
     def key(name, day=None):
         k = keys[name] if name in keys else keys.setdefault(name, medications.med_key(name))
 
-        def rank(m):
+        def when(m):   # 2 taken that day, 1 only no longer listed by then, 0 neither
             spans = [s for s in m.get("spans") or [] if isinstance(s, dict)]
-            now = medications.current(m, today)
-            taken = now if day is None else any((s.get("from") or "") <= day and (medications.runs(s, day) or day <= (s.get("to") or "")) for s in spans)
-            return taken, m["key"] == k, told(m, name), now, plain(m.get("name")) == plain(name)
+            if medications.current(m, today) if day is None else any(
+                    (s.get("from") or "") <= day and (medications.runs(s, day) or day <= (s.get("to") or "")) for s in spans):
+                return 2
+            gone = bool(spans) and (m.get("unlisted") or medications.unlisted(medications.lead(spans)))   # ("unlisted": Household's spans have no status)
+            return int(gone and (day is None or any((s.get("from") or "") <= day for s in spans)))
+        taken = [m for m in fits.get(k) or [] if when(m)]
+
+        def rank(m):
+            only = m in taken and told(m, name) == 2 and not any(told(o, name) for o in taken if o is not m)
+            return when(m) > 0, only, when(m), m["key"] == k, told(m, name), medications.current(m, today), plain(m.get("name")) == plain(name)
         best = sorted(fits.get(k) or [], key=rank, reverse=True)
         return k if not best or len(best) > 1 and rank(best[0]) == rank(best[1]) else best[0]["key"]
     return key
