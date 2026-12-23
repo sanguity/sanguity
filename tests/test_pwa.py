@@ -1271,5 +1271,59 @@ class RecordsPageStart(unittest.TestCase):
         self.assertEqual(records_page({}, "LATER.forEach(x => x[1]()); await turns(); return [DREW, NODES.filter(n => /^Loading/.test(n.text())).length]"), [1, 0], "all in at once: drawn once, nothing said")
 
 
+# offline.js or offline-page.js over a page: SERVER: a path's last part -> its status (0: no answer), COPY: the device's kept copy, or null
+AWAY_PAGE = r"""
+class Request {}
+class Response { constructor(body, {status = 200, headers = {}} = {}) { Object.assign(this, {body, status, ok: status < 400, headers: {get: k => headers[k] || null}}); }
+  clone() { return this; } async json() { return JSON.parse(this.body); } async text() { return this.body; } }
+var SERVER = {}, COPY = null, HAD = {reloads: 0, banner: []}, TICKS = [], SAID = [];
+var CLASSES = new Set(), window = {fetch: async u => { const s = SERVER[String(u).split("/").at(-1)] ?? 200; if (s === 0) throw new TypeError("Failed to fetch");
+  return new Response(JSON.stringify({user: {username: "robin"}, profiles: []}), {status: s}); }};
+var location = {href: "https://sanguity.example.test/", origin: "https://sanguity.example.test", reload() { HAD.reloads++; }};
+var setInterval = f => TICKS.push(f), setTimeout = (f, ms) => { if (!ms) f(); }, clearTimeout = () => {}, addEventListener = () => {}, MutationObserver = function () { this.observe = () => {}; };
+var node = () => ({before(x) { HAD.banner.push(x); }, prepend(x) { HAD.banner.push(x); }, classList: {add() {}, remove() {}}, hidden: false});
+var MAIN = node(), document = {title: "Settings · Sanguity", hidden: false, addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], querySelector: q => q === "main" ? MAIN : null, createTextNode: t => ({data: t, text: () => t}),
+  body: {classList: {contains: c => CLASSES.has(c), add: c => CLASSES.add(c), remove: c => CLASSES.delete(c)}}};
+var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat().filter(k => k != null), isConnected: false, replaceChildren(...k) { x.kids = k; }, remove() { HAD.banner = HAD.banner.filter(b => b !== x); },
+  text: () => (attrs?.text || "") + x.kids.map(k => typeof k === "string" ? k : k.text()).join("")}; return x; };
+var SgOffline = {base: new URL("https://sanguity.example.test/"), on: () => !!COPY, load: async () => COPY, down: r => r.status >= 502 && r.status <= 504, mine: s => s, drop: async () => {}, still: async () => {}, forget() {}, save: async () => {}};
+var background = o => o, plainText = s => s, fmtDT = () => "Dec 20, 2026", datesReady = async () => {}, sgSignedOut = () => {}, putRows = () => [];
+var turns = async (n = 300) => { for (let i = 0; i < n; i++) await 0; }, get = p => window.fetch("api/" + p, {}).then(r => r.status, e => e.message);
+"""
+
+
+def away_page(run, files=("offline.js",)):
+    from pagejs import page_js
+    return page_js("(async () => { " + run + " })()", files, AWAY_PAGE)
+
+
+class ServerAway(unittest.TestCase):
+    """A server that's off or restarting behind a proxy, which answers 502, 503 or 504 for it, is one that can't be reached"""
+
+    def test_the_kept_copy_opens_and_stays_until_the_server_is_back(self):
+        kept = 'COPY = {profile: {id: 1, name: "Robin", role: "owner"}, user: "robin", ends: 9e9, loaded: 0, data: "{}", settings: "{}"};'
+        for status in (0, 502, 503, 504):
+            with self.subTest(status):
+                out = away_page(kept + "SERVER.me = SERVER.user = %d; const user = await get('settings/user'), me = await (await window.fetch('api/me', {})).json(), on = OFFLINE.on;" % status
+                                + "SERVER.me = 502; TICKS.forEach(f => f()); await turns(); const still = [HAD.reloads, OFFLINE.on];"
+                                  "SERVER.me = 200; TICKS.forEach(f => f()); await turns(); return [user, me.offline, on, still, HAD.reloads];")
+                self.assertEqual(out, [200, True, True, [0, True], 1])
+        self.assertEqual(away_page("SERVER.me = 502; return [await get('me'), OFFLINE.on]"), [502, False], "no copy kept: the page says what's wrong")
+        self.assertEqual(away_page(kept + "SERVER.me = 500; return [await get('me'), OFFLINE.on]"), [500, False], "the server's own failure is its own")
+
+    def test_another_page_stays_offline_until_the_server_is_back(self):
+        out = away_page("SERVER.me = 0; await get('me'); SERVER.me = 502; TICKS.forEach(f => f()); await turns(); const still = [HAD.reloads, OFFLINE.on];"
+                        "SERVER.me = 200; TICKS.forEach(f => f()); await turns(); return [still, HAD.reloads]", ["offline-page.js"])
+        self.assertEqual(out, [[0, True], 1])
+
+    def test_the_worker_gives_its_kept_page_when_a_proxy_answers(self):
+        from pagejs import page_js
+        run = """(async () => { const out = []; for (const [status, kept] of [[502, "kept"], [503, "kept"], [504, "kept"], [502, null], [500, "kept"], [200, "kept"]]) {
+          fetch = async () => ({status, ok: status < 400, clone: () => ({})}); caches = {match: async () => kept, open: async () => ({put() {}})};
+          const r = await fromNetworkThenKept({}, "index.html"); out.push(r.status || r); } return out; })()"""
+        src = page_js(run, ["../sw.js"], "var self = {addEventListener() {}, registration: {scope: 'https://sanguity.example.test/'}, location: {href: 'https://sanguity.example.test/sw.js'}}, fetch, caches, location = self.location;")
+        self.assertEqual(src, ["kept", "kept", "kept", 502, 500, 200])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

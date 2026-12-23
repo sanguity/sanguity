@@ -11,7 +11,7 @@
      a new copy keeps the details opened before). A change made on the page (#271) goes into the copy too, from the
      same reply the page puts in place, with the records' revision after it (#405), so the copy stays as the page is
      and keeps the details of what's opened after it;
-   - when the server can't be reached, app.js is answered from that copy (only that profile, and the person's own
+   - when the server can't be reached (no answer, or a proxy's 502, 503 or 504 for it), app.js is answered from that copy (only that profile, and the person's own
      settings as its settings have them: the theme, the date format, units, #428; the insurance cards, #1168;
      anything else, and every change, is refused as needing the server), and the page says it's offline, read-only, and when the records were
      loaded. Without a copy it says records aren't available offline.
@@ -224,21 +224,16 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     if (path == null) return realFetch(input, opts);
     const method = ((opts && opts.method) || (input instanceof Request ? input.method : "GET")).toUpperCase();
     if (OFFLINE.on) return fromCopy(path, method, input instanceof Request ? input.url : String(input));
-    let r;
-    try { r = await realFetch(input, opts); }
-    catch (err) {
-      if (path === "me" && method === "GET") {   // the server can't be reached at all
-        const c = SgOffline.on() ? await SgOffline.load() : null;
-        if (c) { OFFLINE.on = true; OFFLINE.copy = c; offlineView(); return fromCopy(path, method); }
-        notAvailable();
-        throw new Error("you're offline.");
-      }
-      if (path === "settings/user" && method === "GET") {   // (dates.js asks before "me": the date format, #428)
-        const c = SgOffline.on() ? await SgOffline.load() : null;
-        if (c) return mine(c);
-      }
-      throw err;
+    let r = null, err = null;
+    try { r = await realFetch(input, opts); } catch (e) { err = e; }
+    // the server can't be reached at all, or a proxy answers for it (SgOffline.down): the kept copy, if there is one
+    if ((err || SgOffline.down(r)) && method === "GET" && (path === "me" || path === "settings/user")) {
+      const c = SgOffline.on() ? await SgOffline.load() : null;
+      if (c && path === "me") { OFFLINE.on = true; OFFLINE.copy = c; offlineView(); return fromCopy(path, method); }
+      if (c) return mine(c);   // (dates.js asks before "me": the date format, #428)
+      if (err && path === "me") { notAvailable(); throw new Error("you're offline."); }
     }
+    if (err) throw err;
     if (method === "GET") keep(path, r); else { keepChange(path, r); keepSettings(path, r); keepUser(path, r); }
     return r;
   };
@@ -253,7 +248,8 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
   function back() {
     if (asking || !document.body.classList.contains("offline")) return;
     asking = true;
-    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(() => {   // (#1063: not use)
+    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(r => {   // (#1063: not use)
+      if (!r.ok && r.status !== 401) { asking = false; return; }   // (a proxy's answer, or an error: not back yet)
       OFFLINE.on = false;
       let said = false;
       (function live() {
