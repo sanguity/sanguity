@@ -1012,9 +1012,9 @@ def keep(data, dups, refs):
             path, n = r[2:].rsplit("#", 1)
             (c.get("meta") or {}).get(path, set()).discard(int(n))
             (c.get("entries") or {}).pop((path, int(n)), None)
-        elif (m := re.fullmatch(r"x:r(\d+)-(\d+)", r)) and (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None):
+        elif (m := re.fullmatch(r"x:r(\d{1,9})-(\d{1,9})", r)) and (dups.get("updates") or {}).get(int(m[1]), {}).pop(int(m[2]), None):
             dups["points"].setdefault(int(m[1]), set()).add(int(m[2]))   # a result left as it is here
-        elif (m := re.fullmatch(r"u:r(\d+)-(\d+)", r)) and (us := (dups.get("older") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
+        elif (m := re.fullmatch(r"u:r(\d{1,9})-(\d{1,9})", r)) and (us := (dups.get("older") or {}).get(int(m[1]), {}).pop(int(m[2]), None)):
             dups["points"].get(int(m[1]), set()).discard(int(m[2]))   # one this file is the older for, updated all the same
             dups["updates"].setdefault(int(m[1]), {})[int(m[2])] = us
         elif r.startswith("x:"):
