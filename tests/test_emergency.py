@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, problems, profiles as prof, records  # noqa: E402
+from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, problems, profiles as prof, records, summary  # noqa: E402
 import test_qr   # noqa: E402  (its reader: the QR code read back)
 import logging   # noqa: E402
 
@@ -729,6 +729,24 @@ class Problems(unittest.TestCase):
             {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2019-01-01", "src": "Clinic C", "criticality": "Low"}]})
         self.assertEqual([(r["name"], r["criticality"], r["src"], r["date"]) for r in rows], [("Peanut", "High", "Clinic B", "2021-05-05")],
                          "merged; the first criticality given, as severity; the newest record's source")
+
+    def test_allergies_whose_records_disagree(self):
+        """The worst severity and criticality any record gives, with that record's source; the others said, each with its own."""
+        rec = lambda src, date, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "src": src, "date": date, **k}   # noqa: E731
+        a = rec("Clinic A", "2015-01-01", severity="Mild", criticality="Low", reactions=["Rash"])
+        b = rec("Hospital B", "2023-01-01", severity="severe", criticality="high", reactions=["Anaphylaxis"])
+        for rows in ([a, b], [b, a], [a, {**b, "date": "2010-01-01"}]):
+            ((r,), _, _) = problems.allergies({"problems": rows})
+            self.assertEqual((r["severity"].lower(), r["criticality"].lower(), r["src"]), ("severe", "high", "Hospital B"))
+            self.assertEqual(summary.allergy_level(r), "severe (Hospital B), Mild (Clinic A) · Criticality: high (Hospital B), Low (Clinic A)")
+            self.assertIn("severe (also recorded as mild)", emergency.allergy_line(r))
+        # the severity from one, the criticality from another: both sources; words that aren't a grade are kept, never above one
+        ((r,), _, _) = problems.allergies({"problems": [rec("Clinic A", "2015-01-01", severity="Moderate"), rec("Clinic B", "2016-01-01", severity="Unknown"),
+                                                        rec("Clinic C", "2017-01-01", criticality="Unable to assess"), rec("Clinic D", "2018-01-01", criticality="High")]})
+        self.assertEqual((r["severity"], r["criticality"], r["src"]), ("Moderate", "High", "Clinic A, Clinic D"))
+        self.assertEqual(summary.allergy_level(r), "Moderate (Clinic A), Unknown (Clinic B) · Criticality: High (Clinic D), Unable to assess (Clinic C)")
+        ((r,), _, _) = problems.allergies({"problems": [a, {**a, "src": "Clinic C", "date": "2020-01-01"}]})
+        self.assertEqual((summary.allergy_level(r), r["src"]), ("Mild · Criticality: Low", "Clinic C"), "records that agree: said once")
 
     def test_conditions(self):
         got = problems.conditions({"problems": [

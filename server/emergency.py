@@ -122,7 +122,12 @@ def condition_lines(data):
 
 
 def allergy_line(a):
-    return a["name"] + (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {a['severity'].lower()}" if a["severity"] else "")
+    """"Penicillin (Hives), severe": the worst severity recorded, and what else records say where they disagree
+    (problems.allergies): "severe (also recorded as mild)"."""
+    def words(k):
+        other = [w.lower() for w, _ in (a.get("said") or {}).get(k, [])[1:]]
+        return a[k].lower() + (f" (also recorded as {', '.join(other)})" if other else "")
+    return a["name"] + (f" ({', '.join(a['reactions'])})" if a["reactions"] else "") + (f", {words('severity')}" if a["severity"] else "")
 
 
 def contact_line(c):

@@ -842,8 +842,13 @@ def build(db, pid, uid, profile_name, opts):
 
 def allergy_level(r):
     """(#1373) An allergy's severity and criticality in one cell, as recorded ("Severe · Criticality: High"), the
-    Overview's words; an empty one is left out, so never a label with nothing after it."""
-    return " · ".join(x for x in (r.get("severity") or "", f"Criticality: {r['criticality']}" if r.get("criticality") else "") if x)
+    Overview's words; an empty one is left out, so never a label with nothing after it. Where records disagree, each
+    word with the sources that give it, the worst first: "Severe (Clinic B), Mild (Clinic A)"."""
+    def words(k):
+        said = (r.get("said") or {}).get(k)
+        return ", ".join(w + (f" ({', '.join(srcs)})" if srcs else "") for w, srcs in said) if said else r.get(k) or ""
+    severity, criticality = words("severity"), words("criticality")
+    return " · ".join(x for x in (severity, f"Criticality: {criticality}" if criticality else "") if x)
 
 
 def allergy_none(a):
