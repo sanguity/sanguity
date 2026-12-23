@@ -1346,6 +1346,13 @@ class CssTokens(unittest.TestCase):
         picked = by_sel[".doc-list>li:has(>.doc-pick)>.doc-suggest"]
         self.assertIn("padding-left:calc(var(--sp-1) + var(--sp-5) + var(--sp-1) + var(--sp-2) + var(--fs-3) + var(--sp-3))", picked)
 
+    def test_a_share_links_history_heads_sit_over_their_values(self):
+        """On a share link's Lab results only the list's own last heading (Results) is at the right, not the last one of
+        a test's history, a table inside it."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            right = [sel for _, sel, body in layered_rules(f.read()) if ".share-latest" in sel and "last-child" in sel and "text-align:right" in body]
+        self.assertEqual(right, [".share-latest td.share-n,.share-latest>thead th:last-child"])
+
     def test_a_supply_rows_name_stays_whole(self):
         """On Medications' Supply a ledger row's name has a width to start from, so on a narrow screen the count wraps
         under it; from the ledger's own basis of 0 the count took its room and the name broke every two or three letters."""

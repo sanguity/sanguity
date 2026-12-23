@@ -1755,7 +1755,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 /* (these rules' comment is in share.css, with the first of them) */
 .share-latest .share-v>small{color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
 .share-latest .orig{display:block;color:var(--muted);font-size:var(--fs-1)}
-.share-latest :is(td.share-n,thead th:last-child){text-align:right}
+.share-latest td.share-n,.share-latest>thead th:last-child{text-align:right}   /* (its own head, not a history's inside it) */
 .acct .share-latest>tbody>.share-hist>td{border-top:0;padding:0 0 var(--sp-3) var(--sp-5)}
 /* a history's head and cells wrap, its dates (share.js keepDates), ranges and flags kept whole (#514: at 320 px its Flag
    was out of sight; #518: "▲ High" broke after its ▲, so its flag is at the heads' size and its columns closer, to fit;
