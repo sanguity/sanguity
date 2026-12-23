@@ -2039,6 +2039,14 @@ class OverviewSaysTrue(unittest.TestCase):
         with open(os.path.join(ROOT, "www", "js", "compare.js"), encoding="utf-8") as f:
             self.assertIn('"0–100%: own range"', f.read())
 
+    def test_a_charts_heading_is_its_labs_name_alone(self):
+        got = page_js("""(() => { %s
+          const s = {name: "Hemoglobin", unit: "g/dL", pts: []}, heads = []; state.from = state.to = 0;
+          (function walk(x) { if (!x || typeof x !== "object") return; if (x.tag === "h4") heads.push(said(x)); (x.k || []).forEach(walk); })(chartCard(s, "h4"));
+          return heads; })()""" % self.drawn("trends.js", "chartCard"), SAY_FILES, SAY_PAGE + """var state = {}, tableShown = () => false, viewSeg = () => null, rangeNote = () => null, vitalLink = () => null, chartSvg = () => el("svg"), labSays = () => "",
+          renamedOf = () => null, labOpener = (s, c) => el("button", {class: c, text: s.name}), renameButton = (k, n) => el("button", {text: "Rename " + n}), requestAnimationFrame = () => {}, renderCharts, drawChart;""")
+        self.assertEqual(got, ["Hemoglobin"])
+
 
 class Words(unittest.TestCase):
     def test_labs_call_the_days_shown_a_period(self):

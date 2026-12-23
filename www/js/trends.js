@@ -221,7 +221,7 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   const hasStages = s.kind === "stack" && pts.some(p => p.parts && (p.parts.deep || p.parts.rem || p.parts.light));
   const legend = hasStages ? ckLegend([["var(--seq1)", "Deep"], ["var(--seq2)", "REM"], ["var(--seq3)", "Light"]], "span")
     : s.kind === "band" ? ckLegend([["var(--c-lab)", "Daily average", "line"], ["var(--c-lab)", "Low–high", "band"]], "span") : null;
-  // its header in two lines, as an Overview card's (.ov-card-h, #1299): its name and ✎ as a heading, the readout,
+  // its header in two lines, as an Overview card's (.ov-card-h, #1299): its name as a heading, its ✎ beside it (in it, the heading was read "Hemoglobin Rename Hemoglobin"), the readout,
   // Chart | Table and ✕ on the right; then a hint: its unit and counts, its name in the records when renamed (on the
   // screen, not in a tip only a mouse finds, #358; only for the user's rename, not Sanguity's name for it, #1335:
   // rename.js renamedOf) and What is this test?. The unit is said there only, not over the
@@ -239,7 +239,7 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
       state.sel.delete(s.name); renderLabs();
       const box = [...$("#seriesRows").querySelectorAll("input[data-lab]")].find(c => c.dataset.lab === s.name);
       ([...$("#charts").querySelectorAll(".chart")].find(c => c.dataset.lab === next)?.querySelector(".hd > [aria-label^=Remove]") || [box, box?.closest("details")?.querySelector("summary"), $("#labQ"), $("#labsPick")].find(x => x?.checkVisibility()))?.focus(); }}, icon("x"))];   // (on a phone, the list folded: Choose labs, #615)
-  card.append(el("div", {class: "hd"}, el(level, {class: "lab-name"}, s.watch ? el("span", {class: "name", text: nice(s.name)}) : labOpener(s, "name"), s.watch ? null : renameButton("lab", s.name)),
+  card.append(el("div", {class: "hd"}, el("div", {class: "lab-name"}, el(level, {}, s.watch ? el("span", {class: "name", text: nice(s.name)}) : labOpener(s, "name")), s.watch ? null : renameButton("lab", s.name)),
     read, ...acts, hint, rangeNote(s, pts, showTable), rec ? el("span", {class: "rec-line", text: rec}) : null));
   // what its results in the period say, as the featured trend says it for the same lab and period (lab-ledger.js
   // labFinding, #1299): its latest is the latest up to the period's end

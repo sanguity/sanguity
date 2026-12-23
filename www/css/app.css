@@ -738,7 +738,8 @@ svg text{fill:var(--muted);font-size:var(--fs-1)}
 .chart .hd{display:grid;grid-template-columns:minmax(min-content,max-content) minmax(9em,1fr) auto auto;grid-template-areas:"name read seg x" "sub sub sub sub" "rdiff rdiff rdiff rdiff";
   align-items:center;gap:var(--sp-1) var(--sp-3)}
 .chart .hd>.lab-name{grid-area:name;display:flex;align-items:last baseline;margin:0;font-size:var(--fs-4);line-height:1.3}
-.chart .hd>.lab-name>.name{flex:0 1 auto;min-width:0;font:inherit;font-weight:var(--fw-semibold);text-align:left}
+.chart .hd>.lab-name>:is(h3,h4){flex:0 1 auto;min-width:0;margin:0;font:inherit}
+.chart .hd>.lab-name .name{font:inherit;font-weight:var(--fw-semibold);text-align:left}
 .chart .hd>.read{grid-area:read;min-width:0;font-variant-numeric:tabular-nums;font-size:var(--fs-3);color:var(--ink2);justify-items:end;text-align:right}
 .chart .hd .read b{color:var(--ink);font-size:var(--fs-3)}
 .chart .hd>.btn:not(.rename-btn){grid-area:x;margin:0}   /* its ✕: the quiet small button (#353) */
@@ -769,7 +770,7 @@ svg text{fill:var(--muted);font-size:var(--fs-1)}
   .chart .hd>:is(.hd-sub,.rdiff,.read,.rec-line){flex:1 0 100%}
   .chart .hd>:is(.hd-sub,.rdiff){margin-top:var(--sp-1)}
   .chart .hd>.hd-sub{align-items:center}   /* its line as tall as the ?'s 24 px, the ? in it: let out over the name's line, the name's link covered part of it (#1316) */
-  .chart .hd>.lab-name>.name{margin-block:0}   /* its 24 px target in the name's line: let out 3 px under it (.cell-btn), it lay over a Chart | Table wrapped under a long name (#1316) */
+  .chart .hd>.lab-name .name{margin-block:0}   /* its 24 px target in the name's line: let out 3 px under it (.cell-btn), it lay over a Chart | Table wrapped under a long name (#1316) */
   .chart .hd .unit>.rec{display:none}
   .chart .hd>:is(.read,.rec-line){order:1;justify-items:start;text-align:left}
   .charts>.chart>.hd~*:not(.chart-find){order:2}
