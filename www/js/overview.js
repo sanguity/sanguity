@@ -472,7 +472,7 @@ function watchTiles() {
       // the scale's readings left out (store.js weightsOut, #754) over the sparkline's year and after the latest kept,
       // said as Body says them: a later one was the latest nowhere, and said nowhere (#783)
       const gone = (s.out || []).filter(p => p.ts > last.ts - 365 * DAY).length;
-      out.push(el("button", {class: "tile", onclick: () => { if (pm) setPeriod(msKey(pm)); pickTab("health"); }},
+      out.push(el("button", {class: "tile", onclick: () => { if (pm) periodVisit(msKey(pm), "health"); pickTab("health"); }},
         el("span", {class: "lbl", text: "Weight"}),
         el("span", {class: "val"}, last[1].toFixed(1), el("small", {text: s.unit})),
         ucOrig(s, last) ? el("span", {class: "orig", text: "Reported " + ucOrig(s, last)}) : null,   // #41
@@ -487,7 +487,7 @@ function watchTiles() {
     const cur = avg(s, now - 7 * DAY, now), base = s.pts[0].ts <= now - 28 * DAY ? avg(s, now - 35 * DAY, now - 7 * DAY) : null, stale = now < dayTs(zToday()) - 2 * DAY;
     const label = {hr_rest: "Resting heart rate", sleep: "Sleep", hr: "Heart rate, average"}[s.key];
     const fmt = v => s.key === "sleep" ? v.toFixed(1) : Math.round(v).toString();
-    out.push(el("button", {class: "tile", onclick: () => { setPeriod("30d"); pickTab("health"); }},
+    out.push(el("button", {class: "tile", onclick: () => { periodVisit("30d", "health"); pickTab("health"); }},
       el("span", {class: "lbl", text: label}),
       el("span", {class: "val"}, cur == null ? "–" : fmt(cur), el("small", {text: s.key === "sleep" ? "h / night" : "bpm"})),
       el("span", {class: "delta"}, ...keepDates(cur != null && base != null ? `${chgWords(cur - base, fmt(Math.abs(cur - base)))} vs prior 4 weeks`
@@ -613,7 +613,7 @@ function ovRecord() {
       const min = works.reduce((m, e) => m + ((DATA.details[e.id] || {}).minutes || 0), 0);
       rc.append(recentRow("exercise", `${works.length} workout${works.length === 1 ? "" : "s"} ` + (end > Date.now() - 2 * DAY ? "in the last 30 days" : `in the 30 days to ${fmtD(end)}`),
         min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`, listOf(works.map(e => e.title)) + ", from the watch",
-        {id: "ovWorkouts", ...pressable(() => { setPeriod("30d"); pickTab("health"); })}));
+        {id: "ovWorkouts", ...pressable(() => { periodVisit("30d", "health"); pickTab("health"); })}));
     }
     right.push(rc);
   } else right.push(ovEmpty("Recent activity", "The latest visits, results and other clinical records appear here.", "ovRecent"));
@@ -633,7 +633,7 @@ function ovRecord() {
       el("div", {class: "ov-cost-head"}, el("div", {class: "ov-cost-fig"}, el("span", {class: "lbl", text: "Your share"}), el("span", {class: "val", text: usd(owe)})), spark),
       line("Paid by insurance", billed ? `${Math.round(paid / billed * 100)}% of billed` : "", usd(paid)),
       line("Billed by providers", "", usd(billed)),
-      el("div", {class: "ov-feat-foot"}, dx.length ? el("span", {class: "hint", text: `Claims from ${fmtD(dayTs(dx.reduce((m, r) => r.d < m ? r.d : m, dx[0].d)))} on`}) : el("span"), ovGo("costs", "Open Costs", () => { if (pm) setPeriod(msKey(pm)); costState.view = "claims"; pickTab("costs"); }))));   // the same period, on Claims (#443), as the Overview's other ways to a tab (#440)
+      el("div", {class: "ov-feat-foot"}, dx.length ? el("span", {class: "hint", text: `Claims from ${fmtD(dayTs(dx.reduce((m, r) => r.d < m ? r.d : m, dx[0].d)))} on`}) : el("span"), ovGo("costs", "Open Costs", () => { if (pm) periodVisit(msKey(pm), "costs"); costState.view = "claims"; pickTab("costs"); }))));   // the same period, on Claims (#443), as the Overview's other ways to a tab (#440)
   }
   // the problems first, then Recent activity, then the rest of the record, then the costs (right's last)
   const recentCard = right.shift(), rest = left.length || probCard ? left : [ovEmpty("Health record", "Problems, allergies, immunizations and family history appear here, as the records list them.")];
