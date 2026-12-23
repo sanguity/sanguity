@@ -293,6 +293,19 @@ class NeverGuess(Base):
         self.assertEqual([p[1] for p in out["data"]["labs"][0]["pts"]], [4.3])
         self.assertEqual(out["warnings"], ["u.pdf: 1 result came before any collection date and was left out."])
 
+    def test_a_corrected_report_beside_the_original(self):
+        rows = lambda v, f: [self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL"), ("POTASSIUM", v, f, "3.5-5.3", "mmol/L")]   # noqa: E731
+        a = self.pdf("a.pdf", self.report(rows("4.2", ""), reported="03/17/2026 / 10:00 EDT"))
+        b = self.pdf("b.pdf", self.report(rows("6.2", "H")))
+        out = self.run_files(**{"a.pdf": a, "b.pdf": b})
+        labs = {s["name"]: [p[1] for p in s["pts"]] for s in out["data"]["labs"]}
+        self.assertEqual(labs, {"Potassium, Blood": [4.2], "Glucose, Blood": [88]})
+        self.assertIn("Left out 1 result that a later report of the same specimen gives another value: POTASSIUM 6.2 (4.2 in the report of 2026-03-17).", out["warnings"])
+        pdf_labs._cache.clear()   # reported at one time: which is right can't be told, so both, as they're printed
+        c = self.pdf("c.pdf", self.report(rows("4.2", "")))
+        labs = {s["name"]: [p[1] for p in s["pts"]] for s in self.run_files(**{"b.pdf": b, "c.pdf": c})["data"]["labs"]}
+        self.assertEqual(labs["Potassium, Blood"], [4.2, 6.2])
+
     def test_no_collection_date(self):
         path = self.pdf("report.pdf", gen.quest(collected="pending"))
         with self.assertRaises(ValueError) as e:

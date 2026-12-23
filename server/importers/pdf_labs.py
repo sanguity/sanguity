@@ -24,8 +24,8 @@ import collections, hashlib, json, os, re, subprocess, sys
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import (canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, series_name, value_number,
-                     whose)
+from .common import (Check, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, series_name,
+                     value_number, whose)
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -210,6 +210,22 @@ def _when(m):
     return f"{y:04d}-{mo:02d}-{d:02d}T{h:02d}:{mi:02d}:00" + _TZ.get((m.groupdict().get("tz") or "").upper(), "")
 
 
+def _superseded(reports):
+    """The results a later report of the same specimen gives another value (a corrected report beside the original), as
+    {id(result): the result that replaces it}: by when each report says it was reported; where that isn't said, or is
+    the same, none is."""
+    of = collections.defaultdict(list)
+    for rep in reports:
+        for r in rep["results"]:
+            if r.get("reported") and (r.get("specimen") or rep["meta"]["specimen"]):
+                of[(rep["layout"].NAME, r.get("specimen") or rep["meta"]["specimen"], r["t"], r["panel"].lower(), r["name"].lower())].append(r)
+    out = {}
+    for rs in of.values():
+        last = max(rs, key=lambda r: r["reported"])
+        out.update({id(r): last for r in rs if r["reported"][:16] < last["reported"][:16] and (r["value"], r["unit"]) != (last["value"], last["unit"])})
+    return out
+
+
 def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     """(results, meta, problems) for one report. problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
     "unreadable_pages": [n, ...]}.
@@ -223,7 +239,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     results, meta = [], {"provider": "", "specimen": ""}
     unmatched, undated, bad_pages = [], 0, []
     collected, panel = None, ""
-    own = dict(meta)   # the specimen and provider of the report being read: a PDF may hold several (meta is the first's)
+    own = {**meta, "reported": ""}   # the specimen and provider of the report being read: a PDF may hold several (meta is the first's)
     for p, text in enumerate(pages, 1):
         if text is None:
             bad_pages.append(p)
@@ -242,9 +258,12 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                         continue
                     got = m.group(1).strip()
                     if field == "specimen" and own[field] and got != own[field]:   # another report starts: nothing of the one before
-                        own["provider"] = ""
+                        own["provider"] = own["reported"] = ""
                         collected = collected if dated or at is not None else None   # (a scan's number may be a misreading)
                     own[field], meta[field] = got, meta[field] or got
+                m = getattr(lay, "REPORTED", None) and lay.REPORTED.search(line)
+                if m:
+                    own["reported"] = _when(m) or ""
                 if lay.HEADER.match(line):
                     in_table, header_indent, headed = True, indent, True
                 elif seen is not None:
@@ -415,8 +434,16 @@ def _build(reports, warnings, document=True, scan=None):
 
     # results across reports, each once: the same result in two reports of one specimen (a corrected copy) is one
     rows, dupes, seen = [], 0, set()
+    late = _superseded(reports)
+    if late:
+        said = [f"{r['name']} {r['value']} ({late[id(r)]['value']} in the report of {late[id(r)]['reported'][:10]})"
+                for rep in reports for r in rep["results"] if id(r) in late]
+        warnings.append(Check(f"Left out {len(said)} result{'s' if len(said) != 1 else ''} that a later report of the same specimen gives another value: "
+                              + ", ".join(said[:5]) + (f" and {len(said) - 5} more" if len(said) > 5 else "") + "."))
     for rep in reports:
         for r in rep["results"]:
+            if id(r) in late:
+                continue
             ident = (rep["layout"].NAME, r["t"], r["panel"].lower(), r["name"].lower(), r["value"], r["unit"])
             if ident in seen:
                 dupes += 1
