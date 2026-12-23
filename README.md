@@ -179,8 +179,7 @@ from, so `compose.release.yaml` mounts only your data folders. The TrueNAS, Unra
 From 0.4.0, each release's images have build attestations. To check that an image was built by this repository's release
 workflow: `gh attestation verify oci://ghcr.io/sanguity/sanguity:X.Y.Z --owner sanguity` (#1598).
 
-> Releases start with 0.2.1, on the [releases page](https://github.com/sanguity/sanguity/releases). If it lists none
-> yet, install from a git checkout.
+Every release is on the [releases page](https://github.com/sanguity/sanguity/releases).
 
 **From a release**, in an empty folder:
 
@@ -989,7 +988,7 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   for new versions** (Settings → Install → General → This server; off by default), api.github.com once a day for
   Sanguity's latest release, with nothing about the server or anyone on it sent; and, when an admin presses **Update now** with the optional updater ([One-click updates](#one-click-updates-optional)), the Docker daemon pulls that release's two images from ghcr.io (listed as One-click update); and, once an admin sets up off-site
   copies (Settings → Install → Backups → Off-site copies), that storage's address. **Settings → Install →
-  [Outside connections](www/settings.html)** (`settings.html#outside` on your install, for admins) lists every host the install
+  Outside connections** (`settings.html#outside` on your install, for admins) lists every host the install
   may contact, grouped by purpose, with the scopes asked for and granted and when each was last contacted, for
   the whole install. There an admin turns each kind of outside contact off with its switch, or every one at once
   with **No outside connections at all** (then every feature that would contact a host says why it doesn't); blocks
