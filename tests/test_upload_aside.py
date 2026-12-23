@@ -614,5 +614,67 @@ class Added(unittest.TestCase):
         self.assertIn({"change": "add", "count": 2}, rows)
 
 
+
+class Unread(_Files, unittest.TestCase):
+    """(#1671) The files of an upload that the importer chosen doesn't read, and another would, are named."""
+    CCD = _bytes(FIXTURES, "ccda", "maple-grove-ccd", "maple-grove-ccd.xml")
+    SAID = ("Not read in this import: a.csv, b.csv. Sanguity reads one kind of file at a time: add them again by "
+            "themselves.")
+
+    def files(self, *names):
+        return {n: self.CCD if n.endswith(".xml") else LAB_CSV for n in names}
+
+    def zip_of(self, entries):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for rel, data in entries.items():
+                z.writestr(rel, data)
+        return out.getvalue()
+
+    def test_named_at_the_review_in_history_and_when_nothing_is_new(self):
+        pid = fresh()
+        files = self.files("summary.xml", "a.csv", "b.csv")
+        j = read(pid, files)
+        self.assertEqual((j["importer"], j["unread"]), ("ccda", ["a.csv", "b.csv"]))
+        self.assertIn(self.SAID, j["check"])
+        save(pid, j)
+        e = history.entries(db, pid)[0]
+        self.assertEqual((e["files"], e["file_count"], e["not_read"]), (["summary.xml"], 1, ["a.csv", "b.csv"]))
+
+        again = read(pid, files)
+        self.assertFalse(again["new"])
+        self.assertIn(self.SAID, again["check"])
+        jobs.confirm(db, pid, again["id"], ROBIN["id"])
+        out = run(pid, again["id"])
+        self.assertEqual(out["state"], "discarded")
+        self.assertEqual(out["message"], f"{jobs.NOTHING_NEW} {self.SAID}")
+
+    def test_named_when_nothing_can_be_imported(self):
+        pid = fresh()
+        j = read(pid, {**EMPTY_EXPORT, "a.csv": LAB_CSV})
+        self.assertEqual(j["state"], "discarded", j)
+        self.assertEqual(j["message"], f"{jobs.NOTHING} Not read in this import: a.csv. Sanguity reads one kind of file "
+                                       "at a time: add it again by itself.")
+
+    def test_several_zips_lose_nothing_and_long_lists_are_cut(self):
+        pid = fresh()
+        j = read(pid, {"one.zip": self.zip_of({"summary.xml": self.CCD}), "two.zip": self.zip_of({"labs.csv": LAB_CSV})})
+        self.assertEqual(j["unread"], ["two/labs.csv"])
+        j = read(pid, self.files("summary.xml", *[f"{c}.csv" for c in "abcdefg"]))
+        self.assertIn("Not read in this import: a.csv, b.csv, c.csv, d.csv, e.csv and 2 more.", j["check"][0])
+
+    def test_one_vendors_export_is_quiet(self):
+        pid = fresh()
+        apple = os.path.join(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
+        xml = {"apple_health_export/export.xml": _bytes(apple), "apple_health_export/export_cda.xml": self.CCD,
+               "apple_health_export/electrocardiograms/ecg_2026-01-01.csv": LAB_CSV}
+        for files in ({"export.zip": self.zip_of(xml)},
+                      {"export.zip": self.zip_of({**EMPTY_EXPORT, "uploads/1/a.csv": LAB_CSV})},
+                      {"summary.zip": self.zip_of({"IHE_XDM/S/DOC0001.XML": self.CCD, "README.TXT": b"Read me first.\n",
+                                                   "IHE_XDM/S/CDA.xsl": b"<xsl/>"})}):
+            j = read(pid, files)
+            self.assertNotIn("unread", j)
+            self.assertFalse([w for w in j["warnings"] if w.startswith("Not read in this import")], j)
+
 if __name__ == "__main__":
     unittest.main()
