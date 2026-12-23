@@ -1811,7 +1811,7 @@ They're the Latin and Latin Extended files of Inter's variable font and the Lati
 The released image holds [Tesseract](https://github.com/tesseract-ocr/tesseract) and its English data
 ([tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)), which read the words in scans, under the Apache License 2.0
 (`docker/licenses/tesseract-LICENSE.txt`), and the library Tesseract uses, [Leptonica](http://www.leptonica.org), under a
-BSD 2-clause licence. The image's `/app/licenses` has Sanguity's own licence and Tesseract's.
+BSD 2-clause licence (`docker/licenses/leptonica-LICENSE.txt`). The image's `/app/licenses` has these and Sanguity's own.
 
 The list of passwords found in public breaches (`server/passwords/common.txt.gz`) is made from
 [SecLists](https://github.com/danielmiessler/SecLists), under the MIT License ([its text](server/passwords/README.md)).

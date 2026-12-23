@@ -63,7 +63,7 @@ RUN apk add --no-cache nginx tzdata \
  && rm -rf /etc/nginx/http.d /var/lib/nginx/html
 COPY build.py lab-aliases.json condition-presets.json lab-test-pages.json explanations.json sources.example.json corrections.example.json settings.example.json /app/
 COPY demo/generate.py /app/demo/generate.py
-# the licences of the program and of Tesseract (README.md, License)
+# the licences of the program, Tesseract and Leptonica (README.md, License)
 COPY LICENSE LICENSE-EXCEPTION.md docker/licenses/ /app/licenses/
 COPY docker/setup.py docker/allinone.py docker/web.py docker/update.json /app/docker/
 # (#1598) the compose file this release attaches, with this version as its default image tag (release.yml's draft writes the
