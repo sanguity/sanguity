@@ -663,6 +663,18 @@ class Unread(_Files, unittest.TestCase):
         j = read(pid, self.files("summary.xml", *[f"{c}.csv" for c in "abcdefg"]))
         self.assertIn("Not read in this import: a.csv, b.csv, c.csv, d.csv, e.csv and 2 more.", j["check"][0])
 
+    def test_what_an_export_upload_leaves_behind_is_shown_open(self):
+        d = json.loads(EMPTY_EXPORT["data.json"])
+        d["events"] = json.loads(_bytes(FIXTURES, "sanguity", "export", "data.json"))["events"]
+        d["details"] = {}
+        j = read(fresh(), {**EMPTY_EXPORT, "data.json": json.dumps(d).encode(), "watch/daily.json": b"{}",
+                           "settings.json": b'{"milestones": []}'})
+        self.assertEqual(j["importer"], "sanguity", j)
+        self.assertTrue([w for w in j["check"] if "aren't added by an upload" in w], j)
+        page = " ".join(_bytes(ROOT, "www", "sharing.html").decode().split())
+        self.assertIn("Settings, watch and phone data and home readings come back only with the command in the zip's "
+                      "README.txt, not by an upload.", page)
+
     def test_one_vendors_export_is_quiet(self):
         pid = fresh()
         apple = os.path.join(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
