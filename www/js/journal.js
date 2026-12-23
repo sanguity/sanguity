@@ -475,7 +475,7 @@ function journalForm(j, preset, back) {
       el("button", {class: "btn small", type: "button", "aria-label": `${b.mine ? "Use what you typed" : "Use the saved one"}: ${b.label}`, text: b.mine ? "Use what you typed" : "Use the saved one", onclick: () => {
         const now = typed(), here = jBothOf(now, b.f);
         jBothPut(now, b.f, b.other);
-        drawerForget(msg);
+        drawerForget(msg);   // (the form drawn again by its own button, what's typed kept: not asked)
         journalForm(j, {keep: {typed: now, both: keep.both.map(x => x === b ? {...b, other: here, mine: !b.mine} : x), at: i}}, back);
         drawerChangedNow($("#dbody form.jform"));
       }})))) : null;
