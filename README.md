@@ -1291,7 +1291,8 @@ services:
 then `docker compose up -d --force-recreate`. Keep every `location` as it is, and the lines `server_tokens off;` and
 `location = / { try_files /index.html =404; }` as they are, which the URL base setting rewrites; change only the
 values you mean to. Your copy is not updated when Sanguity is: compare it with the new release's `nginx.conf` after each
-update. The all-in-one container's (TrueNAS, Unraid, CasaOS) web server is the same file, at the same path.
+update. A page that's new since your copy isn't in its list, so it answers 404 until you add it. The web server of the other
+installs (TrueNAS, CasaOS, Unraid and the all-in-one container) is the same file, at the same path.
 
 ### Install as a phone app
 
