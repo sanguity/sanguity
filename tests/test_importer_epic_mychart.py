@@ -18,6 +18,9 @@ sys.path.insert(0, ROOT)
 from server import importers as reg   # noqa: E402
 from server.importers import common, epic_mychart as epic   # noqa: E402
 
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+import visit_records as V   # noqa: E402
+
 
 def load(p):
     with open(p, encoding="utf-8") as f:
@@ -295,7 +298,7 @@ class Parse(Tmp):
 
     ORG = "Willowbrook Health System"
 
-    def clinical_record(self, day, warfarin, afib, extra="", med_id="m1"):
+    def clinical_record(self, day, warfarin, afib, extra="", med_id="m1", made=None):
         """A fictional visit record of that day: its lists of medicines, problems, allergies and vaccines, each visit's
         the same but for what changed."""
         entry = lambda x: f"<entry>{x}</entry>"   # noqa: E731
@@ -314,7 +317,8 @@ class Parse(Tmp):
                                                             '<consumable><manufacturedProduct><manufacturedMaterial><code displayName="Influenza vaccine"/></manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>'))
                 + extra)
         return ('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><templateId root="2.16.840.1.113883.10.20.22.1.1"/>'
-                f'<effectiveTime value="{day}"/><custodian><assignedCustodian><representedCustodianOrganization><name>{self.ORG}</name></representedCustodianOrganization></assignedCustodian></custodian>'
+                f'<effectiveTime value="{made or day}"/><custodian><assignedCustodian><representedCustodianOrganization><name>{self.ORG}</name></representedCustodianOrganization></assignedCustodian></custodian>'
+                f'<componentOf><encompassingEncounter><effectiveTime><low value="{day}"/></effectiveTime></encompassingEncounter></componentOf>'
                 f'<component><structuredBody>{body}</structuredBody></component></ClinicalDocument>')
 
     def with_records(self, *records):
@@ -332,7 +336,8 @@ class Parse(Tmp):
         plan = ('<component><section><code code="18776-5"/><title>Plan of Treatment</title><entry><act/></entry></section></component>')
         march, june = (self.clinical_record("20260314", ("active", "1 daily"), "active"),
                        self.clinical_record("20260614", ("completed", "1 daily"), "completed", plan))
-        for order in ((march, june), (june, march)):
+        late = self.clinical_record("20260314", ("active", "1 daily"), "active", made="202612201001")   # its file made after June's
+        for order in ((march, june), (june, march), (june, late), (late, june)):
             out = self.with_records(*order)
             d = out["data"]
             got = [(e["k"], e["title"], d["details"][e["id"]].get("status") or "") for e in d["events"] if e["k"] in ("med", "immunization")]
@@ -351,7 +356,94 @@ class Parse(Tmp):
         meds = [d["details"][e["id"]]["instructions"] for e in d["events"] if e["k"] == "med"]
         self.assertEqual(meds, ["half daily"], "one record by its id: as the latest visit has it")
         d = self.with_records(old, self.clinical_record("20260614", ("active", "half daily"), "active", med_id="m9"))["data"]
-        self.assertEqual(sorted(d["details"][e["id"]]["instructions"] for e in d["events"] if e["k"] == "med"), ["1 daily", "half daily"], "two records")
+        self.assertEqual(sorted((d["details"][e["id"]]["instructions"], d["details"][e["id"]]["status"]) for e in d["events"] if e["k"] == "med"),
+                         [("1 daily", "Last on a visit's list 2026-03-14"), ("half daily", "Active")], "two records")
+
+    def lists(self, *visits):
+        """What the MyChart export gives of these visits' lists: ({(name, directions): status} of its medicines, {(name,
+        status)} of its problems and allergies, its vaccines, its relatives with their conditions, its first warnings)."""
+        out = self.with_records(*visits)
+        d = out["data"]
+        meds = [((e["title"], d["details"][e["id"]].get("instructions") or ""), d["details"][e["id"]].get("status")) for e in d["events"] if e["k"] == "med"]
+        self.assertEqual(len(dict(meds)), len(meds), meds)
+        return (dict(meds), sorted((p["name"], p["status"]) for p in d["problems"]), sorted(e["title"] for e in d["events"] if e["k"] == "immunization"),
+                [(f["relation"], [c["name"] for c in f["conditions"]]) for f in d.get("familyHistory", [])], out["warnings"])
+
+    def test_a_medicine_the_newest_list_lacks_isnt_current(self):
+        """A portal drops a stopped medicine from its list rather than say it stopped: it stayed Active, and on the
+        emergency card. Only a list that has medicines, all of them readable, says one isn't on it."""
+        warfarin, aspirin = V.med("Warfarin 5 mg tablet", "20250110", "1 daily", i="m1"), V.med("Aspirin 81 mg", "20250110", i="m2")
+        march = V.visit("20260314", V.meds(warfarin, aspirin))
+        meds, _, _, _, said = self.lists(march, V.visit("20260614", V.meds(aspirin)))
+        self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): "Last on a visit's list 2026-03-14", ("Aspirin 81 mg", ""): "Active"})
+        self.assertEqual(said[0], "Left out of the current medicines, as the newest visit's list (2026-06-14) doesn't have it: "
+                                  "Warfarin 5 mg tablet, 1 daily (last on 2026-03-14). The records don't say whether it was stopped.")
+        nameless, table = V.med("", "20250110"), "<text><table><tbody><tr><td>Aspirin</td></tr></tbody></table></text>"
+        for why, june in (("no list", ()), ("an empty one", (V.meds(),)), ("none known", (V.meds(V.med("", "20260614", never=True)),)),
+                          ("an entry with no name", (V.meds(aspirin, nameless),)), ("a table alone", (V.meds(table),)),
+                          ("what was given that day", (V.meds(aspirin, title="Medications Given"),)),
+                          ("still on it, undated", (V.meds(aspirin, V.med("Warfarin 5 mg tablet", None)),))):
+            with self.subTest(why):
+                meds, _, _, _, said = self.lists(march, V.visit("20260614", *june))
+                self.assertEqual(meds[("Warfarin 5 mg tablet", "1 daily")], "Active")
+                self.assertFalse([w for w in said if w.startswith("Left out of the current")])
+        # a visit without a date, or another clinic's, says nothing of when; one with its own end or status keeps it
+        for june in (V.visit(None, V.meds(aspirin)), V.visit("20260614", V.meds(aspirin), org="Harbor Clinic (fictional)")):
+            self.assertEqual(self.lists(march, june)[0][("Warfarin 5 mg tablet", "1 daily")], "Active")
+        done = V.visit("20260314", V.meds(V.med("Warfarin 5 mg tablet", "20250110", "1 daily", "completed", i="m1")))
+        self.assertEqual(self.lists(done, V.visit("20260614", V.meds(aspirin)))[0][("Warfarin 5 mg tablet", "1 daily")], "Completed")
+        # an empty list since doesn't undo what June's says; a new strength replaces the old one
+        meds = self.lists(march, V.visit("20260614", V.meds(aspirin, V.med("Warfarin 2 mg tablet", "20260601", i="m9"))), V.visit("20260914", V.meds()))[0]
+        self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): "Last on a visit's list 2026-03-14", ("Aspirin 81 mg", ""): "Active", ("Warfarin 2 mg tablet", ""): "Active"})
+
+    def test_what_a_visit_withdraws_is_gone(self):
+        """An entry nullified, negated or entered in error at a later visit was skipped there and kept from the visit
+        before, as Active."""
+        def record(day, withdrawn=False, ids=True, **neg):
+            st, i = ("nullified" if withdrawn else "active"), (lambda x: x if ids else None)
+            return V.visit(day, V.meds(V.med("Warfarin 5 mg", "20250110", "1 daily", st, i=i("m1")), V.med("Aspirin 81 mg", "20250110")),
+                           V.problems(V.problem("Asthma", "20200101", st, i=i("p1"), **neg)), V.allergies(V.allergy("Penicillin", "20200101", st, i=i("a1"), **neg)),
+                           V.vaccines(V.vaccine("Flu", "20251002", st, i=i("i1"))))
+        for ids in (True, False):
+            with self.subTest(ids=ids):
+                there = self.lists(record("20260314", ids=ids))
+                self.assertEqual((len(there[0]), len(there[1]), there[2]), (2, 2, ["Flu"]))
+                for visits in ((record("20260314", ids=ids), record("20260614", True, ids)), (record("20260614", True, ids), record("20260314", ids=ids)),
+                               (record("20260314", ids=ids), record("20260614", True, ids), V.visit("20260914", V.meds(V.med("Aspirin 81 mg", "20250110"))))):
+                    self.assertEqual(self.lists(*visits)[:3], ({("Aspirin 81 mg", ""): "Active"}, [], []))
+                # listed again since: it's back
+                self.assertEqual(self.lists(record("20260314", True, ids), record("20260614", ids=ids))[:3], there[:3])
+                self.assertEqual(self.lists(record("20260314", ids=ids), record("20260614", ids=ids, never=True))[1], [], "said not to have it")
+        said = V.visit("20260614", V.problems(V.problem("Asthma", "20200101", i="p1", status="Entered in error")))
+        self.assertNotIn(("Asthma", "Active"), self.lists(record("20260314"), said)[1])
+
+    def test_each_once_when_its_name_changed_or_it_has_no_id(self):
+        def visit(day, i, warfarin, asthma, flu, *family):
+            return V.visit(day, V.meds(V.med(warfarin, "20250110", "1 daily", i=i and "m1")), V.problems(V.problem(asthma, "20200101", i=i and "p1")),
+                           V.vaccines(V.vaccine(flu, "20251002", i=i and "i1")), V.family(V.relative("MTH", family, i=i and "f1")))
+        got = self.lists(visit("20260314", 1, "Warfarin 5 mg", "HTN", "Flu", "Stroke"), visit("20260614", 1, "Warfarin sodium 5 mg tablet", "Hypertension", "Influenza, seasonal", "Stroke", "Gout"))
+        now = ({("Warfarin sodium 5 mg tablet", "1 daily"): "Active"}, [("Hypertension", "Active")], ["Influenza, seasonal"], [("Mother", ["Stroke", "Gout"])])
+        self.assertEqual(got[:4], now)
+        got = self.lists(visit("20260314", 0, "Warfarin", "Asthma", "Flu", "Stroke"), visit("20260614", 0, "Warfarin", "Asthma", "Flu", "Stroke", "Gout"))
+        self.assertEqual(got[:4], ({("Warfarin", "1 daily"): "Active"}, [("Asthma", "Active")], ["Flu"], [("Mother", ["Stroke", "Gout"])]))
+        # without ids: directions changed, then completed; no allergies known, dated anew each visit
+        med = lambda sig, st="active": V.meds(V.med("Warfarin 5 mg", "20250110", sig, st))   # noqa: E731
+        self.assertEqual(self.lists(V.visit("20260314", med("1 daily")), V.visit("20260614", med("half daily")))[0], {("Warfarin 5 mg", "half daily"): "Active"})
+        self.assertEqual(self.lists(V.visit("20260314", med("1 daily")), V.visit("20260614", med("half daily", "completed")))[0], {("Warfarin 5 mg", "half daily"): "Completed"})
+        none = lambda day: V.visit(day, V.allergies(V.allergy(None, day, never=True)))   # noqa: E731
+        self.assertEqual(self.lists(none("20260314"), none("20260614"))[1], [("Allergy: No known allergies", "Active")])
+        # two schedules under one id stay two; the one no longer listed is said so
+        two = [V.med("Insulin glargine", "20250110", sig, i="m1") for sig in ("10 units every morning", "22 units at bedtime")]
+        self.assertEqual(len(self.lists(V.visit("20260314", V.meds(*two)), V.visit("20260614", V.meds(*two)))[0]), 2)
+        apart = [V.med("Insulin glargine", "20250110", sig, i=i) for i, sig in (("m1", "10 units every morning"), ("m2", "22 units at bedtime"))]
+        self.assertEqual(self.lists(V.visit("20260314", V.meds(*apart)), V.visit("20260614", V.meds(apart[0])))[0],
+                         {("Insulin glargine", "10 units every morning"): "Active", ("Insulin glargine", "22 units at bedtime"): "Last on a visit's list 2026-03-14"})
+
+    def test_of_two_visits_whose_order_isnt_known_the_ended_one_is_kept(self):
+        on, off = (V.visit(None, V.meds(V.med("Warfarin 5 mg", "20250110", "1 daily", st, i="m1")), V.problems(V.problem("Asthma", "20200101", st, i="p1")))
+                   for st in ("active", "completed"))
+        for order in ((on, off), (off, on)):
+            self.assertEqual(self.lists(*order)[:2], ({("Warfarin 5 mg", "1 daily"): "Completed"}, [("Asthma", "Resolved")]))
 
     def test_a_weight_in_a_unit_not_known_is_said(self):
         weigh = lambda day, x, unit: self._vitals_record((f"{day}074500-0600", {"29463-7": (x, unit)})).replace(   # noqa: E731

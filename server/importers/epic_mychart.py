@@ -38,13 +38,16 @@ import collections
 import errno
 import hashlib
 import html
+import itertools
 import json
 import os
 import re
 import types
 import zipfile
+from datetime import datetime, timezone
 
 from . import ccda
+from .. import medications
 from .common import text_results, under
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
@@ -139,7 +142,8 @@ class _Out:
         self.weights, self.warnings = {}, []
         self.seen_visits, self.stay_days = set(), set()
         self.odd_units = set()   # weights in a unit not known, each once however many visit records repeat it
-        self.problems, self.family = [], []   # the visit records' (_add_lists)
+        self.problems, self.family = [], []   # the visit records' (_add_lists), what they're made from (_lists):
+        self.lists, self.held, self.shared, self.undated, self.unread = [], {}, set(), set(), collections.Counter()
         self.json_spent = [0]   # what the export's JSON read so far takes, by common.json_cost
         self.not_finite = [0]   # (#1218) numbers no browser can read, left out (common.finite_json)
 
@@ -506,46 +510,153 @@ def _vitals(out, doc, tag):
 LISTS = ("vitals", "meds", "problems", "allergies", "immunizations", "family")   # the sections of a visit record read
 
 
-def _lists(held, undated, doc, n):
-    """The visit record's medicines, problems, allergies, vaccines and family history, as the C-CDA importer reads them,
-    into held: {what names the record: (its visit record's date and number, [(its list, the record, its details)])}.
-    Every visit record repeats these lists, so each record is held once, as the latest visit record has it: one
-    stopped or resolved since is. undated: {medicine without a start date}."""
+GIVEN = re.compile(r"\b(?:given|administered)\b", re.I)   # a section of what was given at the visit, not a list of what's taken
+
+
+def _med_list(doc):
+    """How many medicines the visit record's medication list has; None where it has some that can't be read, so it can't
+    say what isn't on it; 0 where it has no list, an empty one or "none known"."""
+    n = 0
+    for sec in doc.sections("meds"):
+        if GIVEN.search(ccda._txt(ccda._f(sec, "h:title"))):
+            continue
+        entries = ccda._all(sec, "h:entry")
+        if not entries and ccda._rows(sec):
+            return None
+        for entry in entries:
+            sa = ccda._f(entry, "h:substanceAdministration")
+            if sa is not None and (sa.get("negationInd") == "true" or ccda._nullified(sa)):
+                continue
+            if not ccda.med_name(doc, sa):
+                return None
+            n += 1
+    return n
+
+
+def _lists(out, doc, org):
+    """The visit record's medicines, problems, allergies, vaccines and family history, as the C-CDA importer reads
+    them, into out.lists for _add_lists: with whose they are, the visit's own day and time ("" where it gives none:
+    the file's date says when it was made, not when the visit was), and what its medication list has."""
     got = ccda._Out()
-    undated.update(ccda._meds(doc, got))
+    undated = ccda._meds(doc, got)
+    out.undated.update(undated)
     for read in (ccda._problems, ccda._allergies, ccda._immunizations, ccda._family):
         read(doc, got)
-    at = (ccda._when(doc.root) or "", n)
-    for kind, items in (("events", got.events), ("problems", got.problems), ("family", got.family)):
-        for x in items:
+    items = []
+    for kind, xs in (("events", got.events), ("problems", got.problems), ("family", got.family)):
+        for x in xs:
             det = got.details.get(x["id"]) if kind == "events" else None
             if ":h:" not in x["key"] and doc.org:   # (#968) named by its own id: whose it is
                 x["ver"] = {"source": doc.org}
-            who = (kind, x["key"]) if kind == "family" else (x.get("k") or x.get("type"), _name(x), (x.get("t") or x.get("date") or "")[:10],
-                                                             ((det or {}).get("instructions") or "").lower())
-            if who not in held or held[who][0] < at:
-                held[who] = (at, [(kind, x, det)])
-            elif held[who][0] == at:
-                held[who][1].append((kind, x, det))
+            x.pop("id", None)
+            # every visit record repeats its lists: one copy of each record kept in memory, however many visits
+            items.append(out.held.setdefault(json.dumps([kind, x, det], sort_keys=True), (kind, x, det)))
+    out.shared |= got.shared
+    enc = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter")
+    at = (ccda._when(enc) or "") if enc is not None else ""
+    out.lists.append({"at": _instant(at), "day": at[:10], "org": doc.org or org, "items": items, "withdrawn": got.withdrawn,
+                      "meds": _med_list(doc), "undated": {_line(n) for n in undated}})
 
 
-def _name(x):
-    return (x.get("title") or x.get("name") or x.get("relation") or "").lower()
+def _instant(t):
+    """A visit's time to compare with another's: in UTC where it gives its offset."""
+    x = datetime.fromisoformat(t) if t else None
+    return x.astimezone(timezone.utc).replace(tzinfo=None).isoformat() if x and x.tzinfo else t
 
 
-def _add_lists(out, held):
-    """What _lists held, into the records: of one id and name in two visit records (a medicine whose directions
-    changed), the latest's alone."""
-    latest = {}   # (key, name) -> the visit record it's taken from
-    for at, items in sorted(held.values(), key=lambda v: v[0], reverse=True):
-        for kind, x, det in items:
-            if ":h:" not in x["key"] and latest.setdefault((kind, x["key"], _name(x)), at) != at:
+def _line(v):
+    return " ".join(str(v or "").lower().split())
+
+
+def _names(out, org, kind, x, det):
+    """What tells a record of a visit's lists from the others: (its id or None, all it says of itself, its kind and name
+    and day). An id several entries of one visit record share names none of them."""
+    rid = x["key"] if ":h:" not in x["key"] and x["key"] not in out.shared else None
+    if kind == "family":
+        rel = ("family", org, _line(x.get("relation")))
+        return rid, (*rel, _line(x.get("name")), *sorted(_line(c.get("name")) for c in x.get("conditions") or [])), rel
+    if kind == "events":
+        name = (x["k"], org, _line(x["title"]), x["t"][:10])
+        return rid, (*name, _line((det or {}).get("instructions"))), name
+    allergy = x.get("type") == "Allergy"
+    said = _line(x.get("substance") if allergy else x.get("name"))
+    # "no known allergies" is one statement, however each visit dates it
+    name = ("allergy" if allergy else "problem", org, said, "" if allergy and said.startswith("no known") else str(x.get("date") or "")[:10])
+    return rid, name, name
+
+
+class _Seen:
+    """What the visits read so far have, newest first: whether another visit had a record already, or withdrew it."""
+
+    def __init__(self):
+        self.of = {}   # what names a record -> the one visit that has it, None where several do
+
+    def add(self, visit, *names):
+        for n in names:
+            self.of[n] = visit if self.of.get(n, visit) == visit else None
+
+    def had(self, visit, name):
+        return name in self.of and self.of[name] != visit
+
+
+def _ended(x, det, by="9999"):
+    """Whether the record itself says it's over: by its status, or an end date (by a day)."""
+    return _line((det or x).get("status")) not in ("", "active") or "" < str((det or {}).get("end") or "") <= by
+
+
+def _add_lists(out):
+    """What _lists held, into the records, each once: as the newest visit that has it says, by its id, or without one
+    by its name and day. What a visit withdraws goes from the visits before it too. Of two whose order isn't known (a
+    visit without a date, two at one time), the one that says it ended. A medicine a visit's list had and the newest
+    list since hasn't is neither stopped nor current as far as the records say: its status says when it was last
+    listed (medications.LAST_LISTED)."""
+    newest, seen, gone = {}, _Seen(), {}
+    for v in out.lists:   # the newest visit of each organisation whose list has medicines, or some it can't read
+        was = newest.get(v["org"], {"at": ""})["at"]
+        if v["at"] and v["meds"] != 0 and (v["at"] > was or v["at"] == was and v["meds"] is None):
+            newest[v["org"]] = v
+    order = sorted(range(len(out.lists)), key=lambda n: out.lists[n]["at"], reverse=True)
+    for _, same in itertools.groupby(order, key=lambda n: out.lists[n]["at"]):
+        same = sorted(same)
+        for n in same:
+            v = out.lists[n]
+            for kind, key, name, day in v["withdrawn"]:
+                rid = key if key and key not in out.shared else None
+                by_name = (kind, v["org"], name) if day is None else ("bare", (kind, v["org"], name, day))
+                seen.add(n, *([("id", rid)] if rid else []), *([by_name] if name and (day is None or not rid) else []))
+        found = [(n, kind, x, det) for n in same for kind, x, det in out.lists[n]["items"]]
+        for n, kind, x, det in sorted(found, key=lambda f: not _ended(f[2], f[3])):
+            v = out.lists[n]
+            rid, whole, name = _names(out, v["org"], kind, x, det)
+            taken = seen.had(n, ("id", rid)) or seen.had(n, ("whole", whole)) or seen.had(n, ("bare", name)) or seen.had(n, name[:3]) \
+                or not rid and seen.had(n, ("name", name))
+            seen.add(n, ("whole", whole), ("name", name), *([("id", rid)] if rid else [("bare", name)]))
+            if taken:
                 continue
+            last = newest.get(v["org"])
+            if kind == "events" and x["k"] == "med" and last and v["at"] and v["at"] < last["at"] and last["meds"] is not None \
+                    and _line(x["title"]) not in last["undated"] and not _ended(x, det, last["day"] + "T99"):
+                det = {**det, "status": medications.LAST_LISTED + v["day"]}
+                x = {**x, "sub": " · ".join(s for s in (det.get("instructions"), det["status"]) if s)}
+                what = ", ".join(s for s in (x["title"], det.get("instructions")) if s)
+                gone.setdefault(last["day"], []).append(f"{what} (last on {v['day']})")
             if kind == "events":
                 out.add(x["t"], x["k"], x["title"], x["sub"], det, key=x["key"], ver=x.get("ver"))
             else:
-                key = out.unique(NAME + x["key"][len("ccda"):], kind, _name(x), x.get("date"), x.get("status"))
+                key = out.unique(NAME + x["key"][len("ccda"):], kind, *whole, x.get("status"))
                 (out.problems if kind == "problems" else out.family).append({**x, "key": key})
+    said = []
+    for day, meds in sorted(gone.items()):
+        meds, one = sorted(set(meds)), len(set(meds)) == 1
+        said.append(f"Left out of the current medicines, as the newest visit's list ({day}) doesn't have {'it' if one else 'them'}: "
+                    f"{'; '.join(meds[:20])}{f'; and {len(meds) - 20} more' if len(meds) > 20 else ''}. "
+                    f"The records don't say whether {'it was' if one else 'they were'} stopped.")
+    undated = sorted(out.undated - {x["title"] for v in out.lists for kind, x, _ in v["items"] if kind == "events"})
+    if undated:
+        said.append(ccda.undated_said("The visit records", undated))
+    if out.unread:
+        said.append(f"The visit records' sections Sanguity doesn't read were left out: {ccda.sections_said(out.unread)}.")
+    out.warnings[:0] = said
 
 
 # ------------------------------------------------------------------ the importer
@@ -579,27 +690,20 @@ def _export(out, files, root, parts, org=None, tag=None):
             _letters(out, let)
     _documents(out, files, root, org)
     cda = types.SimpleNamespace(warnings=[])
-    held, undated, unread = {}, set(), collections.Counter()
     read = LISTS + (("results",) if parts.get("results") else ())   # its results are the export's own
-    for n, doc in enumerate(_cda_docs(cda, files, root)):   # one at a time (#1186)
+    for doc in _cda_docs(cda, files, root):   # one at a time (#1186)
         if named:   # named by the caller (build.py, from sources.json): the visit records' stays and visits use it too
             doc.org = org
             doc.src = org or doc.src
         ccda.whose(doc.root)
-        _lists(held, undated, doc, n)
-        unread.update(ccda.unread_sections(doc, read))
+        _lists(out, doc, org)
+        out.unread.update(ccda.unread_sections(doc, read))
         _weights(out, doc, org)
         _vitals(out, doc, tag)
         ee = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter")
         if ee is not None:
             ccda._visit(doc, out, ee)
         del doc, ee
-    _add_lists(out, held)
-    undated = sorted(undated - {x["title"] for _, items in held.values() for kind, x, _ in items if kind == "events"})
-    if undated:
-        cda.warnings.append(ccda.undated_said("The visit records", undated))
-    if unread:
-        cda.warnings.append(f"The visit records' sections Sanguity doesn't read were left out: {ccda.sections_said(unread)}.")
     out.warnings[mark:mark] = cda.warnings
 
 
@@ -669,6 +773,7 @@ def parse(files, org=None, tag=None):
     out = _Out()
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
+    _add_lists(out)
     _fold_external(out)
     if out.odd_units:
         out.warnings.append(units_not_known(out.odd_units))
