@@ -140,6 +140,10 @@ def _row(r):
     d = dict(r)
     d["result"] = json.loads(d["result"]) if d["result"] else None
     d["ok"] = None if d["ok"] is None else bool(d["ok"])
+    try:   # when the backup it checks (or made) was made: its name's time is this machine's, not the reader's
+        d["made"] = backup.made_at(d["file"]) if d["file"] else None
+    except (AttributeError, ValueError):
+        d["made"] = None
     return d
 
 

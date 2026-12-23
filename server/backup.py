@@ -398,6 +398,19 @@ def _watch_counts(con):
     return counts, saved[0] if saved else None
 
 
+def _no_watch():
+    try:
+        return "none" if _store_visible(config.WATCH_STORE) else "unseen"
+    except OSError:   # (there, and not this user's to read)
+        return "unseen"
+
+
+def no_watch_words(why):
+    """Why a backup has no phone and watch data, from its manifest's "no_watch" (None: from before it said)."""
+    return {"unseen": "the app couldn't see the watch receiver's folder when it was made",
+            "none": "there was none when it was made"}.get(why, "made by an older version, or there was none")
+
+
 def _live_watch():
     """Each profile's rows in the receiver's live database, read-only, for the Now column of a check: {slot: {table: rows}}."""
     out = {}
@@ -688,7 +701,8 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None):
                     slot["counts"] = _seal_counts(slot["counts"])   # (#935)
             manifest = {"format": FORMAT, "created": now.isoformat(timespec="seconds"),
                         "schema": schema, "files": hashes, "counts": _seal_counts(counts),
-                        **({"watch": slots} if slots else {}),
+                        # without any, why: the receiver's folder not there to see, or nothing kept in it
+                        **({"watch": slots} if slots else {"no_watch": _no_watch()}),
                         **({"times": times} if times else {})}
             manifest["seal"] = _seal_manifest(json.loads(json.dumps(manifest)))   # (as a reader gets it back)
             add("manifest.json", json.dumps(manifest, indent=1).encode())
@@ -800,7 +814,7 @@ def _well_formed(manifest):
     slot = lambda v: (isinstance(v, dict) and all(whole(v.get(k, 0)) for k in ("uploads", "after"))
                       and isinstance(v.get("saved"), (str, type(None))) and isinstance(v.get("counts"), (dict, str, type(None))))
     return (each(manifest.get("files"), lambda v: isinstance(v, str)) and whole(manifest.get("schema"))
-            and isinstance(manifest.get("created", ""), str) and isinstance(manifest.get("counts"), (dict, str, type(None)))
+            and isinstance(manifest.get("created", ""), str) and manifest.get("no_watch") in (None, "none", "unseen") and isinstance(manifest.get("counts"), (dict, str, type(None)))
             and each(manifest.get("times", {}), whole) and each(manifest.get("watch", {}), slot))
 
 
@@ -2181,12 +2195,12 @@ def check(archive, progress=None):
     """Restore a backup into a temporary folder beside it, check what came out, then delete the copy. It never
     touches DATA_DIR: the copy is made in the backups folder and its database is opened there; the live database
     is only read, to show its counts beside the backup's. Returns {"ok", "problems": [plain sentences], "created",
-    "schema", "files", "counts": {table: {"backup": rows, "expected": rows the manifest says}}, "now": {table: rows
+    "schema", "files", "no_watch" (why it has no phone and watch data: no_watch_words), "counts": {table: {"backup": rows, "expected": rows the manifest says}}, "now": {table: rows
     now}, "changed": whether any of those differs from the backup's, #1104}. progress(stage, done, total), stage
     "checksums", "restoring" or "database"."""
     say = progress or (lambda *a: None)
     out = {"ok": False, "problems": [], "created": None, "schema": None, "files": 0, "counts": {}, "now": {}, "changed": False,
-           "watch": None, "notes": [], "unsealed": False}
+           "watch": None, "no_watch": None, "notes": [], "unsealed": False}
 
     def bad(why):
         out["problems"].append(why)
@@ -2196,7 +2210,7 @@ def check(archive, progress=None):
         manifest = verify(archive, lambda d, t: say("checksums", d, t))
     except BackupError as e:
         return bad(str(e))
-    out.update(created=manifest.get("created"), schema=manifest.get("schema"), files=len(manifest["files"]))
+    out.update(no_watch=manifest.get("no_watch"), created=manifest.get("created"), schema=manifest.get("schema"), files=len(manifest["files"]))
     try:
         out["unsealed"] = not seal_state(manifest)
     except BackupError as e:
