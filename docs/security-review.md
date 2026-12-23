@@ -2009,7 +2009,7 @@ plain on purpose (`AtRest`).
 ### One-click update, the updater and its runner (#1598)
 - Three containers from one image (`ghcr.io/sanguity/sanguity-updater`, `docker/updater.py`, the standard library
   only, no network module: `docker/updater.py:1-40`, `docker/updater.Dockerfile`), each with only what its job needs:
-  - the `updater` service (`compose.release.yaml:151-178`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the
+  - the `updater` service (`compose.release.yaml`'s `updater`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the
     Docker socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, a read-only root
     filesystem, root with every capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the
     heartbeat, checks requests and starts a runner. `deploy/check.py:570-600` (`updater_service`) checks the service
