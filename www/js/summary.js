@@ -328,7 +328,7 @@ function renderPreview(s) {
         rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.none_out), said("out_of_range"));   // (server/summary.py none_out)
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
-      parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},
+      parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "How many since", "", "Now's range"], s.trends.map(r => el("tr", {},
         sumLabCell(r),
         r.then ? flagCell(r.then) : cell("none before"),   // flagged as on its chart (#649)
         r.now ? flagCell(r.now) : cell("no new result"),

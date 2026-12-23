@@ -1357,6 +1357,22 @@ class PreviewHeadline(unittest.TestCase):
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
 
+    def test_a_trends_count_is_headed_as_one(self):
+        """The preview's trends: how many results a lab has since the day is under "How many since", not "Since" over a 1."""
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}}, BOX = null;"
+                "var el = (tag, attrs, ...kids) => ({tag, text: (attrs || {}).text, kids: kids.flat(Infinity).filter(Boolean)}), scrollBox = (a, t) => t, thHidden = t => el('th', {text: t}),"
+                " keepDates = t => [t], fmtD = d => d, dayTs = d => d, unitsSaid = x => x, unitAfter = (l, u) => u, sayIn = () => {}, pdfCharsSaid = () => '', labelCells = () => {}, ckSpark = () => null, ckPosStrip = () => null, ckPt = (...a) => a, zParse = d => d;"
+                "$ = q => q === '#prevBody' ? {replaceChildren: (...k) => { BOX = k; }, querySelectorAll: () => []} : stub; var present = (...a) => a.filter(Boolean);")
+        side = {"value": "4.1", "flag": "", "date": "2026-09-20", "range": "3.5\u20135.1"}
+        s = {"profile": "Robin (fictional)", "prepared": "2026-10-01", "since": {"date": "2026-09-11", "label": ""}, "pages": 1, "fits": True, "for": None, "sections": ["trends"], "charts": False,
+             "results": {"since": 1, "all": 2}, "notice": "", "notes": {},
+             "trends": [{"label": "Potassium", "unit": "mmol/L", "then": side, "now": side, "change": "0", "since": 1, "spark": []}]}
+        got = page_js("(OPTS = {sections: [{id: 'trends', label: 'Trends'}]}, renderPreview(%s), (go => go(BOX))(function go(x) { return !x || typeof x !== 'object' ? [] : Array.isArray(x) ? x.flatMap(go)"
+                      " : [...(x.tag === 'th' ? [x.text] : []), ...go(x.kids)]; }))" % json.dumps(s), ["ranges.js", "summary.js"], page)
+        self.assertEqual(got, ["Test", "Then", "Now", "Change", "How many since", "Chart", "Now's range"])
+
     def test_no_results_said_first(self):
         s = {"out_of_range": [], "trends": [], "medications": [], "sections": ["out_of_range", "trends", "medications"]}
         # the empty trends section isn't shown then, so the line under the headline doesn't name it
