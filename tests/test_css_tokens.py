@@ -1346,6 +1346,14 @@ class CssTokens(unittest.TestCase):
         picked = by_sel[".doc-list>li:has(>.doc-pick)>.doc-suggest"]
         self.assertIn("padding-left:calc(var(--sp-1) + var(--sp-5) + var(--sp-1) + var(--sp-2) + var(--fs-3) + var(--sp-3))", picked)
 
+    def test_a_supply_rows_name_stays_whole(self):
+        """On Medications' Supply a ledger row's name has a width to start from, so on a narrow screen the count wraps
+        under it; from the ledger's own basis of 0 the count took its room and the name broke every two or three letters."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            ledger = {sel: body for _, sel, body in layered_rules(f.read())}
+        self.assertIn("flex:1 1 0", ledger[".ov-row:not(.ov-out>*)>.n"])
+        self.assertIn("flex:1 1 9em", ledger[".ov-row.sup-row:not(.ov-out>*)>.n"])   # (a class more than the ledger's: it wins)
+
     def test_no_page_sheet_rule_depends_on_its_order_against_app_css(self):   # #1321, cold-load 2
         """a rule of a page sheet comes after every rule of app.css now: none may meet one of app.css's pages layer on
         a property (or its shorthand) with a selector as specific whose right-most compound shares a class, an id or an
