@@ -13,12 +13,11 @@ their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
-from .common import Check, NOT_FINITE, finite_json, load_json
+from .common import Check, NOT_FINITE, finite_json, load_json, under
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
 
-EXPORT = True   # reads() is one export's files: a thing of its own where not read (importers.unread)
 IMPORTS = True   # (#2041) its events and lab series say which of the export's imports each came from
 
 SIGNATURE = ('"events":', '"details":')
@@ -62,6 +61,20 @@ def own(files):
     from .. import export
     base = posixpath.dirname(rel) + "/" if posixpath.dirname(rel) else ""
     return {p for p in files if p.startswith(base) and export.ALLOWED.match(p[len(base):])}
+
+
+def exports(files):
+    """(importers.unread) {folder: files} of each Export everything, by the names one gives its files, at any depth; one
+    inside another's (an upload it holds) is that one's."""
+    from .. import export
+    roots = set()
+    for rel in sorted((p for p in files if posixpath.basename(p) == "data.json"), key=lambda p: p.count("/")):
+        base = rel[:rel.rfind("/") + 1]
+        parts = base.split("/")[:-1]
+        if any("".join(x + "/" for x in parts[:i]) in roots for i in range(len(parts))) or not _exported(files, rel):
+            continue
+        roots.add(base)
+    return under(files, roots, lambda _, below: bool(export.ALLOWED.match(below)))
 
 
 def reads(files):

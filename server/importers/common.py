@@ -19,6 +19,24 @@ class Check(str):
     was read (#1383: dates that could be read either way)."""
 
 
+def under(files, roots, held):
+    """{root: its files} for the exports in an upload (importers.unread): each file with the nearest of roots ("" or
+    "x/y/") it sits under, where held(its path below it). One pass over the files."""
+    out = {}
+    for rel in files:
+        at = len(rel)
+        while True:
+            at = rel.rfind("/", 0, at)
+            root = rel[:at + 1]
+            if root in roots:
+                if held(root, rel[at + 1:]):
+                    out.setdefault(root, set()).add(rel)
+                break
+            if at < 0:
+                break
+    return out
+
+
 def real(s):
     """s, an ISO date or time ("2026-03-01", "2026-03-01T08:30:00-05:00"), when its date and time are on the calendar
     and the clock; None, noted for the parse's warning (says_impossible_dates), when they aren't: never another day

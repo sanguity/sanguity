@@ -284,7 +284,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
     return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
                        "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
                        **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                       **{k: extra[k] for k in ("unread", "unread_files", "unchecked") if extra.get(k)},
+                       **{k: extra[k] for k in ("unread", "unread_inner", "unread_files", "unchecked") if extra.get(k)},
                        **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
                        **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
                        **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
@@ -333,13 +333,15 @@ def _import(db, j, options=None):
             made, copied = _copy_aside(db, j, unread)
             # (#1671) what was chosen and not read, named at the review (open) and wherever the job's end is told
             gone = read_in | set(copied)
-            missed = [(n, ps) for n, ps in extra.pop("unread", []) if not set(ps) <= gone]
+            missed, inner = ([(n, ps) for n, ps in extra.pop(k, []) if not set(ps) <= gone] for k in ("unread", "inner"))
             unchecked = any(p not in gone for p in extra.pop("unchecked", []))
-            if missed or unchecked:
-                said = registry.unread_said([n for n, _ in missed], unchecked)
+            if missed or unchecked or inner:
+                zips = [n for n, _ in inner]
+                said = registry.unread_said([n for n, _ in missed], unchecked, zips)
                 warnings.append(said)
-                extra.update(unread=[n for n, _ in missed], unread_files=sorted({p for _, ps in missed for p in ps}),
-                             unchecked=unchecked, check=[*extra.get("check", []), said])
+                extra.update(unread=[n for n, _ in missed + inner], unread_inner=zips, unchecked=unchecked,
+                             unread_files=sorted({p for _, ps in missed + inner for p in ps}),
+                             check=[*extra.get("check", []), said])
             names = sorted(set(files) - set(copied))   # the preview's "paths": never a file taken out
         pictures = {}
         if kept and extra.get("scan"):   # (#1672) each value's place on the page, and the pages' pictures, kept in the worker
@@ -390,7 +392,7 @@ def _import(db, j, options=None):
             report = _report(db, pid, mod.NAME, data, watch, labs, units)
             if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_inner", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -442,7 +444,9 @@ def _with_unread(message, held):
     """(#1671) A job's ending message, what it didn't read named after it (held: a read's extra, or its preview)."""
     if not (held.get("unread") or held.get("unchecked")):
         return message
-    return f"{message} {registry.unread_said(held.get('unread') or [], held.get('unchecked'))}"
+    inner = held.get("unread_inner") or []
+    names = [n for n in held.get("unread") or [] if n not in inner]
+    return f"{message} {registry.unread_said(names, held.get('unchecked'), inner)}"
 
 
 def _first_pull(db, jid):
@@ -650,7 +654,7 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
+        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_inner", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units)}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
@@ -738,7 +742,7 @@ def _save(db, j):
 
         summary = summarise(new)
         summary["counts"]["documents"] = 0
-        for k in ("unread", "unread_files", "unchecked"):   # (#1671) for Import history and the saved card
+        for k in ("unread", "unread_inner", "unread_files", "unchecked"):   # (#1671) for Import history and the saved card
             if held.get(k):
                 summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
@@ -807,7 +811,7 @@ def _save(db, j):
                 # (finance 6) a long number in a payments file's name kept as its last four, as in its rows (#1956):
                 # Import history shows it to viewers
                 summary["files"] = sorted(_payments.masked_filename(n) for n in names)
-                for k in ("unread", "unread_files"):
+                for k in ("unread", "unread_inner", "unread_files"):
                     if summary.get(k):
                         summary[k] = [_payments.masked_filename(n) for n in summary[k]]
                 if held.get("choice"):
@@ -2110,8 +2114,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
              "reported": reported_as, "read_warnings": read_warnings,
              "csv_columns": opt_cols or None, "csv_map_used": map_used,
-             "unread": [(x[0], x[1]) for x in out.get("unread") or [] if isinstance(x, list) and len(x) == 2
-                        and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])],
+             **{k: [(x[0], x[1]) for x in out.get(k) or [] if isinstance(x, list) and len(x) == 2
+                    and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])]
+                for k in ("unread", "inner")},
              "unchecked": [p for p in out.get("unchecked") or [] if p in files],
              "check": [w for w in out.get("check") or [] if w in warnings]}   # (#1383) warnings the review shows open
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}

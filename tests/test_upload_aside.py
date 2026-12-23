@@ -709,17 +709,17 @@ class Unread(_Files, unittest.TestCase):
     def test_past_the_cap_it_is_said(self):   # 5
         ccda = reg.get("ccda")
         many = self.on_disk({"summary.xml": self.CCD, **{f"l{i:03}.csv": LAB_CSV for i in range(400)}})
-        names, unchecked = reg.unread(many, ccda)
+        names, unchecked, _ = reg.unread(many, ccda)
         self.assertEqual((len(names), len(unchecked)), (300, 100))
         self.assertIn("l004.csv and 295 more, and other files that weren't checked.",
                       reg.unread_said([n for n, _ in names], True))
         texts = self.on_disk({"summary.xml": self.CCD, "labs.csv": LAB_CSV,
                               **{f"n{i:03}.txt": b"a note\n" for i in range(300)}})
-        names, unchecked = reg.unread(texts, ccda)
+        names, unchecked, _ = reg.unread(texts, ccda)
         self.assertEqual(([n for n, _ in names], len(unchecked)), (["labs.csv"], 1))
         for prefix in ("", "Health/"):
             pdfs = self.on_disk({"summary.xml": self.CCD, **{f"{prefix}{i:02}.pdf": QUEST for i in range(9)}})
-            names, unchecked = reg.unread(pdfs, ccda)
+            names, unchecked, _ = reg.unread(pdfs, ccda)
             self.assertEqual((len(names), len(unchecked)), (5, 4))
         self.assertEqual(reg.unread_said([], True), "Some files weren't checked, so some may not have been read. "
                          "Sanguity reads one kind of file at a time: add any you're missing again by themselves.")
@@ -779,7 +779,7 @@ class Unread(_Files, unittest.TestCase):
         mod = reg.get("pdf-labs")
         files = self.on_disk({f"r/{i:02}.pdf": QUEST for i in range(40)})
         with mock.patch.object(mod, "_pages", side_effect=AssertionError("extracted")):
-            self.assertEqual(reg.unread(files, mod), ([], []))
+            self.assertEqual(reg.unread(files, mod), ([], [], []))
 
     def folder(self, at, files):
         return {f"{at}/{n}": b for n, b in files.items()}

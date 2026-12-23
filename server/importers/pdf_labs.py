@@ -34,6 +34,7 @@ MAX_PAGES = 40                 # ... and a few pages
 MAX_PAGE_CHARS = 200_000       # text kept per page
 TIMEOUT = 30                   # seconds to read one PDF
 DETECT_TIMEOUT = 10            # seconds to read page 1 when detecting
+DETECT_PDFS = 3                # ... and how many PDFs are looked at
 MEMORY = 768 * 1024 * 1024     # address-space limit of the reading process, where the system has one
 JUNK = re.compile(r"(?:^|/)(?:__MACOSX/|\.[^/]*$|Thumbs\.db$|desktop\.ini$)", re.I)
 
@@ -172,7 +173,7 @@ def detect(files):
     pdfs = _pdfs(files)
     if not pdfs or not all(_is_pdf(p) for _, p in pdfs):
         return 0.0
-    for rel, path in pdfs[:3]:
+    for rel, path in pdfs[:DETECT_PDFS]:
         try:
             pages = _pages(rel, path, read=1, timeout=DETECT_TIMEOUT)
         except ValueError:
