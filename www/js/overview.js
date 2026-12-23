@@ -339,15 +339,19 @@ function ovHeadline(lastDraw) {
 
 /* readings taken at home after the latest draw, which the headline, a draw's, doesn't speak of: one line under it, the
    newest of each kind as recorded (each different one of its time: both arms), with its date and no word of high or low, up to today; whether or not a tile shows
-   them. -> its line; null with none, or no draw */
+   them. Where a phone (or a glucose monitor) has a day's average of a later day than the newest reading, that instead, said
+   as the day's average, or both of one day: never an older reading as the newest. -> its line; null with none, or no draw */
 function ovHomeLine(lastDraw) {
   if (!lastDraw) return null;
   if (G === undefined) G = gData();
   const V = hVitals(), end = ovTodayEnd(), at = r => r.t ?? r[0], said = [];
-  for (const [name, rows, value, unit] of [["blood pressure", V.bp.home, bpText, " mmHg"], ["body temperature", V.temp.home, r => r.v[0].toFixed(1), " " + V.temp.unit],
-    ["blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]), "%"], ["blood glucose by meter", G ? G.meter : [], r => G.fmt(r[1]), " " + G?.unit]]) {
+  for (const [name, rows, value, unit, days = [], dayValue = value] of [["blood pressure", V.bp.home, bpText, " mmHg"], ["body temperature", V.temp.home, r => r.v[0].toFixed(1), " " + V.temp.unit],
+    ["blood oxygen", V.spo2.typed, r => fmtNum(r.v[0]), "%", V.spo2.home], ["blood glucose by meter", G ? G.meter : [], r => G.fmt(r[1]), " " + G?.unit, G ? G.days.map(d => ({t: d.t, v: [d.avg]})) : [], r => G.fmt(r.v[0])]]) {
     const r = rows.findLast(x => at(x) < end);
-    if (r && at(r) > lastDraw) said.push(`${name} ${listOf(rows.filter(x => at(x) === at(r)).map(value))}${unit} on ${fmtD(at(r))}`);
+    if (!r || at(r) <= lastDraw) continue;
+    const d = days.findLast(x => x.t < end && isoDay(x.t) >= isoDay(at(r)));
+    if (!d || isoDay(d.t) === isoDay(at(r))) said.push(`${name} ${listOf(rows.filter(x => at(x) === at(r)).map(value))}${unit} on ${fmtD(at(r))}`);
+    if (d) said.push(`${name.replace(" by meter", "")} ${dayValue(d)}${unit}, the day's average, on ${fmtD(d.t)}`);
   }
   if (!said.length) return null;
   return el("p", {class: "hint", id: "ovHome"}, ...keepDates(`Newest home reading${said.length === 1 ? "" : "s"}: ${said.join("; ")}.`),

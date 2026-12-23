@@ -1819,6 +1819,15 @@ class OverviewSaysTrue(unittest.TestCase):
                                                   "blood oxygen 97% on Dec 20, 2026; blood glucose by meter 99 mg/dL on Dec 21, 2026. See Body and activity")
         # both arms at one minute: each, once
         self.assertIn("blood pressure 185/121 and 128/80 mmHg on Dec 23, 2026", self.home_line(bp(*(("2026-12-23T09:00:00", *v) for v in ((185, 121), (128, 80), (185, 121)))))[0])
+        # typed on Dec 16, and the phone's (or a glucose monitor's) own average of a later day, or of the same one: that day's, said as what it is
+        o2 = lambda d, t="2026-12-16": {"spo2_readings": [[t + "T09:00:00", 97, "", "Typed in"]], "metrics": [{"key": "spo2_avg", "pts": [["2026-12-01", 95], [d, 89]]}]}   # noqa: E731
+        line = lambda w: (self.home_line(w) or [None])[0]   # noqa: E731
+        self.assertEqual(line(o2("2026-12-22")), "Newest home reading: blood oxygen 89%, the day's average, on Dec 22, 2026. See Body and activity")
+        self.assertEqual(line(o2("2026-12-16")), "Newest home readings: blood oxygen 97% on Dec 16, 2026; blood oxygen 89%, the day's average, on Dec 16, 2026. See Body and activity")
+        self.assertEqual(line(o2("2026-12-15")), "Newest home reading: blood oxygen 97% on Dec 16, 2026. See Body and activity")
+        self.assertIsNone(line(o2("2026-12-22", "2026-11-20")), "no reading taken since the draw: a phone's daily averages alone aren't one")
+        sugar = {"glucose_readings": [["2026-12-16T09:00:00", 99, "", "Typed in", ""]], "metrics": [{"key": "glucose_avg", "unit": "mg/dL", "pts": [["2026-12-22", 250]]}]}
+        self.assertEqual(line(sugar), "Newest home reading: blood glucose 250 mg/dL, the day's average, on Dec 22, 2026. See Body and activity")
         # older than the draw, dated ahead of today, or no draw to be newer than: nothing
         self.assertIsNone(self.home_line(bp(("2026-11-20T09:00:00", 185, 121))))
         self.assertIsNone(self.home_line(bp(("2027-12-23T09:00:00", 185, 121))))
