@@ -325,12 +325,25 @@ async function syncWarning(pid) {
     el("span", {text: `Records from ${w[0].source} may be out of date: ${w[0].text.replace(/^[^:]*: /, "")}${more}`}), link);
   box.hidden = false;
 }
-/* this profile's settings (changed on the Settings page); if they can't be loaded the defaults are used */
+/* this profile's settings (changed on the Settings page) -> whether they could be loaded; if not, those in use stay */
 async function settingsLoad() {
   try {
     const s = await api(`profiles/${PROFILE.id}/settings`);
-    if (s.ok) applySettings(await s.json());
-  } catch (e) { console.warn("settings ignored:", e.message); }
+    if (!s.ok) throw new Error(s.status);
+    applySettings(await s.json());
+    return true;
+  } catch (e) { console.warn("settings not loaded:", e.message); return false; }
+}
+/* parts of this page that couldn't be loaded, each said in one line at the top with a Try again, so what's missing
+   isn't taken for what the records say. In here while it's missing: a key of MISSED_SAYS */
+const MISSED = new Set();
+const MISSED_SAYS = {settings: "Your settings couldn't be loaded, so your own ranges, milestones, names and units aren't used."};
+function missedSay() {
+  let p = document.getElementById("missedSay");
+  if (!MISSED.size) { p?.remove(); return; }
+  if (!p) $("#syncWarn").after(p = el("p", {class: "sync-warn", id: "missedSay", role: "status"}));
+  p.replaceChildren(...present(Object.keys(MISSED_SAYS).filter(k => MISSED.has(k)).map(k => MISSED_SAYS[k]).join(" ") + " ",
+    OFFLINE.on ? null : el("button", {class: "btn small", type: "button", text: "Try again", onclick: () => location.reload()})));
 }
 (async function boot() {
   const dates = datesReady();   // this person's time zone and date format (dates.js), read alongside the rest
@@ -377,7 +390,8 @@ async function settingsLoad() {
       if (!r.ok) throw new Error(r.status + " " + r.statusText);
       data = await r.json();
     }
-    await settingsLoad();
+    // asked once more; still not loaded, the defaults are used, said so, and nothing is called in range or saved over (RANGES_LOST)
+    if (!await settingsLoad() && !await settingsLoad()) { RANGES_LOST = true; MISSED.add("settings"); }
   } catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard("Records", "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
@@ -397,7 +411,7 @@ async function settingsLoad() {
 /* the records drawn: as the page loads, or an empty profile's first (recordsFirst) */
 async function recordsDraw(data) {
   applyTabs(CFG.tabs);
-  applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
+  if (!RANGES_LOST) applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
   const seen = ltSeenLoad();   // what's new to this account on Latest (core.js, #1259), alongside the rest
   const news = newsLoad();   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
   const workouts = hAsk(data);   // the visits the workout rules count (health-data.js, #1468), so Body is drawn once, with them
@@ -443,6 +457,7 @@ async function recordsDraw(data) {
   if (state.preset !== "custom" || !(state.to > state.from)) setPeriod(state.preset);
   await explainLoad();   // before the first draw, so the ?s are there (#163, #1520)
   await tabFiles(shownTabs().includes(state.tab) ? state.tab : shownTabs()[0]).catch(() => {});   // (#1321) a deep link's tab drawn at ready, with its scripts
+  missedSay();
   switchTab(state.tab);
   if (drug) medCostsShow();   // the drug's claims in sight, focus in their search, as a click on the link (#456)
   booted = true;

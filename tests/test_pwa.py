@@ -1169,5 +1169,75 @@ var $ = stub;
         self.assertTrue(time.time() < ends <= time.time() + 12 * 3600 + 60, "12 hours without a second factor")
 
 
+# app.js's boot, whole, over a page where every global it names and isn't given here is a stub that takes anything.
+# ANSWER: a path's last part -> its status (0: the network failed; "held": no answer yet), or a list of them, one an ask; NODES: what el() made
+APP = r"""
+var ANY = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function* () {} : k === "then" ? undefined : ANY,
+  apply: () => ANY, construct: () => ANY, set: () => true});
+Object.setPrototypeOf(globalThis, new Proxy({}, {has: (t, k) => typeof k === "string", get: (t, k) => typeof k !== "string" ? undefined : k in t ? t[k] : ANY}));
+$ = () => ANY;
+var ANSWER = {}, ASKED = [], NODES = [], CARD = [], LATER = [], DREW = 0, THEMED = 0, HAD = {};
+var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat().filter(k => k != null), text: () => (attrs?.text || "") + x.kids.map(k => typeof k === "string" ? k : k.text()).join(""),
+  gone: false, remove() { x.gone = true; }, replaceChildren(...k) { x.kids = k.flat().filter(c => c != null); }}; NODES.push(x); return x; };
+var setTimeout = (f, ms) => { LATER.push([ms, f]); return LATER.length; }, clearTimeout = n => { if (LATER[n - 1]) LATER[n - 1][1] = () => {}; };
+var location = {search: "", hash: "", pathname: "/", replace(u) { HAD.went = u; }, reload() { HAD.reloaded = true; }};
+var SgNav = {TABS: ["overview", "health"], profiles: () => 1, layout: () => ({order: ["overview", "health"], hidden: new Set()}), fit() {}, synced() {}};
+var CFG = {visitWorkouts: []}, DATA = null, WATCH = null, EV = [], MEDS = [], PROFILE = null, ME = null, RANGES_LOST = false, RANGES_USED = 0, OFFLINE = {on: false};
+var state = {tab: "overview", preset: "2y", sel: new Set(["Hemoglobin"]), from: 0, to: 1}, TAB_ALIAS = {}, LABS_VIEWS = [];
+document.getElementById = () => null;
+var applySettings = s => { HAD.settings = s; }, applyTheme = () => { THEMED++; }, renderOverview = () => { DREW++; };
+var drawerHolds = () => false, drawerStale = () => false, catsKept = null, sgConnected = () => false, present = (...k) => k.flat().filter(x => x != null);
+var keepFocus = f => f(), sgEarlyEnd = () => {}, drawer = {classList: {contains: () => false}}, medCostsArrive = () => null;
+var storeRecords = d => { DATA = d; }, datesReady = async () => {}, hAsk = async () => {}, newsLoad = () => load("news"), ltSeenLoad = () => load("seen"), explainLoad = () => load("explanations"), cycleLoad = () => load("cycle");
+var load = async p => { try { return await api(p); } catch (e) {} };
+var api = p => { const k = p.split("/").at(-1); ASKED.push(k); let s = ANSWER[k] ?? 200; if (Array.isArray(s)) s = s.length > 1 ? s.shift() : s[0];
+  if (s === 0) return Promise.reject(new TypeError("Failed to fetch"));
+  const r = {ok: s < 400, status: s, statusText: "Failed", json: async () => k === "me" ? {user: {username: "robin"}, profiles: [{id: 1, name: "Robin", role: "owner"}]}
+    : k === "data" ? {imports: {1: {}}, events: [], labs: [], journal: []} : k === "settings" ? {theme: "dark"} : {metrics: []}};
+  return s === "held" ? new Promise(ok => { HAD.letGo = () => ok({...r, ok: true, status: 200}); }) : Promise.resolve(r); };
+var turns = async (n = 300) => { for (let i = 0; i < n; i++) await 0; };
+"""
+
+
+def records_page(answer, then="return {}", files=("app.js",)):
+    """the records page started with ANSWER; then: what to do and give back once it's settled"""
+    from pagejs import page_js
+    return page_js("(async () => { await turns(); " + then + " })()", files, APP + "ANSWER = " + json.dumps(answer) + ";")
+
+
+class RecordsPageStart(unittest.TestCase):
+    """The records page as it starts, when some of what it asks for fails, is slow, or the server can't be reached"""
+    MISS = "NODES.filter(n => n.attrs.id === 'missedSay' && !n.gone).map(n => n.text())"
+
+    def test_settings_not_loaded_are_said_and_asked_for_twice(self):
+        out = records_page({"settings": 500}, "return {asked: ASKED.filter(k => k === 'settings').length, RANGES_LOST, THEMED, DREW, said: %s}" % self.MISS)
+        self.assertEqual(out, {"asked": 2, "RANGES_LOST": True, "THEMED": 0, "DREW": 1, "said": [
+            "Your settings couldn't be loaded, so your own ranges, milestones, names and units aren't used. Try again"]})
+        for answer in ({}, {"settings": [500, 200]}):   # loaded, or loaded when asked again: nothing said
+            with self.subTest(answer):
+                out = records_page(answer, "return {RANGES_LOST, THEMED, had: HAD.settings, said: %s}" % self.MISS)
+                self.assertEqual(out, {"RANGES_LOST": False, "THEMED": 1, "had": {"theme": "dark"}, "said": []})
+
+    def test_nothing_is_said_to_be_in_range_without_the_settings(self):
+        from pagejs import page_js
+        run = """(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-18T12:00:00Z"); RANGES_LOST = true;
+          const draw = Date.parse("2026-11-18T09:00:00Z");
+          SERIES.push({name: "Fictional lab", pts: [Object.assign([draw, 11, null, null, "", "11"], {ts: draw})]});
+          return [drawFinding(draw), drawFinding(draw, {flags: ["", "H"]}), labsOutWords(12, 0, 0, () => "at its latest result"), labsOutWords(12, 3, 0, () => "")]; })()"""
+        unsaid = "Whether %s is outside its reference range can't be said: your own ranges couldn't be loaded"
+        self.assertEqual(page_js(run, ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, SERIES = [];"),
+                         [unsaid % "anything from the Nov 18 draw"] * 2 + [unsaid % "any of the 12 labs"] * 2)
+
+    def test_a_view_isnt_saved_while_the_settings_are_missing(self):
+        from pagejs import page_js
+        out = page_js("""(() => { PROFILE = {id: 1};
+          const saved = JSON.stringify({tab: 'labs', preset: 'm0', v: 2});
+          localStorage.setItem('ht-state:1', saved);
+          restore(); setPeriod(state.preset); save();
+          return [state.preset, localStorage.getItem('ht-state:1') === saved]; })()""", ["core.js"],
+                      Pwa.PERIOD_PAGE + "var RANGES_LOST = true, CFG = {milestones: []};")
+        self.assertEqual(out, ["all", True])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -118,6 +118,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
     if (!n) return null;
     const bare = ranged ? ranged.filter(r => !r).length : 0, thisYear = zdate(draw).getFullYear() === zdate(Date.now()).getFullYear();
     const from = of || `the ${thisYear ? fmtD(draw).replace(/, \d{4}$/, "") : fmtD(draw)} draw`;
+    if (RANGES_LOST) return rangesUnsaid(`anything from ${from}`);
     if (bare === n && !dia) return `${nResults(n)} from ${from}, none with a reference range`;
     return (out ? `${out} of ${nResults(n)} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
       : `Nothing from ${from} is outside its reference range`) + drawFlaggedWords(dia)
@@ -136,6 +137,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
   const days = [...on.values()].map(t => year ? fmtD(t) : fmtD(t).replace(/, \d{4}$/, "")), bare = drawn.filter(p => !labHasRange(p)).length;
   const from = `the ${days.length > 1 ? days.slice(0, -1).join(", ") + " and " : ""}${days.at(-1)} draw${days.length > 1 ? "s" : ""}`;
   const num = labs.some(s => (s.txt || []).some(p => its(zParse(p[0])))) ? " given in numbers" : "";   // (its results in words aren't in the count)
+  if (RANGES_LOST) return rangesUnsaid(`anything from ${from}`);
   if (bare === drawn.length && !dia) return `${nResults(bare)}${num} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   return (out ? `${out} of ${drawn.length} results${num} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
     : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + noRangeWords(bare, drawn.length, (drawn.length === 1 ? " result" : " results") + num)
@@ -158,6 +160,7 @@ const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flag
    -> the sentence, without its full stop; null for no labs */
 function labsOutWords(n, out, odd, when, other = false, unsure = [], bare = 0, unplaced = 0, before = "") {   // unsure (#1236): the labs whose latest is in words that can't be told flagged or not
   if (!n) return null;
+  if (RANGES_LOST) return rangesUnsaid(n === 1 ? "the one lab" : `any of the ${n.toLocaleString("en-US")} labs`);
   const k = out + odd, its = k === 1 ? "its" : "their";
   const more = (bare < n ? noRangeWords(bare, n) : "") + unplacedWords(unplaced) + before + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
   if (!k && bare === n) return `${n === 1 ? "The one lab has no" : `None of the ${n.toLocaleString("en-US")} labs has a`} reference range ${when(0)}${more}`;
