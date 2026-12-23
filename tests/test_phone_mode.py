@@ -185,8 +185,8 @@ class Routes(unittest.TestCase):
     def test_only_these_answer(self):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
                          {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
-                          ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/phrase"),
-                          ("POST", "/api/phone/backup/phrase"), ("POST", "/api/phone/backup/phrase/confirm")})
+                          ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
@@ -394,6 +394,35 @@ class Start(unittest.TestCase):   # each in a process of its own, with a data fo
         self.assertEqual(r.returncode, 1, r.stderr[-2000:])
         self.assertIn(phone.NOT_OWN_SAID, r.stderr)
         self.assertEqual(files(tmp), before)   # as it was before the write that was stopped, and no more
+
+    def test_a_clean_up_that_fails_stops_a_server_but_not_a_phone(self):
+        names = ("prof.sweep_imported", "cycle_tracking.restored", "uploads.cleanup", "export.strip_all", "cycle_tracking.strip_old",
+                 "jobs.recover", "jobs.sweep_waiting", "journal_photos.sweep_all", "insurance.sweep_all")
+        script = (f"import asyncio, io, json, logging, sys; sys.path.insert(0, {ROOT!r})\nfrom unittest import mock\n"
+                  "from server import config, crypto, cycle_tracking, export, insurance, jobs, journal_photos, main, profiles as prof, uploads\n"
+                  f"if config.PHONE:\n    crypto.keyring.hand_over([{KEY!r}])\n"
+                  "async def go():\n    async with main.lifespan(main.app):\n        pass\n"
+                  f"out, names = {{}}, {names!r}\n"
+                  "for name in names:\n    for error in (OSError(5, 'no', '/a/made-up/path'), SystemExit('stop')):\n"
+                  "        heard, (module, do) = io.StringIO(), name.split('.')\n"
+                  "        handler = logging.StreamHandler(heard)\n        logging.getLogger('sanguity').addHandler(handler)\n"
+                  "        try:\n            with mock.patch.object(globals()[module], do, side_effect=error):\n                asyncio.run(go())\n"
+                  "            stopped = None\n        except BaseException as e:\n            stopped = type(e).__name__\n"
+                  "        logging.getLogger('sanguity').removeHandler(handler)\n"
+                  "        out.setdefault(name, []).append((stopped, heard.getvalue()))\nprint('SAID ' + json.dumps(out))\n")
+
+        def said(tmp, env):
+            r = subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), **env}, capture_output=True, text=True, timeout=120)
+            lines = [line for line in r.stdout.splitlines() if line.startswith("SAID ")]
+            self.assertTrue(lines, r.stderr[-2000:])
+            return json.loads(lines[0][5:])
+        for name, (failed, stopped) in said(in_folder("sanguity-phone-clears-"), {}).items():
+            self.assertEqual(failed, [None, "a clean-up at the start failed: OSError\n"], name)
+            self.assertEqual(stopped[0], "SystemExit", name)
+        for name, (failed, stopped) in said(in_folder("sanguity-server-clears-"), {"SANGUITY_PHONE": ""}).items():
+            self.assertEqual(failed[0], None if name == "jobs.sweep_waiting" else "OSError", name)   # that one has never stopped a start
+            self.assertNotIn("clean-up", failed[1], name)
+            self.assertEqual(stopped[0], "SystemExit", name)
 
     def test_a_kill_with_writes_in_the_log_starts_again(self):   # what the last start wrote is still in the -wal
         tmp, script = in_folder("sanguity-phone-kill-"), (

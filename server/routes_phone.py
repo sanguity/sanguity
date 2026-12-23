@@ -1,23 +1,22 @@
-"""The phone app's own routes, added to the app in phone mode only (main.py): its recovery phrase and its backup file.
+"""The phone app's own routes, added to the app in phone mode only (main.py): its backup file and that file's password.
 What they do is phone_backup.py's. Asked as the built-in person (phone.session), let through by route_policy.PHONE.
 
-  GET  /api/phone/backup                  {"phrase", "saved", "ask"}: a phrase is kept, the day of the last saved backup
-                                          or null, whether to ask for one
-  POST /api/phone/backup/phrase           {"words": [10], "positions": [2]}: a new phrase, not kept yet; 409 once one is
-  POST /api/phone/backup/phrase/confirm   {w1, w2}: the words at those positions; {"ok": true} and it's kept, 400 if they
-                                          aren't, 409 with none waiting
-  GET  /api/phone/backup/phrase           {"words": [10]}; 404 while none is kept
-  POST /api/phone/backup                  {"name"}: the file, in "backup" of the temporary folder; 409 with no phrase or
-                                          while one is made, 507 with too little room, 500 if it didn't come out right
-  POST /api/phone/backup/done             {name, saved}: the file is deleted; the first route's answer
+  GET    /api/phone/backup            {"password", "saved", "ask"}: whether one is set, the day of the last saved backup or
+                                      null, whether to ask for one
+  GET    /api/phone/backup/password   {"password"}; 404 without one, 409 if it can't be read
+  POST   /api/phone/backup/password   {password}: set or changed; the first route's answer, 400 for one that won't do
+  DELETE /api/phone/backup/password   turned off, also one that can't be read; the first route's answer
+  POST   /api/phone/backup            {"name"}: the file, in "backup" of the temporary folder; 409 while one is made or with
+                                      a password that can't be read, 507 with too little room, 500 if it didn't come out right
+  POST   /api/phone/backup/done       {name, saved}: the file is deleted; the first route's answer
 
-The words are in the two answers above and nowhere else. A body's fields are typed loosely, so a refusal never repeats
+The password is in that one answer and nowhere else. A body's fields are typed loosely, so a refusal never repeats
 what was typed.
 """
 import contextlib
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel
 
 from . import phone_backup
@@ -39,27 +38,21 @@ def backup_status(s=Depends(user), db=Depends(get_db)):
     return phone_backup.status(db)
 
 
-@router.post("/api/phone/backup/phrase")
-def make_phrase(s=Depends(user), db=Depends(get_db)):
+@router.get("/api/phone/backup/password")
+def password(s=Depends(user), db=Depends(get_db)):
     with _answered():
-        return phone_backup.make_phrase(db)
+        return phone_backup.password(db)
 
 
-class ConfirmIn(BaseModel):
-    w1: Any = None
-    w2: Any = None
-
-
-@router.post("/api/phone/backup/phrase/confirm")
-def confirm_phrase(body: ConfirmIn, s=Depends(user), db=Depends(get_db)):
+@router.post("/api/phone/backup/password")
+def set_password(body: Any = Body(None), s=Depends(user), db=Depends(get_db)):   # no model: its refusal of a body repeats it
     with _answered():
-        return phone_backup.confirm_phrase(db, body.w1, body.w2)
+        return phone_backup.set_password(db, body.get("password") if isinstance(body, dict) else None)
 
 
-@router.get("/api/phone/backup/phrase")
-def phrase(s=Depends(user), db=Depends(get_db)):
-    with _answered():
-        return phone_backup.phrase(db)
+@router.delete("/api/phone/backup/password")
+def drop_password(s=Depends(user), db=Depends(get_db)):
+    return phone_backup.drop_password(db)
 
 
 @router.post("/api/phone/backup")

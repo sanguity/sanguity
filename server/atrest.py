@@ -1,7 +1,7 @@
 """Keeping everything at rest encrypted with the current key: the start-up check and migration, and
 server.manage reencrypt after a key rotation (see crypto.py). Also the pepper for password and recovery-code
 hashes (load_pepper), and the files kept readable only by the app's own user (keep_private, #935)."""
-import base64, glob, os, secrets, stat
+import base64, contextlib, glob, os, secrets, stat
 
 from . import config, crypto, db as dbm, offsite, security as sec
 
@@ -211,6 +211,13 @@ def seal_everything(db):
         v = dbm.meta_get(db, k)
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))
+            fields += 1
+    # the phone app's backup password (phone_backup.PASSWORD_META). One that can't be read stays as it is, also one that
+    # was never sealed: a backup says so, and the person can turn it off, which a stopped start would keep them from
+    v = dbm.meta_get(db, "phone.password")
+    with contextlib.suppress(crypto.KeyError_, ValueError):
+        if isinstance(v, str) and v.startswith(crypto.FIELD) and crypto.field_needs_resealing(v):
+            dbm.meta_set(db, "phone.password", crypto.enc(crypto.dec(v)))
             fields += 1
     return {"files": files, "fields": fields}
 
