@@ -741,10 +741,11 @@ class Problems(unittest.TestCase):
             {**ALLERGY, "name": "Allergy: Latex", "substance": "Latex"},
             "not a row", {**COND, "name": "   ", "status": "Active"}]})
         self.assertEqual([(c["name"], c["status"], c["since"], c["source"], c["active"]) for c in got], [
+            # (owner OK 2026-12-23: records that disagree show each status with its source, current where any says so)
             ("Asthma", "Recurrence", "", "Clinic A", True),
-            ("Hypothyroidism", "", "2018", "Clinic A", True),
-            ("Hodgkin lymphoma", "In remission", "2015-04-02", "Clinic A, Clinic B", False)],
-            "merged by name; the newest record's status; since the earliest; entered in error, refuted, allergies and junk out; current first")
+            ("Hodgkin lymphoma", "Active (Clinic A), In remission (Clinic B)", "2015-04-02", "Clinic A, Clinic B", True),
+            ("Hypothyroidism", "", "2018", "Clinic A", True)],
+            "merged by name; each status with its source where they differ; since the earliest; entered in error, refuted, allergies and junk out; current first")
 
     def test_conditions_status_ties_and_dates(self):
         got = problems.conditions({"problems": [
@@ -752,18 +753,35 @@ class Problems(unittest.TestCase):
             {**COND, "name": "Anemia", "status": " active ", "date": "2020-01-01", "src": "clinic a"},
             {**COND, "name": "Migraine", "status": "Active", "src": "Clinic A"},
             {**COND, "name": "Migraine", "status": "Resolved", "date": "2010", "src": "Clinic B"}]})
-        self.assertEqual([(c["name"], c["active"], c["source"]) for c in got], [("Anemia", True, "Clinic A"), ("Migraine", False, "Clinic A, Clinic B")],
-                         "a tie goes to the current status; a dated record beats an undated one; a source once, case aside")
+        # (owner OK 2026-12-23: was Migraine not current, its dated record's status alone)
+        self.assertEqual([(c["name"], c["active"], c["source"]) for c in got], [("Anemia", True, "Clinic A"), ("Migraine", True, "Clinic A, Clinic B")],
+                         "current where any record says so, whatever its date; a source once, case aside")
         self.assertEqual(problems.conditions(None), [])
         self.assertEqual(problems.conditions({"problems": None}), [])
+
+    def test_conditions_whose_records_disagree_say_each_status_and_whose(self):   # (#1373) a date is when it began, not when it was recorded
+        def one(*rows):
+            c, = problems.conditions({"problems": [{**COND, "name": "Asthma", "src": "", **r} for r in rows]})
+            return c["status"], c["active"]
+        old, new = {"status": "Resolved", "date": "2021-05-01", "src": "Clinic B"}, {"status": "Active", "date": "2010-06-01", "src": "Clinic A"}
+        for rows in ((old, new), (new, old)):
+            self.assertEqual(one(*rows), ("Active (Clinic A), Resolved (Clinic B)", True), "current first, whichever came first or began later")
+        self.assertEqual(one({"status": "Active", "src": "Clinic A"}, {"status": "active", "src": "Clinic B"}), ("Active", True), "the same status is said once, as before")
+        self.assertEqual(one({"status": "Resolved"}, {"status": "Active", "src": "Clinic A"}), ("Active (Clinic A), Resolved", True), "no source given: none made up")
+        self.assertEqual(one({"status": "Resolved", "src": "Clinic A"}, {"status": "Inactive", "src": "Clinic B"}, {"status": "resolved", "src": "Clinic C"}),
+                         ("Resolved (Clinic A, Clinic C), Inactive (Clinic B)", False), "none says it's current")
+        self.assertEqual(one({"status": "", "src": "Clinic A"}, {"status": "Resolved", "src": "Clinic B"}), ("Resolved", False), "a record with no status says nothing of it")
+        self.assertEqual(one({"status": "", "src": "Clinic A"}, {"status": None}), ("", True))
+        self.assertEqual(one({"status": "Active", "src": "Clinic A"}, {"status": "Resolved", "src": "Clinic A"}), ("Active (Clinic A), Resolved (Clinic A)", True), "one source's two records")
 
     def test_card_suggests_the_current_conditions(self):
         data = {"problems": [{**COND, "name": "Hodgkin lymphoma", "status": "Relapse", "date": "2024-02-01"},
                              {**COND, "name": "Hypothyroidism", "status": ""},
                              {**COND, "name": "Asthma", "status": "Active", "date": "2010-06-01"},
                              {**COND, "name": "Asthma", "status": "Resolved", "date": "2022-03-01"}]}
-        self.assertEqual(emergency.condition_lines(data), ["Hodgkin lymphoma", "Hypothyroidism"],
-                         "relapse and no status are current; asthma resolved since")
+        # (owner OK 2026-12-23: was without Asthma)
+        self.assertEqual(emergency.condition_lines(data), ["Asthma", "Hodgkin lymphoma", "Hypothyroidism"],
+                         "relapse and no status are current; asthma too, as one record says so")
         self.assertEqual(emergency.condition_lines(DATA), ["Asthma"], "the card's fixture as before")
 
 
