@@ -500,7 +500,11 @@ def _told_apart(name, code):
     return tr if tr and series_name(name, tr) != series_name(name) else None
 
 
+_PRINTED_NUMBER = re.compile(rf"(?:{common.BOUNDS})?\s*{common.NUMBER}")
+
+
 def _results(doc, out):
+    unread = []   # numbers kept as text ("1,250": the document doesn't say what its comma is)
     days = collections.defaultdict(lambda: {"ids": [], "abn": 0, "orders": set(), "n": 0})
     for sec in doc.sections("results"):
         for org in sec.iter(H + "organizer"):
@@ -541,6 +545,8 @@ def _results(doc, out):
                                     + ([edge] if edge else []))
                 elif raw:
                     s["txt"].append([t, raw])
+                    if _PRINTED_NUMBER.fullmatch(raw):
+                        unread.append(f"{name[:80]} ({raw[:40]!r})")
             if not rows:
                 continue
             status = _f(org, "h:statusCode")
@@ -559,6 +565,10 @@ def _results(doc, out):
             day["abn"] += abn
             day["n"] += len(rows)
             day["orders"].add(panel)
+    if unread:
+        n, many = len(unread), len(unread) > 1
+        out.warnings.append(f"{doc.rel}: {n} value{'s' if many else ''} couldn't be read as a number, so {'they were' if many else 'it was'} "
+                            f"kept as text, not charted: {', '.join(unread[:5])}{f' and {n - 5} more' if n > 5 else ''}.")
     for d, day in days.items():     # one visible "lab draw" event per day, linking to that day's results
         first = min((e for e in out.events if e["id"] in day["ids"]), key=lambda e: e["t"])
         out.add(first["t"], "lab", common.lab_day_title(day["n"], doc.org), common.lab_day_sub(sorted(day["orders"])),
