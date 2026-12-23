@@ -437,7 +437,8 @@ function medReminderSection(m) {
    Today's dose logged already (logged_today): from tomorrow, so no one is asked for it again at a new time */
 function mrCounts(r, m) {
   const today = zToday();
-  if (r.asneeded || r.paused || r.from > today) return "";
+  if (r.from > today || r.paused && !r.asneeded) return "";
+  if (r.asneeded) return "Times given to it count from today, or from a later From you give. The days before stay As needed.";
   const {sched, got, other} = doseMatchDays(m, [today]);
   return got.some((d, i) => d && r.times.includes(sched[i].at)) || other.some(d => !d.asneeded)
     ? "From tomorrow: today's dose is already logged. A change to its times, amounts or days counts from then, or from a later From you give. Today and the days before keep the schedule they had."

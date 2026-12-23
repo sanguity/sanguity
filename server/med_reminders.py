@@ -204,9 +204,12 @@ def _gives(r):
 
 def logged_today(db, pid, was, today, meds, sent):
     """Whether a dose of a line's medication is logged today that is one of the line's, or none of another's: matched as
-    Today matches them (med_log.match), an As needed one aside. was: the line (get()'s); today: a date, on its clock;
-    meds: current()'s; sent: the phone's doses, on its clock (med_log.phone_doses)."""
+    Today matches them (med_log.match), an As needed one aside. An As needed line has none of its own to be asked for
+    twice: never. was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
+    its clock (med_log.phone_doses)."""
     from . import med_log, medications
+    if was.get("asneeded"):
+        return False
     med, zone, iso = was.get("med"), _zone(was.get("tz")), today.isoformat()
     m, days = meds.get(med) or {}, [today + timedelta(days=n) for n in (-1, 0, 1)]
     lines = [x for x in listing(db, pid) if x["med"] == med]
@@ -232,12 +235,13 @@ def counted_from(was, r, today, logged=False):
     doses taken of those and the supply count stay as they were. The new line starts today, or on its From when that was
     moved later (a change dated by the person). logged: a dose of today's is logged already (logged_today): today keeps the
     line as it was, whatever From is given, and the new one starts tomorrow, so no one is asked for that dose again at a
-    new time, and those of today still open stay where they were. Changed in place: a line still to begin, or begun today, one paused or As
-    needed (it gave nothing), and one given an until before the change."""
+    new time, and those of today still open stay where they were. An As needed line given times ends the same way, paused or
+    not: nothing was scheduled in its days. Changed in place: a line still to begin, or begun today, one with times that's paused (it
+    counts none), and one given an until before the change."""
     start = was.get("from")
     if start and start > today.isoformat():
         return None, r
-    if not start or was.get("paused") or was.get("asneeded") or _gives(was) == _gives(r):
+    if not start or was.get("paused") and not was.get("asneeded") or _gives(was) == _gives(r):
         return None, r
     day = r["from"] if r["from"] > start else today.isoformat()
     if logged and day <= today.isoformat() and not (r["until"] and r["until"] < today.isoformat()):
