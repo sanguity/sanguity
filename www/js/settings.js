@@ -300,13 +300,13 @@ function namesEditor(value, changed, ro, setting) {
 }
 
 /* ---------------------------------------------------------------- #43 visits counted as workouts: "visits titled X
-   count as workouts of N minutes". The text is found anywhere in the title; "Regular expression" (advanced) makes
+   count as workouts of N minutes". The text is found anywhere in the title; "Match a pattern" (advanced) makes
    it a pattern, which the server checks is valid and safe before saving (server/settings.py safe_regex). */
 function rulesEditor(value, changed, ro) {
   const cols = [{key: "match", label: "Visit title contains", attrs: {maxlength: 200, placeholder: "physical therapy"}},
                 {key: "name", label: "Count as", attrs: {maxlength: 80, placeholder: "Physical therapy"}},
                 {key: "minutes", label: "Minutes", type: "number", attrs: {min: 1, max: 600, step: 1}},
-                {key: "regex", label: "Regular expression", type: "checkbox"}];
+                {key: "regex", label: "Match a pattern", type: "checkbox"}];
   const r = rowsEditor(value, cols, changed, ro, {match: "", name: "", minutes: 45, regex: false}, "rules", "No visits count as workouts yet.");
   return {node: r.node, get: () => r.read().filter(x => x.match || x.name)
     .map(x => ({match: x.match, regex: x.regex, name: x.name, minutes: x.minutes}))};   // the server's order, for same()

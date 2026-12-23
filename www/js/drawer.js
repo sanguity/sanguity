@@ -886,7 +886,7 @@ function openEvent(e) {
   const kind = KIND_LABEL[e.k] || "Record", parts = e.title.split(" · ");
   let title = parts.length > 1 && saidKey(parts[0]) === saidKey(kind) ? parts.slice(1).join(" · ") : e.k === "labitem" ? panelName(e.title) : e.title;   // a result's panel as Labs names it (#451)
   if (d.type === "labday") title = labDayTitle(e, title);   // its values counted, as its Results fact counts them (#458)
-  const when = e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te) : fmtDT(e.ts);
+  const when = drawerWhen(e);
   const body = drawerHead(e.k, title, saidKey(title) === saidKey(kind) ? when : `${kind} · ${when}`, null, [e.ts, e.te]);
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
@@ -987,11 +987,7 @@ function openEvent(e) {
       el("thead", {}, el("tr", {}, ["Date", "Service", "Code", "Billed"].map(h => el("th", {text: h})))),
       el("tbody", {}, d.lines.map(l => el("tr", {}, el("td", {text: recordDate(l.date) || ""}), el("td", {}, l.desc || "", ...(l.denied || []).map(x => el("div", {class: "abn denied", text: "Denied: " + x}))),
         el("td", {text: l.code || ""}), el("td", {text: l.billed ? usd(l.billed) : ""})))))));
-    if (claimDenied(st)) {
-      const pd = explainTerm("provider-denied");
-      main.push(note(pd ? `${pd.term}: ${pd.text[0].toLowerCase()}${pd.text.slice(1)}`
-        : "Provider denied: on a claim, this usually says that the provider has to correct or resubmit it, and that the patient isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason."));
-    }
+    if (claimDenied(st)) main.push(note(claimDeniedNote(st)));
   } else if (d.type === "immunization") {   // #179: what the record says of a vaccine given, as recorded
     facts([["Dose", d.dose], ["Given by", d.performer], ["Where", d.where], ["Status", d.status]]);
     kv([["Vaccine", d.vaccine], ["Code", d.code ? `${d.system ? d.system + " " : ""}${d.code}` : ""], ["Given", fmtD(e.ts)], ["Amount", d.amount], ["Route", d.route],
@@ -1066,6 +1062,18 @@ function drawerKeep(draw) {
    Edits are applied on the server, so a change's reply carries the records again: they're put in place of the page's
    (store.js, #271), which draws again what shows them, and the panel shows what it showed. */
 const WATCH_KINDS = new Set(["exercise", "ecg", "rhythm"]);   // events made from the watch summary, not records (#182)
+/* when a record was, for its drawer's head: its first and last days, or its day and time; a claim has only a day, and so has
+   a pharmacy fill kept at noon, as a day with no time is */
+const drawerWhen = e => e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te)
+  : e.k === "claim" || (e.k === "rx" && /T12:00(:00)?$/.test(e.t || "")) ? fmtD(e.ts) : fmtDT(e.ts);
+/* what a denied claim's status says, in the word the status has: "Provider denied" for that one, else "Denied" (st: the status) */
+function claimDeniedNote(st) {
+  const said = (x, or) => x ? `${x.term}: ${x.text[0].toLowerCase()}${x.text.slice(1)}` : or;
+  if (!/provider[ _]denied/i.test(st)) return said(/denied/i.test(st) && explainTerm("denied"), "The insurer declined to pay this claim as submitted. The explanation of benefits usually gives the reason.");
+  const pd = explainTerm("provider-denied");
+  return pd ? said(pd)
+        : "Provider denied: on a claim, this usually says that the provider has to correct or resubmit it, and that the patient isn't billed. Denied on its own can still result in a bill. The EOB on the insurer's site has the exact reason.";
+}
 const canEdit = () =>!!PROFILE && (PROFILE.role === "owner" || PROFILE.role === "editor");
 const editsOf = e => (DATA.edits || []).filter(x => x.ids.includes(e.id));
 const quoted = t => `“${t || "an event"}”`;
