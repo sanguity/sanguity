@@ -1597,11 +1597,60 @@ class SayTrue(unittest.TestCase):
             pid = self.profile({"events": [self.VISIT]}, self.words(value, "", name=name, rng=rng))
             s, text = self.build(pid)
             self.assertEqual((s["out_of_range"], s.get("not_judged")), ([], [name]))
-            self.assertIn(f"{name}: given in words, not judged here", text)
+            self.assertIn(f"Given in words, not judged here: {name}: {value}.", text)
         pid = self.profile({"events": [self.VISIT]}, self.words("Yellow", "", name="Urine color", rng="Yellow, Straw"))
         s, text = self.build(pid)
         self.assertIsNone(s.get("not_judged"))
         self.assertNotIn("judged here", text)
+
+    def reports(self, *tests, **extra):
+        """Results in words with no flag, each [(name, time, words, its report's range)], as one import's records."""
+        events = [{"id": n, "t": t, "k": "labitem", "title": name, "sub": "", "hidden": 1} for n, (name, t, _, _) in enumerate(tests, 2)]
+        details = {str(n): {"type": "result", "name": name, "rows": [[name, value, "", rng, ""]]} for n, (name, _, value, rng) in enumerate(tests, 2)}
+        labs = [{"name": name, "unit": "", "panel": "", "pts": [], "txt": [[t, value] for x, t, value, _ in tests if x == name]}
+                for name in dict.fromkeys(t[0] for t in tests)]
+        return {"events": [self.VISIT, *events], "details": details, "labs": labs, **extra}
+
+    URINE = (("Bacteria", "Many", "None seen"), ("Clarity", "Cloudy", "Clear"), ("Leukocyte esterase", "Large", "Negative"),
+             ("Nitrite", "Positive", "Negative"), ("Protein", "Trace", "Negative"))
+
+    def test_every_mismatch_is_named_with_its_words(self):   # fix round: three names cut "Nitrite" from the PDF
+        d = "2026-12-01T08:00:00"
+        pid = self.profile(self.reports(*((n, d, v, r) for n, v, r in self.URINE)))
+        for sections in (("out_of_range",), ("trends",), ("out_of_range", "trends")):
+            s, text = self.build(pid, sections=sections)
+            said = "Given in words, not judged here: " + "; ".join(f"{n}: {v}" for n, v, _ in self.URINE) + "."
+            self.assertEqual(s["not_judged_said"], said, sections)
+            self.assertEqual(text.count(said), 1, (sections, text))
+
+    def test_a_mismatch_later_followed_says_its_day(self):
+        pid = self.profile(self.reports(("Nitrite", "2026-12-01T08:00:00", "Positive", "Negative"),
+                                        ("Nitrite", "2026-12-05T08:00:00", "Negative", "Negative")))
+        s, _ = self.build(pid)
+        self.assertEqual(s["not_judged_said"], "Given in words, not judged here: Nitrite: Positive on Dec 1, 2026.")
+
+    def test_the_only_result_dated_ahead_doesnt_read_as_clean(self):   # fix round
+        for flag, sections in (("", ("out_of_range",)), ("", ("out_of_range", "trends")), ("H", ("out_of_range",))):
+            pid = self.profile({"events": [self.VISIT], "labs": [{"name": "Sodium", "unit": "mmol/L", "panel": "",
+                                                                  "pts": [["2099-05-01", 160, 135, 145, flag]]}]})
+            s, text = self.build(pid, sections=sections)
+            self.assertEqual(s["results"]["since"], 0, (flag, sections))
+            self.assertIn("No results since Nov 12, 2026.", text)
+            self.assertNotIn("No results since then are outside", text)
+            self.assertIn("Dated ahead of today: Sodium (1 result).", text, (flag, sections))
+            self.assertIn("dated ahead of today", s["lead_ahead"].lower())
+
+    def test_every_test_dated_ahead_is_named(self):   # fix round: not three, and one that isn't a trend or flagged
+        names = ["Calcium", "Chloride", "Magnesium", "Potassium", "Sodium"]
+        labs = [{"name": n, "unit": "mmol/L", "panel": "", "pts": [["2026-12-01", 1, None, None, ""], ["2099-05-01", 2, None, None, ""]]} for n in names]
+        pid = self.profile({"events": [self.VISIT], "labs": labs})
+        said = "Dated ahead of today: " + ", ".join(f"{n} (1 result)" for n in names) + "."
+        for sections in (("out_of_range",), ("trends",)):
+            s, text = self.build(pid, sections=sections)
+            self.assertIn(said, text, sections)
+        s, text = self.build(pid, sections=("trends",), labs=["Sodium"])
+        self.assertIn("so not in Then, Now or Change: Sodium (1 result).", text)
+        self.assertIn("Dated ahead of today: Calcium (1 result), Chloride (1 result), Magnesium (1 result), Potassium (1 result).", text)
 
     def test_a_result_in_words_its_report_flags_is_listed(self):
         pid = self.profile({"events": [self.VISIT]}, self.words("Detected", "A"))
@@ -1760,7 +1809,7 @@ class SayTrue(unittest.TestCase):
                 ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
                 ("each at its report's time", [(bc, "14T08", "14T08", "", "Reactive"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
                 ("the same, the first beside other words than it expects", [(bc, "14T08", "14T08", "", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
-                 {8: unknown, 10: {"flag": "A", "range": "No growth"}}),
+                 {8: {**unknown, "other": 1}, 10: {"flag": "A", "range": "No growth"}}),
                 ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
                  {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
                 ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),

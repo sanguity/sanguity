@@ -299,7 +299,7 @@ class ExpectedWords(unittest.TestCase):
         for value, rng in (("Detected", "Not detected"), ("Positive", "Negative"), ("Cloudy", "Clear"), ("Amber", "Yellow, Straw"),
                            ("Trace", "Negative"), ("Positive", "Negative (<1.0)"), ("Reactive", "Non-Reactive")):
             with self.subTest(value=value, rng=rng):
-                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1}})
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
 
     def test_the_expected_words_or_no_words_stay_as_they_are(self):
         for value, rng in (("Yellow", "Yellow"), ("CLEAR", "Clear"), ("Negative.", "NEGATIVE"), ("None seen", "None"),
@@ -310,6 +310,22 @@ class ExpectedWords(unittest.TestCase):
                            ("1:20", "Titer <1:40"), ("A", "See note"), ("A", "Not Estab."), ("A", "Not established"), ("A", "N/A")):
             with self.subTest(value=value, rng=rng):
                 self.assertIsNone(self.marks(value, rng))
+
+    def test_agreeing_words_arent_named(self):   # fix round
+        for value, rng in (("No growth after 5 days", "No growth"), ("Negative", "Negative mg/dL"), ("Not detected", "Negative"),
+                           ("None detected", "Not detected"), ("Absent", "None seen"), ("Nonreactive", "Negative"), ("Few", "None-Few"),
+                           ("Yellow", "Colorless-Yellow"), ("Non-Reactive", "Non-Reactive"), ("Nonreactive", "Non Reactive"),
+                           ("Negative", "[Negative]"), ("Not detected", "(Not detected)"), ("Not detected", "*Not detected"),
+                           ("Negative", '"Negative"'), ("<1:40", "Negative <1:40"), ("1:160", "Titer <1:40")):
+            with self.subTest(value=value, rng=rng):
+                self.assertIsNone(self.marks(value, rng))
+
+    def test_brackets_symbols_and_titers_are_read(self):   # fix round
+        for value, rng in (("Positive", "[Negative]"), ("Detected", "(Not detected)"), ("Detected", "*Not detected"),
+                           ("Positive", '"Negative"'), ("1:160", "Negative <1:40"), ("1:160", "Negative"), ("1:80", "<1:40 (Negative)"),
+                           ("Reactive", "Non-Reactive"), ("Positive", "Gram negative rods not detected"), ("Moderate", "None-Few")):
+            with self.subTest(value=value, rng=rng):
+                self.assertEqual(self.marks(value, rng), {"0": {"unknown": 1, "other": 1}})
 
     def test_a_rows_flag_still_says_what_it_says(self):
         self.assertEqual(self.marks("Detected", "Not detected", "A"), {"0": {"flag": "A", "range": "Not detected"}})
