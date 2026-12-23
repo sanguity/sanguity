@@ -32,7 +32,7 @@ function telHref(number) {
     .replace(/\([^)]*[a-z][^)]*\)/gi, " ").replace(/^[^\d+(]*(?=.*\d)/, "");
   let out = "", spelled = false;   // spelled: inside a word being dialed
   for (const c of s) {
-    if (/[0-9+*#,]/.test(c)) { out += c; continue; }
+    if ("0123456789+*#,".includes(c)) { out += c; continue; }
     const key = "abcdefghijklmnopqrstuvwxyz".indexOf(c.toLowerCase());
     if (key < 0) spelled = false;
     if (key < 0 && !"(/;".includes(c)) continue;

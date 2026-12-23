@@ -170,7 +170,7 @@ function costHero(view) {
   const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.type === "pay" && r.hsa === t).reduce((a, r) => a + r.counted, 0);
   const from = [["HSA", tagged("HSA")], ["FSA", tagged("FSA")]].filter(([, v]) => v >= 0.5).map(([t, v], i) => `${usd(v)}${i ? "" : " of it"} from an ${t}`);
   tabHead((o.paid >= 0.5 ? `You paid ${usd(o.paid)} for care${from.length ? ", " + listOf(from) : ""}` : "No payment for care is recorded")
-    + unpaidWords(o.shares + o.bills, billsBeyond(inDates)), per + (o.prem.length ? " · premiums not included" : ""));
+    + unpaidWords(o.shares + o.bills, billsBeyond(costInDates)), per + (o.prem.length ? " · premiums not included" : ""));
 }
 /* where the claims came from, one wording (#1163): imported from the insurer's files (each insurer's name and months),
    a health plan's connection, or typed in. named false: shorter, the months only, first to last, no insurer named
@@ -533,7 +533,7 @@ function renderPaid(box, claimRows) {
   const head = [tile("Total out of pocket", usd(o.total), `${usd(o.paid)} paid for care${shares.length || owed.length ? ` + ${usd(o.shares + o.bills)} not yet paid` : ""}; premiums not included`, "oopTotal"),
     tile("Paid for care", usd(o.paid), [forCare.length && n(forCare.length, "payment"), typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
     // (#1379) what's not yet paid, as the Summary counts it: claim shares and bills with no payment recorded
-    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(inDates)), "oopOwed") : hsaTile];
+    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(costInDates)), "oopOwed") : hsaTile];
   const tiles = [];
   if (o.prem.length) tiles.push(tile("Premiums paid", usd(o.premiums), (o.prem.some(r => r.est) ? "includes estimated months; " : "") + "insurance premiums, apart from out of pocket", "oopPrem"));
   if (claims) tiles.push(tile("Payments matched to claims", matched.toLocaleString("en-US"), dups ? `${dups} that arrived twice, counted once` : "by amount, date and provider, or by hand"), hsaTile);
@@ -788,7 +788,7 @@ function summaryYears() {
 }
 /* a day in the Summary's year: a calendar year has only the days in no plan year typed in (costplan.years) */
 const inYear = (y, d) => d >= y.start && d <= y.end && (y.plan != null || !((DATA.oop || {}).plans || []).some(p => d >= p.start && d <= p.end));
-const inDates = d => state.preset === "all" || d >= isoDay(state.from) && d <= isoDay(state.to);   // the records bar's period
+const costInDates = d => state.preset === "all" || d >= isoDay(state.from) && d <= isoDay(state.to);   // the records bar's period
 /* the spans of a calendar year in no plan year typed in, [[first day, last day]]: the whole year, or what a plan year that
    starts in another month leaves of it, whose claims and payments are all the year sums */
 function yearLeft(y) {
@@ -952,7 +952,7 @@ function billForm(b) {   // a bill typed: new (b null) or changed
   return el("div", {class: "oop-edit", id: "billEdit"}, el("h4", {class: "sub", text: b ? "Change the bill" : "Add a bill"}), form, msg);
 }
 function billCard() {
-  const all = (DATA.oop || {}).bills || [], list = all.filter(b => inDates(b.service));
+  const all = (DATA.oop || {}).bills || [], list = all.filter(b => costInDates(b.service));
   if (!all.length && !canEdit()) return null;
   const card = el("div", {class: "card ov-card", id: "billCard"}, costHead("Bills", {tabindex: -1},
     canEdit() ? el("button", {class: "btn needs-server", type: "button", id: "billAdd", "aria-expanded": billState.edit === "new", text: "Add a bill",
