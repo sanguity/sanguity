@@ -468,7 +468,8 @@ def unlisted(data, hidden):
         if not isinstance(s, dict) or s.get("watch"):
             continue
         marks = {("" if field == "pts" else "t") + str(n): 1 for field in ("pts", "txt") for n, p in enumerate(s.get(field) or [])
-                 if isinstance(p, list) and p and _at(gone, s, p) and not _at(shown, s, p)}
+                 if isinstance(p, list) and p and ((s.get(edits.ON_DRAW) or {}).get(("" if field == "pts" else "t") + str(n)) == 0
+                                                   or _at(gone, s, p) and not _at(shown, s, p))}
         if marks:
             labs[i] = {**s, "unlisted": marks}
 
@@ -698,14 +699,19 @@ def lab_faults(data, day=None):
     # a procedure's or a study's own results are in its rows, no lab day's
     other = _rows({"events": [{**e, "k": "labitem"} for e in events.values() if e.get("k") not in ("lab", "labitem")], "details": details})
     labs = [(n, s) for n, s in enumerate(data.get("labs") or []) if isinstance(s, dict) and not s.get("watch") and s.get("panel") != "Vitals"]
+    of_draw = _of_draw(labs, {e["id"] for e in days})
     shown, found = collections.defaultdict(set), set()   # shown: lab day id -> {(series index, point index)} its rows show
     for n, s in labs:
         for field in ("pts", "txt"):
             for k, p in enumerate(s.get(field) or []):
                 if not (isinstance(p, list) and p):
                     continue
+                if (s.get(edits.ON_DRAW) or {}).get(("" if field == "pts" else "t") + str(k)) == 0 and _unlisted(s, field, k):
+                    continue   # (hidden, beside another draw's of its value that day)
                 named, alike = _rows_of(rows, s, p)   # (one result in two reports of its day: CareSpace's, a row in each)
                 at = named or (alike if len(alike) == 1 else [])
+                if len(at) > 1 and (own := of_draw.get((n, field, k))) is not None:   # of two lab days on its day, its own's
+                    at = [x for x in at if own in (listed.get(x[0]) or ())] or at
                 if not at:   # (#950: one whose reports were hidden by hand has none, on purpose: unlisted)
                     if on(p[0]) and not any(_rows_of(other, s, p)) and not _unlisted(s, field, k):
                         out.append(f"{s.get('name')} at {p[0]} (import {s.get('imp')}): no row")
@@ -731,12 +737,18 @@ def _folded(e):
     return [(x[0], _day(x[1]), x[2]) for x in e.get(edits.FOLDED) or () if isinstance(x, list) and len(x) == 3 and isinstance(x[2], list)]
 
 
+def _of_draw(labs, days):
+    """{(series index, field, index): its lab day (an id in days)} of the results marked with it (edits.ON_DRAW)."""
+    return {(n, "txt" if k.startswith("t") else "pts", int(k.lstrip("t"))): d
+            for n, s in labs for k, d in (s.get(edits.ON_DRAW) or {}).items() if d in days}
+
+
 def _draws(events, details, days, labs):
     """util-app.js labDraws over the records, as the page counts a lab day's results (its badge, #905): {lab day id:
     {(series index, point index)}}. A result whose row a lab event merged into another holds (#972: _folded, by its
     import, day and series) is the lab day's that lists that one; else the lab day's (the nearest in time of several)
-    that lists a lab event of its import on its day, else one of its import that day, else every lab day of its day;
-    one whose reports were hidden by hand (#950: unlisted) is no lab day's."""
+    that lists a lab event of its import on its day, else one of its import that day, else every lab day of its day; one
+    marked with its lab day (edits.ON_DRAW) is that one's; one whose reports were hidden by hand (#950: unlisted) is no lab day's."""
     def when(t):
         try:
             x = datetime.fromisoformat(str(t).replace("Z", "+00:00"))
@@ -757,9 +769,13 @@ def _draws(events, details, days, labs):
     def near(e, t):
         return min(abs(a - t) for a in ([when(x.get("t")) for x in items[e["id"]]] or [when(e.get("t")) or 0]))
     out = {e["id"]: set() for e in days}
+    of_draw = _of_draw(labs, out)
     for n, s in labs:
         for k, p in enumerate(s.get("pts") or []):
             if not (isinstance(p, list) and p) or _unlisted(s, "pts", k):
+                continue
+            if (own := of_draw.get((n, "pts", k))) is not None:
+                out[own].add((n, k))
                 continue
             t, d = when(p[0]) or 0, _day(p[0])
             mine = fold.get((d, s.get("imp"), s.get("name"))) or held.get((d, s.get("imp"))) or by.get((d, s.get("imp")))
@@ -922,11 +938,15 @@ def apply(db, pid, data):
             # EDITED_DAY's indexes follow the points left once a linked one before them is left out
             old_ed = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else None
             new_ed = {k: v for k, v in old_ed.items() if k.startswith("t")} if old_ed else None
+            draw = s.get(edits.ON_DRAW)   # and ON_DRAW's
+            new_draw = {k: v for k, v in draw.items() if k.startswith("t")} if draw else None
             for n, p in enumerate(s.get("pts") or []):
                 if (i, n) in hidden:
                     continue
                 if old_ed and str(n) in old_ed:
                     new_ed[str(len(pts))] = old_ed[str(n)]
+                if draw and str(n) in draw:
+                    new_draw[str(len(pts))] = draw[str(n)]
                 if (i, n) in same:
                     marks[str(len(pts))] = same[(i, n)]
                 pts.append(merged.get((i, n), p))
@@ -935,6 +955,8 @@ def apply(db, pid, data):
             s = {**s, "pts": pts, "n": len(pts)}
             if marks:
                 s["same"] = marks
+            if draw:
+                s[edits.ON_DRAW] = new_draw
             if new_ed is not None:
                 if new_ed:
                     s[edits.EDITED_DAY] = new_ed

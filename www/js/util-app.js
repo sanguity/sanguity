@@ -166,7 +166,8 @@ function savedCats(s) {
    not its import's other draw's that day)}]; series: lab series, a point's
    import p.imp where several are joined (same.js), else the series'; a result that came twice shown once (same.js
    joinSeries, #825) each of its imports' draws' (p.also), but those whose copy's reports were hidden by hand (p.off,
-   #950: on no draw, as no draw's drawer shows them). ts(p) a point's time, day(t) its day. -> Map(draw id ->
+   #950: on no draw, as no draw's drawer shows them). One the records say the draw of (p.draw: [[import, its draw]],
+   server/drawdates.py) is that one's. ts(p) a point's time, day(t) its day. -> Map(draw id ->
    [[series, point]]) */
 function labDraws(draws, series, ts, day) {
   const out = new Map(), by = new Map(), held = new Map(), fold = new Map(), add = (m, k, x) => (m.get(k) || m.set(k, []).get(k)).push(x);
@@ -180,9 +181,10 @@ function labDraws(draws, series, ts, day) {
   for (const s of series) for (const p of s.pts) {
     const t = ts(p), d = day(t), imps = [p.imp ?? s.imp, ...(p.also || [])].filter(i => !p.off?.includes(i));
     if (p.off && !imps.length) continue;   // its reports hidden by hand (#950, same.js p.off): on no lab day, in Labs still
-    const at = new Set(imps.map(i => fold.get(d + "\u001f" + i + "\u001f" + s.name) || held.get(d + "\u001f" + i) || by.get(d + "\u001f" + i))
-      .filter(Boolean).map(m => pick(m, t)));
-    for (const e of at.size ? at : by.get(d) || []) out.get(e.id).push([s, p]);
+    const own = (p.draw || []).filter(([i, id]) => out.has(id) && !p.off?.includes(i)), left = imps.filter(i => !own.some(x => x[0] === i));
+    const at = new Set(left.map(i => fold.get(d + "\u001f" + i + "\u001f" + s.name) || held.get(d + "\u001f" + i) || by.get(d + "\u001f" + i))
+      .filter(Boolean).map(m => pick(m, t).id).concat(own.map(x => x[1])));
+    for (const id of at.size ? at : (by.get(d) || []).map(e => e.id)) out.get(id).push([s, p]);
   }
   return out;
 }

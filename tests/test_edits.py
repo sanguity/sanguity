@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crossmatch, crypto, db as dbm, edits, export, fhir_export, main, profiles as prof, records   # noqa: E402
+from server import accounts, crossmatch, crypto, db as dbm, edits, export, fhir_export, main, profiles as prof, ranges, records, summary   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
@@ -1168,37 +1168,51 @@ class Edits(unittest.TestCase):
         self.assertIsNotNone(kept)
         self.assertEqual(self._dated(pid)[0], {"Glucose": ["2028-03-04T08:30:00"], "Hemoglobin": ["2026-03-10T08:30:00"]})
 
-    def _file_two_draws(self):
-        """A profile with two reports of one import's morning and evening on Nov 20 and one of its Sep 15 -> (its id, {title: event id})"""
+    def _file_two_draws(self, zone="", sources=("fhir",)):
+        """A profile with two reports of one import's morning and evening on Nov 20 and one of its Sep 15, each time's end
+        zone, the same again from each other source -> (its id, {title or "draw" or "early draw": event id, the first
+        source's}, the same of the last)."""
         def report(n, t, title, rows):
-            return ({"id": n, "t": t, "k": "labitem", "title": title, "sub": "", "key": f"li:{n}"},
+            return ({"id": n, "t": t + zone, "k": "labitem", "title": title, "sub": "", "key": f"li:{n}"},
                     {"type": "result", "order": title, "rows": [[a, b, "mg/dL", "", ""] for a, b in rows]})
         got = {2: report(2, "2025-11-20T08:00:00", "Morning", [("Glucose", "95"), ("Remark", "Hemolyzed")]),
                3: report(3, "2025-11-20T22:00:00", "Evening", [("Glucose", "95")]), 5: report(5, "2025-09-15T07:00:00", "Earlier", [("Glucose", "88")])}
-        data = {"events": [{"id": 1, "t": "2025-11-20T08:00:00", "k": "lab", "title": "x", "sub": "", "key": "l:1"},
-                           {"id": 4, "t": "2025-09-15T07:00:00", "k": "lab", "title": "x", "sub": "", "key": "l:4"}, *(e for e, _ in got.values())],
+        data = {"events": [{"id": 1, "t": "2025-11-20T08:00:00" + zone, "k": "lab", "title": "x", "sub": "", "key": "l:1"},
+                           {"id": 4, "t": "2025-09-15T07:00:00" + zone, "k": "lab", "title": "x", "sub": "", "key": "l:4"}, *(e for e, _ in got.values())],
                 "details": {"1": {"type": "labday", "ids": [2, 3]}, "4": {"type": "labday", "ids": [5]}, **{str(n): d for n, (_, d) in got.items()}},
                 "labs": [{"name": "Glucose", "unit": "mg/dL", "key": "s:g", "n": 3, "pts": [
-                    ["2025-09-15T07:00:00", 88, None, None, "", "88", "lab"], ["2025-11-20T08:00:00", 95, None, None, "", "95", "lab"],
-                    ["2025-11-20T22:00:00", 95, None, None, "", "95", "lab"]]},
-                         {"name": "Remark", "unit": "mg/dL", "key": "s:r", "n": 0, "pts": [], "txt": [["2025-11-20T08:00:00", "Hemolyzed"]]}], "costs": []}
+                    ["2025-09-15T07:00:00" + zone, 88, None, None, "", "88", "lab"], ["2025-11-20T08:00:00" + zone, 95, None, None, "", "95", "lab"],
+                    ["2025-11-20T22:00:00" + zone, 95, None, None, "", "95", "lab"]]},
+                         {"name": "Remark", "unit": "mg/dL", "key": "s:r", "n": 0, "pts": [], "txt": [["2025-11-20T08:00:00" + zone, "Hemolyzed"]]}], "costs": []}
         db = dbm.connect()
         with dbm.transaction(db):
             uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
             pid = prof.create_profile(db, "Two draws (fictional)", owner_id=uid)
-            records.store(db, pid, data, "upload", "fhir")
+            imps = [records.store(db, pid, json.loads(json.dumps(data).replace('"key": "', f'"key": "{src}:')), "upload", src) for src in sources]
         db.close()
         self.addCleanup(lambda: (d := dbm.connect(), d.execute("DELETE FROM profiles WHERE id=?", (pid,)), d.close()))
-        ids = {e["title"]: e["id"] for e in self._assembled(pid)["events"] if e["k"] == "labitem"}
-        return pid, {**ids, "draw": next(e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab" and e["t"][:7] == "2025-11")}
+        events = self._assembled(pid)["events"]
+        ids = [{e["title"] if e["k"] == "labitem" else "draw" if "2025-11" in e["t"] else "early draw": e["id"] for e in events if e["imp"] == i} for i in imps]
+        return pid, ids[0], ids[-1]
 
-    def test_a_report_moved_joins_the_day_it_goes_to_and_leaves_the_rest(self):
-        pid, ids = self._file_two_draws()
+    def _lab_days(self, pid):
+        """{lab day id: [its reports' titles]} of a profile's records, their lab days holding together."""
+        data = self._assembled(pid)
+        self.assertEqual(crossmatch.lab_faults(data), [])
+        title = {e["id"]: e["title"] for e in data["events"]}
+        return {e["id"]: sorted(title[i] for i in data["details"][str(e["id"])]["ids"]) for e in data["events"] if e["k"] == "lab"}
+
+    def test_a_report_moved_leaves_the_rest(self):
+        pid, ids, _ = self._file_two_draws()
         before = self._assembled(pid)
         eid = self._draw(pid, event=ids["Evening"], t="2025-09-15T22:00")["id"]
         got, days = self._dated(pid)
         self.assertEqual(got["Glucose"], ["2025-09-15T07:00:00", "2025-09-15T22:00:00", "2025-11-20T08:00:00"], "the evening's 95 alone")
-        self.assertEqual(days, {("lab", "2025-09-15"): 1, ("labitem", "2025-09-15"): 2, ("lab", "2025-11-20"): 1, ("labitem", "2025-11-20"): 1})
+        self.assertEqual(days, {("lab", "2025-09-15"): 2, ("labitem", "2025-09-15"): 2, ("lab", "2025-11-20"): 1, ("labitem", "2025-11-20"): 1})
+        # the other, too: its lab day goes along, as it holds no more
+        two = self._draw(pid, event=ids["Morning"], t="2025-09-15T08:00")["id"]
+        self.assertEqual(self._lab_days(pid), {ids["early draw"]: ["Earlier"], ids["draw"]: ["Evening", "Morning"]})
+        self._undo(pid, "edits", two)
         self._undo(pid, "edits", eid)
         self.assertEqual(self._assembled(pid), before)
         # the whole draw, its clock 5 hours on: the evening's stays on the draw's day, by its own clock
@@ -1207,13 +1221,69 @@ class Edits(unittest.TestCase):
         self._undo(pid, "edits", eid)
         self.assertEqual(self._assembled(pid), before)
 
-    def test_a_merged_draws_date_moves_both_ones_results(self):
-        pid, a, b = self._two_sources(other="2025-03-15")
-        draws = {e["imp"]: e["id"] for e in self._assembled(pid)["events"] if e["k"] == "lab"}
-        self._draw(pid, "merge", event=draws[a], other=draws[b])
-        self._draw(pid, event=draws[a], t="2025-01-10T08:00")
-        self.assertEqual(self._dated(pid)[0], {"Glucose": ["2025-01-10T08:00:00", "2025-01-11T08:00:00"], "Hemoglobin": ["2025-01-11T08:00:00"]},
-                         "a day apart, as they were")
+    def test_a_draw_moved_onto_anothers_day_leaves_both_as_they_are(self):
+        """The draw already there was dropped, or took the moved one's reports: its name, and a hide of either, went with it."""
+        pid, ids, _ = self._file_two_draws()
+        both = {ids["early draw"]: ["Earlier"], ids["draw"]: ["Evening", "Morning"]}
+        for e, title in (("early draw", "In September"), ("draw", "In November")):
+            self._draw(pid, "rename", event=ids[e], title=title)
+        self._draw(pid, event=ids["draw"], t="2025-09-15T08:00")
+        self.assertEqual(self._lab_days(pid), both)
+        self.assertEqual({e["id"]: e["title"] for e in self._assembled(pid)["events"] if e["k"] == "lab"},
+                         {ids["early draw"]: "In September", ids["draw"]: "In November"})
+        self.assertEqual(self._dated(pid)[0]["Glucose"], ["2025-09-15T07:00:00", "2025-09-15T08:00:00", "2025-09-15T22:00:00"])
+        for hide in both:   # one hide hides one
+            eid = self._draw(pid, "hide", event=hide)["id"]
+            self.assertEqual(self._lab_days(pid), {i: x for i, x in both.items() if i != hide})
+            self._undo(pid, "edits", eid)
+        self.assertEqual(self._lab_days(pid), both)
+
+    def test_a_hidden_draw_stays_hidden_when_another_moves(self):
+        pid, ids, _ = self._file_two_draws()
+        self._draw(pid, "hide", event=ids["early draw"])
+        self._draw(pid, event=ids["Evening"], t="2025-09-15T22:00")
+        self._draw(pid, event=ids["Morning"], t="2025-09-15T08:00")
+        self.assertEqual(self._lab_days(pid), {ids["draw"]: ["Evening", "Morning"]})
+
+    def test_a_result_moved_then_its_draw_keeps_the_draw_there(self):
+        pid, ids, _ = self._file_two_draws()
+        self._draw(pid, "rename", event=ids["early draw"], title="In September")
+        glu = next(s for s in self._assembled(pid)["labs"] if s["name"] == "Glucose")
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", json={"imp": glu["imp"], "test": "Glucose", "unit": "mg/dL",
+                                                                           "t": "2025-11-20T22:00:00", "value": "95", "day": "2025-09-15"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self._draw(pid, event=ids["draw"], t="2025-09-15T08:00")
+        self.assertEqual(self._dated(pid)[0]["Glucose"], ["2025-09-15T07:00:00", "2025-09-15T08:00:00", "2025-09-15T22:00:00"])
+        self.assertIn("In September", {e["title"] for e in self._assembled(pid)["events"] if e["k"] == "lab"})
+
+    def test_a_merged_draw_moves_only_from_the_same_day(self):
+        """One from another day, folded into the draw by hand, had its own right dates moved with it."""
+        pid, ids, _ = self._file_two_draws()
+        merge = self._draw(pid, "merge", event=ids["draw"], other=ids["early draw"])["id"]
+        date = self._draw(pid, event=ids["draw"], t="2025-10-01T08:00")["id"]
+        self.assertEqual(self._dated(pid)[0]["Glucose"], ["2025-09-15T07:00:00", "2025-10-01T08:00:00", "2025-10-01T22:00:00"])
+        self._undo(pid, "edits", date)
+        self._undo(pid, "edits", merge)
+        self._draw(pid, "merge", event=ids["Morning"], other=ids["Evening"])   # two reports of one day: both
+        self._draw(pid, event=ids["Morning"], t="2025-10-01T08:00")
+        self.assertEqual(self._dated(pid)[0]["Glucose"], ["2025-09-15T07:00:00", "2025-10-01T08:00:00", "2025-10-01T22:00:00"])
+
+    def test_a_hidden_copy_of_a_moved_draw_stays_one_result(self):
+        """The same results from two files, one file's draw hidden and the other's date fixed: each was shown twice in the visit summary, on both days."""
+        pid, a, b = self._file_two_draws(sources=("fhir", "csv"))
+        shown = lambda: [p["t"] for p in summary._series(self._assembled(pid), ranges.config({}))["Glucose"]["pts"]]   # noqa: E731
+        self.assertEqual(len(shown()), 3)
+        self._draw(pid, "hide", event=b["draw"])
+        self._draw(pid, event=a["draw"], t="2025-10-01T08:00")
+        self.assertEqual(shown(), ["2025-09-15T07:00:00", "2025-10-01T08:00:00", "2025-10-01T22:00:00"])
+        self.assertEqual(crossmatch.lab_faults(self._assembled(pid)), [])
+
+    def test_a_draws_results_stay_as_far_from_it_across_offsets(self):
+        """A file whose times are UTC's: the draw took the time typed, its results that time in UTC, hours or a day away."""
+        pid, ids, _ = self._file_two_draws(zone="+00:00")
+        self._draw(pid, event=ids["draw"], t="2025-10-01T19:00")
+        got = self._dated(pid)[0]["Glucose"]
+        self.assertEqual(got, ["2025-09-15T07:00:00+00:00", "2025-10-01T19:00:00", "2025-10-02T09:00:00"], "14 hours apart, as they were")
 
     def test_a_draws_date_fixed_with_odd_records_still_loads(self):
         """A lab day that lists nothing, or times that read as none: the report goes where it's sent, or the edit is
@@ -1587,6 +1657,20 @@ class FixTheDateOnThePage(unittest.TestCase):
         rows = [["Glucose", "95", "mg/dL", "70-99", ""], ["Culture", "Negative", "", "", ""]]
         got = self.moves([glucose, culture], [{"t": f"2025-03-14T{h}:00:00", "imp": 1, "rows": rows} for h in ("08", "20")])
         self.assertEqual(got, [["2025-03-14T08:00:00"] * 2, ["2025-03-14T20:00:00"] * 2])
+
+    def test_two_draws_on_one_day_each_count_their_own(self):
+        """Fix date can put two of an import's draws on one day: a result marked with its own (onDraw) is that one's badge's
+        alone, whatever else has its test, one brought twice (joinSeries) each copy's own, a hidden one's none."""
+        t = "2025-09-15T08:00:00"
+        series = [{"name": "Glucose", "unit": "mg/dL", "imp": 1, "pts": [[t, 95, None, None, "", "95"], [t, 88, None, None, "", "88"], [t, 70, None, None, "", "70"]],
+                   "onDraw": {"0": 11, "1": 12, "2": 0}, "unlisted": {"2": 1}},
+                  {"name": "Glucose", "unit": "mg/dL", "imp": 2, "pts": [[t, 95, None, None, "", "95"]], "onDraw": {"0": 21}}]
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+            lab_draws = re.search(r"^function labDraws\(.*?^\}\n", f.read(), re.S | re.M).group(0)
+        draws = [{"id": i, "imp": m, "ts": 0, "at": [0], "items": [[0, m]], "folded": []} for i, m in ((11, 1), (12, 1), (21, 2), (22, 2))]
+        got = page_js("(S => (S.forEach(s => s.pts.forEach(p => { p.ts = 0; })), [...labDraws(%s, joinSeries(S), p => p.ts, () => 'd')]"
+                      ".map(([id, ps]) => [id, ps.map(([, p]) => p[5])])))(%s)" % (json.dumps(draws), json.dumps(series)), ["same.js"], lab_draws)
+        self.assertEqual(got, [[11, ["95"]], [12, ["88"]], [21, ["95"]], [22, []]])
 
     def test_a_row_never_moves_another_days_or_another_value(self):
         culture = {"name": "Culture", "unit": "", "imp": 1, "pts": [], "txt": [["2025-06-14T15:00:00+00:00", "Negative"]]}
