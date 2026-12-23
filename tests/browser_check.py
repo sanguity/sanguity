@@ -21763,8 +21763,8 @@ def doc_rules_1402_check(check, browser, base, cookies):
         js(DROP1400_JS, ["#view-documents", [b64_1400(f"{stmt}.pdf", pdf1400(f"{stmt} letterhead"), "application/pdf")]])
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         page.click("#docAddGo")
-        page.wait_for_function(f"!docAddUI && docRows().length === {len(titles) + 1}", timeout=30000)
-        stmt_doc = js(f"docRows().map(r => r.doc).find(d => !{json.dumps(list(docs.values()))}.includes(d))")
+        # (its id with the row, in one go: the list is empty for a moment while the page reads what the rule set)
+        stmt_doc = page.wait_for_function(f"!docAddUI && docRows().length === {len(titles) + 1} && docRows().map(r => r.doc).find(d => !{json.dumps(list(docs.values()))}.includes(d))", timeout=30000).json_value()
         for _ in range(150):   # (its run: the thread's next turn after the Add)
             ran = sdb.execute("SELECT rules_run FROM documents WHERE id=?", (stmt_doc,)).fetchone()
             if ran and ran[0] == 2:
