@@ -704,6 +704,27 @@ class Suggesting(unittest.TestCase):
         self.assertEqual(docsuggest.title("Dana Rivera"), "Dana Rivera", "no name known")
         self.assertEqual(docsuggest.suggest("Patient: Dana Rivera\nCrown appointment", [], T, {}, me), {"title": "Crown appointment"})
 
+    def test_the_name_as_letters_and_forms_write_it_is_never_the_title(self):
+        def t(text, me="Dana Rivera"):
+            return docsuggest.title(text + "\nCrown appointment", person=me)
+        for line in ("Dana Marie Rivera", "RIVERA, DANA MARIE", "Patient: Dana Marie Rivera", "Dana Anne Marie Rivera",
+                     "To: Dana Rivera", "Attn: Dana Rivera", "Re: Patient Dana Rivera", "Patient's name: Dana Rivera",
+                     "Patient\u2019s name: Dana Rivera", "Name of patient: Dana Rivera", "Subscriber: Dana Rivera",
+                     "Subscriber (name): Dana Rivera", "Insured: Dana Rivera", "Regarding: Dana Rivera",
+                     "Dear Mr. and Mrs. Rivera,", "Patient: Dana Rivera Age: 44", "Patient: Dana Rivera Sex: F",
+                     "Member name:", "Patient's name:", "Name of patient:", "Member name:\n\nDana Rivera"):
+            self.assertEqual(t(line), "Crown appointment", line)
+        for me, line in (("Jos\u00e9 N\u00fa\u00f1ez", "Jose Nunez"), ("Jose Nunez", "Patient: Jos\u00e9 N\u00fa\u00f1ez"),
+                         ("Jos\u00e9 N\u00fa\u00f1ez", "Jose\u0301 Nu\u0301n\u0303ez"),
+                         ("Dana", "Patient: Rivera, Dana"), ("Dana", "Member name:\nRivera, Dana"),
+                         ("Dana Rivera (me)", "Dana Marie Rivera")):
+            self.assertEqual(t(line, me), "Crown appointment", (me, line))
+        for line in ("Dana Rivera visit summary", "Rivera Dental Care", "Rivera Dana Dental Care", "Patient instructions",
+                     "Member ID card", "To do before surgery", "Dear patient", "Re: crown appointment",
+                     "Dana Rivera Age Related Changes", "Insured amounts explained"):
+            self.assertEqual(docsuggest.title(line, person="Dana Rivera"), line)
+        self.assertEqual(docsuggest.title("Welcome, Dana", person="Dana"), "Welcome, Dana", "no label: not known to be a surname")
+
     def test_what_the_document_has_already_is_left_out(self):
         text = "Crown appointment\nSeen 10/26/2026 by Dr. Lin"
         self.assertEqual(docsuggest.suggest(text, NAMES, T, {"title": "crown appointment", "date": "2026-10-26", "from": ""}),
