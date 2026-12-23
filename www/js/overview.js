@@ -1,6 +1,8 @@
 /* Sanguity · Overview tab.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
+/* a record that says there's no known allergy (server/problems.py's codes and words): listed as recorded, never counted as one */
+const ovNoneKnown = p => ["716186003", "409137002", "429625007", "428607008"].includes(String(p.code || "")) || /^\s*(no known|nka\b|nkda\b|no allerg)/i.test(p.substance || (p.name || "").replace(/^Allergy:\s*/, ""));
 /* ---------------------------------------------------------------- overview */
 // hint text built from the data, so no provider or insurer names live in the page
 const listOf = (xs, sep = " and ") => { const u = [...new Set(xs.filter(Boolean))]; return u.length < 2 ? (u[0] || "") : u.slice(0, -1).join(", ") + sep + u.at(-1); };
@@ -603,7 +605,7 @@ function ovRecord() {
   const ended = s => /^(resolved|inactive|refuted|entered in error)$/i.test(s || "");
   const allergies = (DATA.problems || []).filter(p => p.type === "Allergy" && !ended(p.status));
   if (allergies.length) {
-    const ac = el("div", {class: "card", id: "ovAllergies"}, el("h2", {text: `Allergies and intolerances (${allergies.length})`}),
+    const ac = el("div", {class: "card", id: "ovAllergies"}, el("h2", {text: `Allergies and intolerances (${allergies.length - allergies.filter(ovNoneKnown).length})`}),
       listOf(allergies.map(p => p.src)) ? el("p", {class: "hint", text: "As recorded by " + listOf(allergies.map(p => p.src))}) : null);
     for (const p of allergies) ac.append(el("div", {class: "ov-row still"},
       el("span", {class: "n plain", text: p.substance || p.name.replace(/^Allergy: /, "")}),
