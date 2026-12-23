@@ -1543,6 +1543,28 @@ class Plain(unittest.TestCase):
         self.assertEqual((out["choice"]["read"], out["choice"]["kept"], out["choice"]["left_out"]), (5, 3, [{"n": 2, "what": "listed twice in the upload"}]))
         self.assertEqual(out["warnings"], ["Left out 2 payments that another file of this upload has too."])
 
+    def test_contributions_are_no_payments(self):
+        """An HSA's export with more contributions than payments: its payments are payments, the money put in is left out and
+        said, and never decides which sign is money out; a clinic's deposit is a payment, and a row chosen by hand is kept."""
+        head, paid = "Date,Description,Amount\n", "2026-02-03,Lakeside Clinic (fictional),{0}40.00\n2026-03-03,Corner Pharmacy (fictional),{0}10.00\n"
+        for what in ("Employer contribution", "HSA deposit", "Deposit", "Payroll direct deposit"):
+            rows = "".join(f"2026-0{m}-01,{what},150.00\n" for m in range(1, 7))
+            for sign in ("-", ""):
+                with self.subTest(what, sign=sign):
+                    out = self.pc.parse(self.write(head + rows + paid.format(sign)))
+                    self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0])
+                    self.assertEqual(out["choice"]["left_out"], [{"n": 6, "what": "that say contribution or deposit"}])
+                    self.assertEqual(out["choices"]["total"], 8, "Change still offers them")
+                    (w,) = [w for w in out["warnings"] if "contribution" in w]
+                    self.assertTrue(w.startswith("Left out 6 rows of money in that say contribution or deposit"), w)
+        out = self.pc.parse(self.write("Date,Description,Amount,Transaction Type\n2026-01-01,Example Bank,150.00,Deposit\n2026-02-03,Lakeside Clinic (fictional),40.00,Debit\n"
+                                       "2026-02-09,Lakeside Clinic (fictional) refund,15.00,Deposit\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, -15.0], "a deposit that is a refund is one")
+        out = self.pc.parse(self.write(head + "2026-02-03,Deposit for a crown (fictional dentist),200.00\n2026-02-04,Lakeside Clinic (fictional),40.00\n"))
+        self.assertEqual(([p["amount"] for p in self.pays(out)], out["warnings"]), ([200.0, 40.0], []))
+        out = self.pc.parse(self.write(head + "2026-02-03,Patient contribution (fictional),20.00\n"), choose={"all": False, "words": ["contribution"]})
+        self.assertEqual([p["amount"] for p in self.pays(out)], [20.0], "chosen by its words")
+
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})
         self.assertEqual((self.pays(out), out["choice"]["kept"], out["choice"]["read"]), ([], 0, 5))
