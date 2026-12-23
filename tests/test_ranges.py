@@ -2012,6 +2012,11 @@ class OverviewSaysTrue(unittest.TestCase):
             src = f.read()
         return "\n".join(re.search(rf"^function {n}\(.*?^}}", src, re.S | re.M).group() for n in fns)
 
+    def test_two_results_draw_no_lone_dot_as_a_trend(self):
+        got = page_js("""[2, 3].map(n => { const pts = Array.from({length: n}, (_, i) => Object.assign([null, 2 + i / 10, 1.6, 2.6, "", String(2 + i / 10)], {ts: Date.parse("2026-11-0" + (i + 1))}));
+          let drawn; ckSpark = p => { drawn = p.length; return {querySelector: () => null}; }; labPosStrip = () => null; labLedgerCells({unit: "mg/dL", pts}, pts.at(-1), pts.at(-2)); return drawn; })""", SAY_FILES, "var ckSpark;" + SAY_PAGE)
+        self.assertEqual(got, [0, 3])
+
     def test_a_range_off_a_charts_scale_is_still_said(self):
         """Cholesterol 231 to 260, range up to 200, on an axis from 228: the range's words stand at the plot's foot; at its top where it's above."""
         got = page_js("""(() => { var ckK = () => 1, said = []; %s
