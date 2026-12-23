@@ -405,6 +405,21 @@ class ShareLinks(unittest.TestCase):
                            ("Amlodipine 5 mg-benazepril 20 mg", "Amlodipine-benazepril"), ("Laterol", "Laterol"), ("40 mg", "Medication"), ("", "Medication")):
             self.assertEqual(medications.bare_name(name), bare)
 
+    def test_a_change_typed_in_after_the_links_last_day_is_shown_and_the_form_says_so(self):
+        pid = self.records_of("Typed since (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [], "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Recordol", "sub": ""}],
+            "details": {"1": {"instructions": "One daily", "status": "Active"}}})
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"}, {"key": "recordol", "strength": "20 mg", "dose": "Two daily"})
+        finally:
+            db.close()
+        m = self.view(self.make(pid=pid, sections=["medications"], to=D(-50))[0]).json()["medications"]
+        self.assertEqual([(x["strength"], x["instructions"]) for x in m], [("20 mg", "Two daily")])
+        line = {s["id"]: s["what"] for s in self.c["robin"].get(f"/api/profiles/{pid}/links").json()["sections"]}["medications"]
+        self.assertTrue(line.endswith("as it was on the last of them, with any change typed in to it since"), line)
+
     def test_a_stay_that_ended_after_the_links_last_day_shows_no_later_day(self):
         told = [{"id": 90, "t": D(-30) + "T00:00:00", "end": D(-28) + "T23:59:00", "k": "stay", "title": "Told from results",
                  "sub": f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"}]   # (a source with no admissions, importers/common.py)

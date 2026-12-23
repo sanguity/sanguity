@@ -36,9 +36,11 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
              for it (#1648), offered beside it. The owner's list says where a test shown has some in a unit the link
              doesn't show (other_units); the link never does (_picked)
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
-             are also only those from the day of the view on. With a "to", nothing shown is later than it: a medication
-             reads as it was that day (medications.as_on), a stay that ended after it has no end (_stay_then), and a target set
-             after it is left out. Days and times are those of the owner who made the link
+             are also only those from the day of the view on. With a "to", what the records say after
+             it isn't shown: a medication reads as it was that day (medications.as_on), a dose and a journal entry name it so
+             (_named_then), a stay that ended after it has no end (_stay_then), and a target set after it is left out.
+             A medication's change typed in since is shown: it may be a correction of what was so then, which can't be
+             told from a later change. Insurance cards have no date and show as they are now. Days and times are those of the owner who made the link
              (their time zone, #1671), as their pages say them; a time worked out in it says its offset ("UTC−8"),
              never the zone, whose name can tell the maker's city.
   seenAs     (#1678) the name the link's page is headed by, where its maker gave one other than the profile's;
@@ -73,7 +75,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
                 "a trend line and a chart of each test's history, all in the unit shown"),   # (#302; no issue number in the words, #650; #1236: a result in words, no
                 # longer than it was: one more line under the heading moved a printed year's page breaks, #501)
     ("medications", "Medications", "the name and its status in the records, its strength, the instructions, and the dates it was started "
-                    "and stopped; each one taken in the dates chosen, so one started before them is listed too, as it was on the last of them"),
+                    "and stopped; each one taken in the dates chosen, so one started before them is listed too, as it was on the last of them, with any change typed in to it since"),
     ("procedures", "Procedures, imaging and reports", "the date, the kind (procedure, imaging or report) and the title only: "
                    "not who did it or where, not the reports' text, and no documents"),
     ("appointments", "Upcoming appointments", "the date and time, the title, with whom and where"),
