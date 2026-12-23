@@ -150,6 +150,14 @@ class HouseholdSection(unittest.TestCase):
             self.assertIn(w, got["words"])
         self.assertNotRegex(got["words"], r"(?i)\b(due|should|overdue|missed)\b")
 
+    def test_each_doses_buttons_are_shown_once(self):
+        """Mark taken late and Mark skipped are drawn as buttons and under the \u22ef, a stylesheet showing one or the other by
+        the page's width: one that household.html loads"""
+        html = open(os.path.join(ROOT, "www", "household.html"), encoding="utf-8").read()
+        css = "".join(open(os.path.join(ROOT, "www", f), encoding="utf-8").read() for f in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html))
+        self.assertRegex(css, r"@media not \(max-width:700px\)\{ \.dose-narrow\{display:none\} \}")
+        self.assertRegex(css, r"@media \(max-width:700px\)\{\s*\.dose-wide\{display:none\}")
+
     def test_a_viewers_section_says_why_and_changes_nothing(self):
         expr = "(() => {" + BEN + """
           const s = hhSection({...P, role: "viewer"}, {day: "2026-12-11"});

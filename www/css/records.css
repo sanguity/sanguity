@@ -511,14 +511,6 @@ details.res summary .res-t{font-family:var(--font-ui,system-ui,sans-serif)}
    break-word with max-width keeps an ordinary word whole (#1365): only a word wider than its row is broken */
 #view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:break-word;max-width:100%}
 #view-medications :is(.ov-row,.dose-row,li){min-width:0}
-/* (#1291) Today: all three buttons beside each dose; on a phone, each dose one line as the Overview's (#440): its time,
-   its name, Taken and the ⋯ with Taken late and Skipped (medlog.js todayDoses), every dose still listed */
-@media not (max-width:700px){ #medToday .dose-narrow{display:none} }
-@media (max-width:700px){
-  #medToday .dose-wide{display:none}
-  #medToday .dose-slot{flex-basis:64px}
-  #medToday :not(.logged)>.dose-med{flex-basis:min-content}   /* its longest word is its least room: where that and the time and buttons don't fit one line, the name goes on a line of its own, breaking at spaces (#1365); with doses logged, they wrap under it, as on the Overview */
-}
 #medToday>.dose-week{font-weight:var(--fw-regular);color:var(--muted);font-size:var(--fs-3)}   /* this week's count in the card's hint style */
 /* ---- a medication's schedule and its reminders (#1094, #162, meds.js) */
 .mr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2)}
