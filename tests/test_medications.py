@@ -18,6 +18,7 @@ os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records
 for d in ("records", "keys", "build", "config"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
@@ -187,6 +188,51 @@ class Rules(unittest.TestCase):
             med(2, "2025-04-01", "Fictorin 5 mg", instructions="Twice daily")))
         self.assertEqual([(s["from"], s["to"], s["stopped"]) for s in m["spans"]], [("2025-01-01", "2025-04-01", False), ("2025-04-01", None, False)])
         self.assertEqual(len(m["changes"]), 1)
+
+    def test_two_strengths_listed_as_active_are_both_current(self):
+        """A listing the records give as active isn't ended by a later one of another strength: which it is, taken together
+        or a dose changed, can't be told, so the summary and the card list both. One the records stopped, or one listed
+        again in its own strength, isn't."""
+        from server import summary
+        T1 = med(1, "2026-02-01", "Tacrolimus 1 mg capsule", instructions="2 capsules twice daily", status="Active", src="Clinic A")
+        T2 = med(2, "2026-03-10", "Tacrolimus 0.5 mg capsule", instructions="1 capsule every morning", status="Active", src="Clinic A")
+
+        def current(*rows, now="2026-11-29"):
+            data = records_of(*rows)
+            data["medications"] = medications.history(data)
+            return data["medications"][0], [(x["name"], x["instructions"], x["since"]) for x in summary._medications(data, now)]
+        m, got = current(T1, T2)
+        self.assertEqual(got, [("Tacrolimus 0.5 mg capsule", "1 capsule every morning", "2026-03-10"), ("Tacrolimus 1 mg capsule", "2 capsules twice daily", "2026-02-01")])
+        self.assertEqual((m["stop"], medications.current(m, "2026-11-29")), (None, True))
+        # the later one stopped: the first is still what's taken, by its own name, with no stop
+        m, got = current(med(1, "2026-01-05", "Warfarin 5 mg tablet", instructions="1 tablet daily", status="Active"),
+                         med(2, "2026-04-01", "Warfarin 1 mg tablet", instructions="1 tablet with the 5 mg", status="Stopped"))
+        self.assertEqual((got, m["name"], m["stop"], medications.current(m, "2026-11-29"), medications.gaps(m), medications.listed(m)["dose"]),
+                         ([("Warfarin 5 mg tablet", "1 tablet daily", "2026-01-05")], "Warfarin 5 mg tablet", None, True, [], "1 tablet daily"))
+        # with the same instructions: listed both, while the later one isn't stopped
+        same = {"instructions": "1 tablet daily", "status": "Active"}
+        self.assertEqual(len(current(med(1, "2026-01-05", "Warfarin 5 mg tablet", **same), med(2, "2026-04-01", "Warfarin 2 mg tablet", **same))[1]), 2)
+        # listed on one day; each listed again; an end of its own given
+        self.assertEqual(len(current(T1, ({**T2[0], "t": "2026-02-01"}, T2[1]))[1]), 2)
+        again = [({**e, "id": e["id"] + 2, "t": f"2026-0{4 + n}-01"}, d) for n, (e, d) in enumerate((T1, T2))]
+        self.assertEqual([x[2] for x in current(T1, T2, *again)[1]], ["2026-05-01", "2026-04-01"])
+        ends = (T1[0], {**T1[1], "end": "2026-06-30"})
+        self.assertEqual([len(current(ends, T2, now=d)[1]) for d in ("2026-06-01", "2026-07-01")], [2, 1])
+        # the page counts it as the server does
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            m = current(T1, T2)[0]
+            w = current(med(1, "2026-01-05", "Warfarin 5 mg tablet", instructions="1 tablet daily", status="Active"),
+                        med(2, "2026-04-01", "Warfarin 1 mg tablet", instructions="1 tablet with the 5 mg", status="Stopped"))[0]
+            both = json.dumps([m, w, current(ends, T2)[0]])
+            self.assertEqual(page_js(f"DATA.medications = {both}, medsLoad(), MEDS.map(m => [mrCurrent(m), mrStarted(m), medListed(m), mrOff(m, '2026-05-01')])",
+                                     ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"),
+                             [[True, True, "1 capsule every morning; also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily", False],
+                              [True, True, "1 tablet daily", False], [True, True, "1 capsule every morning", False]])
+        # replaced: stopped by the records, the same strength said another way, or none given to tell by
+        for a, b in (((T1[0], {**T1[1], "status": "Completed"}), T2), (T1, ({**T2[0], "title": "TACROLIMUS 1000MCG CAP"}, T2[1])),
+                     (T1, ({**T2[0], "title": "Tacrolimus capsule"}, T2[1]))):
+            self.assertEqual([x[0] for x in current(a, b)[1]], [b[0]["title"]])
 
     def test_fills_alone_and_hidden_records(self):
         data = records_of(med(1, "2025-01-01", "Examplomab 10 mg"), rx=[fill(2, "2025-02-01", "Fictazole 2 mg"), fill(3, "2025-03-01", "Fictazole 2 mg")])
@@ -820,6 +866,45 @@ class InTheRecords(unittest.TestCase):
             profiles.delete_profile(db, pid)
         finally:
             db.close()
+
+    def test_two_strengths_stopped_and_shared(self):
+        """Two strengths of a medication the records list as active: Stopped taking ends both, and Undo brings both back; a
+        share link, Household and the emergency card list both; with the later one stopped, it's current by the earlier
+        one: a schedule can be set, and Stopped taking ends it."""
+        from server import crypto, household, med_reminders, profiles, share_links, summary
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Two strengths (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(
+                med("a", "2026-02-01T08:00:00", "Fictorin 5 mg tablet", instructions="2 daily", status="Active", src="Fictional clinic"),
+                med("b", "2026-03-01T08:00:00", "Fictorin 1 mg tablet", instructions="1 at night", status="Active", src="Fictional clinic"),
+                med("c", "2026-02-01T08:00:00", "Placebex 5 mg tablet", instructions="1 daily", status="Active", src="Fictional clinic"),
+                med("d", "2026-04-01T08:00:00", "Placebex 1 mg tablet", instructions="1 for 2 weeks", status="Stopped", src="Fictional clinic")), "connection:9", fmt="fhir")
+        p = f"/api/profiles/{pid}"
+
+        def current():
+            return [x["name"] for x in summary._medications(self.c.get(p + "/data").json(), "2026-11-29")]
+        every = ["Fictorin 1 mg tablet", "Fictorin 5 mg tablet", "Placebex 5 mg tablet"]
+        self.assertEqual(current(), every)
+        self.assertEqual({k: m["current"] for k, m in med_reminders.current(db, pid).items()}, {"fictorin": True, "placebex": True})
+        self.assertTrue(all(household.started(m, "2026-11-29") for m in household._meds(db, pid, None).values()))
+        link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                "profile_name": "Two strengths (fictional)", "created_by": uid, "label": None, "expires": "", "created": ""}
+        self.assertEqual([x["name"] for x in share_links._build(db, link, "2026-11-29", None)["medications"]], every)
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "placebex", "times": ["21:00"], "days": ["mo"], "start": "2026-11-01"})
+        self.assertEqual(r.status_code, 201, r.text)
+        for key, left in (("fictorin", every[2:]), ("placebex", every[:2])):
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": key, "day": "2026-11-10"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(current(), left)
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": key, "day": "2026-11-11"}).status_code, 400, "stopped already")
+            (m,) = [m for m in self.c.get(p + "/data").json()["medications"] if m["key"] == key]
+            self.assertEqual(m["stop"], "2026-11-10")
+            self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": key, "was": r.json()["was"]}).status_code, 200)
+            self.assertEqual(current(), every)
+        profiles.delete_profile(db, pid)
+        db.close()
 
     def test_put_back_as_listed_after_started_again(self):   # #1531
         """Stopped taking, Started again and stopped again on a medication of the records, then Put back as listed: the

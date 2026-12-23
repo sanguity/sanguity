@@ -52,12 +52,11 @@ def _also(doses, need, logged, iso):
 
 
 def started(m, day):
-    """meds.js:327 mrStarted: a current medication (its latest span open) one of whose spans has started by day
-    ("YYYY-MM-DD") and hasn't ended before it."""
-    spans = m.get("spans") or []
-    if not spans or not spans[-1].get("open"):
-        return False
-    return any(not (s.get("from") and s["from"] > day) and (s.get("open") or not (s.get("to") and s["to"] < day)) for s in spans)
+    """meds.js mrStarted: a current medication (medications.current) one of whose spans has started by day ("YYYY-MM-DD")
+    and hasn't ended before it."""
+    from . import medications
+    return medications.current(m, day) and any(not (s.get("from") and s["from"] > day) and (medications.runs(s, day) or not (s.get("to") and s["to"] < day))
+                                               for s in m["spans"])
 
 
 def _off(m, iso):
@@ -159,7 +158,8 @@ def _meds(db, pid, rev, held=None):
     for m in data.get("medications") or []:
         if isinstance(m, dict) and m.get("key"):
             out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"),
-                             "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open"))}
+                             "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")),
+                                        **{k: x[k] for k in ("still", "until") if k in x}}
                                        for x in m.get("spans") or [] if isinstance(x, dict)],
                              "gaps": medications.gaps(m)}
     return out

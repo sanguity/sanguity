@@ -473,8 +473,12 @@ def _build(db, link, today, section):
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
             typed = _text((m.get("own") or m.get("change") or {}).get("strength"), 100)
             meds.append({"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
-                         "instructions": _text(spans[-1].get("dose")),
-                         "since": start, "until": stop, "status": _text(spans[-1].get("status"), 40)})
+                         "instructions": _text(medications.lead(spans).get("dose")),
+                         "since": start, "until": stop, "status": _text(medications.lead(spans).get("status"), 40)})
+            for s in medications.beside(spans):   # another strength the records list as active beside it: a row of its own
+                if not (scope["to"] and s["from"] > scope["to"]) and not (scope["from"] and s.get("until") and s["until"] < scope["from"]):
+                    meds.append({"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
+                                 "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)})
         out["medications"] = sorted(meds, key=lambda m: (m["name"].lower(), m["since"]))
     cfg = None
 

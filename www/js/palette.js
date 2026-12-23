@@ -199,7 +199,9 @@ const SgPalette = (() => {
   const health = () => onRecords ? (recs() && drawn() ? healthOf(DATA) : []) : REC?.health || [];
   /* the medications, each current or not as the Medications tab has it (meds.js mrCurrent); the current ones' names are
      Log a dose's words */
-  const medsOf = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.name && m.key).map(m => ({key: m.key, name: m.name, current: !!m.spans?.at?.(-1)?.open}));
+  const today = () => typeof zToday === "function" ? zToday() : new Date().toLocaleDateString("en-CA");
+  const runs = s => !!s && (!!s.open || (s.until ? s.until > today() : !!s.still));   // (meds.js medRuns: not on every page)
+  const medsOf = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.name && m.key).map(m => ({key: m.key, name: m.name, current: Array.isArray(m.spans) && m.spans.some(runs)}));
   const meds = () => onRecords ? (recs() ? medsOf(DATA.medications) : []) : REC?.meds || [];
   const medNames = () => meds().filter(m => m.current).map(m => m.name).join(" ");
 

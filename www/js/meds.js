@@ -31,7 +31,7 @@ function medsLoad() {
   });
 }
 /* where a span ends on screen: its last day, or today when the records give no end */
-const medEnd = s => s.te ?? Math.max(s.ts, Date.now());
+const medEnd = s => s.still ? s.until ? dayTs(s.until) : Math.max(s.ts, Date.now()) : s.te ?? Math.max(s.ts, Date.now());
 const medFrom = m => Math.min(...m.spans.map(s => s.ts), ...m.fills.map(f => f.ts));
 /* (refill 1) its fills but a pharmacy claim the insurer denied or replaced (void, medications.history): never its last
    fill, its count or a days' supply; its tick still drawn, and its history still lists it. A copy from before has no void */
@@ -42,7 +42,8 @@ const medTo = m => Math.max(...m.spans.map(medEnd), ...m.fills.map(f => f.ts), .
 const medsShown = (a, b, q = state.q) => MEDS.filter(m => (m.spans.length || m.fills.length) && medTo(m) >= a && medFrom(m) <= b && (!q || m._q.includes(q)));
 /* "5 Jan 2026 – 3 Mar 2026", "5 Jan 2026 – no end in the records", "stopped 5 Jan 2026 (no start or end date)" */
 function medSpanWhen(s) {
-  if (s.open) return `${fmtD(s.ts)} – no end in the records`;
+  if (s.open || (s.still && !s.until)) return `${fmtD(s.ts)} – no end in the records`;
+  if (s.still) return `${fmtD(s.ts)} – ${fmtD(dayTs(s.until))}`;
   if (s.stopped && s.to === s.from) return `${fmtD(s.ts)} · listed as ${(s.status || "stopped").toLowerCase()}, no end date`;
   return `${fmtD(s.ts)} – ${fmtD(s.te)}`;
 }
@@ -165,9 +166,9 @@ CHART_LAYERS.push({
    the medication over its own dates (medChart), then its listings, changes and fills as dated ledger rows (medDayRows).
    Its head says only what it is (Medication history, Your own entry), so the dates are said once */
 function medFind(m) {
-  const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = m.spans.at(-1), f = medLastFill(m), kept = medKept(m), k = kept.length;
+  const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = medLead(m), f = medLastFill(m), kept = medKept(m), k = kept.length;
   const out = [!m.spans.length ? "No listing in the records"
-    : last.open ? `${m.own ? "From" : "Listed since"} ${fmtD(s0.ts)} with no end ${m.own ? "date" : "in the records"}`
+    : last.open || (last.still && !last.until) ? `${m.own ? "From" : "Listed since"} ${fmtD(s0.ts)} with no end ${m.own ? "date" : "in the records"}`
     : m.stop ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)}; stopped ${fmtD(dayTs(m.stop))}`
     : last.te != null ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)} to ${fmtD(last.te)}` : `Listed since ${fmtD(s0.ts)}`];
   if (m.changes.length) out.push(n(m.changes.length, "dose change"));
@@ -328,10 +329,16 @@ const MR_DAYS = [["mo", "Mon", "Monday"], ["tu", "Tue", "Tuesday"], ["we", "Wed"
 const MR_MAX = 24;   // times a day on one line (server/med_reminders.TIMES_MAX)
 const mrAll = m => (Array.isArray(DATA.reminders) ? DATA.reminders : []).filter(r => r && r.med === m.key);
 const mrOf = m => mrAll(m).filter(r => !r.paused);
-const mrCurrent = m => !!m.spans.length && !!m.spans[m.spans.length - 1].open;
+/* whether a listing is current on a day (server/medications.runs): no end, or one the records say is active beside a later
+   strength ("still"), until its own end where it has one */
+const medRuns = (s, day = zToday()) => !!s.open || (s.until ? s.until > day : !!s.still);
+const mrCurrent = m => m.spans.some(s => medRuns(s));
+/* the listing a medication is known by (server/medications.lead), and the others current beside it */
+const medLead = m => { const last = m.spans.at(-1); return last?.stopped && m.spans.findLast(s => s.still) || last; };
+const medBeside = m => m.spans.filter(s => s !== medLead(m) && (s.still || s.open) && medRuns(s));
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
-const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (x.open || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)
+const mrStarted = m => mrCurrent(m) && m.spans.some(x => !(x.from > zToday()) && (medRuns(x) || !(x.to < zToday())));   // (a dose change dated ahead ends the span running now: that one still counts)
 const mrAnd = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
 function mrDays(days) {
   const k = MR_DAYS.map(d => d[0]).filter(d => days.includes(d)).join(",");
@@ -362,7 +369,7 @@ function mrState(r, m) {
 }
 /* (#1161) whether a day ("YYYY-MM-DD") falls between the times it was taken (after a span that stopped, before the
    next starts: Started again), when its schedule gives nothing (server/medications.gaps) */
-const mrOff = (m, day) => m.spans.some((s, i) => i > 0 && s.from > day && (p => p.stopped && p.to && p.to < day)(m.spans[i - 1]));
+const mrOff = (m, day) => !m.spans.some(s => s.still && s.from <= day && !(s.until && s.until < day)) && m.spans.some((s, i) => i > 0 && s.from > day && (p => p.stopped && p.to && p.to < day)(m.spans[i - 1]));
 /* the doses its schedule gives on a day ("YYYY-MM-DD"), by time: [{at, amount, unit}], two at one time two (medlog.js);
    none before the medication starts (#1412: a line set ahead of it, server/med_reminders.begins) */
 function mrDoses(m, day) {

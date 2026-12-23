@@ -34,7 +34,7 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 import json, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import bidi, calendar, crypto, medications, stale
+from . import bidi, calendar, clock, crypto, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -67,16 +67,15 @@ def _date(v, what):
 
 
 def current(db, pid):
-    """{key: medication} of the profile's medications (medications.history, edits applied), each with "current": the
-    records give no end for its latest listing."""
+    """{key: medication} of the profile's medications (medications.history, edits applied), each with "current"
+    (medications.current)."""
     from . import records
     body = records.served(db, pid)
     meds = (json.loads(body).get("medications") or []) if body else []
     out = {}
     for m in meds:
         if isinstance(m, dict) and m.get("key"):
-            spans = m.get("spans") or []
-            out[m["key"]] = {**m, "current": bool(spans) and bool(spans[-1].get("open"))}
+            out[m["key"]] = {**m, "current": medications.current(m, clock.today().isoformat())}
     return out
 
 

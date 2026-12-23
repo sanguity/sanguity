@@ -20,7 +20,7 @@
    the day it starts, after today (the Current row says "Starts", medStarts); never back across a gap */
 function medSince(m) {
   const s = m.spans, today = zToday();
-  let i = s.findLastIndex(x => !(x.from > today) && (x.open || x.to == null || !(x.to < today)));
+  let i = s.findLastIndex(x => !(x.from > today) && (medRuns(x, today) || x.to == null || !(x.to < today)));
   if (i < 0) { const next = s.find(x => x.from > today); return (next || s.at(-1)).ts; }
   while (i > 0 && (s[i - 1].te == null || s[i - 1].te >= s[i].ts - DAY)) i--;
   return s[i].ts;
@@ -30,13 +30,13 @@ const medStarts = m => `${mrStarted(m) ? "Since" : "Starts"} ${fmtD(medSince(m))
 const medLastFill = m => medKept(m).reduce((a, f) => !a || f.ts > a.ts ? f : a, null);   // (refill 1) never a void claim
 /* a Past row's dates: its last listing's, else its fills' (refill 1: those not void), else none */
 function medPastWhen(m) {
-  const s = m.spans.at(-1), kept = medKept(m);
+  const s = m.spans.findLast(x => x.stopped && x.to === m.stop) || m.spans.at(-1), kept = medKept(m);
   if (s) return [`${fmtD(m.spans[0].ts)} – ${s.te != null && s.to !== s.from ? fmtD(s.te) : "listed as " + (s.status || "stopped").toLowerCase()}`,
     ...(s.reason ? [` · Why it stopped: ${s.reason}`] : [])];   // (#1161) in the person's own words
   return kept.length ? [`pharmacy fills, ${fmtD(kept[0].ts)} – ${fmtD(medLastFill(m).ts)}`] : ["no pharmacy fill in the records"];
 }
-/* its latest listing's words, the name apart: "Take 1 tablet twice daily" */
-const medListed = m => { const s = m.spans.at(-1); return s ? [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ") : ""; };
+/* its listing's words, the name apart: "Take 1 tablet twice daily"; and each other strength the records list as active */
+const medListed = m => !m.spans.length ? "" : [medLead(m), ...medBeside(m)].map(s => [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ")).filter(Boolean).join("; also listed: ");
 /* its schedule now (#1094): "2 tablets at 8:00 AM every day; 8:00 PM on Mon and Fri (paused)", and "· no reminders"
    when none of it has Remind me on; "None" with none, or all ended */
 function medReminds(m) {
