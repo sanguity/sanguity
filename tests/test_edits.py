@@ -1658,6 +1658,11 @@ class FixTheDateOnThePage(unittest.TestCase):
         got = self.moves([glucose, culture], [{"t": f"2025-03-14T{h}:00:00", "imp": 1, "rows": rows} for h in ("08", "20")])
         self.assertEqual(got, [["2025-03-14T08:00:00"] * 2, ["2025-03-14T20:00:00"] * 2])
 
+    def test_a_merge_that_hides_a_document_says_so(self):
+        x = {"action": "merge", "was": {"title": "Visit"}, "other": {"title": "Letter"}, "value": {}}
+        got = page_js("[describeEdit(%s), describeEdit(%s)]" % (json.dumps(x), json.dumps({**x, "hides": True})), [], drawer_js("quoted", "describeEdit"))
+        self.assertEqual(got, ["“Letter” merged into “Visit”", "“Letter” merged into “Visit” · its document isn't shown; Undo brings it back"])
+
     def test_two_draws_on_one_day_each_count_their_own(self):
         """Fix date can put two of an import's draws on one day: a result marked with its own (onDraw) is that one's badge's
         alone, whatever else has its test, one brought twice (joinSeries) each copy's own, a hidden one's none."""
