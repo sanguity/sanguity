@@ -18106,6 +18106,17 @@ def household_double_check(check, browser, base, cookies):
         left = p2.evaluate("document.getElementById('sgStatus').textContent")
         check("…and one logged there, however slowly it's saved, leaves nothing saying “Saving…” to a screen reader (#1669)", "Saving" not in left, left)
         p2.unroute("**/api/profiles/1/medications/doses")
+        for d in logged(a):
+            mine(f"medications/doses/{d['id']}", "DELETE")
+        p2.reload()
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00']:not(.logged) .dose-quick", timeout=10000)
+        mine("medications/doses", "POST", {"med": a, "t": day + "T00:00", "status": "taken", "slot": "00:00"})   # (the owner, this page not knowing)
+        p2.click(f"#medToday [data-dose-row='{a} 00:00'] .dose-quick button:text-is('Mark taken')")
+        p2.wait_for_selector(f"#medToday [data-dose-row='{a} 00:00'].logged .dose-told", timeout=10000)
+        told = p2.inner_text(f"#medToday [data-dose-row='{a} 00:00'] .dose-told")
+        check("…and Today's doses on the records page: one someone else logged since it was shown isn't logged again, and is said at its row (#1669)",
+              told == said + " If you gave another, log it on its medication's page." and len(logged(a)) == 1, [told, len(logged(a))])
     finally:
         def tidy(what, f, *a):
             try:
