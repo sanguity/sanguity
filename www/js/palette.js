@@ -190,7 +190,7 @@ const SgPalette = (() => {
     const said = (what, p) => what + (p.status && !/^active$/i.test(p.status) ? " · " + p.status : "");
     for (const p of xs) if (p.type === "Allergy")
       add({ended: /^(resolved|inactive|refuted)$/i.test(p.status || ""), kind: "row", v: ["Allergies", p.substance || p.name.replace(/^Allergy: /, "")], title: p.substance || p.name.replace(/^Allergy: /, ""), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
-    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Problem", p), words: "problem list condition diagnosis"});
+    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Condition", p), words: "problem list problems condition diagnosis"});
     const rel = new Map();
     for (const f of Array.isArray(d?.familyHistory) ? d.familyHistory : []) if (f && f.relation) {
       const k = [f.relation, f.name].map(v => String(v || "").trim().toLowerCase()).join("|");

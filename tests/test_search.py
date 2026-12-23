@@ -68,8 +68,8 @@ class HealthRecord(unittest.TestCase):
         for records in (True, False):   # on the records page, and on another (from the API)
             got = search(["penicillin", "lymphoma", "anemia", "latex", "gout"], records, name="index.html" if records else "sources.html")
             mine = {q: [x for x in xs if x[0] == "Health record"] for q, xs in got.items()}
-            self.assertEqual(mine, {"penicillin": [["Health record", "Penicillin", "Allergy"]], "lymphoma": [["Health record", "Hodgkin lymphoma", "Problem"]],
-                                    "anemia": [["Health record", "Anemia", "Problem · Resolved"]], "latex": [], "gout": []},
+            self.assertEqual(mine, {"penicillin": [["Health record", "Penicillin", "Allergy"]], "lymphoma": [["Health record", "Hodgkin lymphoma", "Condition"]],
+                                    "anemia": [["Health record", "Anemia", "Condition · Resolved"]], "latex": [], "gout": []},
                              "each the Overview lists, once, with the status the record gives")
 
     def test_an_allergy_recorded_as_ended_is_said_to_be_on_file(self):
@@ -106,11 +106,11 @@ class HealthRecord(unittest.TestCase):
             RECORDS["problems"] = was
 
     def test_and_by_what_they_are(self):
-        got = search(["allergy", "allergies", "problem list", "diagnosis"])
+        got = search(["allergy", "allergies", "problem list", "problems", "conditions", "diagnosis"])
         for q in ("allergy", "allergies"):
             self.assertIn(["Health record", "Penicillin", "Allergy"], got[q])
-        for q in ("problem list", "diagnosis"):
-            self.assertIn(["Health record", "Hodgkin lymphoma", "Problem"], got[q])
+        for q in ("problem list", "problems", "conditions", "diagnosis"):
+            self.assertIn(["Health record", "Hodgkin lymphoma", "Condition"], got[q])
 
     def test_a_relatives_condition_is_said_to_be_theirs(self):
         for records in (True, False):
