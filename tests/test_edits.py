@@ -303,6 +303,19 @@ class Edits(unittest.TestCase):
                                  (sorted(e["id"] for e in before["events"]), []), "undone: as they were")
                 self.assertEqual([e for e in after["events"] if e["k"] in ("lab", "labitem")], [e for e in before["events"] if e["k"] in ("lab", "labitem")])
 
+    def test_a_merged_visit_takes_the_others_line_where_it_has_none(self):
+        """The clinician and clinic under a visit's title (what a share link and the Timeline show) come from the visit
+        merged in where the first has none; its own is kept, and another kind of record's is never taken."""
+        def line(first, second):
+            a, b = {"id": 1, "t": "2026-05-20T10:00:00", **first}, {"id": 2, "t": "2026-05-20T10:05:00", **second}
+            edits._merge(a, b, {})
+            return a.get("sub")
+        lin = {"k": "visit", "title": "Visit", "sub": "Dr. Lin (fictional) · Clinic B"}
+        self.assertEqual(line({"k": "visit", "title": "Visit", "sub": ""}, lin), "Dr. Lin (fictional) · Clinic B")
+        self.assertEqual(line({"k": "visit", "title": "Visit"}, lin), "Dr. Lin (fictional) · Clinic B")
+        self.assertEqual(line({"k": "visit", "title": "Visit", "sub": "Clinic A"}, lin), "Clinic A")
+        self.assertEqual(line({"k": "visit", "title": "Visit", "sub": ""}, {**lin, "k": "document"}), "")
+
     def test_only_kinds_that_can_be_one_are_merged(self):   # #1023
         """Merge with… listed every event within a week: a lab event merged into a lab day or a visit left its results
         with no row, a lab day merged into a lab event left its lab events listed by no lab day, and a lab day's badge
