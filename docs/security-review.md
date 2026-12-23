@@ -79,7 +79,7 @@ receiver, a share link, a calendar feed, a reset code, signing in, first-run set
 route has its request made in `tests/test_access_at_the_write.py`, found from the app's own route list, with the access
 ended in the moment before its first lock (removed, lowered, disabled; an admin demoted, disabled): the refusal and
 nothing written, the settings file for the next start and the language files among it; a route it can't reach a write of
-is listed there with why, and the ways an import waiting for review is changed are asked one by one. Left as they are: an
+is listed there with why, as is one that asks only for a viewer's role (what each person keeps for themself), and the ways an import waiting for review is changed are asked one by one. Left as they are: an
 import already confirmed still saves (its confirming was asked), and a connected source's pull asks no one: Sync now only
 makes the connection due, and the pull is a write no request makes.
 
