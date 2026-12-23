@@ -1157,6 +1157,17 @@ class DoseRows(unittest.TestCase):
           return got; })()"""
         self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), [1, 1, 1, 1, 2])
 
+    def test_a_page_left_open_reads_again_while_its_in_view(self):
+        expr = "(() => {" + ROWS + """
+          let every = null, ms = 0, now = 1e12, reads = 0, menu = null, busy = null; Date.now = () => now;
+          setInterval = (f, n) => { every = f; ms = n; }; document.addEventListener = () => {};
+          document.querySelector = q => q.includes("aria-expanded") ? menu : q.includes("data-sending") ? busy : null;
+          onShownAgain(() => true, () => { reads++; }); const got = [], go = () => { now += ms; every(); got.push(reads); };
+          go(); go(); document.hidden = true; go(); document.hidden = false; menu = {}; go(); menu = null; busy = {}; go(); busy = null;
+          document.activeElement = {matches: q => q.includes("input")}; go(); document.activeElement = null; go();
+          return [ms >= 60000 && ms <= 300000, got]; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), [True, [1, 2, 2, 2, 2, 2, 3]])
+
     def test_a_refusal_is_said_in_the_lists_line(self):
         expr = "(async () => {" + ROWS + """
           named(list().scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(403, {detail: "You can only view this profile."}); await tick();

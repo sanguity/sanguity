@@ -6,7 +6,7 @@
    answer's news, with a link to the profile's Overview. Waiting for you's line (#1671): its look, with a link to Sources. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0, away: false};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -314,6 +314,9 @@ async function hhLoad(own = false) {
   } catch (err) { if (seq === HH.seq) sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
   if (seq !== HH.seq) return;
   sayIn(msg, "");
+  // asked by the page on its own, and nothing is new: left as drawn, with what its person had open or was told there
+  if (own && HH.seen === zToday() && HH.away === OFFLINE.on && JSON.stringify(answer) === JSON.stringify(HH.answer)) return;
+  HH.away = OFFLINE.on;
   HH.answer = answer;
   HH.seen = zToday();
   hhDraw(answer);
@@ -339,7 +342,7 @@ async function hhStart() {
   const pick = document.getElementById("profile");
   if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + encodeURIComponent(pick.value); });
   await hhLoad();
-  onShownAgain(() => HH.answer && !document.querySelector("dialog[open]"), () => hhLoad(true));   // (#1669) not under a dialog
+  onShownAgain(() => HH.answer && !HH.marking.size && !document.querySelector("dialog[open]"), () => hhLoad(true));   // (#1669) not under a dialog
   setInterval(() => { if (HH.seen && zToday() !== HH.seen) hhLoad(); }, 30000);
 }
 document.addEventListener("DOMContentLoaded", hhStart);
