@@ -27,6 +27,7 @@ IGNORE = [re.compile(r"^\s*Page \d+ of \d+\s*$", re.I),
 PANEL = re.compile(r"[A-Z0-9][A-Za-z0-9 ,/()&+.%-]*")       # a panel name as Quest prints it
 COLLECTED = re.compile(r"Collected:\s*(?P<date>\d{2}/\d{2}/\d{4})(?:\s*/\s*(?P<time>\d{1,2}:\d{2})"
                        r"(?:\s*(?P<ampm>[AP]M)\b)?(?:\s*(?P<tz>[ECMP][SD]T)\b)?)?", re.ASCII)
+REPORTED = re.compile(r"Reported:\s*(?P<date>\d{2}/\d{2}/\d{4})(?:\s*/\s*(?P<time>\d{1,2}:\d{2})(?:\s*(?P<ampm>[AP]M)\b)?)?", re.ASCII)
 PROVIDER = re.compile(r"Ordering Physician:\s*(\S.*?)(?:\s{2,}|$)")
 SPECIMEN = re.compile(r"Specimen:\s*([A-Z0-9-]{4,})")
 

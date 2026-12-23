@@ -15,6 +15,8 @@ A layout module (docs/importers.md, "PDF lab reports", has the full version):
     IGNORE = [re.compile(...)]        lines inside the table that are neither results nor panels (page footers)
     PANEL = re.compile(...)           a panel heading: one cell, at the headings' indent, fully matching this
     COLLECTED = re.compile(...)       the collection date: groups date (MM/DD/YYYY), and optionally time, ampm, tz
+    REPORTED = re.compile(...)        when it was reported, with COLLECTED's groups (optional): a corrected report's
+                                      results replace the original's in one upload
     PROVIDER = re.compile(...)        the ordering provider, group 1 (optional)
     SPECIMEN = re.compile(...)        the specimen or accession number, group 1 (optional)
     def row(cells) -> dict or None    one table line, split into cells where the text has a gap of 2+ spaces:
