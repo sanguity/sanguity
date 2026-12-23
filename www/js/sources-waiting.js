@@ -206,14 +206,15 @@
       el("button", {class: "btn small needs-server", type: "button", "data-key": "two" + x.ref, "aria-label": `Two payments: ${what}`, onclick: () => go(false)}, "Two payments")));
     return li;
   }
-  /* (needs-a-look 3) the same appointment from two imports: Merge… (the records page, the older one's Merge with…
+  /* (needs-a-look 3) the same appointment from two imports, or the same claim from two kinds of file: Merge… (the records page, the older one's Merge with…
      open and the other chosen: palette.js, drawer.js; nothing merged until Save there) or Not the same (kept) */
   function visitRow(x) {
     const pid = SgSources.pid(), title = x.title || "A visit", kind = KIND_LABEL[x.k] || "Visit";
     const when = fmtDT(x.t) || day(String(x.t || "").slice(0, 10)), what = `${title}, ${when}`;
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("stethoscope"),
       el("div", {class: "src-wait-t"}, el("b", {text: what}),
-        el("p", {text: `${kind} · from “${x.a.label || "an import"}” and from “${x.b.label || "an import"}”`})));
+        el("p", {text: `${kind} · from “${x.a.label || "an import"}” and from “${x.b.label || "an import"}”`
+          + (x.k === "claim" || x.k === "rx" ? ". Costs counts both until they're merged." : "")})));
     const not = () => answer("same", li,
       () => api(`profiles/${pid}/look/marks`, {method: "POST", body: JSON.stringify({ref: x.ref, kind: "not_same_visit"})}),
       "Noted: not the same; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
