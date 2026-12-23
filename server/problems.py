@@ -16,12 +16,31 @@ def _text(v):
     return " ".join(str(v or "").split())
 
 
+# how bad an allergy's recorded severity or criticality says it is (FHIR's words, and those people use for them); a word
+# that isn't a grade ("Unknown", "Unable to assess") is under them all
+_SEVERITY = {"mild": 1, "mild to moderate": 2, "moderate": 3, "moderate to severe": 4, "severe": 5, "life threatening": 6, "fatal": 7}
+_CRITICALITY = {"low": 1, "high": 2}
+
+
+def _worst(said, grades):
+    """What records say of one thing [(words, date, source)], as [[words, sources]], the worst first, each once; the
+    sources newest first."""
+    out = {}
+    for words, _, src in sorted(said, key=lambda x: x[1], reverse=True):
+        srcs = out.setdefault(words.casefold(), [words, []])[1]
+        if src and src not in srcs:
+            srcs.append(src)
+    return sorted(out.values(), key=lambda x: -grades.get(x[0].replace("-", " ").casefold(), 0))
+
+
 def allergies(data):
     """(allergies [{name, reactions, severity, criticality, date, src}], the words of a record saying there are none or "",
     that record's source or "").
 
-    One row per substance, its reactions together, the first severity and criticality given, the newest record's date and
-    source; resolved and ended ones left out; sorted by name."""
+    One row per substance, its reactions together, the newest record's date, and the worst severity and criticality any
+    record gives, with the source that gives them (the newest record's where none gives either). Where records disagree
+    on one, "said" has every word given, {"severity" or "criticality": [[words, [sources]]]}, the worst first, so none is
+    lost. Resolved and ended ones left out; sorted by name."""
     seen, nka, nka_src = {}, "", ""
     for p in (data or {}).get("problems") or []:
         if not isinstance(p, dict) or p.get("type") != "Allergy" or _ENDED.match(_text(p.get("status"))):
@@ -34,17 +53,26 @@ def allergies(data):
             continue
         if not name:
             continue
-        a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": ""})
+        a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": "", "_said": {"severity": [], "criticality": []}})
         for r in p.get("reactions") or []:
             r = _text(r)
             if r and r.lower() not in (x.lower() for x in a["reactions"]):
                 a["reactions"].append(r)
-        a["severity"] = a["severity"] or _text(p.get("severity"))
-        a["criticality"] = a["criticality"] or _text(p.get("criticality"))
         d = str(p.get("date") or "")[:10]
+        for k, words in a["_said"].items():
+            if _text(p.get(k)):
+                words.append((_text(p.get(k)), d, src))
         if d > a["date"]:
             a["date"], a["src"] = d, src or a["src"]
         a["src"] = a["src"] or src
+    for a in seen.values():
+        given = a.pop("_said")
+        given = {k: _worst(given[k], g) for k, g in (("severity", _SEVERITY), ("criticality", _CRITICALITY)) if given[k]}
+        for k, words in given.items():
+            a[k] = words[0][0]
+        a["src"] = ", ".join(dict.fromkeys(words[0][1][0] for words in given.values() if words[0][1])) or a["src"]
+        if several := {k: words for k, words in given.items() if len(words) > 1}:
+            a["said"] = several
     return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, nka_src
 
 
