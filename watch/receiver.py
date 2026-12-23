@@ -1329,7 +1329,8 @@ class Store:
             if name == "body_temperature":   # in °C, as Health Connect sends it
                 v, scale = number(r.get("qty") if r.get("qty") is not None else r.get("Avg")), HAE_TEMP.get(str(unit or "").strip().lower())
                 if v is not None and scale:
-                    row = ("temp", round((v - 32) * 5 / 9, 2) if scale == "F" else v, None, None)
+                    v = number(round((v - 32) * 5 / 9, 2) if scale == "F" else v)   # (past the largest number once in °C: left out)
+                    row = None if v is None else ("temp", v, None, None)
             elif name == "blood_pressure":
                 sys_, dia = number(r.get("systolic")), number(r.get("diastolic"))
                 if sys_ is not None and dia is not None:
