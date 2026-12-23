@@ -535,7 +535,7 @@ function ovReadings() {
   const hint = [watch.some(t => t.querySelector(".lbl")?.textContent !== "Weight") ? "the watch's last 7 days against the 4 weeks before" : "",
     ovWeightSince ? `the latest weight against your weight at ${ovWeightSince}` : ""].filter(Boolean).join(", and ");
   const steps = ovSteps();
-  if (!watch.length && !home.length && !steps.length) return [ovEmpty("Body and activity", "Readings from a watch, a smart scale or taken at home appear here as tiles, each with its latest value.")];
+  if (!watch.length && !home.length && !steps.length) return [ovEmpty("Body and activity", MISSED.has("watch") ? "The watch data couldn't be loaded." : "Readings from a watch, a smart scale or taken at home appear here as tiles, each with its latest value.")];
   // the lines' key under the title, as the design has it, where a tile draws one (the watch's and the scale's do)
   const key = watch.length ? "Faint line: each reading; bold line: 7-day average." : "";
   return [el("div", {class: "card ov-card", id: "ovReadings"},
@@ -680,7 +680,7 @@ function ovStart() {
     {href: `sharing.html${q}#people`, text: "See who has access"})];
   const card = emptyState(`Nothing is imported into ${PROFILE.name} yet: lab results, visits, medications and the rest appear here once they're brought in.`);
   card.append(el("div", {class: "empty-acts"}, go(`guide.html${q}`, "Open the guide", "primary"), go(`sources.html${q}#upload`, "Upload files"),
-    WATCH ? null : go(`sources.html${q}#phone`, "Connect a phone"), go(`sources.html${q}#manual`, "Type records in")));
+    WATCH || MISSED.has("watch") ? null : go(`sources.html${q}#phone`, "Connect a phone"), go(`sources.html${q}#manual`, "Type records in")));
   ovWaiting(card.querySelector("p"), PROFILE);
   return [ovHead("Get started"), card];
 }

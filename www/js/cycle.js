@@ -23,8 +23,9 @@ async function cycleLoad() {
   CYCLE = [];
   cycleControls();
   if (!PROFILE || (PROFILE.role !== "owner" && PROFILE.role !== "editor")) return;
-  let c = null;
-  try { const r = await api(`profiles/${PROFILE.id}/cycle`); if (r.ok) c = await r.json(); } catch (e) {}
+  let c = null, failed = true;
+  try { const r = await api(`profiles/${PROFILE.id}/cycle`); failed = r.status >= 500; if (r.ok) c = await r.json(); } catch (e) {}
+  if (ask === cycleAsked) missed("cycle", failed && !OFFLINE.on);   // (said at the top of the page, app.js; the demo's 404 isn't a failure)
   if (ask !== cycleAsked || !c || !c.on) return;
   const used = new Set();
   for (const s of c.spans || []) {
