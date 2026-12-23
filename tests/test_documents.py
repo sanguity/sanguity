@@ -179,6 +179,25 @@ DETAILS = """
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class SearchWords(unittest.TestCase):
+    """www/js/documents.js docMatch: every word searched for is in the document's title, tags, From or note, or in its
+    text, in any order, some here and some there"""
+
+    def rows(self, q, text):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js(f"""docMatch([{{doc: "A", words: "insurance letter bill", e: {{title: "Insurance letter", ts: 1}}, tags: [], ids: [1]}}],
+          {{...docState, q: {json.dumps(q)}}}, docTextHits({json.dumps({"snippets": {"A": "…we deny your claim…"}, "words": {"A": text}})})).map(r => r.snip)""", ["dates.js", "documents.js"], AGAIN_PAGE)
+
+    def test_words_apart(self):
+        self.assertEqual(self.rows("claim deny", ["claim", "deny"]), ["…we deny your claim…"])
+        self.assertEqual(self.rows("insurance denial", ["denial"]), ["…we deny your claim…"], "one in its title, one in its text")
+        self.assertEqual(self.rows("letter insurance", []), [None])
+        self.assertEqual(self.rows("insurance refund", []), [])
+        self.assertEqual(self.rows("claim refund", ["claim"]), [])
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class DetailsForm(unittest.TestCase):
     """www/js/doc-details.js: what a document's Details form sends, and what it says when it's refused"""
 
@@ -412,6 +431,11 @@ class Listing(unittest.TestCase):
         self.assertIn(WORD, got["snippets"][self.docs["scan.png"]].lower())
         self.assertEqual(self.opened(), before, "a search, and its snippets, open no document")
         self.assertEqual(self.c["lee"].post(url, json={"q": WORD, "snippets": True}, headers=H).status_code, 404)
+        # the words anywhere in it, in any order; one it hasn't is left to the title, tags, From and notes (the page's)
+        got = self.c["kim"].post(url, json={"q": f"nowhereword {WORD}", "snippets": True}, headers=H).json()
+        self.assertEqual((got["events"], got["words"]), ([], {self.docs["scan.png"]: [WORD]}))
+        self.assertIn(WORD, got["snippets"][self.docs["scan.png"]].lower())
+        self.assertEqual(self.c["kim"].post(url, json={"q": "nowhereword elsewhere", "snippets": True}, headers=H).json(), {"events": [], "snippets": {}, "words": {}})
         hid = self.edit(event=self.ids["Discharge instructions"], action="hide")
         try:   # a hidden record's document gives no snippet
             self.assertEqual(self.c["kim"].post(url, json={"q": WORD, "snippets": True}, headers=H).json()["snippets"], {})

@@ -172,9 +172,9 @@ async function docViewFill(card, body, v, pid) {
     body.replaceChildren(el("p", {class: "hint", text: "The list of documents couldn't be loaded. Try again in a moment."}));
     return;
   }
-  const st = docViewState(v), q = st.q.trim(), found = q.length >= 3 ? await docsFound(pid, q) : new Set();
+  const st = docViewState(v), q = st.q.trim(), hit = q.length >= 3 ? await docsFound(pid, q, docTextHits) : () => undefined;
   if (!card.isConnected || PROFILE?.id !== pid) return;
-  const rows = docMatch(docRows(), {...st, sort: "new"}, r => r.ids.some(id => found.has(id)) ? "" : undefined);
+  const rows = docMatch(docRows(), {...st, sort: "new"}, hit);
   // (the view applied and the tab shown only once words typed in the drawer are kept or let go: drawer.js drawerGuard)
   const go = shownTabs().includes("documents") ? ovGo("documents", rows.length > DOC_VIEW_ROWS ? `All ${rows.length} on Documents` : "Open on Documents",
     () => drawerGuard(() => { docViewApply(v, {quiet: true}); pickTab("documents"); })) : null;
