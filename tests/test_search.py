@@ -70,6 +70,39 @@ class HealthRecord(unittest.TestCase):
                                     "anemia": [["Health record", "Anemia", "Problem · Resolved"]], "latex": [], "gout": []},
                              "each the Overview lists, once, with the status the record gives")
 
+    def test_an_allergy_recorded_as_ended_is_said_to_be_on_file(self):
+        was, line = RECORDS["problems"], "On file, not on the Overview: "
+        allergy = lambda name, status: {"name": "Allergy: " + name, "type": "Allergy", "substance": name, "status": status}
+        ended = [allergy("Latex", "Resolved"), allergy("Sulfa", "Inactive"), allergy("Morphine", "Refuted"), allergy("Codeine", "Entered in error")]
+        RECORDS["problems"] = [allergy("Penicillin", "Active"), allergy("Penicillin", "Resolved"), *ended]
+        try:
+            for records in (True, False):   # on the records page, and on another
+                at = page(records, name="index.html" if records else "sources.html")
+                got = page_js("(async () => { const out = {}; for (const q of %s) { runTimers(); SgPalette.open(q); for (let i = 0; i < 30; i++) await null; const n = document.querySelector('.pal-note');"
+                              " runTimers(); out[q] = [n.hidden ? '' : n.textContent, document.getElementById('sgStatus').textContent, document.querySelectorAll('.pal-opt').length];"
+                              " document.querySelector('dialog').close(); } return out; })()" % json.dumps(["latex", "sulfa", "morphine", "penicillin", "allergy", "codeine", "zzz"]), FILES, at)
+                for q, says in (("latex", "Latex (Allergy · Resolved)."), ("sulfa", "Sulfa (Allergy · Inactive)."), ("morphine", "Morphine (Allergy · Refuted).")):
+                    self.assertEqual(got[q], [line + says, line + says, 0], "said in place of “Nothing matches”, and announced")
+                self.assertEqual(got["penicillin"][0], line + "Penicillin (Allergy · Resolved).", "beside the current one")
+                self.assertEqual(got["penicillin"][1], f"{got['penicillin'][2]} found. {got['penicillin'][0]}")
+                for name in ("Latex", "Sulfa", "Morphine", "Penicillin"):
+                    self.assertIn(name + " (", got["allergy"][0])
+                for q in ("codeine", "zzz"):   # (the record took back what was entered in error)
+                    self.assertEqual(got[q][0], f"Nothing matches “{q}”.")
+        finally:
+            RECORDS["problems"] = was
+
+    def test_a_problem_recorded_twice_opens_the_one_picked(self):
+        was, row = RECORDS["problems"], "el('div', {class: 'ov-row', id: '%s'}, el('span', {class: 'n', text: 'Asthma'}), el('span', {class: 'pill', text: '%s'}))"
+        RECORDS["problems"] = [{"name": "Asthma", "type": "Problem", "status": s} for s in ("active", "resolved")]
+        try:
+            for i in (0, 1):
+                got = page_js(f"(async () => {{ document.body.append(el('div', {{id: 'ovProblems'}}, {row % ('first', 'Active')}, {row % ('second', 'Resolved')})); SgPalette.open('asthma'); for (let i = 0; i < 30; i++) await null;"
+                              f" document.querySelectorAll('.pal-opt').filter(o => o.querySelector('.pal-t').textContent === 'Asthma')[{i}].click(); return document.activeElement.id; }})()", FILES, page())
+                self.assertEqual(got, ("first", "second")[i])
+        finally:
+            RECORDS["problems"] = was
+
     def test_and_by_what_they_are(self):
         got = search(["allergy", "allergies", "problem list", "diagnosis"])
         for q in ("allergy", "allergies"):

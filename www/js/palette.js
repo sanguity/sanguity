@@ -176,17 +176,17 @@ const SgPalette = (() => {
     ...(Array.isArray(d?.requests) ? d.requests : []).filter(r => r && r.to).map(r => ({kind: "request", id: r.id, icon: "mail", title: `Records request to ${r.to}`,
       ctx: `Records request · ${RQ_SAID[r.status] || r.status}`, words: "records request letter"}))];
   const owned = () => onRecords ? (recs() && drawn() ? ownOf(DATA) : []) : REC && REC.own;
-  /* the health record as the Overview lists it (overview.js ovRecord): each allergy not ended, each problem but one
-     entered in error, with the status the record gives when it isn't Active, once however many records say it; and each
-     relative in the family history (family.js famOf, famWho), with the conditions recorded, so it's never read as the
+  /* the health record as the Overview lists it (overview.js ovRecord): each allergy (one ended has no row
+     there to open, so it's only said to be on file, under the results: find's also) and each problem, none entered in
+     error, with the status the record gives when it isn't Active, once however many records say it; and each relative in the family history (family.js famOf, famWho), with the conditions recorded, so it's never read as the
      person's own */
   const healthOf = d => {
     const out = new Map(), add = x => { const k = norm(x.title + "\n" + x.ctx); if (!out.has(k)) out.set(k, x); };
     const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered in error$/i.test(p.status || ""));
     const said = (what, p) => what + (p.status && !/^active$/i.test(p.status) ? " · " + p.status : "");
-    for (const p of xs) if (p.type === "Allergy" && !/^(resolved|inactive|refuted)$/i.test(p.status || ""))
-      add({kind: "row", v: ["Allergies", p.substance || p.name.replace(/^Allergy: /, "")], title: p.substance || p.name.replace(/^Allergy: /, ""), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
-    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name], title: p.name, ctx: said("Problem", p), words: "problem list condition diagnosis"});
+    for (const p of xs) if (p.type === "Allergy")
+      add({ended: /^(resolved|inactive|refuted)$/i.test(p.status || ""), kind: "row", v: ["Allergies", p.substance || p.name.replace(/^Allergy: /, "")], title: p.substance || p.name.replace(/^Allergy: /, ""), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
+    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Problem", p), words: "problem list condition diagnosis"});
     const rel = new Map();
     for (const f of Array.isArray(d?.familyHistory) ? d.familyHistory : []) if (f && f.relation) {
       const k = [f.relation, f.name].map(v => String(v || "").trim().toLowerCase()).join("|");
@@ -438,7 +438,8 @@ const SgPalette = (() => {
     const M = document.getElementById("tab-medications")?.hidden || (onRecords && !drawn()) ? [] : meds();
     if (M.length) groups.push(["Medications", ranked(M.map(m => ({icon: sgIcon("medications"), title: m.name, current: m.current, s: score(m.name, "", words),
       ctx: m.current ? "Medication · current" : "Medication · past", go: () => openMed(m.key)})), words, 8, (a, b) => b.current - a.current)]);
-    const H = health();
+    const HR = health(), H = HR.filter(x => !x.ended), past = ranked(HR.filter(x => x.ended), words, 99).map(([, x]) => `${plainText(x.title)} (${x.ctx})`);
+    const also = past.length ? `On file, not on the Overview: ${past.slice(0, 8).join(", ")}${past.length > 8 ? ` and ${past.length - 8} more` : ""}.` : "";
     if (H.length) groups.push(["Health record", ranked(H.map(x => ({...x, icon: sgIcon(x.kind === "relative" ? "family" : "overview"), go: () => openHealthRow(x.kind, x.v),
       ctx: [x.ctx, ...(x.conds || []).filter(c => kept(words).some(w => at(flat(c), w))).slice(0, 2)].join(" · ")})), words, 8)]);   // (a relative's: the conditions typed)
     const O = owned();   // (#1201) follow-ups and records requests, done ones too
@@ -460,7 +461,7 @@ const SgPalette = (() => {
     }
     const best = xs => xs.length ? xs[0][0] : 9;   // (the sort keeps the order above for a tie)
     groups.sort((a, b) => best(a[1]) - best(b[1]));
-    return {groups: groups.map(([h, xs]) => [h, xs.map(([, x]) => x)]), offNote, top: groups[0][1].length ? [groups[0][0], groups[0][1][0][0]] : null,
+    return {groups: groups.map(([h, xs]) => [h, xs.map(([, x]) => x)]), offNote, also, top: groups[0][1].length ? [groups[0][0], groups[0][1][0][0]] : null,
       wait: recWait() ? "Looking through the records…" : !onRecords && REC?.failed ? "The records couldn't be searched just now." : ""};
   }
 
@@ -486,7 +487,7 @@ const SgPalette = (() => {
   const keyOf = x => x.title + "\n" + x.ctx;
   function draw() {
     ask();
-    const typed = input.value, was = moved && shown[active] ? keyOf(shown[active][1]) : null, found = find(typed), {groups, wait, offNote} = found;
+    const typed = input.value, was = moved && shown[active] ? keyOf(shown[active][1]) : null, found = find(typed), {groups, wait, offNote, also} = found;
     top = found.top || null;
     shown = [];
     list.replaceChildren(...groups.filter(([, xs]) => xs.length).map(([head, xs], g) => el("div", {role: "group", "aria-labelledby": "palG" + g},
@@ -506,11 +507,11 @@ const SgPalette = (() => {
     mark(keep >= 0 ? keep : shown.length ? 0 : -1, keep >= 0);
     moved = keep >= 0;
     if (later && !loading()) { later = false; return pick(active); }
-    const nothing = typed.trim() && !shown.length && !wait ? `Nothing matches “${typed.trim()}”${offNote ? " offline" : ""}.` : "";
-    note.textContent = [wait, nothing, offNote].filter(Boolean).join(" ");
+    const nothing = typed.trim() && !shown.length && !wait && !also ? `Nothing matches “${typed.trim()}”${offNote ? " offline" : ""}.` : "";
+    note.textContent = [wait, nothing, also, offNote].filter(Boolean).join(" ");
     note.hidden = !note.textContent;
     clearTimeout(sayT);
-    if (typed.trim()) sayT = setTimeout(() => announce(nothing ? [nothing, offNote].join(" ").trim() : shown.length ? `${shown.length} found.` : wait), 700);
+    if (typed.trim()) sayT = setTimeout(() => announce(nothing ? [nothing, offNote].join(" ").trim() : [shown.length ? `${shown.length} found.` : wait, also].filter(Boolean).join(" ")), 700);
   }
   /* the option marked: the one Enter opens, and the one a screen reader says */
   function mark(i, scroll = true) {
@@ -645,14 +646,15 @@ const SgPalette = (() => {
     keepFocus(() => pickTab("overview"));
     go(id);
   }
-  /* a problem or an allergy (kind "row", v [its card's id after "ov", its name]): the Overview, its row in sight with focus on it, shown
-     if it's behind the card's "3 more"; a relative: the Overview, the drawer open on them */
+  /* a problem or an allergy (kind "row", v [its card's id after "ov", its name, a problem's status]): the
+     Overview, its row in sight with focus on it, shown if it's behind the card's "3 more"; a relative: the Overview, the drawer open on them */
   function openHealthRow(kind, v) {
     if (!onRecords) return arrive(kind, v, "#overview");
     if (kind === "relative") { keepFocus(() => pickTab("overview")); return openFamily(v); }
     if (state.tab !== "overview") pickTab("overview");
     const card = document.getElementById("ov" + v[0]);
-    const row = card && [...card.querySelectorAll(".ov-row")].find(r => r.querySelector(".n")?.textContent === plainText(v[1])), t = row || card;
+    const rows = card ? [...card.querySelectorAll(".ov-row")].filter(r => r.querySelector(".n")?.textContent === plainText(v[1])) : [];
+    const row = rows.find(r => (r.querySelector(".pill")?.textContent || "").toLowerCase() === (v[2] || "").toLowerCase()) || rows[0], t = row || card;   // (one name twice: the one with its status)
     if (!t) return;
     if (row?.hidden) card.querySelector("button[aria-expanded=false]")?.click();
     t.tabIndex = -1;
