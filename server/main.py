@@ -754,9 +754,19 @@ def _recheck_access(db):
 
 
 def _session_still(db, uid, sid):
-    if not db.execute("SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=? AND u.id=? AND u.disabled=0",
-                      (sid, uid)).fetchone():
+    if not _session_account(db, uid, sid):
         raise HTTPException(401, "Not signed in.")
+
+
+def _session_account(db, uid, sid):
+    """Account uid (its pw_hash) while session sid is still there, its own, and the account enabled, else None: asked under
+    the write lock. In phone mode, where no session has a row, uid must be the built-in person, still as it was made
+    (phone.session, which raises PhoneBroken when they aren't)."""
+    if config.PHONE:
+        person = phone.session(db)
+        return person if (person["id"], person["sid"]) == (uid, sid) else None
+    return db.execute("SELECT u.pw_hash FROM sessions s JOIN users u ON u.id = s.user_id "
+                      "WHERE s.id=? AND u.id=? AND u.disabled=0", (sid, uid)).fetchone()
 
 
 def page_or_fetch(request: Request):
@@ -1653,8 +1663,7 @@ def _session_holds(db, s, password, act):
     checked = s["pw_hash"]
     for again in (False, True):
         with dbm.transaction(db):
-            r = db.execute("SELECT users.pw_hash FROM sessions JOIN users ON users.id=sessions.user_id "
-                           "WHERE sessions.id=? AND users.disabled=0", (s["sid"],)).fetchone()
+            r = _session_account(db, s["id"], s["sid"])
             if not r:
                 raise HTTPException(401, "Not signed in.")
             if r["pw_hash"] == checked:

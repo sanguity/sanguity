@@ -39,6 +39,7 @@ for d in FOLDERS:
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
+from fastapi import HTTPException   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 from starlette.requests import Request   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
@@ -236,6 +237,31 @@ class Person(unittest.TestCase):
     def forget(self, uid):
         with database() as db:
             db.execute("DELETE FROM users WHERE id=?", (uid,))
+
+    def test_access_is_asked_again_as_a_change_is_saved(self):   # with no session row to find, the person is asked for
+        pid, uid = inside("POST", "/api/profiles", {"name": "Ben"}).json()["id"], person_id()
+        with database() as db:
+            main.need(db, phone.session(db), pid, "editor")
+            with dbm.transaction(db):
+                db.execute("UPDATE profiles SET name='Ben B' WHERE id=?", (pid,))
+        with database() as db:
+            self.assertEqual(db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0], "Ben B")
+        for s in ({"id": uid + 1, "sid": 0}, {"id": uid, "sid": 7}):   # no one else's, and no session but the made-up one
+            with database() as db, self.assertRaises(HTTPException) as e:
+                main._session_still(db, s["id"], s["sid"])
+            self.assertEqual(e.exception.status_code, 401)
+
+    def test_nothing_is_saved_once_the_person_is_not_as_made(self):
+        pid, uid = inside("POST", "/api/profiles", {"name": "Ben"}).json()["id"], person_id()
+        with database() as other, database() as db, mock.patch.object(phone.log, "error"):   # weakened: only its log line kept off the output
+            main.need(db, phone.session(db), pid, "editor")
+            other.execute("UPDATE users SET disabled=1 WHERE id=?", (uid,))
+            try:
+                with self.assertRaises(phone.PhoneBroken), dbm.transaction(db):
+                    db.execute("UPDATE profiles SET name='changed' WHERE id=?", (pid,))
+                self.assertEqual(other.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0], "Ben")
+            finally:
+                other.execute("UPDATE users SET disabled=0 WHERE id=?", (uid,))
 
     def test_session_only_in_phone_mode(self):
         with (database() as db,
