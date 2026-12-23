@@ -357,7 +357,7 @@ def _told_apart_since(db, pid, fmt, data, dup):
     of that specimen in the upload is here already: a file imported before results were told apart so is found as
     here, not saved twice, and what's charted stays where it is."""
     here = [d for i, d in (data.get("details") or {}).items() if str(i) in dup and isinstance(d, dict) and d.get("type") == "result"]
-    said = {common.specimen_said("", d.get("specimen"), d.get("order"), d.get("name")) for d in here} - {""}
+    said = {common.specimen_said("", d.get("order"), d.get("name"), specimen=d.get("specimen")) for d in here} - {""}
     told = {i: base for i, s in enumerate(data.get("labs") or []) if said and isinstance(s, dict)
             and (base := common.specimen_base(s.get("name"))) and s["name"].endswith(tuple(f" ({x})" for x in said))}
     if not told:

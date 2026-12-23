@@ -782,6 +782,17 @@ _SPECIMENS = tuple((said, re.compile(rf"\b(?:{words})\b", re.I)) for said, words
     ("saliva", r"saliva|salivary"),
     ("sweat", r"sweat"),
     ("body fluid", r"(?:body|pleural|peritoneal|ascitic|synovial|joint|pericardial|amniotic) fluid")))
+# the other words of a panel of that specimen alone ("Urinalysis, Complete w/Reflex to Culture"); any more, and it may hold
+# blood tests too ("CMP + UA", "Kidney profile with urine albumin")
+_OF_ANY = """a and analysis automated by clean catch collection complete culture exam examination for hour hours hr hrs if in indicated
+    manual microscopic microscopy of only panel poc poct random randm reflex reflexed rflx routine sample screen specimen spot
+    stain studies study test tests timed to void w with"""
+_OF_ONE = {said: frozenset(f"{_OF_ANY} {words}".split()) for said, words in (
+    ("urine", "alb albumin creat creatinine dip dipstick gross m macroscopic micro midstream prot protein ratio sediment stick total"),
+    ("CSF", "cell cells count counts diff differential fluid glucose gram protein total"),
+    ("stool", "fat fit immunochemical occult ova parasite parasites"), ("saliva", "cortisol"), ("sweat", "chloride"),
+    ("body fluid", "cell cells count counts diff differential glucose gram protein total"))}
+_WITHOUT = re.compile(r"\b(?:without|w/o|no) (?:micro\w*|reflex|culture)\b", re.I)
 # of a blood sample whatever the panel; hemoglobin from another panel is asked about in the review (unitreview.py)
 _BLOOD_ALONE = {"CKD-EPI eGFR", "Hemoglobin"}
 _NOT_A_SPECIMEN = re.compile(r"\b(?:occult blood|(?:red|white) blood cells?)\b", re.I)   # looked for, not measured in
@@ -793,17 +804,30 @@ def _measured_in(text):
     return frozenset(said for said, rx in _SPECIMENS if rx.search(text))
 
 
-def specimen_said(name, *where):
-    """What a result named name was measured in, where that isn't blood ("urine", "CSF"...), by the words of where (its
-    specimen, then its panel): the first that names one specimen alone. "" where none does ("Serum and urine", "CBC"),
-    where it's blood, or where the name says it for itself ("Sodium, Random Urine")."""
+@functools.lru_cache(maxsize=4096)
+def _panel_of(text):
+    """The one specimen a panel's words name ("blood", "urine"...), or "": none, two, or one beside words that may be
+    blood tests' ("CMP + UA")."""
+    said = _measured_in(text)
+    if len(said) != 1 or "blood" in said:
+        return "".join(said) if len(said) == 1 else ""
+    if len(text) > 500:   # (more than _measured_in reads)
+        return ""
+    (one,), rest = said, _WITHOUT.sub(" ", _NOT_A_SPECIMEN.sub(" ", " ".join(text.split())))
+    words = re.findall(r"[^\W\d_]+", dict(_SPECIMENS)[one].sub(" ", rest).lower())
+    return one if _OF_ONE[one].issuperset(words) else ""
+
+
+def specimen_said(name, *panels, specimen=None):
+    """What a result named name was measured in, where that isn't blood ("urine", "CSF"...): by the words of its specimen
+    where they name one alone, else the first of panels that is of one specimen and nothing else (_panel_of). "" where
+    none is ("Serum and urine", "CBC", "CMP + UA"), where it's blood, or where the name says it for itself ("Sodium,
+    Random Urine")."""
     if not isinstance(name, str) or _measured_in(name):
         return ""
-    for text in where:
-        said = _measured_in(text) if isinstance(text, str) else ()
-        if len(said) == 1:
-            return "" if "blood" in said else next(iter(said))
-    return ""
+    said = _measured_in(specimen) if isinstance(specimen, str) else ()
+    one = next(iter(said)) if len(said) == 1 else next((p for t in panels if isinstance(t, str) and (p := _panel_of(t))), "")
+    return "" if one == "blood" else one
 
 
 def specimen_base(name):
@@ -814,7 +838,7 @@ def specimen_base(name):
     return next((c for c in lab_defs() if (_displays().get(c) or c) == m[1]), None)
 
 
-def series_name(name, loinc=None, *where):
+def series_name(name, loinc=None, *panels, specimen=None):
     """(#1954) The name an importer gives a lab's series from the name and LOINC code its source gives it: the list's
     (canonical_lab) when it knows the lab; else the name as reported, but for a name the list gives a lab of another
     code: that lab's name (its display, else its canonical name) told apart by the code, "Creatinine (LOINC 2161-8)",
@@ -823,10 +847,11 @@ def series_name(name, loinc=None, *where):
     test (a urine creatinine beside the blood one). It is one name for every spelling and letter case of the lab
     ("HGB" and "Hemoglobin" under 20509-6 are one series), as an import keys a series by its code: two names of one
     code would be two series of one key. A name read as reported (as_reported, #1337) stays as it is.
-    where: the words of its specimen and its panel. The list's labs are blood tests, so with no code, one of its names in
-    a urinalysis (or spinal fluid, stool...) is told apart by that, "Glucose (urine)", not charted as the blood test."""
+    panels, specimen: the words of its panel and its specimen. The list's labs are blood tests, so with no code, one of
+    its names in a urinalysis (or spinal fluid, stool...) is told apart by that, "Glucose (urine)", not charted as the
+    blood test; in a panel that may hold blood tests too, it stays the list's (specimen_said)."""
     canon = canonical_lab(name, loinc)
-    if canon and canon not in _BLOOD_ALONE and not _code_of(loinc) and (said := specimen_said(name, *where)):
+    if canon and canon not in _BLOOD_ALONE and not _code_of(loinc) and (said := specimen_said(name, *panels, specimen=specimen)):
         return f"{_displays().get(canon) or canon} ({said})"
     if canon or not isinstance(name, str) or _unlisted(name):
         return canon or name

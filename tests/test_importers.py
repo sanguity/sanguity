@@ -41,10 +41,10 @@ class NotBlood(unittest.TestCase):
     def test_what_a_panel_or_specimen_says(self):
         for name, code, where, want in (
                 ("GLUCOSE", None, ["Urinalysis, Complete"], "Glucose (urine)"), ("Creatinine", None, ["Microalb/Creat Ratio"], "Creatinine (urine)"),
-                ("Glucose", None, ["CSF", "Lab results"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
+                ("Glucose", None, ["CSF"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
                 ("Albumin", None, ["Stool, with occult blood"], "Albumin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
                 ("GLUCOSE", None, ["CBC"], "Glucose, Blood"), ("GLUCOSE", None, [None, ""], "Glucose, Blood"),
-                ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),   # its specimen before its panel
+                ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),
                 ("Creatinine", None, ["Creatinine clearance, 24 hour urine"], "Creatinine"),   # either: as before
                 ("Glucose", "2345-7", ["Urinalysis"], "Glucose, Blood"),   # its code
                 ("Glucose, Blood", None, ["Urinalysis"], "Glucose, Blood"), ("Sodium, Urine, Random", None, ["Urine"], "Sodium, Random Urine"),
@@ -53,6 +53,22 @@ class NotBlood(unittest.TestCase):
                 self.assertEqual(common.series_name(name, code, *where), want)
         self.assertEqual([common.specimen_base(n) for n in ("Glucose (urine)", "WBC (CSF)", "Glucose (mmol/L)", "Ketones (urine)", "Glucose, Blood", None)],
                          ["Glucose, Blood", "WBC", None, None, None, None])
+
+    def test_a_panel_of_more_than_the_specimen_is_the_blood_tests(self):
+        """A panel's words tell a result apart only where they name nothing but what was measured in the specimen: one that
+        holds a urinalysis beside a blood panel says nothing of each result, and leaves them the blood tests they were."""
+        for panel in ("KIDNEY PROFILE WITH URINE ALBUMIN", "CMP14+LP+CBC/D/Plt+UA/M", "CMP, CBC, Urinalysis", "CMP + UA", "CMP (no UA)", "Renal panel with microalbumin",
+                      "Prenatal panel w/ urine culture", "CBC w/ stool occult blood", "Ur & Cr", "Uric Acid (UA)", "Cell count + UA", "Creatinine (no UA)", "Hepatitis B and stool culture"):
+            with self.subTest(panel):
+                self.assertEqual([common.series_name(n, None, panel) for n in ("CREATININE", "WBC")], ["Creatinine", "WBC"])
+        for panel, want in (("UA/M w/rflx Culture, Routine", "urine"), ("Urinalysis, Complete w/Reflex to Culture", "urine"), ("URINALYSIS WITHOUT MICROSCOPIC", "urine"),
+                            ("MICROALBUMIN, RANDOM URINE (W/CREATININE)", "urine"), ("Protein/Creat Ratio, 24hr Urine", "urine"), ("POCT urine dipstick", "urine"),
+                            ("Creatinine, Urine", "urine"), ("Cell Count and Differential, CSF", "CSF"), ("Joint fluid cell count", "body fluid"), ("Stool culture", "stool")):
+            with self.subTest(panel):
+                self.assertEqual(common.series_name("CREATININE", None, panel), f"Creatinine ({want})")
+        # a specimen field names the specimen in any words, and before the panel
+        self.assertEqual(common.series_name("CREATININE", None, "CMP + UA", specimen="Urine, midstream, sterile container"), "Creatinine (urine)")
+        self.assertEqual(common.series_name("CREATININE", None, "Urinalysis", specimen="Venous blood"), "Creatinine")
 
     def labs(self, name, edit):
         """The lab series of a fixture's upload, its files changed by edit(folder)."""
