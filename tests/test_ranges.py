@@ -1854,6 +1854,23 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(self.says(*self.BARE, words)[2], "2 results given in numbers from the Dec 14 draw, none with a reference range")
         self.assertEqual(self.says(self.BARE[0], self.NA, words)[2], "Nothing from the Dec 14 draw is outside its reference range; 1 of 2 results given in numbers came with no reference range")
 
+    def test_a_lab_days_row_in_words_keeps_its_words_and_flag(self):
+        """A number and words of one test on one day: the words aren't shown as the number, nor with its flag."""
+        with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+            drawer = f.read()
+        fns = [re.search(p, drawer, re.S | re.M).group() for p in (r"^const rowSaid = [^\n]*", r"^function rowPoint\(.*?^}", r"^const rowFlag = [^\n]*", r"^function resultFinding\(.*?^}")]
+        day = lambda number, words, stored=None: page_js("""(() => { %s; useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-17T12:00:00Z"); const [n, w] = %s, t = "2026-12-14T07:00:00";   // (each: value, range, flag)
+          const p = [t, +n[0], n[3], n[4], n[2], n[0]], ev = {ts: zParse(t)}; p.ts = ev.ts; DATA.labs = [{name: "Lab", unit: "", pts: [p], txt: [["2026-12-14T15:00:00", %s ?? w[0]]]}]; SERIES.push(...DATA.labs);
+          const d = {rows: [n, w].map(([v, r, f]) => ["Lab", v, "", r, f])};
+          return [[0, 1].map(i => [rowPoint(d, i, ev)?.p[5] ?? null, rowFlag(d, i, ev)]), said(resultFinding([[d, ev]], ev.ts))]; })()"""   # noqa: E731
+                                            % ("\n".join(fns), json.dumps([number, words]), json.dumps(stored)), SAY_FILES, SAY_PAGE)
+        self.assertEqual(day(["0.3", "0-1", "", 0, 1], ["Reactive", "Non-Reactive", "A"]),
+                         [[["0.3", ""], [None, "A"]], "Nothing from the Dec 14 draw is outside its reference range; 1 is flagged on its report."])
+        self.assertEqual(day(["5.9", "12-16", "L", 12, 16], ["Pending", "", ""]),
+                         [[["5.9", "L"], [None, ""]], "1 of 2 results from the Dec 14 draw is outside its reference range; 1 of 2 results came with no reference range."])
+        # a row that's no result in words of that day (its number written otherwise) is still the day's one number
+        self.assertEqual(day(["5.9", "12-16", "L", 12, 16], ["5.9 corrected", "12-16", ""], "Pending")[0][1], ["5.9", "L"])
+
     def test_a_lab_days_row_keeps_its_reports_critical(self):
         """A report's row printed "HH" whose result was stored as High before the word was kept."""
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
