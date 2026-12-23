@@ -1067,12 +1067,12 @@ function hWorkouts(exIn, a, b, per) {
       return part ? `${words}; the calendar shows ${fmtD(t0)} on.` : words + "."; }});
   const kinds = new Map();
   for (const x of exIn) { const nm = x.name || "Workout", k = nm.toLowerCase(), v = kinds.get(k) || {name: capFirst(nm), n: 0, min: 0, pt: true}; v.n++; v.pt = v.pt && !!x.pt; v.min += x.min; kinds.set(k, v); }
-  return [el("h4", {class: "sub next", text: words}), rules.length ? el("p", {class: "hint", text: capFirst(listOf(rules)) + "."}) : null, span, cal,
+  return present(el("h4", {class: "sub next", text: words}), rules.length ? el("p", {class: "hint", text: capFirst(listOf(rules)) + "."}) : null, span, cal,
     el("div", {class: "ov-cal-key", "aria-hidden": "true"}, el("i", {class: "l0"}), "No workout", " · Less", ...[1, 2, 3].map(i => el("i", {class: "l" + i})), "More",
       el("span", {class: "hint", text: "under 30 min · 30–60 min · 60 min or more a day"})),
     el("h4", {class: "sub next", text: "By kind, the most time first"}),
     ...[...kinds.values()].sort((p, q) => q.min - p.min).map(v => el("div", {class: "ov-row still h-kind"}, el("span", {class: "n plain", text: v.name}),
-      el("span", {class: "r", text: `${v.n} ${v.pt ? "appointment" : "workout"}${v.n === 1 ? "" : "s"}`}), el("span", {class: "r", text: `${Math.round(v.min / 6) / 10} h`})))];
+      el("span", {class: "r", text: `${v.n} ${v.pt ? "appointment" : "workout"}${v.n === 1 ? "" : "s"}`}), el("span", {class: "r", text: `${Math.round(v.min / 6) / 10} h`}))));
 }
 
 /* ---------------------------------------------------------------- heart rate zones on workouts (#197) */
