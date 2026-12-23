@@ -382,8 +382,8 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
 # ---------------------------------------------------------------- a profile's
 
 def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
-    """{key: count()} for each of the profile's current medications (the served records' medications whose latest span
-    is open, as med_reminders.current: so none stopped, none hidden), with its schedule lines (the served reminders),
+    """{key: count()} for each of the profile's current medications (the served records' medications that are
+    current, as med_reminders.current: so none stopped, none hidden), with its schedule lines (the served reminders),
     its doses logged (the served doses, and the phone's from the watch summary, as the records page reads them, by
     their name's key) and the person's own numbers for it (own: {key: {...}}, else the records' "supply", med_supply,
     refill 3); lead: the days before, else the profile's setting meds.refillLead (a medication's own still wins). Inside
@@ -415,8 +415,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
     for m in meds:
         if not isinstance(m, dict) or not m.get("key"):
             continue
-        spans = m.get("spans") or []
-        if not spans or not spans[-1].get("open"):
+        if not medications.current(m, today.isoformat()):
             continue
         key = m["key"]
         mine = [d for d in doses if isinstance(d, dict) and d.get("med") == key] \

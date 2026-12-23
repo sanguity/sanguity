@@ -17,7 +17,7 @@ const MM_MAX = {name: 200, strength: 100, dose: 500, route: 100, prescriber: 200
 const MM_STATUS = ["Active", "On hold", "Stopped"];
 /* what the records say of one, as its fields (server/medications.listed): what Edit starts from */
 function mmListed(m) {
-  const s = m.spans.at(-1) || {}, x = m.listed || {name: m.name, dose: s.dose, start: m.spans[0]?.from || m.start, stop: m.stop, status: s.status, prescriber: s.prescriber};
+  const s = medLead(m) || {}, x = m.listed || {name: m.name, dose: s.dose, start: m.spans[0]?.from || m.start, stop: m.stop, status: s.status, prescriber: s.prescriber};
   return Object.fromEntries(MM_FIELDS.map(([k]) => [k, x[k] || ""]));
 }
 /* its fields as they are now: your own entry's, or the records' with your changes over them */
@@ -108,10 +108,10 @@ function medMineSection(m) {
     ...again.map(s => el("li", {}, el("b", {text: fmtD(s.ts)}), ` – ${s.open ? "no end date" : fmtD(s.te)}` + (s.reason ? ` · Why it stopped: ${s.reason}` : "")))));
   if (!canEdit()) return out;
   const btn = (text, onclick, more = {}) => el("button", {class: "btn needs-server", type: "button", text, onclick, ...more});
-  const last = m.spans.at(-1);
+  const cur = mrCurrent(m);
   out.push(el("div", {class: "btns"}, btn("Edit", () => medEditForm(m), {"aria-label": `Edit ${m.name}`}),
-    last && last.open ? btn("Stopped taking", () => mmTakingForm(m, true), {"aria-label": `Stopped taking ${m.name}`, "data-tip": "Mark it stopped: its history is kept, its schedule ends"})
-      : last ? btn("Started again", () => mmTakingForm(m, false), {"aria-label": `Started ${m.name} again`, "data-tip": "Taken again from a day: the time before is kept"}) : null,
+    cur ? btn("Stopped taking", () => mmTakingForm(m, true), {"aria-label": `Stopped taking ${m.name}`, "data-tip": "Mark it stopped: its history is kept, its schedule ends"})
+      : m.spans.length ? btn("Started again", () => mmTakingForm(m, false), {"aria-label": `Started ${m.name} again`, "data-tip": "Taken again from a day: the time before is kept"}) : null,
     changed.length ? btn("Put back as listed", () => mmPutBack(m), {"data-tip": "Undo your changes: as the records list it"}) : null,
     btn("Remove", () => mmRemove(m), {"aria-label": `Remove ${m.name}`, "data-tip": m.own ? "Delete your entry" : "Hide it here; its records are kept"})));
   return out;
@@ -159,7 +159,7 @@ function mmTakingForm(m, stop) {
   const body = drawerHead("med", stop ? `Stopped taking ${m.name}` : `Started ${m.name} again`, stop ? "Its history is kept, and its schedule ends that day" : "The time before is kept");
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"});
-  const last = m.spans.at(-1), min = stop ? last.from : last.to || last.from;
+  const last = m.spans.at(-1), min = stop ? medLead(m).from : last.to || last.from;
   const day = el("input", {type: "date", id: `mt-day-${uid}`, required: true, min, value: zToday() < min ? min : zToday()});
   const why = stop ? el("textarea", {id: `mt-why-${uid}`, rows: 3, maxlength: MM_MAX.reason}) : null;
   const back = () => openMedication(MEDS.find(x => x.key === m.key) || m);

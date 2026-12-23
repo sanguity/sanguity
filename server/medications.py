@@ -30,6 +30,11 @@ How listings become spans, as plainly as the records allow:
   - a listing that is stopped but gives no end date ends where it starts: the records say it stopped, not when
   - consecutive listings with the same instructions and title are one span (a medication listed again unchanged)
   - where the instructions or the title (the strength) differ from the span before, that's a dose change
+  - a listing the records give as active, that a later one of another strength (apart()) took over from, may be taken
+    beside it (tacrolimus 1 mg and 0.5 mg) or not (a dose changed): the records don't say, so its span is "still" true,
+    until its own end date where it gives one ("until"), or it's listed again in its own strength. (Where the later one,
+    with the same instructions word for word, was stopped, the dose had changed: both ended.) What's current
+    (runs(), the page's medRuns) counts it, and what lists current medications (the summary, the emergency card, a share link) lists both
 
 A rename (edits.py) groups a record as it's shown: under its new name's key it joins a medication of that name, or
 leaves one it shared a key with. What hangs on a medication's key goes with it (#954, follow(), in the rename's own
@@ -49,11 +54,12 @@ left out. records._assemble adds the result as "medications", only when the prof
 """
 import json, math, re
 
-from . import bidi
+from . import bidi, clock
 
 MED_KINDS = ("med", "rx")
 STOPPED = {"stopped", "completed", "discontinued", "inactive", "ended", "cancelled", "canceled", "aborted",
            "entered in error", "not taken", "held", "on hold", "suspended"}
+ACTIVE = {"active", "current", "taking", "ongoing", "in progress"}
 _FORM = (r"tab|tabs|tablet|tablets|cap|caps|capsule|capsules|oral|solution|injection|suspension|cream|ointment|patch|"
          r"inhaler|er|xr|sr|dr|hcl|hydrochloride|sodium|calcium|potassium|mg|mcg|ml")
 _FORM_WORD = re.compile(rf"^(?:{_FORM}|meq|units?|iu|g)$")
@@ -198,6 +204,64 @@ def _said(span):
     return " · ".join(x for x in (span["title"], span["dose"]) if x)
 
 
+# a strength in a title: a number with its unit ("0.5 mg", "5-20 mg", "250 MG/5ML"), not one that's part of a name
+_STRENGTH = re.compile(r"(?<![a-z\d.,-])(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s*[-/]\s*(\d[\d,]*(?:\.\d+)?))?\s*(mcg|µg|μg|ug|mg|g|ml|meq|units?|iu|%)?(?![a-z\d])", re.I)
+_IN_MG = {"mcg": 0.001, "µg": 0.001, "μg": 0.001, "ug": 0.001, "g": 1000}
+
+
+def _strengths(title):
+    """The strengths a title gives, {(number, unit)}: micrograms and grams as milligrams."""
+    out = set()
+    for m in _STRENGTH.finditer(title.lower()):
+        unit = (m[3] or "").rstrip("s")
+        for n in m.group(1, 2):
+            if n:
+                v = float(n.replace(",", ""))
+                out.add((float(f"{v * _IN_MG[unit]:.6g}"), "mg") if unit in _IN_MG else (v, unit))
+    return out
+
+
+def apart(a, b):
+    """Whether two titles of one medication give different strengths (one that gives none, or fewer, isn't another)."""
+    a, b = _strengths(a), _strengths(b)
+    return not (a <= b or b <= a)
+
+
+def runs(s, day):
+    """Whether a span is current on day (YYYY-MM-DD), or will be: the records give it no end (or say it's active beside a
+    later strength: "still", until its own end where it has one)."""
+    return bool(s.get("open") or (s.get("still") and not (s.get("until") and s["until"] <= day)))
+
+
+def current(m, day):
+    """Whether medication m is current on day: any of its spans is (meds.js mrCurrent)."""
+    return any(runs(s, day) for s in m.get("spans") or [] if isinstance(s, dict))
+
+
+def lead(spans):
+    """The span a medication is known by: its latest, or where that one stopped, the latest still active beside it."""
+    return next((s for s in reversed(spans) if s.get("still")), spans[-1]) if spans[-1]["stopped"] else spans[-1]
+
+
+def beside(spans):
+    """The other spans listed as active beside the lead(): another strength, or another listing of the same day."""
+    return [s for s in spans if s is not lead(spans) and (s.get("still") or s.get("open"))]
+
+
+def _stop(spans):
+    """The day a medication stopped, or None: its latest span's, unless one is still active beside it."""
+    if not spans or not spans[-1]["stopped"] or any(s.get("open") or (s.get("still") and not s.get("until")) for s in spans):
+        return None
+    return max([s["to"] for s in spans if s["stopped"]] + [s["until"] for s in spans if s.get("still")])
+
+
+def _end(s, day, reason=""):
+    """Span s stopped by the person on day."""
+    s.pop("still", None)
+    s.pop("until", None)
+    s.update(to=max(day, s["from"]), open=False, stopped=True, status="Stopped", **({"reason": reason} if reason else {}))
+
+
 def _lay_out(key, g):
     listings = sorted(g["listings"], key=lambda x: (x["t"], str(x["id"])))
     merged = []   # the same day, title and instructions from two sources: one listing
@@ -226,13 +290,18 @@ def _lay_out(key, g):
         span = {"from": x["t"], "to": to, "open": to is None, "stopped": stopped,
                 "dose": x["dose"], "title": x["title"], "status": x["status"], "prescriber": x["prescriber"],
                 "sources": x["sources"], "ids": x["ids"], "rxnorm": x["rxnorm"]}
+        if not stopped and to and (not x["status"] or x["status"].lower() in ACTIVE) and not (x["end"] and x["end"] <= to) \
+                and all(apart(m["title"], x["title"]) and not (x["dose"] and m["dose"].lower() == x["dose"].lower() and (m["end"] or _stopped(m["status"])))
+                        for m in merged[i + 1:]):
+            span.update(still=True, **({"until": x["end"]} if x["end"] else {}))
         prev = spans[-1] if spans else None
         if prev and prev["dose"].lower() == span["dose"].lower() and prev["title"].lower() == span["title"].lower() \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
             prev.update({"to": span["to"], "open": span["open"], "stopped": span["stopped"], "status": span["status"] or prev["status"],
                          "prescriber": prev["prescriber"] or span["prescriber"], "rxnorm": prev["rxnorm"] or span["rxnorm"],
                          "ids": prev["ids"] + span["ids"],
-                         "sources": prev["sources"] + [s for s in span["sources"] if s not in prev["sources"]]})
+                         "sources": prev["sources"] + [s for s in span["sources"] if s not in prev["sources"]],
+                         **{k: span[k] for k in ("still", "until") if k in span}})
             continue
         if prev and (prev["dose"].lower() != span["dose"].lower() or prev["title"].lower() != span["title"].lower()) \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
@@ -240,12 +309,11 @@ def _lay_out(key, g):
         spans.append(span)
 
     fills = sorted(g["fills"], key=lambda f: (f["t"], str(f["id"])))
-    last = spans[-1] if spans else None
-    name = (merged[-1]["title"] if merged else fills[-1]["title"]) if (merged or fills) else key
+    name = (lead(spans)["title"] if spans else fills[-1]["title"]) if (spans or fills) else key
     starts = [s["from"] for s in spans] + [f["t"] for f in fills]
     return {"name": name, "key": key, "rxnorm": sorted({s["rxnorm"] for s in spans if s["rxnorm"]}),
             "spans": spans, "changes": changes, "fills": fills, "start": min(starts) if starts else None,
-            "stop": last["to"] if last and last["stopped"] else None}
+            "stop": _stop(spans)}
 
 
 # ---------------------------------------------------------------- what follows a medication through a rename (#954)
@@ -541,7 +609,7 @@ def check(fields, own):
 def listed(m):
     """What the records say of medication m (history()'s), as the fields an own entry has: what Edit starts from."""
     spans = m.get("spans") or []
-    last = spans[-1] if spans else {}
+    last = lead(spans) if spans else {}
     return {"name": m.get("name") or "", "strength": "", "dose": last.get("dose") or "", "route": "",
             "start": spans[0]["from"] if spans else m.get("start") or "", "stop": m.get("stop") or "",
             "status": last.get("status") or "", "prescriber": last.get("prescriber") or "", "note": "", "reason": ""}
@@ -605,10 +673,11 @@ def _own_med(row):
 
 def _stopped_on(spans, day):
     """(#1191) The listing a stop was made on: the latest span starting on or before its day (the first when none
-    does), the latest without one."""
+    does), the latest without one; never one the records stopped while another is still active beside it."""
     if not day:
-        return spans[-1]
-    return next((s for s in reversed(spans) if s["from"] <= day), spans[0])
+        return lead(spans)
+    on = [s for s in spans if s["from"] <= day]
+    return lead(on) if on else spans[0]
 
 
 def apply(m, row):
@@ -626,7 +695,7 @@ def apply(m, row):
     if not spans and (ch.get("start") or m.get("start")) and any(k in ch for k in ("strength", "dose", "start", "stop", "status")):
         spans.append(_span({"start": ch.get("start") or m["start"]}, m["name"]))   # fills alone: a span of its own
     if spans:
-        first, last = spans[0], spans[-1]
+        first, last = spans[0], lead(spans)
         at = _stopped_on(spans, ch.get("stop"))
         if "name" in ch or "strength" in ch:
             last["title"] = " ".join(x for x in (m["name"], ch.get("strength")) if x)
@@ -639,14 +708,23 @@ def apply(m, row):
             first["from"] = min(ch["start"], first["to"]) if first["to"] else ch["start"]
         stop = ch["stop"] if "stop" in ch else was["stop"]
         if ch.get("stop"):
+            others = [s for s in beside(spans) if s is not at and s["from"] <= ch["stop"]]   # (stopped in every strength)
             at.update(to=max(ch["stop"], at["from"]), open=False, stopped=True)
+            at.pop("still", None)
+            at.pop("until", None)
+            for s in others:
+                _end(s, ch["stop"], ch.get("reason"))
         elif not stop and _stopped(ch.get("status") or ""):
+            others = [s for s in beside(spans) if s is not at]
             at.update(to=at["to"] or at["from"], open=False, stopped=True)
+            for s in [at, *others]:
+                _end(s, s["to"] or s["from"])
+            at["status"] = ch["status"]
         elif not stop and ("stop" in ch or ch.get("status")):   # its stop taken away, or a status that isn't: taken still
             nxt = spans[spans.index(at) + 1]["from"] if at is not spans[-1] else None
             at.update(to=nxt, open=nxt is None, stopped=False)
         m["start"] = min([s["from"] for s in spans] + [f["t"] for f in m.get("fills") or []])
-        m["stop"] = last["to"] if last["stopped"] else None
+        m["stop"] = _stop(spans)
     m.update({k: ch[k] for k in ("route", "note") if ch.get(k)})
     return m
 
@@ -664,8 +742,8 @@ def again(m, periods):
         to = a.get("to") or None
         inside = [s for s in spans if not s.get("again") and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
         for s in inside:
-            if to and (s["to"] is None or s["to"] > to or s is inside[-1]):
-                s.update(to=to, open=False, stopped=True, status="Stopped", **({"reason": a["reason"]} if a.get("reason") else {}))
+            if to and (s["to"] is None or s["to"] > to or s is inside[-1] or s.get("still")):
+                _end(s, to, a.get("reason"))
         if any(s["from"] == a["from"] for s in inside):
             continue
         i = next((i for i, s in enumerate(spans) if s["from"] > a["from"]), len(spans))
@@ -674,7 +752,7 @@ def again(m, periods):
                          "title": before.get("title") or m.get("name") or "", "status": "Stopped" if to else "",
                          "prescriber": before.get("prescriber"), "sources": [], "ids": [], "rxnorm": None, "again": True,
                          **({"reason": a["reason"]} if to and a.get("reason") else {})})
-    m["stop"] = spans[-1]["to"] if spans[-1]["stopped"] else None
+    m["stop"] = _stop(spans)
     return m
 
 
@@ -820,7 +898,7 @@ def periods(m):
         a = s.get("from")
         if not isinstance(a, str) or not _DAY.match(a):
             continue
-        b = None if s.get("open") else (s.get("to") or a)
+        b = None if s.get("open") else s.get("until") if s.get("still") else (s.get("to") or a)
         if out and (out[-1][1] is None or a <= _shift(out[-1][1], 1)):
             out[-1][1] = None if b is None or out[-1][1] is None else max(out[-1][1], b)
         else:
@@ -916,11 +994,12 @@ def mark_stopped(db, pid, who, key, day, reason=""):
     entry had of TAKING before (put_taking() puts it back)"""
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
-    if not spans or not spans[-1].get("open"):
+    today = clock.today().isoformat()
+    if not current(m, today):
         raise EntryError("It's listed as stopped already.")
     _day_given(day, "stopped")
-    if day < spans[-1]["from"]:
-        raise EntryError(f"It was taken from {spans[-1]['from']}: give that day or a later one.")
+    if day < lead(spans)["from"]:
+        raise EntryError(f"It was taken from {lead(spans)['from']}: give that day or a later one.")
     reason = str(reason or "").strip()
     if len(reason) > FIELD_MAX["reason"]:
         raise EntryError(f"The reason is too long (at most {FIELD_MAX['reason']} characters).")
@@ -949,7 +1028,7 @@ def started_again(db, pid, who, key, day):
     history before it kept. -> what its entry had of TAKING before"""
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
-    if not spans or spans[-1].get("open"):
+    if not spans or m.get("stop") is None and current(m, clock.today().isoformat()):
         raise EntryError("It's listed as taken now." if spans else "It has no dates to start again from.")
     _day_given(day, "started again")
     ended = spans[-1].get("to") or spans[-1]["from"]

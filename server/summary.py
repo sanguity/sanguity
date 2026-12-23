@@ -56,7 +56,7 @@ notice on every page.
 """
 import contextlib, contextvars, datetime, math, re
 
-from . import clock, family, measures, pdfdoc, problems, ranges, records, settings, units
+from . import clock, family, measures, medications, pdfdoc, problems, ranges, records, settings, units
 from .importers import common
 
 SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
@@ -75,7 +75,6 @@ MAX_LEAVE_OUT, MAX_LEAVE_OUT_NAME, MAX_OTHER_CONDITIONS = 200, 300, 15
 CONDITIONS_NOTE = "As the records list them, with the status each gives."
 ALLERGIES_NOTE = "As recorded; none listed doesn't mean none."
 DEFAULT_DAYS = 90   # the "since" point with no past visit
-ACTIVE = {"active", "current", "taking", "ongoing", "in progress"}
 
 # Other features add a section here (register_section): (id, label, rows(db, pid, data, since, today) -> [{"when",
 # "title", "text"}]). The journal (#49) is meant to add "symptoms", recent symptoms; rows are shown as a list.
@@ -573,25 +572,33 @@ def _upcoming(data, now, day=_day):
 
 def _medications(data, now):
     """The current medications: the medications the page shows (records._assemble's, medications.py: your own among
-    them, your changes made, those hidden left out, #1091), each whose latest listing hasn't stopped or ended before
-    now, and whose status, if it gives one, says it's taken."""
+    them, your changes made, those hidden left out, #1091), each listing of theirs that's taken now (medications.runs:
+    started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
+    records both list as active are two rows, the medication's own name on the one it's known by."""
     rows = []
     for m in data.get("medications") or []:
-        s = (m.get("spans") or [None])[-1]
-        # (#1161) within the time it's taken: not yet started again, nor stopped by today (a stop to come is current till then)
-        if not s or (s.get("stopped") and not (s.get("to") and s["to"] > now and s["to"] != s.get("from"))) \
-                or (s.get("to") and s["to"] < now) or str(s.get("from") or "") > now:
-            continue
-        status = str(s.get("status") or "").strip().lower()
-        if status and status not in ACTIVE:
-            continue
-        # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
-        # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
-        typed = str((m.get("own") or m.get("change") or {}).get("strength") or "").strip()
-        rows.append({"name": " ".join(x for x in (m.get("name") or "Medication", typed) if x),
-                     "instructions": s.get("dose") or "", "since": s.get("from") or "",
-                     "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])})
+        spans, seen = m.get("spans") or [], set()
+        for s in reversed(spans):
+            if str(s.get("from") or "") > now or not _taken(s, now):
+                continue
+            status = str(s.get("status") or "").strip().lower()
+            if status and status not in medications.ACTIVE:
+                continue
+            # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
+            # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
+            typed = str((m.get("own") or m.get("change") or {}).get("strength") or "").strip()
+            name = " ".join(x for x in (m.get("name") or "Medication", typed) if x) if s is medications.lead(spans) else s.get("title") or "Medication"
+            if (name.lower(), (s.get("dose") or "").lower()) in seen:
+                continue
+            seen.add((name.lower(), (s.get("dose") or "").lower()))
+            rows.append({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
+                         "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])})
     return sorted(rows, key=lambda r: r["name"].lower())
+
+
+def _taken(s, now):
+    # (#1161) a stop to come is current till then
+    return medications.runs(s, now) or bool(s.get("to") and s["to"] > now and s["to"] != s.get("from"))
 
 
 def options(db, pid, uid):
