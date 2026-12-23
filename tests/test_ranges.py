@@ -2012,6 +2012,15 @@ class OverviewSaysTrue(unittest.TestCase):
             src = f.read()
         return "\n".join(re.search(rf"^function {n}\(.*?^}}", src, re.S | re.M).group() for n in fns)
 
+    def test_a_problem_entered_in_error_is_left_out_however_its_spelled(self):
+        got = page_js("""(() => { useDates("UTC", "mdy"); DATA.problems = [["Asthma", "Active"], ["Gout", "entered-in-error"], ["Anemia", "Entered in error"]].map(([name, status]) => ({name, status}))
+            .concat([["Latex", "Active"], ["Peanut", "entered-in-error"]].map(([substance, status]) => ({type: "Allergy", name: "Allergy: " + substance, substance, status})));
+          return ovRecord().map(said).join("\\n"); })()""", SAY_FILES, "var ovFamily = () => null, famGroups = () => [];" + SAY_PAGE)
+        for name, there in (("Asthma", True), ("Latex", True), ("Gout", False), ("Anemia", False), ("Peanut", False)):
+            (self.assertIn if there else self.assertNotIn)(name, got)
+        with open(os.path.join(ROOT, "www", "js", "palette.js"), encoding="utf-8") as f:
+            self.assertIn("/^entered[ -]in[ -]error$/i", f.read(), "and in Search records")
+
     def test_two_results_draw_no_lone_dot_as_a_trend(self):
         got = page_js("""[2, 3].map(n => { const pts = Array.from({length: n}, (_, i) => Object.assign([null, 2 + i / 10, 1.6, 2.6, "", String(2 + i / 10)], {ts: Date.parse("2026-11-0" + (i + 1))}));
           let drawn; ckSpark = p => { drawn = p.length; return {querySelector: () => null}; }; labPosStrip = () => null; labLedgerCells({unit: "mg/dL", pts}, pts.at(-1), pts.at(-2)); return drawn; })""", SAY_FILES, "var ckSpark;" + SAY_PAGE)
