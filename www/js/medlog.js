@@ -41,7 +41,7 @@ function medLogLoad() {
   medLogControls();
 }
 const dosesOf = m => DOSES.filter(d => d.key === m.key);
-const doseWhen = d => fmtDT(d.ts);
+const doseWhen = d => fmtDT(d.ts) + zoneElse(d.tz);
 const doseSay = d => `${DOSE_LABEL[d.status]}, ${d.name}, ${doseWhen(d)}` + (doseAmt(d) ? `, ${doseAmt(d)}` : "");
 
 /* ---- counting: weeks from Monday, in this person's zone; counts of what was logged, never of what was expected */
@@ -208,7 +208,7 @@ function doseForm(m, d, preset = {}) {
   const body = drawerHead("med", d ? "Correct a dose" : "Log a dose", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
   const held = DOSES, knew = doseKnew(day => doseSeen(held, m.key, day));   // (#1669) what the page held as the form opened
-  const {form, first} = doseSheet({med: m, d, preset, send: (out, msg) => doseSend(d ? `/${d.id}` : "",
+  const {form, first} = doseSheet({med: m, d, preset, zones: mrOf(m).filter(r => !r.asneeded).map(r => r.tz), send: (out, msg) => doseSend(d ? `/${d.id}` : "",
       {method: d ? "PUT" : "POST", body: JSON.stringify(d ? {...out, was: d.rev} : {...out, seen: knew.seen(out.t.slice(0, 10))})}, msg, {med: m.key, named: knew.named, again: d && (() => {   // refused: someone corrected it since (stale.py), or removed it
         const now = MEDS.find(x => x.key === m.key), dose = DOSES.find(x => x.id === d.id);
         if (now && dose) doseForm(now, dose); else if (now) openMedication(now); else closeDrawer(); })}),

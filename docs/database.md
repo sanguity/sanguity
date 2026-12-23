@@ -238,7 +238,7 @@ reminder one): like journal entries they belong to the profile and find their me
 keeps them; the body (the medication, times with the amount at each, days, from, until, time zone, As needed) is
 encrypted, `remind` (`active` before version 47) says whether its Remind me puts it in the calendar feed. **med_doses** (the same
 step, #235, `server/med_log.py`) is the medication log: doses logged as taken, taken late or skipped, the profile's
-like the journal; the body (the medication, when, what happened, a note, the scheduled time and the amount, #1095) is encrypted, and the
+like the journal; the body (the medication, when, what happened, a note, the scheduled time, the amount, #1095, and the time zone its time is in) is encrypted, and the
 records list them as `doses`. A phone's doses are watch data (`med_doses` in the receiver's summary), not rows here.
 **med_supply** (schema version 70, SUP, #1667, `server/med_supply.py`) holds each medication's supply settings for
 refill running low: one row per medication, found by its grouping key inside the body as reminders are, so a rename

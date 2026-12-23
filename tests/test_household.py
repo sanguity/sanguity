@@ -164,6 +164,14 @@ class Doses(unittest.TestCase):
         got, _ = household.today_doses({"a": M("A")}, [L("a", ["21:00"], tz="Europe/Paris")], [], DAY)
         self.assertEqual([d["at"] for d in got], ["21:00"])
 
+    def test_a_time_in_another_zone_says_which(self):
+        meds, lines = {"a": M("A")}, [L("a", ["08:00"], tz="Europe/London"), L("a", ["20:00"], tz="America/New_York")]
+        doses = [dose(7, "a", "2026-12-11T08:00", "08:00", tz="Europe/London"), dose(8, "a", "2026-12-11T20:00", "20:00", tz="America/New_York")]
+        got, _ = household.today_doses(meds, lines, doses, DAY, "America/New_York")
+        self.assertEqual([(d["at"], d.get("tz"), d["logged"].get("tz")) for d in got], [("08:00", "Europe/London", "Europe/London"), ("20:00", None, None)])
+        got, _ = household.today_doses(meds, lines, doses, DAY, "")   # not set: each is said, the page knows its own
+        self.assertEqual([d.get("tz") for d in got], ["Europe/London", "America/New_York"])
+
     def test_what_was_logged_says_its_amount(self):   # (household 3) the row reads as Today's: "Taken · 8:12 AM · 1 tablet"
         doses = [dose(7, "a", "2026-12-11T08:12", "08:00", amount=1, unit="tablet"),
                  dose(None, "a", "2026-12-11T20:05", app="Apple Health", dose="5 mg"), dose(None, "b", "2026-12-11T08:01", app="Apple Health", dose="")]

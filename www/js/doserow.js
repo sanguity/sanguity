@@ -22,6 +22,9 @@ const doseAmt = d => d.phone ? d.dose : mrAmt(d);
 /* a dose's mark: ● taken, ◆ taken late, ○ skipped (chartkit.js ckDose, #1289) */
 const doseShape = (status, x, y, attrs = {}, r = 3) => ckDose(status, x, y, {r, attrs});
 const doseIcon = status => el("svg:svg", {class: "doseicon", viewBox: "0 0 12 12", width: 12, height: 12, "aria-hidden": "true"}, doseShape(status, 6, 6, {}, 3.6));
+/* " London time" when a time is in another zone (tz: its schedule line's, or the one a dose was logged in) than this
+   person's own; "" in theirs, or not known */
+const zoneElse = tz => tz && tz !== (DATES.zone || browserZone()) ? " " + zonePlace(tz) : "";
 const doseDay = d => isoDay(d.ts);
 const doseHM = d => { const z = zdate(d.ts); return `${String(z.getHours()).padStart(2, "0")}:${String(z.getMinutes()).padStart(2, "0")}`; };
 /* "for yesterday's 11:30 PM", "for 12:30 AM tomorrow": the other day's scheduled dose s a dose logged on day was for */
@@ -91,7 +94,7 @@ function doseAlso(made, also) {
   for (const [key, ds] of Object.entries(also)) {
     const mine = made.filter(r => r.key === key), on = mine.filter(r => r.button);
     if (ds.length) for (const r of on.length ? on : mine.slice(-1)) r.li.append(el("p", {class: "hint dose-also", text: "Also logged today: " + ds.map(d =>
-      [fmtTime(d.ts), DOSE_LABEL[d.status].toLowerCase(), doseAmt(d), d.phone ? `from ${d.app}` : d.by && `by ${d.by}`].filter(Boolean).join(", ")).join("; ")}));
+      [fmtTime(d.ts) + zoneElse(d.tz), DOSE_LABEL[d.status].toLowerCase(), doseAmt(d), d.phone ? `from ${d.app}` : d.by && `by ${d.by}`].filter(Boolean).join(", ")).join("; ")}));
   }
 }
 /* read() when the page is shown again (back from another tab or app, or from the browser's cache), as another carer may
@@ -255,14 +258,14 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
   // say "Taken · 4:15 AM"); app.css .dose-done
   const logged = (d, s = null) => el("span", {class: "dose-done"}, doseIcon(d.status),
     d.status === "skipped" ? null : el("span", {class: "dose-check", "aria-hidden": "true", text: "✓"}),
-    [DOSE_LABEL[d.status], (doseDay(d) < day ? "yesterday " : "") + fmtTime(d.ts),
+    [DOSE_LABEL[d.status], (doseDay(d) < day ? "yesterday " : "") + fmtTime(d.ts) + zoneElse(d.tz),
     doseAmt(d), s && doseFor(s, day)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
   /* a typed dose's own Undo, beside what was logged (undo): asked first, as the log's Remove is, then gone from the log.
      A refusal is said in the list's line. null where there's none: a viewer's, or the phone's dose. what: its row's
      medication and time */
   const takeBack = (d, row, what) => {
     if (!undo || !write || d.id == null) return null;
-    const said = `${what}, ${DOSE_LABEL[d.status].toLowerCase()} ${fmtTime(d.ts)}`;
+    const said = `${what}, ${DOSE_LABEL[d.status].toLowerCase()} ${fmtTime(d.ts)}${zoneElse(d.tz)}`;
     let busy = false;
     return el("button", {class: "btn small dose-undo", type: "button", text: "Undo", "aria-label": `Undo: ${said}`, ...off, onclick: async () => {
       if (away || busy) return;
@@ -282,13 +285,13 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     }});
   };
   const none = () => el("span", {class: "hint", text: "Nothing logged"});
-  /* a scheduled dose s ({at, amount, unit}) of med, d the dose logged for it or null; n: which of of at its time (two
+  /* a scheduled dose s ({at, amount, unit, tz: its line's zone, said when it isn't this person's}) of med, d the dose logged for it or null; n: which of of at its time (two
      at one time say which, their buttons' names and what's said once logged not alike, #1095's check) */
   const scheduled = (med, s, d, {n = 1, of = 1, few = 0} = {}) => {
-    const row = med.key + " " + s.at + (n > 1 ? " " + n : ""), amt = mrAmt(s);
-    const what = `${med.name}, ${amt ? amt + " at " : ""}${mrTime(s.at)}` + (of > 1 ? `, ${DOSE_NTH[n - 1] || n} of ${of}` : "");
+    const row = med.key + " " + s.at + (n > 1 ? " " + n : ""), amt = mrAmt(s), zone = zoneElse(s.tz);
+    const what = `${med.name}, ${amt ? amt + " at " : ""}${mrTime(s.at)}${zone}` + (of > 1 ? `, ${DOSE_NTH[n - 1] || n} of ${of}` : "");
     return el("li", {class: "dose-today" + (d ? " logged" : ""), "data-dose-row": row},
-      el("span", {class: "dose-slot"}, mrTime(s.at), ...(amt ? [el("br"), amt] : [])), open(med),
+      el("span", {class: "dose-slot"}, mrTime(s.at) + zone, ...(amt ? [el("br"), amt] : [])), open(med),
       d ? el("span", {class: "dose-got"}, logged(d)) : write ? quick(med, s, row, what, few) : none(), ...[d && takeBack(d, row, what)].filter(Boolean), ...at(row, !d && write));
   };
   /* As needed (#1095): Log a dose, its usual amount (dose: {amount, unit} or null) to start with; also: what was logged
@@ -305,10 +308,11 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
 
 /* the log / correct form (#235): what happened (taken, taken late, skipped: radios, arrow keys moving among them), the
    date and time, the amount and unit, a note. med: the medication; d: the dose (null: a new one); preset: {status, slot,
-   amount, unit, asneeded}; today: the day ("YYYY-MM-DD"), the latest date and a new one's; send(out, msg): a valid
+   amount, unit, asneeded}; zones: its schedule's time zones: with one that isn't this person's, whose zone the time asked
+   for is in is said; today: the day ("YYYY-MM-DD"), the latest date and a new one's; send(out, msg): a valid
    submit, out the dose as the server takes it; cancel(ev): Cancel. Drawn where the caller puts it (medlog.js doseForm:
    the medication's drawer; Household: a dialog). -> {form, msg, first: the chosen radio, to focus} */
-function doseSheet({med, d = null, preset = {}, today = zToday(), send, cancel}) {
+function doseSheet({med, d = null, preset = {}, zones = [], today = zToday(), send, cancel}) {
   const uid = uidNext(), id = n => `dose-${n}-${uid}`;
   const msg = el("p", {class: "hint edit-msg", role: "status"});
   let status = d ? d.status : preset.status || "taken";
@@ -326,10 +330,13 @@ function doseSheet({med, d = null, preset = {}, today = zToday(), send, cancel})
   const amt = el("input", {type: "text", id: id("amt"), inputmode: "decimal", size: 5, maxlength: 12, autocomplete: "off"}), unit = el("input", {type: "text", id: id("unit"), size: 9, maxlength: 40, autocomplete: "off"});
   const was = d || preset;
   amt.value = was.amount != null ? String(was.amount) : ""; unit.value = was.unit || "";
+  const other = d ? [] : [...new Set(zones.filter(zoneElse))].map(zonePlace), mine = zonePlace(DATES.zone || browserZone());
+  const says = d ? zoneElse(d.tz) && `This time is in ${zonePlace(d.tz)}, the time zone it was logged in.`
+    : other.length ? `Give the time in ${mine}, your time zone. Its schedule is in ${other.join(" and ")}.` : "";
   const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
   const form = el("form", {class: "jform", novalidate: true},
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "What happened"}), seg),
-    el("div", {class: "jwhen"}, row("Date", date), row("Time", time)), el("div", {class: "jwhen"}, row("Amount (optional)", amt), row("Unit", unit)),
+    el("div", {class: "jwhen"}, row("Date", date), row("Time", time)), says ? el("p", {class: "hint", text: says}) : null, el("div", {class: "jwhen"}, row("Amount (optional)", amt), row("Unit", unit)),
     row("Note (optional)", note),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: d ? "Save" : "Log dose"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => cancel(ev)})), msg);
