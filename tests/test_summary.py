@@ -1711,7 +1711,7 @@ class SayTrue(unittest.TestCase):
                 ("the second flagged", [(bc, "14T08", None, ""), (bc, "14T09", None, "A")], {8: unknown, 9: unknown}),
                 ("reported at the next one's time", [(bc, "14T08", "14T10", ""), (bc, "14T10", "14T12", "A")], {8: unknown, 10: unknown}),
                 ("the same, the first flagged", [(bc, "14T08", "14T10", "A"), (bc, "14T10", "14T12", "")], {8: unknown, 10: unknown}),
-                ("each at its report's time", [(bc, "14T08", "14T08", "", "None seen"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
+                ("each at its report's time", [(bc, "14T08", "14T08", "", "Reactive"), (bc, "14T10", "14T10", "A", "No growth")], {10: {"flag": "A", "range": "No growth"}}),
                 ("each at its own, both flagged", [(bc, "14T08", "14T08", "H", "None seen"), (bc, "14T10", "14T10", "A", "No growth")],
                  {8: {"flag": "H", "range": "None seen"}, 10: {"flag": "A", "range": "No growth"}}),
                 ("both flagged", [(bc, "14T08", None, "A"), (bc, "14T09", None, "A")], {8: a, 9: a}),
@@ -1728,9 +1728,9 @@ class SayTrue(unittest.TestCase):
                     x, = records.assemble(self.db, pid)["labs"]
                     self.assertEqual({int(x["txt"][int(n)][0][11:13]): m for n, m in (x.get("txtFlags") or {}).items()}, want)
                     s, text = self.build(pid)
-                    flagged = [m for m in want.values() if m != unknown]
+                    flagged = [m for m in want.values() if "unknown" not in m]
                     self.assertEqual([r["flag"] for r in s["out_of_range"]], ["Flagged"] if flagged else [])
-                    self.assertEqual("not judged here" in text, unknown in want.values())
+                    self.assertEqual("not judged here" in text, any("unknown" in m for m in want.values()))
                     self.assertEqual("No results since then are outside" in text, not want)
                     if flagged:   # a range that can't be told is said so, never as one its report didn't give
                         rng = max(want.items())[1]
