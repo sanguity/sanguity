@@ -199,5 +199,14 @@ class Timeline(unittest.TestCase):
         self.assertEqual(got, [["December 2026", "4"], ["November 2026", "4"]], "under the list's own heading, an h3")
 
 
+class Names(unittest.TestCase):
+    def test_names_read_in_their_own_direction(self):
+        import re
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            rule = re.search(r"^(.*)\{unicode-bidi:plaintext\}$", f.read(), re.M).group(1)
+        for name in (">.n", ".tl-row>.t", ".jrow .t>b", ".pal-t", ".doc-t", ".dose-med", ".cell-btn", ".ec-p-part>p", "#dtitle"):
+            self.assertIn(name, rule)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

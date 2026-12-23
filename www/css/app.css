@@ -2179,6 +2179,11 @@ dialog.palette[open]{display:flex;flex-direction:column;overflow:hidden}
 .pal-opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:0 var(--sp-3);padding:var(--sp-2);border-radius:var(--r-sm);cursor:pointer}
 .pal-opt>.icon{align-self:center;color:var(--ink2)}
 .pal-t{overflow-wrap:anywhere}
+/* a name a person or a file gave (a medicine, a lab, a document, a person, an entry's title) reads by its own first
+   letter's direction, as dir="auto" has it: an Arabic or Hebrew medicine's strength stays with its unit. In a list its
+   lines still start where the others do */
+:is(.ov-row,.lbl)>.n,.tl-row>.t,.jrow .t>b,.pal-t,.doc-t,.dose-med,.cell-btn,.ec-p-name,.ec-p-part>p,.mr-says,#dtitle{unicode-bidi:plaintext}
+:where(.ov-row>.n,.tl-row>.t,.jrow .t>b,.pal-t,.doc-t,.mr-says,#dtitle){text-align:left}
 .pal-c{color:var(--muted);font-size:var(--fs-2);text-align:right}
 .pal-opt:hover{background:var(--hover)}
 .pal-opt[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--surface));box-shadow:inset 3px 0 0 var(--accent)}
