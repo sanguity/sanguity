@@ -47,8 +47,9 @@ function supplyRowSays(e) {
   if (e.basis === "none") return "not counted: " + supplyLc(e.why_none || "");
   return e.end ? supplyLeft(e) : `about ${supplyAmount(e.left, e.unit)} left, by the doses logged`;
 }
-/* a Current row's words after its last fill: " · about 5 days left"; nothing with no end, turned off or ended */
-const supplyCurrentSays = e => !e || e.off || e.ended || !e.end ? "" : " · " + (e.days_left >= 1 ? `about ${supplyN(e.days_left, "day", "days")} left` : `counted to ${supplyDay(e.end)}`);
+/* a Current row's words after its last fill: " · about 5 days left"; nothing with no end, turned off or ended.
+   One counted from a fill's quantity says so, as the row's "last fill for 30 days" may give another day */
+const supplyCurrentSays = e => !e || e.off || e.ended || !e.end ? "" : " · " + (e.days_left >= 1 ? `about ${supplyN(e.days_left, "day", "days")} left${e.basis === "units" ? ", by the schedule and the doses logged" : ""}` : `counted to ${supplyDay(e.end)}`);
 /* where a count comes from (row: the medication's own numbers, DATA.supply's): its fill and its days' supply, or the
    usual one set; a fill's quantity, or the usual one, by the schedule and the doses logged; the latest count noted */
 function supplyFrom(e, row) {
