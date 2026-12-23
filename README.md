@@ -991,7 +991,9 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   their own identity there; optionally the only way in. See [Sign in with OIDC](#sign-in-with-oidc).
 - **Every request for records or documents checks the account's role on that profile.** Documents are served
   only through that check, read-only, with scripts blocked; no folder of health data is served directly.
-- **Admins manage accounts, not records:** being an admin doesn't show anyone's records.
+- **Admins manage accounts, not records:** being an admin doesn't show anyone's records. But
+  an admin looks after the accounts, so one could give themselves access, for example by resetting someone's password or
+  by owning a profile that has no owner left (which the profile's activity says). Use a server whose admins you trust.
 - **Admins need a second factor:** once the server has more than one account, an admin needs an authenticator app
   or a passkey on their own account to use any admin action under **Settings → Install**; until then the page says to set one
   up. A one-person install (one admin, no other accounts) is exempt. Resetting someone's password, turning off their
