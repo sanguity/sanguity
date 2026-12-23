@@ -369,6 +369,19 @@ class Parse(Tmp):
         return (dict(meds), sorted((p["name"], p["status"]) for p in d["problems"]), sorted(e["title"] for e in d["events"] if e["k"] == "immunization"),
                 [(f["relation"], [c["name"] for c in f["conditions"]]) for f in d.get("familyHistory", [])], out["warnings"])
 
+    def test_a_visit_time_no_clock_has_doesnt_stop_the_import(self):
+        """An offset no clock has, or a time an offset takes out of the calendar, is taken as written; and what the notes
+        say of a medicine stays short, however long its name and directions."""
+        aspirin = V.med("Aspirin 81 mg", "20250110", i="m2")
+        for day in ("202603141000+9999", "00010101000000+1400", "99991231235900-1200"):
+            with self.subTest(day):
+                meds = self.lists(V.visit(day, V.meds(aspirin)), V.visit("20260614", V.meds(aspirin)))[0]
+                self.assertEqual(meds, {("Aspirin 81 mg", ""): "Active"})
+        long = V.visit("20260314", V.meds(*[V.med(f"{k} " + "N" * 500, "20250110", "s" * 500, i=f"n{k}") for k in range(30)]))
+        said = self.lists(long, V.visit("20260614", V.meds(aspirin)))[4][0]
+        self.assertIn("; and 10 more. ", said)
+        self.assertLess(len(said), 4000)
+
     def test_a_medicine_the_newest_list_lacks_isnt_current(self):
         """A portal drops a stopped medicine from its list rather than say it stopped: it stayed Active, and on the
         emergency card. Only a list that has medicines, all of them readable, says one isn't on it."""

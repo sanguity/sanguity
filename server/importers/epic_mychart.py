@@ -558,9 +558,12 @@ def _lists(out, doc, org):
 
 
 def _instant(t):
-    """A visit's time to compare with another's: in UTC where it gives its offset."""
-    x = datetime.fromisoformat(t) if t else None
-    return x.astimezone(timezone.utc).replace(tzinfo=None).isoformat() if x and x.tzinfo else t
+    """A visit's time to compare with another's: in UTC where it gives its offset (one no clock has: as written)."""
+    try:
+        x = datetime.fromisoformat(t)
+        return x.astimezone(timezone.utc).replace(tzinfo=None).isoformat() if x.tzinfo else t
+    except (ValueError, OverflowError):
+        return t[:19]
 
 
 def _line(v):
@@ -638,6 +641,7 @@ def _add_lists(out):
                 det = {**det, "status": common.LAST_LISTED + v["day"]}
                 x = {**x, "sub": " · ".join(s for s in (det.get("instructions"), det["status"]) if s)}
                 what = ", ".join(s for s in (x["title"], det.get("instructions")) if s)
+                what = what if len(what) <= 150 else what[:149] + "…"
                 gone.setdefault(last["day"], []).append(f"{what} (last on {v['day']})")
             if kind == "events":
                 out.add(x["t"], x["k"], x["title"], x["sub"], det, key=x["key"], ver=x.get("ver"))
