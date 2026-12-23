@@ -89,11 +89,14 @@ services:
       - ${RECORDS_DIR:-./records}:/srv/records:ro
       - ${WATCH_DIR:-./watch-data}:/watch:ro   # read-only: the summaries in public/, and its data for backups (#227)
       - ${WATCH_DIR:-./watch-data}/keys:/watch/keys   # the app writes the receiver's per-profile secrets here (#46)
+    # start_period: it answers only once the database is upgraded, which may take minutes on a slow machine; failed checks
+    # don't count until then, and the first good one makes it healthy (20m: as long as the updater waits, its UP_WAIT)
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/healthz',timeout=3)"]
       interval: 60s
       timeout: 5s
       retries: 3
+      start_period: 20m
 
   # nginx from the same image: the pages, and /api/ passed to the app
   web:
