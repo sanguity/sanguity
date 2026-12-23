@@ -27,7 +27,7 @@ How listings become spans, as plainly as the records allow:
   - listings of the same medication on the same day with the same instructions are one (two sources saying it once)
   - each listing runs from its day to its own end date, or else to the next listing's day; the last one, without
     an end date and not stopped, is open (the records don't say it ended: the page draws it to today)
-  - a listing last on an earlier visit's list (LAST_LISTED) ends that day, not said to be stopped, unless a later one
+  - a listing last on an earlier visit's list (common.LAST_LISTED) ends that day, not said to be stopped, unless a later one
     follows; where the medication is still listed, that listing is its latest, whatever their days
   - a listing that is stopped but gives no end date ends where it starts: the records say it stopped, not when
   - consecutive listings with the same instructions and title are one span (a medication listed again unchanged)
@@ -60,14 +60,12 @@ left out. records._assemble adds the result as "medications", only when the prof
 import itertools, json, math, re
 
 from . import bidi, clock
+from .importers.common import last_listed
 
 MED_KINDS = ("med", "rx")
 STOPPED = {"stopped", "completed", "discontinued", "inactive", "ended", "cancelled", "canceled", "aborted",
            "entered in error", "not taken", "held", "on hold", "suspended"}
 ACTIVE = {"active", "current", "taking", "ongoing", "in progress"}
-# a medicine that an earlier visit's list has and the newest one hasn't (the MyChart importer's status, with the day of
-# the last visit that listed it): not said to be stopped, nor counted as current
-LAST_LISTED = "Last on a visit's list "
 _FORM = (r"tab|tabs|tablet|tablets|cap|caps|capsule|capsules|oral|solution|injection|suspension|cream|ointment|patch|"
          r"inhaler|er|xr|sr|dr|hcl|hydrochloride|sodium|calcium|potassium|mg|mcg|ml")
 _FORM_WORD = re.compile(rf"^(?:{_FORM}|meq|units?|iu|g)$")
@@ -154,12 +152,6 @@ def _text(v):
 
 def _stopped(status):
     return status.lower() in STOPPED
-
-
-def last_listed(status):
-    """The day a listing with that status was last on a visit's list (LAST_LISTED); None for any other status."""
-    s = str(status or "")
-    return _day(s[len(LAST_LISTED):]) if s.lower().startswith(LAST_LISTED.lower()) else None
 
 
 # tried where a run of digits starts, not at each of its digits, and of at most 4 (#1186): int() refuses past 4,300

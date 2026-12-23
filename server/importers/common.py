@@ -1213,6 +1213,17 @@ POUNDS = {"lb": 1.0, "lbs": 1.0, "[lb_av]": 1.0, "pound": 1.0, "pounds": 1.0, "k
 _DEGREES = {**dict.fromkeys(("", "f", "fahrenheit"), "F"), **dict.fromkeys(("c", "cel", "celsius"), "C")}
 
 
+# a medicine that an earlier visit's list has and the newest one hasn't (the MyChart importer's status, with the day of
+# the last visit that listed it): not said to be stopped, nor counted as current (medications.py)
+LAST_LISTED = "Last on a visit's list "
+
+
+def last_listed(status):
+    """The day a listing with that status was last on a visit's list (LAST_LISTED); None for any other status."""
+    m = re.match(re.escape(LAST_LISTED) + r"([0-9]{4}-[0-9]{2}-[0-9]{2})", str(status or ""), re.I)
+    return m[1] if m else None
+
+
 def pounds(x, unit):
     """A body weight in pounds; None in a unit POUNDS doesn't know (none given among them): never taken for pounds."""
     f = POUNDS.get(str(unit or "").strip().lower().rstrip("."))
