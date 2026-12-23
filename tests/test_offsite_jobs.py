@@ -576,6 +576,24 @@ class Sending(Base):
                 offsite_jobs.run_due()
                 self.assertEqual(len(runs(self.db, "upload")), 2, "sent once")
 
+    def test_a_copy_sent_while_the_clock_was_ahead(self):
+        """An ordinary backup, its time sent noted by a clock that was in 2099: the next day's or week's copy is sent when
+        it's due by the time in the copy's name, and late is said."""
+        for send in ("every", "daily", "weekly"):
+            with self.subTest(send):
+                reset_install(self.db)
+                for p in glob.glob(os.path.join(FOLDER, "sanguity-backup-*")):
+                    os.remove(p)
+                [name] = self.backups(D1)
+                configure(self.db, self.fake, send=send)
+                offsite_jobs.run_due(backup.made_at("sanguity-backup-20990101-030000.tar.gz"))
+                self.assertEqual([c["name"] for c in copies(self.db)], [name])
+                made = backup.made_at(name)
+                self.assertEqual(offsite_jobs.status(self.db, made + 60 * DAY)["state"], "late")
+                self.backups(D2)
+                offsite_jobs.run_due(made + 8 * DAY)
+                self.assertEqual([r["file"] for r in runs(self.db, "upload")], [name, f"sanguity-backup-{D2}.tar.gz"])
+
     def test_daily_and_weekly_send_the_newest_once_due(self):
         for send, wait in (("daily", DAY), ("weekly", 7 * DAY)):
             with self.subTest(send):

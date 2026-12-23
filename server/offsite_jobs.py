@@ -433,13 +433,22 @@ def _local(now=None):
     return sorted(names, key=lambda n: (not backup.ahead(n, now), n))
 
 
+def _named_at(name):
+    """The time in a copy's name, 0 where that is no day of the calendar."""
+    try:
+        return backup.made_at(name)
+    except ValueError:
+        return 0
+
+
 def _newest_sent(db, tid, now):
     """(the newest copy's name, when the last was sent) at a target, (None, None) without one. Copies dated ahead of the
-    clock, and times ahead of it, don't count: they'd hold every new backup back until that date."""
+    clock don't count: they'd hold every new backup back until that date. For a time sent noted by a clock ahead, the one in
+    the copy's name: taken as now, it would put the next copy off, and late, at every look."""
     rows = [r for r in db.execute("SELECT name, uploaded FROM offsite_copies WHERE target=?", (tid,))
             if not backup.ahead(r["name"], now)]
     return (max((r["name"] for r in rows), default=None),
-            max((min(r["uploaded"], now) for r in rows), default=None))
+            max((min(r["uploaded"] if r["uploaded"] <= now + backup.AHEAD else _named_at(r["name"]), now) for r in rows), default=None))
 
 
 def _retry_at(db):
