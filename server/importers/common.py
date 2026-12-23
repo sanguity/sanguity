@@ -1207,10 +1207,36 @@ VITALS = {"8302-2": ("Height", "in"), "8306-3": ("Height", "in"), "8310-5": ("Te
           "9843-4": ("Head circumference", "cm"), "8287-5": ("Head circumference", "cm")}   # head circumference: #196
 
 
+POUNDS = {"lb": 1.0, "lbs": 1.0, "[lb_av]": 1.0, "pound": 1.0, "pounds": 1.0, "kg": 2.20462, "kgs": 2.20462, "kilogram": 2.20462,
+          "kilograms": 2.20462, "g": 0.00220462, "gm": 0.00220462, "gram": 0.00220462, "grams": 0.00220462, "oz": 0.0625,
+          "[oz_av]": 0.0625, "ounce": 0.0625, "ounces": 0.0625}
+_DEGREES = {**dict.fromkeys(("", "f", "fahrenheit"), "F"), **dict.fromkeys(("c", "cel", "celsius"), "C")}
+
+
+def pounds(x, unit):
+    """A body weight in pounds; None in a unit POUNDS doesn't know (none given among them): never taken for pounds."""
+    f = POUNDS.get(str(unit or "").strip().lower().rstrip("."))
+    return None if f is None or x is None else x * f
+
+
+def fahrenheit(x, unit):
+    """A temperature in °F, from °F (as it is; no unit given is °F) or °C, however written ("Cel", "[degF]", "deg C");
+    None in another unit."""
+    scale = _DEGREES.get(re.sub(r"^deg(?:rees?)?", "", re.sub(r"[^a-z]", "", str(unit or "").lower())))
+    return None if scale is None or x is None else x if scale == "F" else round(x * 9 / 5 + 32, 1)
+
+
+def units_not_known(readings):
+    """The note for readings left out as their unit isn't known: {(what was measured, its unit, ...)}, each once."""
+    n, kinds = len(readings), sorted({f"{r[0]} ({str(r[1]).strip()[:20] or 'no unit'})" for r in readings})
+    return (f"{n} reading{'s' if n != 1 else ''} in a unit Sanguity doesn't know {'were' if n != 1 else 'was'} left out: "
+            f"{', '.join(kinds[:10])}{f' and {len(kinds) - 10} more' if len(kinds) > 10 else ''}.")
+
+
 def vital(loinc, x, unit):
     """A vital sign by its LOINC code: (series name, x in its unit, unit), x converted from the unit reported where
-    that's another (a height in cm or m, a head circumference in inches, a temperature in °C); None for a code VITALS
-    doesn't know."""
+    that's another (a height in cm or m, a head circumference in inches, a temperature in °C); a temperature in a unit
+    not known stays in its own, so on a chart of its own; None for a code VITALS doesn't know."""
     if str(loinc or "").strip() not in VITALS:
         return None
     name, out = VITALS[str(loinc).strip()]
@@ -1222,8 +1248,9 @@ def vital(loinc, x, unit):
             x = round(x / 0.0254, 1)
         elif name == "Head circumference" and u in ("in", "[in_i]"):   # #196
             x = round(x * 2.54, 1)
-        elif name == "Temperature" and u in ("cel", "c", "°c"):
-            x = round(x * 9 / 5 + 32, 1)
+        elif name == "Temperature":
+            f = fahrenheit(x, unit)
+            x, out = (x, str(unit).strip()) if f is None else (f, out)
     return name, x, out
 
 

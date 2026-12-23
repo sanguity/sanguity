@@ -47,7 +47,8 @@ import zipfile
 from . import ccda
 from .common import text_results, under
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
-                     says_impossible_dates, loinc_of, not_finite_left_out, range_edge, range_text, read_member, report_flag, resolve_name, series_name, specimen_base, stay, strip_html, unit_split)
+                     says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
+                     series_name, specimen_base, stay, strip_html, unit_split, units_not_known)
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
@@ -137,6 +138,7 @@ class _Out:
         self.labs, self.panel_votes = {}, collections.defaultdict(collections.Counter)
         self.weights, self.warnings = {}, []
         self.seen_visits, self.stay_days = set(), set()
+        self.odd_units = set()   # weights in a unit not known, each once however many visit records repeat it
         self.problems, self.family = [], []   # the visit records' (_add_lists)
         self.json_spent = [0]   # what the export's JSON read so far takes, by common.json_cost
         self.not_finite = [0]   # (#1218) numbers no browser can read, left out (common.finite_json)
@@ -473,11 +475,12 @@ def _weights(out, doc, org):
         code = ccda._f(obs, "h:code")
         if code is None or code.get("code") != ccda.WEIGHT_LOINC:
             continue
-        x, _, unit = ccda._value(obs)
-        f = ccda.WEIGHT_UNITS.get(unit.strip().lower())
-        t = ccda._when(obs)
-        if t and f and x is not None and 1 < x * f < 600:   # from 1 lb: a baby's weight too (#196)
-            out.weights.setdefault(t[:16], [t, round(x * f, 1), doc.org or org])
+        x, raw, unit = ccda._value(obs)
+        lb, t = pounds(x, unit), ccda._when(obs)
+        if t and x is not None and lb is None:
+            out.odd_units.add(("weight", unit, t, raw))
+        elif t and lb is not None and 1 < lb < 600:   # from 1 lb: a baby's weight too (#196)
+            out.weights.setdefault(t[:16], [t, round(lb, 1), doc.org or org])
 
 
 def _vitals(out, doc, tag):
@@ -665,6 +668,8 @@ def parse(files, org=None, tag=None):
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
     _fold_external(out)
+    if out.odd_units:
+        out.warnings.append(units_not_known(out.odd_units))
     if out.not_finite[0]:
         out.warnings.append(not_finite_left_out(out.not_finite[0]))
     series = _series_list(out)

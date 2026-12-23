@@ -28,8 +28,9 @@ import collections, hashlib, json, posixpath, re
 
 from . import ccda
 from .common import text_results, under
-from .common import (JSON_MEMORY, NUMBER, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
-                     json_cost, json_too_large, real, report_flag, series_name, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
+from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, lab_day_sub, lab_day_title, loinc_of, number_text,
+                     pounds, range_edge, range_text, real, report_flag, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
+                     value_number, ymd)
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
@@ -50,7 +51,6 @@ VITALS = [("Body weight", "Weight", "lb"), ("Body height", "Height", "in"), ("Bo
           ("Intravascular systolic", "Blood pressure, systolic", "mmHg"),
           ("Intravascular diastolic", "Blood pressure, diastolic", "mmHg"), ("Oxygen saturation", "SpO2 (clinic)", "%"),
           ("Respiratory rate", "Respiratory rate (clinic)", "/min"), ("Body mass index", "BMI", "kg/m²")]
-WEIGHT_UNITS = {"kg": 2.20462, "lb": 1.0, "[lb_av]": 1.0, "lbs": 1.0, "g": 0.00220462, "[oz_av]": 0.0625}
 VISIT_RENAME = {"Chart Check, patient results": "Chart review", "CALL OUT TO PATIENT": "Phone call",
                 "PCM RN 30min": "Nurse care management", "RN Lab Fax": "Chart review"}
 CHART_NOTE = ("No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other "
@@ -278,6 +278,7 @@ def parse(files, org=None, tag=None):
         warnings.append("The export has no carespace_ccd.xml, so only its lab results and documents were read "
                         "(no visits, medications, problems or vitals).")
     else:
+        odd_units = set()   # (what was measured, its unit, its day, its value) of readings in a unit not known
         made_el = ccd.find("h:effectiveTime", NS)
         made = ymd(made_el.get("value")) if made_el is not None else None   # no date: every encounter is a past visit
         for obs in ccd.iter(H + "observation"):
@@ -287,13 +288,14 @@ def parse(files, org=None, tag=None):
             val, et = obs.find("h:value", NS), obs.find("h:effectiveTime", NS)
             if val is None or et is None:
                 continue
-            f = WEIGHT_UNITS.get((val.get("unit") or "").strip().lower())
             low = et.find("h:low", NS)
             t = _cda_time(et.get("value") or (low.get("value") if low is not None else None))
             x = number_text(val.get("value"))
-            if x is None or f is None:
+            lb = pounds(x, val.get("unit"))
+            if x is None or lb is None:
+                if x is not None and t:
+                    odd_units.add(("weight", val.get("unit") or "", t[:10], x))
                 continue
-            lb = x * f
             if t and 1 < lb < 600:   # from 1 lb: a baby's weight too (#196)
                 clinic_w.setdefault(t[:16], [t, round(lb, 1), org])
 
@@ -369,21 +371,27 @@ def parse(files, org=None, tag=None):
         problems += coded.problems
         for r in _table(ccd, "VITAL SIGNS"):
             obs, d = r.get("Observation", ""), ymd(r.get("Date Recorded"))
-            m = re.match(rf"\s*({NUMBER})\s*([a-zA-Z%/]*)", r.get("Value", ""))   # "72 bpm", "98,6 F": by number_text (#870)
+            m = re.match(rf"\s*({NUMBER})\s*((?:deg(?:rees)?\s*)?[^\s\d(),;]*)", r.get("Value", ""))   # "72 bpm", "98,6 F": by number_text (#870)
             hit = next((v for v in VITALS if obs.lower().startswith(v[0].lower())), None)
-            x, u = (number_text(m.group(1)), m.group(2).lower()) if m else (None, "")
+            x, u = (number_text(m.group(1)), m.group(2)) if m else (None, "")
             if not (d and x is not None and hit):
                 continue
-            if hit[1] == "Weight" and u == "kg":
-                x = round(x * 2.20462, 1)
+            if u and hit[1] in ("Weight", "Temperature"):   # with no unit: in lb or °F, as the table's are
+                said_x, x = x, (pounds if hit[1] == "Weight" else fahrenheit)(x, u)
+                if x is None:
+                    odd_units.add((hit[1].lower(), u, d, said_x))
+                    continue
+                x = round(x, 1)
             if hit[1] == "Weight":   # charted with the scale's weights, not as a series
                 clinic_w.setdefault(iso(d)[:16], [iso(d), x, org])
                 continue
-            if hit[1] == "Height" and u == "cm":
+            if hit[1] == "Height" and u.lower() == "cm":
                 x = round(x / 2.54, 1)
             s = labs.setdefault(hit[1], {"unit": hit[2], "pts": [], "base": hit[1], "vital": True})
             s["pts"].append([iso(d), x, None, None, "", r.get("Value", ""), tag])
             panel_votes[hit[1]]["Vitals"] += 1
+        if odd_units:
+            warnings.append(units_not_known(odd_units))
 
     # ---- documents/<date>_<type>_<title>.pdf
     for rel in sorted(p for p in files if p.startswith(root + "documents/") and "/" not in p[len(root + "documents/"):]):

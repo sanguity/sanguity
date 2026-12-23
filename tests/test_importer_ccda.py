@@ -825,6 +825,19 @@ class Given(unittest.TestCase):
         two = self.read(a=d, b=d)["warnings"]   # said once, however many documents
         self.assertEqual(two, [said.replace("1 entry", "2 entries").replace("(2 entries).", "(4 entries).")])
 
+    def test_weights_and_temperatures_by_their_unit(self):
+        def vital(code, value, unit, hour):
+            return (f'<entry><observation classCode="OBS" moodCode="EVN"><code code="{code}" codeSystem="2.16.840.1.113883.6.1"/>'
+                    f'<effectiveTime value="20260304{hour}00"/><value xsi:type="PQ" value="{value}" unit="{unit}"/></observation></entry>')
+        d = document(("8716-3", "Vital Signs", vital("29463-7", 70, "kgs", "08") + vital("29463-7", 9, "firkin", "09")
+                      + vital("8310-5", 37, "degC", "08") + vital("8310-5", 98.6, "[degF]", "09") + vital("8310-5", 310, "K", "10")))
+        out = self.read(a=d)
+        self.assertEqual([w[1] for w in out["data"]["clinicWeights"]], [154.3])
+        self.assertEqual({s["name"]: (s["unit"], [p[1] for p in s["pts"]]) for s in out["data"]["labs"]},
+                         {"Temperature": ("°F", [98.6, 98.6]), "Temperature (K)": ("K", [310])}, "one in another unit is never on that chart")
+        self.assertEqual(out["warnings"], ["1 reading in a unit Sanguity doesn't know was left out: weight (firkin)."])
+
+
 class Contract(unittest.TestCase):
     def test_output_passes_the_registry_check(self):   # the shape the app stores (server/importers/__init__.py)
         from server import importers as registry

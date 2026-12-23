@@ -70,7 +70,6 @@ NO_KNOWN = {"416098002": "No known drug allergies", "59037007": "No known drug a
 
 VITALS = common.VITALS   # vitals by LOINC: (series name, unit), every importer's (#1102)
 WEIGHT_LOINC = "29463-7"
-WEIGHT_UNITS = {"kg": 2.20462, "lb": 1.0, "[lb_av]": 1.0, "lbs": 1.0, "g": 0.00220462, "[oz_av]": 0.0625}
 
 # encounter types: HL7 ActCode codes and the display names portals use
 VISIT_TITLES = {"AMB": "Outpatient visit", "IMP": "Hospital admission", "ACUTE": "Hospital admission", "NONAC": "Hospital admission",
@@ -410,7 +409,7 @@ class _Out:
         self.problems, self.weights, self.warnings = [], {}, []
         self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), {}
         self.seen_immunizations, self.seen_family, self.family = set(), set(), []
-        self.keys = set()
+        self.keys, self.odd_units = set(), set()   # (what was measured, its unit, when, its value) of those in a unit not known
         self.withdrawn = 0
 
     def unique(self, key, *fields):
@@ -616,7 +615,7 @@ def _results(doc, out):
 
 def vital_readings(doc):
     """Each reading in a document's Vital Signs sections, as a dict: "t", "x" (in the series' unit), and either
-    "weight": True (x in pounds) or "name", "unit", "loinc" and "raw" (the value as reported, with its unit).
+    "weight": True (x in pounds; None in a unit not known, "unit") or "name", "unit", "loinc" and "raw" (the value as reported, with its unit).
     Readings without a time or a number, and codes VITALS doesn't know, are left out. epic_mychart.py reads its
     visit records (C-CDA) with this too."""
     for sec in doc.sections("vitals"):
@@ -632,11 +631,12 @@ def vital_readings(doc):
             x, raw, unit = _value(obs)
             if not t or x is None:
                 continue
-            u = unit.strip().lower()
             if c == WEIGHT_LOINC:
-                f = WEIGHT_UNITS.get(u)
-                if f and 1 < x * f < 600:   # from 1 lb: a baby's weight too (#196)
-                    yield {"t": t, "x": round(x * f, 1), "weight": True}
+                lb = common.pounds(x, unit)
+                if lb is None:
+                    yield {"t": t, "x": None, "weight": True, "unit": unit, "raw": raw}
+                elif 1 < lb < 600:   # from 1 lb: a baby's weight too (#196)
+                    yield {"t": t, "x": round(lb, 1), "weight": True}
                 continue
             v = common.vital(c, x, unit)
             if v is None:
@@ -648,6 +648,9 @@ def vital_readings(doc):
 
 def _vitals(doc, out):
     for v in vital_readings(doc):
+        if v.get("weight") and v["x"] is None:
+            out.odd_units.add(("weight", v["unit"], v["t"], v["raw"]))
+            continue
         if v.get("weight"):
             out.weights.setdefault(v["t"][:16], [v["t"], v["x"], doc.src])
             continue
@@ -962,6 +965,8 @@ def parse(files):
         raise ValueError("None of the C-CDA documents could be read. " + " ".join(errors))
     out.warnings[:0] = errors
     out.warnings += common.withdrawn_said(out.withdrawn)
+    if out.odd_units:
+        out.warnings.append(common.units_not_known(out.odd_units))
     if unread:
         out.warnings.append(f"Skipped sections Sanguity doesn't import yet: {sections_said(unread)}.")
     series = []

@@ -353,6 +353,15 @@ class Parse(Tmp):
         d = self.with_records(old, self.clinical_record("20260614", ("active", "half daily"), "active", med_id="m9"))["data"]
         self.assertEqual(sorted(d["details"][e["id"]]["instructions"] for e in d["events"] if e["k"] == "med"), ["1 daily", "half daily"], "two records")
 
+    def test_a_weight_in_a_unit_not_known_is_said(self):
+        weigh = lambda day, x, unit: self._vitals_record((f"{day}074500-0600", {"29463-7": (x, unit)})).replace(   # noqa: E731
+            '<value ', f'<effectiveTime value="{day}074500-0600"/><value ')
+        firkin = weigh("20260215", 9, "firkin")
+        out = self.with_records(weigh("20260214", 70, "kgs"), firkin, firkin)   # each visit record repeats it: said once
+        self.assertIn(154.3, [w[1] for w in out["data"]["clinicWeights"]])
+        self.assertFalse([w for w in out["data"]["clinicWeights"] if w[0].startswith("2026-02-15")])
+        self.assertIn("1 reading in a unit Sanguity doesn't know was left out: weight (firkin).", out["warnings"])
+
     def test_provider_comments_are_their_text(self):
         """(#1227) a provider comment is shown as its words, not as the JSON object the export holds it in: the lab
         drawer showed {"text": " White count a little high; recheck in a month. "}. A plain string comment is kept as
