@@ -410,9 +410,9 @@ function jPhotosPart(have, uid) {
    opened as a Symptom rated 5/10, saved so when nobody rated it); back(): what Cancel shows */
 function journalForm(j, preset, back) {
   if (drawerHeld(journalForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
-  const keep = preset.keep;   // (#1206) what was typed in a form refused as stale, put back over the entry as it's saved now
+  const keep = preset.keep;   // (#1206) a form refused as stale: the entry as it's saved now with what was typed put back (jMerge)
   const isNew = !j, cur0 = j || {kind: preset.kind || "note", t: preset.t || isoDay(Date.now()), title: "", severity: null, note: "", med: null};
-  const cur = keep ? {...cur0, ...keep.typed, photos: [...keep.typed.photos, ...(cur0.photos || []).filter(p => !keep.typed.photos.some(q => q.id === p.id))]} : cur0;
+  const cur = keep ? {...cur0, ...keep.typed} : cur0;
   const whose = ME && ME.profiles.length > 1 ? ` · ${PROFILE.name}` : "";   // which profile's journal, when there's a choice
   const body = jDrawer(isNew ? "New journal entry" : "Edit journal entry", isNew ? "A note, a symptom, a side effect or a mood" + whose : `${J_LABEL[cur0.kind]} · ${jWhen(cur0)}`);
   const msg = el("p", {class: "hint edit-msg", role: "status"});
@@ -465,14 +465,27 @@ function journalForm(j, preset, back) {
     onkeydown: ev => { const i = J_KINDS.findIndex(([x]) => x === kind), d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0;
       if (d) { ev.preventDefault(); const n = J_KINDS[(i + d + J_KINDS.length) % J_KINDS.length][0]; setKind(n); kinds.querySelector(`[data-kind="${n}"]`).focus(); } }})));
   setKind(kind);
-  const form = el("form", {class: "jform", novalidate: true},
+  const typed = () => ({kind, t: date.value + (time.value ? "T" + time.value.slice(0, 5) : ""),
+    title: title.value, severity: sev.get(), med: med.value || null, where: where.get(), note: note.value, photos: photos.all(), mood: mood.get(), energy: energy.get()});
+  // what both changed: the other one shown, the button puts it in the form (drawn again) and what was there here instead
+  const both = keep?.both.length ? el("div", {class: "jboth", role: "group", "aria-label": "Changed by both"},
+    el("p", {class: "hint", text: "Someone else changed the same as you here. Both are kept until you save: what's in the form is saved."}),
+    ...keep.both.map((b, i) => el("div", {class: "jfield"},
+      el("span", {}, el("b", {text: b.label}), b.mine ? ", as you typed it:" : ", as it's saved now:"), el("span", {class: "jboth-v", text: jBothSay(b)}),
+      el("button", {class: "btn small", type: "button", "aria-label": `${b.mine ? "Use what you typed" : "Use the saved one"}: ${b.label}`, text: b.mine ? "Use what you typed" : "Use the saved one", onclick: () => {
+        const now = typed(), here = jBothOf(now, b.f);
+        jBothPut(now, b.f, b.other);
+        drawerForget(msg);
+        journalForm(j, {keep: {typed: now, both: keep.both.map(x => x === b ? {...b, other: here, mine: !b.mine} : x), at: i}}, back);
+        drawerChangedNow($("#dbody form.jform"));
+      }})))) : null;
+  const form = el("form", {class: "jform", novalidate: true}, both,
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "Kind"}), kinds),
     el("div", {class: "jwhen"}, jRow2("Date", date), timeRow),
     ...rated, ...moods, moodPics, noteRow, photos.node,
     el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: isNew ? "Add to journal" : "Save"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
-  const reopen = isNew ? {created: true} : {entry: j.id, stale: said => jStale(j, msg, back, said, () => ({kind, t: date.value + (time.value ? "T" + time.value.slice(0, 5) : ""),
-    title: title.value, severity: sev.get(), med: med.value || null, where: where.get(), note: note.value, photos: photos.all(), mood: mood.get(), energy: energy.get()}))};
+  const reopen = isNew ? {created: true} : {entry: j.id, stale: said => jStale(j, msg, back, said, typed, keep?.both)};
   form.onsubmit = ev => {
     ev.preventDefault();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { sayIn(msg, "Pick a date.", true); date.focus(); return; }
@@ -490,23 +503,62 @@ function journalForm(j, preset, back) {
   };
   body.append(form);
   showDrawer();
-  if (keep) sayIn(msg, keep.said, true);
+  if (keep?.said) sayIn(msg, keep.said, true);
+  if (both) return both.querySelectorAll("button")[keep.at || 0].focus();
   (kind === "note" || kind === "mood" ? note : title).focus({preventScroll: true});
 }
+/* what a form refused as stale holds once the entry is read again: was, the entry it was opened with; typed, its fields;
+   now, the entry as it's saved. A field changed on one side only is that side's; one both changed keeps what was typed
+   and is listed in both, with the saved one, to choose from ({f, label, other, mine: other is what was typed}); so is one
+   of had (both, of a form loaded again before) not chosen yet. Photos go by their id: one added on either side stays,
+   one removed on either goes, their words are fields of their own. The kind is in both too where what one side changed has
+   no field in the other's (a severity typed, the entry a note now). -> {typed, both} */
+const J_HAS = {note: ["note", "t", "photos"], mood: ["mood", "energy", "note", "t"]};   // (the others have all but a mood)
+function jMerge(was, typed, now, had = []) {
+  const fields = e => ({kind: e.kind, t: (e.t || "").slice(0, 16), title: plainText(e.title || ""), severity: e.severity ?? null, med: e.med || null, where: e.where || [],
+    note: plainText(e.note || "").replace(/\r\n?/g, "\n"), mood: e.mood ?? null, energy: e.energy ?? null,
+    photos: (e.photos || []).map(p => ({...p, alt: plainText(p.alt || ""), spot: plainText(typeof p.spot === "string" ? p.spot : p.spot?.name || "")}))});
+  const base = fields(was), cur = fields(now), both = [], out = {...typed};
+  const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b);
+  const pick = (f, label, b, t, c) => {
+    if (same(t, b) || same(t, c)) return c;
+    if (!same(c, b) || had.some(x => x.f === f)) both.push({f, label, other: c, mine: false});
+    return t;
+  };
+  for (const [f, label] of [["kind", "Kind"], ["t", "Date and time"], ["title", "What it was"], ["severity", "Severity"], ["mood", "Mood"], ["energy", "Energy"],
+    ["where", "Where on the body"], ["med", "Linked medication"], ["note", "Note"]]) out[f] = pick(f, label, base[f], typed[f], cur[f]);
+  const lost = (x, kind) => Object.keys(base).some(f => f !== "kind" && f !== "photos" && !same(x[f], base[f])
+    && !(J_HAS[kind] ? J_HAS[kind].includes(f) : f !== "mood" && f !== "energy"));
+  if (typed.kind !== cur.kind && !both.some(b => b.f === "kind") && (typed.kind === base.kind ? lost(typed, cur.kind) : lost(cur, typed.kind))) {
+    out.kind = typed.kind;
+    both.unshift({f: "kind", label: "Kind", other: cur.kind, mine: false});
+  }
+  const by = (ps, id) => ps.find(p => p.id === id);
+  out.photos = typed.photos.filter(p => by(cur.photos, p.id) || !by(base.photos, p.id)).map((p, i) => {
+    const b = by(base.photos, p.id), c = by(cur.photos, p.id);
+    return !c ? p : {...p, alt: pick(`alt ${p.id}`, `What photo ${i + 1} shows`, b?.alt ?? "", plainText(p.alt), c.alt), spot: pick(`spot ${p.id}`, `The spot photo ${i + 1} is of`, b?.spot ?? "", plainText(p.spot), c.spot)};
+  }).concat(cur.photos.filter(p => !by(typed.photos, p.id) && !by(base.photos, p.id)));
+  return {typed: out, both};
+}
+/* one of both's fields in a form's (typed's shape), read and set ("alt 12": photo 12's words), and as it's said */
+const jBothPhoto = (typed, f) => { const [k, id] = f.split(" "); return id ? [typed.photos.find(p => p.id === +id) || {}, k] : [typed, k]; };
+const jBothOf = (typed, f) => { const [o, k] = jBothPhoto(typed, f); return o[k] ?? null; };
+const jBothPut = (typed, f, v) => { const [o, k] = jBothPhoto(typed, f); o[k] = v; };
+const jBothSay = ({f, other: v}) => f === "kind" ? J_LABEL[v] : f === "t" ? (v ? jWhen({t: v}) : "No date") : f === "where" ? jbSay(v)
+  : ["severity", "mood", "energy"].includes(f) ? (v == null ? "Not rated" : `${v}/10`) : v || (f === "med" ? "None" : "Nothing written");
 /* (#1206) a change refused because the entry was changed since this page read it (409, said): a button to read it again,
-   as it's saved now, into the form, with everything typed here put back over it (the kind, date, time, title, severity,
-   where, medication, note, mood and energy, and the photos as they were here, a photo sent from here kept) and any photo
-   added to it since kept too */
-function jStale(j, msg, back, said, typed) {
+   as it's saved now, into the form, with what was typed here put back (jMerge) */
+function jStale(j, msg, back, said, typed, had) {
   sayIn(msg, [said + " ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
     let now;
-    try { const r = await api(`profiles/${PROFILE.id}/journal`); now = r.ok ? (await r.json()).entries.find(x => x.id === j.id) : undefined; }
+    try { const r = await api(`profiles/${PROFILE.id}/journal`); now = r.ok ? (await r.json()).entries.find(x => x.id === j.id) : undefined; if (!r.ok) throw new Error(`it answered ${r.status}`); }
     catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
     if (!now) { storePut("journal", {removed: [j.id]}); sayIn(msg, "This entry was deleted since: it can't be saved.", true); return; }
     storePut("journal", {journal: [now]});
-    const kept = typed();
+    const kept = jMerge(j, typed(), now, had);
     drawerForget(msg);   // (the form drawn again, what's typed in it kept: drawn over by its own button, not asked)
-    journalForm(now, {keep: {typed: kept, said: "Loaded again as it's saved now, with what you typed kept and any photos added since: check it, then save."}}, back);
+    journalForm(now, {keep: {...kept, said: "Loaded again as it's saved now, with what you changed kept" + (kept.both.length
+      ? ". Someone else changed the same, so both are shown at the top: choose, then save." : ": check it, then save.")}}, back);
     drawerChangedNow($("#dbody form.jform"));   // what's typed is still not saved: closing it asks
   }})], true);
 }
