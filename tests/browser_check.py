@@ -59449,7 +59449,19 @@ def main():
             second.get_by_label("Type Second person to confirm").fill("Second person")
             keys936 = ["ht-state:2", "ht-health:2", "ht-glucose:2", "ht-latest:2"]   # what this browser keeps of profile 2 (#936; Latest's filters, #994)
             js("ks => ks.forEach(k => localStorage.setItem(k, JSON.stringify({sel: ['Ferritin'], stays: true, v: 2})))", keys936)
+            # an old sign-in: asked to confirm it's them, under the danger zone, before anything is deleted
+            from server import db as dbm
+            db = dbm.connect()
+            db.execute("UPDATE sessions SET verified_at=0")
+            asked_from = len(problems)
             go.click()
+            page.wait_for_selector("#profileReauth input", state="visible", timeout=10000)
+            problems[asked_from:] = [x for x in problems[asked_from:] if "403" not in x]   # that refusal was the point
+            check("deleting a profile with an old sign-in asks to confirm it's you, naming what for, with focus in its box and nothing deleted yet",
+                  "Confirm it's you to delete “Second person”." in page.inner_text("#profileReauth") and js("!!document.activeElement.closest('#profileReauth form')")
+                  and db.execute("SELECT COUNT(*) FROM profiles WHERE id=2").fetchone()[0] == 1, page.inner_text("#profileReauth"))
+            page.fill("#profileReauth input", PW)
+            page.click("#profileReauth button:text-is('Confirm')")
             page.wait_for_function("![...document.querySelectorAll('#profile option')].some(o => o.textContent.includes('Second person')) && "
                                    "[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.startsWith('Deleted “Second person”.'))", timeout=10000)
             check("…and another profile is shown after it", js("document.getElementById('profile').value") != "2")
@@ -59471,8 +59483,7 @@ def main():
             check("deleting a profile removes it", js("fetch('api/profiles/2/data').then(r => r.status)") == 404)
             problems[gone_from:] = [x for x in problems[gone_from:] if "404" not in x]   # that 404 was the point
             # resetting a password needs a fresh check: once the sign-in is more than a few minutes old, it asks first
-            from server import db as dbm, profiles
-            db = dbm.connect()
+            from server import profiles
             db.execute("UPDATE sessions SET verified_at=0")
             page.goto("about:blank")   # (the next page loaded: Settings is open here already, and only its # would change)
             page.goto(base + "/settings.html?profile=1#accounts")
