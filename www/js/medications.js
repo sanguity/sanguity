@@ -201,7 +201,7 @@ function renderMedications() {
   today?.classList.add("ov-card");
   // its Add a medication always there, for owners and editors (medmine.js, #1092), on its heading's right
   const now = el("div", {class: "card ov-card", id: "medCurrent"}, medCardHd(`Current (${cur.length})`, medAddBtn()),
-    el("p", {class: "hint", text: cur.length ? "Listed with no end, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
+    el("p", {class: "hint", text: cur.length ? "Listed with no end, or with one to come, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
     cur.length ? medRows("Current medications", ["Last fill", "Medication", "6 months", "Schedule"], cur, (m, f) => {
       const sched = medReminds(m);
       return {to: Date.now(), s: [medK("As listed: "), medListed(m) || "Not given"],

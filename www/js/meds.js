@@ -169,7 +169,7 @@ function medFind(m) {
   const n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`, s0 = m.spans[0], last = medLead(m), f = medLastFill(m), kept = medKept(m), k = kept.length;
   const out = [!m.spans.length ? "No listing in the records"
     : last.open || (last.still && !last.until) ? `${m.own ? "From" : "Listed since"} ${fmtD(s0.ts)} with no end ${m.own ? "date" : "in the records"}`
-    : m.stop ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)}; stopped ${fmtD(dayTs(m.stop))}`
+    : m.stop ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)}; ${mrCurrent(m) ? "stops" : "stopped"} ${fmtD(dayTs(m.stop))}`
     : last.te != null ? `${m.own ? "From" : "Listed from"} ${fmtD(s0.ts)} to ${fmtD(last.te)}` : `Listed since ${fmtD(s0.ts)}`];
   if (m.changes.length) out.push(n(m.changes.length, "dose change"));
   if (k) out.push(k === 1 ? `1 pharmacy fill, on ${fmtD(f.ts)}` : `${n(k, "pharmacy fill")}, ${m.spans.length ? "" : `the first on ${fmtD(kept[0].ts)}, `}the last on ${fmtD(f.ts)}`);
@@ -330,7 +330,7 @@ const MR_MAX = 24;   // times a day on one line (server/med_reminders.TIMES_MAX)
 const mrAll = m => (Array.isArray(DATA.reminders) ? DATA.reminders : []).filter(r => r && r.med === m.key);
 const mrOf = m => mrAll(m).filter(r => !r.paused);
 /* whether a listing is current on a day (server/medications.runs): no end, or one the records say is active beside a later
-   strength ("still"), until its own end where it has one */
+   strength ("still"), or an end after that day ("until") */
 const medRuns = (s, day = zToday()) => !!s.open || (s.until ? s.until > day : !!s.still);
 const mrCurrent = m => m.spans.some(s => medRuns(s));
 /* the listing a medication is known by (server/medications.lead), and the others current beside it */
@@ -360,7 +360,7 @@ const mrTogether = as => as.length > 1 && as.every(a => a === as[0]) ? `${as.len
 const mrSays = r => `${mrWhat(r)}, from ${fmtD(dayTs(r.from))}` + (r.until ? ` until ${fmtD(dayTs(r.until))}` : ", no end date");
 function mrState(r, m) {
   const end = mrEnds(r, m);
-  if (end && end.why === "stopped") return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: this medication stopped then`};
+  if (end && end.why === "stopped" && !mrCurrent(m)) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}: this medication stopped then`};
   if (end && end.day < zToday()) return {cls: "ended", text: `Ended ${fmtD(dayTs(end.day))}`};
   if (r.paused) return {cls: "paused", text: "Paused: not on Today, in the counts or the calendar feed until resumed"};
   if (r.asneeded) return {cls: "asneeded", text: "Logged when taken: no reminders"};

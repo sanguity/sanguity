@@ -906,6 +906,74 @@ class InTheRecords(unittest.TestCase):
         profiles.delete_profile(db, pid)
         db.close()
 
+    def test_a_stop_to_come_is_current_until_then(self):
+        """A stop dated ahead (a course of one's own, a stop planned with Stopped taking, an end the records give) leaves the
+        medication current until that day, everywhere: a schedule can be set, its supply counted, Household gives its doses,
+        the summary and the page list it; on the day it isn't. Stopped sooner, the planned day gives way; listed as stopped,
+        it's stopped whatever its end."""
+        import io, zipfile
+        from datetime import date, timedelta
+        from server import clock, household, med_reminders, profiles, summary, supply
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "A stop to come (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(
+                med("a", iso(-9), "Fictorin 5 mg tablet", instructions="1 daily", status="Active", end=iso(9), src="Fictional clinic"),
+                med("b", iso(-9), "Placebex 5 mg tablet", instructions="1 daily", status="Discontinued", end=iso(9), src="Fictional clinic"),
+                med("c", iso(-9), "Examplomab 5 mg", instructions="1 daily", status="Active", src="Fictional clinic")), "connection:9", fmt="fhir")
+        p = f"/api/profiles/{pid}"
+        r = self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora", "dose": "1 tablet", "start": iso(0), "stop": iso(9)})
+        self.assertEqual(r.status_code, 201, r.text)
+        own = r.json()["key"]
+        self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "examplomab", "day": iso(5)}).status_code, 200)
+
+        def meds():
+            return {m["name"].split()[0]: m for m in self.c.get(p + "/data").json()["medications"]}
+        page = None
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            page = lambda: page_js(f"DATA.medications = {json.dumps(list(meds().values()))}, medsLoad(), MEDS.filter(mrCurrent).map(m => m.name.split(' ')[0]).sort()",   # noqa: E731
+                                   ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+
+        def current(n):
+            data, names = self.c.get(p + "/data").json(), {m["key"]: m["name"].split()[0] for m in meds().values()}
+            got = [sorted(names[k] for k, m in names.items() if medications.current(meds()[m], iso(n))),
+                   sorted(x["name"].split()[0] for x in summary._medications(data, iso(n))),
+                   sorted(names[k] for k, m in household._meds(db, pid, None).items() if household.started(m, iso(n))),
+                   sorted(names[k] for k in supply.estimate(db, pid, clock.today() + timedelta(days=n)))]
+            if n == 0:
+                got += [sorted(names[k] for k, m in med_reminders.current(db, pid).items() if m["current"])] + ([page()] if page else [])
+            for x in got[1:]:
+                self.assertEqual(x, got[0], n)
+            return got[0]
+        self.assertEqual([current(n) for n in (0, 4, 5, 8, 9)], [["Calmora", "Examplomab", "Fictorin"]] * 2 + [["Calmora", "Fictorin"]] * 2 + [[]])
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": own, "times": ["08:00"], "days": ["mo"], "start": iso(0)})
+        self.assertEqual(r.status_code, 201, r.text)
+        z = zipfile.ZipFile(io.BytesIO(self.c.get(p + "/export?format=fhir").content))
+        bundle = json.loads(z.read(next(n for n in z.namelist() if n.endswith(".json"))))
+        self.assertEqual({x["resource"]["medicationCodeableConcept"]["text"].split()[0]: x["resource"]["status"] for x in bundle["entry"]
+                          if x["resource"]["resourceType"] == "MedicationStatement"},
+                         {"Calmora": "active", "Examplomab": "active", "Fictorin": "active", "Placebex": "stopped"})
+        # stopped sooner: yesterday, not a second time taken; Undo has the planned day back
+        for key, name, day in (("examplomab", "Examplomab", iso(5)), (own, "Calmora", iso(9)), ("fictorin", "Fictorin", iso(9))):
+            start = iso(-1) if name != "Calmora" else iso(0)
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": key, "day": start})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual((meds()[name]["stop"], len(meds()[name]["spans"]), name in current(0)), (start, 1, False))
+            self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": key, "was": r.json()["was"]}).status_code, 200)
+            self.assertEqual((meds()[name]["stop"], name in current(0)), (day, True))
+        # started again, that time's stop to come moved sooner too
+        self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "examplomab", "day": iso(-5)}).status_code, 200)
+        self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "examplomab", "day": iso(-3)}).status_code, 200)
+        for n in (4, -1):
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "examplomab", "day": iso(n)}).status_code, 200)
+            self.assertEqual(([(s["from"], s["to"]) for s in meds()["Examplomab"]["spans"]], "Examplomab" in current(0)),
+                             ([(iso(-9), iso(-5)), (iso(-3), iso(n))], n > 0))
+        profiles.delete_profile(db, pid)
+        db.close()
+
     def test_put_back_as_listed_after_started_again(self):   # #1531
         """Stopped taking, Started again and stopped again on a medication of the records, then Put back as listed: the
         times it was started again go with the change, so it's current as the records list it (Current, the visit
