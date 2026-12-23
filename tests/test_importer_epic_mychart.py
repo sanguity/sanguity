@@ -427,6 +427,10 @@ class Parse(Tmp):
                             ("a summary made since has it undated", (stay, late, V.visit(None, V.meds(aspirin, V.med("Apixaban 5 mg", None))))),
                             ("a summary made since can't be read", (stay, late, V.visit(None, V.meds(aspirin, V.med("", "20260308"))))),
                             ("a visit of no known day has it too", (stay, late, V.visit("", both))),
+                            ("a series of visits that began before it", (V.visit("20260314", both), V.visit("20260110", one, end="20260630"))),
+                            ("one that began the day of the visit", (V.visit("202603140900", both), V.visit("20260314", one, end="20260630"))),
+                            ("one that began during the visit", (V.visit("202603140900", both, end="202603141100"), V.visit("202603141000", one, end="20260630"))),
+                            ("one that began late that day", (V.visit("20260314", both), V.visit("202603142300-0600", one, end="20260630"))),
                             ("only a summary lacks it", (stay, V.visit(None, one)))):
             for order in (visits, visits[::-1]):
                 with self.subTest(why):
@@ -437,6 +441,8 @@ class Parse(Tmp):
         for why, visits, day in (("a visit since the stay", (stay, late), "2026-03-08"),
                                  ("a summary made before the newest visit", (stay, V.visit(None, both, made="202603201000"), late), "2026-03-20"),
                                  ("two visits of one day, both with a time", (V.visit("202604010900", both), V.visit("202604011400", one)), "2026-04-01"),
+                                 ("a series that began after it", (V.visit("20260314", both), V.visit("20260315", one, end="20260630")), "2026-03-14"),
+                                 ("a visit whose end is given in another offset", (V.visit("20260310", both), V.visit("202604012300-0600", one, end="202604020100+0000")), "2026-03-10"),
                                  ("a visit said to end before it began", (V.visit("20260310", both), V.visit("20260401", one, end="20260301")), "2026-03-10")):
             for order in (visits, visits[::-1]):
                 with self.subTest(why):
