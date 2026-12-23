@@ -885,6 +885,22 @@ class DetailsRoute(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["now"]), (409, {"kind": "report"}))
         self.assertEqual(self.put("eddie", self.url, {"note": "x", "was": {"note": 5}}).status_code, 422)
 
+    def test_a_title_with_a_space_at_its_end_is_no_change(self):
+        """A title imported with a space at its end, which the page sends without it, isn't someone else's change"""
+        pid = prof.create_profile(db, "Kim (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "spaced"), [{"id": 1, "t": DAY + "T09:00:00", "k": "letter", "title": " Discharge letter ", "key": "fhir:DocumentReference/spaced"}],
+                                             {"a.pdf": b"%PDF-1.4 spaced"}))
+        url = f"/api/profiles/{pid}/documents/{documents.listing(db, pid)['docs'][0]['doc']}/details"
+        for was in ("Other", "Discharge letter", " Discharge letter "):
+            r = self.put("robin", url, {"title": "Discharge", "was": {"title": was}})
+            if was == "Other":
+                self.assertEqual((r.status_code, r.json()["now"]), (409, {"title": "Discharge letter"}))
+                continue
+            self.assertEqual(r.status_code, 200, r.text)
+            with dbm.transaction(db):
+                db.execute("DELETE FROM edits WHERE profile_id=?", (pid,))
+                records._bump(db, pid)
+
     def test_title_and_date_are_corrections(self):
         r = self.put("robin", self.url, {"title": "Letter from Dr. Lin", "date": "2026-10-26"})
         self.assertEqual(r.status_code, 200, r.text)
