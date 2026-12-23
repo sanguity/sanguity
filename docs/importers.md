@@ -39,6 +39,11 @@ whole choice is remembered. A file is read with only those keys of the remembere
 written. QIF remembers its categories and its words, never a file ticked as all care or how its dates read; the
 payments spreadsheet its categories and words, never "Every row is care".
 
+`reads(files) -> set` (optional, #1671): the paths of this format's own export among the upload's: what `parse` reads
+and what the export leaves beside it. Every other file that some importer would read by itself is named to the person as
+not read (`importers.unread`), at the review and in Import history. Without it, a file is this format's when
+`detect` finds it alone to be. An importer that reads one file of its kind, or a whole export folder, needs it.
+
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
 its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone
@@ -659,5 +664,5 @@ the same shape as an importer's output and undone the same way, with the uploads
 
 | Route | |
 |---|---|
-| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files`, `counts`, `range`, `state` (active, undone), `can_undo`, `note`. |
+| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files` (and `not_read`, the upload's files not read, when there are any), `counts`, `range`, `state` (active, undone), `can_undo`, `note`. |
 | `POST /api/profiles/{pid}/imports/{id}/undo` | Owners and editors. A setup build import is refused (409): the next rebuild would bring it back. A command-line import is undone, but what it replaced can't come back. `?at=` (optional, the entry's `at`): another import with that id is refused (404), as is one undone already (#512; ids are never used again since schema version 37). |

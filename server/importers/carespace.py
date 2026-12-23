@@ -71,6 +71,12 @@ def _root(files):
     return None
 
 
+def reads(files):
+    """(importers.unread) Everything in the export's folder."""
+    root = _root(files)
+    return set() if root is None else {p for p in files if p.startswith(root)}
+
+
 def _head(path, n=4096):
     try:
         with open(path, "rb") as f:

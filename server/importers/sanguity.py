@@ -63,6 +63,15 @@ def own(files):
     return {p for p in files if p.startswith(base) and export.ALLOWED.match(p[len(base):])}
 
 
+def reads(files):
+    """(importers.unread) data.json, its export's own files, and whatever else is in the folder it sits in."""
+    rel = _data_file(files)
+    if not rel:
+        return set()
+    base = posixpath.dirname(rel)
+    return {rel} | own(files) | {p for p in files if base and p.startswith(base + "/")}
+
+
 def detect(files):
     rel = _data_file(files)
     if not rel:

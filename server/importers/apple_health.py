@@ -167,6 +167,20 @@ def _export_file(files):
     return None
 
 
+def reads(files):
+    """(importers.unread) The export's folder: export.xml and all beside it (the clinical document, the ECGs). At the
+    upload's top, only what an export holds, so a file chosen beside export.xml is still named."""
+    path = _export_file(files)
+    rel = next((r for r, p in files.items() if p == path), None)
+    if rel is None:
+        return set()
+    folder = rel.rpartition("/")[0]
+    if folder:
+        return {p for p in files if p.startswith(folder + "/")}
+    return {p for p in files if p in (rel, "export_cda.xml")
+            or p.split("/")[0] in ("electrocardiograms", "workout-routes", "clinical-records")}
+
+
 def _head(path, n=HEAD_BYTES):
     try:
         with open(path, "rb") as f:

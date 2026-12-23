@@ -103,6 +103,8 @@
           e.range ? el("span", {class: "hist-range", text: ` (${e.range.from === e.range.to ? recordDate(e.range.from) : recordDate(e.range.from) + " to " + recordDate(e.range.to)})`}) : null),   // dates.js (#317)
         e.files && e.files.length ? el("p", {class: "files s", text: "Files: " + e.files.join(", ") +
           (e.file_count > e.files.length ? ` and ${(e.file_count - e.files.length).toLocaleString("en-US")} more` : "")}) : null,
+        e.not_read ? el("p", {class: "files s", text: "Not read: " + e.not_read.join(", ") +
+          (e.not_read_count > e.not_read.length ? ` and ${(e.not_read_count - e.not_read.length).toLocaleString("en-US")} more` : "")}) : null,
         undone ? el("p", {class: "s", text: `Undone ${when(e.undone_at)} by ${e.undone_by}.`}) : null,
         !undone && e.note ? el("p", {class: "hint note", text: e.note}) : null));
     const acts = [];

@@ -709,7 +709,7 @@ card follows it from Sending to Saved. Each file streams to the server on its ow
 import's original files: they're included in **Export everything** and in backups, and go when the profile is
 deleted. A payments file is the exception (#1164): only the payments you choose as care are kept, and the file itself is deleted once the import is saved; while its review waits it's kept encrypted, left out of **Export everything**, and discarded after 7 days. What you chose is remembered for the next file of that kind and shown on **Profile → Dashboard → Costs**, where you can change or forget it. A zip is unpacked on the server, never in the browser; zips inside it stay zips. The upload is then read in
 the background: its format is detected, a preview shows what's new and what's already in the profile, and nothing
-is saved until you confirm. A lab spreadsheet whose column names Sanguity doesn't know asks which column holds the date,
+is saved until you confirm. One upload is read as one kind of file: any it didn't read that could be read by themselves (lab spreadsheets chosen with a portal's XML, say) are named at the review and in Import history, to be added again by themselves. A lab spreadsheet whose column names Sanguity doesn't know asks which column holds the date,
 the test, the value and the rest; your choices are remembered for spreadsheets with exactly the same column names, whose
 review offers **Match again**. The review also says every row that wasn't read as a result, and why. A spreadsheet that
 can't be matched (fewer than three columns, no row of column names, or nothing under it) is refused saying which columns

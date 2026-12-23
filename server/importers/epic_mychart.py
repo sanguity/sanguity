@@ -82,6 +82,11 @@ def _roots(files):
     return {r: p for r, p in sorted(roots.items()) if set(p) & {"results", "messages", "letters"}}
 
 
+def reads(files):
+    """(importers.unread) Everything in each export's folder."""
+    return {p for root in _roots(files) for p in files if p.startswith(root)}
+
+
 def _looks_json(path):
     try:
         with open(path, "rb") as f:
