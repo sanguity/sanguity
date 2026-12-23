@@ -75,7 +75,7 @@ KINDS = {
     # #228: appointments, allergies, pharmacy fills and immunizations, each a kind of its own, so a connection made
     # before asks to sign in again only when one is turned on (their scopes are new)
     "appointments": ("Appointments", "Upcoming appointments booked with the practice.", ("Appointment",)),
-    "problems": ("Problems", "The problem list: diagnoses and health concerns.", ("Condition",)),
+    "problems": ("Conditions", "The problem list: diagnoses and health concerns.", ("Condition",)),
     "allergies": ("Allergies", "Allergies and intolerances, with the reactions and severity recorded.",
                   ("AllergyIntolerance",)),
     "medications": ("Medications", "Prescriptions, with their instructions and status.", ("MedicationRequest",)),
