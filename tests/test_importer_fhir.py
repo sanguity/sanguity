@@ -1063,6 +1063,58 @@ class Malformed(unittest.TestCase):
             fhir.parse({"data.json": p})
 
 
+def obs(oid, name="Potassium", v=4.1, code="2823-3", unit="mmol/L", t="2026-03-04T09:00:00-05:00", **more):
+    return {"resourceType": "Observation", "id": oid, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+            "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]}, "effectiveDateTime": t,
+            **({"valueQuantity": {"value": v, "unit": unit}} if v is not None else {}), **more}
+
+
+def report(rid, *results, status="final", t="2026-03-04T09:00:00-05:00", **more):
+    return {"resourceType": "DiagnosticReport", "id": rid, "status": status, "code": {"text": "Panel"}, "effectiveDateTime": t,
+            "result": [{"reference": f"Observation/{r}"} for r in results], **more}
+
+
+class OneFile(unittest.TestCase):
+    """Resources of one made-up Bundle, parsed."""
+
+    def parse(self, *resources):
+        tmp = tempfile.mkdtemp(prefix="sanguity-fhir-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        p = os.path.join(tmp, "b.json")
+        with open(p, "w") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in resources]}, f)
+        return fhir.parse({"b.json": p})
+
+    def rows(self, out):
+        return [row for e in by_kind(out["data"], "labitem") for row in out["data"]["details"][e["id"]]["rows"]]
+
+
+class Withdrawn(OneFile):
+    def test_withdrawn_results_are_left_out_and_counted(self):
+        """A result cancelled or entered in error isn't imported, in a report or not, nor are those of a report withdrawn
+        whole, nor its conclusion; the notes say how many."""
+        out = self.parse(report("r1", "a", "b"), obs("a", v=7.9, status="entered-in-error"), obs("b", "Sodium", 140, "2951-2"),
+                         report("r2", "c", status="entered-in-error"), obs("c", "Hemoglobin", 5.1, "718-7", "g/dL"),
+                         report("r3", status="cancelled", conclusion="Not done"), obs("d", "Chloride", 99, "2075-0", status="cancelled"))
+        self.assertEqual([r[:2] for r in self.rows(out)], [["Sodium", "140"]])
+        self.assertEqual([s["name"] for s in out["data"]["labs"]], ["Sodium, Blood"])
+        self.assertEqual({e["k"] for e in out["data"]["events"]}, {"lab", "labitem"})
+        self.assertEqual(out["warnings"], ["Left out 3 results and 1 report marked as cancelled, withdrawn or entered in error by the source."])
+        self.assertIsInstance(out["warnings"][0], fhir.common.Check)
+
+    def test_a_result_another_report_holds_too_is_kept(self):
+        out = self.parse(report("r1", "a", status="cancelled"), report("r2", "a"), obs("a"))
+        self.assertEqual(([r[1] for r in self.rows(out)], out["warnings"]), (["4.1"], []))
+
+    def test_a_table_of_withdrawn_results_is_not_shown_as_a_report(self):
+        out = self.parse(report("r1", "a", text={"div": "<div>Potassium 7.9</div>"}), obs("a", v=7.9, status="entered-in-error"), obs("b", "Sodium", 140, "2951-2"))
+        self.assertNotIn("7.9", json.dumps(out["data"]))
+
+    def test_nothing_but_withdrawn_says_so(self):
+        with self.assertRaisesRegex(ValueError, "Left out 1 result marked"):
+            self.parse(obs("a", status="entered-in-error"))
+
+
 class NonAsciiDigits(unittest.TestCase):
     """A date in another script's digits is refused like an impossible one (#1866)."""
     def test_iso_refuses_every_form(self):

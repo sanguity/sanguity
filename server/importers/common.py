@@ -29,6 +29,12 @@ class NotRead(str):
         return self
 
 
+def withdrawn_said(results, reports=0):
+    """The note on the results, and the reports with none, that a file marks cancelled or entered in error: [] or [one]."""
+    parts = [f"{n} {what}{'s' if n != 1 else ''}" for n, what in ((results, "result"), (reports, "report")) if n]
+    return [Check(f"Left out {' and '.join(parts)} marked as cancelled, withdrawn or entered in error by the source.")] if parts else []
+
+
 def under(files, roots, held):
     """{root: its files} for the exports in an upload (importers.unread): each file with the nearest of roots ("" or
     "x/y/") it sits under, where held(its path below it). One pass over the files."""

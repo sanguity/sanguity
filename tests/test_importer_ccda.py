@@ -292,6 +292,30 @@ class UnlistedCodes(unittest.TestCase):
                          [None, None, "20509-6", None])
 
 
+class Withdrawn(unittest.TestCase):
+    """Results a document marks aborted, cancelled or nullified, one or its whole organizer, aren't imported; said once."""
+
+    def parse(self, old, new):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertIn(old, s)
+        p = os.path.join(tmp, "x.xml")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s.replace(old, new, 1))
+        return ccda.parse({"x.xml": p})
+
+    def test_one_result(self):
+        color = '<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n                  <statusCode code="%s"/>'
+        for status in ("aborted", "cancelled", "nullified"):
+            out = self.parse(color % "completed", color % status)
+            self.assertNotIn("Yellow", str(out["data"]))
+            self.assertEqual([w for w in out["warnings"] if "entered in error" in w],
+                             ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
+        self.assertIn("Yellow", str(self.parse(color % "completed", color % "completed")["data"]))
+
+
 class Keys(unittest.TestCase):
     """Stable source keys: the same file gives the same keys, and no two records share one."""
     BOTH = ("maple-grove-ccd.xml", "riverbend-visit.xml")
