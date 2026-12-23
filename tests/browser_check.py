@@ -1599,7 +1599,7 @@ def demo_walk_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/login.html")
-    pg.wait_for_url(demo + "/index.html", timeout=15000)
+    pg.wait_for_url(re.compile(r"/index\.html([?#]|$)"), wait_until="commit", timeout=15000)   # (the app adds ?profile= right after, before the page's load is over on a busy runner)
     check("demo: login.html goes to the Overview", urllib.parse.urlsplit(pg.url).path.endswith("/index.html"), pg.url)   # its path: the app adds ?profile= right after
     demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn")
     drawn = {}
@@ -8851,7 +8851,7 @@ def early_requests_check(browser, base, cookies, check):
                 pg.wait_for_selector("#profileMissing", timeout=15000)
                 left, timing = pg.evaluate("() => typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing'"), None
             else:
-                pg.wait_for_url(wait_for, timeout=15000)
+                pg.wait_for_url(wait_for, wait_until="commit", timeout=15000)   # (left for it; its own load, slow on a busy runner, isn't what's asked)
                 left, timing = None, None
             return {"seen": seen, "left": left, "timing": timing, "url": pg.url, "non_plain": non_plain_seen}
         finally:
