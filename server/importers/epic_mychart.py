@@ -553,31 +553,31 @@ def _lists(out, doc, org):
             items.append(out.held.setdefault(json.dumps([kind, x, det], sort_keys=True), (kind, x, det)))
     whose = doc.org or org
     out.shared |= {(whose, k) for k in got.shared}
-    visit, at = _visit_time(doc)
+    visit, began, at = _visit_time(doc)
     # those without a start date aren't read, but they're on it: by name and by id
     named = {("title", _line(n)) for n in undated} | {("id", (whose, ccda._idkey(sa))) for sec in (doc.sections("meds") if undated else ())
                                                       for sa in sec.iter(ccda.H + "substanceAdministration") if not ccda._when(sa)}
-    out.lists.append({"visit": visit, "at": _instant(at), "day": at[:10], "org": whose, "items": items,
+    out.lists.append({"visit": visit, "at": _instant(at), "day": at[:10], "began": began, "org": whose, "items": items,
                       "withdrawn": got.withdrawn, "meds": _med_list(doc, at[:10]), "undated": named})
 
 
 def _visit_time(doc):
-    """(whether the record is of a visit, when its lists are from): a visit's by its end, as a stay's say what was begun
+    """(whether the record is of a visit, when that began, when its lists are from): a visit's by its end, as a stay's say what was begun
     during it, or its start where it gives no end, or one after the record itself was made; "" where it gives neither (the
     file's date says when it was made, not when the visit was). A summary of no visit is from the day it was made."""
     enc, made = ccda._f(doc.root, "h:componentOf/h:encompassingEncounter"), ccda._when(doc.root) or ""
     if enc is None:
-        return False, made
+        return False, made, made
     start, end = ccda._when(enc) or "", ccda._when(enc, "high") or ""
-    return True, start if made and _instant(end)[:10] > _instant(made)[:10] else max(start, end)
+    return True, start or end, start if made and _instant(end)[:10] > _instant(made)[:10] else max(start, end, key=_instant)
 
 
 def _before(v, last):
-    """Whether a record's lists are known to be from before another's: by the day where either gives no time, which
-    ccda.cda_time reads as noon."""
-    if "T12:00:00" in (v["at"][10:], last["at"][10:]):
-        return "" < v["day"] < last["day"]
-    return "" < v["at"] < last["at"]
+    """Whether a record's lists are known to be from before a visit: it was over when the visit began (one during a stay
+    or a series of visits isn't). By the day where either gives no time, which ccda.cda_time reads as noon."""
+    if "T12:00:00" in (v["at"][10:], last["began"][10:]):
+        return "" < v["day"] < last["began"][:10]
+    return "" < v["at"] < _instant(last["began"])
 
 
 def _instant(t):
