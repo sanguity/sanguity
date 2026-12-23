@@ -14,7 +14,7 @@ from . import config, crypto, server_settings, settings
 KINDS = {
     "compose": {"name": "Docker Compose, built from a checkout of the source",
                 "settings": ".env, beside compose.yaml, then docker compose up -d",
-                "deployed": "Ports, folders and the user it runs as, and the sign-in provider's secret and the notification token, are set in .env beside compose.yaml, then docker compose up -d.",
+                "deployed": "Ports, folders and the user it runs as are set in .env beside compose.yaml, then docker compose up -d. The sign-in provider's secret and the notification token are set in Settings, or kept there too.",
                 "logs": ("docker compose logs app", "in the checkout's folder"),
                 "mounts": {"data": ".env's DATA_DIR (./data by default)", "backups": ".env's BACKUP_DIR (./backups by default)",
                            "key": "auth/ in the checkout", "records": ".env's RECORDS_DIR (./records by default)",
@@ -22,7 +22,7 @@ KINDS = {
                            "user": ".env's PUID and PGID (1000 by default)"}},
     "release": {"name": "Docker Compose, the released image (compose.release.yaml)",
                 "settings": ".env, beside compose.yaml (the release's compose.release.yaml), then docker compose up -d",
-                "deployed": "Ports, folders and the user it runs as, and the sign-in provider's secret and the notification token, are set in .env beside compose.yaml (the release's compose.release.yaml), then docker compose up -d.",
+                "deployed": "Ports, folders and the user it runs as are set in .env beside compose.yaml (the release's compose.release.yaml), then docker compose up -d. The sign-in provider's secret and the notification token are set in Settings, or kept there too.",
                 "logs": ("docker compose logs app", "in the folder compose.yaml is in"),
                 "mounts": {"data": ".env's DATA_DIR (./data by default)", "backups": ".env's BACKUP_DIR (./backups by default)",
                            "key": ".env's AUTH_DIR (./auth by default)", "records": ".env's RECORDS_DIR (./records by default)",
@@ -30,7 +30,7 @@ KINDS = {
                            "user": ".env's PUID and PGID (1000 by default)"}},
     "truenas": {"name": "TrueNAS app",
                 "settings": "the app's Edit page in TrueNAS: Additional Environment Variables",
-                "deployed": "On the app's Edit page in TrueNAS, ports under Network, folders under Storage, the user under User ID and Group ID, and the sign-in provider's secret and the notification token under Additional Environment Variables.",
+                "deployed": "On the app's Edit page in TrueNAS, ports under Network, folders under Storage, and the user under User ID and Group ID. The sign-in provider's secret and the notification token are set in Settings, or kept there under Additional Environment Variables.",
                 "logs": (None, "TrueNAS: Apps, Sanguity, then the Logs of its app container"),
                 "mounts": {"data": "Sanguity Data Storage, on the app's Edit page",
                            "backups": "Sanguity Backups Storage, on the app's Edit page",
@@ -41,7 +41,7 @@ KINDS = {
                            "user": "User ID and Group ID, on the app's Edit page (568 by default)"}},
     "unraid": {"name": "Unraid (the all-in-one container)",
                "settings": "the container's Edit page in Unraid: Add another Path, Port, Variable, Label or Device",
-               "deployed": "On the container's Edit page in Unraid, ports, folders (Paths) and the user it runs as (PUID and PGID), and the sign-in provider's secret and the notification token (Variables).",
+               "deployed": "On the container's Edit page in Unraid, ports, folders (Paths) and the user it runs as (PUID and PGID). The sign-in provider's secret and the notification token are set in Settings, or kept there as Variables.",
                "logs": (None, "Unraid: Docker, Sanguity's icon, then Logs"),
                "mounts": {"data": "Data, on the container's Edit page", "backups": "Backups, on the container's Edit page",
                           "key": "Encryption key, on the container's Edit page",
@@ -51,21 +51,21 @@ KINDS = {
                           "user": "PUID and PGID, on the container's Edit page (99 and 100 by default)"}},
     "casaos": {"name": "CasaOS app",
                "settings": "the app's Settings in CasaOS: Environment variables",
-               "deployed": "In the app's Settings in CasaOS, ports, folders under Volumes, the user it runs as (CasaOS's own PUID and PGID), and the sign-in provider's secret and the notification token under Environment variables.",
+               "deployed": "In the app's Settings in CasaOS, ports, folders under Volumes, and the user it runs as (CasaOS's own PUID and PGID). The sign-in provider's secret and the notification token are set in Settings, or kept there under Environment variables.",
                "logs": ("docker logs sanguity-app", "on the CasaOS machine"),
                "mounts": {k: f"/DATA/AppData/sanguity/{d}, in the app's Settings (Volumes)" for k, d in
                           (("data", "data"), ("backups", "backups"), ("key", "key"), ("records", "records"),
                            ("watch", "watch"), ("config", "config"))} | {"user": "CasaOS itself (its PUID and PGID)"}},
     "allinone": {"name": "The all-in-one container, run by itself",
                  "settings": "-e NAME=value on docker run (or the environment of whatever starts it)",
-                 "deployed": "On docker run, ports (-p), folders (-v) and the user it runs as (-e PUID and PGID), and the sign-in provider's secret and the notification token (-e NAME=value).",
+                 "deployed": "On docker run, ports (-p), folders (-v) and the user it runs as (-e PUID and PGID). The sign-in provider's secret and the notification token are set in Settings, or kept there (-e NAME=value).",
                  "logs": ("docker logs", "with the container's name"),
                  "mounts": {"data": "-v …:/data", "backups": "-v …:/backups", "key": "-v …:/run/secrets/sanguity",
                             "records": "-v …:/srv/records", "watch": "-v …:/watch", "config": "-v …:/config",
                             "user": "-e PUID=… -e PGID=… (1000 by default)"}},
     "other": {"name": "Not named (started some other way)",
               "settings": "the server's environment (.env with Docker Compose, the app's environment variables elsewhere)",
-              "deployed": "Ports, folders and the user it runs as, and the sign-in provider's secret and the notification token, are set in the server's environment, wherever it is started from.",
+              "deployed": "Ports, folders and the user it runs as are set in the server's environment, wherever it is started from. The sign-in provider's secret and the notification token are set in Settings, or kept there too.",
               "logs": (None, "the server's own output (with Docker: docker compose logs app, or docker logs)"),
               "mounts": {}},
 }
@@ -104,8 +104,8 @@ def update_ways():
 
 # (#1367) About's "Settings" row: where the install settings are changed; the container's own are KINDS' "settings"
 SETTINGS_WHERE = ("Changed here, on Settings → Install, in the section each belongs to (General, Accounts and sign-in, Backups, "
-                  "Logs and activity, Outside connections), and kept with the data. The environment set them "
-                  "once, on the first start of 0.2.0; a later change there is ignored, with a warning in the log.")
+                  "Logs and activity, Outside connections), and kept with the data. Any the environment set were "
+                  "taken in once, on this server's first start on 0.2.0 or newer; a later change there is ignored, with a warning in the log.")
 
 
 def deployment():
