@@ -482,6 +482,13 @@ def _obs_time(o, default=None):
     return iso(raw) if raw else default
 
 
+WITHDRAWN = ("entered-in-error", "cancelled", "withdrawn")   # a result or report its lab took back, or never made
+
+
+def _withdrawn(r):
+    return str(r.get("status") or "").strip().lower() in WITHDRAWN
+
+
 def _category(r):
     cats = r.get("category") or []
     if isinstance(cats, dict):
@@ -949,21 +956,36 @@ def parse(files):
         b.add(t, kind, title or att.get("title") or posixpath.basename(target or url),
               " · ".join(x for x in [ext.upper(), org] if x), detail, key=key)
 
+    # results and reports their lab withdrew aren't imported, but counted: a report's own results with it, unless
+    # another report holds them too
+    withdrawn, reports_withdrawn, kept_obs = set(), 0, set()
+
     # --- DiagnosticReports first, so their Observations are grouped under them
     for r, rel in resources:
         if r["resourceType"] != "DiagnosticReport":
+            continue
+        if _withdrawn(r):
+            held = [o for o in (idx.get(ref, r) for ref in r.get("result") or []) if o and o.get("resourceType") == "Observation"]
+            used_obs.update(map(id, held))
+            withdrawn.update(map(id, held))
+            reports_withdrawn += not held
             continue
         t = iso(r.get("effectiveDateTime") or (r.get("effectivePeriod") or {}).get("start") or r.get("issued"))
         order = text_of(r.get("code")) or "Report"
         cats = _category(r)
         org, prov = org_of(r), who_of(r)
         status = cap(r.get("status") or "")
-        members = []
+        members, back = [], 0
         for ref in r.get("result") or []:
             o = idx.get(ref, r)
             if o and o.get("resourceType") == "Observation":
-                members.append(o)
                 used_obs.add(id(o))
+                if _withdrawn(o):
+                    withdrawn.add(id(o))
+                    back += 1
+                    continue
+                members.append(o)
+                kept_obs.add(id(o))
         if not t:   # its first member's date on the calendar; an impossible one is said once, where its member is read
             with common.dates_unnoted():
                 t = next((x for x in map(_obs_time, members) if x), None)
@@ -976,7 +998,7 @@ def parse(files):
         # conclusion dated by its own date, as a report with no members is
         if members and add_labitem(rkey(r), t, order, members, report, prov, status, org, ""):
             pass
-        elif report or (r.get("text") or {}).get("div"):
+        elif report or (r.get("text") or {}).get("div") and not back:   # (a table of withdrawn results isn't its text)
             if not report:
                 report = [["narrative", r["text"]["div"], 1]]
             kind = "imaging" if cats & {"rad", "imaging", "radiology", "img"} else "study"
@@ -996,7 +1018,8 @@ def parse(files):
     for r, rel in resources:
         if r["resourceType"] != "Observation" or id(r) in used_obs:
             continue
-        if (r.get("status") or "") in ("entered-in-error", "cancelled"):
+        if _withdrawn(r):
+            withdrawn.add(id(r))
             continue
         t = _obs_time(r)
         if not t or home.add(r):
@@ -1347,6 +1370,8 @@ def parse(files):
                                     idx, rkey, b, warnings)
 
     # --- warnings
+    gone = common.withdrawn_said(len(withdrawn - kept_obs), reports_withdrawn)
+    warnings += gone
     if skipped:
         parts = ", ".join(f"{_plain_kind(k)} ({n})" for k, n in sorted(skipped.items(), key=lambda kv: (-kv[1], kv[0])))
         warnings.append(f"Skipped {sum(skipped.values())} record{'s' if sum(skipped.values()) != 1 else ''} "
@@ -1423,8 +1448,8 @@ def parse(files):
         data["watch"] = watch
     if not (b.events or series or problems or upcoming or weights or watch or family):
         kinds = Counter(r["resourceType"] for r, _ in resources)
-        raise ValueError("This FHIR export has no records Sanguity can show yet (it holds "
-                         + ", ".join(f"{k} ({n})" for k, n in kinds.most_common()) + ").")
+        raise ValueError(" ".join(["This FHIR export has no records Sanguity can show yet (it holds "
+                                   + ", ".join(f"{k} ({n})" for k, n in kinds.most_common()) + ").", *gone]))
     return {"data": data, "warnings": warnings}
 
 

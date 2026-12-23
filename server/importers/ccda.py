@@ -380,6 +380,7 @@ class _Out:
         self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), set()
         self.seen_immunizations, self.seen_family, self.family = set(), set(), []
         self.keys = set()
+        self.withdrawn = 0
 
     def unique(self, key, *fields):
         """`key`, or (when another record already holds it) a content hash; a numbered suffix only for identical content."""
@@ -501,6 +502,7 @@ def _told_apart(name, code):
 
 
 _PRINTED_NUMBER = re.compile(rf"(?:{common.BOUNDS})?\s*{common.NUMBER}")
+WITHDRAWN = {"aborted", "cancelled", "nullified"}   # an organizer's or a result's statusCode
 
 
 def _results(doc, out):
@@ -513,6 +515,9 @@ def _results(doc, out):
             t_org = _when(org)
             rows, abn, t_first = [], 0, None
             for obs in obs_list:
+                if WITHDRAWN & {str(st.get("code") or "").lower() for st in (_f(org, "h:statusCode"), _f(obs, "h:statusCode")) if st is not None}:
+                    out.withdrawn += 1   # never made, or taken back: left out, counted
+                    continue
                 code = _f(obs, "h:code")
                 name = doc.name(code) or "?"
                 loinc = code.get("code") if code is not None and code.get("codeSystem") == "2.16.840.1.113883.6.1" else None
@@ -916,6 +921,7 @@ def parse(files):
     if not read:
         raise ValueError("None of the C-CDA documents could be read. " + " ".join(errors))
     out.warnings[:0] = errors
+    out.warnings += common.withdrawn_said(out.withdrawn)
     series = []
     for name, s in out.labs.items():
         pts = sorted(s["pts"], key=lambda p: p[0])
