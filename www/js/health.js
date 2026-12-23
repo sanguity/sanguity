@@ -348,8 +348,8 @@ function hFlagSay(rs) {
 const hSpark = (pts, days = 7) => { pts = pts.filter(p => Number.isFinite(p[1]));
   const faint = pts.length > 1 && pts.at(-1)[0] - pts[0][0] > 150 * DAY ? weekly(pts.map(p => [p[0], p[1]])) : pts;
   return ckSpark(faint.map(p => ckPt(p[0], p[1])), {band: false, color: "var(--measure)", trend: rolling(pts, days)}); };
-/* the sleep tile's stages, each a night's average over the nights with stages, one the watch sent no figure for left out
-   (the table leaves its cell empty): "62 min deep · 95 min REM"; the light sleep alone where it sent only that; "" with none */
+/* the sleep tile's stages, each a night's average over the nights with stages, one with no figure for that stage counted
+   as 0; a stage no night has a figure for is left out: "62 min deep · 95 min REM"; the light sleep alone where it sent only that; "" with none */
 function hStages(nights) {
   const st = nights.filter(p => p[2] + p[3] + p[4] > 0), said = (i, w) => st.some(p => p[i] > 0) ? `${Math.round(mean(st.map(p => p[i])) * 60)} min ${w}` : "";
   return [said(2, "deep"), said(3, "REM")].filter(Boolean).join("\u00a0· ") || said(4, "light");
