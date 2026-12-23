@@ -269,8 +269,26 @@ class Rules(unittest.TestCase):
         self.assertEqual(current(a(), b(), five(3, "2026-03-05", status="Stopped")), ["LISINOPRIL 10 MG TAB"])
         data = records_of(a(), b(status="Intended"))
         self.assertEqual([x["name"] for x in summary._medications({**data, "medications": medications.history(data)}, "2026-11-29")], ["Lisinopril 10 mg tablet"], "one not said to be taken hides none")
-        # stopped by one of the two only: the one that says it's taken
+        # stopped by one of the two only: the one that says it's taken, beside another strength too, whichever is first
         self.assertEqual(current(a(), b(status="Stopped")), ["Lisinopril 10 mg tablet"])
+        self.assertEqual(current(a(), b(status="Stopped"), five(3, "2026-03-05")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(2), b(1, status="Stopped"), five(3, "2026-03-05")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        # an end given by one of the two only (to come, or past), or by both: the one that's taken the longest
+        for end in ("2999-01-01", "2026-06-01"):
+            self.assertEqual(current(a(), b(end=end)), ["Lisinopril 10 mg tablet"])
+            self.assertEqual(current(a(2), b(1, end=end)), ["Lisinopril 10 mg tablet"])
+            self.assertEqual(current(a(), b(end=end), five(3, "2026-03-05")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(end="2999-01-02"), b(end="2999-01-01")), ["Lisinopril 10 mg tablet"])
+        # a strength with an end to come beside one without, and two with one each
+        self.assertEqual(current(a(), five(3, "2026-03-05", end="2999-01-01")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(end="2999-01-02"), five(3, "2026-03-05", end="2999-01-01")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(instructions="1 daily"), five(3, "2026-03-05", instructions="1 daily", end="2999-01-01")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        # a schedule from before one of them ended still ends with it, though the other goes on
+        for words in ("1 daily", "2 daily"):
+            (m,) = medications.history(records_of(a(instructions="1 daily"), five(3, "2026-03-05", instructions=words, end="2026-06-01")))
+            self.assertEqual((m["name"], m["stop"], m["ended"]), ("Lisinopril 10 mg tablet", None, "2026-06-01"))
+        # one with no strength given doesn't stand for two
+        self.assertEqual(current(a(), five(2), med(3, "2026-01-05", "Lisinopril", status="Active", instructions="daily")), ["Lisinopril", "Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
 
     def test_one_on_hold_isnt_taken_until_its_stop(self):
         """On hold with a stop still to come is still on hold: not current anywhere, whether it's one's own entry, a listing
@@ -1004,6 +1022,117 @@ class InTheRecords(unittest.TestCase):
             self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": key, "was": r.json()["was"]}).status_code, 200)
             self.assertEqual(current(), every)
         profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_name_and_its_instructions_are_one_listings(self):
+        """Whatever the person does to a medication in two strengths, its name, instructions and day are one listing's, on the
+        summary, the card, a share link, Medications and in the calendar feed; and Stopped taking, or On hold, is every strength's."""
+        import datetime as dt
+        from server import clock, crypto, emergency, med_reminders, profiles, share_links
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        said = {"Fictorin 5 mg tablet": ("1 tablet daily", iso(-300)), "Fictorin 1 mg tablet": ("3 tablets daily", iso(-60)), "Fictorin 20 mg tablet": ("2 daily", iso(-2)),
+                "Fictorin 5 mg tablet 7 mg": ("as I take it", iso(-300))}
+        five = med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 tablet daily", status="Active")
+        one = med("b", iso(-60), "Fictorin 1 mg tablet", instructions="3 tablets daily", status="Stopped")
+        course = med("c", iso(-2), "Fictorin 20 mg tablet", instructions="2 daily", status="Active", end=iso(8))
+        made = []
+
+        def of(*rows):   # a profile with these records -> its address, and what each place says is current, the same in all
+            pid = profiles.create_profile(db, f"One listing {len(made)} (fictional)", owner_id=uid)
+            made.append(pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            p = f"/api/profiles/{pid}"
+
+            def places():
+                s = self.c.post(p + "/summary/preview", json={"appointment": None, "since": None, "sections": ["medications"], "labs": []}, headers=H).json()["medications"]
+                card = [x["text"].split(" (listed")[0] for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+                link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                        "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                share = [(" ".join(x for x in (m["name"], m.get("strength")) if x), m["instructions"], m["since"], m["until"], m["status"]) for m in share_links._build(db, link, iso(0), None)["medications"]]
+                got = [(m["name"], m["instructions"], m["since"]) for m in s]
+                for name, dose, since in got + [x[:3] for x in share]:
+                    self.assertEqual((dose, since), said[name])
+                self.assertEqual(card, [f"{n}: {d}" for n, d, _ in got])
+                self.assertEqual([x[:3] for x in share if not x[3] or x[3] > iso(0)], got)
+                (m,) = self.c.get(p + "/data").json()["medications"]
+                known = medications.lead(m["spans"])
+                self.assertEqual(said[" ".join(x for x in (m["name"], medications.typed_strength(m)) if x)][0], known["dose"])
+                for e in med_reminders.feed_events(db, pid, True, today)[0]:
+                    self.assertEqual((e["summary"], e["dose"]), (m["name"], known["dose"]))
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    page = page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), (m => [mrCurrent(m), [medLead(m), ...medBeside(m)].map(s => [s.title, s.dose]), medLead(m).dose, medStopFrom(m), medLead(m).reason || ''])(MEDS[0])",
+                                   ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                    self.assertEqual((page[0], page[2]), (bool(got), known["dose"]))
+                    self.assertEqual(sorted(map(tuple, page[1])), sorted({(n, d) for n, d, _ in got} or {(known["title"], known["dose"])}))
+                    places.page = page
+                return [n.replace("Fictorin ", "").replace(" tablet", "") for n, _, _ in got], share
+            return p, places
+
+        def stop(p, n, code=200, **k):
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(n), **k})
+            self.assertEqual(r.status_code, code, r.text)
+            return r.json()
+
+        def edit(p, **k):
+            r = self.c.put(p + "/medications/listed", headers=H, json={"key": "fictorin", "start": iso(-300), "was": "", **k})
+            self.assertEqual(r.status_code, 200, r.text)
+        # a later strength stopped by the records: a stop planned, then a sooner one, then started again
+        p, places = of(five, one)
+        self.assertEqual(self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["21:00"], "days": every, "start": iso(0)}).status_code, 201)
+        was = stop(p, 5, reason="My own words")["was"]
+        self.assertEqual(places(), (["5 mg"], [("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), iso(5), "Stopped")]))
+        if hasattr(places, "page"):
+            self.assertEqual(places.page[4], "My own words")
+        self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": "fictorin", "was": was}).status_code, 200)
+        stop(p, -10)
+        self.assertEqual(places(), ([], [("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), iso(-10), "Stopped")]))
+        self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-20)}).status_code, 400)
+        self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-3)}).status_code, 200)
+        said["Fictorin 5 mg tablet"] = ("1 tablet daily", iso(-3))
+        self.assertEqual([m["instructions"] for m in self.c.post(p + "/summary/preview", json={"appointment": None, "since": None, "sections": ["medications"], "labs": []}, headers=H).json()["medications"]], ["1 tablet daily"])
+        said["Fictorin 5 mg tablet"] = ("1 tablet daily", iso(-300))
+        # a course with an end to come beside it: listed in every place, until its end; stopped, both are
+        p, places = of(five, course)
+        both = [("Fictorin 20 mg tablet", "2 daily", iso(-2), iso(8), "Active"), ("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), None, "Active")]
+        self.assertEqual(places(), (["20 mg", "5 mg"], both))
+        self.assertIn(iso(-2), stop(p, -10, 400)["detail"], "the course hadn't begun")
+        stop(p, 3)
+        self.assertEqual(places()[0], ["20 mg", "5 mg"])
+        self.assertEqual({x[3] for x in places()[1]}, {iso(3)})
+        stop(p, 0)
+        self.assertEqual(places(), ([], [("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), iso(0), "Stopped")]))
+        # two with an end to come each; the strength and the words typed in stay with the listing they're for, stopped too
+        p, places = of((five[0], {**five[1], "end": iso(30)}), course)
+        self.assertEqual(places()[0], ["20 mg", "5 mg"])
+        edit(p, strength="7 mg", dose="as I take it")
+        self.assertEqual(places()[0], ["20 mg", "5 mg 7 mg"])
+        stop(p, 0)
+        self.assertEqual(places(), ([], [("Fictorin 5 mg tablet 7 mg", "as I take it", iso(-300), iso(0), "Stopped")]))
+        # a name or a strength typed in for one, whatever it says, neither hides the other nor makes two of what two portals list as one
+        twin = med("d", iso(-300), "FICTORIN 5MG TAB", instructions="1 po qd", status="Active", src="Hospital B")
+        for typed in ({"name": "My pill"}, {"strength": "20 mg"}, {"name": "My pill", "strength": "7 mg"}):
+            p, places = of(five, twin, course)
+            edit(p, dose="as I take it", **typed)
+            mine = " ".join([typed.get("name", "FICTORIN 5MG TAB"), typed.get("strength", "")]).strip()
+            said[mine], n = ("as I take it", iso(-300)), mine.replace("Fictorin ", "")
+            self.assertEqual(places()[0], ["20 mg", n], typed)
+            stop(p, -1)
+            self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(0)}).status_code, 200)
+            said[mine] = ("as I take it", iso(0))
+            self.assertEqual([m["name"] for m in self.c.get(p + "/data").json()["medications"]], [typed.get("name", "FICTORIN 5MG TAB")])
+        # On hold: neither is taken
+        for rows in ((five, course), ((five[0], {**five[1], "end": iso(30)}), course), (five, one)):
+            p, places = of(*rows)
+            edit(p, status="On hold")
+            got = places()
+            self.assertEqual((got[0], [x[0::4] for x in got[1]]), ([], [("Fictorin 5 mg tablet", "On hold")]))
+        for pid in made:
+            profiles.delete_profile(db, pid)
         db.close()
 
     def test_strengths_listed_together_say_when_and_that_it_isnt_known(self):

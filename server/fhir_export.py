@@ -812,8 +812,9 @@ def _med_moved(m):
     """(#1191) The listed spans of a changed medication m whose listings take what the span says: the latest, and each
     one your change made differ from what the records say (m["listed"]'s spans, by their records)."""
     spans = [x for x in m.get("spans") or [] if x.get("ids")]
-    was = {tuple(x["ids"]): x for x in (m.get("listed") or {}).get("spans") or [] if x.get("ids")}
-    return [x for x in spans[:-1] if was.get(tuple(x["ids"])) != x] + spans[-1:]
+    said = lambda x: {k: v for k, v in x.items() if k not in ("lead", "twin")}   # noqa: E731 (its place among the others isn't its own)
+    was = {tuple(x["ids"]): said(x) for x in (m.get("listed") or {}).get("spans") or [] if x.get("ids")}
+    return [x for x in spans[:-1] if was.get(tuple(x["ids"])) != said(x)] + spans[-1:]
 
 
 def _meds(b, data):

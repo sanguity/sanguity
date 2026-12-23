@@ -587,26 +587,19 @@ def _medications(data, now):
     """The current medications: the medications the page shows (records._assemble's, medications.py: your own among
     them, your changes made, those hidden left out, #1091), each listing of theirs that's taken now (medications.runs:
     started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
-    records both list as active are two rows, one listed by two sources one (medications.beside), the medication's own name
+    records both list as active are two rows, one listed by two sources one (medications.one_each), the medication's own name
     on the one it's known by. Those are together, the newest first, each with the day its record is from ("listed"), all
     but the first with "more" (medications.SEVERAL is said with them, and the medication counted once)."""
     rows = []
     for m in data.get("medications") or []:
-        spans, seen, mine = m.get("spans") or [], set(), []
+        spans, mine = m.get("spans") or [], []
         known = medications.lead(spans) if spans else None
-        for s in sorted(reversed(spans), key=lambda s: bool(s.get("twin"))):
-            if (s.get("twin") and seen) or str(s.get("from") or "") > now or not _taken(s, now):
-                continue
-            status = str(s.get("status") or "").strip().lower()
-            if status and status not in medications.ACTIVE and not (s.get("until") and status == "stopped"):   # (a stop planned)
-                continue
+        taken = [s for s in reversed(spans) if str(s.get("from") or "") <= now and _taken(s, now) and _said_taken(s)]
+        # (first the one it's known by, then the others, the longest current first: one of each strength)
+        for s in medications.one_each(sorted(taken, key=lambda s: (s is known, medications.till(s)), reverse=True)):
             # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
             # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
-            typed = str((m.get("own") or m.get("change") or {}).get("strength") or "").strip()
-            name = " ".join(x for x in (m.get("name") or "Medication", typed) if x) if s is known else s.get("title") or "Medication"
-            if (name.lower(), (s.get("dose") or "").lower()) in seen:
-                continue
-            seen.add((name.lower(), (s.get("dose") or "").lower()))
+            name = " ".join(x for x in (m.get("name") or "Medication", medications.typed_strength(m)) if x) if s is known else s.get("title") or "Medication"
             mine.append(({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
                           "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])}, medications.listed_on(s)))
         if len(mine) > 1:
@@ -615,6 +608,12 @@ def _medications(data, now):
         if mine:
             rows.append([r for r, _ in mine])
     return [r for g in sorted(rows, key=lambda g: g[0]["name"].lower()) for r in g]
+
+
+def _said_taken(s):
+    """Whether a listing's status, if it gives one, says it's taken (or stopped on a day to come: a stop planned)."""
+    status = str(s.get("status") or "").strip().lower()
+    return not status or status in medications.ACTIVE or bool(s.get("until") and status == "stopped")
 
 
 def _taken(s, now):
