@@ -839,19 +839,24 @@ svg text.hm-l2,#hm text.hm-l2{font-size:var(--fs-2)} svg text.hm-l3,#hm text.hm-
 .db-a{stroke-width:2}
 svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .tip .cmp-k{vertical-align:-2px;margin-right:var(--sp-1)}
-.lt-row,.lab-cols.lt-cols{grid-template-columns:minmax(7em,1.3fr) minmax(88px,auto) minmax(64px,1fr) 120px minmax(9em,.8fr);
+.lt-row,.lab-cols.lt-cols{grid-template-columns:minmax(calc(7*var(--fs-3)),1.3fr) minmax(calc(6*var(--fs-3)),.9fr) minmax(64px,1fr) 120px minmax(calc(9*var(--fs-3)),.8fr);   /* none by its own words or type: the names' row and each lab's are grids of their own, their columns one under another */
+ 
   grid-template-areas:"lbl val pos spark chg" "lbl orig pos spark chg";column-gap:var(--sp-4);row-gap:0;align-items:center}
 .lt-row{display:grid;padding:var(--sp-2) var(--card-pad);border-radius:0;color:inherit;text-decoration:none;outline-offset:-2px!important;overflow-wrap:anywhere}   /* a long unit broken, not past the card, at 320 px with 200% text (#1027) */
 .lt-row>.lbl>:is(.n,.r){min-width:0;overflow-wrap:break-word}   /* a lab's name and range broken between words first, mid-word only where one word is wider than its column */
 .lt-v>.val{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:var(--sp-1);font-size:var(--fs-5);font-weight:var(--fw-semibold);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lt-v>.val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
 .lt-v.out>.val,:is(#ovNews,#histNews) .v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' (and What's new's and What it brought's, #1670) */
+.lab-cols.lt-cols>.lt-key{display:none}   /* what each row's two pictures are, in the columns' names' place where the rows are stacked */
 .lt-row>svg{grid-area:spark;width:120px;height:30px;margin:0}
 .lt-row>.c>.s{display:block;font-size:var(--fs-1);color:var(--muted)}   /* "since" the day of the result before (#1694) */
 .lt-row.old,.lt-row.old :is(.n,.c,.val:not(.out>*)){color:var(--muted)}   /* taken a year or more ago (#995): still 4.5:1 */
 @media (max-width:640px){
   .lt-row{grid-template-columns:minmax(0,1fr) fit-content(30%);grid-template-areas:"lbl val" "lbl orig" "pos pos" "spark spark" "chg chg";row-gap:var(--sp-1)}
   .lt-row>svg{width:100%}
+  .lab-cols.lt-cols{display:block}
+  .lab-cols.lt-cols>span{display:none}
+  .lab-cols.lt-cols>.lt-key{display:inline}
 }
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
@@ -859,6 +864,9 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 @container (width < calc(394px + 18em)){
   .lt-row{grid-template-columns:minmax(0,1fr) fit-content(30%);grid-template-areas:"lbl val" "lbl orig" "pos pos" "spark spark" "chg chg";row-gap:var(--sp-1)}
   .lt-row>svg{width:100%}
+  .lab-cols.lt-cols{display:block}
+  .lab-cols.lt-cols>span{display:none}
+  .lab-cols.lt-cols>.lt-key{display:inline}
 }
 @container (width < 13em){   /* (#1458, #681: with text at 200% on a phone the name beside its value broke mid-word) one column: the name, the value, then the rest */
   .lt-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"lbl" "val" "orig" "pos" "spark" "chg"}

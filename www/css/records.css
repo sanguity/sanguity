@@ -183,14 +183,12 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .panel-h>.lab-panel{max-width:100%}
 #labsLatest{container-type:inline-size}
 @media (max-width:640px){
-  .lab-cols.lt-cols{display:none}
   .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
    5em and 9em), so 200% text stacks the rows sooner */
 @container (width < calc(394px + 18em)){
-  .lab-cols.lt-cols{display:none}
   .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 @container (width < 13em){     /* (these rules' comment is in app.css, with the first of them) */
