@@ -634,6 +634,17 @@ class Asking(Case):
         self.assertEqual([self.ask(n) for n in (0, 29, 30, 31)], [False, False, True, True])
         self.assertTrue(self.ask(-400))   # saved while the phone's clock was far ahead
 
+    def test_a_test_versions_note_counts_as_none(self):   # its file can't be opened any more
+        self.fill()
+        with database() as db:
+            dbm.meta_set(db, "phone.backup", json.dumps({"at": dbm.now(), "revs": phone_backup._revs(db)}))
+        self.addCleanup(self.forget, "phone.backup")
+        self.assertEqual(inside("GET", WAS).json(), {"password": False, "saved": None, "ask": True})
+
+    def forget(self, k):
+        with database() as db:
+            dbm.meta_set(db, k, None)
+
     def test_a_new_profile_with_records_is_new_and_a_deleted_one_isnt(self):
         pids = [inside("POST", "/api/profiles", {"name": n}).json()["id"] for n in (NAME, "Olive")]
         for pid in pids:
