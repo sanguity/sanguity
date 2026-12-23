@@ -782,6 +782,8 @@ _SPECIMENS = tuple((said, re.compile(rf"\b(?:{words})\b", re.I)) for said, words
     ("saliva", r"saliva|salivary"),
     ("sweat", r"sweat"),
     ("body fluid", r"(?:body|pleural|peritoneal|ascitic|synovial|joint|pericardial|amniotic) fluid")))
+# of a blood sample whatever the panel; hemoglobin from another panel is asked about in the review (unitreview.py)
+_BLOOD_ALONE = {"CKD-EPI eGFR", "Hemoglobin"}
 _NOT_A_SPECIMEN = re.compile(r"\b(?:occult blood|(?:red|white) blood cells?)\b", re.I)   # looked for, not measured in
 
 
@@ -824,7 +826,7 @@ def series_name(name, loinc=None, *where):
     where: the words of its specimen and its panel. The list's labs are blood tests, so with no code, one of its names in
     a urinalysis (or spinal fluid, stool...) is told apart by that, "Glucose (urine)", not charted as the blood test."""
     canon = canonical_lab(name, loinc)
-    if canon and not _code_of(loinc) and "gfr" not in canon.lower() and (said := specimen_said(name, *where)):
+    if canon and canon not in _BLOOD_ALONE and not _code_of(loinc) and (said := specimen_said(name, *where)):
         return f"{_displays().get(canon) or canon} ({said})"
     if canon or not isinstance(name, str) or _unlisted(name):
         return canon or name
