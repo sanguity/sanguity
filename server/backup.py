@@ -1584,9 +1584,11 @@ def unfinished_words(state):
     """What happened to a restore stopped before it finished, and how to finish it or go back."""
     path = os.path.join(config.DATA_DIR, UNDER_WAY)
     if not state:
-        return (f"{path} says a restore was under way here, but it can't be read, so nothing starts on this data. What was "
-                f"here before the restore is in the newest before-restore folder in {config.DATA_DIR}: with the app stopped, "
-                "move what is in it back into the data folder (replacing any there), then delete that file.")
+        return (f"{path} says a restore was under way here, but it can't be read, so nothing starts on this data. If "
+                "Sanguity has worked since that restore, today's data is in the data folder: delete only that file. If the restore "
+                "was cut off, with the app stopped, first move sanguity.db*, profiles, build and languages out of the data folder "
+                f"({config.DATA_DIR}) to a folder of their own (delete nothing), move back what is in the newest before-restore "
+                "folder there, then delete that file.")
     aside = os.path.join(config.DATA_DIR, state["aside"])
     said = f"A restore of {state.get('backup') or 'a backup'} is under way here, or was stopped before it finished"
     if not os.path.isdir(aside):

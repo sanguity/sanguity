@@ -3902,6 +3902,8 @@ class Backups(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 backup.refuse_unfinished()
             self.assertIn("can't be read", str(cm.exception.code))
+            self.assertIn("If Sanguity has worked since that restore, today's data is in the data folder: delete only that file.", str(cm.exception.code))
+            self.assertIn("to a folder of their own (delete nothing)", str(cm.exception.code))
             from server import offsite_recover
             os.remove(os.path.join(folder, "sanguity.db"))
             self.assertTrue(offsite_recover.holds_records(folder), "the key file there isn't replaced: its data is in the folder aside")
