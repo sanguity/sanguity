@@ -239,6 +239,11 @@ class DetailsForm(unittest.TestCase):
         from pagejs import NODES, page_js
         return page_js("(async () => {" + DETAILS + body + "})()", ["doc-details.js"], NODES + DETAILS_PAGE)
 
+    def test_mark_filed_offers_its_undo(self):
+        got = self.page("""const waits = docDetailsPart({...e, doc: {kind: "letter", tags: [], filed: false}}, {type: "file", url: "documents/AAA"}).part[0], out = [];
+          docUndoToast = (...a) => out.push(a); ANSWERS = [[200, {records: {}, undo: "u.1"}]]; waits.querySelector("#docFile").fire("click"); await settle(); return [out, SENT];""")
+        self.assertEqual(got, [[["Filed.", "u.1", 1]], [["details", {"filed": True}]]])
+
     def test_a_tag_typed_but_not_added_is_added_by_save(self):
         got = self.page("""ANSWERS = [[201, {tag: {id: 7, name: "School", colour: 1}}]]; await press("+ Tag"); f("#docNewTag").value = "School"; await press("Save"); return SENT;""")
         self.assertEqual(got, [["doc-tags", {"name": "School", "colour": 1}], ["details", {"add_tags": [7]}]])
@@ -271,6 +276,10 @@ class SeveralAtOnce(unittest.TestCase):
         self.assertEqual(got[1], [["Changed 2 documents.", "Undo"], ["no server", None], ["Not this one.", None], ["signed out"],
                                   ["Undone: 1 document back as it was. 1 document changed since was left as it is.", None]])
         self.assertEqual(got[2:], [[True, True, True, False], 1], "it stays to press again until done; another profile shown by then isn't given these records")
+
+    def test_the_tab_says_its_name_once(self):
+        got = self.page("""let head; tabHead = (...a) => { head = a; }; OFFLINE = {on: true}; $ = () => ({replaceChildren() {}}); renderDocuments(); return head;""")
+        self.assertEqual(got, [], "the bar over it has the name already")
 
     def test_select_all_shown(self):
         got = self.page("""const box = d => ({checked: false, dataset: {doc: d}}), boxes = [box("A"), box("B")]; docUI = {list: {querySelectorAll: () => boxes}};
