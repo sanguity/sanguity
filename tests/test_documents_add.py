@@ -965,6 +965,39 @@ class DialogKeeps(unittest.TestCase):
         self.assertEqual((got["status"], got["upload"]), (400, None))
         self.assertIn(["profiles/1/uploads/7", "DELETE"], got["calls"])
 
+
+# the Add documents dialog in node, over pagejs's NODES: D, the dialog; ASKED, the questions asked (answered YES); CALLS, the requests
+ADD_PAGE = """
+  var PROFILE = {id: 1}, D = null, YES = false, ASKED = [], CALLS = [], HOLD = null, TOASTS = [], sgLeaving = false, DATA = null, canEdit = () => true, icon = () => node("i", {}, []), addEventListener = () => {},
+    removeEventListener = () => {}, PHONE = {matches: true, addEventListener() {}, removeEventListener() {}}, openDialog = d => { d.open = true; }, toast = t => { TOASTS.push(t); }, announce = () => {}, signedOutSaid = () => [],
+    ask = async o => { ASKED.push([o.title, o.message]); return YES; }, FILE = {name: "a.pdf"},
+    phoneSheet = (t, ...kids) => { D = node("dialog", {}, kids); D.classList.contains = () => false; D.remove = () => {}; D.close = () => { D.open = false; D.fire("close"); }; return D; },
+    api = async (p, o) => { CALLS.push([o.method, p.split("/").slice(2).join("/").split("?")[0]]); if (HOLD) await HOLD(p, o); return {ok: true, status: 200, json: async () => ({id: 7, added: [{title: "a", doc: "x"}]})}; };"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class DialogCloses(unittest.TestCase):
+    """www/js/doc-add.js: Escape (or a sheet swiped down, or its ✕) asks before files chosen or pages scanned are
+    dropped; Cancel closes, and an Add on its way then goes no further"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import NODES, page_js
+        return page_js("(async () => { const settle = async () => { for (let i = 0; i < 100; i++) await null; };"
+                       " const escape = async (target = D) => { let kept = false; for (const f of D.on.cancel || []) f({target, preventDefault() { kept = true; }}); if (!kept && target === D) D.close(); await settle(); };"
+                       + body + "})()", ["doc-add.js"], NODES + ADD_PAGE)
+
+    def test_escape_asks_with_files_chosen(self):
+        got = self.page("""docAddOpen([FILE]); await escape(); const kept = [ASKED.length, D.open, docAddUI?.files.length];
+          await escape(D.querySelector("#docAddPick")); const picker = ASKED.length;   // (the file picker's own cancel)
+          const swiped = D.sgDismiss?.(); await settle(); YES = true; await escape(); return [kept, picker, swiped, ASKED.length, D.open, ASKED[0]];""")
+        self.assertEqual(got, [[1, True, 1], 1, False, 3, False, ["Close without adding?", "What you chose or scanned here isn't added yet."]])
+
+    def test_escape_asks_with_pages_scanned_and_not_with_nothing(self):
+        got = self.page("""docAddOpen(); docAddUI.scan.pages.push(FILE); await escape(); const pages = [ASKED.length, D.open];
+          docAddUI.scan.pages.length = 0; await escape(); return [pages, ASKED.length, D.open];""")
+        self.assertEqual(got, [[1, True], 1, False])
+
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):
         pid = prof.create_profile(db, "Lee (fictional)")

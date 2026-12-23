@@ -146,10 +146,10 @@ def page_html(name):
 
 
 # an el() for a page's form: a node keeps its listeners (fire(type) runs them), values, ticks and children; all(test)
-# finds those under it, querySelector by a tag, .class, #id or tag.class:checked; FOCUS is the last one focused
+# finds those under it, querySelector by a tag, .class, #id, [attr=value] or tag.class:checked; FOCUS is the last one focused
 NODES = """
-  var FOCUS = null, HITS = (c, q) => { const [, tag, id, cls, on] = q.match(/^(\\w*)(?:#([\\w-]+))?(?:\\.([\\w-]+))?(:checked)?$/);
-    return (!tag || c.tag === tag) && (!id || c.id === id) && (!cls || (c.attrs.class || "").split(" ").includes(cls)) && (!on || !!c.checked); };
+  var FOCUS = null, HITS = (c, q) => { const [, tag, id, cls, k, v, on] = q.match(/^(\\w*)(?:#([\\w-]+))?(?:\\.([\\w-]+))?(?:\\[([\\w-]+)=([\\w-]+)\\])?(:checked)?$/);
+    return (!tag || c.tag === tag) && (!id || c.id === id) && (!cls || (c.attrs.class || "").split(" ").includes(cls)) && (!k || c.attrs[k] === v) && (!on || !!c.checked); };
   var node = (tag, attrs, kids) => { const x = {tag, attrs: {}, on: {}, children: [], textContent: "", value: "", dataset: {}, hidden: false, classList: {toggle() {}, add() {}},
       get childElementCount() { return x.children.length; }, append(...a) { x.children.push(...a.flat(Infinity).filter(k => k != null)); }, replaceChildren(...a) { x.children = []; x.append(...a); },
       setAttribute(k, v) { x.attrs[k] = String(v); }, removeAttribute(k) { delete x.attrs[k]; }, getAttribute: k => x.attrs[k] ?? null, focus() { FOCUS = x; }, closest: () => null,

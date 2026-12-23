@@ -140,6 +140,18 @@ function docAddOpen(files = [], {link = null} = {}) {
   go.addEventListener("click", () => docAddGo(false));
   skip.addEventListener("click", () => docAddGo(true));
   cancel.addEventListener("click", () => d.close());
+  // closed another way (Escape, a phone's Back, the sheet swiped down, ✕) with files chosen or pages scanned: asked first
+  let asking = false;
+  d.sgDismiss = () => {
+    if (!ui.files.length && !ui.scan.pages.length) { d.close(); return true; }
+    if (!asking) {
+      asking = true;
+      ask({title: "Close without adding?", message: "What you chose or scanned here isn't added yet.", action: "Discard", cancel: "Keep them", danger: true})
+        .then(yes => { asking = false; if (yes && d.open) d.close(); });
+    }
+    return false;
+  };
+  d.addEventListener("cancel", ev => { if (ev.target !== d) return; ev.preventDefault(); d.sgDismiss(); });   // (not the file picker's own cancel)
   // (#1400) leaving the page asks first while files are chosen or pages scanned (the browser's own "Leave site?"), so a
   // sign-in that ended doesn't take the page away with them (pwa.js SgIdle)
   const leaving = ev => { if (!sgLeaving && (ui.files.length || ui.scan.pages.length)) { ev.preventDefault(); ev.returnValue = ""; } };
