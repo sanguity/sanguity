@@ -346,7 +346,10 @@ class NeverGuess(Base):
 
     def test_a_preliminary_report_says_so(self):
         for status, want in ((None, "Final"), ("Report Status: PRELIMINARY", "Preliminary"), ("PRELIMINARY REPORT", "Preliminary"), ("Report Status: Final", "Final"),
-                             ("Report Status: Corrected", "Corrected")):
+                             ("Report Status: Corrected", "Corrected"), ("PRELIMINARY", "Preliminary"), ("Report Status  Preliminary", "Preliminary"),
+                             ("** PRELIMINARY REPORT **", "Preliminary"), ("Preliminary Report - Not all tests complete", "Preliminary"), ("Report Status: CORRECTED FINAL", "Corrected"),
+                             ("Final Report (replaces preliminary report)", "Final"), ("PARTIAL", "Partial"), ("Partial fill of the tube", "Final"),
+                             ("A corrected report is sent when a result is changed after it was first reported.", "Final")):
             with self.subTest(status):
                 pdf_labs._cache.clear()
                 path = self.pdf("r.pdf", self.report([self.CMP, ("GLUCOSE", "88", "", "65-99", "mg/dL")], status=status))
