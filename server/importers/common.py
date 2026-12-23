@@ -1212,7 +1212,7 @@ def loinc_of(canon):
 # mm[Hg] as mmHg: one unit, one chart (#1102: a FHIR file's "10³/µL" platelets beside a CSV's "K/µL"; a "Tho/cmm"
 # basophil count beside a "x10E3/uL" one was two charts of one test)
 _COUNTS = ((re.compile(r"(?:x?10(?:[*^e]|\*\*)?3|x?10³|tho(?:u(?:s(?:and)?)?)?)/"), "k/"),
-           (re.compile(r"(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil)/"), "m/"),
+           (re.compile(r"(?:x?10(?:[*^e]|\*\*)?6|x?10⁶|mil(?:lion)?)/"), "m/"),
            (re.compile(r"/(?:c(?:u\.?)?mm|mm(?:\^?3|³))$"), "/ul"),
            (re.compile(r"^mm\[hg\]$"), "mmhg"))
 
