@@ -216,6 +216,21 @@ class TemperatureAndOxygen(Base):
         for k in ("body_temp", "body_temp_max"):
             self.assertEqual(pts(s, k), pts(want, k), k)
 
+    def test_a_temperature_no_number_holds_never_stops_the_summary(self):
+        """One past the largest number once it's in °C is left out, and so is one an earlier version kept: the summary is
+        written with the rest."""
+        p = hae_temp_spo2()
+        temps = next(m for m in p["data"]["metrics"] if m["name"] == "body_temperature")["data"]
+        want = len(temps)
+        temps.append({"date": f"2024-03-10 09:00:00 {OFF}", "qty": 1e308, "source": THERMO})
+        self.ingest(p)
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM hae_vitals WHERE kind='temp'").fetchone()[0], want)
+        self.store.db.execute("INSERT INTO hae_vitals VALUES('temp', 'x', 1710000000, '2024-03-09', 9e999, NULL, NULL)")
+        self.store.db.execute("INSERT INTO hae_vitals VALUES('bp', 'x', 1710000000, '2024-03-09', 9e999, 80, NULL)")
+        s = self.store.summary()
+        json.dumps(s, allow_nan=False)
+        self.assertEqual((len(s["temp_readings"]), s.get("bp_readings") or []), (want, []))
+
     def test_a_unit_it_cant_read_is_left_out(self):
         self.ingest(hae_temp_spo2("kelvin"))
         s = self.store.summary()
