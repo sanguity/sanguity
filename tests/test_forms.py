@@ -89,6 +89,13 @@ var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "
                       "Backups made before now stay as well.", said)
 
 
+class Guide(unittest.TestCase):
+    def test_the_last_steps_words_on_supply_are_folded(self):
+        got = page_js("(p => [p.parentNode.tagName, p.parentNode.hasAttribute('open'), p.parentNode.firstChild.textContent])(document.getElementById('doneSupply'))",
+                      [], DOM_PAGE + page_html("guide.html"))
+        self.assertEqual(got, ["details", False, "Keeping count of a medication's supply"])
+
+
 class Password(unittest.TestCase):
     """Settings' Password (account.js), a one-time password's replacing too."""
     def refused(self, press, status=400, words="Use at least 12 characters."):
