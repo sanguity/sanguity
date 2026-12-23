@@ -415,17 +415,18 @@ class _Out:
         self.events.append(e)
         return self.eid
 
-    def series(self, name, unit, loinc=None, code=None):
+    def series(self, name, unit, loinc=None, code=None, panel=""):
         """The series for a test; `code` is (code system OID, code) when the code isn't LOINC. Named canonically
         when lab-aliases.json knows the test (by LOINC code, then name: common.series_name, #1954), so labs from other
         sources line up."""
-        name = series_name(name, loinc)
+        said, name = common.specimen_said(name, panel), series_name(name, loinc, panel)
+        apart = said if common.specimen_base(name) else ""   # (in its key: a blood test's of the same code keeps its own)
         s = self.labs.get(name)
         if s is not None and unit and s["unit"] and s["unit"].replace(" ", "").lower() != unit.replace(" ", "").lower():
             name = f"{name} ({unit})"        # same test reported in another unit: its own series, never mixed
             s = self.labs.get(name)
         if s is None:
-            s = self.labs[name] = {"unit": unit or "", "pts": [], "txt": [], "loinc": loinc, "code": code}
+            s = self.labs[name] = {"unit": unit or "", "pts": [], "txt": [], "loinc": loinc, "code": code, "apart": apart}
         if loinc and not s["loinc"]:
             s["loinc"] = loinc
         if code and not s["code"]:
@@ -435,7 +436,7 @@ class _Out:
     @staticmethod
     def series_key(s):
         """"loinc:<code>", else "ccda:<code system>|<code>" (made unique across series in parse())."""
-        return f"loinc:{s['loinc']}" if s["loinc"] else f"ccda:{s['code'][0]}|{s['code'][1]}" if s["code"] else None
+        return f"loinc:{s['loinc']}" if s["loinc"] else f"ccda:{s['code'][0]}|{s['code'][1]}" + (f"|{s['apart']}" if s["apart"] else "") if s["code"] else None
 
 
 def _value(obs):
@@ -550,7 +551,7 @@ def _results(doc, out):
                 t_first = min(t_first or t, t)
                 abn += bool(flag)
                 rows.append([name, raw, unit, rng, flag])
-                sname, s = out.series(name, unit, loinc, other)
+                sname, s = out.series(name, unit, loinc, other, panel)
                 out.panel_votes[sname][panel] += 1
                 if x is not None:
                     s["pts"].append([t, _clean(x), _clean(lo), _clean(hi), flag, raw, doc.src]   # "A" too (#817)

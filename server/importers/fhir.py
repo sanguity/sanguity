@@ -1203,20 +1203,24 @@ def parse(files):
         loinc = vc or (loincs or [None])[0]
         if v is None and not rep:   # a result with no value: its row, but nothing for a series
             return [name, rep, unit, rtxt, flag], bool(flag)
-        x, s_unit, said = v, unit, rep
+        x, s_unit, said, apart = v, unit, rep, ""
         if vc:   # a vital sign by its LOINC code first, named and in the unit every importer gives it (#1102)
             base, x, s_unit = common.vital(vc, v, unit)
             if x != v:   # converted: its value as reported keeps its unit ("37 Cel"), its range (in that unit) left out
                 said, lo, hi, edge = f"{rep} {unit}".strip(), None, None, ""
         else:   # the series: lab-aliases.json's name when it knows the test (#1954), by a code of it it lists first
-            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc))
+            spec = o.get("specimen") if isinstance(o.get("specimen"), dict) else {}
+            where = (text_of((idx.get(spec, o) or {}).get("type")) or spec.get("display"), panel)
+            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc), *where)
+            if common.specimen_base(base):   # (in its key: a blood test's of the same code keeps its own)
+                apart = common.specimen_said(name, *where)
         key = base
         s = labs.get(key)
         if s and s["unit"] and s_unit and unit_split(s["unit"]) != unit_split(s_unit):   # same name, other unit: keep apart (frozen: keys)
             key = f"{base} ({s_unit})"
             s = labs.get(key)
         if s is None:
-            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "pts": [], "txt": [], "panels": Counter()}
+            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "apart": apart, "pts": [], "txt": [], "panels": Counter()}
         s["loinc"] = s["loinc"] or loinc
         s["code"] = s["code"] or next(iter(_coding_keys(code_cc)), None)
         s["unit"] = s["unit"] or s_unit
@@ -1765,7 +1769,7 @@ def parse(files):
     # before keys are made unique, so they never end with the same key and refuse the whole upload
     by_slot, folded = {}, []
     for name, s in labs.items():
-        key = f"loinc:{s['loinc']}" if s["loinc"] else f"fhir:{s['code']}" if s["code"] else None
+        key = f"loinc:{s['loinc']}" if s["loinc"] else f"fhir:{s['code']}" + (f"|{s['apart']}" if s["apart"] else "") if s["code"] else None
         slot = (key, s["unit"], name.strip().lower()) if key else None
         if slot and slot in by_slot:
             keep = by_slot[slot]

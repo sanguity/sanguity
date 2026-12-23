@@ -221,6 +221,7 @@ def find(db, pid, fmt, data, whole=None, source=None):
         by_name[(str(s.get("name")), str(s.get("unit")))].append(s)
     renamed = _coded_since(db, pid, fmt, [s for s in labs if isinstance(s, dict) and s_hashes.get(s.get("key"))
                                           and s_hashes[s["key"]] not in s_known])
+    moved = _told_apart_since(db, pid, fmt, data, dup)
     points, txt, empty, copies, brings, olds = {}, {}, set(), {}, {}, {}
     read = {}   # (#2041) what's here of a series, read once however many of the upload's share its key
 
@@ -241,7 +242,12 @@ def find(db, pid, fmt, data, whole=None, source=None):
         if not isinstance(s, dict):
             continue
         h = s_hashes.get(s.get("key"))
-        if h and h not in s_known and renamed.get(id(s)):
+        if h and moved.get(i):
+            ids = tuple(sorted({*moved[i], *s_known.get(h, ())}))
+            old = stored(ids, lambda: records.series_points(db, pid, ids))   # noqa: B023 (called now)
+            if h in s_known:
+                olds[i] = s_known[h]
+        elif h and h not in s_known and renamed.get(id(s)):
             ids = tuple(renamed[id(s)])
             old = stored(ids, lambda: records.series_points(db, pid, ids))   # noqa: B023 (called now)
         elif h:
@@ -343,6 +349,29 @@ def _coded_since(db, pid, fmt, fresh):
             for n in {x for x in (b.get("name"), b.get("reported")) if isinstance(x, str) and x}:
                 saved[(test(n), common.unit_ident(b.get("unit")))].append(sid)
     return {id(s): sorted(set(found)) for s in fresh if (found := saved.get((test(s["name"]), common.unit_ident(s.get("unit")))))}
+
+
+def _told_apart_since(db, pid, fmt, data, dup):
+    """{series index: [series id]}: for each of an upload's series told apart from a listed lab by its specimen ("Glucose
+    (urine)", common.series_name), the series of that lab's name and the same unit its importer saved, where a lab event
+    of that specimen in the upload is here already: a file imported before results were told apart so is found as
+    here, not saved twice, and what's charted stays where it is."""
+    here = [d for i, d in (data.get("details") or {}).items() if str(i) in dup and isinstance(d, dict) and d.get("type") == "result"]
+    said = {common.specimen_said("", d.get("specimen"), d.get("order"), d.get("name")) for d in here} - {""}
+    told = {i: base for i, s in enumerate(data.get("labs") or []) if said and isinstance(s, dict)
+            and (base := common.specimen_base(s.get("name"))) and s["name"].endswith(tuple(f" ({x})" for x in said))}
+    if not told:
+        return {}
+    labs = lambda name: {common.canonical_lab(n) for n in (str(name or ""), str(name or "").rsplit(" (", 1)[0])}   # noqa: E731  ("WBC (/hpf)": a second unit's)
+    for i, s in enumerate(data["labs"]):   # the blood test's too: with the other unit's results gone, its name and key differ
+        if i not in told and isinstance(s, dict) and (base := labs(s.get("name")) & set(told.values())):
+            told[i] = min(base)
+    saved = collections.defaultdict(list)
+    for sid, b in records.series_of_format(db, pid, fmt):
+        for n in labs(b.get("name")) - {None}:
+            saved[(n, common.unit_ident(b.get("unit")))].append(sid)
+    return {i: sorted(set(ids)) for i, base in told.items()
+            if (ids := saved.get((base, common.unit_ident(data["labs"][i].get("unit")))))}
 
 
 def _comparable(d):

@@ -509,6 +509,54 @@ class AliasChange(unittest.TestCase):
         got = client().post("/api/share/view", json={"token": token}, headers=H).json()["results"]
         self.assertEqual([(x["name"], [p["t"][:10] for p in x["results"]]) for x in got], [("ALT", ["2026-03-02", "2026-01-10"])])
 
+    def test_a_urinalysis_saved_before_it_was_told_apart_is_found_as_here(self):
+        """A file whose urine results were charted with the blood test's, uploaded again: nothing is new, and what's
+        charted stays where it was. A new urinalysis is charted apart, each drawer row with its own chart; then the first again:
+        still nothing new."""
+        from unittest import mock
+        from server import preview, records
+        from server.importers import csv_labs
+        use_list()
+
+        def parsed(*rows):
+            path = os.path.join(TMP, "urine.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(HEAD + "".join(",".join(r) + "\n" for r in rows))
+            return csv_labs.parse({"urine.csv": path})["data"]
+        old = (["2026-03-02", "Glucose", "95", "mg/dL", "", "", "CMP", ""], ["2026-03-02", "Glucose", "250", "mg/dL", "", "", "Urinalysis", ""],
+               ["2026-03-02", "WBC", "12", "/HPF", "", "", "Urinalysis", ""], ["2026-03-02", "WBC", "6.1", "K/uL", "", "", "CBC", ""],
+               ["2026-03-02", "Bilirubin, Total", "Negative", "", "", "", "Urinalysis", ""])
+        new = (["2026-04-02", "Glucose", "Negative", "", "Negative", "", "Urinalysis", ""], ["2026-04-02", "WBC", "5", "/HPF", "0-5", "", "Urinalysis", ""],
+               ["2026-04-02", "RBC", "5", "/HPF", "0-2", "H", "Urinalysis", ""])
+        pid = self.profile("Urine before")
+        db = dbm.connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            with mock.patch.object(common, "specimen_said", lambda *a: ""), mock.patch.object(csv_labs, "specimen_said", lambda *a: ""):
+                records.store(db, pid, parsed(*old), "upload", "csv")
+            before = {s["name"]: len(s["pts"]) for s in records.assemble(db, pid)["labs"]}
+            self.assertEqual(before["Glucose, Blood"], 2)
+
+            def fresh(data):
+                kept = preview.trim(data, preview.find(db, pid, "csv", data))
+                return kept, sum(len(s.get("pts") or []) + len(s.get("txt") or []) for s in kept["labs"])
+            self.assertEqual(fresh(parsed(*old))[1], 0)
+            kept, n = fresh(parsed(*new))
+            self.assertEqual(n, 3)
+            records.store(db, pid, kept, "upload", "csv")
+            self.assertEqual(fresh(parsed(*old))[1], 0, "after the new chart's key is known too")
+            self.assertEqual(fresh(parsed(*new))[1], 0)
+            data = records.assemble(db, pid)
+        finally:
+            db.execute("ROLLBACK")
+            db.close()
+        labs = {(s["name"], s["unit"]): s for s in data["labs"]}
+        self.assertEqual(len(labs[("Glucose, Blood", "mg/dL")]["pts"]), 2, "what was saved stays where it was")
+        self.assertEqual([t[1] for t in labs[("Glucose (urine)", "")]["txt"]], ["Negative"])
+        rows = {r[0]: n for e in data["events"] if e["k"] == "labitem" and e["t"].startswith("2026-04-02")
+                for r, n in zip(data["details"][str(e["id"])]["rows"], data["details"][str(e["id"])].get("series") or [None])}
+        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)"})
+
     def link(self, pid, labs, before=False):
         """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
         labs and dates only). Its token."""

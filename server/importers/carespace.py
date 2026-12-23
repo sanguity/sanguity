@@ -27,8 +27,8 @@ import collections, hashlib, json, posixpath, re
 
 from . import ccda
 from .common import text_results, under
-from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
-                     json_cost, json_too_large, real, report_flag, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
+from .common import (JSON_MEMORY, NUMBER, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
+                     json_cost, json_too_large, real, report_flag, series_name, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
@@ -240,7 +240,7 @@ def parse(files, org=None, tag=None):
         # its series: lab-aliases.json's name where it knows the test, else the export's own, as every other importer
         # names one (#851: one it didn't know was in the drawer alone, with no word); a value that isn't a number is
         # its series' text result, as theirs are
-        canon = canonical_lab(r["name"]) or r["name"].strip()
+        canon = series_name(r["name"], None, pan).strip()
         raw = str(v.get("value") if v.get("value") is not None else "").strip()
         if x is None and not raw:
             continue

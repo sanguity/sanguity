@@ -906,6 +906,13 @@ class RegistryCheck(unittest.TestCase):
 
 
 class NonAsciiDigits(Written):
+    def test_a_urine_panels_results_keep_their_own_charts(self):
+        out = csv_labs.parse(self.write("u.csv", "Date,Panel,Test,Value,Unit,LOINC\n2026-03-01,CMP,Glucose,95,mg/dL,\n2026-03-08,Urinalysis,Glucose,250,mg/dL,\n"
+                                                 "2026-03-08,Urinalysis,Glucose,Negative,,\n2026-03-08,Urine,Creatinine,0.9,mg/dL,2160-0\n"))["data"]
+        self.assertEqual({s["name"]: ([p[1] for p in s["pts"]], [t[1] for t in s["txt"]], s["key"]) for s in out["labs"]},
+                         {"Glucose, Blood": ([95], [], "loinc:2345-7"), "Glucose (urine)": ([250], ["Negative"], "csv:glucose (urine)|mg/dL"),
+                          "Creatinine": ([0.9], [], "loinc:2160-0")})
+
     def test_a_value_in_other_digits_is_not_charted_as_a_number(self):   # #1866
         out = csv_labs.parse(self.write("v.csv", "Date,Test,Value\n2025-03-14,A,\u0661\u0662\n2025-03-15,A,7\n"))
         self.assertEqual([p[1] for p in series(out["data"], "A")["pts"]], [7])

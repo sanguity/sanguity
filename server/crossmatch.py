@@ -438,7 +438,8 @@ def _rows_of(rows, s, p):
     values = (_shown(p).strip(), _value(p) or None)
     canon = _canon_name(s)
     name = str(units.test_of(s) or "").strip().lower()   # (its test's, #1648: as the report named the row)
-    named = rows.of(values, ("name", name), ("name", canon.lower()))
+    base = common.specimen_base(canon)   # ("Glucose (urine)": the urinalysis printed "Glucose")
+    named = rows.of(values, ("name", name), ("name", canon.lower()), *([("name", base.lower())] if base else []))
     if named:
         return named, []
     rule = units.unit_rule(canon)
@@ -571,7 +572,8 @@ def word_flags(data, hidden=None):
                 name = str(row[0] or "").strip()
                 rows[(imp, fold(row[1]))].append(({fold(name), fold(common.canonical_lab(name))} - {""}, day, when[eid], row))
     said = lambda row: ranges.read_flag(row[4] if len(row) > 4 else "", None, None, None, row[1])   # noqa: E731
-    called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS))} - {""}
+    called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS),
+                                 common.specimen_base(_canon_name(s)))} - {""}
               for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch")}
     known = set().union(*called.values())
     texts = collections.defaultdict(list)   # (import, words) -> [(series index, point index, time)]

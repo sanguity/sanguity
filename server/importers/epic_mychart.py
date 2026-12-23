@@ -45,7 +45,7 @@ import zipfile
 from . import ccda
 from .common import text_results, under
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
-                     says_impossible_dates, loinc_of, not_finite_left_out, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
+                     says_impossible_dates, loinc_of, not_finite_left_out, range_edge, range_text, read_member, report_flag, resolve_name, series_name, specimen_base, stay, strip_html, unit_split)
 
 NAME = "epic-mychart"
 LABEL = "Epic MyChart export"
@@ -191,10 +191,15 @@ def _load_json(files, rel, out):
 
 # ------------------------------------------------------------------ test results
 
-def _series(out, name, unit, label):
+def _series(out, name, unit, label, *where):
     """The series a component goes into: its canonical name (lab-aliases.json) when the units agree with what's
     there, "<name> (<label>)" when they don't. "... (External)" names stay as they are until they're folded into
-    their canonical series at the end, as build.py does."""
+    their canonical series at the end, as build.py does. where: the words of its specimen and its order (common.series_name:
+    a urine glucose isn't the blood test's)."""
+    if (told := series_name(name, None, *where)) != name and specimen_base(told):
+        s = resolve_name(told, unit, label, out.labs)
+        out.labs.setdefault(s, {"unit": unit, "pts": [], "txt": [], "code": None, "apart": True})
+        return s
     if name in ext_alias() or name.endswith(" (External)"):
         return name
     return resolve_name(name, unit, label, out.labs)
@@ -240,7 +245,7 @@ def _results(out, tr, rel, org, tag, infer_stays):
                 if flag:
                     abn_here += 1
                 rows.append([name, cr.get("value"), unit, rr.get("formattedReferenceRange") or "", flag])
-                sname = _series(out, name, unit, org or unit)
+                sname = _series(out, name, unit, org or unit, m.get("specimensDisplay"), d.get("orderName"), r.get("name"))
                 out.panel_votes[sname][d.get("orderName") or r.get("name") or ""] += 1
                 s = out.labs.get(sname)
                 if s is None:
@@ -565,7 +570,7 @@ def _series_list(out):
         pts = sorted(s["pts"], key=lambda p: (p[0], p[1]))
         votes = out.panel_votes[name]
         base = re.sub(r" \([^()]*\)$", "", name)          # "Hemoglobin (g/L)" is still hemoglobin, for its key
-        canon = canonical_lab(name) or canonical_lab(base)
+        canon = None if s.get("apart") else canonical_lab(name) or canonical_lab(base)   # (never the blood test's code)
         loinc = (loinc_of(canon) if canon else None) or s.get("loinc")   # vitals carry their own LOINC code
         key = (f"loinc:{loinc}" if loinc else f"{NAME}:component|{s['code']}" if s.get("code")
                else f"{NAME}:name|{name.strip().lower()}")
