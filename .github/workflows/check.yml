@@ -66,11 +66,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # shards 1-3 about 5-9 minutes each; shard 4 the performance budgets, about 16-17 on a full run (13, and ColdLoad's 3-4, #1321)
+    timeout-minutes: 25   # shards 1-3 about 10-16 minutes each; shard 4 the performance budgets, about 10-17 on a full run
     # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources and the import preview, 2 the importers and the slower import tests, 3 the rest, 4 on a full run
-    # the performance budgets (in shard 1 they took it past its 20 minutes; on other runs shard 4 only sets up). A step
-    # with no `if:` runs in every shard, so one added without it is run (four times), never left out.
+    # connected sources and the import preview, 2 the importers, the slower import tests and off-site backups, 3 the
+    # rest, 4 on a full run the performance budgets (in shard 1 they took it past its 20 minutes; on other runs shard 4
+    # only sets up). A step with no `if:` runs in every shard, so one added without it is run (four times), never left out.
     strategy:
       fail-fast: false
       matrix:
@@ -226,7 +226,7 @@ jobs:
         run: python tests/test_backups.py
 
       - name: "Off-site backups (#156): sealing, the recovery phrase and key envelope, key keeping, retention; tamper, truncation and wrong-key refused; step OFF's tables, settings, and meta through a restore and a rotation"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_offsite.py
 
       - name: "One-click update, the app side (#1598): the mailbox, the freeze, the backup before updating, finishing, cancel and timeouts, restore --rollback"
@@ -234,23 +234,23 @@ jobs:
         run: python tests/test_updater.py
 
       - name: "Off-site S3 target (#156): SigV4 against AWS's examples, uploads in one or in parts with their hashes signed, object lock, listings whole or nothing, the storage's words never kept, only through net.py"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_offsite_s3.py
 
       - name: "Off-site thread (#156): sending, the key envelope and writer lease, retention, checks and bringing copies back, manage offsite, nothing secret logged"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_offsite_jobs.py
 
       - name: "Off-site routes and page (#156): admin only, the fresh check, a test before saving, the recovery phrase confirmed, runs, every refusal, nothing secret in any answer or log, the page's words in node"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_offsite_routes.py
 
       - name: "Off-site disaster recovery (#156): the key back from the phrase or the key file, a copy brought back only whole and the backup its name says, no database touched, nothing secret printed"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_offsite_recover.py
 
       - name: "Off-site WebDAV target (#156): a file sent under a temporary name and renamed once whole, lists whole or refused, no date made up; against a plain server that cuts uploads short, breaks off renames or lists part of a folder"
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_offsite_webdav.py
 
       - name: Upload tests (who may upload, refused paths and zips, limits, encryption, export, cleanup)
@@ -468,7 +468,7 @@ jobs:
         run: python tests/test_upload_aside.py
 
       - name: Lab names matched on import (LOINC and similar-name suggestions, the choice sticks, admins edit, encrypted, hand entry)
-        if: matrix.shard == 3
+        if: matrix.shard == 2
         run: python tests/test_lab_mapping.py
 
       - name: server.manage lab-names (names, units and counts only; likely the same test; read-only)
