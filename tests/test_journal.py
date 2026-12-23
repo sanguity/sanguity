@@ -1137,6 +1137,12 @@ class Form(unittest.TestCase):
           button("Use the saved one").fire("click"); return [a, kind()];""")
         self.assertEqual(got, [["symptom", 9], "note"])
 
+    def test_a_new_mood_sends_only_what_was_rated(self):
+        got = self.page("""api = async (p, o) => { SENT.push(JSON.parse(o.body)); return {ok: true, status: 200, json: async () => ({})}; };
+          journalForm(null, {kind: "mood"}, () => {}); form().fire("submit"); await settle(); const none = [SENT.length, SAID];
+          type("mood", "7"); form().fire("submit"); await settle(); return [none, SENT];""")
+        self.assertEqual(got, [[0, "Rate Mood, Energy or both: move its slider."], [{"kind": "mood", "t": "2026-05-02", "mood": 7, "energy": None, "note": ""}]])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
