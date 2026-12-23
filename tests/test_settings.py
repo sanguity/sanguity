@@ -11,7 +11,7 @@ Fictional data only.
 
   python3 tests/test_settings.py
 """
-import base64, contextlib, copy, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import base64, contextlib, copy, io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2745,6 +2745,33 @@ class Settings(unittest.TestCase):
             html = f.read()
         self.assertNotIn("<script>", html)          # strict CSP: scripts only from js/
         self.assertNotRegex(html, r"\son[a-z]+=")   # and no inline handlers
+
+
+class PageWords(unittest.TestCase):
+    """What Settings, the profile's page and the pages that send people there say, and the parts they fold."""
+
+    def test_a_place_is_written_one_way(self):
+        """Settings → You → Display: arrows, and the part (You or Install) named, on every page and in the server's words."""
+        # meds.js's link "Settings → Display", which browser_check compares whole, is as it was
+        known = {"meds.js": 1}
+        bad = {}
+        for folder, ext in (("www", ".html"), (os.path.join("www", "js"), ".js"), ("server", ".py")):
+            for name in sorted(os.listdir(os.path.join(ROOT, folder))):
+                if not name.endswith(ext):
+                    continue
+                with open(os.path.join(ROOT, folder, name), encoding="utf-8") as fh:
+                    text = fh.read()
+                if ext == ".py":   # (only words in quotes: docstrings and comments are left out)
+                    import ast
+                    tree = ast.parse(text)
+                    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+                    text = "\n".join(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs)
+                else:
+                    text = re.sub(r"/\*.*?\*/|<!--.*?-->|(?<![:\"'])//[^\n]*", "", text, flags=re.S)
+                found = re.findall(r"Settings → (?!You\b|Install\b|Apps\b)[A-Z]\w+|(?:under|in|on) (?:Settings|Sources), [A-Z]\w+|: Profile, [A-Z]\w+", " ".join(text.split()))
+                if len(found) > known.get(name, 0):
+                    bad[name] = found
+        self.assertEqual(bad, {})
 
 
 class SavedAtOnce(unittest.TestCase):

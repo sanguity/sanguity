@@ -195,7 +195,7 @@ def curated():
 
 # ---------------------------------------------------------------- building and writing
 
-ADD = (" An admin adds it from Settings → Install → Provider directory, or on the host with "
+ADD = (" An admin adds it from Settings → Install → Connected sources → Provider directory, or on the host with "
        "python3 tools/build_directory.py.")
 
 
