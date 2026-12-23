@@ -22,6 +22,9 @@ on the claim or on every line, and nothing paid), "Pending" while it is queued o
 when the plan paid something and "Processed" when it paid nothing. Denied lines on a claim that was otherwise paid
 are listed on the line, as the claims importers do.
 
+Estimates and prior authorizations (an EOB whose `use` isn't "claim") are left out and counted in a warning: they say what
+might be owed, and the claim that follows says what is.
+
 Adjusted claims: an EOB that names an earlier claim as its `related` "prior" claim replaces it, and one marked
 "replacedby" (with the newer claim in the same import) is replaced. A replaced claim is kept, hidden from the
 timeline and with status "Replaced" and amounts of 0 on Costs (its own amounts under `original`), so a sync that
@@ -200,10 +203,13 @@ def _support(r, code):
 def add_claims(eobs, idx, rkey, b, warnings):
     """Add a claim or fill per ExplanationOfBenefit in `eobs` (resources) to Builder `b`; returns the Costs rows.
     `b.events` already holds the import's stays, for filing facility bills."""
-    live, skipped = [], 0
+    live, skipped, ahead = [], 0, 0
     for r in eobs:
         if r.get("status") in ("entered-in-error", "cancelled"):
             skipped += 1
+            continue
+        if str(r.get("use") or "claim").lower() != "claim":
+            ahead += 1
             continue
         live.append(r)
     claim_of = {n: _claim_id(r) for r in live for n in names_of(r)}
@@ -322,6 +328,9 @@ def add_claims(eobs, idx, rkey, b, warnings):
                       **({"ded": ded} if ded is not None else {})})
     if skipped:
         warnings.append(f"Skipped {skipped} claim{'s' if skipped != 1 else ''} the insurer marked cancelled or entered in error.")
+    if ahead:
+        warnings.append(f"Skipped {ahead} estimate{'s' if ahead != 1 else ''} or prior authorization{'s' if ahead != 1 else ''}: "
+                        f"{'they aren' if ahead != 1 else 'it isn'}'t {'claims' if ahead != 1 else 'a claim'}, so {'their' if ahead != 1 else 'its'} amounts aren't counted.")
     if superseded:
         warnings.append(f"{superseded} claim{'s were' if superseded != 1 else ' was'} replaced by an adjusted claim: "
                         f"{'they are' if superseded != 1 else 'it is'} kept as \"Replaced\", with no amounts, so the "
