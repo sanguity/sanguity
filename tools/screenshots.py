@@ -42,10 +42,13 @@ def start(tmp, extra=None):
                     "--watch", os.path.join(tmp, "watch")], check=True, stdout=subprocess.DEVNULL)
     if extra:
         extra(tmp)
+    import datetime
+    synced = datetime.datetime.fromisoformat(END + "T06:55:00-06:00").timestamp()   # "synced today", not the day of this run
+    for n in os.listdir(os.path.join(tmp, "watch")):
+        os.utime(os.path.join(tmp, "watch", n), (synced, synced))
     sys.path.insert(0, ROOT)
     import uvicorn
     from server import atrest, db as dbm, main, profiles, security, summary
-    import datetime
     summary.today = lambda db=None, uid=None: datetime.date.fromisoformat(END)   # the visit summary's today, as the browser's
     dbm.init()
     db = dbm.connect()
