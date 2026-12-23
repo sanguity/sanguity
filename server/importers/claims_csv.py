@@ -28,7 +28,7 @@ import io
 import re
 
 from . import csv_labs as _csv
-from ._claims import Claims, hkey, negatives, nice_drug, voided, voided_left_out
+from ._claims import Claims, hkey, negatives, nice_drug, voided, voided_as_zero
 from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
 
 NAME = "claims-csv"
@@ -292,15 +292,19 @@ def parse(files, mapping=None, insurer=None):
             claims.setdefault(group, []).append((rel, row))
 
     back = negatives((r["t"][:10], r["billed"], r["owe"]) for came in claims.values() for _, r in came)
-    gone = 0
-    for group in list(claims):
-        live = [(rel, r) for rel, r in claims[group] if not voided(r["status"], r["t"][:10], r["billed"], r["owe"], back)]
-        gone += len(claims[group]) - len(live)
-        claims[group] = live
-        if not live:
-            del claims[group]
+    gone, order = 0, {rel: n for n, (rel, _, _) in enumerate(found)}
+    for group, came in claims.items():
+        # a voided row beside the claim's others is left out, with the one it voids in an earlier file; a claim with no
+        # other is kept as voided, its amounts $0 (_add)
+        void = [(order[rel], r) for rel, r in came if voided(r["status"], r["t"][:10], r["billed"], r["owe"], back)]
+        if not void:
+            continue
+        gone += 1
+        same = lambda r, v: all(r[k] == v[k] for k in ("t", "billed", "owe"))   # noqa: E731
+        live = [(rel, r) for rel, r in came if not any(r is v or n > order[rel] and same(r, v) for n, v in void)]
+        claims[group] = live or [(rel, {**r, "void": True}) for rel, r in came if any(r is v for _, v in void)]
     if gone:
-        warn.add(voided_left_out(gone))
+        warn.add(voided_as_zero(gone))
     again, mixed = 0, 0   # rows an earlier file of the upload has too; claim numbers whose rows differ between files
     for group, came in claims.items():
         kept, have = [], collections.Counter()   # a row's times so far: the most any one file has it
@@ -321,7 +325,7 @@ def parse(files, mapping=None, insurer=None):
         warn.add(Check(f"{mixed} claim number{'s have' if mixed != 1 else ' has'} different rows in two files of this upload, and "
                        "they were added up as lines of one claim. Check the amounts if one file corrects the other."))
     out = Claims(NAME)
-    for group, rows in claims.items():
+    for group, rows in sorted(claims.items(), key=lambda g: "void" in g[1][0]):   # (one with no claim number, voided, never takes its live twin's key)
         _add(out, rows, insurer or INSURER)
     if out.repeated:
         warn.add(f"Left out {out.repeated} claim{'s' if out.repeated != 1 else ''} listed twice (same date, provider and amounts).")
@@ -340,7 +344,11 @@ def _add(out, rows, default_insurer):
     date = t[:10]
     last = max((r["end"] or r["t"]) for r in rows)[:10]
     billed, paid, owe = (round(sum(r[f] for r in rows), 2) for f in ("billed", "paid", "owe"))
+    was = (billed, paid, owe)   # its key without a claim number, the same once it's voided
     ded = round(sum(r["ded"] or 0.0 for r in rows), 2) if any(r["ded"] is not None for r in rows) else None
+    if first.get("void"):
+        billed = paid = owe = 0.0
+        ded = None if ded is None else 0.0
     insurer = first["insurer"] or default_insurer
     prov = first["provider"]
     status = next((r["status"] for r in rows if r["status"]), "")
@@ -349,7 +357,7 @@ def _add(out, rows, default_insurer):
     if claim_id:
         key = out.key(f"{NAME}:{claim_id}", f"{NAME}:{claim_id}|{date}")
     else:
-        key = out.key(hkey(NAME, date, prov, first["desc"], first["code"], billed, paid, owe))
+        key = out.key(hkey(NAME, date, prov, first["desc"], first["code"], *was))
     if not key:
         return
     pharmacy = any(_PHARMACY.search(r["kind"]) for r in rows) or "pharmacy" in [r["kind"].lower() for r in rows]

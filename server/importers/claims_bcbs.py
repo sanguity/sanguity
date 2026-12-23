@@ -67,9 +67,6 @@ def parse(files, insurer=None):
             continue
         billed, paid, owe = money(c.get("billedChargeAmount")), money(c.get("bcbsnePaidAmount")), money(c.get("memberPayableAmount"))
         status = c.get("claimStatus") or ""
-        if voided(status, date, billed, owe, back):
-            out.voided += 1
-            continue
         prov = ((c.get("renderingProvider") or {}).get("fullName") or "").title()
         cid = claim_key(c.get("claimId"), date)
         key = out.key(cid, f"{NAME}:id:{dk}", hkey(NAME, date, c.get("claimType"), prov, c.get("drugName"), billed, paid, owe))
@@ -79,6 +76,9 @@ def parse(files, insurer=None):
         ded = deductible(c)   # the part toward the deductible, where the file gives one (#1163)
         if ded is None and any(x is not None for x in line_ded):
             ded = round(sum(x or 0.0 for x in line_ded), 2)
+        if voided(status, date, billed, owe, back):   # after its key, which its amounts may be part of
+            out.voided += 1
+            billed, paid, owe, ded = 0.0, 0.0, 0.0, None if ded is None else 0.0
         if c.get("claimType") == "Pharmacy":
             drug = (c.get("drugName") or "Prescription").title()
             i = out.add(iso(date), "rx", drug, f"Pharmacy fill · {insurer}",
@@ -95,6 +95,6 @@ def parse(files, insurer=None):
                      "billed": billed, "paid": paid, "owe": owe, "status": st, "lines": lines, **({"deductible": ded} if ded is not None else {})}, key,
                     abn=1 if c.get("isClaimDenied") else None)
         out.cost(i, date, insurer, billed, paid, owe, st, "medical", out.category(title, lines, prov, date), prov, title, ded=ded)
-    if not out.events and not no_date and not out.voided:
+    if not out.events and not no_date:
         raise ValueError(f"{rel} has no claims in it.")
     return out.result(no_date)

@@ -78,9 +78,6 @@ def parse(files, insurer=None):
         if not iso(date):   # none, or not on the calendar (#1360: said once, by the parse's own warning)
             no_date += not says_a_date(date)
             continue
-        if voided(status, date[:10], billed, owe, back):
-            out.voided += 1
-            continue
         cid = claim_key(c.get("claimId"), date[:10])
         key = out.key(cid, c.get("claimKey") and f"{NAME}:key:{c['claimKey']}",
                       hkey(NAME, date[:10], c.get("claimType"), c.get("providerName"), c.get("medicationName"),
@@ -91,6 +88,9 @@ def parse(files, insurer=None):
         ded = deductible(b)
         if ded is None and any(x is not None for x in line_ded):
             ded = round(sum(x or 0.0 for x in line_ded), 2)
+        if voided(status, date[:10], billed, owe, back):   # after its key, which its amounts may be part of
+            out.voided += 1
+            billed, paid, owe, ded = 0.0, 0.0, 0.0, None if ded is None else 0.0
         if c.get("claimType") == "RX":
             drug = nice_drug(c.get("medicationName"))
             i = out.add(iso(date), "rx", drug, f"Pharmacy fill · {c.get('providerName') or ''} · {insurer}".replace(" ·  ·", " ·"),
@@ -116,6 +116,6 @@ def parse(files, insurer=None):
                     abn=1 if "DENIED" in status else None)
         out.cost(i, date, insurer, billed, paid, owe, status, "medical", out.category(title, lines, c.get("providerName"), date),
                  c.get("providerName"), title, ded=ded)
-    if not out.events and not no_date and not out.voided:
+    if not out.events and not no_date:
         raise ValueError(f"{rel} has no claims in it.")
     return out.result(no_date)

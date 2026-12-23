@@ -312,12 +312,22 @@ class Spreadsheet(Written):
         self.assertIn("1 claim number has different rows in two files", out["warnings"][0])
 
     def test_a_voided_claim_isnt_counted(self):
-        """A row marked voided or cancelled is left out beside its replacement; not where the file takes it back itself."""
+        """A claim marked voided or cancelled keeps its status and counts as $0 beside its replacement, under the key it had
+        before it was voided; not where the file takes it back itself."""
         head = "Service date,Provider,Service,Billed,Plan paid,You owe,Claim number,Status\n"
         a = "2026-05-01,Dr. Rowan Pike,Office visit,142,100,42,EX-1,"
         out = claims_csv.parse(self.write("eob.csv", head + a + "Voided\n" + a.replace("EX-1", "EX-1A") + "Processed\n"))
-        self.assertEqual([c["owe"] for c in out["data"]["costs"]], [42.0])
-        self.assertEqual(out["warnings"], ["Left out 1 claim the insurer marked voided or cancelled."])
+        self.assertEqual([(c["owe"], c["billed"], c["status"]) for c in out["data"]["costs"]], [(42.0, 142.0, "Processed"), (0.0, 0.0, "Voided")])
+        self.assertEqual(out["warnings"], ["1 claim the insurer marked voided or cancelled is counted as $0."])
+        for n in ("EX-1", ""):   # (with no claim number, its key is made of what it was)
+            before, after = (claims_csv.parse(self.write("eob.csv", head + a.replace("EX-1", n) + s))["data"] for s in ("Processed\n", "Voided\n"))
+            self.assertEqual((before["events"][0]["key"], after["costs"][0]["owe"], after["details"][1]["owe"]), (after["events"][0]["key"], 0.0, 0.0))
+        twins = claims_csv.parse(self.write("eob.csv", head + a.replace("EX-1", "") + "Voided\n" + a.replace("EX-1", "") + "Processed\n"))
+        self.assertEqual([c["owe"] for c in twins["data"]["costs"]], [42.0], "the live one, with no claim number to tell them apart")
+        same = head + a + "Voided\n" + a.replace("42", "12") + "Processed\n"
+        self.assertEqual([(c["owe"], c["status"]) for c in claims_csv.parse(self.write("eob.csv", same))["data"]["costs"]], [(12.0, "Processed")], "corrected under its own number")
+        two = {**self.write("a.csv", head + a + "Processed\n"), **self.write("b.csv", head + a + "Voided\n")}
+        self.assertEqual([(c["owe"], c["status"]) for c in claims_csv.parse(two)["data"]["costs"]], [(0.0, "Voided")], "voided by a later file of the upload")
         out = claims_csv.parse(self.write("eob.csv", head + a + "Voided\n" + "2026-05-01,Dr. Rowan Pike,Office visit,-142,-100,-42,EX-1R,Reversal\n"
                                           + a.replace("EX-1", "EX-1A") + "Processed\n"))
         self.assertEqual(sum(c["owe"] for c in out["data"]["costs"]), 42.0)
@@ -326,13 +336,13 @@ class Spreadsheet(Written):
         c = {"serviceFromDate": "2026-05-01", "billedChargeAmount": 142, "bcbsnePaidAmount": 100, "memberPayableAmount": 42, "claimType": "Medical"}
         files = self.write("claims.json", json.dumps({"details": {"1": {**c, "claimId": "A", "claimStatus": "Voided"}, "2": {**c, "claimId": "B", "claimStatus": "Processed"}}}))
         out = claims_bcbs.parse(files)
-        self.assertEqual(([x["owe"] for x in out["data"]["costs"]], out["warnings"]), ([42.0], ["Left out 1 claim the insurer marked voided or cancelled."]))
+        self.assertEqual(([x["owe"] for x in out["data"]["costs"]], out["warnings"]), ([0.0, 42.0], ["1 claim the insurer marked voided or cancelled is counted as $0."]))
         c = {"serviceDate": "2026-05-01", "claimType": "MEDICAL", "providerName": "Dr. Rowan Pike",
              "balance": {"totalBilledAmount": 142, "healthPlanPays": 100, "patientResponsibility": 42}}
         files = self.write("claims.json", json.dumps({"list": [{**c, "claimId": "A", "claimKey": "a", "claimStatus": "CANCELLED"}, {**c, "claimId": "B", "claimKey": "b", "claimStatus": "PROCESSED"}],
                                                       "details": {}}))
         out = claims_uhc.parse(files)
-        self.assertEqual(([x["owe"] for x in out["data"]["costs"]], out["warnings"]), ([42.0], ["Left out 1 claim the insurer marked voided or cancelled."]))
+        self.assertEqual(([x["owe"] for x in out["data"]["costs"]], out["warnings"]), ([0.0, 42.0], ["1 claim the insurer marked voided or cancelled is counted as $0."]))
 
     def test_deductible_column(self):
         """#1163: an EOB spreadsheet's deductible column: a claim's lines add up; a row left empty says none"""
