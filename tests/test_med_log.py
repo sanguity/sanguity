@@ -1291,6 +1291,18 @@ class Log(unittest.TestCase):
         undo(first)
         listed(True)
 
+    def test_a_stop_day_to_come_isnt_taken_as_pressed_that_day(self):
+        """"ahead": false sent for a day that's still to come wherever one is: the doses until that day are reminded and listed."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Not that day yet (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "a", "t": D(-30), "k": "med", "title": "Fictorin 5 mg tablet"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+        self.scheduled(db, pid, "fictorin", at="23:59")
+        self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "fictorin", "day": D(5), "ahead": False}).status_code, 200)
+        got = self.places(db, pid)
+        self.assertEqual(got, [["Fictorin"]] * len(got))
+
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_stopped_taking_hides_a_line_of_another_clocks_doses_too(self):
         """Stopped taking pressed at 02:00 for today, a line on Los Angeles time (still yesterday there): none of its doses that day
