@@ -276,7 +276,9 @@ resource's plain id `fhir:<type>/<id>` on the same server, from the event's or e
 gives as `{"server", "at": meta.lastUpdated, "of": the bundle's timestamp}` (the server: its `meta.source` up to any
 `#`, which a server may stamp per write, as HAPI FHIR's `#<request id>`, else its fullUrl's base, #1022; records saved before that keyed by the stamp, `fhir:#<request>|<type>/<id>`, are keyed so once at start-up by schema version 44, #1032, and the copies a change made of them then one record each, the latest kept, by version 45, #1068; lab results row by row, #1082) and the preview gives the date of the upload,
 the latest it holds, where it says none; a claim of the same insurer), never from an older version (by `at` where both
-say it, else `of`), and never emptying a field the upload leaves out or sends empty; the review names each record it
+say it, else `of`; a FHIR record that names no server, as an iPhone's Health Records don't, only from one known to be
+newer: both say `at`, both say `of` alike, an export's own time or a day, or the export was made after the record here
+was saved), and never emptying a field the upload leaves out or sends empty; the review names each record it
 would change and what changes, with a box to leave it out. A record whose plain key another source's record holds
 (#967: another server's, by their `ver`) isn't that one: the preview gives it its key naming its server,
 `fhir:<server>|<type>/<id>` as an upload mixing servers has it, so it's added beside the other and found by that key
