@@ -25029,7 +25029,9 @@ def share_dated_ahead_check(check, browser, base, cookies):
         try:
             pid = prof_w.create_profile(db, "Dated ahead (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"])
             with dbm_w.transaction(db):
-                rec_w.store(db, pid, {"costs": [], "events": [], "details": {}, "labs": [
+                rec_w.store(db, pid, {"costs": [], "events": [{"id": 1, "t": "2026-12-01T08:00:00", "k": "labitem", "title": "Urine nitrite", "sub": "", "hidden": 1}],
+                    "details": {"1": {"type": "result", "name": "Urine nitrite", "rows": [["Urine nitrite", "Positive", "", "Negative", ""]]}}, "labs": [
+                    {"name": "Urine nitrite", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [["2026-12-01T08:00:00", "Positive"]]},
                     {"name": "Potassium", "unit": "mmol/L", "panel": "", "n": 3, "txt": [["2031-05-02T08:00:00", "Hemolyzed"]],
                      "pts": [["2026-10-01T08:00:00", 4.1, 3.5, 5.1, "", "4.1"], ["2026-11-20T08:00:00", 5.6, 3.5, 5.1, "H", "5.6"],
                              ["2031-05-01T08:00:00", 4.4, 3.5, 5.1, "", "4.4"]]}]}, "upload", fmt="csv")
@@ -25037,6 +25039,9 @@ def share_dated_ahead_check(check, browser, base, cookies):
             db.close()
         page.goto(base + f"/summary.html?profile={pid}")
         page.wait_for_selector("#prevBody h3", timeout=20000)
+        said = page.evaluate("document.querySelector('#prevBody').textContent.replace(/\\s+/g, ' ')")
+        check("…the visit summary's preview names the result in words its report expects otherwise, with its words, and what's dated ahead (app test a4, a5)",
+              "Given in words, not judged here: Urine nitrite: Positive" in said and "Dated ahead of today" in said, said[:1500])
         made = page.evaluate("""async p => (await (await fetch(`api/profiles/${p}/links`, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify({sections: ['results'], hours: 1})})).json()).path""", pid)
         page.goto("about:blank")
@@ -25048,6 +25053,11 @@ def share_dated_ahead_check(check, browser, base, cookies):
         check("On a share link a result dated ahead of today isn't a test's latest: the one up to today is, and each one ahead is marked (app test a4)",
               "5.6" in got[1] and "4.4" not in got[1] and "1 dated ahead of today" in got[1] and "1 is outside its reference range" in got[0]
               and "2031 dated ahead of today" in got[2] and got[2].count("dated ahead of today") == 1 and "2031 dated ahead of today" in got[3], got)
+        page.click("#share-results .share-open")
+        chart = [page.evaluate(text, "#share-results .share-chart"),
+                 page.evaluate("[...document.querySelectorAll('#share-results .share-chart [aria-label]')].map(e => e.getAttribute('aria-label')).join(' | ')")]
+        check("…its history's chart draws the results up to today and says how many dated ahead it doesn't (app test a4)",
+              "1 result dated ahead of today isn't drawn." in chart[0] and "2 results" in chart[1] and "2031" not in chart[1], chart)
         page.set_viewport_size({"width": 375, "height": 800})
         page.wait_for_timeout(300)
         bad, serious = phone_fits(page, "share link, dated ahead"), axe_check(page, "share link, dated ahead")[0]

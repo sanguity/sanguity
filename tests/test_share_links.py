@@ -561,6 +561,26 @@ class ShareLinks(unittest.TestCase):
         self.assertEqual([(p["value"], p.get("ahead")) for p in lab["results"]], [("4.4", True), ("5.6", None)])
         self.assertEqual([(w["value"], w.get("ahead")) for w in lab["texts"]], [("Hemolyzed", True), ("Clotted", None)])
 
+    def test_words_their_report_expects_otherwise_are_named_first(self):
+        """Fix round of the a5 finding: the headline names three, so those whose report expects other words come first."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Words expected (fictional)", owner_id=self.uid["robin"])
+        t = D(-10) + "T08:00:00"
+        rows = {"Aardvark culture": ["Growth", ""], "Nitrite": ["Positive", "Negative"]}
+        events = [{"id": n, "t": t, "k": "labitem", "title": x, "sub": "", "hidden": 1} for n, x in enumerate(rows, 1)]
+        details = {str(n): {"type": "result", "name": x, "rows": [[x, v, "", r, ""]]} for n, (x, (v, r)) in enumerate(rows.items(), 1)}
+        # (the first's two reports of it, one flagged: which is this one's can't be told)
+        events.append({**events[0], "id": 3})
+        details["3"] = {"type": "result", "name": "Aardvark culture", "rows": [["Aardvark culture", "Growth", "", "", "A"]]}
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": events, "details": details, "costs": [], "labs": [
+                {"name": x, "unit": "", "panel": "", "pts": [], "txt": [[t, v]]} for x, (v, _) in rows.items()]}, "dataset")
+        db.close()
+        token, _ = self.make(pid=pid, sections=["results"])
+        got = self.view(token).json()
+        self.assertEqual(got["notJudged"], ["Nitrite", "Aardvark culture"])
+        self.assertFalse([w for s in got["results"] for w in s["texts"] if "other" in w or "unknown" in w])
+
     def test_a_stored_series_of_odd_shapes(self):
         """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name
         or reported name given as a list): every share link with Lab results answered its holder 500. It opens, each
