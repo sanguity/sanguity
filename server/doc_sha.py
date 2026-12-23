@@ -45,7 +45,7 @@ def of_file(db, path):
 def step(db):
     """Work out the hash of the newest document that has none yet ("" when its file can't be read). False when none
     is left. Only a row still NULL is written, so a hash set meanwhile (an Add) is never replaced."""
-    r = db.execute("SELECT id, path FROM documents WHERE sha IS NULL ORDER BY rowid DESC LIMIT 1").fetchone()
+    r = db.execute("SELECT id, profile_id, path FROM documents WHERE sha IS NULL ORDER BY rowid DESC LIMIT 1").fetchone()
     if r is None:
         return False
     try:
@@ -53,4 +53,7 @@ def step(db):
     except (crypto.KeyError_, ValueError):   # the path itself sealed with a key this install doesn't have, or damaged
         sha = None
     db.execute("UPDATE documents SET sha=? WHERE id=? AND sha IS NULL", ("" if sha is None else sha, r["id"]))
+    if db.execute("SELECT 1 FROM edits WHERE profile_id=? AND action='merge' LIMIT 1", (r["profile_id"],)).fetchone():
+        from . import records
+        records._bump(db, r["profile_id"])   # whether a merge hides a document goes by these (edits.loses_file)
     return True

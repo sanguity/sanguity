@@ -257,7 +257,7 @@ def mergeable(a, b):
 
 def loses_file(db, pid, a, b, work_out=False):
     """Whether an event with details a, one with details b merged into it, would no longer show the file b holds: it has
-    another of its own, not the same bytes (documents.sha; work_out: read the files of those that have none yet), or
+    another of its own, not the same bytes (documents.sha; work_out: worked out and kept for those that have none yet), or
     details of another type (a visit's), which show none."""
     if not (isinstance(b, dict) and b.get("type") == "file" and b.get("url")):
         return False
@@ -270,7 +270,10 @@ def loses_file(db, pid, a, b, work_out=False):
     shas = []
     for m in (documents.DOC_URL.search(str(x["url"])) for x in (a, b)):
         r = m and db.execute("SELECT sha, path FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
-        shas.append(r and (r["sha"] or (doc_sha.of_file(db, crypto.dec(r["path"])) if work_out and r["sha"] is None else None)))
+        sha = r and r["sha"]
+        if r and work_out and sha is None and (sha := doc_sha.of_file(db, crypto.dec(r["path"]))):
+            db.execute("UPDATE documents SET sha=? WHERE id=? AND sha IS NULL", (sha, m.group(1)))   # (or the merge says it hides one)
+        shas.append(sha)
     return not shas[0] or shas[0] != shas[1]
 
 
