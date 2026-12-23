@@ -220,12 +220,15 @@ def _load(files, warnings):
             raise json_too_large(rel)
         if rel.lower().endswith((".ndjson", ".jsonl")):
             with open(path, encoding="utf-8-sig") as f:
-                skipped = 0
+                skipped = deep = 0
                 for ln, line in enumerate(f, 1):
                     if not line.strip():
                         continue
                     try:
                         r = common.json_loads(line, **hooks)
+                    except common.TooDeep:
+                        deep += 1
+                        continue
                     except ValueError:
                         skipped += 1
                         continue
@@ -233,6 +236,8 @@ def _load(files, warnings):
                         out += [(x, rel) for x in _unbundle(r)]
                 if skipped:
                     warnings.append(f"{rel}: skipped {skipped} line{'s' if skipped != 1 else ''} that weren't valid JSON.")
+                if deep:
+                    warnings.append(f"{rel}: skipped {deep} line{'s' if deep != 1 else ''} nested more than {common.MAX_DEPTH} levels deep.")
             continue
         try:
             with open(path, encoding="utf-8-sig") as f:
