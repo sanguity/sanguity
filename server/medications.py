@@ -439,8 +439,8 @@ def typed_strength(m):
 
 def _over_on(s):
     """The day a stopped span ended. One the records have as stopped already, their end for it still to come: the day of
-    the record that says so."""
-    return min(s["to"], listed_on(s)) if not till(s) and s["to"] > clock.today().isoformat() else s["to"]
+    the record that says so, unless that one is dated ahead too."""
+    return listed_on(s) if not till(s) and listed_on(s) <= clock.today().isoformat() < s["to"] else s["to"]
 
 
 def _stop(spans):
