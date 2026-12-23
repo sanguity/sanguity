@@ -948,6 +948,20 @@ class Runs(RunCase):
         self.assertEqual([self.served(a["event"])["doc"]["kind"] for a in added], ["insurance", "other", "insurance"])
 
 
+class Reading(RunCase):
+    """The Documents list says which documents are still to be read (the page asks again while any is)."""
+    name = "Robin, reading (fictional)"
+
+    def test_the_list_says_which_are_still_to_be_read(self):
+        got = self.add("reading.pdf", "A fictional letter still to be read")
+
+        def reading():
+            return {d["doc"]: d["reading"] for d in documents.listing(db, self.pid)["docs"]}[got["doc"]]
+        self.assertIs(reading(), True)
+        docrules.step(db)
+        self.assertIs(reading(), False)
+
+
 class Suggestions(RunCase):
     """A document added on Documents, in the Inbox, whose text was found gets a date, From and title suggested, kept in
     its row and served only there; nothing is used until Use these (a Details save, which files it); Not these puts them
