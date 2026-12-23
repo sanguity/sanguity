@@ -1091,6 +1091,8 @@ def parse(files):
         loincs = codes(code_cc, LOINC)
         vc = next((c for c in loincs if c in common.VITALS), None)
         loinc = vc or (loincs or [None])[0]
+        if v is None and not rep:   # a result with no value: its row, but nothing for a series
+            return [name, rep, unit, rtxt, flag], bool(flag)
         x, s_unit, said = v, unit, rep
         if vc:   # a vital sign by its LOINC code first, named and in the unit every importer gives it (#1102)
             base, x, s_unit = common.vital(vc, v, unit)
@@ -1118,6 +1120,11 @@ def parse(files):
 
     unread_dose = 0
 
+    def heading(o):
+        """Whether an Observation is only its panel's heading: it names its results and has no value or note itself."""
+        return bool(o.get("hasMember") or any(isinstance(x, dict) and x.get("type") == "has-member" for x in o.get("related") or [])) \
+            and not (any(k.startswith("value") for k in o) or o.get("component") or o.get("interpretation") or _said_of(o))
+
     def instructions(doses):
         """A medication's instructions, each dose in words; one that can't be is counted, for the notes."""
         nonlocal unread_dose
@@ -1139,7 +1146,7 @@ def parse(files):
                 row, a = series_point(o, text_of(c.get("code")) or "Result", c.get("code"), c, t, panel, src)
                 rows.append(row)
                 abn += a
-        else:
+        elif not heading(o):
             name = text_of(o.get("code")) or "Result"
             row, a = series_point(o, name, o.get("code"), o, t, panel, src)
             rows.append(row)
