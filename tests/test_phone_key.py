@@ -410,6 +410,23 @@ class BeforeUpdate(unittest.TestCase):
         self.assertEqual(mode.files(tmp), before)
         self.assertEqual((version(copy), names(copy)), (OLD, ["Olive"]))
 
+    def test_one_that_cant_be_read_stops_no_start_with_nothing_to_update(self):   # it's left alone, however old
+        tmp = folder("unreadable-")
+        older(tmp)
+        copy = path(tmp, "before-update.db")
+        self.assertIsNone(start(tmp)["stopped"])
+        os.utime(copy, (time.time() - 31 * 86400,) * 2)
+        with open(copy, "rb") as f:
+            before = f.read()
+        said = start(tmp, first="import sqlite3\nreal = phone.sqlite3.connect\n"
+                                "def broken(p, *a, **k):\n    if 'before-update' in str(p):\n"
+                                "        e = sqlite3.OperationalError('disk I/O error')\n"
+                                "        e.sqlite_errorcode = sqlite3.SQLITE_IOERR_READ\n        raise e\n"
+                                "    return real(p, *a, **k)\nphone.sqlite3.connect = broken")
+        self.assertIsNone(said["stopped"])
+        with open(copy, "rb") as f:
+            self.assertEqual(f.read(), before)
+
     def test_any_other_failure_of_the_copy_names_no_path(self):
         tmp = folder("denied-")
         older(tmp)

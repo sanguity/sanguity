@@ -178,8 +178,8 @@ def copy_before_update():
     """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
     age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
-    older than COPY_DAYS, but not with no database there: it may be all that's left. Raises OSError (ENOSPC) with
-    no room for it, the database and the last copy as they were."""
+    older than COPY_DAYS, but not with no database there: it may be all that's left. One that can't be read stops only a
+    start with an update due. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
     copy, newest = _copy_path(), len(dbm.SCHEMA)
     part = copy + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
@@ -188,7 +188,12 @@ def copy_before_update():
     if _size(config.DB_PATH):
         with _opened("ro") as db:
             live = _version(db)
-    going = _unfinished(copy, live)
+    try:
+        going = _unfinished(copy, live)
+    except (OSError, sqlite3.Error):
+        if 0 < live < newest:
+            raise
+        return   # nothing to update: it's in nobody's way, and is left alone
     with contextlib.suppress(FileNotFoundError):
         if live and not going and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
             _remove(copy)
