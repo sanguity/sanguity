@@ -48,13 +48,13 @@
        own page's (sharing.html, #1166) -->
   <section class="card" id="password" hidden>
     <h2>Password</h2>
-    <p class="hint" id="pwHint"></p>
     <!-- a setting row (#286, app.css .set-row): its name on the left, the control on the right, under the card's head (#494) -->
     <div class="set-row">
       <div class="set-row-lbl"><p class="set-row-name">Change your password</p></div>
       <div class="set-row-ctl"><form id="pwForm" class="form" aria-describedby="pwFeeds" novalidate>
         <label>Current password <input type="password" id="pwCur" autocomplete="current-password" required></label>
-        <label>New password <input type="password" id="pwNew" autocomplete="new-password" required></label>
+        <label>New password <input type="password" id="pwNew" autocomplete="new-password" aria-describedby="pwHint" required></label>
+        <p class="howto" id="pwHint">At least 12 characters. A few unrelated words make a strong password you can remember.</p>   <!-- with a count toward it (account.js) -->
         <label>Repeat new password <input type="password" id="pwNew2" autocomplete="new-password" required></label>
         <!-- what changing it ends besides other devices' sign-ins, said beforehand (#597, account.js): the form's
              description and its button's, heard there (#962) -->
