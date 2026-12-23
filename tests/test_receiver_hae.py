@@ -586,6 +586,15 @@ class Upload(unittest.TestCase):
                 self.assertEqual(self.post(text.encode(), Authorization="Bearer fictional-second-profile-secret"), 200)
         self.assertEqual(len(self.queued()), len(good))
 
+    def test_a_deleted_record_whose_type_is_a_list_is_answered_and_the_rest_kept(self):
+        self.queued()
+        p = {"source": "health_connect", "timezone": "UTC", "deleted_records": [{"type": ["steps"], "uuid": "a"}, {"type": "sleep", "uuid": ["b"]}],
+             "weight": [{"uuid": "w", "time": "2024-03-09T10:00:00Z", "kilograms": 80}]}
+        self.assertEqual(self.signed_post(body(p)), 200)
+        (_, path, digest), = self.queued()
+        store = rx.Store("deleted-list")
+        self.assertEqual(store.ingest(json.loads(rx.read_raw(path)), digest), "1 records")
+
     def test_a_body_nested_ten_thousand_levels_is_answered_where_a_thread_has_1_mib_of_stack(self):   # #1701
         """python:alpine, the app's image, gives a thread 1 MiB of stack (CPython built with THREAD_STACK_SIZE=0x100000).
         The parser ran out of it at about 8,000 levels, which ended the receiver (and the all-in-one image's app with

@@ -929,7 +929,7 @@ class Store:
                           "VALUES(?,?,?,?,?,?,?)", (t["date"], who, kept_seq, *(number(t.get(k)) for k in
                                                     ("steps", "distance_meters", "active_calories", "total_calories"))))
         for d in p.get("deleted_records") or []:
-            typ, u = d.get("type"), d.get("uuid")
+            typ, u = (x if isinstance(x, str) else None for x in (d.get("type"), d.get("uuid")))   # (a list is no type)
             if not u:
                 continue
             if typ in SAMPLE_TYPES:

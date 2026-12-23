@@ -201,7 +201,7 @@ def strip(p, on):
         del p[k]
     dels = p.get("deleted_records")
     if isinstance(dels, list):
-        keep = [x for x in dels if not (isinstance(x, dict) and x.get("type") in out)]
+        keep = [x for x in dels if not (isinstance(x, dict) and _type(x) in out)]
         n += len(dels) - len(keep)
         p["deleted_records"] = keep
     return n
@@ -224,7 +224,7 @@ def holds(p):
         out = set(HAE) | HAE_ALSO | HAE_NEVER
         return any(isinstance(m, dict) and hae_name(m.get("name")) in out for m in d["metrics"])
     out = set(HC) | HC_ALSO | HC_NEVER
-    return bool(out & set(p)) or any(isinstance(x, dict) and x.get("type") in out for x in _deletions(p))
+    return bool(out & set(p)) or any(isinstance(x, dict) and _type(x) in out for x in _deletions(p))
 
 
 def has_any(p):
@@ -234,13 +234,18 @@ def has_any(p):
     d = p.get("data")
     if isinstance(d, dict) and isinstance(d.get("metrics"), list):
         return any(isinstance(m, dict) and hae_name(m.get("name")) in HAE for m in d["metrics"])
-    return any(p.get(k) for k in HC) or any(isinstance(x, dict) and x.get("type") in HC for x in _deletions(p))
+    return any(p.get(k) for k in HC) or any(isinstance(x, dict) and _type(x) in HC for x in _deletions(p))
 
 
 def _deletions(p):
     """An upload's deleted_records when it's a list, else none (#1479)."""
     d = p.get("deleted_records")
     return d if isinstance(d, list) else []
+
+
+def _type(d):
+    """A deleted record's type when it's a word, else None (a list can't be looked up)."""
+    return d.get("type") if isinstance(d.get("type"), str) else None
 
 
 def _replaced(c, kind, r):
@@ -291,7 +296,7 @@ def from_health_connect(c, p, tz, app="hc"):
                 _replaced(c, kind, r)
             n += 1
     for d in p.get("deleted_records") or []:
-        if isinstance(d, dict) and d.get("type") in HC and d.get("uuid"):
+        if isinstance(d, dict) and _type(d) in HC and d.get("uuid"):
             c.execute("DELETE FROM cycle WHERE app != 'hae' AND kind=? AND id=?", (HC[d["type"]], str(d["uuid"])))
     return n
 
