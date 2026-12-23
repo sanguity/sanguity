@@ -532,6 +532,53 @@ def _own_date(data):
     return max(days) if days else None
 
 
+def withdrawn(db, pid, gone):
+    """The review's note on the records here that the upload says were entered in error, cancelled or withdrawn (gone:
+    [{"key", "server", "at"}] of an importer; from a child, so anything else is dropped), or None. They're named, never
+    taken out: a file can't delete. Not one a newer version than the upload's put here, nor another source's."""
+    vers = {}
+    for g in gone if isinstance(gone, list) else []:
+        if isinstance(g, dict) and isinstance(g.get("key"), str) and _record_key(g["key"]):
+            v = {k: g[k] for k in ("server", "at") if isinstance(g.get(k), str)}
+            vers[g["key"]] = v
+            if v.get("server") and _plain(g["key"]):
+                vers[_named(g["key"], common.stable_source(v["server"]))] = v
+    if not vers:
+        return None
+    bases = {r[0]: r[1] for r in db.execute("""SELECT i.id, c.fhir_base FROM imports i LEFT JOIN connections c ON c.id = i.connection_id
+                                               WHERE i.profile_id=?""", (pid,))}
+    found = []   # (its day, what it is)
+
+    def met(key, x, imp, here, t, what):
+        a, b = _source({VER: vers[key]}), _source(x, bases.get(imp))
+        if not (a and b and a != b) and _age(vers[key], here) != "older":
+            found.append((str(t or "")[:10], what))
+    hashes = records.key_hashes(db, vers)
+    for h in records._chunks(sorted(set(hashes.values()))):
+        for r in db.execute(f"SELECT import_id, body FROM events WHERE profile_id=? AND key_hash IN ({','.join('?' * len(h))})", (pid, *h)):
+            x = records._dec(r["body"]) or {}
+            if x.get("key") in vers and x.get("k") not in ("lab", "labitem"):
+                met(x["key"], x, r["import_id"], x.get(VER) or {}, x.get("t"), str(x.get("title") or ""))
+    if any("/" in k for k in vers):   # a result is found by its row's own record
+        for e in records.labitems_of(db, pid, set(bases)):
+            d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
+            for n, k in enumerate(d.get("keys") or []):
+                if k in vers and n < len(d.get("rows") or []):
+                    met(k, e, e.get("imp"), _row_ver(e, k, n), e.get("t"), " ".join(str(x) for x in d["rows"][n][:3] if x))
+    for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (pid,)):
+        for items in _meta_lists(records._dec(r["meta"]) or {}).values():
+            for x in items:
+                if isinstance(x, dict) and isinstance(x.get("key"), str) and x["key"] in vers:
+                    met(x["key"], x, r["id"], x.get(VER) or {}, x.get("date") or x.get("t"), str(x.get("name") or x.get("title") or ""))
+    found = sorted(set(found))
+    if not found:
+        return None
+    n = len(found)
+    return (f"{n} record{'s' if n != 1 else ''} already here {'are' if n != 1 else 'is'} marked as cancelled, withdrawn or entered in "
+            "error in this upload: " + "; ".join(what + (f" ({t})" if t else "") for t, what in found[:10]) + (f" and {n - 10} more" if n > 10 else "")
+            + f". Adding it leaves {'them' if n != 1 else 'it'} here as {'they are' if n != 1 else 'it is'}.")
+
+
 def _versioned(x, own):
     """A record of the upload (an event's body, a list's entry) with its VER's "of", the upload's own date, where its
     importer gave none (_own_date): so a later upload can tell whether it's older (_older)."""

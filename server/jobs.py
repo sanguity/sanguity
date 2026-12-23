@@ -2099,6 +2099,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         read_warnings = _without(out["warnings"], built)   # the read's own (pages, lines not read), kept for each decision
         out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
+    if pid and (said := preview.withdrawn(db, pid, out.get("withdrawn"))):   # (shown open)
+        warnings.append(said)
+        out["check"] = [*(out.get("check") or []), said]
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")

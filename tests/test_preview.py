@@ -1444,6 +1444,26 @@ class Preview(unittest.TestCase):
         self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/edits/{eid}", headers=H).status_code, 200)
         self.assertEqual(now(), [("2026-03-05", 4.1)])
 
+    def test_a_record_here_its_source_withdrew_is_named(self):
+        """A later file marks a result and a problem already here as entered in error: the review names both, shown open,
+        and leaves them; not where what's here is a newer version, nor another portal's record with the same id."""
+        cond = lambda **more: {"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "onsetDateTime": "2026-01-02", **more}   # noqa: E731
+        pid = self.profile("Withdrawn since")
+        sodium = lab("na", 140, name="Sodium", code="2951-2")
+        self.save(pid, self.previewed(pid, portal(lab("k", 7.9, "2026-03-05T20:00:00Z"), sodium, cond()))[0])
+        error = {"verificationStatus": {"coding": [{"code": "entered-in-error"}]}}
+        later = lambda at: portal(lab("k", 7.9, at, status="entered-in-error"), sodium, cond(**error))   # noqa: E731
+        j, _ = self.previewed(pid, later("2026-04-05T12:00:00Z"))
+        said = ("2 records already here are marked as cancelled, withdrawn or entered in error in this upload: Asthma (2026-01-02); "
+                "Potassium 7.9 mmol/L (2026-03-05). Adding it leaves them here as they are.")
+        self.assertIn(said, j["warnings"])
+        self.assertIn(said, j["check"])
+        self.assertFalse(j["new"])
+        j, _ = self.previewed(pid, later("2026-03-01T12:00:00Z"))
+        self.assertEqual([w[:21] for w in j["warnings"] if "already here" in w], ["1 record already here"], "the newer result isn't")
+        j, _ = self.previewed(pid, {"b.json": later("2026-04-05T12:00:00Z")["portal.json"].replace("portal.example", "other.example")})
+        self.assertFalse([w for w in j["warnings"] if "already here" in w])
+
     def test_the_review_says_whose_records_they_are_and_keeps_nothing_of_it(self):
         """The name and birth date a file gives are in its review, beside the profile's where they aren't the same; once
         it's saved or cancelled neither is in the job, its warnings, the import or the activity log. It stops nothing."""

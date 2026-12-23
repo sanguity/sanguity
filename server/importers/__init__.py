@@ -13,6 +13,7 @@ The contract (docs/importers.md has the full version, with an example):
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
         common.whose(name, born)     called in parse, optional: whose records the files say they are, for the review alone (_people.py)
+        ("withdrawn": [{"key", "server"?, "at"?}] beside "data", optional: the records its source takes back, preview.withdrawn)
         IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
                                      from ("imp"), and two imports' may share a key (check(imports=True))
         def own(files) -> set        optional (#2042): the files that are an export of its own, uploads of other formats among
@@ -586,6 +587,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
     missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
+            "withdrawn": out.get("withdrawn") or [],
             "unread": [list(x) for x in missed], "unchecked": unchecked,
             "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
