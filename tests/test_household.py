@@ -692,7 +692,8 @@ class Answer(unittest.TestCase):
         self.assertEqual(self.part("robin", pid)["supply"], [])
         # weakened: the count made to fail, to show the rest still answers and the log keeps no health word
         household.forget(pid)
-        with mock.patch.object(supply, "estimate", side_effect=ValueError("Fictionamide")), self.assertLogs("sanguity.household", "ERROR") as said:
+        with self.assertLogs("sanguity.household", "ERROR") as said, \
+                mock.patch.object(supply, "estimate", side_effect=ValueError("Fictionamide")):   # weakened: a count that fails, which no record here can bring about
             got = self.part("robin", pid)
         self.assertEqual((len(got["doses"]), got["supply"]), (2, []))
         self.assertNotIn("Fictionamide", " ".join(r.getMessage() for r in said.records))

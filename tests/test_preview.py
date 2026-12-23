@@ -1135,7 +1135,7 @@ class Preview(unittest.TestCase):
         def then(name, saved, *later, undated=True):
             """saved, as before exports were dated, then each of later: how many changes each offers, then what's here."""
             pid, n = self.profile(name), []
-            with mock.patch.object(preview, "dated", (lambda data, day: None) if undated else preview.dated):
+            with mock.patch.object(preview, "dated", (lambda data, day: None) if undated else preview.dated):   # weakened: saved as a version before this one did, with no date of the export
                 self.save(pid, self.previewed(pid, saved)[0])
             for files in later:
                 j, _ = self.previewed(pid, files)
