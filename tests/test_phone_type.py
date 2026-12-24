@@ -5,6 +5,7 @@
 - a slip is refused or said before the button: a comma, a value ten times the last one, a day to come, a range turned round
 - the labs offered are those Labs lists, by its names, and what's typed by a name goes in that lab
 - a unit that can't be converted, two labs of one name and a result here already are asked; nothing's saved meanwhile
+- an answer is to what it was given for, and what's remembered of one is said the next time
 - saved once however often it's sent; undone
 - ten years of records, a hundred results
 - a medication of their own added, changed and removed
@@ -22,7 +23,7 @@ import test_series as made   # noqa: E402  (its records and ten years; the app i
 os.environ.clear()
 os.environ.update(ENV)
 
-from server import clock, db as dbm, labmap, phone, phone_labs, phone_type, records, routes_manual, series, units   # noqa: E402
+from server import clock, db as dbm, labmap, medications, phone, phone_labs, phone_type, records, routes_manual, series, units   # noqa: E402
 from server.importers import common, csv_labs   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -55,6 +56,10 @@ def ask(pid, rows=None, status=200, once=None, **sent):
 
 
 def save(pid, rows=None, status=201, **sent):
+    """Looked at, then saved with the mark of what was read, as the app does; mark given: that one (None: none)."""
+    if "mark" not in sent:
+        body = {"kind": "labs", "day": DAY, "rows": rows, **sent} if rows is not None else sent
+        sent["mark"] = inside("POST", f"/api/profiles/{pid}/phone/type", {k: v for k, v in body.items() if k != "save"}).json().get("mark")
     return ask(pid, rows, status, save=True, **sent)
 
 
@@ -122,7 +127,7 @@ class Said(unittest.TestCase):
                              [[], [], None, "Save 7 results", True, None])
             self.assertEqual(first["said"][0], f"Wed 18 Nov 2026{at}, 2 days ago, from Quest")
             self.assertEqual(count(pid), [0, 0, 0])
-            done = save(pid, self.ROWS, time=time_, lab="Quest", seen=first["seen"])
+            done = save(pid, self.ROWS, time=time_, lab="Quest", mark=first["mark"])
             self.assertEqual(done["said"], first["said"])
             self.assertEqual(sorted(x.split(". A new name")[0] for x in done["said"][1:]), said_of(pid))
             self.assertIn("Hemoglobin 11.4 g/dL, below 11.7–15.5", done["said"])
@@ -135,8 +140,7 @@ class Said(unittest.TestCase):
                 {"test": "Copper", "value": "90 L", "unit": "ug/dL", "low": "70", "high": "140"}]
         got = save(pid, rows)["said"]
         self.assertEqual(got[1:3] + got[3:4], ["ALT 50 U/L, above its range, ≤ 40", "AST 20 U/L, within its range, ≤ 40", "Ferritin <5 ng/mL, below 20–200"])
-        self.assertTrue(got[4].startswith("Zinc 80 H µg/dL, flagged high, no reference range") or got[4].startswith("Zinc 80 µg/dL, flagged high, no reference range"), got[4])
-        self.assertIn(", flagged low, range 70–140", got[5])
+        self.assertEqual(got[4:], [f"Zinc 80 µg/dL, flagged high, no reference range. {phone_type.NEW_LAB}", f"Copper 90 µg/dL, flagged low, range 70–140. {phone_type.NEW_LAB}"])
         self.assertEqual({s.name: s.points[0].flag for s in ready(pid)}, {"ALT": "high", "AST": None, "Ferritin": "low", "Zinc": "high", "Copper": "low"})
 
     def test_a_range_of_their_own(self):
@@ -191,6 +195,40 @@ class Slips(unittest.TestCase):
         for v in ("1+", "1:40", "2-5 /hpf", "Not detected", "Positive, weak"):
             self.assertEqual(ask(self.pid, [{"test": "Urine test", "value": v}])["said"][1], f"Urine test “{v}”, given in words, so not judged. {phone_type.NEW_LAB}")
 
+    def test_a_value_with_a_figure_is_a_number_where_numbers_are(self):
+        for v in ("114 g/L", "11.4 mg/dL", "11.4 mmol/L", "11.4%", "11.4 g/L H"):
+            self.assertEqual(self.value(value=v), [("value", phone_type.OWN_FIELD)], v)
+        odd = ("O", "l", "1S", "S1", "11.4e", "11.4*", "11_4", "–11.4", "1+", "1:80", "A1", "11²", "2-5")
+        for v in odd:
+            self.assertEqual(self.value(value=v), [("value", phone_type.NOT_A_NUMBER)], v)
+            if v != "1S":   # (with no unit of its own that's a second, and said so)
+                self.assertEqual(self.value(value=v, unit="", low=""), [("value", phone_type.NOT_A_NUMBER)], v)   # (a range alone)
+            if v not in ("1S", "1+", "1:80"):
+                self.assertEqual(self.value(value=v, unit="", low="", high=""), [("value", phone_type.NOT_A_NUMBER)], v)   # (its lab has numbers)
+        for v in ("1+", "4+", "1:80", "Positive", "Non-reactive"):
+            self.assertEqual(ask(self.pid, [HB | {"value": v, "unit": "", "low": "", "high": ""}])["problems"], [], v)
+        for v in ("O", "A1", "1+", "1:80", "Type 2"):
+            self.assertEqual(ask(self.pid, [{"test": "Blood group", "value": v}])["said"][1], f"Blood group “{v}”, given in words, so not judged. {phone_type.NEW_LAB}")
+        self.assertEqual(ask(self.pid, [HB | {"value": "Positive"}])["problems"], [])
+
+    def test_other_keyboards_figures(self):
+        line = lambda **r: ask(self.pid, [HB | r])["said"][1]   # noqa: E731
+        for v in ("１１.４", "１１．４", "١١٫٤", "११.४"):
+            self.assertEqual(line(value=v), "Hemoglobin 11.4 g/dL, below 11.7–15.5", v)
+        self.assertEqual(line(low="１１.７", high="١٥٫٥"), "Hemoglobin 11.4 g/dL, below 11.7–15.5")
+        self.assertTrue(line(value="−11.4").startswith("Hemoglobin -11.4 g/dL, below"))
+        self.assertEqual(self.value(value="１１，４"), [("value", "Write it with a point, not a comma: 11.4.")])
+
+    def test_the_unit_is_said_once(self):
+        pid = profile("Once said")
+        for n, (v, unit, said) in enumerate((("11.4g/dL", "g/dL", "11.4"), ("11.4 g/dL", "", "11.4"), ("11.4 g/dL H", "g/dL", "11.4"), ("<5 g/dL", "g/dL", "<5"))):
+            day = f"2026-10-0{n + 1}"
+            got = save(pid, [{"test": "Hemoglobin", "value": v, "unit": unit}], day=day)
+            self.assertTrue(got["said"][1].startswith(f"Hemoglobin {said} g/dL, "), got["said"])
+            self.assertEqual([(p.said, s.unit) for s in ready(pid) for p in s.points if p.day == day], [(said, "g/dL")])
+        pid = profile("Theirs", [lab("Body temperature", "Cel", [["2026-02-01T08:00:00", 37, None, None, "", "37 Cel"]])])
+        self.assertIn("Last time it was 37 °C.", ask(pid, [{"test": "Body temperature", "value": "3.7", "unit": "Cel"}])["said"][1])   # (an import's own, too)
+
     def test_what_is_missing_or_turned_round(self):
         self.assertEqual(self.value(value=""), [("value", phone_type.NO_VALUE)])
         self.assertEqual(self.value(test=" "), [("test", phone_type.NO_TEST)])
@@ -210,6 +248,7 @@ class Slips(unittest.TestCase):
                 self.assertEqual(self.problems(day=day, time=time_, **sent), [(None, field, said)], (day, time_))
                 self.problems(400, day=day, time=time_, save=True, **sent)
         self.assertEqual(ask(self.pid, [HB], day=TODAY, time="11:59")["said"][0], "Fri 20 Nov 2026 at 11:59, today")
+        self.assertEqual(ask(self.pid, [HB], day=TODAY, time="12:00")["problems"], [])   # (this very minute has come)
         self.addCleanup(made.seen_as)
         made.seen_as(zone="Asia/Tokyo")
         self.assertEqual(form(self.pid)["today"], "2026-11-21")
@@ -227,7 +266,40 @@ class Slips(unittest.TestCase):
         self.assertEqual(line(), "Hemoglobin 11.4 g/dL, below 11.7–15.5")
         self.assertEqual(line(value="114", unit="g/L", low="117", high="155"), "Hemoglobin 114 g/L, below 117–155")   # (the same in another unit)
         self.assertIn("Last time it was 11.2 g/dL", line(unit="g/L"))
+        self.assertIn("Last time it was 11.2 g/dL", line(value="0"))
         self.assertEqual(line(unit=""), "Hemoglobin 11.4, below 11.7–15.5. No unit: last time it was in g/dL.")
+
+    def test_two_values_for_one_time(self):
+        two = [HB, HB | {"value": "11.5"}, {"test": "Culture", "value": "Negative"}, {"test": "Culture", "value": "Positive"}]
+        got = ask(self.pid, two)
+        self.assertEqual([got["problems"], got["can_save"]], [[], True])
+        self.assertEqual([x.partition("Result ")[2] for x in got["said"][1:]], ["", "1 is the same test at the same time.", "", "3 is the same test at the same time."])
+        pid = profile("Another value", [hb(12.1, days=(DAY,)), lab("Culture", "", [], txt=[[f"{DAY}T08:00:00", "Negative"]])])
+        line = lambda r, **more: ask(pid, [r], **more)["said"][1]   # noqa: E731
+        self.assertTrue(line(HB).endswith(". That day has another already: 12.1 g/dL."), line(HB))
+        self.assertTrue(line(HB, time="08:10").endswith(". That time has another already: 12.1 g/dL."))
+        self.assertTrue(line({"test": "Culture", "value": "Positive"}).endswith(". That day has another already: “Negative”."))
+        self.assertNotIn("another", line(HB, time="19:00"))
+        self.assertNotIn("another", line(HB, day="2026-11-17"))
+        self.assertTrue(ask(pid, [HB])["can_save"])
+
+    def test_a_day_before_they_were_born(self):
+        pid = profile("Born")
+        put(pid, person__birthDate="1980-04-03")
+        born = "This is before the birth date, 3 Apr 1980."
+        for sent in ({"rows": [HB]}, {"kind": "visit", "title": "Checkup"}):
+            self.assertTrue(ask(pid, day="1926-04-03", **sent)["said"][0].endswith(f"100 years ago. {born}"))
+            self.assertEqual([ask(pid, day="1926-04-03", **sent)["can_save"], ask(pid, day="1980-04-03", **sent)["said"][0].count(born)], [True, 0])
+
+    def test_nothing_is_cut_unsaid(self):
+        """White space and marks are taken out before a length is judged, and what's far too long is said to be."""
+        got = ask(self.pid, kind="visit", day=DAY, note="a" + " " * 16500 + "END")
+        self.assertEqual(got["said"][-1], "Note: a END")
+        self.assertEqual(ask(self.pid, [HB | {"test": "Hemo" + "\u200b" * 3000 + "globin"}])["said"][1], "Hemoglobin 11.4 g/dL, below 11.7–15.5")
+        long = " " * 50000 + "END"
+        self.assertEqual(ask(self.pid, kind="visit", day=DAY, title="Checkup", note="a" + long)["problems"], [{"row": None, "field": "note", "said": "This note is too long: 4,000 characters at most."}])
+        self.assertEqual([(p["field"], p["said"][:-9]) for p in ask(self.pid, [HB | {"test": "a" + long, "value": "1" + long}])["problems"]],
+                         [("test", f"This name is too long: {phone_type.MOST['test']} characters"), ("value", "This result is too long: 60 characters")])
 
     def test_a_name_nobody_knows(self):
         self.assertEqual(ask(self.pid, [HB | {"test": "Hemglobin"}])["said"][1], f"Hemglobin 11.4 g/dL, below 11.7–15.5. {phone_type.NEW_LAB}")
@@ -278,6 +350,17 @@ class Yours(unittest.TestCase):
         save(pid, [{**HB, "value": "114", "unit": "g/L", "low": "117", "high": "155"}], day="2026-06-01", lab="Quest")
         self.assertEqual(form(pid)["yours"], [{"name": "Hemoglobin", "unit": "g/L", "hint": "Last time: 117–155 g/L, Quest"}])
 
+    def test_the_hint_after_a_result_without_a_unit(self):
+        pid = profile("No unit", [hb(12.1, 11.2)])
+        was = form(pid)["yours"]
+        self.assertEqual(was[0]["hint"], "Last time: 11.7–15.5 g/dL")
+        for day in ("2026-11-10", "2026-11-11"):
+            save(pid, [{"test": "Hemoglobin", "value": "11.9"}], day=day)
+        self.assertEqual(form(pid)["yours"], was)
+        self.assertIn("No unit: last time it was in g/dL.", ask(pid, [{"test": "Hemoglobin", "value": "11.8"}])["said"][1])
+        pid = profile("No unit first", [lab("Hemoglobin", "", [["2026-01-04T08:00:00", 11.9, None, None, "", "11.9"]]), hb(12.1, 11.2)])
+        self.assertIn("No unit: last time it was in g/dL.", ask(pid, [{"test": "Hemoglobin", "value": "11.8"}])["said"][1])
+
     def test_every_name_offered_goes_in_its_lab(self):
         empty = profile("Every name")
         names = form(empty)["labs"]
@@ -314,7 +397,7 @@ class Yours(unittest.TestCase):
         self.assertEqual([s.name for s in ready(pid)], ["Iron Store"])
         self.assertEqual([x["name"] for x in form(pid)["yours"]], ["Iron Store"])
         self.lands(pid, "Iron Store", "ng/mL")
-        self.assertEqual(save(pid, [{"test": "Ferr Lvl", "value": "3.5", "unit": "ng/mL"}])["said"][1], "Iron Store 3.5 ng/mL, no reference range")
+        self.assertEqual(save(pid, [{"test": "Ferr Lvl", "value": "3.5", "unit": "ng/mL"}], day="2026-11-17")["said"][1], "Iron Store 3.5 ng/mL, no reference range")
         self.assertEqual({s.name: len(s.points) for s in ready(pid)}, {"Iron Store": 4})
 
     def test_a_lab_kept_beside_the_one_its_name_is_a_spelling_of(self):
@@ -368,7 +451,11 @@ class Asked(unittest.TestCase):
         was = count(pid)
         self.assertEqual(save(pid, [self.ZINC, HB], 409)["detail"], "Answer the questions first.")
         self.assertEqual(count(pid), was)
-        self.assertEqual(ask(pid, [self.ZINC], 400, answers={a["id"]: "made up"})["detail"], "That isn't an answer to what's asked here. Look at the review again.")
+        for v in ("made up", None, 5, ["apart"], {"apart": 1}):   # (one that doesn't fit is no answer: asked again)
+            again = ask(pid, [self.ZINC], answers={a["id"]: v})
+            self.assertEqual([again["asks"], again["can_save"]], [ask(pid, [self.ZINC])["asks"], False], v)
+        for bad in ("made up", "column:1", ""):   # (nothing of that kind is ever asked)
+            self.assertEqual(ask(pid, [self.ZINC], 400, answers={bad: "apart"})["detail"], "That isn't an answer to what's asked here. Look at the review again.")
         # an answer is to this question alone, wherever it comes in the list
         other = ask(pid, [{**self.ZINC, "test": "Copper"}, self.ZINC], answers={a["id"]: "apart"})["asks"]
         self.assertEqual([(x["said"].split(":")[0], x["picked"]) for x in other], [("Copper", None), ("Zinc", "apart")])
@@ -403,7 +490,7 @@ class Asked(unittest.TestCase):
         was = count(pid)
         for time_ in ("08:30", ""):   # (with its day alone it may be the same)
             got = ask(pid, [HB], time=time_)
-            self.assertEqual([got["already"], got["said"], got["button"], got["can_save"]], ["Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, so it won't be saved again.", [], None, False])
+            self.assertEqual([got["already"], got["said"], got["button"], got["can_save"]], ["Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, so it won't be saved again. Saved again, it's kept beside the first, which stays as it is.", [], None, False])
             self.assertEqual(save(pid, [HB], 409, time=time_)["detail"], "All of this is here already.")
         self.assertEqual(count(pid), was)
         two = [HB, {"test": "Ferritin", "value": "40", "unit": "ng/mL"}]
@@ -411,7 +498,7 @@ class Asked(unittest.TestCase):
         a, = got["asks"]
         self.assertEqual([got["button"], len(got["said"]), a["must"], a["picked"], [o["value"] for o in a["options"]]], ["Save 1 result", 2, False, "leave", ["leave", "again"]])
         got = ask(pid, two, time="08:30", answers={a["id"]: "again"})
-        self.assertEqual([got["already"], got["button"], len(got["said"])], ["Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, and it will be saved again.", "Save 2 results", 3])
+        self.assertEqual([got["already"], got["button"], len(got["said"])], ["Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, and it will be saved again, beside the first, which stays as it is.", "Save 2 results", 3])
         save(pid, two, time="08:30", answers={a["id"]: "again"})
         self.assertEqual(count(pid)[2], was[2] + 2)
         # the word given for one isn't one for another
@@ -419,10 +506,31 @@ class Asked(unittest.TestCase):
 
     def test_a_result_here_from_a_file(self):
         pid = profile("From a file", [hb(11.4, days=(DAY,))])
-        self.assertEqual(ask(pid, [HB])["already"], "Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, so it won't be saved again.")
+        self.assertTrue(ask(pid, [HB])["already"].startswith("Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, so it won't be saved again."))
         self.assertIsNotNone(ask(pid, [HB | {"value": "114", "unit": "g/L", "low": "", "high": ""}])["already"])
         self.assertIsNone(ask(pid, [HB], day="2026-11-17")["already"])
         self.assertIsNone(ask(pid, [HB], time="19:00")["already"])   # (another draw that day)
+
+    def test_a_result_in_words_here_from_a_file(self):
+        pid = profile("Words", [lab("HIV 1/2 Antibody", "", [], txt=[[f"{DAY}T08:00:00", "Non-reactive"]])])
+        for v in ("Non-reactive", "non-REACTIVE", " Non-reactive  "):
+            self.assertIsNotNone(ask(pid, [{"test": "HIV 1/2 Antibody", "value": v}])["already"], v)
+        self.assertIsNone(ask(pid, [{"test": "HIV 1/2 Antibody", "value": "Reactive"}])["already"])
+        self.assertIsNone(ask(pid, [{"test": "HIV 1/2 Antibody", "value": "Non-reactive"}], day="2026-11-17")["already"])
+        pid = profile("Typed words")
+        save(pid, [{"test": "Culture", "value": "Negative"}])
+        self.assertIsNotNone(ask(pid, [{"test": "Culture", "value": "negative"}])["already"])
+
+    def test_the_day_is_the_persons_day(self):
+        """An evening's result kept in another zone's time is on the day Labs has it on."""
+        pid = profile("Evening", [lab("Ferritin", "ng/mL", [["2026-11-19T02:00:00+00:00", 40, None, None, "", "40"], ["2026-11-17T17:00:00Z", 41, None, None, "", "41"]]),
+                                  lab("Culture", "", [], txt=[["2026-11-19T02:00:00Z", "Negative"]])])
+        self.assertEqual([p.day for p in shown(pid)["Ferritin"].points], ["2026-11-17", DAY])
+        row, words = {"test": "Ferritin", "value": "40", "unit": "ng/mL"}, {"test": "Culture", "value": "Negative"}
+        for r in (row, words):
+            self.assertEqual([bool(ask(pid, [r], day=d, time=t)["already"]) for d, t in ((DAY, ""), (DAY, "21:05"), (DAY, "08:00"), ("2026-11-19", ""))], [True, True, False, False], r)
+        noon = {**row, "value": "41"}   # (exactly noon there, a time all the same)
+        self.assertEqual([bool(ask(pid, [noon], day="2026-11-17", time=t)["already"]) for t in ("12:05", "08:00", "")], [True, False, True])
 
     def test_saved_once_and_undone(self):
         pid, once = profile("Once"), str(uuid.uuid4())
@@ -436,11 +544,106 @@ class Asked(unittest.TestCase):
         self.assertEqual(ask(pid, [HB])["already"], None)
 
     def test_only_what_was_read_is_saved(self):
-        pid = profile("Seen")
-        seen = ask(pid, [HB])["seen"]
-        got = save(pid, [HB | {"value": "11.5"}], 409, seen=seen)
-        self.assertEqual([got["detail"], got["said"][1], count(pid)], [phone_type.CHANGED, "Hemoglobin 11.5 g/dL, below 11.7–15.5", [0, 0, 0]])
-        save(pid, [HB | {"value": "11.5"}], seen=got["seen"])
+        pid = profile("Mark")
+        mark = ask(pid, [HB])["mark"]
+        for sent, why in ((mark, phone_type.CHANGED), ("made up", phone_type.CHANGED), (None, phone_type.UNREAD_YET), (["x"], phone_type.CHANGED)):
+            got = save(pid, [HB | {"value": "11.5"}], 409, mark=sent)
+            self.assertEqual([got["detail"], got["said"][1], count(pid)], [why, "Hemoglobin 11.5 g/dL, below 11.7–15.5", [0, 0, 0]])
+        self.assertEqual(ask(pid, [HB], 409, save=True)["detail"], phone_type.UNREAD_YET)
+        save(pid, [HB | {"value": "11.5"}], mark=got["mark"])
+        # what's cut short as it's said counts whole
+        one, two = ({"kind": "visit", "day": DAY, "title": "Checkup", "note": "x" * 1000 + end} for end in "ab")
+        mark = ask(pid, **one)["mark"]
+        self.assertEqual(save(pid, status=409, mark=mark, **two)["detail"], phone_type.CHANGED)
+
+    def test_records_changed_while_it_is_being_saved(self):
+        """Something else saved between the look and the lock: nothing is, and the answer is the new one."""
+        real = routes_manual.save
+        self.addCleanup(setattr, routes_manual, "save", real)
+        for how in ("same", "unit"):
+            pid = profile("Meanwhile", [lab("Copper", "ug/dL", [["2026-02-01T08:00:00", 90, None, None, "", "90"]])])
+
+            def slow(db, pid, body, who, c, files, **more):
+                routes_manual.save = real
+                save(pid, [HB] if how == "same" else [{"test": "Zinc", "value": "90", "unit": "ug/dL"}])
+                return real(db, pid, body, who, c, files, **more)
+            rows = [HB, {"test": "Zinc", "value": "12", "unit": "furlongs"}]
+            mark = ask(pid, rows)["mark"]
+            routes_manual.save = slow   # weakened: the real save, after another that comes in between, which no request can time
+            got = save(pid, rows, 409, mark=mark)
+            self.assertEqual([got["detail"], count(pid)[0]], [phone_type.CHANGED, 2], how)
+            self.assertTrue(got["already"] if how == "same" else got["asks"], how)
+        for status, say in ((409, phone_type.CHANGED), (400, phone_type.CHANGED)):   # (a refusal of its own, which never reaches the app as it is)
+            pid = profile("Refused")
+            routes_manual.save = lambda *a, **k: phone_type.JSONResponse({"detail": "Theirs"}, status_code=status)   # weakened: a refusal the form's own checks leave nothing to cause
+            self.assertEqual(save(pid, [HB], 409)["detail"], say)
+
+    def test_an_answer_is_to_the_lab_it_names(self):
+        """"Another test" is that test, whatever else is typed: a row more or less never makes it another."""
+        pid = profile("Targets", [hb(12.1, 11.2), *(lab(n, "mmol/L", [["2026-02-01T08:00:00", v, None, None, "", str(v)]]) for n, v in (("Glucose", 5.1), ("Potassium", 4.1)))])
+        one, more = {"test": "Hemoglobin", "value": "5.4", "unit": "mmol/L"}, {"test": "Calcium", "value": "2.4", "unit": "mmol/L"}
+        a, = ask(pid, [one])["asks"]
+        value = {o["said"]: o["value"] for o in a["options"]}
+        glucose = next(v for k, v in value.items() if "Glucose" in k)
+        for rows in ([one], [one, more], [more, one]):
+            got = ask(pid, rows, answers={a["id"]: glucose})
+            b, = got["asks"]
+            self.assertEqual(next(o["said"] for o in b["options"] if o["value"] == b["picked"]), next(k for k in value if "Glucose" in k))
+            self.assertTrue([x for x in got["said"] if x.startswith("Glucose 5.4 mmol/L")], got["said"])
+        # its target gone from what's offered: asked again, never refused or another
+        b, = ask(pid, [one, more])["asks"]
+        calcium = next(o["value"] for o in b["options"] if "Calcium" in o["said"])
+        got = ask(pid, [one], answers={a["id"]: calcium})
+        self.assertEqual([got["asks"][0]["picked"], got["can_save"]], [None, False])
+        got = save(pid, [one, more], answers={a["id"]: glucose})
+        self.assertEqual([p.day for p in shown(pid)["Glucose"].points], ["2026-02-01", DAY])
+
+    def test_said_is_kept_each_time_after_an_answer(self):
+        """Every answer there is, then the same typed on two other days: whatever's remembered, each is on the lab it's said to be."""
+        def two(name):
+            return [{"test": name, "value": "90", "unit": "ug/dL"}, {"test": name, "value": "12", "unit": "furlongs"}]
+        nick = lambda: self.nicked()   # noqa: E731
+        molar = lambda: profile("Molar", [hb(12.1, 11.2), lab("Glucose", "mmol/L", [["2026-02-01T08:00:00", 5.1, None, None, "", "5.1"]])])   # noqa: E731
+        metal = [{"test": "Metal", "value": "12", "unit": "furlongs"}]
+        done = set()
+        for make, rows in ((self.zinc, [self.ZINC]), (self.zinc, two("Zinc")), (lambda: profile("New"), two("Selenium")), (molar, [{"test": "Hemoglobin", "value": "5.4", "unit": "mmol/L"}]),
+                           (nick, metal), (lambda: profile("Exact"), [{"test": "Hemoglobin", "value": "11.4", "unit": "g/dL"}, {"test": "Hemoglobin", "value": "121", "unit": "g/L"}])):
+            a, = ask(make(), rows)["asks"]
+            for option in [o["value"] for o in a["options"]]:
+                pid = make()
+                for n, day in enumerate((DAY, "2026-10-01", "2026-09-01")):
+                    typed_ = [{**r, "value": str(float(r["value"]) + n)} for r in rows]
+                    got = ask(pid, typed_, day=day)
+                    answers = {q["id"]: option if any(o["value"] == option for o in q["options"]) else q["options"][0]["value"] for q in got["asks"] if q["must"] or n == 0}
+                    got = save(pid, typed_, day=day, answers=answers)
+                    done.add((option.split(":")[0], n, bool(answers)))
+                    labs = {(x["name"], p[5], units.said(x["unit"])) for x in records.assemble(made.DB, pid)["labs"] for p in x["pts"] if p[0][:10] == day}
+                    names = {x["name"]: s.name for x in records.assemble(made.DB, pid)["labs"] for s in ready(pid) if s.recorded == x["name"]}
+                    self.assertEqual({f"{names[n_]} {v} {u}" for n_, v, u in labs}, {x.split(", ")[0] for x in got["said"][1:]}, (rows, option, day))
+        self.assertLessEqual({(o, n, False) for o in ("apart", "alias") for n in (1, 2)}, done)   # (remembered, so not asked again)
+        self.assertLessEqual({"other", "together"}, {o for o, *_ in done})
+
+    def nicked(self):
+        pid = self.zinc()
+        put(pid, labNicknames={"Zinc": "Metal"})
+        return pid
+
+    def test_said_is_kept_each_time_after_a_lab_was_picked_and_after_again(self):
+        pid = profile("Two again", [lab("Ferritin", "ng/mL", [["2026-02-01T08:00:00", 3, None, None, "", "3"]]), lab("Zinc", "ug/dL", [["2026-02-02T08:00:00", 90, None, None, "", "90"]])])
+        put(pid, labNicknames={"Ferritin": "Metal", "Zinc": "Metal"})
+        for n, day in enumerate((DAY, "2026-10-01", "2026-09-01")):
+            rows = [{"test": "Metal", "value": f"9{n}", "unit": "furlongs"}]
+            q, = ask(pid, rows, day=day)["asks"]
+            answers = {q["id"]: next(o["value"] for o in q["options"] if o["said"].startswith("Zinc"))}
+            asked = [q for q in ask(pid, rows, day=day, answers=answers)["asks"] if q["must"] and q["picked"] is None]
+            self.assertEqual(len(asked), 0 if n else 1)
+            answers.update({q["id"]: "apart" for q in asked})
+            for again in ({}, {"again": 1}):
+                if again:
+                    answers.update({q["id"]: "again" for q in ask(pid, rows, day=day, answers=answers)["asks"] if q["id"].startswith("already:")})
+                got = save(pid, rows, day=day, answers=answers)
+                x = next(s for s in ready(pid) if any(p.day == day for p in s.points))
+                self.assertEqual([got["said"][1].split(", ")[0], x.recorded], [f"{x.name} 9{n} furlongs", "Zinc (furlongs)"])
 
 
 class Visit(unittest.TestCase):
@@ -451,16 +654,16 @@ class Visit(unittest.TestCase):
         got = ask(pid, **self.SENT)
         self.assertEqual(got["said"], ["Wed 18 Nov 2026 at 09:15, 2 days ago", "Checkup", "With: Dr. Lee", "At: Willow Creek", "Diagnosis: Anemia", "Note: Sleeps well. Back in May."])
         self.assertEqual([got["button"], count(pid)], ["Save this visit", [0, 0, 0]])
-        done = ask(pid, status=201, save=True, seen=got["seen"], **self.SENT)
+        done = ask(pid, status=201, save=True, mark=got["mark"], **self.SENT)
         self.assertEqual(done["said"], got["said"])
         d = records.assemble(made.DB, pid)
         e, = d["events"]
         x = d["details"][str(e["id"])]
         self.assertEqual([e["t"], e["k"], e["title"], x["who"], x["where"], x["dx"], x["note"]], [f"{DAY}T09:15:00", "visit", "Checkup", "Dr. Lee", "Willow Creek", "Anemia", self.SENT["note"]])
         again = ask(pid, **self.SENT)
-        self.assertEqual([again["already"], again["button"]], ["Checkup on 18 Nov 2026 is here already, so it won't be saved again.", None])
+        self.assertEqual([again["already"], again["button"]], ["Checkup on 18 Nov 2026 is here already, so it won't be saved again. Saved again, it's kept beside the first, which stays as it is.", None])
         ask(pid, status=409, save=True, **self.SENT)
-        ask(pid, status=201, save=True, answers={again["asks"][0]["id"]: "again"}, **self.SENT)
+        save(pid, answers={again["asks"][0]["id"]: "again"}, **self.SENT)
         self.assertEqual(len(records.assemble(made.DB, pid)["events"]), 2)
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{done['import']}/undo").status_code, 200)
 
@@ -507,6 +710,38 @@ class OwnMedication(unittest.TestCase):
         r = inside("PUT", f"{at}/{eid}", {"name": "Vitamin D3", "strength": "1000 IU", "start": "2026-11-01", "was": entry.get("rev")})
         self.assertEqual((r.status_code, now()), (200, ["Vitamin D3"]), r.body)
         self.assertEqual((inside("DELETE", f"{at}/{eid}").status_code, now()), (200, []))
+
+
+    def test_what_the_phone_lets_in(self):
+        """Cleaned as what's typed elsewhere is, a start that can't be one refused, and nothing sent said back."""
+        pid = profile("Their own")
+        at = f"/api/profiles/{pid}/medications/own"
+        kept = lambda: [{k: v for k, v in x.items() if k in ("name", "note", "start")} for x in medications.listing(made.DB, pid)]   # noqa: E731
+        r = inside("POST", at, {"name": "Vita\x00min\u202e D", "start": "2026-11-01", "note": "One\x07\nTwo"})
+        self.assertEqual((r.status_code, kept()), (201, [{"name": "Vitamin D", "note": "One\nTwo", "start": "2026-11-01"}]), r.body)
+        eid = r.json()["id"]
+        good = {"name": "Vitamin D", "start": "2026-11-01"}
+        for sent, why in (({"start": "2062-11-01"}, phone_type.START_FAR), ({"start": "1826-11-01"}, phone_type.START_OLD), ({"start": "Secret"}, None), ({"name": ["Secret"]}, phone_type.UNREAD),
+                          ({"name": {"Secret": 1}}, phone_type.UNREAD), ({"links": "Secret"}, phone_type.UNREAD), ({"again": "Secret", "key": "Secret"}, None), ({"note": "Secret" * 5000}, None)):
+            for method, path in (("POST", at), ("PUT", f"{at}/{eid}")):
+                r = inside(method, path, {**good, **sent})
+                self.assertIn(r.status_code, (400, 409) if method == "PUT" else (400,), (sent, r.body))
+                self.assertNotIn(b"Secret", r.body)
+                if why:
+                    self.assertEqual(r.json()["detail"], why)
+        for body in ("Secret", ["Secret"], None):
+            r = inside("POST", at, body)
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": phone_type.UNREAD}))
+        self.assertEqual(len(kept()), 1)
+        # taken away and put back as it was, by what its Remove said
+        gone = inside("DELETE", f"{at}/{eid}").json()
+        r = inside("POST", at, {**{k: v for k, v in gone["removed"].items() if isinstance(v, str)}, "key": gone["key"], "links": gone["links"]})
+        self.assertEqual((r.status_code, kept()), (201, [{"name": "Vitamin D", "note": "One\nTwo", "start": "2026-11-01"}]), r.body)
+        r = inside("POST", at, {**good, "key": "own:0123456789abcdef", "stop": "2026-11-02", "again": [{"from": "2026-11-03", "to": "2026-11-04", "reason": "Ra\x00sh"}]})
+        self.assertEqual((r.status_code, [x["again"] for x in medications.listing(made.DB, pid) if x.get("again")]), (201, [[{"from": "2026-11-03", "to": "2026-11-04", "reason": "Rash"}]]), r.body)
+        self.assertEqual(inside("POST", "/api/profiles/999/medications/own", good).status_code, 404)
+        self.assertEqual(inside("PUT", "/api/profiles/999/medications/own/1", good).status_code, 404)
+        self.assertEqual(inside("POST", at, {**good, "name": "Next month", "start": "2026-12-20"}).status_code, 201)
 
 
 if __name__ == "__main__":

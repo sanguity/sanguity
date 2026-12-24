@@ -6,29 +6,33 @@ a comma in a number (it could be a decimal comma or thousands), a day or time th
   form(db, pid, uid)                  -> {"today", "yours": [{"name", "unit", "hint"}], "labs", "units"}
   typed(db, pid, who, body, ip)       -> (the answer below, whether it was saved). Raises Refused
 
-  {"problems": [{"row", "field", "said"}], "said", "asks", "already", "button", "can_save", "seen", "import"}
+  {"problems": [{"row", "field", "said"}], "said", "asks", "already", "button", "can_save", "mark", "import"}
 
 "yours": the labs Labs lists, under the names it has for them, the latest first; "unit" and "hint" as the last report gave
-them. A name typed as one of them goes in that lab, whatever else it could mean (_lab_of).
+them, with a unit where one did. A name typed as one of them goes in that lab, whatever else it could mean (_Labs.find).
 "said": the day first, then a line a result that would be saved, or the visit's. Each is made from what's read of it, never
-from what was sent, and by the engine's own rules (series._judged: the person's own range where the report gives none).
-"asks": as the review's (phone_review.py), an id made from what's asked, so an answer never counts for another question; one
-to a question that isn't asked any more is passed over.
+from what was sent, and by the engine's own rules (series._judged: the person's own range where the report gives none). The
+name is the one the records will have it under, worked out as they do, answers remembered from before with it (_Results._names).
+"asks": as the review's (phone_review.py), an id made from what's asked and an option's value from what it names, so an answer
+never counts for another question or as another answer. One to a question that isn't asked any more, or that isn't among what
+it offers now, is passed over, and the question's asked again.
 "already": which of them are here already. They're left out unless their ask, "already:...", is answered "again".
+"mark": what this answer is, sent back to save it.
 
 A time of exactly 12:00 is kept, and so said, as no time: that's how every result with its day alone is kept.
 """
-import collections, datetime, hashlib, json, re
+import collections, datetime, hashlib, json, re, unicodedata
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
-from . import crossmatch, phone_labs, phone_review, ranges, records, routes_manual, series, settings, units
-from .importers import _payments, common
+from . import crossmatch, labmap, medications, person, phone_labs, phone_review, ranges, records, routes_manual, series, settings, unitchoices, unitreview, units
+from .importers import _payments, common, csv_labs
 
 ROWS = 100                 # results at once
 MOST = {"test": phone_labs.NAME, "value": 60, "unit": 30, "low": 20, "high": 20, "lab": 120, "title": 300, "who": 300, "where": 300,
         "dx": 4000, "note": 4000}   # characters (routes_manual.Row's, manual_items' SHORT and LONG)
+LONGEST = 20000            # characters as sent, marks and white space with them: longer is too long for any field
 NEW_NAME = 120             # characters of the name of a lab that isn't here yet (routes_manual.Row's)
 FAR = 5                    # times the last result, or a fifth of it: said beside the last one
 ROW, VISIT = ("test", "value", "unit", "low", "high"), ("title", "who", "where", "dx", "note")
@@ -43,15 +47,19 @@ TOO_MANY = f"That's more than {ROWS} results. Save the first {ROWS}, then type t
 MARKED = "Look at what's marked first. Nothing was saved."
 NOTHING = "There's nothing to save yet."
 CHANGED = "Your records changed just now, so what would be saved did too. Read it again, then save. Nothing was saved."
+UNREAD_YET = "Read what will be saved first, then save. Nothing was saved."
 NO_DAY, NOT_A_DAY = "Choose the day.", "Choose the day again."
 AHEAD = "This day hasn't come yet. Check the day, the month and the year."
 NOT_A_TIME, TIME_AHEAD = "Write the time like 08:30.", "This time hasn't come yet."
 NO_TEST, NO_VALUE = "Write the name of the test.", "Write the result."
 NOT_A_NUMBER, NO_LIMIT = "This can't be read as a number. Write it like 11.4.", "Write this as a number, like 11.7."
+OWN_FIELD = "The unit has its own field."
 TURNED = "The low end of the range is above its high end."
 NO_VISIT = "Write what the visit was for, or who it was with."
 NEW_LAB = "A new name: check that it's written right."
 IN_WORDS = "given in words, so not judged"
+ONE, MANY = "Saved again, it's kept beside the first, which stays as it is.", "Saved again, they're kept beside the first ones, which stay as they are."
+START_FAR, START_OLD = "That start is more than a year away. Check the year.", "That start is before 1900. Check the year."
 FIELD_NAME = {"test": "name", "value": "result", "low": "low end", "high": "high end", "who": "name", "dx": "diagnosis"}
 
 
@@ -70,9 +78,20 @@ def _text(sent, field):
     if v is not None and not isinstance(v, str):
         raise Refused(400, UNREAD)
     v = v or ""
-    if field in ("dx", "note"):
-        return "\n".join(_payments.clean(x, len(x)) for x in v[:MOST[field] * 4].splitlines()).strip()
-    return _payments.clean(v[:2000], 2000)
+    if len(v) > LONGEST:   # (too long whatever's in it, so it's never cut short unsaid)
+        return "x" * LONGEST
+    if field in ("dx", "note", "reason"):
+        return "\n".join(_payments.clean(x, len(x)) for x in v.splitlines()).strip()
+    v = _payments.clean(v, len(v))
+    return "".join(map(_figure, v)) if field in ("value", "low", "high") else v
+
+
+def _figure(ch):
+    """A character of a number as this keyboard has it: another script's figure or point, a real minus sign."""
+    if ch.isascii() or ch in "²³":
+        return ch
+    n = unicodedata.decimal(ch, None)
+    return {"−": "-", "٫": ".", "．": ".", "，": ",", "٬": ","}.get(ch, ch) if n is None else str(n)
 
 
 def _fields(sent, names):
@@ -109,7 +128,32 @@ def _when(day, time, now):
 
 
 _COMMA = re.compile(r"[-+]?[\d.]*\s*,\s*\d[\d.,]*", re.ASCII)
-_ALMOST = re.compile(r"(?=.*\d)[-+<>=≤≥]*[\dOoIl\s.·٫'’]+", re.ASCII)   # "1O.2", "11 4", "11..4": a number written wrong, never a word
+_ALMOST = re.compile(r"(?=.*\d)[-–+<>=≤≥]*[\dOoIl\s.·٫'’]+", re.ASCII)   # "1O.2", "11 4", "11..4": a number written wrong, never a word
+_LETTERS = re.compile(r"[OoIl|]+")            # letters that look like figures, and nothing else
+_STEPS = re.compile(r"[1-4]\+|1:\d+", re.ASCII)   # "2+", "1:80": a step or a titer, which no number slips into
+
+
+def _unit_apart(r):
+    """A row's fields r with the unit and flag typed after its number put where they go: "11.4 g/dL H" is 11.4 H, in g/dL."""
+    m = csv_labs._VALUE_RE.match(r["value"])
+    rest = m[3] if m and len(r["value"]) <= MOST["value"] else ""
+    read = rest and csv_labs._after_number(rest, r["unit"], not r["value"][m.start(3) - 1].isspace(), r["test"])
+    if not read or not read[0]:
+        return r
+    return {**r, "value": f"{r['value'][:m.start(3)].strip()} {read[1]}".strip(), "unit": r["unit"] or read[0]}
+
+
+def _figures_said(r, numbers):
+    """What's wrong with a value that wasn't read as a number, or None for one that's words. A row with a unit or a range, or
+    of a lab with numbers here (numbers), has a number or plain words: anything with a figure in it was meant as one."""
+    v, measured = r["value"], bool(r["unit"] or r["low"] or r["high"])
+    if _ALMOST.fullmatch(v):
+        return NOT_A_NUMBER
+    if not (measured or numbers) or not (any(ch.isdigit() for ch in v) or _LETTERS.fullmatch(v)) or not measured and _STEPS.fullmatch(v):
+        return None
+    m = csv_labs._VALUE_RE.match(v)
+    read = m and m[3] and csv_labs._after_number(m[3], "", not v[m.start(3) - 1].isspace(), r["test"])
+    return OWN_FIELD if read and read[0] and not (len(read[0]) == 1 and read[0].isalpha()) else NOT_A_NUMBER   # ("1S": as likely 15)
 
 
 def _comma_said(text):
@@ -127,16 +171,17 @@ def _comma_said(text):
     return NOT_A_NUMBER
 
 
-def _row_problems(r, got):
-    """[(field, what's wrong)] of a row's fields r. got: csv_labs.read_row's of it, None where it can't be read."""
+def _row_problems(r, got, numbers):
+    """[(field, what's wrong)] of a row's fields r. got: csv_labs.read_row's of it, None where it can't be read. numbers:
+    whether its lab here has numbers."""
     bad = _too_long(r)
     for f, why in (("test", NO_TEST), ("value", NO_VALUE)):
         if not r[f]:
             bad[f] = why
     if "value" not in bad:
         why = _comma_said(r["value"])
-        if why is None and got and got["x"] is None and (_ALMOST.fullmatch(r["value"]) or any(part == "value" for part, _ in got["unread"])):
-            why = NOT_A_NUMBER
+        if why is None and got and got["x"] is None:
+            why = _figures_said(r, numbers) or (NOT_A_NUMBER if any(part == "value" for part, _ in got["unread"]) else None)
         if why:
             bad["value"] = why
     ends = {f: common.number_text(r[f], False) for f in ("low", "high")}
@@ -164,6 +209,7 @@ class _Labs:
         page = records.page(db, pid) if self.ready else None
         self.page = json.loads(page[0]) if page else {}
         self.raw = self.page.get("labs") or []   # (series.copies names them by their places)
+        self.zone = series.zone(db, uid)
         self.shown, self.recorded = collections.defaultdict(list), collections.defaultdict(list)
         for s in self.ready:
             self.shown[_fold(phone_labs._cut(s.name, phone_labs.NAME))].append(s)
@@ -177,6 +223,26 @@ class _Labs:
         p = now[-1]
         i, n = p.copies[0]
         return p, self.raw[i], self.raw[i]["pts"][n]
+
+    def on(self, day):
+        """[(lab in the records, its result there, whether it's in words)] of the person's day (as series.ready has it), a time kept in
+        another zone put in theirs."""
+        out, near = [], {(datetime.date.fromisoformat(day) + datetime.timedelta(n)).isoformat() for n in (-1, 0, 1)}
+        for x in self.raw:
+            if not isinstance(x, dict) or x.get("watch") or not isinstance(x.get("name"), str):
+                continue
+            for p, words in [(p, False) for p in x.get("pts") or []] + [(p, True) for p in x.get("txt") or []]:
+                t = str(p[0])
+                if series._TIME.fullmatch(t) and t[:10] not in near or (ms := self.zone.instant(t)) is None or self.zone.day(ms) != day:
+                    continue
+                if (w := crossmatch._when(t)) and w[1] and w[1].tzinfo:   # (a second past, as noon and midnight are how a day alone is kept)
+                    t = (datetime.datetime(1970, 1, 1, 0, 0, 1) + datetime.timedelta(milliseconds=(ms + self.zone.offset(ms)) // 60000 * 60000)).isoformat()
+                out.append((x, [t, *p[1:]], words))
+        return out
+
+    def numbers(self, recorded):
+        """Whether the lab recorded so has a result that's a number."""
+        return any(s.points for s in self.recorded.get(recorded) or ())
 
     def at(self, s):
         """When series s was last measured, to list the latest first."""
@@ -231,6 +297,7 @@ def form(db, pid, uid):
         if _fold(name) in had:   # (two labs of one name: which is asked once it's typed)
             continue
         had.add(_fold(name))
+        s = next((x for x in order if x.recorded == s.recorded and x.unit), s)   # (its results without a unit are a series of their own)
         _, lab, p = lasts[s.key]
         unit = str((lab or labs.raw[s.labs[0]]).get("unit") or "").strip()
         of = series._range_words(series._judged(lab, p, {})) if p else None
@@ -249,6 +316,21 @@ def _day_said(at, today, *more):
     day = datetime.date.fromisoformat(kept[:10])
     said = f"{DAYS[day.weekday()]} {phone_review._date(kept[:10])}" + (f" at {kept[11:]}" if len(kept) > 10 else "")
     return ", ".join([said, phone_labs._age(kept[:10], today)[0].removeprefix("last taken "), *(x for x in more if x)])
+
+
+def _birth_said(day, cfg):
+    """What's said of a day before the person's birth date, or None."""
+    born = person.of(cfg)["birthDate"]
+    return f"This is before the birth date, {phone_review._date(born)}." if born and day < born else None
+
+
+def _value_said(x, p, words=False):
+    """A result the records have, its value and unit in words. x: its lab there, p: its point."""
+    if words:
+        return phone_review.quoted(p[1])
+    q = series._judged(x, p, {})
+    series._apart(q)
+    return " ".join(y for y in (q["text"] or series._short(q["v"]), units.said(phone_review.line(str(x.get("unit") or ""), 40))) if y)
 
 
 def _range_said(p):
@@ -277,7 +359,7 @@ def _result(name, r, s, labs):
     if r["x"] is None:
         return f"{name} {phone_review.quoted(r['reported'])}", IN_WORDS + (f", range {r['range']}" if r["range"] else "")
     p = series._judged(s, [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]], labs.rcfg)
-    series._apart(p)
+    series._apart(p)   # ("80 H" is said 80, as Labs does)
     return f"{name} {' '.join(x for x in (p['text'], units.said(r['unit'])) if x)}", _range_said(p)
 
 
@@ -286,7 +368,7 @@ def _beside(recorded, r, labs, known):
     there = labs.recorded.get(recorded) or []
     if not there:
         return [] if known else [NEW_LAB]
-    for s in there if r["x"] is not None else ():
+    for s in sorted(there, key=lambda s: not s.unit) if r["x"] is not None else ():
         last, lab, p = labs.last(s)
         v, unit = (series._num(p[1]), str(lab.get("unit") or "")) if last else (None, "")
         f = _factor(recorded, r["unit"], unit) if last else None
@@ -295,10 +377,8 @@ def _beside(recorded, r, labs, known):
         said = units.said(phone_review.line(unit, 40))
         words = [f"No unit: last time it was in {said}."] if said and not r["unit"] else []
         x = float(r["x"]) * float(f)
-        if v and x and not 1 / FAR < x / v < FAR:
-            q = series._judged(lab, p, {})
-            series._apart(q)
-            words.append(f"Last time it was {' '.join(y for y in (q['text'] or series._short(v), said) if y)}.")
+        if x != v and not (x and v and 1 / FAR < x / v < FAR):
+            words.append(f"Last time it was {_value_said(lab, p)}.")
         return words
     return []
 
@@ -310,11 +390,10 @@ def _hash(*of):
 
 
 def _picked(q, answers):
-    """q (phone_review._ask's) with the answer sent for it."""
+    """q (phone_review._ask's) with the answer sent for it, where that's one it offers."""
     a, q["shown"] = q["ask"], True
-    if (v := answers.get(a["id"])) is not None:
-        if not phone_review._fits(q, v):
-            raise Refused(400, phone_review.NOT_ASKED)
+    v = answers.get(a["id"])
+    if phone_review._fits(q, v):
         a["picked"] = v
     return q
 
@@ -329,9 +408,14 @@ def _lab_ask(name, some, labs):
 
 
 def _unit_asks(c):
-    """The unit questions of what routes_manual.checked read, in the review's words: here nothing came in a file."""
+    """The unit questions of what routes_manual.checked read, in the review's words: here nothing came in a file. Another test's
+    value is made from its name and unit, never its place in the list: that has the labs being typed in it."""
     out = phone_review._unit_asks(c.unit_plan["asked"])
-    for q in out:
+    for q, e in zip(out, c.unit_plan["asked"]):
+        to = {f"other:{i}": "other:" + _hash(t["name"], common.unit_key(t.get("unit"))) for i, t in enumerate(e["targets"])}
+        q["send"] = {to.get(v, v): x for v, x in q["send"].items()}
+        for o in q["ask"]["options"]:
+            o["value"] = to.get(o["value"], o["value"])
         q["ask"]["id"] = "unit:" + c.unit_keys[q["ref"]]
         q["ask"]["said"] = q["ask"]["said"].replace(". This file has it in ", ". You've typed it in ")
     return out
@@ -343,31 +427,41 @@ def _already_ask(those, one):
 
 
 def _already_said(those, again):
-    one, then = len(those) == 1, "will be saved again" if again else "won't be saved again"
+    one = len(those) == 1
+    then = f"will be saved again, beside the first{', which stays as it is' if one else ' ones, which stay as they are'}" if again else "won't be saved again"
+    more = "" if again else f" {ONE if one else MANY}"   # (nothing typed again is ever added to what's here, a range neither)
     if one:
-        return f"{those[0]} is here already, {'and' if again else 'so'} it {then}."
-    more = f" and {len(those) - 3} more" if len(those) > 3 else ""
-    names = ", ".join(those[:3]) + more if more else phone_review._and(those)
-    return f"{len(those)} of these are here already, {'and' if again else 'so they'} {then}: {names}."
+        return f"{those[0]} is here already, {'and' if again else 'so'} it {then}.{more}"
+    names = ", ".join(those[:3]) + f" and {len(those) - 3} more" if len(those) > 3 else phone_review._and(those)
+    return f"{len(those)} of these are here already, {'and' if again else 'so'} they {then}: {names}.{more}"
 
 
 # ---------------------------------------------------------------- results
 
-def _here(c, labs):
-    """The numbers of the rows whose result is here already: found as an import's are, or the same value of the same test that
-    day from anywhere (crossmatch.match), which the web page leaves for Labs to ask about."""
+def _same_value(s, p, r, x, q, words):
+    """Whether typed result r (as a point, p, of lab s) and result q of lab x say one thing: one number, or the same words in any letter case."""
+    if r["x"] is None or words:
+        return r["x"] is None and words and _fold(r["reported"]) == _fold(q[1])
+    return crossmatch.same_value(s, p, x, q)
+
+
+def _point(r):
+    return [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]]
+
+
+def _here(c, on):
+    """The numbers of the rows whose result is here already: found as an import's are, or the same value or words of the same
+    test at that time from anywhere (crossmatch's rules), which the web page leaves for Labs to ask about. on: _Labs.on's."""
     of, out = {n: c.lab["labs"][i] for i, ns in c.row_series.items() for n in ns}, set()
     for n, r, *_ in c.got:
-        s, p = of[n], [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]]
+        s, p = of[n], _point(r)
 
-        def same(x):
-            if not isinstance(x, dict) or not isinstance(x.get("name"), str):
-                return False
-            mine = {"name": s["name"], "unit": r["unit"], "key": s.get("key"), "imp": None}
+        def same(x, q, words):
+            mine = {"name": s["name"], "unit": r["unit"], "key": s.get("key")}
             if x["name"] == s["name"]:   # (one named for its unit is still its test: units.test_of)
                 mine.update(name=units.test_of(x), key=x.get("key"), loinc=x.get("loinc"))
-            return not x.get("watch") and crossmatch.same_test(mine, x) and any(crossmatch.match(mine, p, x, q) for q in x.get("pts") or [])
-        if c.dup_rows.get(n) or n in c.copy_rows or r["x"] is not None and any(map(same, labs.raw)):
+            return crossmatch.same_test(mine, x) and crossmatch.same_time(p[0], q[0]) and _same_value(mine, p, r, x, q, words)
+        if c.dup_rows.get(n) or n in c.copy_rows or any(same(*x) for x in on):
             out.add(n)
     return out
 
@@ -377,7 +471,7 @@ class _Typed:
     routes_manual.save takes, None with nothing to save."""
 
     def __init__(self, db, pid, uid, sent, answers):
-        self.db, self.pid, self.answers = db, pid, answers
+        self.db, self.pid, self.uid, self.answers = db, pid, uid, answers
         self.now, self.files = settings.local_now(db, uid), routes_manual._Files(db, pid)   # (none is ever named here)
         self.problems, self.asks, self.said, self.already, self.button, self.body, self.c = [], [], [], None, None, None, None
         self.read(sent, uid)
@@ -385,6 +479,10 @@ class _Typed:
     def bad(self, row, found):
         self.problems += [{"row": row, "field": f, "said": w} for f, w in found]
         return bool(found)
+
+    def _birth(self, t):
+        why = _birth_said(t[:10], settings.merged(self.db, self.pid, self.uid))
+        return f". {why}" if why else ""
 
     def left_out(self, those, what):
         """Whether what's here already is left out. those: each in words; what: what tells it from another."""
@@ -411,7 +509,7 @@ class _Results(_Typed):
         head = _fields(sent, ("day", "time", "lab"))
         at, found = _when(head["day"], head["time"], self.now)
         stop = self.bad(None, found + list(_too_long({"lab": head["lab"]}).items()))
-        typed_ = [(n, _fields(r, ROW)) for n, r in enumerate(rows)]
+        typed_ = [(n, _unit_apart(_fields(r, ROW))) for n, r in enumerate(rows)]
         typed_ = [(n, r) for n, r in typed_ if any(r[f] for f in ROW if f != "unit")]   # (a unit alone is the form's)
         good = self._good(typed_, at or (self.now.date().isoformat(), ""), head["lab"])
         if good and not stop:   # (with no day, what's here already can't be told)
@@ -423,7 +521,7 @@ class _Results(_Typed):
         for n, r in typed_:
             row = routes_manual.Row.model_construct(date=at[0], time=at[1], lab=lab, **r)
             (_, got, _, _), = routes_manual.read([row])
-            found = _row_problems(r, got)
+            found = _row_problems(r, got, self.labs.numbers(self._lands(r["test"])))
             if not found and got is None:
                 found = [("value", UNREAD)]
             if not found and len(r["test"]) > NEW_NAME and not self.labs.find(r["test"]):
@@ -464,39 +562,68 @@ class _Results(_Typed):
         own, named = self._own(rows)
         self.body = routes_manual.Rows.model_construct(rows=named, items=[], units={}, save=True, keep_duplicates=False)
         self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own)
+        self.names = self._names()   # (with nothing asked yet: as what's here already is said)
         # (what's let through here and isn't there: said, never passed over)
         return not any([self.bad(rows[k - 1][0], [("value", f"This result {'; '.join(why)}.")] if why else []) for k, _, why, _ in self.c.got])
 
     def _look(self, rows):
         if not self._check(rows):
             return
-        q, here = None, sorted(_here(self.c, self.labs))
+        q, on = None, self.labs.on(rows[0][1].date)
+        here = sorted(_here(self.c, on))
         if here:
             of = f" on {phone_review._date(rows[0][1].date)}" if len(here) == 1 else ""
             q, out = self.left_out([self._words(k)[0] + of for k in here], [[getattr(rows[k - 1][1], f) for f in ("date", "time", "test", "value", "unit")] for k in here])
             if out:
-                rows = [r for k, r in enumerate(rows, start=1) if k not in here]
+                rows, here = [r for k, r in enumerate(rows, start=1) if k not in here], []
                 if not rows or not self._check(rows):
                     self.asks, self.c = [q], None
                     return
         if not phone_review._open(self.asks):   # (which lab it is comes first: its unit is what's asked next)
             self.asks += [_picked(x, self.answers) for x in _unit_asks(self.c)]
-        names = phone_review._names_as_saved([x for x in self.asks if x["kind"] == "unit"], self.c.unit_plan["asked"])
+        self.names = self._names()
         self.asks += [q] if q else []
-        first = self.c.got[0][1]
-        self.said = [_day_said(first["t"], self.labs.today, first["lab"] and f"from {first['lab']}")]
-        for k, *_ in self.c.got:
-            head, tail, more = self._words(k, names)
+        first, had = self.c.got[0][1], {}
+        self.said = [_day_said(first["t"], self.labs.today, first["lab"] and f"from {first['lab']}") + self._birth(first["t"])]
+        for k, r, *_ in self.c.got:
+            head, tail, more = self._words(k)
+            i, p, name = self._at(k), _point(r), self.names[self._at(k)]
+            other = next((n for n, r2, p2 in had.get(name, ()) if not _same_value(self.c.lab["labs"][i], p, r, {"name": name, "unit": r2["unit"]},
+                                                                               p2 if r2["x"] is not None else [r2["t"], r2["reported"]], r2["x"] is None)), None)
+            if other is not None:
+                more.append(f"Result {other + 1} is the same test at the same time.")
+            had.setdefault(name, []).append((rows[k - 1][0], r, p))
+            there = [(x, q_, w) for x, q_, w in on if x["name"] == name and crossmatch.same_time(p[0], q_[0])] if k not in here else []
+            if there:   # (another value, or it'd be here already)
+                x, q_, w = there[0]
+                more.append(f"That {'day' if any(crossmatch._when(t)[2] for t in (p[0], q_[0])) else 'time'} has another already: {_value_said(x, q_, w)}.")
             self.said.append(f"{head}, {tail}" + (". " + " ".join(more) if more else ""))
         self.button = f"Save {phone_review._n(len(rows), 'result', 'results')}"
 
-    def _words(self, k, names=None):
-        """(row k's name and value, its range and flag, [what's said after it]). names: phone_review._names_as_saved's."""
-        r, i = self.c.got[k - 1][1], next(i for i, ns in self.c.row_series.items() if k in ns)
-        every = self.c.lab["labs"]
-        to = (names or {}).get(i, every[i]["name"])
-        name = phone_review.line(self.labs.name(to, [x["name"] for x in every]), phone_labs.NAME)
-        return *_result(name, r, {"name": to, "unit": every[i]["unit"]}, self.labs), _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])))
+    def _names(self):
+        """The name each of c.lab's labs has in the records once it's saved, by the answers given now and those remembered: as
+        routes_manual.save names it, then as the records do as they're put together (units.name_apart). The one place a name to
+        be said is worked out. A lab still asked about has its test's name."""
+        c, picked = self.c, {q["ref"]: q for q in self.asks if q["kind"] == "unit" and q["ask"]["picked"] is not None}
+        picks = unitreview.choices(c.unit_plan, {ref: q["send"][q["ask"]["picked"]] for ref, q in picked.items()})
+        new = labmap.apply(c.lab, picks["rename"])["labs"]
+        chosen = unitchoices.chosen(self.db, self.pid)
+        chosen.update({unitchoices.lookup(test, code, unit): {"choice": choice, "to_unit": to} for test, code, unit, choice, to in picks["unit"]})
+        every = [{**s} for s in [*(s for s in self.labs.raw if isinstance(s, dict)), *new]]
+        units.name_apart({"labs": every}, lambda *of: chosen.get(unitchoices.lookup(*of)))
+        asked = {i for e in c.unit_plan["asked"] if e["ref"] not in picked for i in e["of"]}
+        return [units.test_of(s) if i in asked else s["name"] for i, s in enumerate(every[len(every) - len(new):])]
+
+    def _at(self, k):
+        """The place in c.lab's labs of row k's."""
+        return next(i for i, ns in self.c.row_series.items() if k in ns)
+
+    def _words(self, k):
+        """(row k's name and value, its range and flag, [what's said after it])."""
+        r, i = self.c.got[k - 1][1], self._at(k)
+        to, unit = self.names[i], self.c.lab["labs"][i]["unit"]
+        name = phone_review.line(self.labs.name(to, self.names), phone_labs.NAME)
+        return *_result(name, r, {"name": to, "unit": unit}, self.labs), _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])))
 
 
 # ---------------------------------------------------------------- a visit
@@ -526,7 +653,7 @@ class _Visit(_Typed):
             if out:
                 return
         self.c = c
-        self.said = [_day_said(e["t"], self.now.date()), e["title"], *(f"{label}: {phone_review.line(d[f], phone_review.NOTE)}" for f, label in
+        self.said = [_day_said(e["t"], self.now.date()) + self._birth(e["t"]), e["title"], *(f"{label}: {phone_review.line(d[f], phone_review.NOTE)}" for f, label in
                      (("who", "With"), ("where", "At"), ("dx", "Diagnosis"), ("note", "Note")) if d[f])]
         self.button = "Save this visit"
 
@@ -534,22 +661,26 @@ class _Visit(_Typed):
 # ---------------------------------------------------------------- the answer
 
 KINDS = {"labs": _Results, "visit": _Visit}
+ASKED = ("lab:", "unit:", "already:")   # how every question's id starts
 
 
 def _answer(t):
     out = {"problems": t.problems, "said": t.said, "asks": [q["ask"] for q in t.asks], "already": t.already, "button": t.button,
            "can_save": bool(t.button) and not t.problems and not phone_review._open(t.asks)}
-    return {**out, "seen": _hash(out), "import": None}
+    kept = [[r.model_dump() for r in t.body.rows], t.body.items] if t.body and t.button else []   # (whole: a note is said cut short)
+    return {**out, "mark": _hash(out, kept), "import": None}
 
 
 def typed(db, pid, who, sent, ip=None):
     """The answer for what's in the form (sent: the body), saved with "save": true: (it, whether it was saved). Raises
     Refused with the answer in it: 400 for a problem or nothing to save, 409 while something has to be answered first, for what's
-    all here already, and where it isn't what the form was told ("seen", when it's sent), as records came in between."""
+    all here already, and where it isn't what the form was told ("mark"), or it wasn't told, as records came in between."""
     kind = sent.get("kind") if isinstance(sent, dict) else None
     answers = sent.get("answers") or {} if isinstance(sent, dict) else None
     if not isinstance(kind, str) or kind not in KINDS or not isinstance(answers, dict):
         raise Refused(400, UNREAD)
+    if not all(k.startswith(ASKED) for k in answers):
+        raise Refused(400, phone_review.NOT_ASKED)
     t = KINDS[kind](db, pid, who["id"], sent, answers)
     out = _answer(t)
     if sent.get("save") is not True:
@@ -558,10 +689,10 @@ def typed(db, pid, who, sent, ip=None):
         raise Refused(400, MARKED, out)
     if phone_review._open(t.asks):
         raise Refused(409, phone_review.OPEN, out)
-    if sent.get("seen") is not None and sent["seen"] != out["seen"]:
-        raise Refused(409, CHANGED, out)
     if not t.button:
         raise Refused(409, phone_review.ALL_HERE, out) if t.already else Refused(400, NOTHING, out)
+    if sent.get("mark") != out["mark"]:
+        raise Refused(409, UNREAD_YET if sent.get("mark") is None else CHANGED, out)
     t.body.units = t.picks()
     try:
         got = routes_manual.save(db, pid, t.body, who, t.c, t.files, ip=ip)
@@ -572,3 +703,24 @@ def typed(db, pid, who, sent, ip=None):
     if got is None or isinstance(got, JSONResponse):   # (changed since it was looked at, a moment ago)
         raise Refused(409, CHANGED, _answer(KINDS[kind](db, pid, who["id"], sent, answers)))
     return {**out, "button": None, "can_save": False, "import": got["import_id"]}, True
+
+
+# ---------------------------------------------------------------- a medication of their own
+
+def own_medication(db, uid, sent):
+    """What's sent of a medication of their own, as a server's own route takes it: its texts as every one typed here is, and a
+    start that can't be one refused (Refused), but not as one taken away is put back ("key")."""
+    if not isinstance(sent, dict):
+        raise Refused(400, UNREAD)
+    out = {k: _text(sent, k) if k in medications.FIELDS else v for k, v in sent.items() if k not in medications.FIELDS or v is not None}
+    if isinstance(out.get("again"), list):   # (its times started again, as its Remove said them)
+        out["again"] = [{k: _text(a, k) for k in ("from", "to", "reason")} if isinstance(a, dict) else a for a in out["again"]]
+    try:
+        start = datetime.date.fromisoformat(out.get("start") or "")
+    except ValueError:   # (medications.check says it)
+        return out
+    if out.get("key") is None and start.year < 1900:
+        raise Refused(400, START_OLD)
+    if out.get("key") is None and (start - settings.local_now(db, uid).date()).days > 366:
+        raise Refused(400, START_FAR)
+    return out

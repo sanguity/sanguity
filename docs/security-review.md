@@ -2528,9 +2528,12 @@ plain on purpose (`AtRest`).
   answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
   spreadsheet. It saves nothing.
 - **Typing in:** `GET` and `POST /api/profiles/{pid}/phone/type` (`routes_phone_type.py`), and adding, changing and removing a
-  medication of their own (`/medications/own`, a server's own routes). Each asks for the person's role on the profile. What's typed
-  is taken as text alone, a hundred results at most, each field with a limit and without control characters and direction
-  controls, so what's said back is what's kept. A refusal of what can't be read never repeats it.
+  medication of their own (`/medications/own`). Each asks for the person's role on the profile. Results and a visit are taken
+  as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
+  saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
+  only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
+  own (`routes_phone_own.py`), which cleans its texts the same way and hands it to the server's. The text of a body that can't
+  be read isn't repeated in the refusal, on either.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
