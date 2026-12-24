@@ -9,7 +9,8 @@ phone_review.py ask). Two layers:
                           page, its Labs and its Medications with theirs, and its reminders are built once, as saved, before that's committed. What fails there refuses the file
 
 A file that's refused is said to be (CANT), with none of its words. The database's own trouble isn't the file's: it's raised
-as it is. Nor is a fault that was there before the file (refused).
+as it is. Nor is a fault that was there before the file (refused). A line of a medication's schedule that couldn't be read by then
+is left out, as it is on each page: else no fault of the file's could be told, nor what it changes about the medications.
 """
 import contextlib, json, sqlite3
 
@@ -150,11 +151,13 @@ def _files_fault():
 def shown(db, pid, uid, since=None):
     """Build all of it, inside or outside a transaction, and return the records as served ({} for none). uid: the
     profile's owner. since: only the records with a higher event id have a page of their own built. Raises what fails."""
+    with contextlib.closing(dbm.connect()) as before:   # (as it is without the open transaction)
+        lost = phone_reminders.lines_unread(before, pid)
     with records.once(db):
         phone_timeline.timeline(db, pid, uid)
         phone_labs.labs(db, pid, uid)
         phone_meds.listing(db, pid, uid)
-        phone_reminders.sound(db, pid, uid)
+        phone_reminders.sound(db, pid, uid, lost)
         data = json.loads(records.served(db, pid) or b"{}")
         phone_timeline.sound(db, pid, uid, [e["id"] for e in data.get("events") or [] if since is None or e["id"] > since])
         phone_labs.sound(db, pid, uid)
@@ -168,14 +171,15 @@ def last_event(db):
 
 def saved(db, pid, uid, since):
     """shown(), of a file's records as they've just been written in the open transaction. Raises Unshown where they can't be
-    shown and could be before."""
+    shown and could be before. Where they couldn't be before, the records alone, for the review to say what changes."""
     try:
         with _files_fault():
             return shown(db, pid, uid, since)
     except Unshown:
-        if not _was_sound(pid, uid):
-            return None
-        raise
+        if _was_sound(pid, uid):
+            raise
+    with _files_fault(), records.once(db):
+        return json.loads(records.served(db, pid) or b"{}")
 
 
 def tried(db, pid, uid, name, data, dups):

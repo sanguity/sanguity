@@ -107,13 +107,30 @@ class _Line:
                    for n in range(s.toordinal(), min(s.toordinal() + 7, date.max.toordinal())))
 
 
-def _lines(db, pid, uid, failed):
-    """The profile's lines that remind, each read on its own."""
+def lines_unread(db, pid):
+    """The ids of the profile's schedule lines that can't be read, or that no reminders can be worked out of (phone_try.py)."""
+    out = set()
+    for rid, in db.execute("SELECT id FROM med_reminders WHERE profile_id=?", (pid,)).fetchall():
+        try:
+            r, = med_reminders.listing(db, pid, [rid], strict=True)
+            _check(r)
+        except (sqlite3.DatabaseError, OSError, MemoryError):
+            raise
+        except Exception:   # weakened: whatever is wrong with the line, it's one of these; _lines says and logs it
+            out.add(rid)
+    return out
+
+
+def _lines(db, pid, uid, failed, but=()):
+    """The profile's lines that remind, each read on its own. but: the ids of those to leave out."""
     sound, unread = [], False
     kept = db.execute("SELECT id, remind AND NOT paused AS reminds FROM med_reminders WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not any(k["reminds"] for k in kept):
         return []
     for k in kept:
+        if k["id"] in but:
+            unread = True
+            continue
         r = None
         try:
             r, = med_reminders.listing(db, pid, [k["id"]], strict=True)
@@ -163,12 +180,13 @@ def _doses(db, uid, pids, now, failed):
     return out, any([more for _, more in each(lambda x: x.goes_on(day))]), come
 
 
-def sound(db, pid, uid):
-    """Works out the profile's reminders for today: raises what they can't be worked out for (phone_try.py)."""
+def sound(db, pid, uid, but=()):
+    """Works out the profile's reminders for today, those of the lines but left out: raises what they can't be worked out for
+    (phone_try.py)."""
     def failed(what, pid, e):
         raise e
     day = clock.today()
-    for x in _lines(db, pid, uid, failed):
+    for x in _lines(db, pid, uid, failed, but):
         x.due(day)
         x.goes_on(day)
 

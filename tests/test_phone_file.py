@@ -141,15 +141,18 @@ class Built(unittest.TestCase):
         files, tidy = Shapes().one(), phone_try.tidy
         data = json.loads(files["data.json"])
         data["details"]["1"]["same"] = [5]
-        pid = new_profile()
-        saved(pid, an_export([visit(1, "Office visit")]))
-        before = rows(pid)
-        phone_try.tidy = lambda d: d   # weakened: without the shapes, as any file they stop never gets as far as what's tested here
-        try:
-            r = review(pid, added(pid, {**files, "data.json": json.dumps(data)}))
-        finally:
-            phone_try.tidy = tidy
-        self.assertEqual((r["state"], r["said"], rows(pid)), ("failed", phone_try.CANT, before))
+        for damaged in (False, True):   # (a line of a schedule here already that can't be read isn't the file's, nor its excuse)
+            pid = new_profile()
+            saved(pid, an_export([visit(1, "Office visit")]))
+            if damaged:
+                told.damaged_line(pid)
+            before = rows(pid)
+            phone_try.tidy = lambda d: d   # weakened: without the shapes, as any file they stop never gets as far as what's tested here
+            try:
+                r = review(pid, added(pid, {**files, "data.json": json.dumps(data)}))
+            finally:
+                phone_try.tidy = tidy
+            self.assertEqual((r["state"], r["said"], rows(pid)), ("failed", phone_try.CANT, before))
 
     def test_asked_again_as_its_saved(self):
         """What its review couldn't know of is found at the save, and nothing is kept: here a page fails only by then."""
