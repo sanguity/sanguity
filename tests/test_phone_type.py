@@ -48,6 +48,18 @@ def tearDownModule():
     mode.tearDownModule()
 
 
+WAYS = {"Keep them as their own chart": "apart", "It's the same unit as": "alias", "Show them together": "together", "They're another test": "other"}
+
+
+def way(option):
+    """Which way of taking a unit an option is, by its words: its value is a mark that says nothing."""
+    return next((w for words, w in WAYS.items() if option["said"].startswith(words)), None)
+
+
+def the_way(question, wanted):
+    return next(o["value"] for o in question["options"] if way(o) == wanted)
+
+
 def ask(pid, rows=None, status=200, once=None, **sent):
     body = {"kind": "labs", "day": DAY, "rows": rows, **sent} if rows is not None else sent
     r = inside("POST", f"/api/profiles/{pid}/phone/type", body, {"X-Sanguity-Once": once} if once else None)
@@ -156,7 +168,7 @@ class Said(unittest.TestCase):
             put(pid, ranges__overrides=[{"lab": test, "unit": unit, "sex": "any", "ageFrom": None, "ageTo": None, "low": low, "high": high}])
             for n, day in enumerate((DAY, "2026-11-10")):
                 rows = [{"test": test, "value": f"{value}{n + 1}", "unit": unit}]
-                got = save(pid, rows, day=day, answers={q["id"]: "apart" for q in ask(pid, rows, day=day)["asks"]})
+                got = save(pid, rows, day=day, answers={q["id"]: the_way(q, "apart") for q in ask(pid, rows, day=day)["asks"]})
                 self.assertEqual(got["said"][1].partition(". ")[0] if ". " in got["said"][1] else got["said"][1], said_of(pid, day)[0])
                 self.assertIn(f"{test} ({unit}) {value}{n + 1} {unit}, below {low:g}–{high}", got["said"][1])
 
@@ -512,20 +524,21 @@ class Asked(unittest.TestCase):
         pid = self.zinc()
         got = ask(pid, [self.ZINC, HB])
         a, = got["asks"]
-        self.assertEqual([a["said"], a["must"], a["many"], a["picked"], [o["value"] for o in a["options"]]], ["“Zinc”: 1 result in furlongs. Your chart of it is in µg/dL.", True, False, None, ["apart", "alias"]])
+        self.assertEqual([a["said"], a["must"], a["many"], a["picked"], [way(o) for o in a["options"]]], ["“Zinc”: 1 result in furlongs. Your chart of it is in µg/dL.", True, False, None, ["apart", "alias"]])
+        apart = the_way(a, "apart")
         self.assertFalse(got["can_save"])
         was = count(pid)
         self.assertEqual(save(pid, [self.ZINC, HB], 409)["detail"], "Answer the questions first.")
         self.assertEqual(count(pid), was)
-        for v in ("made up", None, 5, ["apart"], {"apart": 1}):   # (one that doesn't fit is no answer: asked again)
+        for v in ("made up", None, 5, [apart], {apart: 1}):   # (one that doesn't fit is no answer: asked again)
             again = ask(pid, [self.ZINC], answers={a["id"]: v})
             self.assertEqual([again["asks"], again["can_save"]], [ask(pid, [self.ZINC])["asks"], False], v)
         for bad in ("made up", "column:1", ""):   # (nothing of that kind is ever asked)
-            self.assertEqual(ask(pid, [self.ZINC], 400, answers={bad: "apart"})["detail"], "That isn't an answer to what's asked here. Look at the review again.")
+            self.assertEqual(ask(pid, [self.ZINC], 400, answers={bad: apart})["detail"], "That isn't an answer to what's asked here. Look at the review again.")
         # an answer is to this question alone, wherever it comes in the list
-        other = ask(pid, [{**self.ZINC, "test": "Copper"}, self.ZINC], answers={a["id"]: "apart"})["asks"]
-        self.assertEqual([(x["said"].split(":")[0], x["picked"]) for x in other], [("“Copper”", None), ("“Zinc”", "apart")])
-        done = save(pid, [self.ZINC, HB], answers={a["id"]: "apart", "unit:gone": "apart"})
+        other = ask(pid, [{**self.ZINC, "test": "Copper"}, self.ZINC], answers={a["id"]: apart})["asks"]
+        self.assertEqual([(x["said"].split(":")[0], x["picked"]) for x in other], [("“Copper”", None), ("“Zinc”", apart)])
+        done = save(pid, [self.ZINC, HB], answers={a["id"]: apart, "unit:gone": apart})
         self.assertEqual(done["said"][1], "Zinc (furlongs) 12 furlongs, no reference range")
         self.assertEqual(shown(pid)["Zinc (furlongs)"].points[0].said, "12")
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{done['import']}/undo").status_code, 200)
@@ -675,14 +688,14 @@ class Asked(unittest.TestCase):
         for make, rows in ((self.zinc, [self.ZINC]), (self.zinc, two("Zinc")), (lambda: profile("New"), two("Selenium")), (molar, [{"test": "Hemoglobin", "value": "5.4", "unit": "mmol/L"}]),
                            (nick, metal), (lambda: profile("Exact"), [{"test": "Hemoglobin", "value": "11.4", "unit": "g/dL"}, {"test": "Hemoglobin", "value": "121", "unit": "g/L"}])):
             a, = ask(make(), rows)["asks"]
-            for option in [o["value"] for o in a["options"]]:
+            for option, how in [(o["value"], way(o)) for o in a["options"]]:
                 pid = make()
                 for n, day in enumerate((DAY, "2026-10-01", "2026-09-01")):
                     typed_ = [{**r, "value": str(float(r["value"]) + n)} for r in rows]
                     got = ask(pid, typed_, day=day)
                     answers = {q["id"]: option if any(o["value"] == option for o in q["options"]) else q["options"][0]["value"] for q in got["asks"] if q["must"] or n == 0}
                     got = save(pid, typed_, day=day, answers=answers)
-                    done.add((option.split(":")[0], n, bool(answers)))
+                    done.add((how, n, bool(answers)))
                     labs = {(x["name"], p[5], units.said(x["unit"])) for x in records.assemble(made.DB, pid)["labs"] for p in x["pts"] if p[0][:10] == day}
                     names = {x["name"]: s.name for x in records.assemble(made.DB, pid)["labs"] for s in ready(pid) if s.recorded == x["name"]}
                     self.assertEqual({f"{names[n_]} {v} {u}" for n_, v, u in labs}, {x.split(", ")[0] for x in got["said"][1:]}, (rows, option, day))
@@ -703,7 +716,7 @@ class Asked(unittest.TestCase):
             answers = {q["id"]: next(o["value"] for o in q["options"] if o["said"].startswith("Zinc"))}
             asked = [q for q in ask(pid, rows, day=day, answers=answers)["asks"] if q["must"] and q["picked"] is None]
             self.assertEqual(len(asked), 0 if n else 1)
-            answers.update({q["id"]: "apart" for q in asked})
+            answers.update({q["id"]: the_way(q, "apart") for q in asked})
             for again in ({}, {"again": 1}):
                 if again:
                     answers.update({q["id"]: "again" for q in ask(pid, rows, day=day, answers=answers)["asks"] if q["id"].startswith("already:")})
