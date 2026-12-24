@@ -968,6 +968,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   replaced the other. Only one was listed.
 - A reminder no longer ends because of a course of another strength that was over before the reminder begins, such as
   one in a second hospital's file.
+- A medicine whose records give 9999-12-31 as its end, some systems' way of writing "none", is read as one with no end.
+  Beside another strength it could hold up dose reminders, for other profiles too, and the calendar feed.
 - A course of another strength, completed on its end date, no longer takes a medicine still listed as active off your
   current medications when both have the same directions.
 - Weights and temperatures are read by their unit: a CareSpace temperature in Celsius is no longer charted as

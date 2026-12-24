@@ -1251,9 +1251,11 @@ def again(m, periods):
     for a in periods:
         to = a.get("to") or None
         inside = [s for s in spans if not s.get("again") and not unlisted(s) and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
+        known = None   # _longest(inside), asked again only once one of them was ended (with thousands of listings, asking for each takes long)
         for s in inside:
-            if to and (s["to"] is None or s["to"] > to or till(s) > to or s is _longest(inside)):
+            if to and (s["to"] is None or s["to"] > to or till(s) > to or s is (known := known or _longest(inside))):
                 _end(s, to, a.get("reason"))
+                known = None
         if any(s["from"] == a["from"] for s in inside):
             continue
         i = next((i for i, s in enumerate(spans) if s["from"] > a["from"]), len(spans))
@@ -1514,7 +1516,10 @@ def set_change(db, pid, who, key, was, fields=None, hidden=None, again=None):
 
 def _shift(day, n):
     from datetime import date, timedelta
-    return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
+    try:
+        return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
+    except (ValueError, OverflowError):   # an end of 9999-12-31, meant as none, has no day after it; nor has one no calendar has
+        return day
 
 
 def periods(m):

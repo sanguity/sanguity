@@ -7,7 +7,7 @@ correction applied; and the FHIR importer's prescriber, end date and RxNorm code
   python3 tests/test_medications.py
 """
 import json, os, shutil, sys, tempfile, unittest
-from datetime import timedelta
+from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-meds-test-")
@@ -1653,6 +1653,23 @@ class InTheRecords(unittest.TestCase):
                 self.assertLess(time.monotonic() - began, 3)
                 if rows[-1] is two[-1]:
                     self.assertEqual(sorted(s["dose"] for s in m["spans"] if s["title"] == "Fictorin 7 mg" and not s.get("twin")), ["1 in the morning", "2 at bedtime"])
+
+    def test_an_end_of_9999_is_no_end(self):
+        """An end of 9999-12-31 (or a start of 0001-01-01), some systems' "none": the times taken are read, with no gap after it."""
+        for days in (("2026-01-05", "2026-05-20"), ("2026-01-05", "2026-01-05"), ("0001-01-01", "2026-05-20")):
+            with self.subTest(days):
+                (m,) = medications.history(records_of(med(1, days[0], "Fictorin 5 mg tablet", instructions="Take 1 daily", status="Active", end="9999-12-31"),
+                                                      med(2, days[1], "Fictorin 10 mg tablet", instructions="Take 1 daily", status="Active")))
+                self.assertEqual((medications.periods(m)[0][0], len(medications.periods(m)), medications.gaps(m)), (days[0], 1, []))
+
+    def test_started_again_over_thousands_of_listings(self):
+        """A medication listed on thousands of days, started again over all of them, doesn't hold up its page."""
+        import time
+        day = lambda n: (date(2015, 1, 1) + timedelta(days=n)).isoformat()   # noqa: E731
+        (m,) = medications.history(records_of(*[med(n, day(n), f"Fictorin {n} mg", instructions=f"take {n}", status="Stopped") for n in range(1, 3001)]))
+        began = time.monotonic()
+        medications.with_entries([m], [{"id": 1, "key": m["key"], "own": False, "changed": 1, "at": 1, "again": [{"from": day(0), "to": "2026-12-01"}]}])
+        self.assertLess(time.monotonic() - began, 1)
 
     def test_directions_from_real_files_are_never_joined(self):
         """Through the importers: one C-CDA document with a morning and a bedtime entry; two documents of one clinic in one upload,
