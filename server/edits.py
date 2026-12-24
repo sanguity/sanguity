@@ -878,9 +878,9 @@ def folded(e):
 
 
 def listed(d):
-    """The ids of the lab events a lab day's details list, whatever a file has there."""
+    """The ids of the lab events a lab day's details list, each once, whatever a file has there."""
     ids = d.get("ids") if isinstance(d, dict) else None
-    return [i for i in ids if isinstance(i, str) or type(i) is int and abs(i) < 2 ** 63] if isinstance(ids, list) else []
+    return list(dict.fromkeys(i for i in ids if isinstance(i, str) or type(i) is int and abs(i) < 2 ** 63)) if isinstance(ids, list) else []
 
 
 def rows_from(e, d):

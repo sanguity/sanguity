@@ -77,7 +77,7 @@ class Shapes(unittest.TestCase):
 
     def test_one_of_another_shape_refuses_the_file(self):
         for part, k, v in (("event", "sub", ["a"]), ("event", "title", {"a": 1}), ("event", "k", ["visit"]), ("event", "abn", "3"), ("event", "end", 5),
-                           ("detail", "ids", 5), ("detail", "ids", ["2"]), ("detail", "rows", "x"), ("detail", "rows", ["ab"]), ("detail", "messages", [1]),
+                           ("detail", "ids", 5), ("detail", "ids", [2] * 20_000), ("detail", "ids", ["2"]), ("detail", "rows", "x"), ("detail", "rows", ["ab"]), ("detail", "messages", [1]),
                            ("detail", "coverage", "x"), ("lab", "pts", [5]), ("lab", "pts", [["2025-03-14", "41"]]), ("lab", "txt", [[1, "x"]]), ("lab", "panel", 7)):
             with self.subTest(part=part, k=k, v=v):
                 self.refused(self.one(**{part: {k: v}}))
