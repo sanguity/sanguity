@@ -2067,6 +2067,11 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got, ["above it (over 100%)", "below it (under 0%)", "at its high limit (100%)", "at its low limit (0%)", "in the lower third (over 0%)", "in the upper third (under 100%)",
                                "below it (<0%)", "below it (<0%)", "above it (>100%)", "\u2265100%"])
 
+        # and by the percent alone (the table, the readouts, the chart's name and tooltip), said the same way
+        got = page_js("""[[401], [149], [400], [150], [151], [399], [275], [100], [400, ">400"]].map(([v, as]) => cmpPlace([null, v, 150, 400, "", as || String(v)]))""",
+                      [*SAY_FILES, "compare.js"], SAY_PAGE + self.CMP)
+        self.assertEqual(got, ["over 100%", "under 0%", "100%", "0%", "over 0%", "under 100%", "50%", "\u221220%", ">100%"])
+
     def test_compares_band_is_named_whole_in_larger_text(self):
         got = page_js("""(() => { var ckK = () => 1, labelW = t => t.length * 10; %s
           return [600, 200].map(R => { const g = []; ckBandLabel(g, "0–100%%: each result's own range", {lo: 0, hi: 100}, v => 100 - v, R, -20, 120, [], 0, [], "0–100%%: own range"); return g[0].a.text; }); })()"""

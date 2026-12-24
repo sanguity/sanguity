@@ -29782,7 +29782,8 @@ def main():
                 [...document.querySelectorAll('#cmpBody tbody tr')].map(tr => [...tr.cells].map(c => c.textContent)), !!document.getElementById('cmpSvg')]""")
             jround = lambda v: int((v + .5) // 1)   # as JavaScript's Math.round, not Python's round half to even
             pct297 = lambda v: ("−" if jround(v) < 0 else "") + f"{abs(jround(v))}%"
-            want_rows = sorted(((ts, n, pct297((v - lo) / (hi - lo) * 100) if lo is not None and hi is not None and hi > lo else "Not placed: one limit or none")
+            place297 = lambda v: f"{'over' if v > jround(v) else 'under'} {jround(v)}%" if jround(v) in (0, 100) and v != jround(v) else pct297(v)   # (owner OK pending)
+            want_rows = sorted(((ts, n, place297((v - lo) / (hi - lo) * 100) if lo is not None and hi is not None and hi > lo else "Not placed: one limit or none")   # (owner OK pending)
                                 for n, pts in recs297 for ts, v, lo, hi in pts), key=lambda r: -r[0])
             got_rows = [(r[1], r[4]) for r in ctab[2]]
             check("Labs compared (#297): a third view, Compare, at #labs-compare; up to three labs on one axis, every value label a percentage of the "
