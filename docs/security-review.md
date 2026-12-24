@@ -2755,9 +2755,9 @@ plain on purpose (`AtRest`).
   - **The units** are the person's, not the profile's, so each comes only while the person has chosen none there, and the review
     says they're for every profile where there's another. Own ranges are the person's or the export's as a whole, never both, as two
     sets can contradict each other; the review says when the export's don't come.
-  - **A typed dose of an export** (`data.json`) that was taken for a time over two hours after now (`med_log.WINDOW`) comes without
-    that time, beside the schedule, so the reminder stays (`med_log.beside`). One skipped keeps its time, as the app takes that at any
-    time of the day. The review says how many of the logged doses it adds, typed or a watch's, are of today.
+  - **A typed dose of an export** (`data.json`) for a time over two hours after now (`med_log.WINDOW`) never stands for that time, so
+    the reminder stays (`med_log.beside`): one taken comes without the time, beside the schedule, and one skipped is left out. The
+    review says how many there are, and how many of the other logged doses it adds, typed or a watch's, are of today.
   - **An export without its README.txt** brings its records alone, and the review says its settings and watch data are left out.
   - **What doesn't come:** the phone's own settings (time zone, lock, reminders on or off) and any other of an account's, which an
     export doesn't hold and which count as unknown in a file that names them; the

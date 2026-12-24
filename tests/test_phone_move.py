@@ -784,13 +784,16 @@ class Hostile(unittest.TestCase):
         return [f"{t:%H:%M}" for t in at if t.day == 24]
 
     def test_a_typed_dose_for_a_time_to_come(self):
-        """One an export says was taken now for a time over two hours ahead comes without that time: it's beside the schedule, and the reminder stays."""
+        """One an export says was taken now for a time over two hours ahead comes without that time, beside the schedule; one skipped
+        for such a time doesn't come. The reminder stays, and the review says so."""
+        later = "1 logged dose in this export is for a time more than two hours ahead. Its reminder still comes, so look at today's doses after adding."
+        gone = "The logged dose this export adds is from today, so a reminder of today may not come."
         self.addCleanup(clock.start, rev.NOW)
         clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
         times, left = ("08:00", "13:30", "16:00", "20:00"), ["13:30", "16:00", "20:00"]
         for t, slot, status, kept, due in (("12:00", "20:00", "taken", None, left), ("12:00", "16:00", "late", None, left), ("11:00", "14:01", "taken", None, left), ("12:00", "13:30", "taken", "13:30", left[1:]),
                                            ("12:00", "14:00", "taken", "14:00", left), ("07:50", "08:00", "taken", "08:00", left), ("10:30", "08:00", "late", "08:00", left),
-                                           ("12:00", "20:00", "skipped", "20:00", left[:2])):   # (the app lets one of today be skipped at any time of it)
+                                           ("12:00", "13:30", "skipped", "13:30", left[1:]), ("12:00", "20:00", "skipped", "out", left), ("12:00", "14:01", "skipped", "out", left)):
             for here in (False, True):   # into a profile without records, and one with its own schedule
                 with self.subTest(t=t, slot=slot, status=status, here=here):
                     pid = new_profile()
@@ -798,27 +801,48 @@ class Hostile(unittest.TestCase):
                         brought(pid, self.typed())
                         scheduled(pid, times)
                         self.assertEqual(self.due(pid), left)
-                    r, out = brought(pid, self.typed({"t": f"2026-12-24T{t}", "slot": slot, "status": status}))
-                    self.assertIn("The logged dose this export adds is from today, so a reminder of today may not come.", said(r))
+                    files = self.typed({"t": f"2026-12-24T{t}", "slot": slot, "status": status})
+                    if here and kept == "out":   # (it's all the file has: there's nothing to add)
+                        r, out = review(pid, added(pid, files)), None
+                        self.assertEqual((r["state"], r["can_add"]), ("nothing", False))
+                    else:
+                        r, out = brought(pid, files)
+                    self.assertEqual([x for x in said(r) if "reminder" in x], [later if kept in (None, "out") else gone])
                     if not here:
                         scheduled(pid, times)
-                    (d,) = med_log.listing(made.DB, pid)
-                    self.assertEqual((d["slot"], d["t"], d["status"], d["asneeded"]), (kept, f"2026-12-24T{t}", status, kept is None))
+                    self.assertEqual([(d["slot"], d["t"], d["status"], d["asneeded"]) for d in med_log.listing(made.DB, pid)],
+                                     [] if kept == "out" else [(kept, f"2026-12-24T{t}", status, kept is None)])
                     self.assertEqual(self.due(pid), due)
-                    if here:
+                    if here and out:
                         undone(pid, out["import"])
                         self.assertEqual((self.due(pid), med_log.listing(made.DB, pid)), (left, []))
+
+    def test_doses_hours_ahead_are_counted_once(self):
+        """Taken and skipped in one sentence, and none of them among those whose reminder may not come."""
+        self.addCleanup(clock.start, rev.NOW)
+        clock.start("2026-12-24T18:00:00+00:00")
+        pid = new_profile()
+        jid = added(pid, self.typed(*({"t": f"2026-12-24T{t}", "slot": slot, "status": status} for t, slot, status in (
+            ("12:00", "20:00", "taken"), ("11:59", "16:00", "skipped"), ("11:58", "17:00", "late"), ("08:00", "08:00", "taken"), ("11:30", None, "taken")))))
+        r = review(pid, jid)
+        self.assertEqual([x for x in said(r) if "reminder" in x],
+                         ["2 of the logged doses this export adds are from today, so a reminder of today may not come.",
+                          "3 logged doses in this export are for times more than two hours ahead. Their reminders still come, so look at today's doses after adding."])
+        self.assertIn("This export also adds 4 logged doses.", said(r))
+        out = add(pid, jid)
+        self.assertIn("Also from this export: 4 logged doses.", said(out))
+        self.assertEqual([(d["slot"], d["status"]) for d in med_log.listing(made.DB, pid)], [("08:00", "taken"), (None, "taken"), (None, "late"), (None, "taken")])
 
     def test_a_servers_restore_keeps_the_time(self):
         """Loaded on a server, a dose keeps the time it was logged for, whatever the time is now."""
         clock.start("2026-12-24T18:00:00+00:00")
         self.addCleanup(clock.start, rev.NOW)
-        data = json.loads(self.typed({"t": "2026-12-24T12:00", "slot": "20:00", "status": "taken"})["data.json"])
+        data = json.loads(self.typed(*({"t": "2026-12-24T12:00", "slot": "20:00", "status": x} for x in ("taken", "skipped")))["data.json"])
         with a_server():
             pid = prof.create_profile(made.DB, "On a server (fictional)", owner_id=made.UID)
             with dbm.transaction(made.DB):
                 export.restore(made.DB, pid, data, lambda name: None, [])
-            self.assertEqual([(d["slot"], d["asneeded"]) for d in med_log.listing(made.DB, pid)], [("20:00", False)])
+            self.assertEqual([(d["slot"], d["asneeded"]) for d in med_log.listing(made.DB, pid)], [("20:00", False)] * 2)
 
     def test_a_typed_dose_here_already_stays(self):
         """An export has one of the doses here with another time to stand for: the one here isn't changed."""

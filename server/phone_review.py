@@ -544,7 +544,7 @@ def _put_back(db, pid, name, data, dups, own, names, fill=None):
     """{"back": what an export puts back (None: nothing), found by export.restore itself, undone after (export.tried): {"fix":
     {"said": [the first CORRECTIONS changes in words, those to records already here first], "more", "more_here"}, "adds":
     {_ADDED's: n}, "of": {_KEPT_BY's: the names of the medications not here that some of those are for}, "left": what it can't, "here": how many are here as they are}; "meds": what changes about the medications
-    here, in words, each of it; "until": the time doses are put back until; "logged": how many typed doses it adds, and of its day; "cant": why none of the file can be saved, or
+    here, in words, each of it; "until": the time doses are put back until; "logged": how many typed doses it adds, those of its day that can stand for a time of the schedule, and those it has for a time hours ahead (med_log.beside); "cant": why none of the file can be saved, or
     None}. own: jobs._own_shown's; names: the files read. Raises jobs.Failed for what can't be shown (phone_try.py), and never
     a ValueError: jobs._explain would show its text."""
     groups, unread = own or (None, False)
@@ -552,7 +552,7 @@ def _put_back(db, pid, name, data, dups, own, names, fill=None):
         if own or export.brings(data) else None
     owner = _owner(db, pid)
     uid = owner["id"] if owner else phone.person_id(db)
-    out = {"back": back, "meds": [], "until": f"{settings.local_now(db, uid):%Y-%m-%dT%H:%M}", "logged": [0, 0], "cant": None}
+    out = {"back": back, "meds": [], "until": f"{settings.local_now(db, uid):%Y-%m-%dT%H:%M}", "logged": [0, 0, 0], "cant": None}
     whole = groups or export.brings(data)
     if not whole and not fill and not (preview.adds_anything(preview.trim(data, dups)) or preview.changes(dups) or preview.updates(dups)):
         return out
@@ -625,7 +625,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown, fill=None)
     _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
     n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
-    out["logged"] = [n["doses"], sum(_open_row(r["body"])["t"][:10] == out["until"][:10] for r in rows["med_doses"])]
+    out["logged"] = [n["doses"], sum(_open_row(r["body"])["t"][:10] == out["until"][:10] for r in rows["med_doses"]) - n["dosesBeside"], n["dosesFar"]]
     n.update(doses=n["doses"] - kept["med_doses"], reminders=n["reminders"] - kept["med_reminders"])   # (those said each)
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
@@ -1441,13 +1441,20 @@ def _said_of_export(back):
 
 
 def _said_of_today(phone_, about, today):
-    """[(open, words)] of the logged doses an export adds that are of today (ISO), typed and a watch's: one can stand for a dose of the
-    schedule, whose reminder then doesn't come. Those counted on an earlier day are of today no more."""
-    (n, typed), (day, sent) = phone_.get("logged") or (0, 0), about.get("today") or (None, 0)
-    k = (typed if str(phone_.get("until"))[:10] == today else 0) + (sent if day == today else 0)
+    """[(open, words)] of the logged doses of an export that are of today (ISO). Typed and a watch's: one can stand for a dose of the
+    schedule, whose reminder then doesn't come. Typed for a time hours ahead: it never does. Those counted on an earlier day are of
+    today no more."""
+    (n, typed, far), (day, sent) = phone_.get("logged") or (0, 0, 0), about.get("today") or (None, 0)
+    if str(phone_.get("until"))[:10] != today:
+        typed = far = 0
+    k = typed + (sent if day == today else 0)
     one = n + (about.get("doses") or 0) == 1
-    return [(True, f"{'The logged dose this export adds is' if one else f'{k:,} of the logged doses this export adds ' + ('is' if k == 1 else 'are')} from today, "
-                   "so a reminder of today may not come.")] if k else []
+    out = [(True, f"{'The logged dose this export adds is' if one else f'{k:,} of the logged doses this export adds ' + ('is' if k == 1 else 'are')} from today, "
+                  "so a reminder of today may not come.")] if k else []
+    if far:
+        out.append((True, f"{_n(far, *BRINGS['doses'][:2])} in this export {'is for a time' if far == 1 else 'are for times'} more than two hours ahead. "
+                          f"{'Its reminder still comes' if far == 1 else 'Their reminders still come'}, so look at today's doses after adding."))
+    return out
 
 
 def _listed(words, names, end="."):

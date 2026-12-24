@@ -953,7 +953,7 @@ def _save(db, j, stamp=None):
             if config.PHONE and back:
                 back["prepBare"] = phone_review.bare_preps(db, pid, preps)
             restored = {k: v for k, v in (back or {}).items()
-                        if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn_left", "prepOwn_room",
+                        if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn_left", "prepOwn_room", "dosesFar", "dosesBeside",
                                            *(() if config.PHONE else ("prepOwn",)))}   # (on a phone there's one person)
             if restored:
                 summary["restored"] = restored

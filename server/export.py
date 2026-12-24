@@ -795,13 +795,13 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
 
     until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
     logged there before it's taken (med_log.ahead), and counted ("dosesAhead"); and one for a time hours ahead comes beside the
-    schedule (med_log.beside). told (phone mode): a list for what a rename makes
+    schedule or not at all (med_log.beside), counted ("dosesFar"; those that come: "dosesBeside"). told (phone mode): a list for what a rename makes
     of the schedule and the doses here, in words (_follow)."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
                        "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing",
-                       *(("dosesAhead",) if until else ())), 0)
+                       *(("dosesAhead", "dosesFar", "dosesBeside") if until else ())), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -945,8 +945,12 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
             if table == "med_doses" and until and med_log.ahead(body["t"], until):
                 n["dosesAhead"] += 1
                 continue
-            if table == "med_doses" and until:
-                body = med_log.beside(body, until)
+            if table == "med_doses" and until and (held := med_log.beside(body, until)) is not body:
+                n["dosesFar"] += 1
+                if held is None:
+                    continue
+                n["dosesBeside"] += 1
+                body = held
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
                 old = "paused" not in x and x.get("on") is False
                 db.execute("""INSERT INTO med_reminders(profile_id, body, remind, paused, created_by, created_name, created,

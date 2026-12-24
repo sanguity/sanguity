@@ -95,12 +95,12 @@ def ahead(t, now):
 
 
 def beside(dose, now):
-    """(phone mode) A typed dose of an export's, by the person's wall clock now (YYYY-MM-DDTHH:MM): one taken for a time of the
-    schedule more than WINDOW minutes after now comes without that time, as one As needed does, so it's beside the schedule (match)
-    and the reminder of that time stays. One skipped keeps it: the phone app takes that at any time of the dose's day."""
-    if not dose.get("slot") or dose["status"] == "skipped" or _at(f"{dose['t'][:10]}T{dose['slot']}") <= _at(now) + WINDOW:
+    """(phone mode) A typed dose of an export's, by the person's wall clock now (YYYY-MM-DDTHH:MM): one for a time of the schedule
+    more than WINDOW minutes after now never stands for it, so the reminder of that time stays. One taken comes without the time,
+    as one As needed does, beside the schedule (match); one skipped doesn't come (None): beside the schedule it says nothing."""
+    if not dose.get("slot") or _at(f"{dose['t'][:10]}T{dose['slot']}") <= _at(now) + WINDOW:
         return dose
-    return {**dose, "slot": None, "asneeded": True}
+    return None if dose["status"] == "skipped" else {**dose, "slot": None, "asneeded": True}
 
 
 def add(db, pid, who, dose):
