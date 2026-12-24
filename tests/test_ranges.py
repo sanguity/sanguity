@@ -2080,6 +2080,17 @@ class OverviewSaysTrue(unittest.TestCase):
         with open(os.path.join(ROOT, "www", "js", "compare.js"), encoding="utf-8") as f:
             self.assertIn('"0–100%: own range"', f.read())
 
+    def test_a_panel_says_when_the_latest_inside_its_range_cant_be_told(self):
+        """"None in this period" was said of results such as "<60" against 15 to 60, which may be inside it."""
+        low, sure, out, bare = ([60, 15, 60, "", "<60"], [30, 15, 60, "", "30"], [9, 15, 60, "L", "9"], [70, None, None, "", "70"])
+        got = page_js("""%s.map(l => labLastIn(labStats(l.map(r => Object.assign([null, ...r], {ts: 5}))), p => "at " + p[5]))"""
+                      % json.dumps([[low], [low, low, out], [low, sure], [out], [bare]]),
+                      [*SAY_FILES, "lab-panel.js"], SAY_PAGE + "const drawer = {dataset: {}}, ckAt = (pts, ts) => pts.filter(p => p.ts === ts);")
+        self.assertEqual(got, ["None for certain; 1 may be in or out of its range", "None for certain; 2 may be in or out of their range",
+                               "at 30", "None in this period", ""])
+        with open(os.path.join(ROOT, "www", "js", "lab-panel.js"), encoding="utf-8") as f:
+            self.assertIn('row("Latest inside its range", labLastIn(st, at), "lastin")', f.read())
+
     def test_a_charts_heading_is_its_labs_name_alone(self):
         got = page_js("""(() => { %s
           const s = {name: "Hemoglobin", unit: "g/dL", pts: []}, heads = []; state.from = state.to = 0;
@@ -2106,6 +2117,10 @@ class OverviewSaysTrue(unittest.TestCase):
             out.push(...find(labTile(s, t(0), t(1)))); }
           return out; })()""", SAY_FILES, SAY_PAGE)
         self.assertEqual(got, [w + "\u00a0since Dec 10" for w in ("\u2191 0.8", "\u2193 0.4", "no change")])
+        with open(os.path.join(ROOT, "www", "css", "records.css"), encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"\.lab-row>\.delta>\.sgn\{[^}]*white-space:nowrap", "the figure's size, on one line")
+        with open(os.path.join(ROOT, "www", "js", "overview.js"), encoding="utf-8") as f:
+            self.assertIn('{class: "sgn", text: c.chg}', f.read(), "...which the change is drawn in")
 
     def test_a_lab_days_pdf_offers_its_spans_in_the_pages_order(self):
         order = []

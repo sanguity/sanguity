@@ -34,7 +34,10 @@ const labRanged = p => p[2] != null || p[3] != null;
 const labIn = p => labRanged(p) && !flagOut(p[4]) && !rangeUnplaced(p);
 /* "Inside own range": of the results their ranges can place, "11 of 12 (92%)", and how many they can't */
 const labInWords = (st, k = st.ranged - st.unplaced) => !st.ranged ? "None has a range"
-  : (k ? `${st.inside} of ${k}${labPct(st.inside, k)}` : "None can be placed") + (st.unplaced ? `; ${st.unplaced} may be in or out of ${st.unplaced === 1 ? "its" : "their"} range` : "");
+  : (k ? `${st.inside} of ${k}${labPct(st.inside, k)}` : "None can be placed") + labMayBe(st);
+const labMayBe = st => st.unplaced ? `; ${st.unplaced} may be in or out of ${st.unplaced === 1 ? "its" : "their"} range` : "";
+/* "Latest inside its range": that result (at), or that there is none, or none that can be told */
+const labLastIn = (st, at) => !st.ranged ? "" : st.lastIn ? at(st.lastIn) : st.unplaced ? "None for certain" + labMayBe(st) : "None in this period";
 /* the results' counts and positions, from the results the lab's table lists for the period (pts, oldest first) */
 function labStats(pts) {
   if (!pts.length) return null;
@@ -103,7 +106,7 @@ function openLab(s) {
       ...row("First", atAll(st.first), "first"), ...row("Latest", atAll(st.last), "latest"),
       ...row("Lowest", at(st.low.p) + (st.low.more ? `, and ${st.low.more} more time${st.low.more > 1 ? "s" : ""}` : ""), "low"),
       ...row("Highest", at(st.high.p) + (st.high.more ? `, and ${st.high.more} more time${st.high.more > 1 ? "s" : ""}` : ""), "high"),
-      ...row("Latest inside its range", st.ranged ? (st.lastIn ? at(st.lastIn) : "None in this period") : "", "lastin"),
+      ...row("Latest inside its range", labLastIn(st, at), "lastin"),
       ...row(capFirst(flaggedWords(pts.map(p => p[4]), "its")), st.ranged || st.flagged ? (out.length ? out.map(([k, m, word]) => `${m} ${w[k]} ${word}`).join(" · ") : "None") : "", "out"),   // (#819)
       ...row("No range on the report", st.n > st.ranged ? `${st.n - st.ranged} result${st.n - st.ranged > 1 ? "s" : ""}` : "", "norange"),
       ...row("Reference range", rangesDiffer(pts) ? `${rangesDiffer(pts)} ${u}: each result's own` : st.ranged && pts.some(rangeWords) ? `${rangeWords(pts.find(rangeWords))} ${u}` : "", "range"),
