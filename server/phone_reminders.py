@@ -55,7 +55,7 @@ def _check(r):
     if not (isinstance(r["med"], str) and isinstance(r["times"], list) and (r["times"] or r["asneeded"])
             and all(isinstance(t, str) and med_reminders._TIME.fullmatch(t) for t in r["times"])
             and isinstance(r["days"], list) and all(d in med_reminders.DAYS for d in r["days"])
-            and all(isinstance(d, str) and med_reminders._DAY.fullmatch(d) for d in days)
+            and all(isinstance(d, str) and med_reminders._DAY.fullmatch(d) and date.fromisoformat(d) for d in days)
             and all(a is None or isinstance(a, dict) and isinstance(a.get("amount"), (int, float, type(None))) for a in r["amounts"])):
         raise ValueError("not a schedule line")
 
@@ -66,7 +66,8 @@ class _Failed:
         self.pids = set()
 
     def __call__(self, what, pid, e):
-        if isinstance(e, (sqlite3.OperationalError, MemoryError)):   # not a record's fault: the answer fails, and the phone keeps what it has set
+        if isinstance(e, (sqlite3.DatabaseError, OSError, MemoryError)):   # not a record's fault: the answer fails, and the phone keeps
+            # what it has set (a line that can't be decrypted is crypto.KeyError_, or that's no line a ValueError: neither is one of these)
             raise e
         self.pids.add(pid)
         log.error("%s of profile %d couldn't be worked out: %s", what, pid, type(e).__name__)

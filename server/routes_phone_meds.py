@@ -16,9 +16,9 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
 
 dose: a row's id, or a medication's page's (its "dose", its "yesterday" or one of those "open"), which holds its day; state:
 "taken", "late" or "skipped"; at: "HH:MM" on that day when the person gives a time, never one still to come (400), else it's
-worked out, but for yesterday's with no time of its own or taken late, which need it (400). Taken late is never before the
-dose's own time (400): yesterday's 23:30 taken at 00:10 is logged as today's, by the page's "dose". A time given is said in
-"logged_said" with its day. seen: the row's own, sent back.
+worked out, but for yesterday's with no time of its own or taken late, which need it (400). A time given for taken late is
+never before the dose's own (400): yesterday's 23:30 taken at 00:10 is logged as today's, by the page's "dose". A time given
+is said in "logged_said" with its day. seen: the row's own, sent back.
 
 X-Sanguity-Once: a new key for each different request, the same one only to send that request again. A key stands for the
 path, not the body: another dose sent under a key already answered 201 gets that first answer (X-Sanguity-Repeat: 1), and
