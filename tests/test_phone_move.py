@@ -650,6 +650,53 @@ class Hostile(unittest.TestCase):
             phone_move.cleaned({"settings": {"_display": v}})
             phone_move.cleaned({"settings": {"_display": {"units": v}}})
 
+    def test_a_list_far_too_long(self):
+        """Left out alone, wherever in a setting it is; the others come."""
+        long = [f"Made up {i}" for i in range(20_000)]
+        about = {**ABOUT, "journal": {"groups": [{"name": "Migraine day", "symptoms": long}]}, "overview": {"keyLabs": long[:9_000]},
+                 "trends": {"defaultLabs": long[:9_000], "views": [{"name": "Mine", "labs": long[:5_000]}]}}
+        went = []
+
+        def seen(key):
+            real = settings.get_def(key).clean
+            return mock.patch.object(settings.get_def(key), "clean", lambda v: went.append(key) or real(v))
+        with seen("journal.groups"), seen("overview.keyLabs"), seen("trends.defaultLabs"), seen("trends.views"), seen("person.sex"):   # weakened: the real checks run, only noted
+            got = phone_move.cleaned({"settings": about})
+        self.assertEqual(went, ["person.sex"])
+        self.assertEqual(set(got["left"]), {"journal.groups", "overview.keyLabs", "trends.defaultLabs", "trends.views"})
+        self.assertEqual(set(got["values"]), set(settings.from_file(ABOUT)))
+        pid = new_profile()
+        r, _ = brought(pid, files_of(about=about))
+        self.assertIn("These of the export's settings aren't as Sanguity has them, so they're left out: “Key labs”, “Labs selected at first”, saved lab views and symptom groups.", said(r))
+        self.assertEqual(own(pid)["person.birthDate"], BORN)
+        got = phone_move.cleaned({"settings": {}, "milestones": [{"date": "2020-02-03", "label": x} for x in long]})   # (an older export's, among its records)
+        self.assertEqual((got["values"], got["left"]), ({}, ["milestones"]))
+
+    def test_a_reader_that_asks_no_limits(self):
+        """Settings past what an honest reader lets through are refused in the app too."""
+        real, deep = importers.in_child, {}
+        for _ in range(20):
+            deep = {"a": deep}
+        for name, sent in {"many": {"made up": {"a": [1] * 60_000}}, "long": {"made up": "x" * 1_100_000}, "a long name": {"x" * 1_100_000: 1}, "a long number": {"made up": [10 ** 4000] * 300}, "deep": deep}.items():
+            def lies(*a, sent=sent, **kw):
+                out = real(*a, **kw)
+                out["data"]["settings"] = {**ABOUT, **sent}
+                return out
+            with self.subTest(name):
+                pid = new_profile()
+                with mock.patch.object(importers, "in_child", lies), mock.patch.object(settings, "from_file") as checked:   # weakened: the real reader runs, its answer changed as a taken-over one's would be; the settings' checks mustn't be reached
+                    r = review(pid, added(pid, files_of(about=ABOUT)))
+                self.assertEqual((r["state"], r["can_add"], checked.called), ("failed", False, False))
+
+    def test_a_list_of_anything(self):
+        """A list of what isn't an entry, in a setting or beside them, stops neither the records nor the other settings."""
+        for odd, words in (({"milestones": ["x", 5]}, "milestones"), ({"made up": [1, 2]}, "1 of the export's settings isn't one this app takes")):
+            with self.subTest(odd):
+                pid = new_profile()
+                r, _ = brought(pid, files_of(about={**ABOUT, **odd}))
+                self.assertIn(words, " ".join(said(r)))
+                self.assertEqual(own(pid)["person.birthDate"], BORN)
+
     def test_two_that_cant_both_be_so(self):
         """A height from before the birth date, a due date years after it: they go, the birth date stays."""
         about = {**ABOUT, "person": {"birthDate": BORN, "sex": "male", "heights": [{"date": "1980-01-01", "cm": 100}], "dueDate": "1999-01-01"}}

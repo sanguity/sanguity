@@ -25,6 +25,7 @@ from . import clock, ecg, glucose, med_log, milestones, person, phone, phone_und
 from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
+SETTINGS_LIST = 1_000   # entries of a list in one setting at most: more than any setting takes
 TEXT = 300          # characters of a text in the watch data at most
 UNIT = 30           # of a logged dose's unit
 APPS = ("Apple Health", "Health Connect")   # that a dose is from, as watch/receiver.py writes them (APP)
@@ -101,16 +102,32 @@ def _odd(n, what):
 def _settings_read(file, rel):
     if common.file_size(file) > SETTINGS_BYTES:
         raise ValueError("too large")
-    obj, n, level = common.load_json(file, rel, **common.finite_json([0])), 0, 0
-    if not isinstance(obj, dict):
-        raise ValueError("not settings")
-    now = [obj]
-    while now:   # (walked a level at a time, never recursed)
-        level, n = level + 1, n + len(now)
-        if level > SETTINGS_DEEP or n > SETTINGS_ITEMS:
-            raise ValueError("too deep, or too many")
-        now = [v for x in now for v in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ())]
+    obj = common.load_json(file, rel, **common.finite_json([0]))
+    if not isinstance(obj, dict) or not _within(obj):
+        raise ValueError("not settings, or too many")
     return obj
+
+
+def _levels(x):
+    """The values in x, a level at a time: walked, never recursed."""
+    now = [x]
+    while now:
+        yield now
+        now = [v for x in now for v in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ())]
+
+
+def _within(obj):
+    """Whether settings are within the limits: how deep, how many values, and how much there is written in them."""
+    n = size = 0
+    for level, now in enumerate(_levels(obj), 1):
+        n += len(now)
+        if level > SETTINGS_DEEP or n > SETTINGS_ITEMS:
+            return False
+        for x in now:
+            size += (len(x) if isinstance(x, str) else x.bit_length() * 3 // 10 if isinstance(x, int) else sum(map(len, x)) if isinstance(x, dict) else 0)
+        if size > SETTINGS_BYTES:
+            return False
+    return True
 
 
 def _watch_read(file, rel, spent, beside):
@@ -302,10 +319,15 @@ def cleaned(data):
     obj = data.get("settings")
     if not isinstance(obj, dict):
         return None
-    left = []
-    values = settings.from_file(obj, left=left)
+    if not _within(obj):   # (the reader has asked the same: this is no answer of one that did)
+        from . import jobs
+        raise jobs.Failed(jobs.MADE_UP)
+    fit, left = _without_long(obj)
+    values = settings.from_file(fit, left=left)
     if "milestones" not in values and "milestones" not in left and (old := milestones.old(data)):
         try:
+            if len(old) > SETTINGS_LIST:
+                raise ValueError("too many")
             values["milestones"] = settings.get_def("milestones").clean([{k: m[k] for k in ("date", "label", "primary") if m.get(k) is not None} for m in old])
         except BROKEN:
             left.append("milestones")
@@ -318,6 +340,19 @@ def cleaned(data):
             left.append("units")
     return {"values": values, "units": units if units != settings.get_def("units").default else None,
             "left": [k for k in settings.SETTINGS if k in left], "unknown": _unknown(obj)}
+
+
+def _without_long(obj):
+    """(settings without those that hold a list longer than any setting takes, the keys of those): left out before a check goes
+    through one."""
+    out, left = {k: dict(v) if isinstance(v, dict) else v for k, v in obj.items()}, []
+    for k in [k for k, s in settings.SETTINGS.items() if s.scope == "profile"] + [*settings.LEGACY]:
+        group, _, name = k.rpartition(".")
+        at = out.get(group) if group else out
+        if isinstance(at, dict) and name in at and any(isinstance(x, list) and len(x) > SETTINGS_LIST for now in _levels(at[name]) for x in now):
+            del at[name]
+            left.append(settings.LEGACY.get(k, k))
+    return out, left
 
 
 def _together(values):

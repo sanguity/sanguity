@@ -2336,6 +2336,7 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     sure(words(out.get("check") or []) and words(out.get("unchecked") or []))
     out["warnings"], out["check"] = ([sandbox.told(w) for w in x or []] for x in (warnings, out.get("check")))
     out["unread"] = [[sandbox.told(y) if isinstance(y, str) else y for y in x] if isinstance(x, list) else x for x in out.get("unread") or []]
+    kept = out["data"].pop("settings", None)   # (an export's, which phone_move.cleaned checks one by one: no records)
     try:
         problems = registry.check({"data": out["data"], "warnings": warnings}, files, getattr(mod, "IMPORTS", False))
         sure(problems or not registry.beyond(mod.NAME, out["data"]))
@@ -2352,8 +2353,8 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     if mod.NAME == "sanguity":
         from . import phone_move
         sure(out["data"].get("watch") is None or phone_move.watch_ok(out["data"]["watch"]))
-    else:   # (only an export has these)
-        out["data"].pop("settings", None)
+        out["data"].update({} if kept is None else {"settings": kept})
+    else:   # (only an export has settings, and these)
         if isinstance(out["data"].get("watch"), dict):
             out["data"]["watch"].pop("med_doses", None)
     if not out["cycle"] and isinstance(out["data"].get("watch"), dict):
