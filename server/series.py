@@ -33,6 +33,7 @@ from typing import NamedTuple
 from . import latest_seen, phone, ranges, records, settings, summary, units
 from .importers import common
 
+TEST = 20   # the figures of a key that say its test, code and unit; the rest say its importer
 OTHER = "Other"   # the panel of a lab with none, or alone in its own (util-app.js LAB_OTHER)
 FROM_SETTINGS = " (range from settings)"
 MONTHS = {m: n for n, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
@@ -68,12 +69,13 @@ class Text(NamedTuple):
 
 
 class Series(NamedTuple):
-    key: str                  # the same however often, and in whatever order, the lab is imported; letters and digits only
+    key: str                  # one of keys: what find() finds it by; letters and digits only
     name: str
     panel: str
     unit: str
     points: tuple[Point, ...]   # oldest first; of two at one time from two imports, a flagged one last
     texts: tuple[Text, ...]
+    keys: tuple[str, ...]     # of every lab, as its import holds it, whose results are on it, sorted (_key)
 
 
 def ready(db, pid, today, uid=None):
@@ -89,8 +91,23 @@ def ready(db, pid, today, uid=None):
     new = frozenset(latest_seen.state(db, uid, pid)["new"])
     tz = summary.time_zone(db, uid)
     # all that the answer depends on but the records, which it's kept with
-    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz) if tz else _machine(), sorted(new)], sort_keys=True)
-    return list(records.made(db, pid, ("series", uid), stamp, lambda page: _make(json.loads(page), cfg, new, _Zone(tz))) or ())
+    # (the machine's zone though they've set one: a typed time with AM or PM is read by it)
+    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), _machine(), sorted(new)], sort_keys=True)
+    return list(records.made(db, pid, ("series", uid), stamp, lambda page, ids: _make(json.loads(page), cfg, new, _Zone(tz), ids)) or ())
+
+
+def find(ready, key):
+    """The series of ready's list that key opens, or None: the one whose own key it is, else the first that holds it, else
+    the first with that test, code and unit from another importer (once the import key was made from is removed). So a
+    key handed out once opens the chart its results are on for as long as they're there, however they're joined,
+    converted or named meanwhile.
+
+    Two series hold one key, and it opens the first where neither has it as its own or both do, when nothing in the
+    records that lasts tells them apart: one importer's same test, code and unit, put in another test as one import was
+    added and not as the next was; and a lab on no chart of its own, as each of its results was said to be the same as
+    one of two others' (crossmatch.apply)."""
+    return next((s for s in ready if s.key == key), None) or next((s for s in ready if key in s.keys), None) or \
+        next((s for s in ready if any(k[:TEST] == key[:TEST] for k in s.keys)), None)
 
 
 def _machine():
@@ -194,7 +211,8 @@ class _Zone:
         """zParse: a time's instant in ms, or None for one the page can't read, whose result it shows nowhere. The
         importers write ISO times, but an export's data.json is kept as it came, so typed() reads a date written by hand.
         Left out though a browser makes something of it: other text with a number in it ("sample 5" is a day in 2001 to
-        one), a hand-written date with dashes round a month's name, its year last after dashes, or an offset."""
+        one), a hand-written date with dashes round a month's name, its year last after dashes, or an offset, and a year of
+        two figures but after a month and a day in figures ("1/5/26" is read; "29 JUL 95" and "88/07/25" aren't)."""
         m = _TIME.fullmatch(t) if isinstance(t, str) else None
         if not m:
             return self.typed(t) if isinstance(t, str) else None
@@ -262,7 +280,7 @@ def _apart(p):
 def _convert(s, to, a, b):
     """units.js ucSeries: a series put in another unit, in place, the value in it being value x a + b."""
     as_is = bool(s["alias"]) and a == 1 and not b   # the person said it's that unit written another way
-    s.update(unit=to, uk=None, converted=True, form=units.shared_form(s["was"], to))
+    s.update(unit=to, uk=None, converted=True)
     for p in s["pts"]:
         shown = p["text"] or ("" if p["v"] is None else _short(p["v"]))
         r = _read(shown) if p["text"] else None
@@ -311,7 +329,7 @@ def _joined(labs):
             by[k] = {**s, "imports": 1}
             continue
         have["pts"], have["txt"], have["imports"] = have["pts"] + s["pts"], have["txt"] + s["txt"], have["imports"] + 1
-        have["form"] = min(have["form"], s["form"])   # (two codes of one name may place a unit in two ways)
+        have["own"], have["more"] = have["own"] + s["own"], have["more"] + s["more"]
     for s in by.values():
         # (one import's keep the order it gave two at one time)
         s["pts"].sort(key=lambda p: (p["t"], s["imports"] > 1 and bool(p["flag"])))
@@ -341,12 +359,12 @@ def _words(labs):
                 p["unknown"] = p["other"] = other
 
 
-def _prepared(data, rcfg, zone):
+def _prepared(data, rcfg, zone, ids=()):
     """The records' lab series as steps 1 and 2 leave them, each result with its instant and import."""
     marks = lambda s, k: s[k] if isinstance(s.get(k), dict) else {}   # noqa: E731
     text = lambda s, k: s[k] if isinstance(s.get(k), str) else None   # noqa: E731
     out = []
-    for s in data.get("labs") or []:
+    for i, s in enumerate(data.get("labs") or []):
         if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
             continue
         same, apart, flags, imp = marks(s, "same"), marks(s, "apart"), marks(s, "txtFlags"), s.get("imp")
@@ -364,7 +382,8 @@ def _prepared(data, rcfg, zone):
                 f = marks(flags, str(n))
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
-        out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "was": s, "form": units.shared_form(s, text(s, "unit")), "panel": text(s, "panel"),
+        keys = [_key(*x) for x in (ids[i] if i < len(ids) else None) or [[s["name"], units._loinc(s) or "", text(s, "unit") or "", ""]]]
+        out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"), "own": keys[:1], "more": keys[1:],
                     "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False, "pts": pts, "txt": txt})
     return out
 
@@ -398,23 +417,23 @@ def _panels(series):
     return {t: common.panel_name(p) if p and size[p] > 1 else OTHER for t, p in of.items()}
 
 
-def _keys(series):
-    """Each lab's key, from its test and what its unit stands for (units.shared_form), never from which import came first,
-    how the person sees it or a name given for a unit. Two tests of one name, by their codes, in units that convert: each
-    by its own unit too. Hashed only to be short and safe in a path: a lab's name can be found from it by trying names."""
-    names = [(units.test_of(s["was"]), s["form"]) for s in series]
-    held = collections.Counter(names)
-    names = [n if held[n] == 1 else (*n, common.unit_key(s["unit"])) for n, s in zip(names, series)]
-    out, seen = [], collections.Counter()
-    for n in names:
-        k = hashlib.sha256("\x1f".join(n).encode("utf-8", "surrogatepass")).hexdigest()[:20]
-        seen[k] += 1
-        out.append(f"{k}x{seen[k]}" if seen[k] > 1 else k)
-    return out
+def _key(test, code, unit, importer):
+    """The key of a lab as an import holds it: made from its test as its report names it, its code, its unit and its
+    importer alone, so never from what the person chooses (a name, a unit, the test it's filed under) nor from what else
+    is there or came first. Hashed only to be short and safe in a path: a lab's name can be found from it by trying names."""
+    def said(*of):
+        return hashlib.sha256(json.dumps(of).encode()).hexdigest()
+    return said(test, code, common.unit_key(unit))[:TEST] + said(importer)[:8]
 
 
-def _make(data, cfg, new, zone):
-    labs = _prepared(data, ranges.config(cfg), zone)
+def _own_keys(series):
+    """Each series' own key: the first of its labs' that no other shown one holds, else the first."""
+    held = collections.Counter(k for s in series for k in {*s["own"], *s["more"]})
+    return [next((k for k in sorted(s["own"]) if held[k] == 1), min(s["own"])) for s in series]
+
+
+def _make(data, cfg, new, zone, ids=()):
+    labs = _prepared(data, ranges.config(cfg), zone, ids)
     _in_units(labs, cfg.get("units") or {})
     for s in labs:
         s["unit"] = units.said(s["unit"]) or ""
@@ -435,10 +454,10 @@ def _make(data, cfg, new, zone):
     def flag(f):
         return FLAGS.get(f[:1].upper(), "flagged") if f.strip() else None
     out = []
-    for s, key in zip(series, _keys(series)):
+    for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
                   _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new) for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new) for p in s["txt"])))
+                 named(p["imp"]), p["imp"] in new) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]}))))
     return tuple(out)

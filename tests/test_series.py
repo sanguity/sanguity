@@ -27,8 +27,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import accounts, db as dbm, importers, latest_seen, main, phone, profiles as prof, records, series, settings, units   # noqa: E402
-from server.importers import common   # noqa: E402
+from server import accounts, db as dbm, importers, labmap, latest_seen, main, phone, profiles as prof, records, series, settings, unitchoices, units   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 PW = "harbour lantern pebble crow"
@@ -400,6 +399,38 @@ class Numbers(unittest.TestCase):
 
 
 class Keys(unittest.TestCase):
+    """A key is made from the lab as one import holds it, so one handed out opens the chart those results are on, however
+    they're joined, converted or named meanwhile."""
+    def alone(self, labs, fmt="csv-labs"):
+        """{day: the key of its results}, each lab on a day of its own and in a profile of its own."""
+        out = {}
+        for x in labs:
+            s, = ready(self.one(x, fmt))
+            self.assertEqual(s.keys, (s.key,))
+            out[(s.points or s.texts)[0].day] = s.key
+        return out
+
+    def one(self, x, fmt="csv-labs"):
+        pid = profile("Alone")
+        bring(pid, [x], fmt)
+        return pid
+
+    def holds(self, pid, own, days, said):
+        """Each of days' results found by their key, and each chart by its own; a key of results that aren't there opens no other lab."""
+        ss = ready(pid)
+        self.assertEqual({p.day for s in ss for p in [*s.points, *s.texts]}, set(days), said)
+        for s in ss:
+            self.assertIn(s.key, s.keys, said)
+            self.assertEqual(s.keys, tuple(sorted(set(s.keys))), said)
+            self.assertIs(series.find(ss, s.key), s, said)
+        for day, key in own.items():
+            s = series.find(ss, key)
+            if day in days:
+                self.assertIn(day, [p.day for p in [*s.points, *s.texts]], (said, day))
+            else:
+                self.assertIsNone(s, (said, day))
+        return ss
+
     def test_a_labs_key(self):
         """The same after the lab comes again, in other units or by another name; one each; nothing to escape in a path."""
         pid = made_up()
@@ -412,62 +443,144 @@ class Keys(unittest.TestCase):
         bring(pid, CLINIC)
         self.assertEqual(keys(), was)
         seen_as("si")
-        self.assertEqual(keys(), was)
+        for k in was:
+            self.assertIsNotNone(series.find(ready(pid), k))
+        self.assertEqual(len(set(keys())), len(keys()))
+        seen_as()
         put(pid, labNicknames={"Hemoglobin": "Blood iron (fictional)"})
         self.assertEqual(keys(), was)
-        again = profile("Again", CLINIC, OUTSIDE, WORDS)
-        self.assertEqual([s.key for s in ready(again)], was)
+        self.assertEqual([s.key for s in ready(profile("Again", CLINIC, OUTSIDE, WORDS))], was)
+        self.assertIsNone(series.find(ready(pid), "x"))
+        self.assertIsNone(series.find([], was[0]))
 
-    def test_a_key_whichever_import_came_first(self):
-        """The first import removed and brought again, as a restored export's is: each lab still there has its key, the
-        one in another unit that converts exactly, the one that doesn't and so is named for it, and one spelled anew."""
-        cbc = lambda unit, day, v: lab("Hemoglobin", unit, [[f"2026-{day}T08:00:00", v, None, None, "", str(v)]])   # noqa: E731
-        first = [cbc("g/dL", "01-10", 13.0), lab("Glucose", "mg/dL", [["2026-01-10T08:00:00", 95, None, None, "", "95"]]),
-                 lab("Platelet Count", "10*3/uL", [["2026-01-10T08:00:00", 250, None, None, "", "250"]]),
-                 lab("Weight", "lb", [["2026-01-10T08:00:00", 150, None, None, "", "150"]], "Vitals")]
-        second = [cbc("g/L", "02-10", 131), cbc("mmol/L", "03-10", 8.4), lab("Glucose", "mmol/L", [["2026-02-10T08:00:00", 5.5, None, None, "", "5.5"]]),
-                  lab("Platelet Count", "K/uL", [["2026-02-10T08:00:00", 240, None, None, "", "240"]]),
-                  lab("Weight", "kg", [["2026-02-10T08:00:00", 70, None, None, "", "70"]], "Vitals")]
-        for shown in ({"lab": "reported"}, {"lab": "si", "weight": "kg"}, {"lab": "conventional", "weight": "lb"}):
-            pid = profile("Order")
-            one, two = bring(pid, first), bring(pid, second)
-            put(units=shown, dates__timeZone="America/New_York")
-            of = lambda: {(p.day, s.panel == "Vitals", p.said if "." in p.said and s.unit == "mmol/L" and s.name.startswith("Hemo") else re.sub(r" \(.*", "", s.name)): s.key   # noqa: E731
-                          for s in ready(pid) for p in s.points}
-            was = of()
-            self.assertEqual(len(set(was.values())), len(ready(pid)))
-            self.assertNotEqual(was[("2026-02-10", False, "Hemoglobin")], was[("2026-03-10", False, "8.4")], "no exact conversion: two labs")
-            with dbm.transaction(DB):
-                records.drop(DB, pid, [one])
-            left = of()
-            self.assertEqual(left, {k: v for k, v in was.items() if k in left}, shown)
-            self.assertEqual(len(left), 5)
-            bring(pid, first)
-            self.assertEqual(of(), was, shown)
-            with dbm.transaction(DB):
-                records.drop(DB, pid, [two])
-            self.assertEqual(of(), {k: v for k, v in was.items() if k[0] == "2026-01-10"}, shown)
+    def test_a_key_through_every_order(self):
+        """Three units of a test, each import added and then removed, in every order and choice of units."""
+        three = {"Hemoglobin": ("mmol/L", "g/dL", "g/L"), "Hemoglobin ": ("gm/dL", "g/dL", "g/L"), "Vitamin D, 25-Hydroxy": ("nmol/L", "ng/mL", "ug/L"),
+                 "MCHC": ("%", "g/L", "g/dL"), "Glucose": ("mg/dL", "mmol/L", "mg/L"), "Marker Q (fictional)": ("ng/mL", "U/L", "mcg/L")}
+        for name, spelled in three.items():
+            labs = [lab(name.strip(), u, [[f"2026-01-1{n}T08:00:00", 12.0 + n, None, None, "", ""]]) for n, u in enumerate(spelled)]
+            seen_as()
+            own = self.alone(labs)
+            self.assertEqual(len(set(own.values())), 3, name)
+            for order in itertools.permutations(range(3)):
+                pid, there = profile("Orders"), {}
+                for step in [*order, *(~n for n in order)]:
+                    if step >= 0:
+                        there[step] = bring(pid, [labs[step]])
+                    else:
+                        with dbm.transaction(DB):
+                            records.drop(DB, pid, [there.pop(~step)])
+                    for way in ("reported", "conventional", "si"):
+                        seen_as(way)
+                        self.holds(pid, own, {f"2026-01-1{n}" for n in there}, (name, order, step, way))
 
-    def test_what_a_unit_stands_for(self):
-        """One form for two units exactly where a test's results in them are one chart: converted exactly, or one unit
-        spelled two ways."""
-        spelled = ["g/dL", "gm/dL", "g/L", "mg/dL", "mmol/L", "mEq/L", "umol/L", "µmol/L", "K/uL", "10*3/uL", "x10E3/uL", "tho/cmm", "10*9/L", "10³/µL", "M/uL", "%", "ratio", "",
-                   "U/L", "IU/L", "mL/min/1.73m2", "mL/min", "mL/min/1.73m^2", "sec", "seconds", "lb", "kg", "°F", "Cel", "in", "cm", "mm[Hg]", "ug/L", "mcg/L", "mIU/L", "uIU/mL"]
-        for name in ("Glucose, Blood", "Sodium, Blood", "MCHC", "Hemoglobin", "Marker Q (fictional)"):
-            s = {"name": name}
-            for a, b in itertools.combinations(spelled, 2):
-                one = units.lab_factor(name, a, b) is not None or common.unit_key(a) == common.unit_key(b)
-                self.assertEqual(units.shared_form(s, a) == units.shared_form(s, b), one, (name, a, b))
+    def test_a_unit_said_to_be_the_same(self):
+        labs = [lab("Glucose", u, [[f"2026-01-1{n}T08:00:00", 95, None, None, "", ""]]) for n, u in enumerate(("mg/dL", "mg per dL"))]
+        seen_as()
+        own, pid = self.alone(labs), profile("Said", *([x] for x in labs))
+        for charts, said in ((2, None), (1, "alias"), (2, "apart")):
+            if said:
+                with dbm.transaction(DB):
+                    unitchoices.write(DB, pid, {"id": UID, "username": "robin"}, "Glucose", "2345-7", "mg per dL", said, "mg/dL")
+                    records._bump(DB, pid)
+            for way in ("reported", "si"):
+                seen_as(way)
+                self.assertEqual(len(self.holds(pid, own, set(own), (said, way))), charts, (said, way))
+
+    def refile(self, pid, name, to, fmt=None):
+        idents = [x for x in labmap.charted_as(DB, pid, name) if fmt is None or x[0] == fmt]
+        self.assertTrue(idents)
+        with dbm.transaction(DB):
+            labmap.set_matches(DB, pid, idents, to, {"id": UID, "username": "robin"})
+
+    def test_a_lab_filed_under_another(self):
+        labs = [lab("Ferritin", "ng/mL", [["2026-01-10T08:00:00", 30, None, None, "", "30"]]), lab("Ferritin Lvl", "ng/mL", [["2026-01-11T08:00:00", 31, None, None, "", "31"]])]
+        seen_as()
+        own, pid = self.alone(labs), profile("Filed", labs[:1])
+        second, days = bring(pid, labs[1:]), {"2026-01-10", "2026-01-11"}
+        self.assertEqual(len(self.holds(pid, own, days, "apart")), 2)
+        self.refile(pid, "Ferritin Lvl", "Ferritin")
+        s, = self.holds(pid, own, days, "one")
+        self.assertEqual(s.keys, tuple(sorted(own.values())))
+        with dbm.transaction(DB):
+            records.drop(DB, pid, [second])
+        self.holds(pid, own, {"2026-01-10"}, "gone")
+        # brought again, it's saved under the name it's matched to, the reported one kept beside it
+        data = {"events": [], "details": {}, "labs": json.loads(json.dumps(labs[1:]))}
+        data = labmap.apply_remembered(DB, pid, ["csv-labs"], data)[0]
+        self.assertEqual(data["labs"][0]["name"], "Ferritin")
+        bring(pid, data)
+        self.assertEqual(len(self.holds(pid, own, days, "again")), 1)
+        self.assertNotIn("Lvl", records.page(DB, pid)[0].decode().replace('"reported":"Ferritin Lvl"', ""), "the page is served nothing new")
+
+    def test_one_test_kept_apart_by_source(self):
+        """Two importers' same test and unit, one of them filed under another test: a key each, told by the importer;
+        and with one source gone, its key opens the other's, the same test's."""
+        x = lambda n: [lab("Ferritin Lvl", "ng/mL", [[f"2026-01-1{n}T08:00:00", 30 + n, None, None, "", ""]])]   # noqa: E731
+        seen_as()
+        own = {**self.alone(x(0)), **self.alone(x(1), "fhir")}
+        self.assertEqual(len(set(own.values())), 2)
+        pid = profile("Sources", x(0), [lab("Iron", "ng/mL", [["2026-01-15T08:00:00", 90, None, None, "", ""]])])
+        second = bring(pid, x(1), "fhir")
+        self.assertEqual(len(ready(pid)), 2)
+        self.refile(pid, "Ferritin Lvl", "Iron", "fhir")
+        self.assertEqual(len(self.holds(pid, own, {*own, "2026-01-15"}, "apart")), 2)
+        with dbm.transaction(DB):
+            records.drop(DB, pid, [second])
+        ss = ready(pid)
+        self.assertEqual([p.day for p in series.find(ss, own["2026-01-11"]).points], ["2026-01-10"])
+
+    def test_one_import_of_a_source_kept_apart(self):
+        """One import's lab put in another test as it was added, the next of its source's not: nothing in the records tells
+        their key apart, so each chart is found by a key of its own while it has one, else the first is."""
+        x = lambda name, n, **kw: [lab(name, "ng/mL", [[f"2026-01-1{n}T08:00:00", 30 + n, None, None, "", ""]], **kw)]   # noqa: E731
+        seen_as()
+        for n in range(8):   # (whichever of a chart's keys sorts first)
+            name = f"Marker {n} (fictional)"
+            pid = profile("Once", x(name, 1, reported="Marker Lvl (fictional)"), x("Marker Lvl (fictional)", 2))
+            a, b = ready(pid)
+            self.assertEqual((a.key, a.keys), (b.key, b.keys))
+            self.assertIs(series.find([a, b], b.key), a)
+            bring(pid, x(name, 0))
+            a, b = ready(pid)
+            self.assertEqual((len(a.keys), len(b.keys)), (2, 1))
+            self.assertIs(series.find([a, b], a.key), a)
+            self.assertIs(series.find([a, b], b.key), b)
+
+    def test_a_lab_shown_in_another(self):
+        """Its every result said to be the same as another's: on no chart of its own, and its key opens the one they're on."""
+        labs = [lab("Hemoglobin", "g/dL", [["2026-01-10T08:00:00", 13.0, None, None, "", "13.0"]], key="loinc:718-7"),
+                lab("Hemoglobin", "g/L", [["2026-01-10T08:05:00", 130, None, None, "", "130"]])]
+        seen_as()
+        keys = [ready(self.one(x))[0].key for x in labs]
+        pid = profile("Linked", labs[:1], labs[1:])
+        x, = json.loads(records.page(DB, pid)[0])["possible"]
+        r = C.post(f"/api/profiles/{pid}/same", json={"ref": x["ref"], "same": True}, headers=H)
+        self.assertIn(r.status_code, (200, 201), r.text)
+        s, = ready(pid)
+        self.assertEqual((len(s.points), s.keys), (1, tuple(sorted(keys))))
+        for k in keys:
+            self.assertIs(series.find([s], k), s)
+
+    def test_the_page_is_served_no_more(self):
+        pid = made_up()
+        for data in (json.loads(records.page(DB, pid)[0]), json.loads(records.served(DB, pid)), records.assemble(DB, pid), records.assemble(DB, pid, raw=True)):
+            self.assertNotIn(records.LAB_IDS, data)
+            self.assertFalse([s for s in data["labs"] if units.IDENTS in s])
 
     def test_two_tests_of_one_name(self):
         """A urine and a serum creatinine a clinic names alike, by their codes: a key each, whichever came first."""
         labs = [lab("Creatinine", "mg/dL", [["2026-01-10T08:00:00", 1.0, None, None, "", "1.0"]], loinc="2160-0"),
-                lab("Creatinine", "mmol/L", [["2026-01-11T08:00:00", 9.0, None, None, "", "9.0"]], loinc="14683-7")]
+                lab("Creatinine", "mmol/L", [["2026-01-11T08:00:00", 9.0, None, None, "", "9.0"]], loinc="14683-7"),
+                lab("Creatinine", "mg/dL", [["2026-01-12T08:00:00", 90, None, None, "", "90"]], loinc="2161-8")]
         seen_as()
-        keys = lambda pid: {s.points[0].day: s.key for s in ready(pid)}   # noqa: E731
-        a, b = keys(profile("Serum first", labs[:1], labs[1:])), keys(profile("Urine first", labs[1:], labs[:1]))
-        self.assertEqual(len(set(a.values())), 2)
-        self.assertEqual(a, b)
+        own = self.alone(labs)
+        self.assertEqual(len(set(own.values())), 3)
+        for order in itertools.permutations(labs):
+            pid = profile("Creatinine", *([x] for x in order))
+            for way in ("reported", "conventional", "si"):
+                seen_as(way)
+                self.holds(pid, own, set(own), way)
 
 
 class Crafted(unittest.TestCase):
@@ -535,6 +648,23 @@ class Kept(unittest.TestCase):
         self.assertEqual(a[0], b[0], "both say CST")
         self.assertEqual((a[1], b[1]), ("2026-12-05", "2026-12-06"))
         self.assertEqual(len({x[2] for x in (a, b, c, d)}), 4, "told apart by their clocks, not only by a variable a phone may not set")
+
+    def test_a_time_in_the_machines_zone(self):
+        """One typed with AM or PM is read by the machine's zone though they've set another, as the page reads it: read
+        again once the machine's is another."""
+        pid = profile("Typed", [lab("Zinc", "ug/dL", [["01/05/2026 8:30 PM", 81, None, None, "", "81"]])])
+        seen_as(zone="America/New_York")
+        had = os.environ.get("TZ")
+
+        def read(zone):
+            os.environ["TZ"] = zone
+            time.tzset()
+            return ready(pid)[0].points[0].day
+        try:
+            self.assertEqual([read("America/New_York"), read("Asia/Tokyo"), read("Pacific/Honolulu")], ["2026-01-05", "2026-01-05", "2026-01-06"])
+        finally:
+            os.environ.pop("TZ") if had is None else os.environ.update(TZ=had)
+            time.tzset()
 
     def test_whose_it_is(self):
         self.assertEqual(ready(profile("Empty")), [])

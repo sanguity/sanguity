@@ -70,6 +70,7 @@ LENGTH_UNITS = {"cm": "cm", "ftin": "in"}   # #194: a chart of heights in feet a
 ASKED = "unitAsk"     # (needs-a-look 4, #1648) on a series name_apart named for its unit: {"test", "to", "code", "chosen"}
 ALIAS = "unitAlias"   # (needs-a-look 4) on a series said to be its chart's unit written another way: that unit
 SAVED_AS = "savedAs"   # on a series charted under another name than it was saved with: that name, taken out before it's served (records._assemble)
+IDENTS = "_idents"   # on a series: [[name as reported, code, unit, importer]] of it as saved, then of any only it shows; taken out as SAVED_AS is
 _PREFIX = {"": 0, "k": 3, "d": -1, "c": -2, "m": -3, "u": -6, "n": -9, "p": -12, "f": -15}   # (_apart_by_ten's)
 
 
@@ -200,17 +201,6 @@ def lab_factor(canon, ua, ub):
     m = Decimal(TESTS[canon][2])
     f = Decimal(10) ** (sa[1] - sb[1])
     return f / m if sa[0] == "mass" else f * m
-
-
-def shared_form(s, unit):
-    """What unit stands for in a name for lab series s that no import's order changes: one form for every unit its test's
-    results convert between exactly (lab_factor: "g/dL" and "g/L"; "mg/dL" and "mmol/L" of glucose), else the unit's own (common.unit_key:
-    one for each spelling Labs charts together)."""
-    canon = _canon(s)
-    base = exact_form(unit_rule(canon), unit or "")[0]
-    if base in ("mass", "mol") and canon in TESTS and TESTS[canon][2] is not None:
-        return "mass or mol"
-    return base if isinstance(base, str) else common.unit_key(base[1])
 
 
 def _key(u):
