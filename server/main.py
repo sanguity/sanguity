@@ -441,8 +441,8 @@ JSON_DEEPEST = 32   # levels in a body: a form's have three
 
 async def _json_kept(request: Request):
     """(phone mode) Whether a change's JSON body, where it has one, is one the app can keep and answer with: NaN, a number past any
-    float's or levels without end would be read, and then fail wherever the value is written. One that isn't JSON at all is
-    left to the route's own answer."""
+    float's or levels without end would be read, and then fail wherever the value is written. One that isn't JSON at all, or has
+    a whole number out of range, is left to the route's own answer."""
     kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if kind and not (kind == "application/json" or kind.endswith("+json")):
         return True
@@ -455,7 +455,7 @@ async def _json_kept(request: Request):
     def constant(_):
         raise ValueError("not a number JSON has")
     try:
-        body = [json.loads(await request.body() or b"null", parse_float=number, parse_int=number, parse_constant=constant)]
+        body = [json.loads(await request.body() or b"null", parse_float=number, parse_constant=constant)]
         for _ in range(JSON_DEEPEST):
             body = [y for x in body if isinstance(x, (dict, list)) for y in (x.values() if isinstance(x, dict) else x)]
         return not any(isinstance(x, (dict, list)) for x in body)
