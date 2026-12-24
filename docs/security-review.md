@@ -2573,8 +2573,12 @@ plain on purpose (`AtRest`).
   that's committed, unless another row names it.
 - **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
   they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
-  answer say so alike, by kind and number (`phone_undo.left`). A schedule or a dose set since goes with its medication when
-  that gets its name back; where the medication goes with the import, it stays and is said by the medication's name.
+  answer say so alike, by kind and number (`phone_undo.left`).
+- **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
+  so. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
+  person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
+  since goes with its medication when that gets its name back. Where the medication goes with the import, it stays and is said
+  by the medication's name.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
   is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put

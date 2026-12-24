@@ -281,12 +281,12 @@ def _newest(m):
     return m["fills"][-1]["id"] if m.get("fills") else None
 
 
-def follow(db, pid, before, gone_only=False, leave=None):
+def follow(db, pid, before, gone_only=False):
     """(#954) After a rename (or its undoing, gone_only: only medications no longer there), what hung on each
     medication of before (of_records() then) whose newest record is now in another goes with it to that one: its
     reminders, doses, the person's changes to it (#1191, med_entries) and its supply settings (refill 3, med_supply) by
     key, and the side effects linked to it (by name, given the other's name). Call inside the transaction that changed
-    the records. leave: {table: ids} of those to leave where they are. -> what it moved, for back():
+    the records. -> what it moved, for back():
     {"reminders" | "doses" | "entries" | "supply": [[id, from key, to key]], "journal": [[id, from name, to name]]}"""
     after = of_records(db, pid)
     where, now = {}, {m["key"] for m in after}
@@ -300,7 +300,7 @@ def follow(db, pid, before, gone_only=False, leave=None):
         there = where.get(_newest(m))
         if there is not None and there["key"] != m["key"]:
             to[m["key"]] = there
-    return _move(db, pid, to, leave=leave) if to else {}
+    return _move(db, pid, to) if to else {}
 
 
 def _plan(rows, field, targets):
@@ -324,29 +324,27 @@ def _plan(rows, field, targets):
         moving = kept
 
 
-def _move(db, pid, to, names=True, leave=None):
-    """What hangs on each key of to goes to to[key]["key"]; names: the side effects linked by name too; leave: follow's."""
+def _move(db, pid, to, names=True):
+    """What hangs on each key of to goes to to[key]["key"]; names: the side effects linked by name too."""
     from . import crypto, journal, med_log, med_reminders, med_supply, records
     out = {"reminders": [], "doses": [], "journal": []}
-    stay = {t: set(ids) for t, ids in (leave or {}).items()}.get
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc)):
         for r in db.execute(f"SELECT id, body FROM {table} WHERE profile_id=?", (pid,)).fetchall():
             b = json.loads(crypto.dec(r["body"]))
-            if b.get("med") in to and r["id"] not in stay(table, ()):
+            if b.get("med") in to:
                 out[field].append([r["id"], b["med"], to[b["med"]]["key"]])
                 db.execute(f"UPDATE {table} SET body=? WHERE id=?", (enc({**b, "med": to[b["med"]]["key"]}), r["id"]))
     for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall() if names else ():
         b = json.loads(crypto.dec(r["body"]))
         k = med_key(b["med"]) if b.get("med") else None
-        if k in to and b["med"] != to[k]["name"] and r["id"] not in stay("journal", ()):
+        if k in to and b["med"] != to[k]["name"]:
             out["journal"].append([r["id"], b["med"], to[k]["name"]])
             db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": to[k]["name"]}), r["id"]))
     # (#1191, #1942) the person's changes to it (Stopped taking, Started again, Edit's, Hide): with it, unless the one
     # it goes to has changes of its own (or its mover is blocked), which are kept
     rows = [(r, b) for r, b in _rows(db, pid) if not b.get("own")]
     out["entries"] = []
-    want = {r["id"]: to[b["key"]]["key"] for r, b in rows if b.get("key") in to and to[b["key"]]["key"] != b["key"]
-            and r["id"] not in stay("med_entries", ())}
+    want = {r["id"]: to[b["key"]]["key"] for r, b in rows if b.get("key") in to and to[b["key"]]["key"] != b["key"]}
     for r, b, k, dst in _plan(rows, "key", want):
         out["entries"].append([r["id"], k, dst])
         db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": dst}), r["id"]))
@@ -354,8 +352,7 @@ def _move(db, pid, to, names=True, leave=None):
     # goes to has its own (or its mover is blocked), which are kept
     sup = med_supply._rows(db, pid)
     out["supply"] = []
-    want = {r["id"]: to[b["med"]]["key"] for r, b in sup if b.get("med") in to and to[b["med"]]["key"] != b["med"]
-            and r["id"] not in stay("med_supply", ())}
+    want = {r["id"]: to[b["med"]]["key"] for r, b in sup if b.get("med") in to and to[b["med"]]["key"] != b["med"]}
     for r, b, k, dst in _plan(sup, "med", want):
         out["supply"].append([r["id"], k, dst])
         db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": dst}), r["id"]))

@@ -286,7 +286,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             if check is not None:
                 check(db)
             from . import medications, sync
-            hung = meds = had = None
+            meds = had = None
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
                 had = phone_undo.readable(lambda: medications.of_records(db, pid))   # None: its records can't be put together
                 try:
@@ -295,9 +295,6 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                     if had is not None:
                         raise Refused(phone_undo.UNREADABLE) from None
                     noted = {**phone_undo.NONE}   # (undo is the way out)
-                hung = noted["hung"]
-                if sync.renamed(db, iid) or hung is not None:
-                    meds = had
                 stays = phone_undo.take_back(db, pid, iid, noted)
                 if imp["origin"] == "upload":
                     entry["note"] = stays
@@ -317,17 +314,15 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
             sync.unapply(db, iid)
-            if hung is not None and meds is not None:   # found by its newest listing, which may be one of the import's: while that's still here
-                medications.follow(db, pid, meds, gone_only=True, leave=hung)
-                meds = medications.of_records(db, pid)
+            mid = phone_undo.named_since(db, pid, had) if had else {}   # while the import's own listings are still here
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
-                medications.follow(db, pid, meds, gone_only=True, leave=hung)
-            if had:   # (phone mode) a schedule or a dose left without its medication, by name
-                entry["note"] = " ".join(x for x in (entry["note"], phone_undo.alone(db, pid, had)) if x) or None
+                medications.follow(db, pid, meds, gone_only=True)
+            if config.PHONE:   # the same, each the way it came; a schedule or a dose left without its medication, by name
+                entry["note"] = " ".join(x for x in (entry["note"], phone_undo.settle(db, pid, noted, had or (), mid)) if x) or None
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)
