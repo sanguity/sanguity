@@ -17,7 +17,7 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading
 from fastapi import HTTPException
 
 from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, records, series, settings, summary, uploads, watch_store)
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line
 
@@ -29,7 +29,7 @@ CAME_SAID, GONE_SAID, HIDDEN_SAID = "Came with an export", "Its record isn't her
 
 UNREAD_SAID = "Some of this couldn't be read, so it may not all be here."
 SHUT_SAID = "Damaged. Set it again."
-ALSO_SAID = "They're in every backup and export."
+ALSO_SAID = "Saved, but this version can't show them. They're in every backup and export."
 WORDS = {   # what's counted there: (one, many), in this order
     "claim": ("claim", "claims"), "appointments": ("appointment", "appointments"), "payments": ("payment", "payments"), "bills": ("bill", "bills"), "plans": ("plan year", "plan years"),
     "appeals": ("appeal of a claim or dispute of a bill", "appeals of claims and disputes of bills"),
@@ -318,13 +318,79 @@ def _also(db, pid, watched=True):
     return {k: n[k] for k in WORDS if n.get(k)}
 
 
-def also(db, pid):
-    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "unread"}: what's kept and has no screen in this version of the app, the
-    Timeline's "later" among it; said: where it is all the same, null with none."""
+_PARTLY = re.compile(r"(\d{4})(?:-(\d\d))?")   # a date with no day, or no month
+
+
+def _since(dates, word, d):
+    """{"day", "day_said"} of a problem's date as recorded: "Noted Apr 2, 2019", "Noted Apr 2019" or "Noted 2019"; null where it names none."""
+    with contextlib.suppress(ValueError):
+        return {"day": datetime.date.fromisoformat(d).isoformat(), "day_said": f"{word} {dates.on(d)}"}
+    part = _PARTLY.fullmatch(d)
+    if part and 1 <= int(part[2] or 1) <= 12:
+        return {"day": None, "day_said": f"{word} {datetime.date(2000, int(part[2]), 1):%b} {part[1]}" if part[2] else f"{word} {d}"}
+    return {"day": None, "day_said": None}
+
+
+def _problems(data, metas):
+    """What a profile's records say of its allergies and conditions, by the rules of the emergency card and the doctor summary (problems.py):
+    {"allergies", "conditions": [[name, date]], "ended", "past": the names of those not current, "none": what's said of none known, "more":
+    a none-known record's own words where they say more than that, "unread": whether a row can't be read}. metas: the imports' own."""
+    left, isnt = [], lambda p: bool(problems._WRONG.match(problems._text(p.get("status"))))   # taken back
+    for m in metas:
+        records.meta_of(m, left)
+    allergies, nka, src = problems.allergies(data)
+    rows = [p for p in _list(data.get("problems")) if isinstance(p, dict)]
+    mine = [p for p in rows if p.get("type") == "Allergy" and not isnt(p)]
+    listed = {a["name"].lower() for a in allergies}
+    ended, more = {}, {}
+    for p in mine:
+        name = problems._allergy_name(p)
+        if problems._says_none(p):
+            if name and not problems._ENDED.match(problems._text(p.get("status"))) and not problems.none_code(p):
+                more.setdefault(name.lower(), name)   # "No known drug allergies except penicillin"
+        elif name and name.lower() not in listed:
+            ended.setdefault(name.lower(), name)
+    conditions = problems.conditions(data)
+    return {"allergies": [[a["name"], a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
+            "ended": sorted(ended.values(), key=str.lower), "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
+            "none": summary.allergy_none({"rows": allergies, "nka": nka, "nka_src": src}) if nka else "", "more": list(more.values()),
+            "unread": any(x[:2] == ("meta", "problems") for x in left)
+            or any(not isnt(p) and not line(problems._allergy_name(p) if p.get("type") == "Allergy" else problems._text(p.get("name"))) for p in rows)}
+
+
+def _named(db, pid, uid):
+    """{"allergies", "allergies_said", "conditions", "conditions_said"} (also), and whether something of them can't be read. Both lists are null
+    where nothing is known of them: an empty one says that the records name none."""
+    def made(there):
+        metas = lambda: [m for m, in there.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,))]   # noqa: E731
+        return records.made(there, pid, "problems", None, lambda page, ids: _problems(json.loads(page), metas())) or _problems({}, ())
+    got, unread = _seen(db, pid, ("imports",), made)
+    if got is None:
+        return {"allergies": None, "allergies_said": None, "conditions": None, "conditions_said": None}, True
+    dates, unread = _dates(db, uid), bool(unread or got["unread"])
+
+    def said(*parts):
+        return line(" ".join(x for x in parts if x)) or None
+    more = [w for w in got["more"] if w not in got["none"]] if not unread else got["more"]
+    return {"allergies": [{"name": line(name), **_since(dates, "Noted", d)} for name, d in got["allergies"] if line(name)],
+            "allergies_said": said(f"{got['none']}." if got["none"] and not unread else "",   # (one that can't be read may be an allergy)
+                                   f"In the record's own words: {'; '.join(f'“{w}”' for w in more)}." if more else "",
+                                   f"Recorded as resolved or inactive: {', '.join(got['ended'])}." if got["ended"] else ""),
+            "conditions": [{"name": line(name), **_since(dates, "Since", d)} for name, d in got["conditions"] if line(name)],
+            "conditions_said": said(f"Recorded as not current: {', '.join(got['past'])}." if got["past"] else "")}, unread
+
+
+def also(db, pid, uid):
+    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "allergies", "allergies_said", "conditions", "conditions_said", "unread"}: what's
+    kept and has no screen in this version of the app, the Timeline's "later" among it; said: where it is all the same, null with none.
+    allergies and conditions: those the emergency card and the doctor summary have, all of them in their order, [{"name", "day", "day_said":
+    "Noted Apr 2, 2019"}], day null where the record names no whole day, both null without a date; null instead of a list where nothing can
+    be told of them. The two sentences: that a record says none is known, and those that ended; null with neither."""
     watched = phone_damage.watch_opens(db, pid)
     n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid, watched))
-    n, unread = n or {}, unread or (UNREAD_SAID if not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)
-    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], "unread": unread}
+    named, some = _named(db, pid, uid)
+    n, unread = n or {}, unread or (UNREAD_SAID if some or not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)
+    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], **named, "unread": unread}
 
 
 # ---------------------------------------------------------------- the profile

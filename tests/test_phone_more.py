@@ -25,9 +25,9 @@ import test_phone_timeline as tl   # (first: it points the app at a folder of it
 from test_phone_mode import KEY, TMP, client, database, inside
 from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 
-from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, export, followups,   # noqa: E402
-                    insurance, journal, journal_photos, labmap, lookmarks, med_log, med_reminders, medications, phone, phone_backup, phone_export,
-                    phone_more, phone_timeline as pt, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
+from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, emergency, export, followups,   # noqa: E402
+                    insurance, journal, journal_photos, labmap, lookmarks, med_log, med_reminders, medications, phone, phone_backup, phone_damage, phone_export,
+                    phone_more, phone_timeline as pt, plainwords, problems, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
 from server.importers import OPTIONAL_KEYS   # noqa: E402
 from test_phone_backup import picture   # noqa: E402
 from test_phone_key import start, unmatched   # noqa: E402
@@ -256,7 +256,7 @@ class Also(Case):
         put(pid, person__contacts=[{"name": "Ben", "relationship": "", "phone": "555-0100"}])
         with mock.patch.object(watch_store, "load", lambda db, p: WATCH if p == pid else None):   # weakened: what a watch's import leaves there
             said, got = self.also(pid)
-        self.assertEqual(said, "They're in every backup and export.")
+        self.assertEqual(said, "Saved, but this version can't show them. They're in every backup and export.")
         self.assertEqual(got, {"claim": "1 claim", "undated": "1 record without a date", "journal": "2 journal entries",
                                "appointments": "1 appointment", "payments": "3 payments", "bills": "1 bill", "insurance": "1 insurance plan", "family": "1 family history entry",
                                "problems": "1 problem or allergy", "followups": "1 follow-up", "contacts": "1 emergency contact",
@@ -267,7 +267,8 @@ class Also(Case):
         self.assertEqual(later, 3, "a claim and two journal entries: each is in the list above")
 
     def test_none(self):
-        self.assertEqual(self.ok("GET", f"/api/profiles/{profile(NAME)}/phone/also"), {"said": None, "kinds": [], "unread": None})
+        self.assertEqual(self.ok("GET", f"/api/profiles/{profile(NAME)}/phone/also"),
+                         {"said": None, "kinds": [], "allergies": [], "allergies_said": None, "conditions": [], "conditions_said": None, "unread": None})
 
     def test_cycle_records_while_its_on(self):
         pid = profile(NAME)
@@ -294,6 +295,119 @@ class Also(Case):
         self.assertEqual(set(phone_more.EVENTS) | set(pt.KIND_OF) | {"labitem"}, kinds)
         mine = {k for k, d in settings.SETTINGS.items() if d.scope == "profile"}
         self.assertEqual(set(phone_more.SETTINGS_SHOWN) | set(phone_more.SETTINGS_ALSO) | set(phone_more.SETTINGS_LOOKS), mine)
+
+
+def allergy(name, date=None, status="Active", src="Clinic A", **more):
+    return {"name": f"Allergy: {name}", "type": "Allergy", "substance": name, "reactions": [], "severity": "", "criticality": "", "status": status, "date": date, "src": src, **more}
+
+
+def condition(name, date=None, status="Active", src="Clinic A"):
+    return {"name": name, "type": "Problem", "status": status, "date": date, "src": src}
+
+
+class Allergies(Case):
+    """What's named of the allergies and conditions: those the emergency card and the doctor summary have, and none passed over in silence."""
+
+    def named(self, *imports, unread=None):
+        """(the allergies as (name, day, day_said), what's said of them, the conditions, what's said of those) of a profile with these problems, one import each."""
+        pid = profile(NAME, *({"events": [], "problems": list(rows) if isinstance(rows, (list, tuple)) else rows} for rows in imports))
+        return self.of(pid, unread)
+
+    def of(self, pid, unread=None):
+        got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+        self.assertEqual(got["unread"], unread)
+        rows = [None if got[k] is None else [(x["name"], x["day"], x["day_said"]) for x in got[k]] for k in ("allergies", "conditions")]
+        if got["allergies"] is not None and unread is None:   # held to the card and the summary themselves
+            data = records.assemble(DB, pid) or {}
+            self.assertEqual([r[0] for r in rows[0]], [plainwords.line(r["name"]) for r in problems.allergies(data)[0] if plainwords.line(r["name"])])
+            self.assertEqual([r[0] for r in rows[1]], emergency.condition_lines(data))
+            card = [x["text"] for x in emergency.suggestions(DB, pid, UID) if x["section"] == "allergies"]
+            self.assertEqual(len(rows[0]), sum(not problems._NKA.match(t) for t in card))
+        return rows[0], got["allergies_said"], rows[1], got["conditions_said"]
+
+    def test_each_by_name_with_its_day(self):
+        self.assertEqual(self.named([allergy("Penicillin", "2019-04-02"), allergy("Latex"), allergy("Peanut", "2018"), allergy("Bee venom", "2017-06"),
+                                     condition("Asthma", "2010-05-01"), condition("Migraine")]),
+                         ([("Bee venom", None, "Noted Jun 2017"), ("Latex", None, None), ("Peanut", None, "Noted 2018"), ("Penicillin", "2019-04-02", "Noted Apr 2, 2019")], None,
+                          [("Asthma", "2010-05-01", "Since May 1, 2010"), ("Migraine", None, None)], None))
+        self.assertEqual(self.named(), ([], None, [], None))
+        self.assertEqual(self.named([allergy("Latex", "31 June"), allergy("Zinc", "2019-02-31")])[0], [("Latex", None, None), ("Zinc", None, None)], "no day it can't tell")
+
+    def test_one_that_was_taken_back_is_none(self):
+        for status in ("Refuted", "refuted", "Entered in Error", "entered-in-error"):
+            with self.subTest(status):
+                self.assertEqual(self.named([allergy("Penicillin", status=status), condition("Asthma", status=status)]), ([], None, [], None))
+        self.assertEqual(self.named([allergy("Penicillin", status="Refuted", src="A")], [allergy("Penicillin", src="B")])[0], [("Penicillin", None, None)], "refuted by one, held by another")
+        self.assertEqual(self.named([allergy("Penicillin", status=""), allergy("Latex", status="unconfirmed")])[0], [("Latex", None, None), ("Penicillin", None, None)])
+
+    def test_one_that_ended_is_said_apart(self):
+        got = self.named([allergy("Penicillin"), allergy("Sulfa", status="Resolved"), allergy("Latex", status="Inactive"),
+                          condition("Asthma"), condition("Pneumonia", "2011-01-02", status="Resolved"), condition("Strep throat", status="Inactive")])
+        self.assertEqual(got, ([("Penicillin", None, None)], "Recorded as resolved or inactive: Latex, Sulfa.",
+                               [("Asthma", None, None)], "Recorded as not current: Pneumonia (Resolved), Strep throat (Inactive)."))
+        self.assertEqual(self.named([allergy("Sulfa", status="Resolved")], [allergy("SULFA", "2020-01-02")]), ([("SULFA", "2020-01-02", "Noted Jan 2, 2020")], None, [], None),
+                         "held by one source still: named once, as it stands")
+
+    def test_none_known_is_no_allergy(self):
+        self.assertEqual(self.named([allergy("No known allergies", "2020-01-02")]), ([], "No known allergies (as recorded by Clinic A).", [], None))
+        self.assertEqual(self.named([allergy("NKDA", src="")])[:2], ([], "NKDA (as recorded)."))
+        self.assertEqual(self.named([allergy("Dust", code="716186003")])[0], [], "by its code, as on the card")
+        self.assertIn("“Dust”", self.named([allergy("Dust", code="716186003")])[1])
+        self.assertEqual(self.named([allergy("No known allergies")], [allergy("Penicillin")])[:2], ([("Penicillin", None, None)], None), "not said beside one that is")
+        self.assertEqual(self.named([allergy("No known allergies")], [allergy("Sulfa", status="Resolved")])[:2],
+                         ([], "No known allergies (as recorded by Clinic A). Recorded as resolved or inactive: Sulfa."))
+
+    def test_a_record_of_none_that_says_more_is_said_as_written(self):
+        self.assertEqual(self.named([allergy("No known drug allergies"), allergy("No known drug allergies except penicillin", src="B")])[:2],
+                         ([], "No known drug allergies (as recorded by Clinic A, B). In the record's own words: “No known drug allergies except penicillin”."))
+        self.assertEqual(self.named([allergy("No known drug allergies except penicillin"), allergy("Latex")])[:2],
+                         ([("Latex", None, None)], "In the record's own words: “No known drug allergies except penicillin”."))
+
+    def test_two_sources_that_say_one(self):
+        got = self.named([allergy("Penicillin", "2019-04-02", src="A"), condition("Asthma", "2012-01-01", src="A")],
+                         [allergy("penicillin", "2021-05-06", src="B"), condition("ASTHMA", "2010-01-01", src="B")])
+        self.assertEqual(got, ([("Penicillin", "2021-05-06", "Noted May 6, 2021")], None, [("Asthma", "2010-01-01", "Since Jan 1, 2010")], None))
+
+    def test_a_row_that_cant_be_read_is_said(self):
+        good = [allergy("Penicillin"), condition("Asthma")]
+        for bad in ("Latex", 5, {"type": "Allergy"}, allergy(""), {"type": "Allergy", "name": "\u202e"}, {"type": "Allergy", "name": {"x": 1}}, {"type": ["Allergy"], "name": "Latex"},
+                    {"type": "Problem", "name": " "}, {**allergy("Latex"), "status": ["Refuted"]}):
+            with self.subTest(str(bad)[:40]):
+                got = self.named([bad, *good], unread=phone_more.UNREAD_SAID)
+                self.assertIn(("Penicillin", None, None), got[0])
+                self.assertIn(("Asthma", None, None), got[2])
+        self.assertEqual(self.named("Penicillin", good, unread=phone_more.UNREAD_SAID)[0], [("Penicillin", None, None)])
+        self.assertEqual(self.named([allergy("No known allergies"), {"type": "Allergy"}], unread=phone_more.UNREAD_SAID)[:2], ([], None),
+                         "that there's none isn't said beside one that can't be read")
+        self.assertEqual(self.named([{"type": "Allergy", "status": "Refuted"}])[:2], ([], None), "one taken back needs no name")
+
+    def test_an_import_that_doesnt_open_beside_one_that_does(self):
+        pid = profile(NAME, {"events": [], "problems": [allergy("Latex"), allergy("No known allergies")]}, {"events": [], "problems": [allergy("Penicillin")]})
+        i, was = DB.execute("SELECT id, meta FROM imports WHERE profile_id=? ORDER BY id LIMIT 1", (pid,)).fetchone()
+        DB.execute("UPDATE imports SET meta=? WHERE id=?", (was[:-8] + "AAAAAAA=", i))
+        records.forget(pid)
+        self.assertEqual(self.of(pid, phone_more.UNREAD_SAID)[:2], ([("Penicillin", None, None)], None))
+        DB.execute("UPDATE imports SET meta=? WHERE id=?", (was, i))
+        records.forget(pid)
+        self.assertEqual([x[0] for x in self.of(pid)[0]], ["Latex", "Penicillin"])
+
+    def test_nothing_known_isnt_none(self):
+        pid = profile(NAME, {"events": [], "problems": [allergy("Penicillin")]})
+        with mock.patch.object(phone_damage, "readable", side_effect=sqlite3.DatabaseError("made up")), \
+                mock.patch.object(phone_damage, "unread", lambda *a: {"imports"}):   # weakened: a database nothing can be made of
+            got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+        self.assertEqual((got["allergies"], got["conditions"], got["unread"]), (None, None, phone_more.UNREAD_SAID))
+
+    def test_no_limit_and_none_hidden(self):
+        many = [allergy(f"Substance {i:03d}") for i in range(400)]
+        pid = profile(NAME, CLINIC, {"events": [], "problems": many})
+        for e in self.ids(pid).values():
+            if e < edits.SYNTH_BASE:
+                self.edit(pid, "hide", e)
+        self.assertEqual(len(self.of(pid)[0]), 400)
+
+    def test_a_name_from_outside_is_one_plain_line(self):
+        self.assertEqual(self.named([allergy("Peni\u202ecillin\n<b>x</b>")])[0], [("Penicillin <b>x</b>", None, None)])
 
 
 class Profile(Case):
