@@ -835,6 +835,9 @@ def specimen_said(name, *panels, specimen=None):
     return "" if one == "blood" else one
 
 
+RECORDS = "records"   # the source records whose results a series told apart by its specimen has, for the check of what's here (preview.py): never saved
+
+
 def specimen_base(name):
     """The listed lab whose name series_name told apart by its specimen ("Glucose (urine)": Glucose, Blood), or None."""
     m = re.fullmatch(r"(.{1,200}) \(([A-Za-z ]{1,20})\)", name) if isinstance(name, str) else None

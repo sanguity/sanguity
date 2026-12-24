@@ -1223,10 +1223,12 @@ def parse(files):
             key = f"{base} ({s_unit})"
             s = labs.get(key)
         if s is None:
-            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "apart": apart, "pts": [], "txt": [], "panels": Counter()}
+            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "apart": apart, "ids": set(), "pts": [], "txt": [], "panels": Counter()}
         s["loinc"] = s["loinc"] or loinc
         s["code"] = s["code"] or next(iter(_coding_keys(code_cc)), None)
         s["unit"] = s["unit"] or s_unit
+        if common.specimen_base(base):   # (its row doesn't say its specimen: preview.py asks which records these are)
+            s["ids"].add(rkey(o))
         if panel:
             s["panels"][panel] += 1
         if v is not None:
@@ -1792,6 +1794,7 @@ def parse(files):
             keep["pts"] += s["pts"]
             keep["txt"] += s["txt"]
             keep["panels"] += s["panels"]
+            keep["ids"] |= s["ids"]
             continue
         if slot:
             by_slot[slot] = s
@@ -1803,6 +1806,7 @@ def parse(files):
         series.append({"name": name, "unit": s["unit"], "panel": panel, "n": len(pts),
                        **({"loinc": s["loinc"]} if s["loinc"] else {}),
                        **({"key": key} if key else {}),
+                       **({common.RECORDS: sorted(s["ids"])} if s["ids"] else {}),
                        "pts": pts, "txt": common.text_results(s["txt"], key=lambda p: p[0])})
     # series keys are unique within an import: one test code split by unit gets "|<unit as reported>" on each,
     # and (rarely) the same code and unit under two reported names gets "|<name>" as well
