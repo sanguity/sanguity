@@ -51,9 +51,10 @@ def _entry(db, pid, eid):
 
 
 def _of(db, pid, table, field, value):
-    """The ids of the profile's rows in table that hang on a medication: whose field is value."""
+    """The ids of the profile's rows in table that hang on a medication: whose field is value. Read from the table itself:
+    a wrong index could hide a logged dose."""
     out = []
-    for i, body in db.execute(f"SELECT id, body FROM {table} WHERE profile_id=? ORDER BY id", (pid,)).fetchall():
+    for i, body in db.execute(f"SELECT id, body FROM {table} NOT INDEXED WHERE profile_id=? ORDER BY id", (pid,)).fetchall():
         try:
             if json.loads(crypto.dec(body)).get(field) == value:
                 out.append(i)

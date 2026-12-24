@@ -23,13 +23,14 @@ import test_series as made   # noqa: E402  (its records and ten years; the app i
 os.environ.clear()
 os.environ.update(ENV)
 
-from server import clock, db as dbm, labmap, med_reminders, med_supply, medications, phone, phone_labs, phone_own, phone_type, records, routes_manual, series, units   # noqa: E402
+from server import clock, crypto, db as dbm, labmap, med_reminders, med_supply, medications, phone, phone_labs, phone_own, phone_type, records, routes_manual, series, units   # noqa: E402
 from server.importers import common, csv_labs   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
 NOW, TODAY = "2026-11-20T17:00:00+00:00", "2026-11-20"   # noon in New York, a Friday
 DAY = "2026-11-18"
+SCRAP = crypto.FIELD + "A" * 56   # looks sealed, and opens with no key
 HB = {"test": "Hemoglobin", "value": "11.4", "unit": "g/dL", "low": "11.7", "high": "15.5"}
 
 
@@ -1063,6 +1064,51 @@ class OwnMedication(unittest.TestCase):
             r = inside(method, at, {"name": "Fictinol", "start": "2026-11-01", "was": ""} if method == "PUT" else None)
             self.assertEqual((r.status_code, r.json()), (409, {"detail": phone_own.DAMAGED, "field": None}))
         self.assertEqual(self.left(pid)["med_entries"], 1)
+
+    def test_a_dose_the_index_lacks(self):
+        """A wrong index never hides a logged dose: the medication stays, by its page and by its Remove."""
+        pid = profile("Index")
+        at, page = self.one(pid)
+        dose = inside("GET", page).json()["log"]["dose"]
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": dose["id"], "state": "taken", "seen": dose["seen"]}).status_code, 201)
+        whole = made.DB.execute("SELECT sql FROM sqlite_master WHERE name='med_doses_profile'").fetchone()[0]
+
+        def says(sql):
+            made.DB.execute("PRAGMA writable_schema=ON")
+            made.DB.execute("UPDATE sqlite_master SET sql=? WHERE name='med_doses_profile'", (sql,))
+            made.DB.execute("PRAGMA writable_schema=RESET")
+        says(whole + " WHERE profile_id < 0")   # made again as one of no row, then said to be of them all
+        made.DB.execute("REINDEX med_doses_profile")
+        says(whole)
+        try:
+            self.assertIsNone(made.DB.execute("SELECT 1 FROM med_doses INDEXED BY med_doses_profile WHERE profile_id=?", (pid,)).fetchone())
+            own = self.own(page)
+            self.assertEqual(own["remove"], {"asks": None, "refused": phone_own.DOSED + phone_own.END_IT})
+            r = inside("DELETE", at)
+            self.assertEqual((r.status_code, r.json()["detail"], self.left(pid)["med_entries"]), (409, phone_own.DOSED + phone_own.END_IT, 1))
+        finally:
+            made.DB.execute("REINDEX med_doses_profile")
+
+    def test_beside_a_damaged_record(self):
+        """What can't be told of its journal entries for another's damage: nothing is changed, and that's what is said."""
+        pid = profile("Beside")
+        (at, page), (other, _) = self.one(pid), self.one(pid, name="Otheramide")
+        with dbm.transaction(made.DB):
+            made.DB.execute("INSERT INTO journal(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'me', 1)", (pid, records._enc({"kind": "side_effect", "t": "2026-11-05T10:00", "title": "Rash", "med": "Fictinol"}), made.UID))
+            records._bump(made.DB, pid)
+        own = self.own(page)
+        with dbm.transaction(made.DB):
+            made.DB.execute("UPDATE med_entries SET body=? WHERE id=?", (SCRAP, int(other.rsplit("/", 1)[1]),))
+            records._bump(made.DB, pid)
+        was = made.DB.execute("SELECT * FROM med_entries WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
+        for name, said in (("Beside", "Some of Beside's records can't be read, so nothing was changed. Save what can be read, or bring back a backup."),
+                           (None, "Some of the records on this phone can't be read, so nothing was changed. Save what can be read, or bring back a backup.")):
+            if name is None:
+                made.DB.execute("UPDATE profiles SET name='' WHERE id=?", (pid,))
+            for method, sent in (("PUT", {**own["fields"], "name": "Fictizole", "was": own["was"]}), ("DELETE", None)):
+                r = inside(method, at, sent)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": said, "damaged": True}), method)
+        self.assertEqual([tuple(r) for r in made.DB.execute("SELECT * FROM med_entries WHERE profile_id=? ORDER BY id", (pid,))], [tuple(r) for r in was])
 
     def test_only_ones_own(self):
         """Not a change to the records' own, one that's gone, or another profile's."""
