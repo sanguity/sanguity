@@ -857,7 +857,7 @@ class PageWords(unittest.TestCase):
         code = src[src.index("  const ON_BODY = "):src.index("  const cap = s =>")].replace("const ON_BODY", "var ON_BODY").replace("const importLinks", "var importLinks")
         got = page_js("""[{bp_readings: 3}, {watch_days: 2, temp_readings: 1}, {glucose_readings: 4, results: 2}, {watch_days: 2, workouts: 1}, {results: 5}, {}].map(c => importLinks(c).map(l => l.join(": ")))""",
                       [], "var counted = c => Object.keys(c).map(k => ({k, n: c[k]}));" + code)
-        body, line = "health: See the readings on Body and activity", "timeline: See them on the timeline"
+        body, line = "health: See the readings", "timeline: See them on the timeline"
         self.assertEqual(got, [[body], [body], [line, body], [line, body], [line], [line]])
 
     def test_each_link_opens_where_the_records_are(self):   # home readings aren't in the timeline: they're on Body and activity

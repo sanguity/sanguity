@@ -617,7 +617,7 @@
   const ON_BODY = new Set(["watch_days", "bp_readings", "temp_readings", "glucose_readings", "cgm_days"]);
   const importLinks = c => {
     const all = counted(c), body = all.some(x => ON_BODY.has(x.k));
-    return [(!body || all.some(x => !ON_BODY.has(x.k))) && ["timeline", "See them on the timeline"], body && ["health", "See the readings on Body and activity"]].filter(Boolean);
+    return [(!body || all.some(x => !ON_BODY.has(x.k))) && ["timeline", "See them on the timeline"], body && ["health", "See the readings"]].filter(Boolean);
   };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   // a kind's icon in its colour, by its colour attribute (SVG's presentation of color: the CSS's currentColor, .imp-k)
