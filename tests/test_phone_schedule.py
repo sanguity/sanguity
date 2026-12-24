@@ -282,19 +282,49 @@ class Set(Case):
         x = ask("PUT", pid, {**x, "asneeded": False, "times": at("08:00"), "on": True}, x["id"]).json()["lines"][0]
         self.refused(ask("PUT", pid, {**x, "was": old["was"], "on": False}, x["id"]), 409, phone_schedule.CHANGED)
 
+    ONE_NEW = "You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM. If that's the same dose at a new time, mark 9:00 PM Skipped. If it's another dose, leave it."
+    SOME_NEW = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of these is the same dose at a new time, mark that one Skipped. Leave the others."
+
+    def says(self, had, *at_):
+        """The whole sentence for what was logged and the new times, two of one time given twice."""
+        if len(at_) == 1:
+            return self.ONE_NEW.replace("the 8:00 AM dose", had).replace("9:00 PM", at_[0])
+        return self.SOME_NEW.replace("the 8:00 AM dose", had).replace("1:00 PM and 9:00 PM", phone_meds._and(list(dict.fromkeys(at_))))
+
+    def after(self, r, done="Schedule saved."):
+        """What an answer says after what was done, "" for nothing more."""
+        said = r.json()["done_said"].replace("\u00a0", " ")
+        self.assertTrue(said == done or said.startswith(done + " You logged "), said)
+        return said[len(done) + 1:]
+
+    def move(self, pid, *times, i=0, **more):
+        """What's said once line i has these times."""
+        x = of(pid)["lines"][i]
+        return self.after(ask("PUT", pid, {**x, "times": at(*times), **more}, x["id"]))
+
+    def added(self, pid, *times):
+        return self.after(ask("POST", pid, {**of(pid)["new"], "times": at(*times)}))
+
     def moved(self, times, logged, to, days=DAILY, states=None):
         """What's said once a line's times are changed, with those logged taken today at their own time; and the profile."""
         pid = made.simple(times)
         for hm in logged:
             made.dose(pid, KEY, f"2026-12-11T{hm}", (states or {}).get(hm, "taken"), slot=hm)
-        x = of(pid)["lines"][0]
-        got = ask("PUT", pid, {**x, "times": at(*to), "days": days}, x["id"]).json()
-        self.assertTrue(got["done_said"].startswith("Schedule saved."), got)
-        return got["done_said"][len("Schedule saved."):].strip().replace("\u00a0", " "), pid
+        return self.move(pid, *to, days=days), pid
+
+    def test_the_words_hold_whether_it_was_moved_or_dropped(self):
+        """8:00 logged and taken off as 20:00 moves to 21:00, or a dose logged before there was a schedule: the new one may be
+        another dose, so the words tell it from the one logged, and say to leave it."""
+        self.assertEqual(self.moved(["08:00", "20:00"], ["08:00"], ["21:00"])[0], self.ONE_NEW)
+        self.assertEqual(self.moved(["08:00"], ["08:00"], ["13:00", "21:00"])[0], self.SOME_NEW)
+        pid = made.simple(None)
+        made.dose(pid, KEY, "2026-12-11T08:00")
+        self.assertEqual(self.added(pid, "21:00"), "You logged a dose at 8:00 AM today, and Today now also has one at 9:00 PM. "
+                         "If that's the same dose at a new time, mark 9:00 PM Skipped. If it's another dose, leave it.")
 
     def test_a_dose_logged_and_then_another_time(self):
         """8:00 logged, then the line moved to 9:30: Today asks again, and the answer says so."""
-        ends = "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."
+        ends = self.says("the 8:00 AM dose", "9:30 AM")
         said, pid = self.moved(["08:00"], ["08:00"], ["09:30"])
         self.assertEqual((said, [t["at"] for t in meds_of(pid)["today"] if not t["state"]]), (ends, ["09:30"]))
         pid = made.simple(("08:00",))
@@ -302,24 +332,86 @@ class Set(Case):
         x = of(pid)["lines"][0]
         sent = {**x, "times": at("09:30")}
         for _ in range(2):   # and sent again, its answer lost
-            self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"].replace("\u00a0", " "), "Schedule saved. " + ends, "by the time it was for")
+            self.assertEqual(self.after(ask("PUT", pid, sent, x["id"])), ends, "by the time it was for")
         with now("2026-12-12T09:00"):   # but not once another day has come
             self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved.")
 
-    def test_only_the_dose_that_lost_its_row_and_the_new_times(self):
-        for times, logged, to, said in (
-                (["08:00", "20:00"], ["08:00"], ["09:30", "21:00"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM and 9:00 PM. If you've had any of them, mark it Skipped."),
-                (["08:00", "20:00"], ["08:00"], ["09:30", "20:00"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."),
-                (["08:00", "13:00", "20:00"], ["13:00"], ["09:00", "14:00", "21:00"],
-                 "You already logged the 1:00 PM dose today, and Today now also asks for 9:00 AM, 2:00 PM and 9:00 PM. If you've had any of them, mark it Skipped."),
-                (["08:00", "11:00", "20:00"], ["08:00", "11:00"], ["11:00", "09:30", "20:00"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."),
-                (["08:00", "11:00"], ["08:00", "11:00"], ["21:00", "21:00"], "You already logged the 8:00 AM and 11:00 AM doses today, and Today now also asks for 2 doses at 9:00 PM. If you've had any of them, mark it Skipped."),
-                (["08:00", "08:00"], ["08:00", "08:00"], ["09:30"], "You already logged the 8:00 AM doses today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."),
-                (["08:00", "09:30"], ["08:00", "09:30"], ["09:30", "09:30"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped.")):
-            self.assertEqual(self.moved(times, logged, to)[0], said, (times, logged, to))
+    def test_moved_twice_on_one_day(self):
+        """Said again at the second move, as Today and the reminders ask again, whatever became of the first; not once the dose
+        has its row back."""
+        pid = self.moved(["08:00"], ["08:00"], ["09:30"])[1]
+        made.dose(pid, KEY, "2026-12-11T09:30", "skipped", slot="09:30")
+        self.assertEqual((self.move(pid, "13:00"), due("2026-12-12")), (self.says("the 8:00 AM dose", "1:00 PM"), ["2026-12-11T18:00:00Z"]))
+        self.assertEqual(self.move(pid, "08:00"), "")
+        self.assertEqual(self.move(pid, "08:00", "21:00"), "", "it has its row")
+        pid = self.moved(["08:00", "20:00"], ["08:00"], ["09:30", "20:00"])[1]
+        self.assertEqual(self.move(pid, "09:30", "21:00"), self.ONE_NEW, "another dose moved, which the words leave")
+        self.assertEqual(self.move(pid, "09:30", "21:00", on=False), "", "no new time")
+
+    def test_paused_or_as_needed_between(self):
+        """A line paused, moved and resumed, or As needed for a while: said when its doses come back at another time."""
+        back = "Resumed: its doses are on Today again."
+        for to, said in (("13:00", self.says("the 8:00 AM dose", "1:00 PM")), ("08:00", "")):
+            pid = made.simple(("08:00",))
+            made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+            rid = of(pid)["lines"][0]["id"]
+            self.assertEqual(self.after(ask("PATCH", pid, {"paused": True}, rid), "Paused: its doses leave Today and the counts."), "")
+            self.assertEqual(self.move(pid, to), "", "nothing on Today yet")
+            self.assertEqual(self.after(ask("PATCH", pid, {"paused": False}, rid), back), said)
+            self.assertEqual(self.after(ask("PATCH", pid, {"paused": False}, rid), back), "", "resumed already")
+            pid = made.simple(("08:00",))
+            made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+            self.assertEqual(self.move(pid, asneeded=True), "")
+            self.assertEqual(self.move(pid, to, asneeded=False), said)
+
+    def test_only_the_dose_with_no_row_and_the_new_times(self):
+        eight = "the 8:00 AM dose"
+        for times, logged, to, *said in (
+                (["08:00", "20:00"], ["08:00"], ["09:30", "21:00"], eight, "9:30 AM", "9:00 PM"),
+                (["08:00", "20:00"], ["08:00"], ["09:30", "20:00"], eight, "9:30 AM"),
+                (["08:00", "13:00", "20:00"], ["13:00"], ["09:00", "14:00", "21:00"], "the 1:00 PM dose", "9:00 AM", "2:00 PM", "9:00 PM"),
+                (["08:00", "11:00", "20:00"], ["08:00", "11:00"], ["11:00", "09:30", "20:00"], eight, "9:30 AM"),
+                (["08:00", "11:00"], ["08:00", "11:00"], ["21:00", "21:00"], "the 8:00 AM and 11:00 AM doses", "9:00 PM", "9:00 PM"),
+                (["08:00", "08:00"], ["08:00", "08:00"], ["09:30"], "the 8:00 AM doses", "9:30 AM"),
+                (["08:00", "09:30"], ["08:00", "09:30"], ["09:30", "09:30"], eight, "9:30 AM")):
+            self.assertEqual(self.moved(times, logged, to)[0], self.says(*said), (times, logged, to))
+
+    def test_early_late_and_across_midnight(self):
+        """A dose is named by the time it was for, whenever it was taken; one with no time of its own, by the row it was in."""
+        for times, taken, slot, to, *said in (
+                (["08:00"], "11:00", "08:00", ["09:00"], "the 8:00 AM dose", "9:00 AM"), (["13:00", "20:00"], "11:50", "13:00", ["12:30", "20:00"], "the 1:00 PM dose", "12:30 PM"),
+                (["00:30"], "00:30", "00:30", ["23:30"], "the 12:30 AM dose", "11:30 PM"), (["00:30"], "00:35", None, ["23:30"], "the 12:30 AM dose", "11:30 PM"),
+                (["08:00"], "08:10", None, ["13:00"], "the 8:00 AM dose", "1:00 PM"),
+                (["13:00", "20:00"], "11:50", None, ["13:00", "21:00"]), (["13:00", "20:00"], "11:50", None, ["12:30", "20:00"]),   # (in its row still)
+                (["23:30"], "00:10", None, ["22:00"]), (["23:30"], "00:10", None, ["08:00"])):   # (yesterday's)
+            pid = made.simple(times)
+            made.dose(pid, KEY, f"2026-12-11T{taken}", slot=slot)
+            self.assertEqual(self.move(pid, *to), self.says(*said) if said else "", (times, taken, slot, to))
+        for day, hm, said in (("2026-03-08", "02:30", "the 2:30 AM dose"), ("2026-11-01", "01:30", "the 1:30 AM dose")):   # the nights the clocks change
+            with now(f"{day}T12:00"):
+                pid = made.simple((hm,), since="2026-01-01", start="2026-01-02")
+                made.dose(pid, KEY, f"{day}T{hm}", slot=hm)
+                self.assertEqual(self.move(pid, "13:00"), self.says(said, "1:00 PM"), day)
+
+    def test_two_lines_and_a_dose_logged(self):
+        def two(first, second, **kw):
+            pid = made.simple((first,), **kw)
+            line(pid, KEY, (second,), [ONE])
+            return pid, [x["times"][0]["at"] for x in of(pid)["lines"]]
+        pid, ats = two("08:00", "20:00")
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(self.move(pid, "21:00", i=ats.index("20:00")), "", "8:00 has its row")
+        for i in (0, 1):
+            pid, _ = two("08:00", "08:00")
+            made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+            self.assertEqual(self.move(pid, "21:00", i=i), "", "it has the other's row")
+        for day, said in (("2026-12-10", ""), ("2026-12-11", self.ONE_NEW)):   # a line that ended yesterday, its dose logged then, or today
+            pid, ats = two("08:00", "20:00", until="2026-12-10")
+            made.dose(pid, KEY, f"{day}T08:00", slot="08:00")
+            self.assertEqual(self.move(pid, "21:00", i=ats.index("20:00")), said, day)
 
     def test_when_nothing_is_asked_again(self):
-        """No such words while each dose logged keeps its row, or none is asked for at another time: skipping one then could cost it."""
+        """No such words while each dose logged keeps its row, or none is asked for at another time."""
         for why, *args in (("another dose moved", ["08:00", "20:00"], ["08:00"], ["08:00", "21:00"]), ("only another order", ["08:00", "20:00"], ["08:00"], ["20:00", "08:00"]),
                            ("another amount", ["08:00", "20:00"], ["08:00"], [("08:00", 2, "tablets"), "20:00"]), ("one added", ["08:00"], ["08:00"], ["08:00", "21:00"]),
                            ("one fewer", ["08:00", "20:00"], ["08:00"], ["20:00"]), ("none today", ["08:00"], ["08:00"], ["09:30"], ["mo"]), ("none logged", ["08:00"], [], ["09:30"]),
@@ -329,28 +421,39 @@ class Set(Case):
         made.dose(pid, KEY, "2026-12-10T08:00", slot="08:00")
         bring(pid, listed(med("Calmora 5 mg", "2026-01-01")))
         made.dose(pid, "calmora", "2026-12-11T08:00")
-        x = of(pid)["lines"][0]
-        self.assertEqual(ask("PUT", pid, {**x, "times": at("09:30")}, x["id"]).json()["done_said"], "Schedule saved.", "yesterday's, and another's")
+        self.assertEqual(self.move(pid, "09:30"), "", "yesterday's, and another's")
+        made.dose(pid, KEY, "2026-12-11T10:00")
+        self.assertEqual(self.move(pid, "21:00"), self.says("the 9:30 AM dose", "9:00 PM"), "one with no time of its own is the row's it's in")
+        self.assertEqual(self.move(pid, "22:00"), "", "and in none, an extra dose isn't one moved")
 
     def test_a_dose_logged_and_then_a_new_line(self):
-        """Said only of a dose that was in no row before, and is in none of the new line's."""
-        def added(pid, *times):
-            return ask("POST", pid, {**of(pid)["new"], "times": at(*times)}).json()["done_said"].replace("\u00a0", " ")
-        pid = made.simple(("08:00",))
-        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
-        self.assertEqual(added(pid, "21:00"), "Schedule saved.", "it has its row")
-        for logged, times, said in ((["08:00"], ["21:00"], "You already logged a dose at 8:00 AM today, and Today now also asks for 9:00 PM. If you've had that one, mark it Skipped."),
-                                    (["06:00", "11:30"], ["21:00", "22:00"], "You already logged doses at 6:00 AM and 11:30 AM today, and Today now also asks for 9:00 PM and 10:00 PM. If you've had any of them, mark it Skipped."),
-                                    (["08:00"], ["08:00", "21:00"], None), ([], ["21:00"], None)):
+        """Said of a dose in no row then, by the time it was for, or was taken where it was for none."""
+        for logged, times, *said in ((["08:00"], ["21:00"], "a dose at 8:00 AM", "9:00 PM"), (["06:00", "11:30"], ["21:00", "22:00"], "doses at 6:00 AM and 11:30 AM", "9:00 PM", "10:00 PM"),
+                                     (["08:00"], ["08:00", "21:00"]), ([], ["21:00"])):
             pid = made.simple(None)
             for hm in logged:
                 made.dose(pid, KEY, f"2026-12-11T{hm}")
-            self.assertEqual(added(pid, *times), "Schedule saved." + (" " + said if said else ""), (logged, times))
+            self.assertEqual(self.added(pid, *times), self.says(*said) if said else "", (logged, times))
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(self.added(pid, "20:00"), "", "it has its row")
+        made.dose(pid, KEY, "2026-12-11T10:00")
+        self.assertEqual(self.added(pid, "21:00"), self.says("a dose at 10:00 AM", "9:00 PM"), "the extra one alone")
+        x = next(x for x in of(pid)["lines"] if x["times"][0]["at"] == "08:00")
+        ask("DELETE", pid, rid=x["id"])   # and with 8:00's line gone, both
+        self.assertEqual(self.added(pid, "22:00"), self.says("the 8:00 AM dose and a dose at 10:00 AM", "10:00 PM"))
+        pid = self.moved(["08:00"], ["08:00"], ["09:30"])[1]
+        made.dose(pid, KEY, "2026-12-11T09:30", "skipped", slot="09:30")
+        self.assertEqual(self.added(pid, "21:00"), self.ONE_NEW, "one moved before")
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        ask("DELETE", pid, rid=of(pid)["lines"][0]["id"])
+        self.assertEqual(self.added(pid, "13:00"), self.says("the 8:00 AM dose", "1:00 PM"), "a line removed and made anew")
         pid = made.simple(("23:30",))
-        made.dose(pid, KEY, "2026-12-11T00:05")   # yesterday's 23:30, which has its row
-        self.assertEqual(added(pid, "13:00"), "Schedule saved.")
+        made.dose(pid, KEY, "2026-12-11T00:10")   # yesterday's 23:30, which has its row
+        self.assertEqual(self.added(pid, "13:00"), "")
         made.dose(pid, KEY, "2026-12-11T08:00", "skipped")
-        self.assertEqual(added(pid, "14:00"), "Schedule saved.", "none taken")
+        self.assertEqual(self.added(pid, "14:00"), "", "none taken")
 
     def test_24_times_a_day(self):
         pid = made.simple(None)
