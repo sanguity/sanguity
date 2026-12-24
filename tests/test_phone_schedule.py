@@ -282,53 +282,75 @@ class Set(Case):
         x = ask("PUT", pid, {**x, "asneeded": False, "times": at("08:00"), "on": True}, x["id"]).json()["lines"][0]
         self.refused(ask("PUT", pid, {**x, "was": old["was"], "on": False}, x["id"]), 409, phone_schedule.CHANGED)
 
-    def test_a_dose_logged_and_then_another_time(self):
-        """8:00 logged, then the line moved to 9:30, or a second line added: Today asks again, and the answer says so."""
-        ends = "You already logged a dose today at 8:00\u00a0AM. Today now also asks for 9:30\u00a0AM: if that's the same dose, mark it Skipped."
-        for way in ("PUT", "POST"):
-            pid = made.simple(("08:00",))
-            made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
-            x = of(pid)["lines"][0]
-            sent = {**x, "times": at("09:30")}
-            got = ask(way, pid, sent, x["id"] if way == "PUT" else None).json()
-            self.assertEqual((got["done_said"], [t["at"] for t in got["today"] if not t["state"]]), ("Schedule saved. " + ends, ["09:30"]), way)
-            if way == "PUT":   # and sent again, its answer lost, but not once another day has come
-                self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved. " + ends)
-                with now("2026-12-12T09:00"):
-                    self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved.")
+    def moved(self, times, logged, to, days=DAILY, states=None):
+        """What's said once a line's times are changed, with those logged taken today at their own time; and the profile."""
+        pid = made.simple(times)
+        for hm in logged:
+            made.dose(pid, KEY, f"2026-12-11T{hm}", (states or {}).get(hm, "taken"), slot=hm)
+        x = of(pid)["lines"][0]
+        got = ask("PUT", pid, {**x, "times": at(*to), "days": days}, x["id"]).json()
+        self.assertTrue(got["done_said"].startswith("Schedule saved."), got)
+        return got["done_said"][len("Schedule saved."):].strip().replace("\u00a0", " "), pid
 
-    def test_more_than_one_of_each(self):
-        pm = "\u00a0PM"
-        for logged, times, said in (
-                (["08:00"], ["09:30", "21:00"], "You already logged a dose today at 8:00\u00a0AM. Today now also asks for 9:30\u00a0AM and 9:00" + pm + ": if one of them is the same dose, mark it Skipped."),
-                (["08:00", "11:00"], ["21:00"], "You already logged 2 doses today, at 8:00\u00a0AM and 11:00\u00a0AM. Today now also asks for 9:00" + pm + ": if that's one of those doses, mark it Skipped."),
-                (["08:00", "11:00"], ["09:30", "21:00", "21:00"], "You already logged 2 doses today, at 8:00\u00a0AM and 11:00\u00a0AM. Today now also asks for 9:30\u00a0AM and 2 doses at 9:00" + pm
-                 + ": if any of them is one of those doses, mark it Skipped."),
-                (["08:00", "08:00"], ["09:30"], "You already logged 2 doses today, at 8:00\u00a0AM. Today now also asks for 9:30\u00a0AM: if that's one of those doses, mark it Skipped.")):
-            pid = made.simple(logged)
-            for hm in logged:
-                made.dose(pid, KEY, f"2026-12-11T{hm}", slot=hm)
-            x = of(pid)["lines"][0]
-            self.assertEqual(ask("PUT", pid, {**x, "times": at(*times)}, x["id"]).json()["done_said"], "Schedule saved. " + said)
+    def test_a_dose_logged_and_then_another_time(self):
+        """8:00 logged, then the line moved to 9:30: Today asks again, and the answer says so."""
+        ends = "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."
+        said, pid = self.moved(["08:00"], ["08:00"], ["09:30"])
+        self.assertEqual((said, [t["at"] for t in meds_of(pid)["today"] if not t["state"]]), (ends, ["09:30"]))
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:20", "late", slot="08:00")
+        x = of(pid)["lines"][0]
+        sent = {**x, "times": at("09:30")}
+        for _ in range(2):   # and sent again, its answer lost
+            self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"].replace("\u00a0", " "), "Schedule saved. " + ends, "by the time it was for")
+        with now("2026-12-12T09:00"):   # but not once another day has come
+            self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved.")
+
+    def test_only_the_dose_that_lost_its_row_and_the_new_times(self):
+        for times, logged, to, said in (
+                (["08:00", "20:00"], ["08:00"], ["09:30", "21:00"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM and 9:00 PM. If you've had any of them, mark it Skipped."),
+                (["08:00", "20:00"], ["08:00"], ["09:30", "20:00"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."),
+                (["08:00", "13:00", "20:00"], ["13:00"], ["09:00", "14:00", "21:00"],
+                 "You already logged the 1:00 PM dose today, and Today now also asks for 9:00 AM, 2:00 PM and 9:00 PM. If you've had any of them, mark it Skipped."),
+                (["08:00", "11:00", "20:00"], ["08:00", "11:00"], ["11:00", "09:30", "20:00"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."),
+                (["08:00", "11:00"], ["08:00", "11:00"], ["21:00", "21:00"], "You already logged the 8:00 AM and 11:00 AM doses today, and Today now also asks for 2 doses at 9:00 PM. If you've had any of them, mark it Skipped."),
+                (["08:00", "08:00"], ["08:00", "08:00"], ["09:30"], "You already logged the 8:00 AM doses today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped."),
+                (["08:00", "09:30"], ["08:00", "09:30"], ["09:30", "09:30"], "You already logged the 8:00 AM dose today, and Today now also asks for 9:30 AM. If you've had that one, mark it Skipped.")):
+            self.assertEqual(self.moved(times, logged, to)[0], said, (times, logged, to))
 
     def test_when_nothing_is_asked_again(self):
-        """No such words with none logged today, none newly open, one that was skipped, or another medication's."""
-        def saved(pid, **change):
-            x = of(pid)["lines"][0]
-            return ask("PUT", pid, {**x, **change}, x["id"]).json()["done_said"]
-        pid = made.simple(("08:00", "20:00"))
+        """No such words while each dose logged keeps its row, or none is asked for at another time: skipping one then could cost it."""
+        for why, *args in (("another dose moved", ["08:00", "20:00"], ["08:00"], ["08:00", "21:00"]), ("only another order", ["08:00", "20:00"], ["08:00"], ["20:00", "08:00"]),
+                           ("another amount", ["08:00", "20:00"], ["08:00"], [("08:00", 2, "tablets"), "20:00"]), ("one added", ["08:00"], ["08:00"], ["08:00", "21:00"]),
+                           ("one fewer", ["08:00", "20:00"], ["08:00"], ["20:00"]), ("none today", ["08:00"], ["08:00"], ["09:30"], ["mo"]), ("none logged", ["08:00"], [], ["09:30"]),
+                           ("a skipped one", ["08:00"], ["08:00"], ["09:30"], DAILY, {"08:00": "skipped"})):
+            self.assertEqual(self.moved(*args)[0], "", why)
+        pid = made.simple(("08:00",))
         made.dose(pid, KEY, "2026-12-10T08:00", slot="08:00")
         bring(pid, listed(med("Calmora 5 mg", "2026-01-01")))
         made.dose(pid, "calmora", "2026-12-11T08:00")
-        self.assertEqual(saved(pid, times=at("09:30")), "Schedule saved.", "yesterday's, and another's")
-        pid = made.simple(("08:00", "20:00"))
-        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
-        self.assertEqual(saved(pid, times=at(("08:00", 2, "tablets"), "20:00")), "Schedule saved.", "another amount")
-        self.assertEqual(saved(pid, times=at("08:00")), "Schedule saved.", "one fewer")
-        self.assertEqual(saved(pid, times=at("08:00", "20:00"), days=["mo"]), "Schedule saved.", "none today")
+        x = of(pid)["lines"][0]
+        self.assertEqual(ask("PUT", pid, {**x, "times": at("09:30")}, x["id"]).json()["done_said"], "Schedule saved.", "yesterday's, and another's")
+
+    def test_a_dose_logged_and_then_a_new_line(self):
+        """Said only of a dose that was in no row before, and is in none of the new line's."""
+        def added(pid, *times):
+            return ask("POST", pid, {**of(pid)["new"], "times": at(*times)}).json()["done_said"].replace("\u00a0", " ")
         pid = made.simple(("08:00",))
-        made.dose(pid, KEY, "2026-12-11T08:00", "skipped", slot="08:00")
-        self.assertEqual(saved(pid, times=at("09:30")), "Schedule saved.", "none taken")
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(added(pid, "21:00"), "Schedule saved.", "it has its row")
+        for logged, times, said in ((["08:00"], ["21:00"], "You already logged a dose at 8:00 AM today, and Today now also asks for 9:00 PM. If you've had that one, mark it Skipped."),
+                                    (["06:00", "11:30"], ["21:00", "22:00"], "You already logged doses at 6:00 AM and 11:30 AM today, and Today now also asks for 9:00 PM and 10:00 PM. If you've had any of them, mark it Skipped."),
+                                    (["08:00"], ["08:00", "21:00"], None), ([], ["21:00"], None)):
+            pid = made.simple(None)
+            for hm in logged:
+                made.dose(pid, KEY, f"2026-12-11T{hm}")
+            self.assertEqual(added(pid, *times), "Schedule saved." + (" " + said if said else ""), (logged, times))
+        pid = made.simple(("23:30",))
+        made.dose(pid, KEY, "2026-12-11T00:05")   # yesterday's 23:30, which has its row
+        self.assertEqual(added(pid, "13:00"), "Schedule saved.")
+        made.dose(pid, KEY, "2026-12-11T08:00", "skipped")
+        self.assertEqual(added(pid, "14:00"), "Schedule saved.", "none taken")
 
     def test_24_times_a_day(self):
         pid = made.simple(None)

@@ -10,7 +10,7 @@ A line set or changed on a phone is saved with the phone's own zone, or with non
 times are the phone's clock whichever (phone_reminders.py).
 
 A dose logged goes with the time it was logged for, so with that time changed Today asks for the new one, as on the web page.
-A phone reminds of it too, so the answer then says that a dose is logged already (_asks_again).
+A phone reminds of it too, so the answer then says which dose is logged already (_asks_again).
 
 A line whose medication isn't listed any more (its import undone, or hidden) is found by the same name as before, and can only be
 removed: it gives no doses until the medication is there again.
@@ -21,7 +21,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import activity, db as dbm, med_reminders as mr, phone_meds, settings, stale
+from . import activity, db as dbm, household, med_reminders as mr, phone_meds, settings, stale
 from .importers.common import number_text
 
 NO_LINE = "No such reminder."   # as routes_meds
@@ -170,25 +170,42 @@ def _times(times):
     return phone_meds._and([(f"{n[t]} doses at " if n[t] > 1 else "") + phone_meds._hm_said(t) for t in sorted(n)])
 
 
-def _asks_again(before, after):
-    """What's said once a line is added or changed, when a dose of the medication was logged as taken today and today now has one
-    open at a time it hadn't: they may be the same dose. "" when not. before, after: the _Schedule then and now."""
-    def still(sch):
-        return Counter(r["at"] for r in phone_meds._today(sch.b)["today"] if r["key"] == phone_meds.ref(sch.key) and not r["state"])
-    more = list((still(after) - still(before)).elements())
-    had = [d["t"][11:16] for d in after.b.doses.get(after.key, []) if d["t"][:10] == after.b.iso and d["status"] != "skipped"]
+def _on_today(sch):
+    """(the times today's rows have, those of the ones still open, the time of its row for each dose taken today that has one
+    there, each dose taken today that has none on any day), a dose as (id, when)."""
+    b, m = sch.b, sch.m
+    if m is None or not household.started(m, b.iso):   # none of it is on Today
+        return Counter(), Counter(), {}, set()
+    sched, got, other = phone_meds._matched(b, m, b.iso)
+    rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
+    taken = lambda d: d is not None and d["t"][:10] == b.iso and d["status"] != "skipped"   # noqa: E731
+    return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), {(d["id"], d["t"]): at for at, d in rows if taken(d)}, \
+        {(d["id"], d["t"]) for d in other if taken(d)}
+
+
+def _asks_again(before, after, new):
+    """What's said once a line is changed, or added (new), when that put a row on today for a dose that may have been taken: ""
+    unless a dose taken today is in no row now, having lost its own by the change (or, for a new line, having had none), and
+    there's an open one at a time there wasn't. It names those alone, never a dose that still has its row: skipping one for
+    that could cost a dose. before, after: the _Schedule then and now."""
+    (was, _, rowed, loose), (rows, still, _, now_loose) = _on_today(before), _on_today(after)
+    more = list(((rows - was) & still).elements())
+    if new:
+        had = sorted(t[11:16] for _, t in loose & now_loose)
+    else:
+        had = sorted(at for d, at in rowed.items() if d in now_loose)
     if not (more and had):
         return ""
+    times = phone_meds._and([phone_meds._hm_said(t) for t in sorted(set(had))])
     one = len(had) == 1
-    said = f"a dose today at {_times(had)}" if one else f"{len(had)} doses today, at {phone_meds._and([phone_meds._hm_said(t) for t in sorted(set(had))])}"
-    same = ("that's" if len(more) == 1 else "one of them is" if one else "any of them is") + (" the same dose" if one else " one of those doses")
-    return f" You already logged {said}. Today now also asks for {_times(more)}: if {same}, mark it Skipped."
+    said = f"{'a dose' if one else 'doses'} at {times} today" if new else f"the {times} {'dose' if one else 'doses'} today"
+    return f" You already logged {said}, and Today now also asks for {_times(more)}. If you've had {'that one' if len(more) == 1 else 'any of them'}, mark it Skipped."
 
 
-def _saved(db, pid, s, name, before):
+def _saved(db, pid, s, name, before, new=False):
     """The answer once a line is added or changed."""
     after = _Schedule(db, pid, s["id"], name)
-    return {**after.now(), "done_said": SAVED + _asks_again(before, after)}
+    return {**after.now(), "done_said": SAVED + _asks_again(before, after, new)}
 
 
 def _done(db, pid, s, name, said, was):
@@ -221,7 +238,7 @@ def add(db, pid, s, ip, name, sent):
     with dbm.transaction(db):
         mr.add(db, pid, s, r, on)
         _log(db, s, pid, ip, "reminder.add", r)
-    return _saved(db, pid, s, name, sch)
+    return _saved(db, pid, s, name, sch, new=True)
 
 
 def _as_saved(db, pid, rid, r, on):

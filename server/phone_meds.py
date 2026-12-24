@@ -222,15 +222,19 @@ def _ids(b, m, day):
     return [d["id"] for d in b.doses.get(m["key"], []) if d["id"] is not None and d["t"][:10] == day]
 
 
+def _matched(b, m, day):
+    """(the doses its schedule gives on the day and those beside it, [("YYYY-MM-DDTHH:MM", amount)], the dose logged for each or
+    None, those logged for none): a dose across midnight is the one it's nearest."""
+    around = [date.fromisoformat(day) + timedelta(days=n) for n in (-1, 0, 1)]
+    near, mine = {d.isoformat() for d in around}, b.lines_of(m)
+    sched = [(f"{d.isoformat()}T{at}", a or {}) for d in around for at, a in med_log.scheduled(mine, d, m.get("stop"), m["gaps"], m.get("start"))]
+    return sched, *med_log.match(sched, [d for d in b.doses.get(m["key"], []) if d["t"][:10] in near])
+
+
 def _scheduled(b, m, day, page=False):
     """(the rows with a time its schedule gives on the day, in words, the doses logged that day that are none of theirs);
     page: as its own page's, for yesterday. The phone's reminders ask it which doses are logged (phone_reminders.py)."""
-    mid = date.fromisoformat(day)
-    around = [mid + timedelta(days=n) for n in (-1, 0, 1)]   # a dose across midnight is the one it's nearest
-    near = {d.isoformat() for d in around}
-    mine = b.lines_of(m)
-    sched = [(f"{d.isoformat()}T{at}", a or {}) for d in around for at, a in med_log.scheduled(mine, d, m.get("stop"), m["gaps"], m.get("start"))]
-    got, other = med_log.match(sched, [d for d in b.doses.get(m["key"], []) if d["t"][:10] in near])
+    sched, got, other = _matched(b, m, day)
     on = [(at[11:], a, d) for (at, a), d in zip(sched, got) if at[:10] == day]
     seen, nth, rows = _ids(b, m, day), {}, []
     for at, a, d in on:
