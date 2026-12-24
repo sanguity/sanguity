@@ -311,15 +311,25 @@ class Set(Case):
         return said[len(done) + 1:]
 
     def move(self, pid, *times, i=0, **more):
-        """What's said once line i has these times."""
+        """What's to say of Today once line i is removed and set anew with these times, beside Today before both."""
+        def there():
+            with database() as db:
+                return phone_schedule._Schedule(db, pid, mode.person_id(), phone_meds.ref(KEY))
+        x, before = of(pid)["lines"][i], there()
+        self.assertEqual(ask("DELETE", pid, rid=x["id"]).status_code, 200)
+        self.assertEqual(ask("POST", pid, {**x, "times": at(*times), **more}).status_code, 201)
+        return phone_schedule._asks_again(before, there()).replace("\u00a0", " ").strip()
+
+    def changed(self, pid, *times, i=0, **more):
+        """The answer once line i has these times."""
         x = of(pid)["lines"][i]
-        return self.after(ask("PUT", pid, {**x, "times": at(*times), **more}, x["id"]))
+        return ask("PUT", pid, {**x, "times": at(*times), **more}, x["id"])
 
     def added(self, pid, *times):
         return self.after(ask("POST", pid, {**of(pid)["new"], "times": at(*times)}))
 
     def moved(self, times, logged, to, days=DAILY, states=None):
-        """What's said once a line's times are changed, with those logged taken today at their own time; and the profile."""
+        """What's said once a line is set anew with other times, with those logged taken today at their own time; and the profile."""
         pid = made.simple(times)
         for hm in logged:
             made.dose(pid, KEY, f"2026-12-11T{hm}", (states or {}).get(hm, "taken"), slot=hm)
@@ -346,8 +356,7 @@ class Set(Case):
         line(pid, KEY, ("11:00",), [ONE])
         for hm in both:
             made.dose(pid, KEY, f"2026-12-11T{hm}", slot=hm)
-        ats = [x["times"][0]["at"] for x in of(pid)["lines"]]
-        self.assertEqual([self.move(pid, "21:00", i=ats.index(hm)) for hm in both], [self.ONE_NEW, self.BOTH_BESIDE])
+        self.assertEqual([self.move(pid, "21:00", i=[x["times"][0]["at"] for x in of(pid)["lines"]].index(hm)) for hm in both], [self.ONE_NEW, self.BOTH_BESIDE])
 
     def test_moved_beside_another_at_that_time(self):
         """One dose logged and two open at 9:00 PM: one of them is to be marked, not both."""
@@ -363,18 +372,70 @@ class Set(Case):
             self.assertEqual(self.move(pid, "21:00", i=[x["times"][0]["at"] for x in of(pid)["lines"]].index("08:00")), said, status)
 
     def test_a_dose_logged_and_then_another_time(self):
-        """8:00 logged, then the line moved to 9:30: Today asks again, and the answer says so."""
+        """8:00 logged, then a line at 9:30 in its place: Today asks again, and the answer says so."""
         ends = self.says("the 8:00 AM dose", "9:30 AM")
         said, pid = self.moved(["08:00"], ["08:00"], ["09:30"])
         self.assertEqual((said, [t["at"] for t in meds_of(pid)["today"] if not t["state"]]), (ends, ["09:30"]))
         pid = made.simple(("08:00",))
         made.dose(pid, KEY, "2026-12-11T08:20", "late", slot="08:00")
-        x = of(pid)["lines"][0]
-        sent = {**x, "times": at("09:30")}
+        self.assertEqual(self.move(pid, "09:30"), ends, "by the time it was for")
+
+    TOMORROW = "Schedule saved. It counts from tomorrow: today's dose is already logged."
+
+    def test_a_change_counts_from_today(self):
+        """New times, amounts or days: the days before keep the line they had, as one that ended, with what was taken of them."""
+        for change, said in (({"times": at(("09:30", 1, "tablet"))}, "1 tablet at 9:30 AM every day"), ({"times": at(("08:00", 2, "tablets"))}, "2 tablets at 8:00 AM every day"),
+                             ({"days": ["fr"]}, "1 tablet at 8:00 AM on Fri"), ({"asneeded": True}, None)):
+            with self.subTest(change):
+                pid = made.simple(("08:00",))
+                made.dose(pid, KEY, "2026-12-09T08:00", slot="08:00")
+                x, week = of(pid)["lines"][0], meds_of(pid)["week_said"]
+                r = ask("PUT", pid, {**x, **change}, x["id"])
+                got, (new, before) = r.json(), r.json()["lines"]
+                self.assertEqual((r.status_code, got["done_said"]), (200, "Schedule saved."))
+                self.assertEqual((new["id"], new["from"], new["until"], new["on"]), (x["id"], "2026-12-11", None, x["on"] and not change.get("asneeded", False)))
+                if said:
+                    self.assertEqual(new["said"].replace("\u00a0", " "), said + ", from Dec 11, 2026, no end date")
+                    self.assertEqual([t["at"] for t in got["today"]], [new["times"][0]["at"]])
+                    self.assertEqual(got["week_said"], week, "the days before are counted as they were")
+                self.assertEqual({k: before[k] for k in ("times", "days", "from", "until", "state", "state_said", "can")},
+                                 {**{k: x[k] for k in ("times", "days", "from")}, "until": "2026-12-10", "state": "ended", "state_said": "Ended Dec 10, 2026", "can": ["edit", "remove"]})
+                self.assertEqual(got["lines"], of(pid)["lines"])
+
+    def test_a_change_after_todays_dose_counts_from_tomorrow(self):
+        """Today keeps the line it had, with what's logged and what's still open, so no one is asked for that dose again."""
+        pid = made.simple(("08:00", "20:00"))
+        made.dose(pid, KEY, "2026-12-11T08:20", "late", slot="08:00")
+        x, today = of(pid)["lines"][0], meds_of(pid)["today"]
+        sent = {**x, "times": at("09:30", "21:00")}
         for _ in range(2):   # and sent again, its answer lost
-            self.assertEqual(self.after(ask("PUT", pid, sent, x["id"])), ends, "by the time it was for")
-        with now("2026-12-12T09:00"):   # but not once another day has come
-            self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved.")
+            got = ask("PUT", pid, sent, x["id"]).json()
+            self.assertEqual((got["done_said"], [t["at"] for t in got["today"]], [(y["from"], y["until"]) for y in got["lines"]]),
+                             (self.TOMORROW, ["08:00", "20:00"], [("2026-12-12", None), ("2026-12-01", "2026-12-11")]))
+            self.assertEqual([{**t, "id": 0} for t in got["today"]], [{**t, "id": 0} for t in today])
+        self.assertEqual(due(), ["2026-12-12T01:00:00Z", "2026-12-12T14:30:00Z"], "tonight's 8:00 PM, then the new times")
+        self.assertEqual(self.after(self.changed(pid, "10:00")), "", "changed again before it began: in its place")
+        self.assertEqual([y["from"] for y in of(pid)["lines"]], ["2026-12-12", "2026-12-01"])
+        with now("2026-12-12T09:00"):   # another day: changed since, and what was said yesterday isn't said again
+            self.refused(ask("PUT", pid, sent, x["id"]), 409, phone_schedule.CHANGED)
+
+    def test_the_last_day_of_a_line(self):
+        """Its dose of today logged, it's given an end today with other times: today as it was, and nothing after."""
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        x = of(pid)["lines"][0]
+        for _ in range(2):
+            got = ask("PUT", pid, {**x, "times": at("09:30"), "until": "2026-12-11"}, x["id"]).json()
+            self.assertEqual((got["done_said"], [(y["times"][0]["at"], y["from"], y["until"]) for y in got["lines"]]), ("Schedule saved.", [("08:00", "2026-12-01", "2026-12-11")]))
+
+    def test_a_change_goes_by_the_phones_clock(self):
+        """Whatever zone the line was saved in, as on Today: here a day further on in that zone."""
+        pid = made.simple(("08:00",), tz="Asia/Tokyo")
+        with now("2026-12-11T21:00"):
+            self.assertEqual([y["from"] for y in self.changed(pid, "09:30").json()["lines"]], ["2026-12-11", "2026-12-01"])
+        pid = made.simple(("08:00",), tz="Asia/Tokyo")
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(self.changed(pid, "09:30").json()["done_said"], self.TOMORROW)
 
     def test_moved_twice_on_one_day(self):
         """Said again at the second move, as Today and the reminders ask again, whatever became of the first; not once the dose
@@ -397,13 +458,14 @@ class Set(Case):
                 made.dose(pid, KEY, "2026-12-11T08:00", slot=slot)
                 rid = of(pid)["lines"][0]["id"]
                 self.assertEqual(self.after(ask("PATCH", pid, {"paused": True}, rid), "Paused: its doses leave Today and the counts."), "")
-                self.assertEqual(self.move(pid, to), "", "nothing on Today yet")
+                self.assertEqual(self.after(self.changed(pid, to)), "", "nothing on Today yet")
                 self.assertEqual(self.after(ask("PATCH", pid, {"paused": False}, rid), back), said)
                 self.assertEqual(self.after(ask("PATCH", pid, {"paused": False}, rid), back), "", "resumed already")
-                pid = made.simple(("08:00",))
-                made.dose(pid, KEY, "2026-12-11T08:00", slot=slot)
-                self.assertEqual(self.move(pid, asneeded=True), "")
-                self.assertEqual(self.move(pid, to, asneeded=False), said)
+        pid = made.simple(())   # As needed, taken today, and then given times
+        made.dose(pid, KEY, "2026-12-11T08:00", need=True)
+        r = self.changed(pid, "13:00", asneeded=False)
+        self.assertEqual((self.after(r), [(y["asneeded"], y["from"], y["until"]) for y in r.json()["lines"]]),
+                         (self.says("a dose at 8:00 AM", "1:00 PM"), [(False, "2026-12-11", None), (True, "2026-12-01", "2026-12-10")]))
 
     def test_only_the_dose_with_no_row_and_the_new_times(self):
         eight = "the 8:00 AM dose"
@@ -520,7 +582,7 @@ class Set(Case):
             b = phone_meds._Book(db, pid, mode.person_id())
         for name in (":/etc/localtime", "Nowhere/Atall"):
             b.zone_name = name
-            self.assertEqual(phone_schedule._zone(b), "")
+            self.assertEqual(phone_meds._zone(b), "")
 
     def test_a_zone_not_known_is_none(self):
         """As the app runs it: no zone in the settings, TZ where the phone's has a name, none where it hasn't. A line with none

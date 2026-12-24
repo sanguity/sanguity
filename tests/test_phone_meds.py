@@ -552,6 +552,21 @@ class Doses(unittest.TestCase):
         self.assertEqual((again.status_code, again.json()["detail"]), (404, "No such dose in the log."))
         self.assertEqual(logged(pid), [("2026-12-11T08:00", "taken", "08:00")])
 
+    def test_a_dose_keeps_the_zone_it_was_logged_in(self):
+        """The phone's own, by name, also at the time of a line set in another; none where the app doesn't know its name."""
+        def zones(pid):
+            with database() as db:
+                return [d["tz"] for d in med_log.listing(db, pid)]
+        for zone in (NY, "Asia/Tokyo"):
+            pid = simple(("08:00",), tz=zone)
+            for _ in range(2):   # (at its line's time, and then with none)
+                got = page_of(pid, phone_meds.ref("fictionamide"))["log"]["dose"] if zones(pid) else meds_of(pid)["today"][0]
+                self.assertEqual(tap(pid, got["id"], seen=got["seen"]).status_code, 201)
+            self.assertEqual(zones(pid), [NY, NY])
+        with mock.patch.object(phone_meds, "_zone", lambda b: ""):   # weakened: a phone whose zone has no name the app knows
+            pid = simple(("08:00",))
+            self.assertEqual((tap(pid, meds_of(pid)["today"][0]["id"]).status_code, zones(pid)), (201, [""]))
+
     def test_one_key_logs_once(self):
         pid = simple(None)
         row = meds_of(pid)["any_time"][0]
@@ -633,15 +648,15 @@ class Doses(unittest.TestCase):
               return CALLS[0]; })()""", FILES, PRE.replace(ROW_PAGE, SHEET_PAGE, 1) + "var drawerStill = null, drawerNow = () => null, doseCal = () => []; drawerBusy = () => () => {}; drawerHead = () => el('body'); var RUN = "
                            + json.dumps({"now": int(clock.time() * 1000), "data": records.served(db, pids[0]).decode()}) + ";")
             self.assertEqual(sent[:2], ["profiles/1/medications/doses", "POST"])
-            d = routes_meds.Dose(**sent[2])
+            d = routes_meds._dose(db, pids[0], phone.session(db), routes_meds.Dose(**sent[2]))
             with dbm.transaction(db):
-                med_log.add(db, pids[0], phone.session(db), routes_meds._dose(db, pids[0], phone.session(db), d))
+                med_log.add(db, pids[0], phone.session(db), {**d, "tz": med_log.zone_of(db, pids[0], d, NY)})   # (as routes_meds.add_dose)
         with now("2026-12-11T00:10"):
             key = meds_of(pids[1])["now"][0]["key"]
             own = page_of(pids[1], key)["log"]["dose"]
             self.assertEqual(tap(pids[1], own["id"], seen=own["seen"]).status_code, 201)
             with database() as db:
-                a, b = ([{k: v for k, v in x.items() if k not in ("id", "rev")} for x in med_log.listing(db, pid)] for pid in pids)
+                a, b = ([{k: v for k, v in x.items() if k not in ("id", "rev", "at")} for x in med_log.listing(db, pid)] for pid in pids)
             self.assertEqual(a, b)
             self.assertFalse(a[0].get("asneeded") or a[0].get("amount"))
             words = [(got["week_said"], [[x["said"] for x in r["logged"]] for r in got["any_time"]]) for got in map(meds_of, pids)]

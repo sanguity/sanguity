@@ -750,6 +750,14 @@ def _asked(b, dose, state, at, seen):
     return m, None, {"t": f"{day}T{at or b.hm}", "slot": None, "asneeded": bool(need), "amount": usual.get("amount"), "unit": usual.get("unit") or ""}
 
 
+def _zone(b):
+    """The phone's zone by name, as a line or a dose set here keeps it; "" where the app doesn't know one."""
+    try:
+        return settings.time_zone(b.zone_name)
+    except settings.SettingError:   # a name this system hasn't: none, and its times are the phone's clock all the same
+        return ""
+
+
 def _between(b, m, row, dose, day, seen):
     """The doses of the medication logged that day that the phone doesn't say it showed. With seen left out it's asked of
     those at the same time only, or on the row with no time, or from its page of all that day's: logged by a tap whose
@@ -775,6 +783,8 @@ def log(db, pid, s, ip, dose, state, at=None, seen=None):
         d = med_log.check(db, pid, m["key"], d["t"], state, None, d["slot"], b.today, None, {"amount": d["amount"], "unit": d["unit"]}, d["asneeded"])
     except med_log.DoseError as e:
         raise Refused(400, str(e)) from None
+    if z := _zone(b):   # its time is on the phone's own clock, whatever zone its line was saved in
+        d["tz"] = z
     with dbm.transaction(db):   # what's there is asked in the transaction that adds it, so of two taps at once one is logged
         b.take(med_log.listing(db, pid))
         if row:
