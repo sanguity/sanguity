@@ -46,7 +46,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 from starlette.requests import Request   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
 
-from server import accounts, config, crypto, db as dbm, jobs, main, net, phone, route_policy as rp, security as sec   # noqa: E402
+from server import accounts, config, crypto, db as dbm, jobs, main, net, phone, phone_words, route_policy as rp, security as sec   # noqa: E402
 import given   # noqa: E402  (a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -57,6 +57,7 @@ NOT_FOUND = {"detail": rp.NOT_FOUND_SAID}
 def setUpModule():
     crypto.keyring.hand_over([KEY])
     client.__enter__()   # the app's own start, in phone mode
+    phone_words.pause()   # documents' words are read where a test asks for it (test_phone_words.py)
 
 
 def tearDownModule():
@@ -205,6 +206,7 @@ class Routes(unittest.TestCase):
                           ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"),
                           *(("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy" + end) for end in ("", "/done")),
                           ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
+                          ("POST", "/api/profiles/{pid}/phone/scan"), ("POST", "/api/phone/scan/done"), ("GET", "/api/profiles/{pid}/phone/words"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
                           ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
                           ("POST", "/api/profiles/{pid}/imports/{iid}/undo"),
@@ -635,8 +637,8 @@ class Outside(unittest.TestCase):
                 mock.patch.object(net.socket, "create_connection", side_effect=AssertionError("connected")):
             yield
 
-    def test_only_the_import_worker_runs(self):
-        self.assertEqual(main.background_workers(), [jobs])
+    def test_only_what_reads_files_runs(self):
+        self.assertEqual(main.background_workers(), [jobs, phone_words])
 
 
 class Log(unittest.TestCase):

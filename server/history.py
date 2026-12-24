@@ -348,6 +348,10 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
             sync.unapply(db, iid)
             mid = phone_undo.named_since(db, pid, had) if had else {}   # while the import's own listings are still here
+            if config.PHONE and imp["origin"] == "manual":
+                from . import doc_add
+                if imp["format"] == doc_add.FORMAT:   # a scan: there's no Delete on the phone, so this takes what that takes
+                    doc_add._drop_catalogue(db, pid, iid)
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
@@ -390,6 +394,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         phone_documents.undone(db, pid, who["id"])
     for u in discard:
         uploads._rmtree(uploads.folder(pid, u))
+    if config.PHONE:
+        from . import phone_words
+        phone_words.forget(docs)
     if sources:
         from . import profiles as prof
         prof.remove(sources)

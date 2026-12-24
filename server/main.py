@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import places, quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, phone_words, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -107,8 +107,8 @@ def background_workers() -> list:
     """The worker modules the app runs (each with start() and stop()), in start order; stopped in reverse."""
     if config.DEMO:   # (#1176) in demo mode only jobs, OCR and the nightly reset: nothing there contacts anyone
         return [jobs, ocr, demo_reset]
-    if config.PHONE:   # inside the phone app only imports: nothing there contacts anyone
-        return [jobs]
+    if config.PHONE:   # inside the phone app only imports and documents' words: nothing there contacts anyone
+        return [jobs, phone_words]
     from .directory import update as directory_update
     return [jobs,
             sync,   # connected sources' scheduled pulls (#91)
@@ -2116,6 +2116,7 @@ def _delete_on_a_phone(db, s, pid, name, request):
     gone = prof.delete_profile(db, pid, phone_damage.removed)
     phone_export.done(pid)   # its export waiting for the save sheet, or being made
     phone_documents.forget(pid)   # a document's pages kept in memory, and its plain copy
+    phone_words.forget(pid=pid)   # nor is the page being read now read on
     phone.past(watch_keys.publish, db)
     # (its name goes with it: there's nobody else to tell which one it was)
     phone.past(lambda: activity.log(db, "profile.delete", s, detail={"members": gone["members"], **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},

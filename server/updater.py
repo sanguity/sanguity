@@ -1230,6 +1230,7 @@ EXEMPT = {"MainThread": "serves requests: guard holds their writes", "https": "t
                      "(guard's exempt); a rollback keeps their activity entries",
           "sanguity-handing-on": "streams a download to its request; writes nothing",
           "sanguity-reader": "the phone app's, where nothing is updated: reads one file into a pipe, never the database",
+          "sanguity-words": "the phone app's, where nothing is updated: keeps the words read in its documents",
           "settings-watch": "writes server-settings.json, never the database",
           "sanguity-demo-reset": "demo mode only, where nothing is updated",
           "sanguity-updater": "the freeze's own: makes the backup and finishes the run"}

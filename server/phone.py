@@ -15,7 +15,7 @@ start stops with atrest.NoKey, and no key is ever made here. A database a newer 
 older one is copied before the start brings it up to date (copy_before_update).
 The full paths kept in the database follow the data folder when it's elsewhere (follow_folder).
 What the start prints is for a server's log, and names its folders: quiet_start leaves it out.
-Nothing contacts the outside (net.py), and only the import worker runs (main.background_workers).
+Nothing contacts the outside (net.py), and only imports and the reading of documents' words run (main.background_workers).
 """
 import contextlib, errno, functools, json, logging, os, re, secrets, sqlite3, sys, threading, time, urllib.parse
 

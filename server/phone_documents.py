@@ -51,6 +51,7 @@ NO_PAGE_SAID = "This document has no such page."
 DAMAGED_SAID = "This document can't be read: its file is damaged or missing on this phone."
 CUT_SAID = "This document is longer than what's shown here."
 NO_WORDS_SAID = "No words could be read in this scan, so search finds it by its title and details only."
+PARTLY_SAID = "Only the words on its first {} read, so search doesn't find it by what's on the others."
 UNREAD_SAID = "The words in this document haven't been read yet, so search finds it by its title and details only."
 SHARED_SAID = "Anyone with this file can read it."
 COPYING_SAID = "A copy is already being made."
@@ -183,11 +184,12 @@ class _Doc:
     def __init__(self, db, pid, uid, doc):
         got, listed = _ready(db, pid, uid), records.document_list(db, pid)
         self.shown, self.listed = got and got.by_id.get(doc), listed and listed[1].get(doc)
-        r = self.shown and self.listed and db.execute("""SELECT d.path, d.ext, t.state, t.tries, t.pages FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+        r = self.shown and self.listed and db.execute("""SELECT d.path, d.ext, t.state, t.tries, t.pages, t.read FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
                                          WHERE d.id=? AND d.profile_id=?""", (doc, pid)).fetchone()
         if not r:
             raise Refused(404, GONE)
         self.id, self.pid, self.got, self.ext = doc, pid, got, r["ext"]
+        self.read = r["read"] if r["state"] == "found" and r["read"] and (r["pages"] is None or r["read"] < r["pages"]) else None   # only its first so many
         self.text, self.pages = ocr.text_state(r["ext"], r["state"], r["tries"]), r["pages"] or (None if r["ext"] in MANY else 1)
         try:
             self.path = crypto.dec(r["path"])
@@ -343,7 +345,8 @@ def document(db, pid, uid, doc):
     return {"title": cut(d.shown["title"], TITLE_MOST), "day": d.shown["day"], "lines": _catalogue(d), "records": _belongs(db, d, uid),
             "pages": pages, "show": show, "text": text, "said": said,
             "file": {"name": d.name, "size_said": None if d.size is None else uploads._size(d.size), "said": SHARED_SAID}, "saves": saves,
-            "words_said": NO_WORDS_SAID if d.text in ("none", "failed") else UNREAD_SAID if d.text in UNREAD else None}
+            "words_said": NO_WORDS_SAID if d.text in ("none", "failed") else UNREAD_SAID if d.text in UNREAD
+            else PARTLY_SAID.format("page were" if d.read == 1 else f"{d.read} pages were") if d.read else None}
 
 
 # ---------------------------------------------------------------- a page as a picture

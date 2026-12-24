@@ -66,10 +66,11 @@ PASSWORD_LEAST = 12   # characters; config.PASSWORD_MAX at most
 FOLDER = "backup"
 SAVED_META = "phone.saved"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}, "held": _held's} as the last saved
                              # copy was taken
-# tables whose changes are nothing new to back up: what was opened, read, signed in to, asked or run. An upload isn't a record
+# tables whose changes are nothing new to back up: what was opened, read (a document's words are read again from it), signed in
+# to, asked or run. An upload isn't a record
 # until it's added, which writes rows in others, and each start clears away those that weren't
 NOT_COUNTED = frozenset({
-    "meta", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4", "activity", "backup_runs", "connect_pending", "devices", "jobs",
+    "meta", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4", "activity", "backup_runs", "connect_pending", "devices", "document_text", "jobs",
     "latest_seen", "news_seen", "notify_sent", "offsite_copies", "offsite_runs", "outside_contacts", "sessions", "signin_failures",
     "update_runs", "upload_files", "uploads"})
 NEW_PROFILES = frozenset({"profiles", "memberships"})   # where one with nothing added to it has rows already
@@ -1010,10 +1011,11 @@ def _clear_temporary():
 def _forget():
     """What this process still knows of the data it had open: other records can have the same profile ids and revisions."""
     global _offered
-    from . import look, once, records, settings
+    from . import look, once, phone_words, records, settings
     with _lock:
         _offered = None
     once.forget()
+    phone_words.forget()
     records.forget()
     look._cache.clear()
     settings._vw_kept.clear()

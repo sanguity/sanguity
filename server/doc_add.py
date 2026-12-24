@@ -200,6 +200,7 @@ def _pdf(name, data, deadline=None):
     return Checked(name, "pdf", data, 0)
 
 
+_BLANK = "\u115f\u1160\u2800\u3164\uffa0"   # letters and signs that show nothing
 _EXT = re.compile(r"\.(?:pdf|jpe?g|png|heic|heif)$", re.IGNORECASE)   # only a document's own: "Visit 12.2024" stays
 
 
@@ -207,10 +208,19 @@ def title_of(name):
     """A document's title from a file's name: without its extension (only one of _EXT's), its whitespace folded, control
     and format characters (a right-to-left override, a bell) taken out but for an emoji's joiners, at most TITLE_MAX characters; "Document" when
     none is left."""
-    name = re.split(r"[/\\]", name or "")[-1]
+    return _cleaned(re.split(r"[/\\]", name or "")[-1]) or "Document"
+
+
+def titled(text):
+    """title_of's for a title that was typed, so no path: "" when nothing that shows is left of it."""
+    text = _cleaned(text)
+    return text if any(unicodedata.category(c)[0] in "LNPS" and c not in _BLANK for c in text) else ""
+
+
+def _cleaned(name):
     name = re.sub(r"\s+", " ", _EXT.sub("", name))
     name = "".join(c for i, c in enumerate(name) if not unicodedata.category(c).startswith("C") or documents.joins_emoji(name, i))
-    return re.sub(r" {2,}", " ", name).strip()[:TITLE_MAX].strip() or "Document"
+    return re.sub(r" {2,}", " ", name).strip()[:TITLE_MAX].strip()
 
 
 # ---------------------------------------------------------------- the Add
@@ -288,7 +298,7 @@ def _link_ref(db, pid, link):
         raise Refused(str(e), doccat.status_of(e)) from None
 
 
-def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None):
+def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None, paper=None):
     """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
     document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
     "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
@@ -303,7 +313,9 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     profile's 404, what isn't a record 400, a link past doccat's caps 400: nothing added). The reply then also has
     "linked": the ids of the documents linked to it now (one linked already, by a person or the import, named without
     a row written), and the Add's log line one more, {"change": "link", "count": a person's links written}, and one
-    {"change": "link", "count", "import": true} for the import's links a person hid, shown again."""
+    {"change": "link", "count", "import": true} for the import's links a person hid, shown again.
+    paper: with one, the phone app's scan (phone_add.scan): (its title, titled, the paper's own day as YYYY-MM-DD or
+    None for t's)."""
     files = list(files)
     records.typed([title, at, files])   # (#1561, #1892) a lone surrogate typed: 400 (main.unsavable_text), never U+FFFD
     if not files:
@@ -350,7 +362,10 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
                 raise Refused(f"{shown(bad.name)} is a kind of JPEG that can't be a page: add it as a document of its "
                               "own.") from None
             del pages
-            docs = [_written(db, pid, who, made, files[0], title_of(title or files[0]), "pdf", data, t)]
+            named = title_of(title or files[0])
+            if paper:   # (a title that was typed is no path: "Results 5/3")
+                named, t = paper[0], paper[1] + t[10:] if paper[1] else t
+            docs = [_written(db, pid, who, made, files[0], named, "pdf", data, t)]
         else:   # each file checked, then written to its own upload, before the next is read: one held at a time
             docs, by_sha = [], {}
             for n in files:
@@ -404,6 +419,9 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         if not committed:   # a failure once it's committed (removing a file, waking the reader) keeps what was added
             for u in made:
                 uploads.discard(db, pid, u)
+                if config.PHONE:
+                    from . import phone_add
+                    phone_add.unnoted(db, u)
         raise
     for u in unused:
         uploads.discard(db, pid, u)
@@ -453,15 +471,20 @@ def _written(db, pid, who, made, file, title, ext, data, t, sha=None):
               "details": {"1": {"type": "file", "url": rel, "ext": ext, "src": LABEL}}, "labs": [], "costs": []}
     if registry.check({"data": record, "warnings": []}):   # a bug, not the person's doing
         raise Refused("The document came out in a shape Sanguity can't load. Nothing was added.", 500)
-    up, path = new_upload(db, pid, who["id"], made, rel, data)
+    up, path = new_upload(db, pid, who["id"], made, rel, data, noted=config.PHONE)
     return {"file": file, "title": title, "ext": ext, "sha": sha, "rel": rel, "upload": up, "path": path,
             "data_json": record}
 
 
-def new_upload(db, pid, user_id, made, rel, data):
+def new_upload(db, pid, user_id, made, rel, data, noted=False):
     """data sealed as the file rel of a new upload, receiving until the caller's save makes it ready (uploads.ready_in):
-    (its id, added to made at once, so a refusal after this discards it; the sealed file's path)."""
-    up = uploads.create(db, pid, user_id)
+    (its id, added to made at once, so a refusal after this discards it; the sealed file's path).
+    noted (phone mode): the next start clears it if a stop comes before it's stored (phone_add.sweep)."""
+    if noted:
+        from . import phone_add
+        up = phone_add.new_upload(db, pid, user_id)
+    else:
+        up = uploads.create(db, pid, user_id)
     made.append(up)
     uploads.add_file(db, pid, up, rel, io.BytesIO(data))
     f = db.execute("SELECT file FROM upload_files WHERE upload_id=?", (up,)).fetchone()["file"]
@@ -480,6 +503,9 @@ def _store(db, pid, who, d):
     """One document stored, in the Add's transaction: its upload made ready, its import, its event, its row with its
     keyed hash, the import's counts."""
     uploads.ready_in(db, pid, d["upload"])
+    if config.PHONE:
+        from . import phone_add
+        phone_add.unnoted(db, d["upload"])
     data = d["data_json"]
     keep, _ = prof.index_documents(db, pid, data["details"], lambda url: d["path"] if url == d["rel"] else None)
     iid = records.store(db, pid, data, "manual", fmt=FORMAT, by=who["id"])
