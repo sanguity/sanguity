@@ -9,13 +9,15 @@ its import, is here and can be undone.
 Also: ON_SCREEN, IN_ALSO and NO_RECORDS have every table of the database, EVENTS every kind of record with no screen, and
 SETTINGS_SHOWN, SETTINGS_ALSO and SETTINGS_LOOKS every setting of a profile. tests/test_phone_more.py holds them to what
 there is, so a new one has to be put in its place.
+
+A record that can't be read closes none of this: the lists are then made of what can be (_seen), and "unread" says so.
 """
 import base64, contextlib, datetime, json, logging, re, sqlite3, threading
 
 from fastapi import HTTPException
 
 from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone_backup,
-               phone_meds, phone_reminders, phone_timeline as pt, records, series, settings, summary, uploads, watch_store)
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, records, series, settings, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line
 
@@ -25,9 +27,10 @@ ROWS, ROWS_BYTES = 50, 180_000   # changes in one answer, and what they may come
 NONE_SAID = "You haven't changed anything here."
 CAME_SAID, GONE_SAID, HIDDEN_SAID = "Came with an export", "Its record isn't here now", "The record is hidden"
 
+UNREAD_SAID = "Some of this couldn't be read, so it may not all be here."
 ALSO_SAID = "They're in every backup and export."
 WORDS = {   # what's counted there: (one, many), in this order
-    "claim": ("claim", "claims"), "payments": ("payment", "payments"), "bills": ("bill", "bills"), "plans": ("plan year", "plan years"),
+    "claim": ("claim", "claims"), "appointments": ("appointment", "appointments"), "payments": ("payment", "payments"), "bills": ("bill", "bills"), "plans": ("plan year", "plan years"),
     "appeals": ("appeal of a claim or dispute of a bill", "appeals of claims and disputes of bills"),
     "costs": ("mark on a claim or payment", "marks on claims and payments"), "insurance": ("insurance plan", "insurance plans"),
     "journal": ("journal entry", "journal entries"), "photos": ("photo", "photos"), "spots": ("place named for photos", "places named for photos"),
@@ -43,6 +46,9 @@ WORDS = {   # what's counted there: (one, many), in this order
     "documents": ("document's details", "documents' details"), "tags": ("document tag", "document tags"), "rules": ("document rule", "document rules"),
     "undated": ("record without a date", "records without a date"), "other": ("other record", "other records")}
 EVENTS = {"claim": "claim", "exercise": "workouts", "ecg": "ecgs", "rhythm": "rhythm", "journal": "journal", "mood": "journal", "cycle": "cycle"}
+# every part of the records beside those (importers.OPTIONAL_KEYS): counted as, or None where it's shown or counted elsewhere
+PARTS = {"upcoming": "appointments", "outOfPocket": "payments", "problems": "problems", "clinicWeights": "weights", "familyHistory": "family",
+         "milestones": None, "watch": None}   # (Labs' marked days; _also's watch data)
 # every table: those with a screen in the app (records in the Timeline, Labs, Medications, the profile, More itself), …
 ON_SCREEN = frozenset(("profiles", "imports", "import_undos", "events", "series", "results", "documents", "document_text", "doc_links",
                        "uploads", "upload_files", "jobs", "med_reminders", "med_doses", "med_entries", "med_supply", "edits", "same_results", "settings"))
@@ -84,7 +90,30 @@ def _and(xs):
 
 
 def _dates(db, uid):
-    return phone_meds._Dates(summary.time_zone(db, uid), settings.effective(db, None, uid)["dates.format"][0] or "")
+    """How the person's dates are written; the phone's own way where that setting can't be read."""
+    try:
+        return phone_meds._Dates(summary.time_zone(db, uid), settings.effective(db, None, uid)["dates.format"][0] or "")
+    except phone_damage.ERRORS:
+        return phone_meds._Dates(None, "")
+
+
+def _seen(db, pid, tables, make):
+    """(make(db), null), or, where some of the profile can't be read, (make of what can be, None with nothing of use, UNREAD_SAID).
+    tables: those whose readers pass over what doesn't open, looked at first; the others' raise. Raises what isn't damage."""
+    met = phone_damage.unread(db, pid, tables)
+    if not met:
+        try:
+            return make(db), None
+        except phone_damage.ERRORS as e:
+            if not phone_damage.any_unread(db, pid):
+                raise
+            log.error("a part of More is made of what can be read: %s", type(e).__name__)
+    try:
+        with phone_damage.readable(db, pid) as (there, _):
+            return make(there), UNREAD_SAID
+    except phone_damage.ERRORS as e:
+        log.error("a part of More couldn't be made: %s", type(e).__name__)
+        return None, UNREAD_SAID
 
 
 # ---------------------------------------------------------------- what the person changed
@@ -213,10 +242,16 @@ def _same_row(book, r):
 
 
 def changes(db, pid, uid, after=""):
-    """{"rows": [{"id", "said", "under", "day", "undo": {"kind", "id"}, "again"}], "next", "said"}: ROWS of what was changed by
+    """{"rows": [{"id", "said", "under", "day", "undo": {"kind", "id"}, "again"}], "next", "said", "unread"}: ROWS of what was changed by
     hand, newest first. day: when it was changed. undo: kind "edit" is DELETE …/edits/{id}, "same" DELETE …/same/{id}; again:
-    what that does. said: why the list is empty, else null. Raises BadCursor."""
+    what that does. said: why the list is empty, else null. unread: that some couldn't be read, else null. Raises BadCursor."""
     after = _after(after) if after else None
+    got, unread = _seen(db, pid, ("edits", "same_results"), lambda there: _changes(there, pid, uid, after))
+    got = got or {"rows": [], "next": None, "said": None}
+    return {**got, "said": None if unread else got["said"], "unread": unread}
+
+
+def _changes(db, pid, uid, after):
     book = _Edits(db, pid, uid, _dates(db, uid))
     places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid))]
     some = bool(places)
@@ -243,9 +278,10 @@ def _in_page(data):
             as_ = EVENTS.get(k) or ("other" if k not in pt.KIND_OF else "undated" if times.instant(e.get("t")) is None else None)
             if as_:
                 n[as_] = n.get(as_, 0) + 1
-    for key, part in (("payments", _dict(data.get("outOfPocket")).get("payments")), ("problems", data.get("problems")), ("weights", data.get("clinicWeights"))):
-        n[key] = len(_list(part))
-    n["family"] = len(_list(data.get("familyHistory"))) + len(_list(data.get("hiddenFamily")))
+    for part, key in PARTS.items():
+        if key:
+            n[key] = len(_list(_dict(data.get(part)).get("payments") if part == "outOfPocket" else data.get(part)))
+    n["family"] += len(_list(data.get("hiddenFamily")))
     return n
 
 
@@ -253,8 +289,8 @@ def _rows(db, table, pid):
     return db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0]
 
 
-def _also(db, pid):
-    """{one of WORDS: how many}, each record in one of them."""
+def _also(db, pid, watched=True):
+    """{one of WORDS: how many}, each record in one of them. watched: False leaves the watch data out."""
     n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(json.loads(page))) or {})
 
     def add(key, k):
@@ -262,7 +298,7 @@ def _also(db, pid):
     for table, key in IN_ALSO.items():
         if key != "family" or "family" not in n:   # (its rows are in the records' own list already)
             add(key, _rows(db, table, pid))
-    watch, have = watch_store.load(db, pid) or {}, settings.stored(db, "profile", pid)
+    watch, have = watch_store.load(db, pid) or {} if watched else {}, settings.stored(db, "profile", pid)
     days = {p[0] for m in _list(watch.get("metrics")) if isinstance(m, dict) and not str(m.get("key") or "").startswith(watch_store.READ_DAILY)
             for p in _list(m.get("pts")) if isinstance(p, list) and p}
     found = ecg.counts(watch)
@@ -280,16 +316,18 @@ def _also(db, pid):
 
 
 def also(db, pid):
-    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}]}: what's kept and has no screen in this version of the app, the
+    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "unread"}: what's kept and has no screen in this version of the app, the
     Timeline's "later" among it; said: where it is all the same, null with none."""
-    n = _also(db, pid)
-    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()]}
+    watched = phone_damage.watch_opens(db, pid)
+    n, unread = _seen(db, pid, ("settings", *IN_ALSO), lambda there: _also(there, pid, watched))
+    n, unread = n or {}, unread or (None if watched else UNREAD_SAID)
+    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], "unread": unread}
 
 
 # ---------------------------------------------------------------- the profile
 
 def _range_said(r):
-    lo, hi = (x if x is None else f"{x:g}" if isinstance(x, float) else str(x) for x in (r["low"], r["high"]))
+    lo, hi = (x if x is None else series._js(x) for x in (r["low"], r["high"]))
     said = f"{lo} to {hi} {r['unit']}" if lo and hi else f"{lo} {r['unit']} or more" if lo else f"{hi} {r['unit']} or less"
     a, b = r["ageFrom"], r["ageTo"]
     ages = None if a is None and b is None else f"age {a} and over" if b is None else f"up to age {b}" if a is None else f"ages {a} to {b}"
@@ -311,17 +349,39 @@ def _labs(db, pid):
 
 def profile(db, pid, uid):
     """{"fields": [{"key", "label", "said", "value", "options", "kind", "under"}], "removing": {"said", "backup", "confirm"},
-    "export": {"said"}}. kind: "text", "day" (value YYYY-MM-DD or ""), "choice" (value one of options, [{value, said}]) or
+    "export": {"said"}, "unread"}. Whatever can't be read, the name, "removing" and "export" are there; a field that can't be is left
+    out, and unread says so, else null. kind: "text", "day" (value YYYY-MM-DD or ""), "choice" (value one of options, [{value, said}]) or
     "ranges": value the rows as they're set, whole; "rows" each in words; "columns" [{key, label, options}] of a row; "labs"
     [{name, unit}] to choose one from."""
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
+    whole = {"key": "name", "label": "Name", "said": name, "value": name, "options": None, "kind": "text", "under": None}
+    fields, unread = _seen(db, pid, ("settings",), lambda there: _fields(there, pid, uid))
+    gone = _shut(db, pid, uid) if unread else ()
+    fields = [f for f in fields or [] if _SET_BY.get(f["key"], "units") not in gone]
+    return {"fields": [whole, *fields], "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID},
+            "export": {"said": EXPORT_SAID}, "unread": unread}
+
+
+_SET_BY = {"birthDate": "person.birthDate", "sex": "person.sex", "ranges": "ranges.overrides"}   # (the others: the person's units)
+
+
+def _shut(db, pid, uid):
+    """The settings of the profile and the person that can't be read: none of them may be shown as not set."""
+    try:
+        return {r["key"] for r in db.execute("SELECT key, sealed FROM settings WHERE profile_id=? OR (profile_id IS NULL AND user_id=?)", (pid, uid))
+                if not phone_damage.opens(r["sealed"])}
+    except sqlite3.DatabaseError:
+        return {"units", *_SET_BY.values()}
+
+
+def _fields(db, pid, uid):
+    """The profile's fields but its name (profile)."""
     cfg = settings.merged(db, pid, uid)
     of, units, rows = person.of(cfg), cfg["units"], _dict(cfg.get("ranges")).get("overrides") or []
 
     def field(key, label, said, value, kind, options=None, **more):
         return {"key": key, "label": label, "said": said, "value": value, "options": options, "kind": kind, "under": None, **more}
-    fields = [field("name", "Name", name, name, "text"),
-              field("birthDate", "Birth date", _dates(db, uid).on(of["birthDate"]) if of["birthDate"] else person.SEXES[""], of["birthDate"], "day"),
+    fields = [field("birthDate", "Birth date", _dates(db, uid).on(of["birthDate"]) if of["birthDate"] else person.SEXES[""], of["birthDate"], "day"),
               field("sex", settings.SETTINGS["person.sex"].label, person.SEXES[of["sex"]], of["sex"], "choice", _choices(person.SEXES))]
     for part, label in UNIT_FIELDS:
         options = settings.UNIT_CHOICES[part]
@@ -331,8 +391,7 @@ def profile(db, pid, uid):
         under="Used only for results whose report gives none", rows=[_range_said(r) for r in rows], labs=_labs(db, pid),
         columns=[{"key": k, "label": label, "options": _choices({"any": "Anyone", "female": "Female", "male": "Male"}) if k == "sex" else None}
                  for k, label in (("lab", "Lab"), ("unit", "Unit"), ("sex", "Sex"), ("ageFrom", "Age from"), ("ageTo", "Age to"), ("low", "Low"), ("high", "High"))]))
-    return {"fields": fields, "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID},
-            "export": {"said": EXPORT_SAID}}
+    return fields
 
 
 def set_field(db, pid, s, request, key, value):
@@ -382,7 +441,7 @@ def _removing(db, pid, name):
         all_ = _all_of_it(db, pid)
         if not all_ and str(pid) not in phone_backup._filled(db):
             return f"This removes {whose} from this phone. Nothing was added to it."
-    except (sqlite3.DatabaseError, crypto.KeyError_, OSError, ValueError, TypeError) as e:   # damaged: removing it takes no less
+    except phone_damage.ERRORS as e:   # damaged: removing it takes no less
         log.error("what a profile holds couldn't be counted: %s", type(e).__name__)
     return f"This removes everything in {whose} from this phone{f': {_and(all_)}' if all_ else ''}. It can't be undone."
 
@@ -416,6 +475,7 @@ def begins(sound):
     """As the engine starts: whether phone.mend_indexes found the database sound."""
     global _sound, _told
     _sound, _told = sound, None
+    phone_damage.begins()
 
 
 def _clock(year):
@@ -460,9 +520,14 @@ def _another_zone(db, uid):
 
 
 def notices(db, uid):
-    """[{"id", "said"}], what the app says above everything else: "damaged", which leads to the export, then "zone". Never
-    inside a transaction, as it may note the zone."""
-    out = [] if _sound else [{"id": "damaged", "said": DAMAGED_SAID}]
+    """[{"id", "said"}], what the app says above everything else: "damaged", which leads to the export, then "zone". Damaged is
+    the database, or a record that couldn't be read since the app opened and still can't be. Never inside a transaction, as it
+    may note the zone."""
+    try:
+        damaged = not _sound or phone_damage.met(db)
+    except phone_damage.ERRORS:
+        damaged = True
+    out = [{"id": "damaged", "said": DAMAGED_SAID}] if damaged else []
     try:
         if _another_zone(db, uid):
             out.append({"id": "zone", "said": ZONE_SAID})

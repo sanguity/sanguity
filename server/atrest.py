@@ -173,18 +173,26 @@ def load_pepper(db):
 
 def seal_everything(db):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
-    Returns {"files": n, "fields": n} changed."""
+    Returns {"files": n, "fields": n} changed. A phone's records were never in plain, so there a file or a field that isn't
+    sealed is damaged, and stays as it is: sealed, it would open, and nothing could say again that it's no record. So does one
+    that doesn't open, which would stop every start and close the way to all the others."""
+    damaged = contextlib.suppress(crypto.KeyError_, ValueError) if config.PHONE else contextlib.nullcontext()
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
         with open(path, "rb") as f:
             head = f.read(8)
             st = os.fstat(f.fileno())
-        if crypto.file_is_current(head):
+        if crypto.file_is_current(head) or config.PHONE and head[:4] not in (crypto.MAGIC, crypto.STREAM):
             continue
-        if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
-            crypto.reseal_stream(path)
-        else:
-            crypto.write_file(path, crypto.read_file(path))
+        changed = False
+        with damaged:
+            if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
+                crypto.reseal_stream(path)
+            else:
+                crypto.write_file(path, crypto.read_file(path))
+            changed = True
+        if not changed:
+            continue
         if path.startswith(build):
             # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's
             # version (profiles.build_version), which a key rotation doesn't change. Every other file gets a new time,
@@ -194,9 +202,12 @@ def seal_everything(db):
     fields = 0
     for table, key, col in FIELDS:
         for r in db.execute(f"SELECT {key}, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
-            if crypto.field_needs_resealing(r[col]):
-                db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (crypto.enc(crypto.dec(r[col])), r[key]))
-                fields += 1
+            if config.PHONE and not str(r[col]).startswith(crypto.FIELD):
+                continue
+            with damaged:
+                if crypto.field_needs_resealing(r[col]):
+                    db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (crypto.enc(crypto.dec(r[col])), r[key]))
+                    fields += 1
     pepper = dbm.meta_get(db, "pepper")
     if pepper is not None and crypto.field_needs_resealing(pepper):
         dbm.meta_set(db, "pepper", crypto.enc(crypto.dec(pepper)))

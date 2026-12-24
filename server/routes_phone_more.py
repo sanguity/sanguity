@@ -3,16 +3,19 @@ phone_export.py's. Asked as the built-in person (phone.session), let through by 
 role on the profile. A profile is removed by the route every install has, DELETE /api/profiles/{pid} {"confirm_name"}
 (main.delete_profile), after what "removing" says here.
 
-  GET    /api/profiles/{pid}/phone/changes?after=   what was changed by hand, newest first, 50 at a time, each with what undoes it
-                                                    (phone_more.changes); 400 for an after there isn't
+  GET    /api/profiles/{pid}/phone/changes?after=   what was changed by hand, newest first, 50 at a time, each with what undoes it,
+                                                    and "unread" (phone_more.changes); 400 for an after there isn't
   GET    /api/profiles/{pid}/phone/also             what's kept with no screen in this version, counted (phone_more.also)
-  GET    /api/profiles/{pid}/phone/profile          {"fields", "removing", "export"} (phone_more.profile)
+  GET    /api/profiles/{pid}/phone/profile          {"fields", "removing", "export", "unread"} (phone_more.profile)
   PUT    /api/profiles/{pid}/phone/profile          {"key", "value"}: one of the fields changed; GET's answer, 400 in words for a
                                                     value or a key it doesn't take
   POST   /api/profiles/{pid}/phone/export           {"path", "name", "said"}: everything in the profile as one zip, at path in the
                                                     temporary folder (phone_export.make); 409 while one is made or once it's
                                                     stopped, 507 with too little room, 500 if it didn't come out right
   DELETE /api/profiles/{pid}/phone/export           done with that file, or stops it being made: it's deleted
+
+"unread" is a sentence where some of the profile can't be read, else null; the rest is there. Of every other route that names a
+profile the answer is then 409 {"detail", "damaged": true} (phone_damage.answer, asked by main.guard).
 """
 import sqlite3
 from typing import Any

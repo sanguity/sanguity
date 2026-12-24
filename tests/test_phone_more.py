@@ -6,26 +6,29 @@
 - Also: what has no screen in the app counted once, in words; every table, kind of record, part and setting is said to have
   a screen, to be counted there or not to be a record.
 - The profile: its fields read and set by the app's own checks, no other setting; what removing it takes, and the last backup.
-- Removing: the name typed again, that profile alone, the last one too.
+- Removing: the name typed again, that profile alone, the last one too; its name stays in no file.
 - The export: one whole file, one at a time, nothing left whatever stops it, no more memory for photos; of a damaged
-  database what can be read, and it says what couldn't.
-- Notices: a damaged database, and another time zone, once.
+  database what can be read, and whatever is missing is said, in the answer and in the file: pages, fields and files
+  damaged in many ways, the same ones each time.
+- One record that doesn't open closes no way out: the profile, its export and its removal answer, every other route says it.
+- Notices: a damaged database or record, and another time zone, once.
 - One profile's names and values are in no other's answer, and nothing is logged of them.
 
 Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_more.py
 """
-import contextlib, datetime, io, json, logging, os, shutil, tempfile, threading, time, tracemalloc, unittest, urllib.parse, zipfile
+import collections, contextlib, datetime, io, json, logging, os, random, resource, shutil, sqlite3, tempfile, threading, time, tracemalloc, unittest, urllib.parse, zipfile
 from unittest import mock
 
 import test_phone_timeline as tl   # (first: it points the app at a folder of its own, in phone mode)
 from test_phone_mode import TMP, client, database, inside
 from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 
-from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, db as dbm, edits, export, followups,   # noqa: E402
-                    insurance, journal, journal_photos, med_reminders, medications, phone, phone_backup, phone_export, phone_more, phone_timeline as pt,
-                    profiles as prof, records, route_policy as rp, settings, watch_store)
+from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, export, followups,   # noqa: E402
+                    insurance, journal, journal_photos, labmap, lookmarks, med_log, med_reminders, medications, phone, phone_backup, phone_export,
+                    phone_more, phone_timeline as pt, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
+from server.importers import OPTIONAL_KEYS   # noqa: E402
 from test_phone_backup import picture   # noqa: E402
 from test_phone_key import unmatched   # noqa: E402
 
@@ -138,7 +141,7 @@ class Changes(Case):
         self.assertEqual(set(got[0]), {"id", "said", "under", "day", "undo", "again"})
         for r in got:
             self.undo(pid, r)
-        self.assertEqual(self.changes(pid), {"rows": [], "next": None, "said": "You haven't changed anything here."})
+        self.assertEqual(self.changes(pid), {"rows": [], "next": None, "said": "You haven't changed anything here.", "unread": None})
         now = json.loads(records.served(DB, pid))
         self.assertEqual({k: v for k, v in now.items() if k != "rev"}, {k: v for k, v in was.items() if k != "rev"}, "all as it was")
 
@@ -241,7 +244,8 @@ class Also(Case):
     def test_all_of_it_once(self):
         pid = profile(NAME, {
             **CLINIC, "outOfPocket": {"payments": [{"d": "2026-03-01", "amount": 20, "payee": "Clinic"}] * 3},
-            "familyHistory": [{"relation": "Mother", "conditions": [{"name": "Asthma"}]}], "problems": [{"name": "Anemia", "type": "Problem"}]})
+            "familyHistory": [{"relation": "Mother", "conditions": [{"name": "Asthma"}]}], "problems": [{"name": "Anemia", "type": "Problem"}],
+            "upcoming": [{"t": "2026-09-01T10:00", "title": "Eye exam"}]})
         with dbm.transaction(DB):
             for n in range(2):
                 journal.add(DB, pid, WHO, {"kind": "note", "t": "2026-03-03T10:00", "note": f"Slept well {n}"})
@@ -253,7 +257,7 @@ class Also(Case):
             said, got = self.also(pid)
         self.assertEqual(said, "They're in every backup and export.")
         self.assertEqual(got, {"claim": "1 claim", "undated": "1 record without a date", "other": "1 other record", "journal": "2 journal entries",
-                               "payments": "3 payments", "bills": "1 bill", "insurance": "1 insurance plan", "family": "1 family history entry",
+                               "appointments": "1 appointment", "payments": "3 payments", "bills": "1 bill", "insurance": "1 insurance plan", "family": "1 family history entry",
                                "problems": "1 problem or allergy", "followups": "1 follow-up", "contacts": "1 emergency contact",
                                "workouts": "1 workout", "ecgs": "2 ECGs", "rhythm": "1 irregular rhythm notification",
                                "activity": "2 days of activity data", "readings": "1 reading taken at home"})
@@ -261,7 +265,7 @@ class Also(Case):
         self.assertEqual(later, 3, "a claim and two journal entries: each is in the list above")
 
     def test_none(self):
-        self.assertEqual(self.ok("GET", f"/api/profiles/{profile(NAME)}/phone/also"), {"said": None, "kinds": []})
+        self.assertEqual(self.ok("GET", f"/api/profiles/{profile(NAME)}/phone/also"), {"said": None, "kinds": [], "unread": None})
 
     def test_cycle_records_while_its_on(self):
         pid = profile(NAME)
@@ -282,6 +286,8 @@ class Also(Case):
         self.assertEqual(tables - {t for t in tables if t.startswith("sqlite_")}, set.union(*places))
         self.assertLessEqual({t for t, _, _ in atrest.FIELDS}, set.union(*places))
         self.assertLessEqual(set(phone_more.IN_ALSO.values()), set(phone_more.WORDS))
+        self.assertEqual(set(phone_more.PARTS), set(OPTIONAL_KEYS) | {"familyHistory"}, "each part an import can bring")
+        self.assertLessEqual({k for k in phone_more.PARTS.values() if k}, set(phone_more.WORDS))
         kinds = set(pt.KIND_OF) | pt.LATER | {"labitem"}
         self.assertEqual(set(phone_more.EVENTS) | set(pt.KIND_OF) | {"labitem"}, kinds)
         mine = {k for k, d in settings.SETTINGS.items() if d.scope == "profile"}
@@ -332,6 +338,13 @@ class Profile(Case):
         rows = [{**row, "sex": "female", "ageFrom": 18, "ageTo": 50, "high": None}, {**row, "sex": "male", "ageFrom": 18, "low": None}]
         got = next(f for f in self.set(pid, "ranges", rows)["fields"] if f["key"] == "ranges")
         self.assertEqual(got["rows"], ["Magnesium: 1.6 mg/dL or more, female, ages 18 to 50", "Magnesium: 2.4 mg/dL or less, male, age 18 and over"])
+
+    def test_a_ranges_numbers_are_said_whole(self):
+        pid = profile(NAME, CLINIC)
+        row = {"lab": "Platelets", "unit": "/uL", "sex": "any", "ageFrom": None, "ageTo": None, "low": 150000.5, "high": 1234567.25}
+        rows = [row, {**row, "lab": "Zinc", "low": 0.00012, "high": 5.0}, {**row, "lab": "Iron", "low": 7, "high": None}]
+        got = next(f for f in self.set(pid, "ranges", rows)["fields"] if f["key"] == "ranges")
+        self.assertEqual(got["rows"], ["Platelets: 150000.5 to 1234567.25 /uL", "Zinc: 0.00012 to 5 /uL", "Iron: 7 /uL or more"])
 
     def test_what_isnt_taken(self):
         pid = profile(NAME)
@@ -408,6 +421,18 @@ class Removing(Case):
         self.assertEqual(len(left()), 1, "another's stays")
         self.ok("DELETE", f"/api/profiles/{other}", {"confirm_name": OTHER})
         self.assertEqual(left(), [])
+
+
+    def test_its_name_stays_in_no_file(self):
+        name = "Quillon Ashgrove"   # fictional
+        pid = profile(name, CLINIC)
+        self.ok("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "birthDate", "value": "1980-04-30"})
+        self.ok("DELETE", f"/api/profiles/{pid}", {"confirm_name": name})
+        row = DB.execute("SELECT detail FROM activity WHERE action='profile.delete' ORDER BY id DESC").fetchone()
+        self.assertNotIn("name", json.loads(crypto.dec(row[0]) or "{}") if row[0] else {})
+        self.assertEqual(os.path.getsize(config.DB_PATH + "-wal"), 0)
+        with open(config.DB_PATH, "rb") as f:
+            self.assertNotIn(name.encode(), f.read())
 
 
 class Made(Case):
@@ -494,9 +519,14 @@ class Export(Made):
             self.assertEqual(r.status_code, 507 if getattr(e, "errno", 0) == 28 else 500)
             self.assertNotIn("Robin", r.body.decode() + str(getattr(log, "output", "")))
             self.assertEqual(left(), [])
+        with mock.patch.object(phone_export, "_written", side_effect=sqlite3.DatabaseError("malformed")):   # weakened: a database that isn't one now
+            self.no(409, "These records couldn't be saved in a file. A backup you saved before may still have them.", "POST", path)
+        self.assertEqual(left(), [])
 
     def test_ten_years_with_photos_in_little_memory(self):
         pid = tl.ten_years()
+        for path, in DB.execute("SELECT path FROM documents WHERE profile_id=?", (pid,)).fetchall():   # sealed, as a phone's are (made beside it, in plain)
+            crypto.write_file(crypto.dec(path), crypto.read_file(crypto.dec(path)))
         with dbm.transaction(DB):
             entry = journal.add(DB, pid, WHO, {"kind": "note", "t": "2026-03-03T10:00", "note": "Rash"})
         for n in range(40):   # 120 MB
@@ -549,7 +579,8 @@ class Damaged(Made):
                     f.write(b"\xa5" * size)
             self.assertEqual(inside("POST", "/api/phone/backup").status_code, 409)
             got, path = self.make(pid)
-            self.assertEqual(got["said"], "Some of this couldn't be read, so it isn't in the file: records (visits, reports and the like).")
+            self.assertEqual(got["said"], "Some of this couldn't be read, so it isn't in the file: records (visits, reports and the like). "
+                                          "Other things may be missing too.")
             data = json.loads(self.opened(path)["data.json"])
             self.assertTrue(380 < len(data["events"]) <= 397, len(data["events"]))   # what those pages held, and no more
             self.assertEqual((len(data["journal"]), len(data["labs"])), (1, 6))
@@ -578,7 +609,9 @@ class Damaged(Made):
             DB.execute("INSERT INTO journal_photos(profile_id, entry_id, file, type, bytes, created) VALUES(?,?,?,'png',9,0)", (pid, entry, file))
         with open(journal_photos._path(pid, "made-up-1"), "r+b") as f:
             f.seek(-1, 2)
-            f.write(b"\0")
+            last = f.read(1)
+            f.seek(-1, 2)
+            f.write(bytes([last[0] ^ 1]))
         got, path = self.make(pid)
         self.assertEqual(got["said"], "Some of this couldn't be read, so it isn't in the file: 1 file.")
         self.assertEqual(len([n for n in self.opened(path) if n.startswith("journal/")]), 1)
@@ -602,7 +635,9 @@ class Damaged(Made):
         self.assertIn("watch/daily.json", self.opened(self.make(pid)[1]))
         with open(side, "r+b") as f:
             f.seek(-1, 2)
-            f.write(b"\0")
+            last = f.read(1)
+            f.seek(-1, 2)
+            f.write(bytes([last[0] ^ 1]))
         got, path = self.make(pid)
         self.assertEqual(got["said"], "Some of this couldn't be read, so it isn't in the file: watch and phone data and 1 file.")
         self.assertEqual(len(json.loads(self.opened(path)["data.json"])["events"]), 17)
@@ -613,6 +648,374 @@ class Damaged(Made):
         DB.execute("UPDATE events SET body='$' WHERE id=(SELECT MIN(id) FROM events WHERE profile_id=?)", (pid,))
         _, path = self.make(pid)
         self.assertNotIn(b"Marchetti", b"".join(self.opened(path).values()))
+
+
+def rich(name, word):
+    """A profile with something in each part an export has, each of its texts holding word."""
+    c = json.loads(json.dumps(CLINIC))
+    c.update(outOfPocket={"payments": [{"d": "2026-03-01", "amount": 20, "payee": f"{word} Clinic"}]}, problems=[{"name": f"{word} Anemia", "type": "Problem"}],
+             upcoming=[{"t": "2026-09-01T10:00", "title": f"{word} exam"}], familyHistory=[{"relation": "Mother", "conditions": [{"name": f"{word} Asthma"}]}])
+    pid = profile(name, c)
+    tl.bring(pid, of(*(ev(i, "visit", f"2025-{1 + i % 12:02d}-0{1 + i % 9}T09:00:00", f"{word} {i} " + "x" * 300, "", {"type": "visit", "note": "y" * 200})
+                       for i in range(1, 121)), labs=OUTSIDE["labs"]))
+    ids, day = [i for i, in DB.execute("SELECT id FROM events WHERE profile_id=? ORDER BY id", (pid,))], clock.today()
+    for do in (
+            lambda: insurance.add(DB, pid, WHO, insurance.check({"name": f"{word} plan"})),
+            lambda: costplan.save_bill(DB, pid, WHO, costplan.check_bill({"service": "2026-03-01", "provider": f"{word} clinic", "amount": 85})),
+            lambda: csvmap.remember(DB, pid, WHO, ["Test", "Result", "Date"], {0: "test", 1: "value", 2: "date"}, None),
+            lambda: doccat.put(DB, pid, "made-up", {"title": word}, UID),
+            lambda: doccat.link(DB, pid, "made-up", {"type": "event", "key": "made-up"}, UID, False),
+            lambda: doccat.make_tag(DB, pid, word, 1),
+            lambda: edits.add(DB, pid, UID, "hide", ids[9]),
+            lambda: edits.add(DB, pid, UID, "rename", ids[10], title=f"{word} again"),
+            lambda: followups.add(DB, pid, WHO, followups.check({"text": f"{word} call"}, day)),
+            lambda: labmap.remember(DB, pid, "made-up", {"listed": [{"ref": "s:0", "name": "Glukose"}], "targets": []}, {"s:0": None},
+                                    {"labs": [{"name": "Glukose"}]}, WHO),
+            lambda: lookmarks.write(DB, pid, WHO, "date_ok", [("event", "made-up", None)], {"title": word}),
+            lambda: med_log.add(DB, pid, WHO, med_log.check(DB, pid, medications.med_key("Iron 65 mg"), "2026-03-08T09:00", "taken", today=day)),
+            lambda: medications.add_own(DB, pid, WHO, {"name": f"{word} Zinc", "start": "2026-01-05"}),
+            lambda: med_reminders.add(DB, pid, WHO, {"text": f"{word} made up", "med": medications.med_key("Iron 65 mg"), "from": "2026-01-01", "times": ["08:00"]}),
+            lambda: crossmatch.decide(DB, pid, UID, "made-up a", "made-up b", True, []),
+            lambda: unitchoices.write(DB, pid, WHO, "Glucose", None, "mg/dl", "apart", "mmol/L")):
+        with dbm.transaction(DB):
+            do()
+    with dbm.transaction(DB):
+        for i in range(40):
+            entry = journal.add(DB, pid, WHO, {"kind": "note", "t": "2026-03-03T10:00", "note": f"{word} {i} " + "z" * 200})
+    for n in range(2):
+        kept(journal_photos._path(pid, f"made-up-{n}"), picture(n))
+        DB.execute("INSERT INTO journal_photos(profile_id, entry_id, file, type, bytes, created) VALUES(?,?,?,'png',9,0)", (pid, entry, f"made-up-{n}"))
+    kept(insurance._path(pid, "card-1"), picture(3))
+    DB.execute("UPDATE insurance_plans SET front='card-1', front_type='png' WHERE profile_id=?", (pid,))
+    page = os.path.join(prof.profile_dir(pid), "site", "visit.html")
+    kept(page, f"<p>{word} page</p><img src='a.png'><img src='b.png'>".encode())
+    for n, x in enumerate("ab"):
+        kept(os.path.join(os.path.dirname(page), f"{x}.png"), picture(4 + n))
+    DB.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?,?,?,'html')", (f"page{pid}", pid, crypto.enc(os.path.realpath(page))))
+    DB.execute("UPDATE events SET detail=? WHERE id=?", (crypto.enc(json.dumps({"type": "file", "url": f"api/profiles/{pid}/documents/page{pid}"})), ids[5]))
+    put(pid, labNicknames={"Hemoglobin": "Hb"}, person__sex="female")
+    kept(watch_store.side_path(pid), json.dumps(WATCH).encode())
+    records.forget(pid)
+    return pid
+
+
+def kept(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    crypto.write_file(path, data)
+
+
+@contextlib.contextmanager
+def room(more=700 << 20):
+    """No more memory than this process has now and that much: a walk that never ends then fails, rather than the machine."""
+    with open("/proc/self/statm", encoding="ascii") as f:
+        now = int(f.read().split()[0]) * resource.getpagesize()
+    was = resource.getrlimit(resource.RLIMIT_AS)
+    most = min(x for x in (now + more, *was) if x != resource.RLIM_INFINITY)
+    resource.setrlimit(resource.RLIMIT_AS, (most, was[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, was)
+
+
+def below(page):
+    """The pages one of a table's inner pages leads to."""
+    cells = [int.from_bytes(page[12 + 2 * i:14 + 2 * i], "big") for i in range(int.from_bytes(page[3:5], "big"))]
+    return [int.from_bytes(page[c:c + 4], "big") for c in cells] + [int.from_bytes(page[8:12], "big")]
+
+
+# what an export has that a damaged one may lack: each entry of data.json's lists, each file; not the counts and days in its own words
+def holds(files):
+    out = collections.Counter()
+    for n, b in files.items():
+        if n in ("README.txt", "activity.json"):
+            continue
+        if n != "data.json":
+            out[n, b] += 1
+            continue
+        for k, v in json.loads(b).items():
+            for part, x in (v.items() if isinstance(v, dict) else ((None, v),)):
+                for y in x if isinstance(x, list) else [x]:
+                    out[k, part, json.dumps(y, sort_keys=True)] += 1
+    return out
+
+
+class Unread(Made):
+    """Whatever a damaged phone's export lacks, it says so."""
+    copy = Damaged.copy
+
+    def lacks(self, pid, whole):
+        """(what the export lacks of the whole one, what it says); (None, its refusal's words) where none could be made."""
+        with room():
+            r = inside("POST", f"/api/profiles/{pid}/phone/export")
+        if r.status_code != 200:
+            self.assertEqual(r.status_code, 409, r.body)
+            return None, r.json()["detail"]
+        files = self.opened(os.path.join(tempfile.gettempdir(), r.json()["path"]))
+        self.assertNotIn(b"Marchetti", b"".join(files.values()))
+        said = r.json()["said"]
+        self.assertEqual(said is not None, b"This export isn't complete." in files["README.txt"])
+        if said:
+            self.assertIn(said, " ".join(files["README.txt"].decode().split()))
+        return whole - holds(files), said
+
+    def whole(self, pid):
+        got, path = self.make(pid)
+        self.assertIsNone(got["said"])
+        return holds(self.opened(path))
+
+    def pages(self):
+        with open(config.DB_PATH, "rb") as f:
+            good = f.read()
+        size = int.from_bytes(good[16:18], "big")
+        return size, [good[i:i + size] for i in range(0, len(good), size)]
+
+    WAYS = {   # what a page's bytes become, of (the page, another one, where its header is)
+        "noise": lambda p, other, at: b"\xa5" * len(p),
+        "zeros": lambda p, other, at: bytes(len(p)),
+        "half": lambda p, other, at: p[:len(p) // 2] + bytes(len(p) - len(p) // 2),
+        "fewer": lambda p, other, at: p[:at + 3] + (int.from_bytes(p[at + 3:at + 5], "big") // 2).to_bytes(2, "big") + p[at + 5:],
+        "another": lambda p, other, at: other}
+
+    def own(self, pid, size, pages):
+        """The pages with something of the profile's, and those that lead to them."""
+        whole, out = b"".join(pages), set()
+        with database() as db:
+            for table in {t for t, _, _ in atrest.FIELDS}:
+                cols = [r[1] for r in db.execute(f"PRAGMA table_info({table})")]
+                for c in [c for t, _, c in atrest.FIELDS if t == table and "profile_id" in cols]:
+                    out |= {whole.find(v[:60].encode()) // size for v, in db.execute(f"SELECT {c} FROM {table} WHERE profile_id=? AND {c} IS NOT NULL", (pid,))}
+        return sorted((out | {n for n, p in enumerate(pages) if p[0] == 5 and any(x - 1 in out for x in below(p))}) - {-1, 0})
+
+    def cases(self, pid, seed, n):
+        """n times one of the profile's pages damaged one way: the database's bytes."""
+        chance, (size, pages) = random.Random(seed), self.pages()
+        own = self.own(pid, size, pages)
+        for i in range(n):
+            at, way = chance.choice(own), list(self.WAYS)[i % len(self.WAYS)]
+            bad = self.WAYS[way](pages[at], pages[chance.randrange(1, len(pages))], 0)
+            yield (way, at + 1), b"".join([*pages[:at], bad, *pages[at + 1:]])
+
+    def put(self, data):
+        for end in ("-wal", "-shm"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(config.DB_PATH + end)
+        with open(config.DB_PATH, "wb") as f:
+            f.write(data)
+        records.forget()
+
+    def test_pages_damaged_in_many_ways(self):
+        pid, _ = rich(NAME, "Robinia"), rich(OTHER, "Marchetti")
+        whole, lost, unsaid = self.whole(pid), 0, []
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+        with self.copy():
+            for case, data in self.cases(pid, 2022, 100):
+                self.put(data)
+                lacks, said = self.lacks(pid, whole)
+                lost += lacks is None or bool(lacks)
+                if lacks and not said:
+                    unsaid.append((case, len(lacks), min(k[:2] for k in lacks)))
+        self.assertGreater(lost, 50, "the control: these do take records away, and it's seen")
+        self.assertEqual(unsaid, [])
+
+    def test_a_page_that_leads_back_to_its_parent(self):
+        pid = rich(NAME, "Robinia")
+        whole = self.whole(pid)
+        root = DB.execute("SELECT rootpage FROM sqlite_master WHERE name='events'").fetchone()[0]
+        with self.copy():
+            size, pages = self.pages()
+            top, leaves = root, below(pages[root - 1])
+            while pages[leaves[-1] - 1][0] == 5:
+                top, leaves = leaves[-1], below(pages[leaves[-1] - 1])
+            self.assertGreater(len(leaves), 6, "events has pages below its first")
+            pages[leaves[-4] - 1] = pages[top - 1]
+            self.put(b"".join(pages))
+            began = time.monotonic()
+            lacks, said = self.lacks(pid, whole)
+            self.assertLess(time.monotonic() - began, 20)
+            self.assertIn("records (visits, reports and the like)", said)
+            self.assertTrue(lacks)
+            self.assertLess(sum(n for k, n in lacks.items() if k[0] == "events"), 30, "the pages after it are read")
+            for path in ("phone/profile", "phone/also", "phone/changes"):
+                with room():
+                    self.assertEqual(inside("GET", f"/api/profiles/{pid}/{path}").status_code, 200, path)
+
+    def test_an_index_that_has_more_than_its_table(self):
+        pid = rich(NAME, "Robinia")
+        whole = self.whole(pid)
+        with self.copy():
+            with database() as db:   # a row gone from the table alone, as when its page has lost it
+                away = db.execute("SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE type='index' AND tbl_name='journal'").fetchall()
+                db.execute("PRAGMA writable_schema=ON")
+                db.execute("DELETE FROM sqlite_master WHERE type='index' AND tbl_name='journal'")
+                db.execute("PRAGMA writable_schema=RESET")
+                db.execute("DELETE FROM journal WHERE id=(SELECT MIN(id) FROM journal WHERE profile_id=?)", (pid,))
+                db.execute("PRAGMA writable_schema=ON")
+                db.executemany("INSERT INTO sqlite_master VALUES(?,?,?,?,?)", [tuple(r) for r in away])
+                db.execute("PRAGMA writable_schema=RESET")
+            lacks, said = self.lacks(pid, whole)
+            self.assertEqual((sum(lacks.values()), said), (1, "Some of this couldn't be read, so it isn't in the file: journal entries."))
+
+    def test_every_sealed_field(self):
+        pid = rich(NAME, "Robinia")
+        whole, tried, unsaid = self.whole(pid), set(), []
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+        for table, key, col in atrest.FIELDS:
+            if "profile_id" not in [r[1] for r in DB.execute(f"PRAGMA table_info({table})")]:
+                continue
+            r = DB.execute(f"SELECT {key}, {col} FROM {table} WHERE profile_id=? AND {col} IS NOT NULL ORDER BY {key} DESC", (pid,)).fetchone()
+            if not r:
+                continue
+            tried.add(table)
+            for bad in (r[1][:-8] + "AAAAAAA=", r[1][len(crypto.FIELD):], "$", ""):
+                DB.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (bad, r[0]))
+                records.forget(pid)
+                lacks, said = self.lacks(pid, whole)
+                if lacks and not said:
+                    unsaid.append((table, col, bad[:6]))
+            DB.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (r[1], r[0]))
+        self.assertEqual(unsaid, [])
+        self.assertLessEqual({"labmaps", "doc_links", "look_marks", "csv_maps", "unit_choices", "events", "journal", "doc_catalog"}, tried)
+        records.forget(pid)
+        self.assertEqual(self.lacks(pid, whole), (collections.Counter(), None))
+
+    def test_the_words_for_what_is_left_out_quietly(self):
+        pid = rich(NAME, "Robinia")
+        for table, col, said in (("labmaps", "source", "lab names you matched"), ("doc_links", "body", "links between documents and records"),
+                                 ("look_marks", "value", "answers you gave"), ("csv_maps", "mapping", "spreadsheet columns you matched"),
+                                 ("unit_choices", "value", "units you chose")):
+            was = DB.execute(f"SELECT id, {col} FROM {table} WHERE profile_id=?", (pid,)).fetchone()
+            DB.execute(f"UPDATE {table} SET {col}='$' WHERE id=?", (was[0],))
+            self.assertEqual(self.make(pid)[0]["said"], f"Some of this couldn't be read, so it isn't in the file: {said}.")
+            DB.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (was[1], was[0]))
+
+    def test_files_cut_short_or_with_a_damaged_beginning(self):
+        pid = rich(NAME, "Robinia")
+        site = os.path.join(prof.profile_dir(pid), "site")
+        for path, name in ((journal_photos._path(pid, "made-up-1"), "journal/photos/"), (insurance._path(pid, "card-1"), "insurance/"),
+                           (os.path.join(site, "visit.html"), "visit.html"), (os.path.join(site, "a.png"), "a.png"), (watch_store.side_path(pid), "watch/daily.json")):
+            with open(path, "rb") as f:
+                good = f.read()
+            for bad in (b"", bytes(16) + good[16:], good[:-1] + bytes([good[-1] ^ 1]), good[:len(good) // 2], None):
+                if bad is None:
+                    os.remove(path)
+                else:
+                    with open(path, "wb") as f:
+                        f.write(bad)
+                if bad is None and not name.startswith(("journal", "insurance", "visit")):
+                    continue   # (nothing tells that a picture or a summary was there)
+                got, made = self.make(pid)
+                files = self.opened(made)
+                self.assertEqual(got["said"], "Some of this couldn't be read, so it isn't in the file: "
+                                 + ("watch and phone data." if name.startswith("watch") else "1 file."), (name, bad and bad[:4]))
+                self.assertNotIn(bad, [b for n, b in files.items() if name in n])
+                self.assertEqual(any(n.endswith("visit.html") for n in files), name != "visit.html", "the page stays without its picture")
+                self.assertEqual(any(n.endswith("b.png") for n in files), name != "visit.html")
+            with open(path, "wb") as f:
+                f.write(good)
+        self.assertIsNone(self.make(pid)[0]["said"])
+
+    def test_a_start_seals_nothing_that_was_damaged(self):   # which would make it one that opens
+        pid = rich(NAME, "Robinia")
+        photo = journal_photos._path(pid, "made-up-1")
+        with open(photo, "r+b") as f:
+            f.write(bytes(16))
+        empty = insurance._path(pid, "card-1")
+        os.truncate(empty, 0)
+        i = DB.execute("SELECT MIN(id) FROM events WHERE profile_id=?", (pid,)).fetchone()[0]
+        DB.execute("UPDATE events SET body='$' WHERE id=?", (i,))
+        self.assertEqual(atrest.seal_everything(DB), {"files": 0, "fields": 0})
+        self.assertEqual(self.make(pid)[0]["said"], "Some of this couldn't be read, so it isn't in the file: "
+                                                    "records (visits, reports and the like), and 2 files.")
+        with mock.patch.object(config, "PHONE", False):   # weakened: a server seals what's there in plain, as it did
+            self.assertEqual(atrest.seal_everything(DB), {"files": 2, "fields": 1})
+
+    def test_a_damaged_field_or_file_doesnt_stop_the_start(self):   # which would close everything
+        pid = rich(NAME, "Robinia")
+        i, body = DB.execute("SELECT id, body FROM events WHERE profile_id=? ORDER BY id LIMIT 1", (pid,)).fetchone()
+        for path, head in ((journal_photos._path(pid, "made-up-1"), b"SGE1"), (insurance._path(pid, "card-1"), b"SGS1")):
+            with open(path, "r+b") as f:
+                f.write(head + bytes(4))   # another key's, by its number
+        for bad in (body[:-3], crypto.FIELD + "AAAA" + body[len(crypto.FIELD) + 4:], crypto.FIELD):
+            DB.execute("UPDATE events SET body=? WHERE id=?", (bad, i))
+            self.assertEqual(atrest.seal_everything(DB), {"files": 0, "fields": 0})
+            self.assertEqual(DB.execute("SELECT body FROM events WHERE id=?", (i,)).fetchone()[0], bad)
+        records.forget(pid)
+        self.assertEqual(self.make(pid)[0]["said"], "Some of this couldn't be read, so it isn't in the file: "
+                                                    "records (visits, reports and the like), and 2 files.")
+
+
+class WaysOut(Made):
+    """One record that doesn't open closes no way out."""
+    SAID = f"Some of {NAME}'s records can't be read, so they can't be shown. Save what can be read, or bring back a backup."
+    UNREAD = "Some of this couldn't be read, so it may not all be here."
+
+    def spoil(self, table, col, pid):
+        r = DB.execute(f"SELECT id, {col} FROM {table} WHERE profile_id=? AND {col} IS NOT NULL ORDER BY id LIMIT 1", (pid,)).fetchone()
+        DB.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (r[1][:-8] + "AAAAAAA=", r[0]))
+        records.forget(pid)
+        return lambda: (DB.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (r[1], r[0])), records.forget(pid))
+
+    def test_whichever_record_it_is(self):
+        pid, other = rich(NAME, "Robinia"), profile(OTHER, CLINIC)
+        shown = [f"/api/profiles/{pid}/phone/{x}" for x in ("timeline", "labs", "medications")]
+        shown = [p for p in shown if inside("GET", p).status_code == 200]
+        self.assertGreaterEqual(len(shown), 2)
+        self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/profile")["unread"], None)
+        refused = 0
+        for table, col in (("events", "body"), ("events", "detail"), ("series", "body"), ("results", "body"), ("settings", "sealed"), ("edits", "value"), ("imports", "meta"),
+                           ("journal", "body"), ("med_reminders", "body"), ("same_results", "value"), ("documents", "path")):
+            phone_more.begins(True)
+            mend = self.spoil(table, col, pid)
+            with self.subTest(table):
+                got = self.ok("GET", f"/api/profiles/{pid}/phone/profile")
+                self.assertEqual((got["fields"][0]["value"], got["export"]["said"]), (NAME, "Anyone with this file can read these records."))
+                self.assertIn(f"This removes everything in “{NAME}” from this phone", got["removing"]["said"])
+                self.assertEqual(got["removing"]["backup"], "No backup has been saved.")
+                also = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+                self.assertGreater(len(also["kinds"]), 5)
+                changes = self.ok("GET", f"/api/profiles/{pid}/phone/changes")
+                self.assertGreaterEqual(len(changes["rows"]), 1)
+                if table in ("settings", "edits", "journal"):
+                    self.assertIn(self.UNREAD, [got["unread"], also["unread"], changes["unread"]])
+                if table == "settings":
+                    self.assertNotIn("Not set", [f["said"] for f in got["fields"] if f["key"] == "sex"], "it isn't said to be unset")
+                for path in shown:
+                    r = inside("GET", path)
+                    if r.status_code != 200:
+                        refused += 1
+                        self.assertEqual((r.status_code, r.json()), (409, {"detail": self.SAID, "damaged": True}), path)
+                        self.assertEqual({k.lower(): v for k, v in dict(r.headers).items()}["cache-control"], "no-store")
+                        self.assertEqual([x["id"] for x in phone_more.notices(DB, UID)], ["damaged"])
+                self.assertIsNotNone(self.make(pid)[0]["said"])
+                self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/timeline").status_code, 200)
+            mend()
+        self.assertGreater(refused, 5)
+        self.assertEqual([x["id"] for x in phone_more.notices(DB, UID)], [], "gone once it's put right")
+        self.assertEqual([self.ok("GET", f"/api/profiles/{pid}/phone/{x}")["unread"] for x in ("profile", "also", "changes")], [None] * 3)
+        self.spoil("events", "body", pid)
+        self.ok("DELETE", f"/api/profiles/{pid}", {"confirm_name": NAME})
+
+    def test_another_error_is_still_one_and_nothing_is_logged_but_the_kind(self):
+        pid = profile(NAME, CLINIC)
+        path = f"/api/profiles/{pid}/phone/timeline"
+        with mock.patch.object(pt, "_ready", side_effect=RuntimeError("Robin")):   # weakened: a bug of the engine's
+            self.assertEqual(inside("GET", path).status_code, 500)
+            self.spoil("events", "body", pid)
+            with self.assertLogs("sanguity", logging.ERROR) as log:
+                self.assertEqual(inside("GET", path).status_code, 409)
+        self.assertEqual([x.getMessage() for x in log.records], ["a profile's records can't all be read: RuntimeError"])
+        self.assertIsNone(log.records[0].exc_info)
+        with mock.patch.object(config, "PHONE", False):   # weakened: a server's answer to it stays what it was
+            self.assertIsNone(asked_of_a_server(pid))
+
+
+def asked_of_a_server(pid):
+    """What main.guard's look says of an error on a profile with a record that doesn't open, outside phone mode."""
+    from server import phone_damage
+    return phone_damage.answer({"path_params": {"pid": str(pid)}}, KeyError("Robin"))
 
 
 TAKEN = of(ev(1, "med", "2026-01-05", "Vitamin D", "", {"type": "med"}))

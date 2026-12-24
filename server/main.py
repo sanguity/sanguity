@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -498,7 +499,12 @@ async def guard(request: Request, call_next):
     except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
         if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
             e.sanguity_route = f"{request.method} {template}"
-        raise
+        resp = None
+        if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
+            from . import phone_damage
+            resp = await run_in_threadpool(phone_damage.answer, request.scope, e)
+        if resp is None:
+            raise
     finally:
         if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
             updater.release()
@@ -2014,9 +2020,14 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
         from . import phone_export
         phone_export.done(pid)
     watch_keys.publish(db)   # its watch secret stops working
-    activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
+    # (on a phone its name goes with it: there's nobody else to tell which one it was)
+    activity.log(db, "profile.delete", s, detail={**({} if config.PHONE else {"name": gone["name"]}), "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
                  ip=_client_ip(request))
+    if config.PHONE:   # nor does the database's log keep it; what still reads there leaves it for the next time
+        with contextlib.suppress(sqlite3.Error):
+            db.execute("PRAGMA busy_timeout=1000")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
     return {"ok": True, "unlinked_build": gone["linked_build"], "lab_matches": gone["lab_matches"]}
 
 

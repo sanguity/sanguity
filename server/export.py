@@ -333,8 +333,9 @@ def stream(p, exported_by, now=None, uid=None):
         yield from add_file(name, path, ext not in STORED)
         if ext in prof.HTML_DOCS:
             for rel in _parts(path):
-                yield from add_file(f"documents/{doc_id}/{rel}", os.path.join(os.path.dirname(path), *rel.split("/")),
-                                    not rel.lower().endswith(STORED))
+                part = os.path.join(os.path.dirname(path), *rel.split("/"))
+                if part not in (p.get("without") or ()):   # (a phone's that can't be read, phone_export.py)
+                    yield from add_file(f"documents/{doc_id}/{rel}", part, not rel.lower().endswith(STORED))
     if p["watch"]:
         yield add_bytes("watch/daily.json", json.dumps(p["watch"], separators=(",", ":")).encode())
     for name, path in sorted((p.get("waves") or {}).items()):   # each ECG's samples, as plain JSON (#225)
@@ -372,7 +373,7 @@ Exported {now:%Y-%m-%d %H:%M} by {exported_by}.
 
 This file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you
 no longer need.
-
+{chr(10) + "This export isn't complete. " + p['incomplete'] + chr(10) if p.get('incomplete') else ''}
   data.json          the records as they were imported ({len(included)} documents linked), hidden and merged ones too,
                      with the corrections made to them in Sanguity ("corrections": {len(fixes.get('edits') or [])} edits, {len(fixes.get('same') or [])} same-result
                      decisions, {len(fixes.get('marks') or [])} Costs marks, {lookmarks.answers(fixes.get('look'))} Waiting for you answers, {len(fixes.get('columns') or [])} spreadsheet column matches, {len(fixes.get('units') or [])} unit choices), the journal ("journal": {len(got.get('journal') or [])} entries),
