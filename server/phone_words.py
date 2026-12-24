@@ -8,8 +8,8 @@ nothing else is read or added: whatever else wants the reader has it at once (gi
 Whose turn it is (_next): one that hasn't had one, the newest first, then the one whose last turn is the longest ago.
 - Cut off, by something else or by pause: no try is counted. Its pages so far are kept in memory (_Partly), and it goes on
   from there. They go with the document or its profile, at a restore and at a stop (forget).
-- Its reader died: a try, and the next only after AGAIN seconds of the app being open. After ocr.TRIES it's done with: its
-  words are those of the pages before, and with none it's marked failed.
+- Its reader died: a try, and the next only after AGAIN seconds of the app being open, or SOON seconds after it's opened again. After ocr.TRIES it's done with: its
+  words are those of the pages before, and with none it's marked failed. So one that ends the whole app each time does that thrice.
 - Two different ones died, with no picture read in between: that's the phone, not them, and counts for neither. Nothing is read
   until the thread is woken, or for ocr.TICK. So too where no reader starts.
 - Its file can't be opened or copied for now, or there's nothing here to read a picture with: passed over until then, and no try.
@@ -29,6 +29,8 @@ ENDS = 60                        # seconds past a document's own: the reader sto
 ANSWER_MOST = 2 * 1024 ** 2      # bytes: ocr.MAX_CHARS characters, whatever they are, and what's around them
 PAGES_MOST = 100_000
 AGAIN = 600                      # seconds of the app being open before a document whose reader died is tried again
+SOON = 20                        # ... and after it's opened again: whoever opens it a minute at a time has it read too, and first has these
+UNREAD = "unread:"               # document_text's why, of one that was read but for so many pages
 KEPT_MOST = 25                   # documents read in part that are kept in memory; one more starts at its first page again
 WHYS = ("unreadable", "too_big", "time", "encrypted", "nopypdf")
 MISSING = {"state": "failed", "why": "missing"}
@@ -104,7 +106,10 @@ def pause():
 
 def go_on():
     with _lock:
-        _open.go_on()
+        if _paused.is_set():
+            _open.go_on()
+            for doc in _later:
+                _later[doc] = min(_later[doc], _open() + SOON)
         _paused.clear()
     ocr.wake()
 
@@ -134,6 +139,12 @@ def said(db, pid):
     with _lock:
         n = sum(_reads is not None and r["id"] == _reads.doc or not (r["id"] in _aside or _too_soon(r) or _no_eyes is not None and r["ext"] != "pdf") for r in waiting)
     return f"Reading the words in {n:,} document{'' if n == 1 else 's'}" if n else None
+
+
+def unread(why):
+    """How many pages of a document that was read couldn't be, by its document_text's why."""
+    n = str(why or "").removeprefix(UNREAD)
+    return int(n) if n != why and n.isdecimal() else 0
 
 
 # ---------------------------------------------------------------- the thread
@@ -168,8 +179,12 @@ def _waiting(db, pid=None):
 
 
 def _too_soon(r):
-    """Whether its reader died less than AGAIN ago: with a try counted that nobody here knows of, before this start."""
-    return _open() < _later.get(r["id"], AGAIN if r["tries"] else 0)
+    """Whether its reader died lately: with a try counted that nobody here knows of, before this start."""
+    return _open() < _again_at(r)
+
+
+def _again_at(r):
+    return _later.get(r["id"], SOON if r["tries"] else 0)
 
 
 def _next(waiting):
@@ -191,7 +206,7 @@ def _turn(db, may):
     r = _next(waiting)
     if r is None:
         with _lock:   # until the first whose reader died may be tried again
-            soon = [_later.get(r["id"], AGAIN) - _open() for r in waiting if _too_soon(r)]
+            soon = [_again_at(r) - _open() for r in waiting if _too_soon(r)]
         return max(1, min(ocr.TICK, *soon)) if soon else ocr.TICK
     doc, codes = r["id"], ocr.in_use()
     _turns[doc] = max(_turns.values(), default=0) + 1
@@ -313,7 +328,7 @@ class _Partly:
     """What's read of a document so far."""
     def __init__(self, doc, pid):
         self.doc, self.pid, self.gone = doc, pid, False
-        self.texts, self.seen, self.spent, self.began = [], False, 0.0, None
+        self.texts, self.seen, self.unread, self.spent, self.began = [], False, 0, 0.0, None
         self.of, self.last = None, None   # how many pages it has, and _ended's of a whole reading
 
     def page(self, got):
@@ -321,8 +336,8 @@ class _Partly:
         global _died, _no_eyes, _stuck
         if self.gone:
             raise sandbox.GaveWay()
-        text = got.get("text") if isinstance(got, dict) and set(got) == {"page", "of", "text", "seen"} else None
-        if not (isinstance(text, str) and len(text) <= self.left() and text == ocr._plain(text) and isinstance(got["seen"], bool)
+        text = got.get("text") if isinstance(got, dict) and set(got) == {"page", "of", "text", "seen", "whole"} else None
+        if not (isinstance(text, str) and len(text) <= self.left() and text == ocr._plain(text) and isinstance(got["seen"], bool) and isinstance(got["whole"], bool)
                 and type(got["page"]) is int and got["page"] == len(self.texts) < ocr.MAX_PAGES and _pages(got["of"])
                 and (got["of"] is None or got["of"] > got["page"])):
             raise ValueError("not a page")
@@ -333,6 +348,7 @@ class _Partly:
             self.texts.append(text)
             self.of = got["of"]
             self.seen = self.seen or got["seen"]
+            self.unread += not got["whole"]
             self.spent, self.began = self.spent + now - self.began, now
             if got["seen"]:   # so pictures can be read here
                 _died = _no_eyes = None
@@ -343,7 +359,10 @@ class _Partly:
 
     def so_far(self):
         """ocr.read's answer, of the pages there are."""
-        return ocr._told({"texts": self.texts, "ocr": self.seen, "pages": self.of, "read": len(self.texts)})
+        return self._told({"texts": self.texts, "ocr": self.seen, "pages": self.of, "read": len(self.texts)})
+
+    def _told(self, got):
+        return {**ocr._told(got), **({"why": f"{UNREAD}{self.unread}"} if self.unread else {})}
 
     def answer(self):
         """ocr.read's answer, of the pages and the reader's last word."""
@@ -359,7 +378,7 @@ class _Partly:
         n = len(texts)
         if last["pages"] is not None and n > last["pages"]:
             raise ValueError("more pages than there are")
-        return ocr._told({"texts": texts, "ocr": self.seen, "pages": last["pages"], "capped": last["capped"],
+        return self._told({"texts": texts, "ocr": self.seen, "pages": last["pages"], "capped": last["capped"],
                           "read": None if last["pages"] is None and n < 2 else n})
 
 

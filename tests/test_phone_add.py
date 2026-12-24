@@ -363,7 +363,8 @@ class Add(Adding):
         self.assertEqual(os.listdir(PLAIN), [])
 
     def test_limits(self):
-        self.assertEqual(inside("GET", "/api/uploads/limits").json(), {"file_bytes": 500 * config.MB, "total_bytes": 2000 * config.MB, "files": 5000})
+        self.assertEqual(inside("GET", "/api/uploads/limits").json(), {"file_bytes": 1000 * config.MB, "total_bytes": 2000 * config.MB, "files": 5000})
+        self.assertEqual(str(phone_add.uploads.too_big(True)), "A file can be at most 1000 MB.")
 
 
 class Taken(Adding):

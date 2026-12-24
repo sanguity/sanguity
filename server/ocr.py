@@ -56,9 +56,10 @@ DOWNLOAD = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/874164
 PURPOSE = "Text recognition language"   # outside_contacts' purpose
 
 TYPES = ("pdf", "png", "jpg", "jpeg", "gif", "tif", "tiff", "webp", "bmp")
-MAX_PAGES = 20               # pages read of one document
+MAX_PAGES = 100 if config.PHONE else 20   # pages read of one document (a phone reads its own person's alone, as many as a scan may have)
 MAX_SECONDS = 300            # time spent on one document
 RUN_TIMEOUT = 120            # one Tesseract run (a page)
+WORDS_SECONDS = 60           # the phone app's `words` stops after these, and says what it had by then
 MAX_BYTES = 200 * config.MB  # a document bigger than this isn't read
 MAX_PIXELS = 60_000_000      # a page's picture bigger than this isn't (an A4 page at 600 dpi is 35 million)
 TIFF_ENTRIES = 1000          # a TIFF directory with more entries than this isn't a page (a scan's has a dozen or two)
@@ -600,7 +601,8 @@ class _NoWords(Exception):
 
 def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, chars=MAX_CHARS):
     """In the phone app's reader: what a document says, by `words` and `picture_of`, each page sent as soon as it's read, from page
-    `first` (from 0): {"page", "of": "pages" as below, "text", "seen": whether it was read off a picture}. Then {"state": "read", "pages": as read() has it,
+    `first` (from 0): {"page", "of": "pages" as below, "text", "seen": whether it was read off a picture, "whole": False where its words, or
+    the last of them, couldn't be read; True for a page that has none}. Then {"state": "read", "pages": as read() has it,
     "capped"}, or why not as read() says it. phone_words.py puts read()'s answer together, over as many goes as it takes.
     seconds, chars: what's left of the time and the text one document may have. The rules are read()'s: a PDF page with words of
     its own is read from those. A page whose picture isn't a JPEG on its own is drawn. {"state": "off"} from the first page that
@@ -615,7 +617,7 @@ def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, c
         try:
             if time.monotonic() >= deadline:
                 raise _OutOfTime()
-            text, seen = page(i)
+            text, seen, whole = page(i)
         except _NoWords:
             return {"state": "off"}
         except _OutOfTime:
@@ -624,10 +626,10 @@ def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, c
         except _Unreadable:
             if said is None and count == 1:
                 return {"state": "failed", "why": "unreadable"}
-            text, seen = "", False
+            text, seen, whole = "", False, False
         text = text.strip()[:chars]
         chars -= len(text)
-        send({"page": i, "of": said, "text": text, "seen": seen})
+        send({"page": i, "of": said, "text": text, "seen": seen, "whole": whole})
     if capped and said is None and count == 1:
         return {"state": "failed", "why": "time"}
     return {"state": "read", "pages": said, "capped": capped or ("pages" if count > MAX_PAGES else None)}
@@ -639,20 +641,26 @@ def _plain(text):
 
 
 def _words_on(pictures, deadline):
-    """The words of a page: of the first of pictures (functions, each making a Picture of it) that can be read."""
+    """The words of a page, and whether that's all of them: of the first of pictures (functions, each making a Picture of it) that can be read."""
     if words is None:
         raise _NoWords()
     for picture in pictures:
         if time.monotonic() >= deadline:
             raise _OutOfTime()
+        began = time.monotonic()
         try:
             said = words(picture())
         except ValueError:   # not a kind the phone reads: the next way
             continue
         if not isinstance(said, str):
             raise TypeError("a picture's words are text")
-        return _plain(said)
+        return _plain(said), time.monotonic() - began < WORDS_SECONDS
     raise _Unreadable()
+
+
+def _off(pictures, deadline):
+    said, whole = _words_on(pictures, deadline)
+    return said, True, whole
 
 
 def _drawn_to_read(file, page, width):
@@ -666,7 +674,8 @@ def _drawn_to_read(file, page, width):
 
 
 def _handed_picture(file, deadline):
-    """(how many pages it has, how many it's said to have, page(i): its text and whether that was read off a picture), or why
+    """(how many pages it has, how many it's said to have, page(i): its text, whether that was read off a picture, and
+    whether it's all of it), or why
     it isn't read."""
     with file.open() as f:
         data = f.read()
@@ -682,9 +691,9 @@ def _handed_picture(file, deadline):
         turn = journal_photos.ROTATE.get(journal_photos.orientation(data), 0)
         ways.append(lambda: Picture(kind, data, *sizes[0], turn))
     if len(sizes) == 1:
-        return 1, None, lambda i: (_words_on([*ways, lambda: _drawn_to_read(file, 0, sizes[0][0])], deadline), True)
+        return 1, None, lambda i: _off([*ways, lambda: _drawn_to_read(file, 0, sizes[0][0])], deadline)
     return (len(sizes), None if len(sizes) > MAX_PAGES else len(sizes),
-            lambda i: (_words_on([lambda: _drawn_to_read(file, i, sizes[i][0])], deadline), True))
+            lambda i: _off([lambda: _drawn_to_read(file, i, sizes[i][0])], deadline))
 
 
 def _handed_pdf(file, deadline):
@@ -694,6 +703,7 @@ def _handed_pdf(file, deadline):
         return {"state": "failed", "why": r}
 
     def page(i):
+        lost = False
         try:
             its = r.pages[i]
             try:
@@ -701,15 +711,15 @@ def _handed_pdf(file, deadline):
             except MemoryError:
                 raise
             except Exception:   # weakened: as in _PDF_READER, a page whose text can't be taken out may still have a picture
-                text = ""
+                text, lost = "", True
             if len(re.findall(r"\w", text)) >= LAYER_CHARS:
-                return _plain(text[:MAX_CHARS]), False
+                return _plain(text[:MAX_CHARS]), False, True
             ways = _pictures_of(its, file, i)
         except MemoryError:
             raise
         except Exception:   # weakened: as in _PDF_READER, whatever pypdf raises on a damaged page, the others are still read
             raise _Unreadable() from None
-        return (_words_on(ways, deadline), True) if ways else ("", False)
+        return _off(ways, deadline) if ways else ("", False, not lost)
     return len(r.pages), len(r.pages), page
 
 

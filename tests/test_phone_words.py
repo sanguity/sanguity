@@ -434,11 +434,118 @@ class Words(Forgetful):
         with self.assertRaises(phone_words._PassedOver):
             self.read(JPEG, "jpg", None)
 
-    def test_a_long_one_is_read_as_far_as_a_servers(self):
+    def test_a_long_one_is_read_as_far_as_a_scan_may_go(self):
+        self.assertEqual(ocr.MAX_PAGES, doc_add.MAX_PAGES)
         long = pdfdoc.from_jpegs([(page(100 + n), 0) for n in range(ocr.MAX_PAGES + 2)])
         got = self.read(long, "pdf", lambda p: f"page number {p.width}")
         self.assertEqual((got["pages"], got["read"], got["capped"]), (ocr.MAX_PAGES + 2, ocr.MAX_PAGES, "pages"))
         self.assertEqual(self.read(long, "pdf", lambda p: "never", seconds=0)["capped"], "time")
+
+    def test_pages_whose_words_couldnt_be_read(self):
+        """Said on the document's page and its row, and not of pages that have none on them."""
+        pid, sure = new_profile(), "These words are fine"
+
+        def words(picture):
+            if picture.width in (611, 621, 651):
+                raise ValueError("it can't be read")
+            if picture.width in (614, 641):   # as if it took the phone's time for a page: what there was by then is kept
+                time.sleep(ocr.WORDS_SECONDS)
+            return "" if picture.width in (612, 622, 631, 632) else sure
+        pdf = lambda *at: pdfdoc.from_jpegs([(page(n), 0) for n in at])   # noqa: E731
+        with mock.patch.object(ocr, "WORDS_SECONDS", 0.3):   # weakened: nobody waits a minute for a page here
+            docs = brought(pid, {"Two of five.pdf": pdf(610, 611, 612, 613, 614), "One of two, no words.pdf": pdf(621, 622), "Wounds.pdf": pdf(631, 632), "Wound.jpg": page(631),
+                                 "Slow.jpg": page(641), "Lost.jpg": page(651), "Lost alone.pdf": pdf(651), "Fine.pdf": pdf(660, 661)})
+            with reading(words):
+                until(lambda: said(pid) is None and idle())
+        under = {r["title"]: r["under"].partition(", ")[2] for r in listed(pid)}
+        none = "No words could be read in this scan, so search finds it by its title and details only."
+        lost = "The words in this document couldn't be read, so search finds it by its title and details only."
+        for title, row, its in (("Two of five", "5 pages, the words of 2 couldn't be read", "The words of 2 of 5 pages couldn't be read, so the search can't find them."),
+                                ("One of two, no words", "2 pages, the words of 1 couldn't be read", "The words of 1 of 2 pages couldn't be read, so the search can't find them."),
+                                ("Wounds", "2 pages", none), ("Wound", "", none), ("Fine", "2 pages", None), ("Lost", "its words couldn't be read", lost),
+                                ("Lost alone", "1 page, its words couldn't be read", lost),
+                                ("Slow", "not all its words could be read", "Not all the words on this page could be read, so the search may not find it by them.")):
+            with self.subTest(title):
+                self.assertEqual((under[title], inside("GET", f"/api/profiles/{pid}/phone/documents/{docs[title]}").json()["words_said"]), (row, its))
+        self.assertEqual({r["title"] for r in listed(pid, "fine")}, {"Two of five", "Slow", "Fine"})
+        self.assertEqual(text(docs["Two of five"])["body"].count(sure), 3)
+
+    def test_first_pages_of_which_some_couldnt_be_read(self):
+        pid = new_profile()
+        doc = brought(pid, {"Long.pdf": pdfdoc.from_jpegs([(page(700 + n), 0) for n in range(4)])})["Long"]
+
+        def words(picture):
+            if picture.width == 701:
+                raise ValueError("it can't be read")
+            return "these words are fine"
+        with mock.patch.object(ocr, "MAX_PAGES", 3), reading(words):   # weakened: a hundred pages take a while
+            until(lambda: state(doc) == "found")
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
+                         "Only the words on its first 3 pages were read, so search doesn't find it by what's on the others. The words of 1 of those couldn't be read either.")
+
+    def test_a_page_whose_own_text_cant_be_taken_out(self):
+        with mock.patch("pypdf.PageObject.extract_text", side_effect=KeyError("made up")):   # weakened: no made-up PDF opens and does this in every version of pypdf
+            got = self.read(layered("Your appointment is on the second floor of the building", ""), "pdf", None)
+        self.assertEqual(got, {"state": "none", "pages": 2, "read": 2, "capped": None, "why": "unread:2"})
+
+    def test_a_minute_at_a_time(self):
+        """One the app ended with: read once it's been open for a little at its next opening, whatever was read since. One that ends it
+        each time is tried three times, and then it's done with."""
+        pid, asked = new_profile(), []
+        docs = brought(pid, {"Deadly.jpg": page(502), "Scan.jpg": page(503)})
+
+        def words(picture):
+            asked.append(picture.width)
+            if picture.width == 502:
+                raise RuntimeError("as if it died")
+            return "these words are fine"
+
+        def opened(ends=()):
+            """The app opened anew for a minute; ends: those being read as it ended, one after another."""
+            phone_words.stop()
+            phone_words.start()
+            phone_words.pause()
+            asked.clear()
+            with reading(words):
+                until(idle)
+                early = [*asked]
+                self.open_for(phone_words.SOON)
+                until(lambda: idle() and said(pid) is None)
+                self.open_for(60 - phone_words.SOON)
+                time.sleep(0.1)
+                until(idle)
+            db = dbm.connect()
+            for doc in ends:
+                ocr.begin(db, docs[doc])
+            db.close()
+            return early, [*asked]
+        db = dbm.connect()
+        for doc in docs.values():   # the app ended as each was read
+            ocr.begin(db, doc)
+        db.close()
+        self.assertEqual(opened(), ([], [503, 502]))
+        self.assertEqual((state(docs["Scan"]), text(docs["Deadly"])["tries"]), ("found", 2))
+        self.assertEqual(opened(), ([], [502]))
+        self.assertEqual(state(docs["Deadly"]), "failed")
+        self.assertEqual(opened(), ([], []), "and never again")
+
+    def test_back_on_the_screen(self):
+        """The app left and opened again, never ended: a new opening too, but no sooner for being told twice."""
+        pid, asked = new_profile(), []
+        brought(pid, {"Deadly.jpg": page(502)})
+
+        def words(picture):
+            asked.append(picture.width)
+            raise RuntimeError("as if it died")
+        for n in (1, 2, 3, 3):
+            with reading(words):
+                self.open_for(phone_words.SOON)
+                until(lambda: len(asked) == n and idle())
+                for _ in range(3):
+                    phone_words.go_on()
+                    self.open_for(phone_words.SOON)
+                time.sleep(0.1)
+                self.assertEqual(len(asked), n)
 
     def test_one_that_kills_its_reader(self):
         """Tried again after every other one, not twice in ten minutes of the app being open, and after three times done with."""
@@ -835,7 +942,7 @@ class GivesWay(Forgetful):
 
 
 class Untrusted(Forgetful):
-    PAGE = {"page": 0, "of": None, "text": "two words\nhere", "seen": True}
+    PAGE = {"page": 0, "of": None, "text": "two words\nhere", "seen": True, "whole": True}
 
     def test_only_what_a_reading_says(self):
         for got in ({"state": "read", "pages": 3, "capped": None}, {"state": "read", "pages": None, "capped": "pages"}, {"state": "failed", "why": "time"}, {"state": "off"}):
@@ -854,16 +961,16 @@ class Untrusted(Forgetful):
         return its
 
     def test_only_the_next_page(self):
-        for got, its in ((self.PAGE, self.its()), ({**self.PAGE, "page": 19, "text": "", "seen": False}, self.its(*[""] * 19)), ({**self.PAGE, "text": "x" * ocr.MAX_CHARS}, self.its())):
+        for got, its in ((self.PAGE, self.its()), ({**self.PAGE, "page": 99, "text": "", "seen": False, "whole": False}, self.its(*[""] * 99)), ({**self.PAGE, "text": "x" * ocr.MAX_CHARS}, self.its())):
             its.page(got)
             self.assertEqual(its.texts[-1], got["text"])
-        bad = [None, [], {}, {**self.PAGE, "more": 1}, *({**self.PAGE, "page": n} for n in (1, -1, True, False, 0.0, "0", None)), *({**self.PAGE, "seen": x} for x in (1, None, "yes")), *({**self.PAGE, "of": n} for n in (0, -1, True, "6", 10**9)),
+        bad = [None, [], {}, {**self.PAGE, "more": 1}, *({**self.PAGE, "page": n} for n in (1, -1, True, False, 0.0, "0", None)), *({**self.PAGE, k: x} for k in ("seen", "whole") for x in (1, None, "yes")), {k: v for k, v in self.PAGE.items() if k != "whole"}, *({**self.PAGE, "of": n} for n in (0, -1, True, "6", 10**9)),
                *({**self.PAGE, "text": t} for t in (None, 5, "x" * (ocr.MAX_CHARS + 1), "a\0b", "a\x1b[2J", "a\x85b", "a\ud800b"))]
         for got in bad:
             with self.subTest(str(got)[:80]), self.assertRaises(ValueError):
                 self.its().page(got)
         with self.assertRaises(ValueError):   # one too many, and one too long with those before it
-            self.its(*[""] * 20).page({**self.PAGE, "page": 20})
+            self.its(*[""] * 100).page({**self.PAGE, "page": 100})
         with self.assertRaises(ValueError):
             self.its("x" * ocr.MAX_CHARS).page({**self.PAGE, "page": 1})
         with self.assertRaises(ValueError):

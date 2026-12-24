@@ -20,7 +20,7 @@ Nothing here logs a title, a name, a path or a search.
 """
 import base64, codecs, collections, contextlib, json, logging, os, re, shutil, sqlite3, struct, threading, zlib
 
-from . import bidi, crypto, documents, handed, keydocs, ocr, phone_add, phone_backup, phone_damage, phone_timeline, records, sandbox, series
+from . import bidi, crypto, documents, handed, keydocs, ocr, phone_add, phone_backup, phone_damage, phone_timeline, phone_words, records, sandbox, series
 from . import steady, summary, uploads
 from .phone_backup import NoRoom, Refused
 from .phone_timeline import BadCursor, PAGE, PAGE_BYTES, QUERY_MOST, TITLE_MOST, _dict, _list
@@ -52,6 +52,10 @@ NO_PAGE_SAID = "This document has no such page."
 DAMAGED_SAID = "This document can't be read: its file is damaged or missing on this phone."
 CUT_SAID = "This document is longer than what's shown here."
 NO_WORDS_SAID = "No words could be read in this scan, so search finds it by its title and details only."
+FAILED_SAID = "The words in this document couldn't be read, so search finds it by its title and details only."
+UNREAD_PAGES_SAID = "The words of {} of {} pages couldn't be read, so the search can't find them."
+UNREAD_OF_THOSE_SAID = "The words of {} of those couldn't be read either."
+CUT_WORDS_SAID = "Not all the words on this page could be read, so the search may not find it by them."
 PARTLY_SAID = "Only the words on its first {} read, so search doesn't find it by what's on the others."
 UNREAD_SAID = "The words in this document haven't been read yet, so search finds it by its title and details only."
 DAMAGED_WORDS_SAID = "The words read in this document are damaged, so search finds it by its title and details only."
@@ -102,7 +106,7 @@ def _ready(db, pid, uid):
 
 def _held(db, pid):
     """{document id: its row and what's known of its text}: a document of the list without a row isn't shown, as on the page."""
-    return {r["id"]: r for r in db.execute("""SELECT d.id, d.ext, t.pages, t.state, t.tries FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+    return {r["id"]: r for r in db.execute("""SELECT d.id, d.ext, t.pages, t.state, t.tries, t.why FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
                                               WHERE d.profile_id=?""", (pid,))}
 
 
@@ -131,6 +135,32 @@ def _after(text):
 def _unread(r):
     """Whether the words of a document (its row in _held) can be read and haven't been yet, so a search doesn't know them."""
     return ocr.text_state(r["ext"], r["state"], r["tries"]) in UNREAD
+
+
+def _row_said(r):
+    """What a document's row (its in _held) says of words that couldn't be read. A page with none on it is no such."""
+    state, n, pages = ocr.text_state(r["ext"], r["state"], r["tries"]), phone_words.unread(r["why"]), r["pages"] or 1
+    if state == "failed" or n and state == "none" and n >= pages:
+        return ", its words couldn't be read"
+    return "" if not n else f", the words of {n:,} couldn't be read" if pages > 1 else ", not all its words could be read"
+
+
+def _words_said(d):
+    """Why a search may not find a document by all that's written in it, or None."""
+    if d.text in UNREAD:
+        return UNREAD_SAID
+    alone = (d.pages or d.read or 1) == 1
+    if d.text == "failed" or d.text == "none" and d.unread and (alone or d.unread >= (d.pages or 0) > 0):
+        return FAILED_SAID
+    if d.text == "found" and not phone_damage.opens(d.body):
+        return DAMAGED_WORDS_SAID
+    if d.text in ("found", "none") and d.unread and alone:
+        return CUT_WORDS_SAID
+    if d.read:
+        return PARTLY_SAID.format("page were" if d.read == 1 else f"{d.read} pages were") + (" " + UNREAD_OF_THOSE_SAID.format(f"{d.unread:,}") if d.unread else "")
+    if d.unread and d.pages:
+        return UNREAD_PAGES_SAID.format(f"{d.unread:,}", f"{d.pages:,}")
+    return NO_WORDS_SAID if d.text == "none" else None
 
 
 def _none_said(q, kind, any_at_all, edits, unread):
@@ -168,7 +198,7 @@ def listing(db, pid, uid, kind="", q="", after="", edits=True):
     for r in rows[:PAGE]:
         pages = held[r["id"]]["pages"]
         row = {"id": r["id"], "title": cut(r["title"], TITLE_MOST), "day": r["day"], "icon": r["icon"],
-               "under": documents.KINDS[r["kind"]] + (f", {pages:,} page{'' if pages == 1 else 's'}" if pages else "")}
+               "under": documents.KINDS[r["kind"]] + (f", {pages:,} page{'' if pages == 1 else 's'}" if pages else "") + _row_said(held[r["id"]])}
         size += len(records._dumps(row))
         if last and size > PAGE_BYTES:
             break
@@ -186,12 +216,13 @@ class _Doc:
     def __init__(self, db, pid, uid, doc):
         got, listed = _ready(db, pid, uid), records.document_list(db, pid)
         self.shown, self.listed = got and got.by_id.get(doc), listed and listed[1].get(doc)
-        r = self.shown and self.listed and db.execute("""SELECT d.path, d.ext, t.state, t.tries, t.pages, t.read, t.body
+        r = self.shown and self.listed and db.execute("""SELECT d.path, d.ext, t.state, t.tries, t.pages, t.read, t.why, t.body
                                          FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id WHERE d.id=? AND d.profile_id=?""", (doc, pid)).fetchone()
         if not r:
             raise Refused(404, GONE)
         self.id, self.pid, self.got, self.ext = doc, pid, got, r["ext"]
         self.read = r["read"] if r["state"] == "found" and r["read"] and (r["pages"] is None or r["read"] < r["pages"]) else None   # only its first so many
+        self.unread = phone_words.unread(r["why"])
         self.body = r["body"] if r["state"] == "found" else None   # its words, sealed
         self.text, self.pages = ocr.text_state(r["ext"], r["state"], r["tries"]), r["pages"] or (None if r["ext"] in MANY else 1)
         try:
@@ -348,9 +379,7 @@ def document(db, pid, uid, doc):
     return {"title": cut(d.shown["title"], TITLE_MOST), "day": d.shown["day"], "lines": _catalogue(d), "records": _belongs(db, d, uid),
             "pages": pages, "show": show, "text": text, "said": said,
             "file": {"name": d.name, "size_said": None if d.size is None else uploads._size(d.size), "said": SHARED_SAID}, "saves": saves,
-            "words_said": NO_WORDS_SAID if d.text in ("none", "failed") else UNREAD_SAID if d.text in UNREAD
-            else DAMAGED_WORDS_SAID if not phone_damage.opens(d.body)
-            else PARTLY_SAID.format("page were" if d.read == 1 else f"{d.read} pages were") if d.read else None}
+            "words_said": _words_said(d)}
 
 
 # ---------------------------------------------------------------- a page as a picture

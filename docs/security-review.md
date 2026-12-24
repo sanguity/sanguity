@@ -2578,11 +2578,11 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
-  | A document's words | `phone_words._Partly.page`, `_ended`: each page the next one, 20 at most, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
+  | A document's words | `phone_words._Partly.page`, `_ended`: each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
-  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
+  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save: in another copy before it, or, without room for one, before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
   | An export's settings | `phone_move._settings_read` in the reader: 1 MB, 12 levels and 50,000 values at most, or all are left out. Then in the app `phone_move.cleaned`: the same limits again, an answer past them refused; then each by its own check in `settings.SETTINGS`, as if it were typed; one refused, or with a list of over 1,000 entries, more than any setting takes, is left out alone and said by the app's name for it, one that isn't a profile's setting is only counted. The birth date, heights and due date are checked together, and again with those the person chose in the profile, which win |
   | An export's watch data | `phone_move.clean` in the reader: only the fields a watch summary has, each entry in its shape, any other left out and counted, as is a daily measure in another unit than Sanguity's own for it. The app asks the same of the answer (`phone_move.watch_ok`) and refuses one that isn't so. A logged dose must say its time with an offset, and one of a time to come is taken out. Its unit and the app it's from stand on the pages as they are, so a unit is one plain line of 30 characters at most and the app one the receiver writes; another is taken off the dose, a unit with its amount, which the note counts. At most 100 a day and 50,000 in all are kept, the newest, as the pages and the reminders go through each; the app holds the reader's answer to it (`phone_move._past`). The review says how many are of today, with the typed ones, as those can stand for a dose of the schedule |
   | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
@@ -2603,7 +2603,7 @@ plain on purpose (`AtRest`).
   added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
   came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). The try is in
   a copy of the database (`phone_try.aside`): SQLite's own temporary one, gone as it's closed, its values sealed as they
-  are, in memory or past 64 MB in a file without a name. No other write waits for it. Where there's no room for a copy
+  are, in memory or past 16 MB in a file without a name. No other write waits for it. Where there's no room for a copy
   it's in the database itself, and only what's gone after the try is fetched in it: the words are worked out once it's
   undone. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
   the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
@@ -2673,10 +2673,12 @@ plain on purpose (`AtRest`).
   (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
   look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
   holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
-  document that ends its reader goes behind the others, is tried again after ten minutes of the app being open, and three times
+  document that ends its reader goes behind the others, is tried again after ten minutes of the app being open, or 20 seconds after
+  it's next opened, and three times
   at most, after which the words of the pages before the deadly one are kept and its page says that they aren't all; two different ones in a row are taken for the phone's fault, and count for neither. The pages read of one that was
   cut off are kept in memory alone, of 25 documents at most, until it's read, or it or its profile is removed, and at a restore
-  and a stop (`phone_words.forget`). The words are kept sealed as on a server, used to find the
+  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 300 seconds in all. How many of them
+  couldn't be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
   document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
   which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
   of that profile's documents wait. The log holds the kind of an error alone.
@@ -2819,7 +2821,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
   `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
-  `tests/test_phone_steady.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_move.py`.
+  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_move.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
