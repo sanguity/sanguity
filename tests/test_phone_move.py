@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_move.py
 """
-import contextlib, io, json, logging, os, re, shutil, sys, unittest, zipfile
+import contextlib, datetime, io, json, logging, os, re, shutil, sys, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -698,6 +698,41 @@ class Hostile(unittest.TestCase):
                 scheduled(pid)
                 due = [x["at"] for x in inside("GET", "/api/phone/reminders").json()["reminders"] if x["profile"] == pid]
                 self.assertEqual(due[:2], ["2026-12-25T02:00:00Z", "2026-12-25T14:00:00Z"])
+
+    def test_more_doses_than_are_kept(self):
+        """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""
+        def doses(n, a_day):   # (oldest first, a_day of them a minute apart from noon)
+            last = datetime.datetime(2026, 11, 19, 12, tzinfo=datetime.timezone.utc)
+            return [[(last - datetime.timedelta(days=i // a_day, minutes=i % a_day)).isoformat(), "Fictipril", "taken", 1, "tablet", "Apple Health"] for i in reversed(range(n))]
+
+        def kept(pid):
+            return [d[0] for d in watch_store.load(made.DB, pid)["med_doses"]]
+        two = doses(260, 130)
+        want = [d[0] for d in two[30:130] + two[160:]]
+        pid = new_profile()
+        r, _ = brought(pid, files_of(watch={**WATCH, "med_doses": two}))
+        self.assertIn("60 logged doses of this export are left out: at most 100 a day and 50,000 in all are kept, the newest.", said(r))
+        self.assertIn("This export also adds 200 doses a phone or watch logged.", said(r))
+        self.assertEqual(kept(pid), want)
+        pid = new_profile()   # one day by the clock of many places
+        far = [[f"2026-11-{19 + (h > 12):02}T{h % 24:02}:{m:02}:00{o}", *two[0][1:]] for h, o in ((12, "+00:00"), (24, "+12:00"), (0, "-12:00")) for m in range(40)]
+        r, _ = brought(pid, files_of(watch={**WATCH, "med_doses": far}))
+        self.assertIn("20 logged doses of this export are left out: at most 100 a day and 50,000 in all are kept, the newest.", said(r))
+        pid = new_profile()
+        most = doses(50_001, 90)
+        r, _ = brought(pid, files_of(watch={**WATCH, "med_doses": most}))
+        self.assertIn("1 logged dose of this export is left out: at most 100 a day and 50,000 in all are kept, the newest.", said(r))
+        self.assertEqual(kept(pid), [d[0] for d in most[1:]])
+        real = importers.in_child
+
+        def lies(*a, **kw):
+            out = real(*a, **kw)
+            out["data"]["watch"]["med_doses"] = [list(d) for d in two]
+            return out
+        pid = new_profile()
+        with mock.patch.object(importers, "in_child", lies):   # weakened: the real one runs, its answer changed as a taken-over reader's would be
+            brought(pid, files_of(watch=WATCH))
+        self.assertEqual(kept(pid), want)
 
     def test_a_dose_in_the_apps_words(self):
         """Today and the log say a dose's unit and the app it's from as they are: only the apps Sanguity's receiver writes, and

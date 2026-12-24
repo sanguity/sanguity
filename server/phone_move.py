@@ -18,7 +18,7 @@ units its person looks at ("_display" in settings.json).
 - The file is anyone's: a setting or an entry that isn't as Sanguity has it is left out alone, and said by a name of the app's.
 - What's written is noted and undone as all of an import is (phone_undo.py).
 """
-import functools, hashlib, itertools, json, posixpath, re
+import collections, functools, hashlib, itertools, json, posixpath, re
 from datetime import datetime, timedelta, timezone
 
 from . import clock, ecg, glucose, med_log, milestones, person, phone, phone_undo, settings, watch_store
@@ -28,6 +28,7 @@ SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a s
 TEXT = 300          # characters of a text in the watch data at most
 UNIT = 30           # of a logged dose's unit
 APPS = ("Apple Health", "Health Connect")   # that a dose is from, as watch/receiver.py writes them (APP)
+DOSES_A_DAY, DOSES = 100, 50_000   # logged doses kept at most, the newest: the pages and the reminders go through all of them
 VALUES = 1_000      # numbers in one day's value at most (a glucose sensor's day)
 NO_SETTINGS = "This export's settings couldn't be read, so they're left out."
 NO_WATCH = "This export's watch data and home readings couldn't be read, so they're left out."
@@ -66,7 +67,7 @@ def read(files, base, data, spent, exported=True):
             notes.append(NO_SETTINGS)
     if (rel := at("watch", "daily.json")) in files:
         try:
-            watch, left = _watch_read(files[rel], rel, spent, common.file_size(files[at("data.json")]))
+            watch, left, over = _watch_read(files[rel], rel, spent, common.file_size(files[at("data.json")]))
         except (ValueError, RecursionError):
             notes.append(NO_WATCH)
         else:
@@ -74,6 +75,9 @@ def read(files, base, data, spent, exported=True):
             data["watch"] = {**watch, **({"ecg_waves": waves} if waves else {})}
             if left:
                 notes.append(_odd(left, "export"))
+            if over:
+                notes.append(f"{over:,} logged {'dose' if over == 1 else 'doses'} of this export {'is' if over == 1 else 'are'} left out: "
+                             f"at most {DOSES_A_DAY} a day and {DOSES:,} in all are kept, the newest.")
             if lost:
                 notes.append(f"The recording{'' if lost == 1 else 's'} of {lost:,} ECG{'' if lost == 1 else 's'} in this export couldn't be read, so "
                              + ("it's" if lost == 1 else "they're") + " left out.")
@@ -110,19 +114,20 @@ def _settings_read(file, rel):
 
 
 def _watch_read(file, rel, spent, beside):
-    """(the watch data as Sanguity has it, how many entries were left out). beside: the bytes of data.json, which go back
+    """(the watch data as Sanguity has it, how many entries were left out, and how many logged doses past those kept). beside: the bytes of data.json, which go back
     to the app with it."""
     from . import sandbox
     watch = common.load_json(file, rel, spent, **common.finite_json([0]))
     if not isinstance(watch, dict):
         raise ValueError("not watch data")
     watch, left = clean(watch)
+    over = 0
     if watch.get("med_doses"):
-        watch["med_doses"], ahead = _past(watch["med_doses"])
+        watch["med_doses"], ahead, over = _past(watch["med_doses"])
         left += ahead
     if len(json.dumps(watch)) + beside > sandbox.MAX_RESULT * 0.9:
         raise ValueError("too large")
-    return watch, left
+    return watch, left, over
 
 
 def _recordings(files, at, watch):
@@ -264,15 +269,22 @@ def clean(watch):
 
 
 def _past(doses):
-    """(the logged doses that aren't of a time to come, how many are): one of those would stand for a dose not taken yet."""
-    most = clock.now(timezone.utc) + timedelta(minutes=5)
-    kept = [d for d in doses if datetime.fromisoformat(d[0].replace("Z", "+00:00")) <= most]
-    return kept, len(doses) - len(kept)
+    """(the logged doses that are kept, how many are of a time to come, how many are more than are kept). One of a time to come
+    would stand for a dose not taken yet. A day is one of UTC's, whatever offset a dose says."""
+    most, days, kept = (clock.now(timezone.utc) + timedelta(minutes=5)).timestamp(), collections.Counter(), []
+    at = [datetime.fromisoformat(d[0].replace("Z", "+00:00")).timestamp() for d in doses]
+    past = sorted((i for i, t in enumerate(at) if t <= most), key=lambda i: at[i], reverse=True)
+    for i in past:   # (newest first)
+        day = at[i] // 86400
+        if days[day] < DOSES_A_DAY and len(kept) < DOSES:
+            days[day] += 1
+            kept.append(i)
+    return [doses[i] for i in sorted(kept)], len(doses) - len(past), len(past) - len(kept)
 
 
 def watch_ok(watch):
     """Whether watch data a reader answered with is as read gives it, its recordings apart (importers.in_child checks those). A
-    dose of a time to come is taken out of it."""
+    dose of a time to come is taken out of it, and those past what's kept."""
     mine = {k: v for k, v in watch.items() if k != "ecg_waves"}
     if clean(mine)[0] != {"metrics": [], "exercise": [], **mine}:
         return False
