@@ -52,7 +52,7 @@ function medListed(m) {
    end until when: an old one and the one that takes its place tomorrow aren't both every day's */
 function medReminds(m) {
   const rs = mrAll(m).filter(r => mrState(r, m).cls !== "ended");
-  return rs.length ? rs.map(r => mrWhat(r) + (r.from > zToday() ? ` from ${fmtD(dayTs(r.from))}` : "") + (r.until ? ` until ${fmtD(dayTs(r.until))}` : "") + (r.paused ? " (paused)" : "")).join("; ") + (rs.some(r => r.on && !r.asneeded && !r.paused) ? "" : " · no reminders") : "None";
+  return rs.length ? rs.map(r => mrWhat(r) + (r.from > zToday() ? ` from ${fmtD(dayTs(r.from))}` : "") + (mrEnds(r, m)?.why === "until" ? ` until ${fmtD(dayTs(r.until))}` : "") + (r.paused ? " (paused)" : "")).join("; ") + (rs.some(r => r.on && !r.asneeded && !r.paused) ? "" : " · no reminders") : "None";
 }
 /* the drug's pharmacy claims, on Costs (#55): its claims listed there, in a period that has them. Its link's address is
    Costs' claims alone, never the drug (#1524: an address stays in the browser's history and suggestions after Log
