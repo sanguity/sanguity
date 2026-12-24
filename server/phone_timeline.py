@@ -302,7 +302,7 @@ def _place(r):
 def _ready(db, pid, uid):
     cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
     stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz or time.tzname)], sort_keys=True)
-    return records.made(db, pid, ("timeline", uid), stamp, lambda page: _Ready(json.loads(page), cfg, _Times(tz)))
+    return records.made(db, pid, ("timeline", uid), stamp, lambda page, ids: _Ready(json.loads(page), cfg, _Times(tz)))
 
 
 def day_moved(db, pid, uid, eid, t):
@@ -319,7 +319,7 @@ def _found(db, pid, q):
     pages: made again when a text was read since or its document went. No text is kept."""
     texts = [tuple(r) for r in db.execute("""SELECT t.doc_id, t.at, t.tries FROM document_text t JOIN documents d ON d.id = t.doc_id
                                              WHERE d.profile_id=? AND t.state='found' ORDER BY t.doc_id""", (pid,))]
-    return records.made(db, pid, "timeline search", (q, texts), lambda page: frozenset(ocr.search(db, pid, q))) or frozenset()
+    return records.made(db, pid, "timeline search", (q, texts), lambda page, ids: frozenset(ocr.search(db, pid, q))) or frozenset()
 
 
 # ---------------------------------------------------------------- a page of the list
