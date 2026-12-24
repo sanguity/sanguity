@@ -29,7 +29,7 @@ file unpacked from a zip may be bigger than it was compressed.
 """
 import contextlib, errno, json, os, queue, re, secrets, shutil, sqlite3, stat, tempfile, threading, unicodedata, zipfile, zlib
 
-from . import config, crypto, db as dbm, profiles as prof
+from . import config, crypto, db as dbm, handed, profiles as prof
 from .importers import common
 
 try:
@@ -275,77 +275,189 @@ MAX_ZIP_ENTRIES = 200_000   # entries in that list, folders too: each is held wh
 def zip_listing(path):
     """(entries, bytes) of a zip's own list of its files, as its last bytes say (zip64's too); (0, 0) when it has none
     to find. Read before the list is, which holds a ZipInfo for each."""
-    with open(path, "rb") as f:
+    with handed.opened(path) as f:
         end = zipfile._EndRecData(f)
     return (end[zipfile._ECD_ENTRIES_TOTAL], end[zipfile._ECD_SIZE]) if end else (0, 0)
 
 
 def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
-    """Unpack the zip `entry` (a pending file) into dest as new sealed files, appended to out as manifest entries.
-    Symlinks, absolute or .. entries, encrypted entries, and more files or bytes than are left are refused; so is
-    an entry that unpacks to more than UPLOAD_MAX_ZIP_RATIO times its compressed size, counting what is actually
-    written, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
-    files: an importer that opens one holds it to the same rule (common.read_member, #1186)."""
+    """Unpack the zip `entry` (a pending file) into dest as new sealed files, appended to out as manifest entries: what
+    _unpacked gives of it, or refuses. In phone mode the phone app's reader opens it (unpacking), and this side checks what
+    comes back (_Arriving). Returns how many bytes are left."""
     zname = entry["p"]
     # room for its decrypted copy first (#1536), as open_plain checks: the TrueNAS app's /tmp is a small tmpfs
     need = entry.get("n") or _size_of(os.path.join(dest, entry["f"]))
     free = shutil.disk_usage(tempfile.gettempdir()).free
     if need > free:
         raise UploadError(no_room(need, free), 507)
-    with plain_folder("sanguity-unzip-") as work:   # the zip's plaintext, never kept
-        try:
-            plain = os.path.join(work, "upload.zip")
+
+    def full():   # (something else filled it meanwhile)
+        return UploadError(no_room(need, shutil.disk_usage(tempfile.gettempdir()).free), 507)
+    if config.PHONE:
+        with contextlib.ExitStack() as stack:
             try:
-                crypto.decrypt_to(os.path.join(dest, entry["f"]), plain)
+                (span,) = stack.enter_context(plain_spans([(zname, os.path.join(dest, entry["f"]))]))
             except OSError as x:
                 if x.errno != errno.ENOSPC:
                     raise
-                free = shutil.disk_usage(tempfile.gettempdir()).free   # (something else filled it meanwhile)
-                raise UploadError(no_room(need, free), 507) from None
-            zsize = os.path.getsize(plain)
-            entries, listed = zip_listing(plain)
-            if listed > MAX_ZIP_LISTING or entries > MAX_ZIP_ENTRIES:
-                raise UploadError(f"{zname} lists far more files than an upload can hold, so it was refused.", 413)
-            with zipfile.ZipFile(plain) as zf:
-                infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
-                if not infos:   # (#1437) adds nothing; said to be empty when it's all there is (finish's total, below)
-                    return bytes_left
-                if len(infos) > files_left:
-                    raise UploadError(f"{zname} holds {len(infos)} files: more than an upload can hold "
-                                      f"({config.setting('UPLOAD_MAX_FILES')} files).", 413)
-                for i in infos:
-                    if stat.S_ISLNK(i.external_attr >> 16):
-                        raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
-                    if i.compress_type not in OPENED_PACKINGS:
-                        raise UploadError(f"{zname} is packed in a way Sanguity doesn't open: make it again as an ordinary zip.")
-                    if i.flag_bits & 0x1:
-                        raise UploadError(f"{zname} is password-protected. Upload it unprotected.")
-                    try:
-                        rel = clean_path(prefix + clean_path(i.filename))
-                    except UploadError as e:
-                        raise UploadError(f"{zname}: {e}") from None
-                    name = _new_file()
-                    path = os.path.join(dest, name)
-                    limit = min(max_file(), bytes_left)
-                    with crypto.StreamWriter(path) as w, zf.open(i) as src:
-                        while piece := src.read(crypto.CHUNK):
-                            n = w.size + len(piece)
-                            if n > limit:
-                                raise too_big(max_file() <= bytes_left)
-                            if common.unpacks_too_far(n, i, zsize, config.setting("UPLOAD_MAX_ZIP_RATIO")):
-                                raise UploadError(f"{zname} unpacks to far more than its size (at {i.filename[:200]}): "
-                                                  "it looks like a zip bomb, so it was refused.", 413)
-                            w.write(piece)
-                    out.append({"f": name, "p": rel, "n": w.size})
-                    bytes_left -= w.size
-        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
-            raise UploadError(f"{zname} can't be unpacked ({e}).") from None
-        except OSError as x:   # what it holds is written into the data folder, sealed (finish removes any of it)
+                raise full() from None
+            with _Arriving(dest, out, bytes_left) as arriving:
+                _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving)
+            return bytes_left - arriving.size
+    with plain_folder("sanguity-unzip-") as work:   # the zip's plaintext, never kept
+        plain = os.path.join(work, "upload.zip")
+        try:
+            crypto.decrypt_to(os.path.join(dest, entry["f"]), plain)
+        except OSError as x:
             if x.errno != errno.ENOSPC:
                 raise
+            raise full() from None
+        with _Arriving(dest, out, bytes_left) as arriving:
+            for x in _unpacked(plain, zname, prefix, files_left, bytes_left):
+                arriving.take(x)
+        return bytes_left - arriving.size
+
+
+def _unpacked(file, zname, prefix, files_left, bytes_left):
+    """What a zip (a path, or a handed.Handed) holds, as it's unpacked: how many files; then each one's path in the
+    upload, and its bytes a piece at a time.
+    Symlinks, absolute or .. entries, encrypted entries, and more files or bytes than are left are refused; so is
+    an entry that unpacks to more than UPLOAD_MAX_ZIP_RATIO times its compressed size, counting what is actually
+    unpacked, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
+    files: an importer that opens one holds it to the same rule (common.read_member, #1186)."""
+    try:
+        zsize = handed.size(file)
+        entries, listed = zip_listing(file)
+        if listed > MAX_ZIP_LISTING or entries > MAX_ZIP_ENTRIES:
+            raise UploadError(f"{zname} lists far more files than an upload can hold, so it was refused.", 413)
+        with handed.opened(file) as f, zipfile.ZipFile(f) as zf:
+            infos = [i for i in zf.infolist() if not i.is_dir() and not i.filename.startswith(UNPACKED)]
+            # (#1437) one with none adds nothing; said to be empty when it's all there is (finish's total)
+            if len(infos) > files_left:
+                raise UploadError(f"{zname} holds {len(infos)} files: more than an upload can hold "
+                                  f"({config.setting('UPLOAD_MAX_FILES')} files).", 413)
+            yield len(infos)
+            for i in infos:
+                if stat.S_ISLNK(i.external_attr >> 16):
+                    raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
+                if i.compress_type not in OPENED_PACKINGS:
+                    raise UploadError(f"{zname} is packed in a way Sanguity doesn't open: make it again as an ordinary zip.")
+                if i.flag_bits & 0x1:
+                    raise UploadError(f"{zname} is password-protected. Upload it unprotected.")
+                try:
+                    rel = clean_path(prefix + clean_path(i.filename))
+                except UploadError as e:
+                    raise UploadError(f"{zname}: {e}") from None
+                yield rel
+                n, limit = 0, min(max_file(), bytes_left)
+                with zf.open(i) as src:
+                    while piece := src.read(crypto.CHUNK):
+                        n += len(piece)
+                        if n > limit:
+                            raise too_big(max_file() <= bytes_left)
+                        if common.unpacks_too_far(n, i, zsize, config.setting("UPLOAD_MAX_ZIP_RATIO")):
+                            raise UploadError(f"{zname} unpacks to far more than its size (at {i.filename[:200]}): "
+                                              "it looks like a zip bomb, so it was refused.", 413)
+                        yield piece
+                bytes_left -= n
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
+        raise UploadError(f"{zname} can't be unpacked ({e}).") from None
+
+
+class _Arriving:
+    """A zip's files as they're unpacked (take: what _unpacked gives), each sealed into dest under a random name and
+    appended to out once it's whole; size: their bytes so far. An error leaves out no half-written one."""
+
+    def __init__(self, dest, out, bytes_left):
+        self.dest, self.out, self.bytes_left = dest, out, bytes_left
+        self.said, self.n, self.size, self.rel, self.name, self.w = None, 0, 0, None, None, None
+
+    def take(self, x):
+        if isinstance(x, int):
+            self.said = x
+        elif isinstance(x, str):
+            self.whole()
+            self.rel, self.name, self.n = x, _new_file(), self.n + 1
+            self.w = crypto.StreamWriter(os.path.join(self.dest, self.name))
+        else:
+            self.w.write(x)
+            self.size += len(x)
+
+    def whole(self):
+        if self.w is not None:
+            w, self.w = self.w, None
+            w.close()
+            self.out.append({"f": self.name, "p": self.rel, "n": w.size})
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, e, _):
+        if kind is None:
+            try:
+                return self.whole()
+            except OSError as x:
+                e = x
+        if self.w is not None:
+            self.w.abort()
+        # what it holds is written into the data folder, sealed (finish removes any of it)
+        if isinstance(e, OSError) and e.errno == errno.ENOSPC:
             raise UploadError("There isn't room in the data folder to unpack this upload. Nothing was saved: free "
                               "some space there, then finish the upload again.", 507) from None
-        return bytes_left
+        if kind is None:
+            raise e
+
+
+def _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving):
+    """(phone mode) The zip in span unpacked by the phone app's reader (unpacking) into arriving. What it says is checked
+    here as it comes: how many files, first and once, no more than are left, and then as many as that; each path as
+    clean_path leaves it, under the zip's own folder; each file's size and all of them together, and that no zip of this
+    size unpacks to so much. (Two of one name are finish's to refuse, as in any upload.) UploadError in words for whatever
+    ends it."""
+    from . import sandbox
+    file_most, ratio = max_file(), config.setting("UPLOAD_MAX_ZIP_RATIO")
+
+    def heard(x):
+        if isinstance(x, bytes):
+            most = min(bytes_left, ratio * span.size + arriving.said * common.RATIO_FROM) if arriving.w else 0
+            ok = arriving.w and arriving.w.size + len(x) <= file_most and arriving.size + len(x) <= most
+        elif isinstance(x, str):
+            try:
+                ok = arriving.said is not None and arriving.n < arriving.said and x.startswith(prefix) and clean_path(x) == x
+            except (UploadError, ValueError):   # (ValueError: a lone surrogate, which no path on disk has)
+                ok = False
+        else:
+            ok = type(x) is int and arriving.said is None and 0 <= x <= files_left
+        if not ok:
+            raise sandbox.Refused()
+        arriving.take(x)
+    try:   # (a path is at most 1,024 characters)
+        said = sandbox.run("server.uploads:unpacking", span, zname, prefix, files_left, bytes_left, on_message=heard,
+                           most=bytes_left + files_left * 8192 + 1024)
+        if isinstance(said, list) and len(said) == 2 and isinstance(said[0], str) and said[1] in (400, 413):
+            raise UploadError(sandbox.mended(said[0][:MOST_SAID]), said[1])
+        if said is not None or arriving.n != arriving.said:
+            raise sandbox.Refused()
+    except sandbox.NoReader as e:
+        raise UploadError(str(e), 503) from e
+    except sandbox.Stopped as e:
+        raise UploadError(str(e), 409) from e
+    except ValueError as e:   # (Refused among them)
+        raise UploadError(str(e), 422) from e
+    except sandbox.Crashed as e:
+        raise UploadError(f"{zname} can't be unpacked.", 422) from e
+
+
+MOST_SAID = 4000   # the longest a refusal from the phone app's reader may be, in characters: three paths and a sentence
+
+
+def unpacking(send, file, zname, prefix, files_left, bytes_left):
+    """In the phone app's reader: what _unpacked gives, sent on as it comes. None, or [an UploadError's words, its status]."""
+    try:
+        for x in _unpacked(file, zname, prefix, files_left, bytes_left):
+            send(x)
+    except UploadError as e:
+        return [str(e), e.status]
 
 
 def finish(db, pid, upload_id, unzip=True):
@@ -442,7 +554,8 @@ def zip_names(db, pid, upload_id):
 def open_plain(db, pid, upload_id):
     """Decrypted copies of a ready upload's files in a private temporary folder (mode 700, under
     tempfile.gettempdir(): in Docker, the container's tmpfs /tmp), as {relpath: absolute path}. The folder is
-    removed when the block ends, also on an error. What is stored stays encrypted."""
+    removed when the block ends, also on an error. What is stored stays encrypted. In phone mode: as {relative path:
+    handed.Handed}, spans of one open file without a name (plain_spans), as the phone app's reader opens no path."""
     r, entries = _entries(db, pid, upload_id)
     if r["state"] != "ready":
         raise UploadError("This upload isn't finished." if r["state"] == "receiving" else "This upload was discarded.", 409)
@@ -453,6 +566,16 @@ def open_plain(db, pid, upload_id):
     free = shutil.disk_usage(tempfile.gettempdir()).free
     if need > free:
         raise UploadError(no_room(need, free), 507)
+    if config.PHONE:
+        with contextlib.ExitStack() as stack:
+            try:
+                spans = stack.enter_context(plain_spans([(e["p"], os.path.join(src, e["f"])) for e in entries]))
+            except OSError as x:
+                if x.errno != errno.ENOSPC:
+                    raise
+                raise UploadError(no_room(need, free), 507) from None
+            yield {span.name: span for span in spans}
+        return
     with plain_folder("sanguity-upload-") as tmp:
         root, files = os.path.realpath(tmp), {}
         for e in entries:
@@ -468,6 +591,22 @@ def open_plain(db, pid, upload_id):
                 raise UploadError(no_room(need, free), 507) from None   # (another import filling it at the same time)
             files[e["p"]] = target
         yield files
+
+
+@contextlib.contextmanager
+def plain_spans(files):
+    """(phone mode) The plaintext of sealed files, [(name, sealed file)], as a list of handed.Handed: spans of one
+    temporary file whose name is gone before anything is written to it (sandbox.nameless)."""
+    from . import sandbox
+    with sandbox.nameless() as (f, fd):
+        spans, at = [], 0
+        for name, path in files:
+            for piece in crypto.iter_file(path):
+                f.write(piece)
+            spans.append(handed.Handed(fd, at, f.tell() - at, name))
+            at = f.tell()
+        f.close()
+        yield spans
 
 
 # plain_folder's: open_plain's, _unzip's, sync's, and server.manage import-apple-health's
@@ -599,10 +738,13 @@ def rewrite(db, pid, upload_id, rel, target, *args):
 def rewrite_file(path, target, *args):
     """(rewrite) A sealed file written again through target's fn in a child process, the new copy taking its name:
     (fn's count, the new copy's size). Also a file a restore set aside (cycle_tracking._drop_aside, #1591), which no
-    upload row names; the caller holds _rewrite_lock."""
+    upload row names; the caller holds _rewrite_lock. In phone mode the phone app's reader reads it (rewriting); one that
+    couldn't, or was stopped, is a RewriteFailed too, never fn's own refusal."""
     from . import sandbox
     new = path + ".rewrite.tmp"   # (".tmp": the at-rest walk and backups leave it out)
     try:
+        if config.PHONE:
+            return _rewritten_apart(path, new, target, args)
         n, size = sandbox.run("server.uploads:rewritten", crypto.keyring.path, path, new, target, args)
         if n is None:   # the file couldn't be read or its copy written (no room): said, not passed over (#1205)
             raise RewriteFailed(size)
@@ -613,6 +755,35 @@ def rewrite_file(path, target, *args):
             with contextlib.suppress(FileNotFoundError):
                 os.remove(p)
     return n, size
+
+
+def _rewritten_apart(path, new, target, args):
+    """(phone mode) rewrite_file's: the bytes that come back sealed to new here, never more of them than there were."""
+    from . import sandbox
+
+    def heard(x):
+        if not isinstance(x, bytes):
+            raise sandbox.Refused()
+        w.write(x)
+    with plain_spans([("file", path)]) as (span,):
+        w = crypto.StreamWriter(new)
+        try:
+            n = sandbox.run("server.uploads:rewriting", span, target, args, on_message=heard, most=span.size)
+            if n is None:
+                raise RewriteFailed("Unreadable")
+            if type(n) is not int or n < 0:
+                raise sandbox.Refused()
+        except BaseException as e:
+            w.abort()
+            if isinstance(e, (sandbox.NoReader, sandbox.Stopped)):
+                raise RewriteFailed(type(e).__name__) from e
+            raise
+    if not n:
+        w.abort()
+        return 0, 0
+    w.close()
+    os.replace(new, path)
+    return n, w.size
 
 
 class RewriteFailed(OSError):
@@ -650,6 +821,37 @@ def rewritten(send, key_file, path, new, target, args):
     return n, w.size
 
 
+def _pieces_through(file, target):
+    """(target's fn, a handed file's bytes a piece at a time), for rewriting and handing."""
+    import importlib
+    module, name = target.split(":")
+    f = file.open()
+    return getattr(importlib.import_module(module), name), iter(lambda: f.read(crypto.CHUNK), b"")
+
+
+def rewriting(send, file, target, args):
+    """In the phone app's reader: a file through target's fn(pieces, write, *args), each piece written sent on. Returns fn's
+    count, or None when the file can't be read (rewritten's reason for that)."""
+    fn, pieces = _pieces_through(file, target)
+    try:
+        return fn(pieces, send, *args)
+    except handed.Unreadable:
+        return None
+
+
+def handing(send, file, target, args):
+    """In the phone app's reader: a file through target's fn(pieces, *args), each piece it gives sent on. Returns whether
+    all of the file could be read."""
+    fn, pieces = _pieces_through(file, target)
+    try:
+        for piece in fn(pieces, *args):
+            if piece:
+                send(bytes(piece))
+        return True
+    except handed.Unreadable:
+        return False
+
+
 # bytes of the sealed file a second: the slowest reader an export still waits for. A hand-out's child runs while
 # its download is read (paced by the queue), so its time grows with the file: SECONDS, and a second for each of these
 HANDING_RATE = 100 * 1024
@@ -682,8 +884,11 @@ def handed_on(path, target, *args, lock=None):
             with lock or contextlib.nullcontext():
                 if not closed.is_set():
                     seconds = sandbox.SECONDS + os.path.getsize(path) // HANDING_RATE
-                    sandbox.run("server.uploads:handing_on", crypto.keyring.path, path, target, args,
-                                seconds=seconds, on_message=put)
+                    if config.PHONE:
+                        _handed_apart(path, target, args, seconds, put)
+                    else:
+                        sandbox.run("server.uploads:handing_on", crypto.keyring.path, path, target, args,
+                                    seconds=seconds, on_message=put)
         except BaseException as e:   # noqa: BLE001  handed to whoever reads the pieces
             end = e
         with contextlib.suppress(sandbox.Refused):
@@ -700,6 +905,19 @@ def handed_on(path, target, *args, lock=None):
             yield x
     finally:
         closed.set()
+
+
+def _handed_apart(path, target, args, seconds, put):
+    """(phone mode) handed_on's: through the phone app's reader (handing), never more bytes than the file has."""
+    from . import sandbox
+
+    def heard(x):
+        if not isinstance(x, bytes):
+            raise sandbox.Refused()
+        put(x)
+    with plain_spans([("file", path)]) as (span,):
+        if sandbox.run("server.uploads:handing", span, target, args, seconds=seconds, on_message=heard, most=span.size) is not True:
+            raise OSError("The file couldn't be read.")
 
 
 def handing_on(send, key_file, path, target, args):

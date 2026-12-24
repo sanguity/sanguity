@@ -37,7 +37,7 @@ imports, watch/receiver.py for the phone's), read only when its drawer opens (GE
 
 Standard library only: the Apple Health importer uses it too.
 """
-import base64, binascii, csv, gzip, hashlib, io, json, re
+import base64, binascii, csv, gzip, hashlib, io, json, math, re, zlib
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -274,6 +274,24 @@ def unpack(raw, most=MAX_UNPACKED):
         raise ValueError("a recording that unpacks to more than one can hold")
     v = json.loads(text)
     return v if isinstance(v, dict) and isinstance(v.get("samples"), list) else None
+
+
+def sound(key, raw):
+    """How many samples the recording `key` holds in the bytes of its file, or None when they aren't one: checked where what
+    read the file isn't trusted (phone mode, importers.in_child)."""
+    try:
+        w = unpack(raw, MAX_SAMPLES * 25 + 10_000)   # (a sample is at most 24 characters and its comma)
+    except (OSError, EOFError, ValueError, RecursionError, zlib.error):
+        return None
+
+    def number(v):
+        return type(v) in (int, float) and math.isfinite(v)
+
+    if w is None or not file_name(key) or w.get("key") != key or not isinstance(w.get("lead", ""), str) \
+            or not (w.get("rate") is None or number(w["rate"])) or w.get("unit") != "µV" \
+            or len(w["samples"]) > MAX_SAMPLES or not all(map(number, w["samples"])):
+        return None
+    return len(w["samples"])
 
 
 # A recording kept packed between the child that read it and its file (#1186): pack's bytes as base64 text, so a job's

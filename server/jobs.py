@@ -59,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, labmap, preview, profiles as prof, records, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -937,6 +937,9 @@ def _prep_own(db, pid, upload_id, importer):
     if rel is None:
         return None, [], False
     try:
+        if config.PHONE:   # by the phone app's reader, like all of a person's file
+            with uploads.plain_spans([(rel, files[rel])]) as (span,):
+                return sandbox.run("server.importers:whole_json", span, export.ONLY_ME), [rel], False
         with uploads.plain_folder("sanguity-upload-") as tmp:   # (mode 700, removed whatever happens; a hard stop's by
                                                                 # the next start, uploads.sweep_plain: re-review N2)
             plain = os.path.join(tmp, "only-me.json")
@@ -944,8 +947,8 @@ def _prep_own(db, pid, upload_id, importer):
                 for piece in crypto.iter_file(files[rel]):
                     f.write(piece)
             return common.load_json(plain, export.ONLY_ME), [rel], False
-    except (OSError, ValueError, RecursionError, crypto.KeyError_):   # (TooLarge, JSONDecodeError, UnicodeDecodeError among
-        return None, [rel], True   # them; RecursionError: nested past what json.load reads, re-review N3)
+    except (OSError, ValueError, RecursionError, crypto.KeyError_, sandbox.Crashed):   # (TooLarge, JSONDecodeError,
+        return None, [rel], True   # UnicodeDecodeError among them; RecursionError: nested past what json.load reads, re-review N3)
 
 
 def _only_me_rel(importer, files, head):
@@ -2014,6 +2017,56 @@ def _check_sniffed(raw, files):
     return out
 
 
+MADE_UP = "What came back from reading these files isn't something Sanguity can use, so nothing was read."
+
+
+def _check_answer(out, name, found, files, cycle, scan, choose):
+    """(phone mode) What the phone app's reader says it read (importers.read's answer), before anything of it is used or
+    shown: Failed unless each part has its shape, it's from one importer, the one it said it picked and any that was asked
+    for, and its records pass importers.check here and are of kinds that importer brings (importers.beyond). Cycle records
+    nobody asked for are taken out. What the columns, a scan and a remembered map say is checked by _read, as a server's is."""
+    def words(v, most=None):
+        return isinstance(v, list) and all(isinstance(x, str) for x in v) and (most is None or len(v) <= most)
+
+    def sure(ok):
+        if not ok:
+            raise Failed(MADE_UP)
+
+    sure(isinstance(out, dict) and isinstance(out.get("importer"), str))
+    mod = registry.get(out["importer"])
+    sure(mod is not None and found == [mod.NAME] and name in (None, "", mod.NAME))
+    sure(scan == bool(getattr(mod, "READS_SCAN", False)) and words(out.get("problems"), 10)
+         and sum(map(len, out["problems"])) <= sandbox.MOST_WORDS)
+    if out.get("columns") is not None or out["problems"]:
+        return
+    known, warnings = {m.NAME for m in registry.importers()}, out.get("warnings")
+    sure(isinstance(out.get("data"), dict) and words(warnings) and words(out.get("tied")) and set(out["tied"]) <= known)
+    sure(isinstance(out.get("cycle"), bool) and not (out["cycle"] and not (cycle and getattr(mod, "READS_CYCLE", False))))
+    sure(all(isinstance(out.get(k) or [], list) for k in ("unread", "unchecked", "check")))
+    try:
+        problems = registry.check({"data": out["data"], "warnings": warnings}, files, getattr(mod, "IMPORTS", False))
+        sure(problems or not registry.beyond(mod.NAME, out["data"]))
+    except (TypeError, AttributeError):   # shapes check() never meets, as an importer's own code makes none
+        raise Failed(MADE_UP) from None
+    if problems:
+        out["problems"] = problems[:5]
+        return
+    if not out["cycle"] and isinstance(out["data"].get("watch"), dict):
+        out["data"]["watch"].pop("cycle", None)
+    chooses, signs = getattr(mod, "CHOOSES", None), out.get("signs")
+    sure(signs is None or isinstance(signs, dict) and set(signs) <= set(files) and all(
+        isinstance(s, dict) and s.get("out") in ("negative", "positive") for s in signs.values()))
+    try:
+        sure(out.get("choices") is None or chooses and _payments.offered(out["choices"]))
+        if (choice := out.get("choice")) is not None:
+            sure(chooses and isinstance(choice, dict) and type(choice.get("read")) is int and type(choice.get("kept")) is int)
+            applied, asked = _payments.clean_choice(choice.get("applied")), (choose or {}).get(chooses) or {}
+            # it's remembered at the save, so only what was asked ("labels": the accounts' own names, read from the file)
+            sure(all(isinstance(v, bool) or k == "labels" or v == asked.get(k, []) for k, v in applied.items()))
+    except (ValueError, TypeError):
+        raise Failed(MADE_UP) from None
+
+
 def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, offered=()):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
@@ -2041,12 +2094,24 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     csv_columns = {rel: csvmap.as_mapping(x["columns"]) for x in opt_cols.values() for rel in x["files"]} if opt_cols else None
     csv_rows = {rel: {"line": n, "headers": x["headers"]} for x in opt_cols.values() for rel, n in x["files"].items()} \
         if opt_cols else None   # (#1383) every file with the header row its columns were matched in
+    found = []
+
+    def picked(importer):   # the importer as it's picked, before the files are read
+        if config.PHONE and (found or registry.get(importer) is None):
+            raise Failed(MADE_UP)
+        found.append(importer)
+        _stage(db, jid, "parsing", importer)
+    maps = saved_maps
+    if config.PHONE:   # (what goes to the phone app's reader is JSON, whose keys are text)
+        maps = [{**m, "columns": {str(i): f for i, f in m["columns"].items()}} for m in saved_maps]
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
                             _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
-                            saved_maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
-                            found=lambda found: _stage(db, jid, "parsing", found))
+                            maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
+                            found=picked)
     if out is None:
         raise Failed(no_match_message())
+    if config.PHONE:
+        _check_answer(out, name, found, files, bool(mark), scan is not None, choose)
     mod = registry.get(out["importer"])
     is_csv = mod is not None and mod.NAME == "csv"
     if out.get("columns") is not None:   # (#1383) unrecognised spreadsheet(s) going to column matching

@@ -41,7 +41,7 @@ English. Each run gets a folder of its own in the temporary folder with links to
 
   python -m server.ocr check      recognises SAMPLE with the built-in English (CI's Docker jobs run it)
 """
-import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
+import base64, contextlib, io, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
 
 from . import config, crypto, db as dbm, doc_sha, docrules, documents, net, ocr_lines, records, settings, updater
 
@@ -496,7 +496,10 @@ def _pdf_pages(data, deadline, mode="plain"):
 def pdf_count(data, seconds=60):
     """A PDF's page count from the reader child's first line, or "encrypted", "unreadable" or "nopypdf" as it says;
     "unreadable" too when it says nothing in time. The child is stopped after that line: no page is read or rendered
-    (documents 2, #1400: an added PDF is checked in a process of its own, as one read here is)."""
+    (documents 2, #1400: an added PDF is checked in a process of its own, as one read here is). In phone mode the phone
+    app's reader counts them (counting): sandbox.NoReader or Stopped when it couldn't, never "unreadable" for that."""
+    if config.PHONE:
+        return _counted_apart(data, seconds)
     pages = _pdf_pages(data, time.monotonic() + seconds)
     try:
         for h, _ in pages:
@@ -509,6 +512,36 @@ def pdf_count(data, seconds=60):
         return "unreadable"
     finally:
         pages.close()
+
+
+def _counted_apart(data, seconds):
+    from . import handed, sandbox
+    with sandbox.nameless() as (f, fd):
+        f.write(data)
+        f.close()
+        try:
+            n = sandbox.run("server.ocr:counting", handed.Handed(fd, 0, len(data), "document.pdf"), seconds=seconds)
+        except (sandbox.Refused, sandbox.Crashed):
+            return "unreadable"
+    return n if type(n) is int and n >= 0 or n in ("encrypted", "nopypdf") else "unreadable"
+
+
+def counting(send, file):
+    """In the phone app's reader: a PDF's page count, or why there's none, as _PDF_READER's first line has it."""
+    try:
+        import pypdf
+    except ImportError:
+        return "nopypdf"
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)   # its warnings can quote the file
+    with file.open() as f:
+        raw = f.read()
+    try:
+        r = pypdf.PdfReader(io.BytesIO(raw))
+        return "encrypted" if r.is_encrypted and not r.decrypt("") else len(r.pages)
+    except MemoryError:
+        raise
+    except Exception:   # weakened: as in _PDF_READER, whatever pypdf raises on a damaged or crafted PDF, it's said to be that
+        return "unreadable"
 
 
 def _feed(pipe, data):

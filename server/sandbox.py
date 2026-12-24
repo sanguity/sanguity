@@ -15,8 +15,12 @@ database. What an importer raised other than a ValueError is logged where it hap
 message. A new process rather than a fork of the
 server: a fork of a threaded server can stop in a lock another thread held (SQLite's did).
 
-Where pipes can't be waited on (Windows), the function runs in the server's own process, as before."""
-import importlib, io, os, pickle, select, signal, struct, subprocess, sys, time
+Where pipes can't be waited on (Windows), the function runs in the server's own process, as before.
+
+In phone mode (config.PHONE) there's no child: the phone app gives a reader (`reader`), run hands it the job and the
+person's files as two open files, and takes frames of JSON and bytes back through a pipe (reader.py). What it says is
+as untrusted as the child's. Without a reader nothing is read: never in the app itself."""
+import contextlib, importlib, importlib.util, io, os, pickle, re, select, signal, struct, subprocess, sys, tempfile, threading, time
 
 from . import clock, config
 
@@ -24,6 +28,16 @@ MEMORY = 1536 * 1024 ** 2    # the child's address space
 SECONDS = 600                # ... and how long it may take, in all
 MAX_RESULT = 64 * 1024 ** 2  # what it may send back at once, pickled: many times a long health record's records
 REFUSED = "This file needs more time or memory to read than this server allows."
+PHONE_REFUSED_SAID = "This file needs more time or memory to read than this phone allows."
+NO_READER_SAID = "Sanguity couldn't open its file reader on this phone, so nothing was read."
+STOPPED_SAID = "You stopped it."
+# Set by the phone app: given the job and the person's files, both open, it starts a reader and returns the pipe to read
+# (closed here) and what stops the reader (called once done with it, whatever came of it). It keeps copies of its own of the
+# files, so both are closed at once. OSError when it can't start.
+reader = None
+START_SECONDS = 30           # how long a reader may take to say that it's up
+MOST_WORDS = 64 * 1024       # the longest a refusal's words, or where it crashed, may be, in bytes
+SLICE, SLICE_MOST = 1, 2     # seconds: a wait on the reader is this long, and counted as at most that (_Answer)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRELOAD = []                 # (folder, module) the child imports first, calling its install() (the tests' importers)
 _HEAD = struct.Struct("<Q")
@@ -40,10 +54,25 @@ def child_env():
 
 
 class Refused(ValueError):
-    """The file needed more time or memory than the child may take (or the child was killed): REFUSED."""
+    """The file needed more time or memory than the child may take (or the child was killed): REFUSED. In phone mode also
+    what a reader says that it never would of an honest file (PHONE_REFUSED_SAID)."""
 
-    def __init__(self, message=REFUSED):
-        super().__init__(message)
+    def __init__(self, message=None):
+        super().__init__(message or (PHONE_REFUSED_SAID if config.PHONE else REFUSED))
+
+
+class NoReader(ValueError):
+    """(phone mode) No reader, or none that started: nothing was read."""
+
+    def __init__(self):
+        super().__init__(NO_READER_SAID)
+
+
+class Stopped(ValueError):
+    """(phone mode) stop() ended what was being read."""
+
+    def __init__(self):
+        super().__init__(STOPPED_SAID)
 
 
 class Crashed(RuntimeError):
@@ -127,13 +156,16 @@ except BaseException as e:
 """
 
 
-def run(target, *args, on_message=None, seconds=None, memory=None):
+def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESULT):
     """The function named by target ("package.module:name"), called as fn(send, *args) in a child process: what it
     returns, or the ValueError it raised (its message), here. send(message) calls on_message(message) here, in the
-    caller's thread, while fn goes on. Raises Refused when it needs more than `memory` bytes (MEMORY) or `seconds`
+    caller's thread, while fn goes on. In phone mode through `reader`, which has a memory limit of its own: fn's bytes come
+    as they are, `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too. Raises Refused when it needs more than `memory` bytes (MEMORY) or `seconds`
     (SECONDS), or the child dies, and Crashed for any other exception. args go to it pickled; what comes back is plain
     values only."""
     seconds, memory = seconds or SECONDS, memory or MEMORY
+    if config.PHONE:
+        return _by_reader(target, args, on_message or (lambda message: None), seconds, most)
     if os.name == "nt":
         module, name = target.split(":")
         return getattr(importlib.import_module(module), name)(on_message or (lambda message: None), *args)
@@ -196,3 +228,191 @@ def _read(fd, n, end):
         out.append(piece)
         got += len(piece)
     return b"".join(out)
+
+
+# ---------------------------------------------------------------- the phone app's reader
+
+@contextlib.contextmanager
+def nameless():
+    """(a file to write, the same one open for reading only): in the temporary folder, its name gone before anything is
+    written, so nothing plain is left there whatever stops the app. The caller closes the first once it's written."""
+    fd, path = tempfile.mkstemp(prefix="sanguity-read-")
+    with os.fdopen(fd, "wb") as out:
+        try:
+            read = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
+        finally:
+            os.unlink(path)
+        try:
+            yield out, read
+        finally:
+            os.close(read)
+
+
+_answers, _answers_lock = set(), threading.Lock()   # what's being read now, for stop()
+
+
+def stop():
+    """(phone mode) End what's being read, each run raising Stopped: whether anything was."""
+    with _answers_lock:
+        for a in _answers:
+            a.stop()
+        return bool(_answers)
+
+
+def _files_of(value):
+    """The open file each Handed in a job's arguments is a span of."""
+    from .handed import Handed
+    if isinstance(value, Handed):
+        return {value.fd}
+    if isinstance(value, (list, tuple, dict)):
+        return set().union(*map(_files_of, value.values() if isinstance(value, dict) else value))
+    return set()
+
+
+# What a reader needs of the settings: the importers' and the unpacking's limits, nothing else the app holds
+_GIVEN = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO")
+
+
+def _by_reader(target, args, on_message, seconds, most):
+    from . import reader as frames
+    if reader is None:
+        raise NoReader()
+    job = frames.encode({"target": target, "args": args, "settings": {k: config.setting(k) for k in _GIVEN},
+                         "clock": clock.OFFSET})
+    with _Answer() as answer:
+        with nameless() as (f, job_fd), nameless() as (_, none):
+            f.write(job)
+            f.close()
+            of = _files_of(args) or {none}
+            if len(of) != 1:
+                raise TypeError("a job's files are spans of one open file")
+            try:
+                answer.start(*reader(job_fd, *of))
+            except OSError:
+                raise NoReader() from None
+        return answer.heard(on_message, seconds, most)
+
+
+def _now():
+    return time.monotonic()
+
+
+class _Answer:
+    """What a reader says, taken a frame at a time: each kind only where it may come and no longer than it may be, or
+    Refused. The time it may take is the app's own running time: a phone can pause an app for an hour, so the wait is in
+    slices of SLICE, each counted as at most SLICE_MOST however long the clock says it was."""
+
+    def __init__(self):
+        self.pipe, self.end, self.stopped = None, None, False
+        self.woken, self.wake = os.pipe()   # stop(), from another thread, ends a wait at once
+        self.spent, self.last = 0.0, _now()
+
+    def __enter__(self):
+        with _answers_lock:
+            _answers.add(self)
+        return self
+
+    def __exit__(self, *_):
+        with _answers_lock:   # stop() writes to it no more
+            _answers.discard(self)
+        os.close(self.woken)
+        os.close(self.wake)
+        if self.pipe is not None:
+            os.close(self.pipe)   # first: a reader waiting to write to it goes on, to be stopped
+            self.end()
+
+    def start(self, pipe, end):
+        self.pipe, self.end = pipe, end
+
+    def stop(self):
+        if not self.stopped:
+            self.stopped = True
+            os.write(self.wake, b"x")
+
+    def _wait(self, limit):
+        """Until the pipe has something to read, or has ended; False past the limit, in seconds counted."""
+        waiting = select.poll()
+        waiting.register(self.pipe, select.POLLIN)
+        waiting.register(self.woken, select.POLLIN)
+        while True:
+            ready = waiting.poll(SLICE * 1000)
+            now = _now()
+            self.spent, self.last = self.spent + min(max(now - self.last, 0), SLICE_MOST), now
+            if self.stopped:
+                raise Stopped()
+            if self.spent > limit:
+                return False
+            if ready:
+                return True
+
+    def _bytes(self, n, limit):
+        """The next n bytes, or None if they don't come: the pipe ended first, or the time is up."""
+        out, got = [], 0
+        while got < n:
+            piece = os.read(self.pipe, min(n - got, 1 << 20)) if self._wait(limit) else b""
+            if not piece:
+                return None
+            out.append(piece)
+            got += len(piece)
+        return b"".join(out)
+
+    def _next(self, limit, longest):
+        """(kind, body) of the next frame; Refused for one of a kind that isn't in longest ({kind: its body's most
+        bytes}), one longer than that, or none."""
+        from .reader import HEAD
+        head = self._bytes(HEAD.size, limit)
+        n, kind = HEAD.unpack(head) if head else (0, None)
+        if not 1 <= n <= 1 + longest.get(kind, -1):
+            raise Refused()
+        body = self._bytes(n - 1, limit)
+        if body is None:
+            raise Refused()
+        return kind, body
+
+    def heard(self, on_message, seconds, most):
+        """What the function returned, or its ValueError (run). Its messages take at most `most` bytes in all."""
+        from . import reader as frames
+        try:
+            self._next(START_SECONDS, {frames.UP: 0})
+        except Refused:   # not up in time, gone, or something else in its place
+            raise NoReader() from None
+        while True:
+            longest = {frames.MESSAGE: min(most, MAX_RESULT), frames.PIECE: min(most, frames.PIECE_BYTES),
+                       frames.RESULT: MAX_RESULT, frames.WORDS: MOST_WORDS, frames.CRASHED: MOST_WORDS}
+            kind, body = self._next(seconds, longest)   # (its "refused", and anything unknown, is refused there)
+            if kind == frames.PIECE:
+                value = body
+            else:
+                try:
+                    value = frames.decode(body)
+                except (ValueError, RecursionError):
+                    raise Refused() from None
+            if kind == frames.RESULT:
+                return value
+            if kind in (frames.PIECE, frames.MESSAGE):
+                most -= max(len(body), 1)
+                on_message(value)
+                continue
+            if not isinstance(value, str):
+                raise Refused()
+            raise ValueError(mended(value)) if kind == frames.WORDS else Crashed(_places(value))
+
+
+def mended(text):
+    """text, a lone surrogate in it U+FFFD (crypto.utf8): what's kept of it is encrypted as UTF-8."""
+    from .crypto import utf8
+    return utf8(text).decode("utf-8")
+
+
+_PLACE = re.compile(r'File "[^"\n]*?(server/(?:importers/(?:pdf_layouts/)?)?[a-z0-9_]+)\.py", line ([0-9]{1,5}),')
+
+
+def _places(text):
+    """Where a reader crashed, as the log may have it: the engine's own files and line numbers in it, the last 12, and not
+    a word more. The rest is whatever the file made it say."""
+    out = []
+    for path, line in _PLACE.findall(text)[-12:]:
+        with contextlib.suppress(ImportError):
+            if importlib.util.find_spec(path.replace("/", ".")):
+                out.append(f"{path}.py:{line}")
+    return "\n".join(out)

@@ -37,7 +37,7 @@ asked again under the undo's write lock.
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import activity, doc_sha, doccat, documents, edits, history, profiles as prof, records, uploads, watch_store
+from . import activity, doc_sha, doccat, documents, edits, history, profiles as prof, records, sandbox, uploads, watch_store
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -171,14 +171,22 @@ def _picture(name, data, ext, one):
     return Checked(name, ext, clean, rotate)
 
 
+def _counted(data, **kw):
+    """ocr.pdf_count, with why the phone app's reader couldn't count (phone mode) as a Refused."""
+    try:
+        return ocr.pdf_count(data, **kw)
+    except (sandbox.NoReader, sandbox.Stopped) as e:
+        raise Refused(str(e), 503) from None
+
+
 def _pdf(name, data, deadline=None):
     if deadline is None:
-        got = ocr.pdf_count(data)
+        got = _counted(data)
     else:
         left = deadline - _monotonic()
         if left <= 0:
             raise _too_long()
-        got = ocr.pdf_count(data, seconds=min(60, left))
+        got = _counted(data, seconds=min(60, left))
         if got == "unreadable" and _monotonic() >= deadline:   # cut off by the Add's budget, not found damaged
             raise _too_long()
     if got == "nopypdf":
