@@ -77,7 +77,7 @@ it when its preview is saved.
 """
 import collections, contextlib, hashlib, io, json, logging, os, re, threading, urllib.parse
 
-from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, importers as registry, jobs, labmap, medications
+from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, edits, importers as registry, jobs, labmap, medications
 from . import notify, outside, preview, profiles as prof, records, sandbox, smart, updater, uploads
 from .importers import common
 
@@ -1578,8 +1578,8 @@ def unapply(db, iid):
             d = records._dec(r["detail"])
             if not (isinstance(d, dict) and d.get("type") == "labday" and isinstance(d.get("ids"), list)):
                 continue
-            there = {x[0] for x in db.execute(f"SELECT id FROM events WHERE id IN ({','.join('?' * len(d['ids']))})", d["ids"])} if d["ids"] else set()
-            ids = [i for i in d["ids"] if i in there and i not in gone]
+            there = _there(db, edits.listed(d))
+            ids = [i for i in edits.listed(d) if i in there and i not in gone]
             if ids == d["ids"]:
                 continue
             if ids:
@@ -1596,9 +1596,9 @@ def _listing(db, iid, ids):
         return []
     days = set()
     for ch in records._chunks(sorted(ids)):
-        days |= {str((records._dec(x["body"]) or {}).get("t") or "")[:10]
-                 for x in db.execute(f"SELECT body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)}
-    return [x for x in _lab_days_listing(db, r["profile_id"], days) if x["import_id"] != iid and set(x["detail"].get("ids") or []) & ids]
+        bodies = [records._dec(x["body"]) for x in db.execute(f"SELECT body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch)]
+        days |= {str(b.get("t") or "")[:10] if isinstance(b, dict) else "" for b in bodies}
+    return [x for x in _lab_days_listing(db, r["profile_id"], days) if x["import_id"] != iid and set(edits.listed(x["detail"])) & ids]
 
 
 def _hand_over(db, iid):
@@ -1607,12 +1607,13 @@ def _hand_over(db, iid):
     latest import whose labitems it lists, holding only those, so they keep their lab day when iid's records go."""
     for r in db.execute("SELECT id, body, detail FROM events WHERE import_id=? AND detail IS NOT NULL", (iid,)).fetchall():
         d = records._dec(r["detail"])
-        if not (isinstance(d, dict) and d.get("type") == "labday" and d.get("ids")):
+        if not (isinstance(d, dict) and d.get("type") == "labday" and edits.listed(d)):
             continue
-        q = f"SELECT id, import_id FROM events WHERE import_id != ? AND id IN ({','.join('?' * len(d['ids']))})"
-        theirs = db.execute(q, (iid, *d["ids"])).fetchall()
+        q = f"""SELECT id, import_id FROM events WHERE import_id != ? AND profile_id=(SELECT profile_id FROM imports WHERE id=?)
+                AND id IN ({','.join('?' * len(edits.listed(d)))})"""
+        theirs = db.execute(q, (iid, iid, *edits.listed(d))).fetchall()
         if theirs:
-            ids = [i for i in d["ids"] if i in {x["id"] for x in theirs}]
+            ids = [i for i in edits.listed(d) if i in {x["id"] for x in theirs}]
             db.execute("UPDATE events SET import_id=?, body=?, detail=? WHERE id=?",
                        (max(x["import_id"] for x in theirs), records._enc(_labday_body(db, records._dec(r["body"]), ids)),
                         records._enc({**d, "ids": ids}), r["id"]))

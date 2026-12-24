@@ -867,13 +867,29 @@ FOLDED = "folded"        # (#972) an event: [[import, time]] of the lab events m
 #                          the series their results are in, records._row_series)
 
 
+def _plain(x):
+    return x is None or isinstance(x, (str, int, float))
+
+
+def folded(e):
+    """An event's FOLDED, whatever a file has there: [[import, time, more...]], () for none."""
+    x = e.get(FOLDED)
+    return [f for f in x if isinstance(f, list) and len(f) > 1 and _plain(f[0]) and _plain(f[1])] if isinstance(x, list) else ()
+
+
+def listed(d):
+    """The ids of the lab events a lab day's details list, whatever a file has there."""
+    ids = d.get("ids") if isinstance(d, dict) else None
+    return [i for i in ids if isinstance(i, str) or type(i) is int and abs(i) < 2 ** 63] if isinstance(ids, list) else []
+
+
 def rows_from(e, d):
     """(#972) Where each of a result's rows came in, (import, time): the lab event's own, else the one merged into it
     whose row it is (its details' ROWS_FROM). The drawer finds a row's result in that import on that day (drawer.js
     rowPoint, crossmatch._rows)."""
     rows = d.get("rows") if isinstance(d, dict) and isinstance(d.get("rows"), list) else []
     at = d.get(ROWS_FROM) if isinstance(d, dict) and isinstance(d.get(ROWS_FROM), list) else []
-    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2 else (e.get("imp"), e.get("t"))
+    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2 and _plain(at[r][0]) and _plain(at[r][1]) else (e.get("imp"), e.get("t"))
             for r in range(len(rows))]
 
 
@@ -903,7 +919,7 @@ def _merge(first, second, details):
             d["rows"] = mine + theirs
             # and the event the times and imports of the lab events it holds rows of, for its lab day's badge
             # (crossmatch._draws, util-app.js labDraws): their results are its lab day's
-            first[FOLDED] = [*(first.get(FOLDED) or []), [second.get("imp"), second.get("t")], *(second.get(FOLDED) or [])]
+            first[FOLDED] = [*folded(first), [second.get("imp"), second.get("t")], *folded(second)]
             if all(isinstance(n, int) and not isinstance(n, bool) for n in counted):   # its flagged rows, both's
                 first["abn"] = counted[0] + counted[1]
     d["merged"] = (d.get("merged") or []) + [{**_was(second), "imp": second.get("imp")}]   # imp: its source (#100)
