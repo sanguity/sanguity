@@ -131,7 +131,7 @@ def _why(e, need):
             free = phone_backup._free()
         return NoRoom(need, free)
     log.error("the phone's export failed: %s", type(e).__name__)   # its words may hold a path
-    if isinstance(e, sqlite3.DatabaseError):   # not even the list of its tables can be read
+    if isinstance(e, sqlite3.DatabaseError) and not phone_damage.passing(e):   # not even the list of its tables can be read
         return Refused(409, NONE_SAID)
     return Refused(500, NOT_WHOLE_SAID)
 
@@ -157,18 +157,18 @@ def _written(db, pid, s, mine):
         try:
             return _packed(db, pid, s, mine, folder, lost), lost.said()
         except ERRORS as e:
-            if phone_backup._is_full(e):
+            if phone_damage.passing(e):
                 raise
             log.error("the phone's export goes on with what can be read: %s", type(e).__name__)
             with contextlib.suppress(FileNotFoundError):
                 os.remove(os.path.join(folder, PART))
     path = os.path.join(folder, RESCUED)
-    with phone_damage.readable(db, pid, path, lambda: mine["stop"]) as (to, unread):
-        lost = _Lost(lost.tables | unread, lost.may)
+    with phone_damage.readable(db, pid, path, lambda: mine["stop"]) as (to, got):
+        lost = _Lost(lost.tables | got.lost, lost.may or got.unsure)
         try:
             name = _packed(to, pid, s, mine, folder, lost, damaged=True, again=sound)
         except ERRORS as e:
-            if phone_backup._is_full(e):
+            if phone_damage.passing(e):
                 raise
             log.error("the phone's export failed: %s", type(e).__name__)
             name = None
@@ -187,10 +187,11 @@ def _faults(db, pid):
     table the rows are read from the table alone: all of them, unless the index has some that the table lost."""
     try:
         if (wrong := phone._wrong_indexes(db)) is not None:
-            gone, tables = phone_damage.left_out(db, pid, wrong) if wrong else set(), phone_damage.unread(db, pid)
-            return not wrong and not tables, _Lost(tables | (gone or set()), may=gone is None)
+            gone, unsure = phone_damage.left_out(db, wrong) if wrong else ({}, False)
+            tables = phone_damage.unread(db, pid)
+            return not wrong and not tables, _Lost(gone.get(pid, set()) | tables & {WATCH}, unsure)   # (the tables' own are the rescue's to say)
     except sqlite3.DatabaseError as e:
-        if phone_backup._is_full(e):
+        if phone_damage.passing(e):
             raise
     return False, _Lost(may=True)
 

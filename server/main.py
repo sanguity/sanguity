@@ -150,6 +150,9 @@ async def lifespan(app):
             prof.check_folders(db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
+            if config.PHONE:
+                from . import phone_damage
+                phone_damage.empty_log(db)   # what a removed profile left there while something still read it
             phone.follow_folder(db)   # in phone mode, before anything looks for the files the database names
             # (#1158) once, on the first start of this version: what the environment set, into the settings file (the
             # restart ones: python -m server did it as it started, else here); then a change there is only warned about
@@ -502,7 +505,7 @@ async def guard(request: Request, call_next):
         resp = None
         if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
             from . import phone_damage
-            resp = await run_in_threadpool(phone_damage.answer, request.scope, e)
+            resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
         if resp is None:
             raise
     finally:
@@ -2015,6 +2018,9 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
+    if config.PHONE:
+        from . import phone_damage
+        phone_damage.removing([phone._copy_path()])
     gone = prof.delete_profile(db, pid)
     if config.PHONE:   # its export waiting for the save sheet, or being made
         from . import phone_export
@@ -2024,10 +2030,8 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     activity.log(db, "profile.delete", s, detail={**({} if config.PHONE else {"name": gone["name"]}), "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
                  ip=_client_ip(request))
-    if config.PHONE:   # nor does the database's log keep it; what still reads there leaves it for the next time
-        with contextlib.suppress(sqlite3.Error):
-            db.execute("PRAGMA busy_timeout=1000")
-            db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    if config.PHONE:   # nor does the database's log keep it
+        phone_damage.empty_log(db)
     return {"ok": True, "unlinked_build": gone["linked_build"], "lab_matches": gone["lab_matches"]}
 
 

@@ -12,7 +12,7 @@ it's damage: on a phone nothing is kept in plain.
 
 Nothing here logs or answers a value or a path; a log line has an error's kind alone.
 """
-import contextlib, json, logging, os, secrets, sqlite3, sys, zipfile
+import contextlib, errno, logging, os, secrets, sqlite3, sys, zipfile
 
 from fastapi.responses import JSONResponse
 
@@ -20,6 +20,7 @@ from . import atrest, config, crypto, cycle_tracking, db as dbm, phone, phone_ba
 from .plainwords import cut, line
 
 SAID = "Some of {}'s records can't be read, so they can't be shown. Save what can be read, or bring back a backup."
+SOME_SAID = "Some of the records on this phone can't be read, so these can't be shown. Save what can be read, or bring back a backup."   # whose isn't known
 NAME_MOST = 80
 WATCH = "watch"   # said as if it were a table: the watch summary and the cycle records, which are files
 # read whole for any profile: what its rows are found or named by
@@ -32,6 +33,43 @@ ERRORS = (sqlite3.DatabaseError, crypto.KeyError_, OSError, ValueError, TypeErro
 log = logging.getLogger("sanguity")
 
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
+
+
+def _chain(e):
+    """e and what each was raised for or while handling."""
+    out = []
+    while e is not None and e not in out:
+        out.append(e)
+        e = e.__cause__ or (None if e.__suppress_context__ else e.__context__)
+    return out
+
+
+def passing(e):
+    """Whether e is the phone's state at that moment, not a damaged record: a full disk, a lock, too little memory, too many
+    open files, a query that was stopped. It keeps its own error."""
+    return any(isinstance(x, MemoryError) or phone_backup._is_full(x) or isinstance(x, OSError) and x.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE)
+               or isinstance(x, sqlite3.Error) and (getattr(x, "sqlite_errorcode", None) or 0) & 0xff in (
+                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT) for x in _chain(e))
+
+
+def is_damage(db, pid, e):
+    """Whether the error e is one of damage: SQLite says so, something of the profile can't be read, or the database has a fault,
+    such as a row that an index has and its table lost. Never one that's passing."""
+    if passing(e):
+        return False
+    if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in _chain(e)) or any_unread(db, pid) or _faulty(db):
+        _met.add(pid)
+        return True
+    return False
+
+
+def _faulty(db):
+    try:
+        return phone._wrong_indexes(db) != set()
+    except sqlite3.DatabaseError as e:
+        if passing(e):
+            raise
+        return True
 
 
 class Stopped(Exception):
@@ -81,9 +119,9 @@ def watch_opens(db, pid):
 
 
 class Reader:
-    """Reads tables past what's damaged in them. hurt: those with a row or a page that couldn't be read."""
+    """Reads tables past what's damaged in them. hurt: those with a row or a page that couldn't be read. at: the last row's rowid."""
     def __init__(self, db, stop=lambda: False):
-        self.db, self.stop, self.hurt = db, stop, set()
+        self.db, self.stop, self.hurt, self.at = db, stop, set(), None
         # all that's in the database is less than this, so what's more is the same page again and again
         self.left = 2 * sum(phone._size(config.DB_PATH + end) for end in ("", "-wal")) + (1 << 20)
 
@@ -100,7 +138,7 @@ class Reader:
                 for r in self._next(table, what, at):
                     if r[0] <= at:   # a page that isn't the next one
                         break
-                    at = r[0]
+                    self.at = at = r[0]
                     self.left -= 8 + sum(len(v) for v in r if isinstance(v, (str, bytes)))
                     yield tuple(r)[1:]
                     if self.left <= 0:
@@ -108,7 +146,7 @@ class Reader:
                 else:
                     return
             except sqlite3.DatabaseError as e:
-                if phone_backup._is_full(e):
+                if passing(e):
                     raise
             if self.stop():
                 raise Stopped
@@ -130,7 +168,9 @@ class Reader:
         try:
             r = self._next(table, what, after).fetchone()
             return r is None or r[0] > after
-        except sqlite3.DatabaseError:
+        except sqlite3.DatabaseError as e:
+            if passing(e):
+                raise
             return False
 
     def columns(self, table):
@@ -166,57 +206,68 @@ def unread(db, pid, tables=None):
 
 def any_unread(db, pid):
     """Whether there's any: no further than the first."""
-    got = next(_unread(db, pid, None), None) is not None
+    try:
+        got = next(_unread(db, pid, None), None) is not None
+    except sqlite3.DatabaseError as e:   # not even a table's columns
+        if passing(e):
+            raise
+        got = True
     (_met.add if got else _met.discard)(pid)
     return got
 
 
 def met(db):
-    """Whether a record that can't be read was met since the app opened, and is still there."""
+    """Whether damage was met since the app opened, and is still there."""
     there = {r[0] for r in db.execute("SELECT id FROM profiles")} if _met else ()
     _met.intersection_update(there)
-    return any([any_unread(db, pid) for pid in sorted(_met)])
+    there = _met and _faulty(db)
+    return any([any_unread(db, pid) or there for pid in sorted(_met)]) or there
 
 
-def answer(scope, e):
-    """What a route that names a profile answers in place of the unexpected error e where something of that profile can't be
-    read: 409, with "damaged": true, for the app to offer the export and a backup. None where that isn't why, or it isn't theirs.
-    It looks only then, so it costs nothing while all is well."""
+def answer(scope, method, e):
+    """What a route that names a profile answers in place of the unexpected error e where that's damage (is_damage): 409, with
+    "damaged": true, for the app to offer the export and a backup. Without a name where the damage is in what says whose the
+    profile is. None where e isn't damage, or the profile isn't theirs. It looks only then, so it costs nothing while all is well."""
     pid = str((scope.get("path_params") or {}).get("pid") or "")
     if not config.PHONE or not pid.isdecimal() or len(pid) > 18:
         return None
-    pid = int(pid)
+    pid, name = int(pid), None
     try:
         with contextlib.closing(dbm.connect()) as db:
-            if not db.execute("SELECT 1 FROM memberships WHERE profile_id=? AND user_id=?", (pid, phone.person_id(db))).fetchone():
+            if not is_damage(db, pid, e):
                 return None
-            if not any_unread(db, pid):
-                return None
-            name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
-    except ERRORS:   # not even that: the error stays what it was
+            with contextlib.suppress(*ERRORS):
+                r = db.execute("SELECT p.name FROM profiles p JOIN memberships m ON m.profile_id = p.id WHERE p.id=? AND m.user_id=?",
+                               (pid, phone.person_id(db))).fetchone()
+                if r:
+                    name = cut(line(r[0]), NAME_MOST)
+                elif not _faulty(db):
+                    return None
+    except (*ERRORS, MemoryError):   # not even that can be asked: the error stays what it was
         return None
-    log.error("a profile's records can't all be read: %s", type(e).__name__)
-    return JSONResponse({"detail": SAID.format(cut(line(name), NAME_MOST)), "damaged": True}, status_code=409)
+    log.error("%s %s: a profile's records can't all be read: %s", method, getattr(scope.get("route"), "path", ""), type(e).__name__)
+    return JSONResponse({"detail": SAID.format(name) if name else SOME_SAID, "damaged": True}, status_code=409)
 
 
 @contextlib.contextmanager
 def readable(db, pid, path="", stop=lambda: False):
-    """(a database with what can be read of the profile, the tables that weren't all readable), at path, or a temporary one of
+    """(a database with what can be read of the profile, the Rescue that says what couldn't be), at path, or a temporary one of
     SQLite's own. What's made of its rows is kept as no answer of the app's."""
     with contextlib.closing(sqlite3.connect(path, isolation_level=None, check_same_thread=False, factory=dbm.Connection)) as to:
         to.row_factory = sqlite3.Row
         try:
-            yield to, Rescue(db, to, pid, stop).lost
+            yield to, Rescue(db, to, pid, stop)
         finally:
             records.forget(pid)
 
 
 class Rescue:
     """What can be read of a profile's rows, and of the few no profile's that its export needs, copied to a database of its own
-    as they're kept. lost: the tables with rows that weren't all readable."""
+    as they're kept. lost: the tables with rows of the profile's that couldn't be read. unsure: whether there may be others: a
+    page was lost, and nothing tells whose it was."""
     def __init__(self, db, to, pid, stop):
         self.to, self.pid, self.read = to, pid, Reader(db, stop)
-        self.lost = self.read.hurt
+        self.lost, self.unsure = set(), False
         to.execute("PRAGMA journal_mode=OFF")
         to.execute("PRAGMA synchronous=OFF")
         to.execute("PRAGMA ignore_check_constraints=ON")
@@ -226,10 +277,16 @@ class Rescue:
             if r["type"] == "table":
                 to.execute(r["sql"])
         self.known = {r[0] for r in self.read.rows("profiles", "id")}
+        self.kept = {}   # each table's rows that were read as the profile's, by rowid
         to.execute("BEGIN")
         for t in tables:
             self._copy(t)
         self._imports()
+        for t in sorted(self.read.hurt):
+            missing = _lacks(db, t, self.pid, self.kept.get(t, ()), self.read.left) if t in self.kept else None
+            if missing:
+                self.lost.add(t)
+            self.unsure = self.unsure or missing is None
         # another age than the profile's own, so that nothing kept of its records (records._entry) is taken for these, nor these for it
         to.execute("UPDATE profiles SET created=?", (-secrets.randbelow(1 << 40) - 1,))
         to.execute("COMMIT")
@@ -245,6 +302,7 @@ class Rescue:
         at = cols.index("id" if table == "profiles" else "profile_id") if table not in WHOLE else None
         sealed = [cols.index(c) for t, _, c in atrest.FIELDS if t == table]
         put = f'INSERT OR IGNORE INTO "{table}" VALUES({",".join("?" * len(cols))})'
+        kept = self.kept.setdefault(table, set())
         for r in self.read.rows(table):
             if at is not None and r[at] != self.pid:
                 if r[at] is None:
@@ -252,8 +310,9 @@ class Rescue:
                         continue
                 else:
                     if r[at] not in self.known:   # nobody's: whose it was can't be read
-                        self.lost.add(table)
+                        self.read.hurt.add(table)
                     continue
+            kept.add(self.read.at)
             if (r := self._opened(table, cols, sealed, r)) is not None and self.to.execute(put, r).rowcount < 1:   # not what such a row is
                 self.lost.add(table)
 
@@ -277,28 +336,75 @@ class Rescue:
                            WHERE import_id NOT IN (SELECT id FROM imports)""", (self.pid, crypto.enc("{}")))
 
 
-def left_out(db, pid, wrong):
-    """The tables whose index, one of the wrong ones, has a row of the profile's that the table itself doesn't: it's gone from
-    there. None where that can't be told."""
-    out, read = set(), Reader(db)
-    try:
-        for name in sorted(wrong):
-            (table, sql), = db.execute("SELECT tbl_name, sql FROM sqlite_master WHERE type='index' AND name=?", (name,)).fetchall()
-            if table in out:
-                continue
-            cols = [r[2] for r in db.execute(f'PRAGMA index_info("{name}")')]
-            if None in cols:   # (of an expression)
-                return None
-            what = ", ".join(("rowid", *(f'"{c}"' for c in cols)))
-            only = sql[sql.upper().index(" WHERE "):] if sql and " WHERE " in sql.upper() else ""
-            there, most = {tuple(r) for r in read.rows(table, what)}, 0
-            for r in db.execute(f'SELECT {what} FROM "{table}" INDEXED BY "{name}"{only}'):
-                most += 1
-                if most > read.left:   # round and round
-                    return None
-                if tuple(r) not in there and ("profile_id" not in cols or r["profile_id"] == pid):
-                    out.add(table)
-                    break
-    except (sqlite3.DatabaseError, ValueError):
-        return None
+def _entries(db, table, name, what, most, where="", args=()):
+    """The rows index name has, as (rowid, what's columns), read from it alone. ValueError once there are more than most: round and
+    round a damaged page."""
+    for n, r in enumerate(db.execute(f'SELECT rowid, {what} FROM "{table}" INDEXED BY "{name}"{where}', args)):
+        if n > most:
+            raise ValueError("an index with no end")
+        yield tuple(r)
+
+
+def _whose_indexes(db, table):
+    """The table's indexes that tell whose each row is: {name: columns}."""
+    out = {}
+    for r in db.execute(f'PRAGMA index_list("{table}")').fetchall():
+        cols = [c[2] for c in db.execute(f'PRAGMA index_info("{r[1]}")')]
+        if "profile_id" in cols and None not in cols and not r[4]:   # (not of an expression, nor of some rows alone)
+            out[r[1]] = cols
     return out
+
+
+def _lacks(db, table, pid, kept, most):
+    """Whether the table's indexes have a row of the profile's that isn't among those read, by rowid; None where none tells."""
+    lost = None
+    for name in _whose_indexes(db, table):
+        try:
+            got = {r[0] for r in _entries(db, table, name, "profile_id", most) if r[1] == pid} - set(kept)
+        except (sqlite3.DatabaseError, ValueError):
+            continue
+        lost = got if lost is None else lost & got
+    return None if lost is None else bool(lost)
+
+
+def left_out(db, wrong):
+    """What a table lost that its indexes, some of them wrong, still have: ({profile id: {table}}, whether there may be more).
+    A row that no longer has the values an index has for it is lost too."""
+    out, unsure, read = {}, False, Reader(db)
+    for table in sorted({t for t, name in db.execute("SELECT tbl_name, name FROM sqlite_master WHERE type='index'") if name in wrong}):
+        gone, found = None, set()
+        try:
+            for name, cols in _whose_indexes(db, table).items():
+                what = ", ".join(f'"{c}"' for c in cols)
+                there = {r[0]: r for r in read.rows(table, f"rowid, {what}")}
+                entries, at = list(_entries(db, table, name, what, max(read.left, 0))), cols.index("profile_id") + 1
+                lacks = {(r[0], r[at]) for r in entries if r[0] not in there}
+                gone = lacks if gone is None else gone & lacks   # an index can be the damaged one: the others then agree with the table
+                found |= {r[at] for r in entries if r[0] in there and there[r[0]] != r}
+        except (sqlite3.DatabaseError, ValueError) as e:
+            if passing(e):
+                raise
+            gone = None
+        if gone is None:
+            unsure = True
+        for pid in found | {p for _, p in gone or ()}:
+            if type(pid) is int:
+                out.setdefault(pid, set()).add(table)
+    return out, unsure
+
+
+def removing(copies):
+    """A profile is about to go: the copies of the database made before an update have it too, and the update has worked, as the app
+    is open. They go first, so that a stop part-way leaves none of it unsaid."""
+    for path in copies:
+        for end in ("", "-journal", "-wal", "-shm"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path + end)
+
+
+def empty_log(db, wait=1000):
+    """The database's write-ahead log emptied, which keeps in plain what was deleted; what still reads there leaves it for the
+    next start (main.lifespan)."""
+    with contextlib.suppress(sqlite3.Error):
+        db.execute(f"PRAGMA busy_timeout={wait}")
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()

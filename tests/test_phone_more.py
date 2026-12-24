@@ -22,7 +22,7 @@ import collections, contextlib, datetime, io, json, logging, os, random, resourc
 from unittest import mock
 
 import test_phone_timeline as tl   # (first: it points the app at a folder of its own, in phone mode)
-from test_phone_mode import TMP, client, database, inside
+from test_phone_mode import KEY, TMP, client, database, inside
 from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 
 from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, export, followups,   # noqa: E402
@@ -30,7 +30,7 @@ from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch,
                     phone_more, phone_timeline as pt, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
 from server.importers import OPTIONAL_KEYS   # noqa: E402
 from test_phone_backup import picture   # noqa: E402
-from test_phone_key import unmatched   # noqa: E402
+from test_phone_key import start, unmatched   # noqa: E402
 
 NAME, OTHER = "Robin Fairweather", "Olive Marchetti"   # fictional
 ROUTES = (("GET", "/api/profiles/{pid}/phone/changes"), ("GET", "/api/profiles/{pid}/phone/also"),
@@ -819,6 +819,62 @@ class Unread(Made):
         self.assertGreater(lost, 50, "the control: these do take records away, and it's seen")
         self.assertEqual(unsaid, [])
 
+    def leads(self, root, pages):
+        """The pages of the table or index that begins at root."""
+        out, new = set(), {root}
+        while new:
+            out |= new
+            new = {x for n in new if pages[n - 1][0] in (2, 5) for x in below(pages[n - 1])} - out
+        return out
+
+    def test_more_on_any_damaged_page(self):
+        """SQLite's own error for a damaged page, whichever table's or index's, is said as damage, not as an error of the engine's."""
+        pid, _ = rich(NAME, "Robinia"), rich(OTHER, "Marchetti")
+        chance, bare, seen = random.Random(2022), [], collections.Counter()
+        roots = DB.execute("SELECT tbl_name, rootpage FROM sqlite_master WHERE rootpage>0").fetchall()
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+        with self.copy():
+            size, pages = self.pages()
+            of = {n: t for t, root in roots for n in self.leads(root, pages)}
+            every = [n for n, t in sorted(of.items()) if any(pages[n - 1])]
+            theirs = [n for n in every if of[n] in ("events", "series", "results", "imports", "journal", "edits", "settings", "documents")]
+            for i in range(140):
+                n, way = chance.choice(theirs if i % 2 else every), list(self.WAYS)[i // 2 % len(self.WAYS)]
+                self.put(b"".join([*pages[:n - 1], self.WAYS[way](pages[n - 1], pages[chance.randrange(1, len(pages))], 0), *pages[n:]]))
+                phone_more.begins(True)
+                for path in ("phone/profile", "phone/also", "phone/changes", "phone/timeline"):
+                    with room():
+                        r = inside("GET", f"/api/profiles/{pid}/{path}")
+                    seen[r.status_code] += 1
+                    self.assertNotIn(b"Marchetti", r.body)
+                    if r.status_code == 409:
+                        self.assertEqual((r.json()["damaged"], set(r.json())), (True, {"detail", "damaged"}))
+                    elif r.status_code != 200 and not (r.status_code == 404 and of[n] in ("meta", "memberships", "users", "profiles")):
+                        bare.append((way, of[n], path, r.status_code))
+        self.assertEqual(bare, [])
+        self.assertGreater(seen[409], 20, "the control")
+
+    def test_a_page_of_another_profiles_is_not_said_to_be_this_ones(self):
+        pid, other = rich(NAME, "Robinia"), rich(OTHER, "Marchetti")
+        whole, theirs = self.whole(pid), self.whole(other)
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+        with self.copy():
+            size, pages = self.pages()
+            alone = sorted(set(self.own(other, size, pages)) - set(self.own(pid, size, pages)))
+            said = set()
+            for n in [n for n in alone if pages[n][0] == 13][:12]:
+                self.put(b"".join([*pages[:n], b"\xa5" * size, *pages[n + 1:]]))
+                r = inside("POST", f"/api/profiles/{pid}/phone/export").json()
+                files = self.opened(os.path.join(tempfile.gettempdir(), r["path"]))
+                self.assertFalse(whole - holds(files))
+                self.assertTrue(r["said"].startswith("Some records may be missing from the file"), r["said"])
+                r = inside("POST", f"/api/profiles/{other}/phone/export").json()
+                if theirs - holds(self.opened(os.path.join(tempfile.gettempdir(), r["path"]))):
+                    said.add(r["said"].split(":")[0])
+            self.assertEqual(said, {"Some of this couldn't be read, so it isn't in the file"})
+
     def test_a_page_that_leads_back_to_its_parent(self):
         pid = rich(NAME, "Robinia")
         whole = self.whole(pid)
@@ -926,6 +982,7 @@ class Unread(Made):
         os.truncate(empty, 0)
         i = DB.execute("SELECT MIN(id) FROM events WHERE profile_id=?", (pid,)).fetchone()[0]
         DB.execute("UPDATE events SET body='$' WHERE id=?", (i,))
+        dbm.meta_set(DB, atrest.SEALED_META, str(len(dbm.SCHEMA)))   # as after any start
         self.assertEqual(atrest.seal_everything(DB), {"files": 0, "fields": 0})
         self.assertEqual(self.make(pid)[0]["said"], "Some of this couldn't be read, so it isn't in the file: "
                                                     "records (visits, reports and the like), and 2 files.")
@@ -933,6 +990,7 @@ class Unread(Made):
             self.assertEqual(atrest.seal_everything(DB), {"files": 2, "fields": 1})
 
     def test_a_damaged_field_or_file_doesnt_stop_the_start(self):   # which would close everything
+        dbm.meta_set(DB, atrest.SEALED_META, str(len(dbm.SCHEMA)))
         pid = rich(NAME, "Robinia")
         i, body = DB.execute("SELECT id, body FROM events WHERE profile_id=? ORDER BY id LIMIT 1", (pid,)).fetchone()
         for path, head in ((journal_photos._path(pid, "made-up-1"), b"SGE1"), (insurance._path(pid, "card-1"), b"SGS1")):
@@ -1006,16 +1064,104 @@ class WaysOut(Made):
             self.spoil("events", "body", pid)
             with self.assertLogs("sanguity", logging.ERROR) as log:
                 self.assertEqual(inside("GET", path).status_code, 409)
-        self.assertEqual([x.getMessage() for x in log.records], ["a profile's records can't all be read: RuntimeError"])
+        self.assertEqual([x.getMessage() for x in log.records], ["GET /api/profiles/{pid}/phone/timeline: a profile's records can't all be read: RuntimeError"])
         self.assertIsNone(log.records[0].exc_info)
         with mock.patch.object(config, "PHONE", False):   # weakened: a server's answer to it stays what it was
             self.assertIsNone(asked_of_a_server(pid))
 
 
+    def test_a_full_phone_or_one_thats_busy_isnt_damage(self):
+        pid = profile(NAME, CLINIC)
+        self.spoil("events", "body", pid)
+        busy, full = sqlite3.OperationalError("database is locked"), sqlite3.OperationalError("database or disk is full")
+        busy.sqlite_errorcode, full.sqlite_errorcode = sqlite3.SQLITE_BUSY, sqlite3.SQLITE_FULL
+        for e in (busy, full, OSError(28, "No space left on device"), MemoryError()):
+            for on, path in ((pt, "timeline"), (phone_more, "profile"), (phone_more, "also"), (phone_more, "changes")):
+                name = {"timeline": "_ready", "profile": "_fields", "also": "_also", "changes": "_changes"}[path]
+                with mock.patch.object(on, name, side_effect=e):   # weakened: a phone in that state as it's asked
+                    self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/{path}").status_code, 500, (e, path))
+
+    def test_what_was_saved_is_answered_as_saved(self):
+        pid = rich(NAME, "Robinia")
+        for table, col in (("events", "body"), ("series", "body"), ("edits", "value"), ("imports", "meta")):
+            mend = self.spoil(table, col, pid)
+            for key, value in (("sex", "male"), ("birthDate", "1980-04-30"), ("units.lab", "si"), ("name", "Robin F."), ("sex", ""), ("birthDate", ""),
+                               ("birthDate", ""), ("units.lab", "reported"), ("units.lab", "reported"), ("name", NAME)):
+                got = self.ok("PUT", f"/api/profiles/{pid}/phone/profile", {"key": key, "value": value})
+                self.assertEqual({f["key"]: f["value"] for f in got["fields"]}[key], value, (table, key))
+                self.assertEqual(set(got), {"fields", "removing", "export", "unread"})
+            self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "birthDate", "value": "1980"}).status_code, 400)
+            mend()
+
+
+class Starts(Made):
+    """What a start does with a phone's data, in a process of its own."""
+    def folder(self):
+        """A copy of the data folder as a stop would leave it."""
+        to = tempfile.mkdtemp(dir=TMP, prefix="phone-")
+        self.addCleanup(shutil.rmtree, to, True)
+        for n in os.listdir(TMP):
+            if n.startswith(("sanguity.db", "before-update")) or n == "profiles":
+                (shutil.copytree if n == "profiles" else shutil.copy)(os.path.join(TMP, n), os.path.join(to, n))
+        return to
+
+    def named(self, folder, name):
+        """The files with name in them or in their own, but for the temporary folder's."""
+        out = []
+        for at, dirs, files in os.walk(folder):
+            dirs[:] = [d for d in dirs if d != "tmp" and not d.startswith("phone-")]
+            for n in files:
+                with open(os.path.join(at, n), "rb") as f:
+                    if name.encode() in f.read() or name in n:
+                        out.append(n)
+        return out
+
+    def test_a_removed_profiles_name_is_in_no_file(self):
+        name, before = "Quillon Ashgrove", os.path.join(config.DATA_DIR, "before-update.db")   # fictional
+        for reading in (False, True):
+            pid = profile(name, CLINIC)
+            DB.execute("VACUUM INTO ?", (before,))
+            self.addCleanup(lambda: os.path.exists(before) and os.remove(before))
+            self.assertIn("before-update.db", self.named(config.DATA_DIR, name))
+            with database() as reader:
+                if reading:
+                    reader.execute("BEGIN")
+                    reader.execute("SELECT COUNT(*) FROM profiles").fetchone()
+                self.ok("DELETE", f"/api/profiles/{pid}", {"confirm_name": name})
+            self.assertFalse(os.path.exists(before))
+            after = self.folder()
+            if not reading:
+                self.assertEqual(self.named(config.DATA_DIR, name), [])
+            else:
+                self.assertIn("sanguity.db-wal", self.named(after, name), "the control: a reader held it")
+            self.assertIsNone(start(after, keys=(KEY,))["stopped"])
+            self.assertEqual(self.named(after, name), [])
+
+    def test_the_start_after_an_update_seals_what_it_added(self):
+        pid = profile(NAME, CLINIC)
+        with dbm.transaction(DB):
+            followups.add(DB, pid, WHO, followups.check({"text": "made up"}, clock.today()))
+        after = self.folder()
+        self.assertIsNone(start(after, keys=(KEY,))["stopped"])   # this version's own: nothing is in plain
+        update = ("from server import atrest; dbm.SCHEMA = [*dbm.SCHEMA, \"ALTER TABLE followups ADD COLUMN made_up TEXT; UPDATE followups SET made_up='plain'\"]; "
+                  "atrest.FIELDS += (('followups', 'id', 'made_up'),)")
+
+        def there():
+            with contextlib.closing(sqlite3.connect(os.path.join(after, "sanguity.db"))) as db:
+                return db.execute("SELECT made_up FROM followups").fetchone()[0]
+        self.assertIsNone(start(after, keys=(KEY,), first=update)["stopped"])
+        self.assertEqual(crypto.dec(there()), "plain")
+        self.assertTrue(there().startswith(crypto.FIELD))
+        with contextlib.closing(sqlite3.connect(os.path.join(after, "sanguity.db"), isolation_level=None)) as db:
+            db.execute("UPDATE followups SET made_up='damaged'")
+        self.assertIsNone(start(after, keys=(KEY,), first=update)["stopped"])
+        self.assertEqual(there(), "damaged", "any other start leaves it")
+
+
 def asked_of_a_server(pid):
     """What main.guard's look says of an error on a profile with a record that doesn't open, outside phone mode."""
     from server import phone_damage
-    return phone_damage.answer({"path_params": {"pid": str(pid)}}, KeyError("Robin"))
+    return phone_damage.answer({"path_params": {"pid": str(pid)}}, "GET", KeyError("Robin"))
 
 
 TAKEN = of(ev(1, "med", "2026-01-05", "Vitamin D", "", {"type": "med"}))

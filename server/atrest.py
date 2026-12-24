@@ -171,11 +171,16 @@ def load_pepper(db):
     return pepper
 
 
+SEALED_META = "phone.sealed"   # meta, plain: the schema version whose steps' plain fields a phone has sealed
+
+
 def seal_everything(db):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
     Returns {"files": n, "fields": n} changed. A phone's records were never in plain, so there a file or a field that isn't
     sealed is damaged, and stays as it is: sealed, it would open, and nothing could say again that it's no record. So does one
-    that doesn't open, which would stop every start and close the way to all the others."""
+    that doesn't open, which would stop every start and close the way to all the others. But a schema step may leave a new
+    column in plain: until the first time this has gone through after one (SEALED_META), plain fields are sealed there too."""
+    stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
     damaged = contextlib.suppress(crypto.KeyError_, ValueError) if config.PHONE else contextlib.nullcontext()
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
@@ -202,12 +207,14 @@ def seal_everything(db):
     fields = 0
     for table, key, col in FIELDS:
         for r in db.execute(f"SELECT {key}, {col} FROM {table} WHERE {col} IS NOT NULL").fetchall():
-            if config.PHONE and not str(r[col]).startswith(crypto.FIELD):
+            if config.PHONE and not stepped and not str(r[col]).startswith(crypto.FIELD):
                 continue
             with damaged:
                 if crypto.field_needs_resealing(r[col]):
                     db.execute(f"UPDATE {table} SET {col}=? WHERE {key}=?", (crypto.enc(crypto.dec(r[col])), r[key]))
                     fields += 1
+    if stepped:
+        dbm.meta_set(db, SEALED_META, str(len(dbm.SCHEMA)))
     pepper = dbm.meta_get(db, "pepper")
     if pepper is not None and crypto.field_needs_resealing(pepper):
         dbm.meta_set(db, "pepper", crypto.enc(crypto.dec(pepper)))

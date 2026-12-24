@@ -2556,7 +2556,8 @@ plain on purpose (`AtRest`).
   other setting can be named, an install's least of all.
 - **Removing a profile** is `DELETE /api/profiles/{pid}`, as on a server: the owner's, its name typed again, everything of it in
   one transaction. What it takes is counted before, hidden records too, and whether the last backup has all of it is told by the
-  backup's own digest. The activity log's entry for it has no name, and the database's write-ahead log is emptied after it.
+  backup's own digest. The activity log's entry for it has no name, the copy made before an update goes
+  with it, and the database's write-ahead log is emptied after it, or at the next start if something was reading it.
 - **The export** (`phone_export.py`) is plain on purpose, and the app says so first. It's in `export/` of the temporary folder, for
   this user alone, from the asking until the app is done with it, its profile is removed, the next is made or the engine starts,
   whichever is first. One that's stopped or fails leaves nothing. The answer's path ends in the name it's saved under, which has the
@@ -2564,13 +2565,15 @@ plain on purpose (`AtRest`).
 - **An export of damaged records** is made as far as they can be read. The rows are copied as they're kept, their fields sealed, to
   a database in the same folder, only the one profile's and the accounts' and `meta`'s, and that's deleted before the file is handed
   over. A row counts as this profile's only where its own number says so. Every sealed field and file of the profile has to open
-  first; one that isn't sealed counts as damaged, and a start leaves it so (`atrest.seal_everything`). What's missing is said by
+  first; one that isn't sealed counts as damaged, and a start leaves it so (`atrest.seal_everything`), but for the first after an
+  update, which seals the fields its schema steps left in plain. What's missing is said by
   its kind, in the answer and in the zip, and that something may be where the damage doesn't show what. Reading stops at a limit,
   so a damaged page can't make it go on for ever or fill the memory.
 - **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
-  `"damaged": true` where something of that profile, which must be the person's own, doesn't open. It's looked for only then, in one
-  place (`main.guard`); the answer has the profile's name and nothing of the record, and the log the error's kind alone. Any other
-  error stays a 500. The profile's own page, its export and its removal answer all the same.
+  `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
+  damaged; without a name where that's in the rows that say whose the profile is. It's looked for only then, in one place
+  (`main.guard`); the answer has the profile's name and nothing of the record, and the log the route's pattern and the error's
+  kind. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its removal answer all the same.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path

@@ -100,18 +100,19 @@ def _dates(db, uid):
 def _seen(db, pid, tables, make):
     """(make(db), null), or, where some of the profile can't be read, (make of what can be, None with nothing of use, UNREAD_SAID).
     tables: those whose readers pass over what doesn't open, looked at first; the others' raise. Raises what isn't damage."""
-    met = phone_damage.unread(db, pid, tables)
-    if not met:
-        try:
+    try:
+        if not phone_damage.unread(db, pid, tables):
             return make(db), None
-        except phone_damage.ERRORS as e:
-            if not phone_damage.any_unread(db, pid):
-                raise
-            log.error("a part of More is made of what can be read: %s", type(e).__name__)
+    except phone_damage.ERRORS as e:
+        if not phone_damage.is_damage(db, pid, e):
+            raise
+        log.error("a part of More is made of what can be read: %s", type(e).__name__)
     try:
         with phone_damage.readable(db, pid) as (there, _):
             return make(there), UNREAD_SAID
     except phone_damage.ERRORS as e:
+        if phone_damage.passing(e):
+            raise
         log.error("a part of More couldn't be made: %s", type(e).__name__)
         return None, UNREAD_SAID
 
@@ -404,13 +405,31 @@ def set_field(db, pid, s, request, key, value):
         raise HTTPException(400, "Give this as text.")
     if key == "name":
         main.rename_profile(pid, main.ProfileIn(name=value), request, s, db)
-    elif key in ("birthDate", "sex"):
-        routes_person.change(pid, routes_person.Details(**{key: value}), request, s, db)
-    else:
-        cfg = settings.merged(db, pid, s["id"])
-        now = cfg["units"] if unit else _dict(cfg.get("ranges")).get("overrides") or []
-        routes_settings.change(pid, "units" if unit else "ranges.overrides", routes_settings.Value(value={**now, unit: value} if unit else value, was=now),
-                               request, s, db)
+        return
+    setting = _SET_BY.get(key, "units")
+    was = _kept(db, setting, pid, s["id"])
+    try:
+        if key in ("birthDate", "sex"):
+            routes_person.change(pid, routes_person.Details(**{key: value}), request, s, db)
+        else:
+            cfg = settings.merged(db, pid, s["id"])
+            now = cfg["units"] if unit else _dict(cfg.get("ranges")).get("overrides") or []
+            routes_settings.change(pid, setting, routes_settings.Value(value={**now, unit: value} if unit else value, was=now), request, s, db)
+    except phone_damage.ERRORS as e:   # those routes read the profile once they've saved: what's saved is answered as saved
+        if phone_damage.passing(e) or _kept(db, setting, pid, s["id"]) == was and _in_force(db, setting, pid, s["id"], unit) != value:
+            raise
+        log.error("a field was saved, and the profile couldn't all be read: %s", type(e).__name__)
+
+
+def _kept(db, setting, pid, uid):
+    """A setting's row as it's kept: another one once it's saved again, as it's sealed anew."""
+    return [tuple(r) for r in db.execute("SELECT value, sealed, changed FROM settings WHERE key=? AND (profile_id=? OR (profile_id IS NULL AND user_id=?))",
+                                         (setting, pid, uid))]
+
+
+def _in_force(db, setting, pid, uid, unit):
+    v = settings.effective(db, pid, uid)[setting][0]
+    return _dict(v).get(unit) if unit else v
 
 
 def _files(db, pid):
@@ -448,7 +467,12 @@ def _removing(db, pid, name):
 
 def _backup(db, pid, uid):
     """When the last backup was, and whether it has all of this profile."""
-    saved = phone_backup._saved(db)
+    try:
+        saved = phone_backup._saved(db)
+    except phone_damage.ERRORS as e:
+        if phone_damage.passing(e):
+            raise
+        return "It can't be told when a backup was last saved."
     if saved is None:
         return "No backup has been saved."
     said = f"The last backup was saved on {_dates(db, uid).date(int(saved['at']))}"
