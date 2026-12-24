@@ -1312,10 +1312,109 @@ class InTheRecords(unittest.TestCase):
         (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
         self.assertEqual((m["name"], m["stop"], m["ended"], self.doses_today(db, pid)), ("Fictorin 5 mg tablet", None, iso(-30), (0, 0, False)))
 
+    def press(self, db, pid, rid, how):
+        """Someone turns a schedule line on, changes it, or removes it and sets a new one, through the app."""
+        from server import clock, med_reminders
+        path, start = f"/api/profiles/{pid}/medications/reminders", lambda n: (clock.today() - timedelta(days=n)).isoformat()
+        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 2, "unit": "tablet"}], "days": list(med_reminders.DAYS), "start": start(60)}
+        if how == "on":
+            r = self.c.patch(f"{path}/{rid}", headers=H, json={"on": True, "paused": False})
+        elif how == "changed":
+            r = self.c.put(f"{path}/{rid}", headers=H, json={**line, "was": med_reminders.listing(db, pid, [rid])[0]["rev"]})
+        else:
+            self.assertEqual(self.c.delete(f"{path}/{rid}", headers=H).status_code, 200)
+            r = self.c.post(path, headers=H, json={**line, "start": start(0), "on": True})
+        self.assertIn(r.status_code, (200, 201), r.text)
+
+    def test_a_schedule_goes_by_what_was_known_when_it_was_set(self):
+        """med_reminders.runs_on's rule, for a line never touched, turned on, changed, and a new one, with records that change
+        or arrive on the way: 5 mg active, 10 mg stopped or with an end planned. What was known when the line was set doesn't
+        end it, nor the planned end when it comes, nor a later end of the same record; a stop that came later does. The page the same."""
+        from server import clock, household, med_reminders
+        first, was = clock.today(), clock.OFFSET
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        self.addCleanup(setattr, clock, "OFFSET", was)
+        days, pages = (0, 1, 4, 5, 9, 10, 11, 14, 15, 16, 19, 20, 21, 30, 35, 36, 41, 60), []
+
+        def rec(t, mg, status, end=None):
+            return med(f"r{t}-{mg}", iso(t), f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status, **({} if end is None else {"end": iso(end)}))
+        five, stopped, planned = rec(-300, 5, "Active"), rec(-30, 10, "Stopped"), rec(-30, 10, "Active", 20)
+
+        def gives(how, *steps, on=0):   # steps: (from this day, the records then); on: the day it's pressed -> the days it gives its dose on
+            clock.OFFSET, got = was, []
+            pid = self.scheduled_med(db, *steps[0][1])
+            (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
+            for n in days:
+                clock.OFFSET = was + n * 86400
+                now, changed = [rows for d, rows in steps if d <= n][-1], [rows for d, rows in steps if d <= max([x for x in days if x < n], default=-1)][-1:]
+                if changed and changed[0] is not now:   # (as its source sends them again: the ones before gone)
+                    with dbm.transaction(db):
+                        db.execute("DELETE FROM events WHERE profile_id=?", (pid,))
+                        records.store(db, pid, records_of(*now), "connection:9", fmt="fhir")
+                records._cache.clear()
+                if how and n == on:
+                    self.press(db, pid, rid, how)
+                sent, listed, feed = self.doses_today(db, pid)
+                self.assertEqual((sent, listed), (1, 1) if sent else (0, 0), n)
+                self.assertTrue(feed or not sent, n)
+                m, lines = med_reminders.current(db, pid)["fictorin"], med_reminders.listing(db, pid)
+                if lines:
+                    pages.append((iso(n), m, lines, bool(sent), (how, n, steps[-1])))
+                got += [n] * sent
+            clock.OFFSET = was
+            return got
+
+        def upto(n, frm=0):
+            return [d for d in days if frm <= d <= n]
+        every, new = days[-1], rec(10, 10, "Stopped")
+        for name, steps, untouched, set_, on in (
+                ("1 stopped, its end ahead", [(0, [five, rec(-30, 10, "Stopped", 20)])], [], upto(every), 0),
+                ("1 its source moves that end", [(0, [five, rec(-30, 10, "Stopped", 20)]), (10, [five, rec(-30, 10, "Stopped", 35)])], [], upto(every), 0),
+                ("1 or takes it back", [(0, [five, rec(-30, 10, "Stopped", 20)]), (10, [five, stopped])], [], upto(every), 0),
+                ("2 stopped, no end; one added later", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Stopped", 20)])], [], upto(every), 0),
+                ("2 stopped, an end behind added", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Stopped", -3)])], [], upto(every), 0),
+                ("3 an end planned", [(0, [five, planned])], upto(20), upto(every), 0),
+                ("3 moved later", [(0, [five, planned]), (10, [five, rec(-30, 10, "Active", 35)])], upto(35), upto(every), 0),
+                ("3 moved earlier", [(0, [five, planned]), (10, [five, rec(-30, 10, "Active", 15)])], upto(15), upto(15), 0),
+                ("3 listed again with that end", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Active", 20)])], upto(20), upto(every), 0),
+                ("3 prescribed again to a later end", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Active", 35)])], upto(35), upto(35), 0),
+                ("4 stopped by a new record", [(0, [five, planned]), (10, [five, planned, new])], upto(10), upto(10), 0),
+                ("4 with an end before", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Stopped", 5)])], upto(10), upto(10), 0),
+                ("4 with an end after", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Stopped", 35)])], upto(10), upto(10), 0),
+                ("4 with that same end", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Stopped", 20)])], upto(10), upto(10), 0),
+                ("4 dated before the line was set", [(0, [five, planned]), (10, [five, planned, rec(-1, 10, "Stopped")])], upto(9), upto(9), 0),
+                ("5 its own record stopped", [(0, [five, planned]), (10, [five, stopped])], upto(9), upto(9), 0),
+                ("5 its end as it was", [(0, [five, planned]), (10, [five, rec(-30, 10, "Stopped", 20)])], upto(9), upto(9), 0),
+                ("5 its end that day", [(0, [five, planned]), (10, [five, rec(-30, 10, "Stopped", 10)])], upto(9), upto(9), 0),
+                ("5 its end later", [(0, [five, planned]), (10, [five, rec(-30, 10, "Stopped", 35)])], upto(9), upto(9), 0),
+                ("6 stopped, listed again, stopped again", [(0, [five, stopped]), (5, [five, stopped, rec(5, 10, "Active")]), (10, [five, stopped, rec(5, 10, "Active"), new])], upto(10, 5), upto(10), 0),
+                ("7 the 5 mg stops too", [(0, [five, stopped]), (10, [five, stopped, rec(10, 5, "Stopped")])], upto(10, 10), upto(10), 0),   # (the last day of the medicine itself)
+                ("7 by its own record", [(0, [five, stopped]), (10, [rec(-300, 5, "Stopped"), stopped])], [], upto(9), 0),
+                ("7 and the 10 mg to its end", [(0, [five, planned]), (10, [rec(-300, 5, "Stopped"), planned])], upto(20), upto(20), 0),
+                # set only once the planned end had come: its record's status, or a later end, says nothing more; another's stop does
+                ("set after its end", [(0, [five, planned])], upto(20), upto(20) + upto(every, 30), 30),
+                ("set after its end, then marked stopped", [(0, [five, planned]), (35, [five, stopped])], upto(20), upto(20) + upto(every, 30), 30),
+                ("set after its end, then another stops", [(0, [five, planned]), (35, [five, planned, rec(35, 10, "Stopped")])], upto(20) + [35], upto(20) + upto(35, 30), 30)):
+            for how in (None, "on", "changed", "new"):
+                with self.subTest(name, how=how):
+                    self.assertEqual(gives(how, *steps, on=on), set_ if how else untouched)
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            for k in range(0, len(pages), 100):
+                part = pages[k:k + 100]
+                got = page_js("CS.map(([day, m, lines]) => { Date.now = () => Date.parse(day + 'T12:00:00Z'); DATA.medications = [m]; DATA.reminders = lines; medsLoad(); "
+                              "return [mrDoses(MEDS[0], zToday()).length > 0, lines.every(r => mrState(r, MEDS[0]).cls === 'ended')]; })", ["dates.js", "meds.js"],
+                              "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null; var CS = " + json.dumps([x[:3] for x in part]) + ";")
+                for x, y in zip(part, got):   # (its dose, and a line with none is said to have ended)
+                    self.assertEqual((y[0], x[3] or y[1]), (x[3], True), x[4])
+
     def test_a_schedule_turned_on_stays_on_past_an_end_ahead(self):
         """5 mg active, 10 mg listed as stopped already, its end still to come: a schedule turned on (or set, or changed) today
         gives its dose before that end, on it and after it, with nothing pressed, as the drawer says. One not turned on
-        stays off, one kept from before is read as before, and a later record that stops a strength, on that very end too, ends it again."""
+        stays off, and a later record that stops a strength, on that very end too, ends it again."""
         from server import clock, export, med_log, med_reminders, supply
         first = clock.today()
         iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
@@ -1324,29 +1423,11 @@ class InTheRecords(unittest.TestCase):
         end, node = 20, shutil.which("node") or os.environ.get("CI")
         rows = [med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
                 med("b", iso(-30), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped", end=iso(end))]
-        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "start": iso(-60)}
-
-        def on(pid, rid):
-            return self.c.patch(f"/api/profiles/{pid}/medications/reminders/{rid}", headers=H, json={"on": True, "paused": False})
-
-        def changed(pid, rid):
-            return self.c.put(f"/api/profiles/{pid}/medications/reminders/{rid}", headers=H, json={**line, "times": ["08:00"], "amounts": [{"amount": 2, "unit": "tablet"}], "was": med_reminders.listing(db, pid)[0]["rev"]})
-
-        def new(pid, rid):
-            self.assertEqual(self.c.delete(f"/api/profiles/{pid}/medications/reminders/{rid}", headers=H).status_code, 200)
-            return self.c.post(f"/api/profiles/{pid}/medications/reminders", headers=H, json={**line, "start": iso(0), "on": True})
-
-        def old(pid, rid):   # turned on by a version that kept no end with it
-            r = med_reminders.body(db, pid, rid)
-            with dbm.transaction(db):
-                med_reminders.change(db, pid, rid, {"id": 1, "username": "robin"}, {**r, "resumed": [[iso(-30), iso(0)]]})
-
         def walk(does, later=None, stale=False):   # the days after today it gives a dose on, in every place
             pid, was = self.scheduled_med(db, *rows), clock.OFFSET
             (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
             if does:
-                r = does(pid, rid)
-                self.assertIn(getattr(r, "status_code", 200), (200, 201))
+                self.press(db, pid, rid, does)
             got = []
             try:
                 for n in (1, 5, end - 1, end, end + 1, end + 2, end + 20):
@@ -1362,7 +1443,7 @@ class InTheRecords(unittest.TestCase):
                     self.assertEqual((self.doses_today(db, pid), gives), ((1, 1, True), [True, n != later]) if gives[0] else ((0, 0, False), [False, False]))
                     self.assertEqual(bool(supply.use_on(lines, today, m, "tablet")), gives[0])
                     for x in lines:
-                        self.assertEqual(export._reminder(x).get("resumed"), x.get("resumed"))
+                        self.assertEqual([export._reminder(x).get(k) for k in med_reminders.KNOWN], [x.get(k) for k in med_reminders.KNOWN])
                     if node:
                         from pagejs import page_js
                         js = page_js(f"Date.now = () => Date.parse('{today.isoformat()}T12:00:00Z'), DATA.medications = {json.dumps(self.c.get(f'/api/profiles/{pid}/data').json()['medications'])}, "
@@ -1370,7 +1451,7 @@ class InTheRecords(unittest.TestCase):
                                      "mrAll(MEDS[0]).map(r => mrState(r, MEDS[0]).cls).filter(c => c !== 'ended').length > 0]",
                                      ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
                         self.assertEqual([js[0], js[2]], [gives[0]] * 2)
-                        if does in (on, new):
+                        if does in ("on", "new"):
                             self.assertFalse(js[1], "none for the days before it was turned on")
                     if gives[0]:
                         got.append(n)
@@ -1379,15 +1460,14 @@ class InTheRecords(unittest.TestCase):
                 records._cache.clear()
             return got
         every = [1, 5, end - 1, end, end + 1, end + 2, end + 20]
-        for does in (on, changed, new):
+        for does in ("on", "changed", "new"):
             for stale in (False, True):   # (stale: the records as put together today, kept until they change)
-                with self.subTest(does=does.__name__, stale=stale):
+                with self.subTest(does=does, stale=stale):
                     self.assertEqual(walk(does, stale=stale), every)
         self.assertEqual(walk(None), [])
-        self.assertEqual(walk(old), [1, 5, end - 1, end], "as it was read")
         for later in (5, end, end + 2):   # a later record: that day's dose the last again
             with self.subTest(later=later):
-                self.assertEqual(walk(on, later), [n for n in every if n <= later])
+                self.assertEqual(walk("on", later), [n for n in every if n <= later])
 
     def test_a_supply_reminder_waits_after_a_strength_stopped(self):
         """5 mg active, 10 mg stopped since its last fill: Supply's Remind me gives no notification or calendar entry for that
@@ -1792,6 +1872,10 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual(export._reminder(line)["resumed"], [[iso(-50), iso(0)]])
         for bad in ("x", [["2026-01-01"]], [["<b>", None]], [[iso(-50), 5]], [[iso(-50), None, "x"]], [[iso(-50), None, iso(9), iso(9)]], {"a": 1}, [[iso(-50), None]] * 500):
             self.assertRaises(ValueError, export._reminder, {**line, "resumed": bad})
+        known = {"record": iso(-50), "end": iso(-50), "stopped": True}
+        self.assertEqual(export._reminder(line)["answered"], known)
+        for bad in ("x", [], {}, [known], {**known, "end": "<b>"}, {**known, "record": None}, {**known, "stopped": 1}, {**known, "more": 1}):
+            self.assertRaises(ValueError, export._reminder, {**line, "answered": bad})
         # a new one, set with the records as they are, runs
         r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["20:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-1)})
         self.assertEqual(r.status_code, 201, r.text)

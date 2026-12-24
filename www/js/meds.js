@@ -357,9 +357,14 @@ function mrDays(days) {
   return k === "mo,tu,we,th,fr,sa,su" ? "every day" : k === "mo,tu,we,th,fr" ? "on weekdays" : k === "sa,su" ? "at weekends"
     : "on " + mrAnd(MR_DAYS.filter(d => days.includes(d[0])).map(d => d[1]));
 }
-/* whether a line was turned on, or set, since the listing that ended it stopped; its end, ahead then, may have passed since
-   (server/med_reminders.runs_on) */
-const mrRunsOn = (r, m) => (r.resumed || []).some(([a, , end]) => a >= m.ended || !!end && a === m.ended_by?.[0]);
+/* whether a line goes on though its medication's latest listing stopped, or has its end planned (m.ended): set, changed or
+   turned on knowing of it (r.answered), and no stop came later: server/med_reminders.runs_on has the rule in words */
+function mrRunsOn(r, m) {
+  const a = r.answered, by = m.ended_by || {record: m.ended, end: m.ended, stopped: true};
+  if (!a) return false;
+  const same = a.record === by.record;
+  return by.stopped ? same && a.stopped : a.end === by.end || same && a.end < by.end;
+}
 /* its end and why: {day, why: "stopped" | "until"} or null (server/med_reminders.ends) */
 function mrEnds(r, m) {
   // (m.ended: the records stopped its latest listing then, an earlier one active still; a line ends with it until turned on)
