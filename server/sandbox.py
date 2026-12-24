@@ -233,11 +233,14 @@ def _read(fd, n, end):
 
 # ---------------------------------------------------------------- the phone app's reader
 
+NAMELESS = "sanguity-read-"   # nameless()'s, for the moment each has a name
+
+
 @contextlib.contextmanager
 def nameless():
     """(a file to write, the same one open for reading only): in the temporary folder, its name gone before anything is
     written, so nothing plain is left there whatever stops the app. The caller closes the first once it's written."""
-    fd, path = tempfile.mkstemp(prefix="sanguity-read-")
+    fd, path = tempfile.mkstemp(prefix=NAMELESS)
     with os.fdopen(fd, "wb") as out:
         try:
             read = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
@@ -250,6 +253,7 @@ def nameless():
 
 
 _answers, _answers_lock = set(), threading.Lock()   # what's being read now, for stop()
+_turn = threading.Lock()     # one reader at a time: each may take much of a phone's memory. The next waits its turn
 
 
 def stop():
@@ -280,7 +284,7 @@ def _by_reader(target, args, on_message, seconds, most):
         raise NoReader()
     job = frames.encode({"target": target, "args": args, "settings": {k: config.setting(k) for k in _GIVEN},
                          "clock": clock.OFFSET})
-    with _Answer() as answer:
+    with _turn, _Answer() as answer:
         with nameless() as (f, job_fd), nameless() as (_, none):
             f.write(job)
             f.close()

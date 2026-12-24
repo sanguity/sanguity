@@ -397,6 +397,13 @@ PHONE: dict[Route, Verdict] = {
     # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
     ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
     ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
+    # files picked, as an import (phone_add.py), then its review, save and undo as any import's
+    ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
+    ("GET", "/api/uploads/limits"): ALLOW,
+    ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): ALLOW,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
+    ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
 }
 
 
