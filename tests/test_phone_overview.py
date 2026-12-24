@@ -26,7 +26,7 @@ os.environ.update(ENV)
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_overview, records, series, settings, units   # noqa: E402
+from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_more, phone_overview, records, series, settings, units   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
@@ -1163,6 +1163,42 @@ class Beside(Same):
         finally:
             with dbm.transaction(made.DB):
                 dbm.meta_set(made.DB, phone_backup.SAVED_META, None)
+
+    def test_what_the_app_has_to_tell(self):
+        seen_as()
+        pid = profile("Told", drawn("2026-11-19T08:00:00", one("Zinc", "2026-11-19T08:00:00")))
+        self.assertEqual(ask(pid)["notices"], [], "the control")
+        with mock.patch.multiple(phone, _sound=False, _asked=time.monotonic()):   # weakened: what the start's check found
+            self.assertEqual(ask(pid)["notices"], [{"id": "damaged", "said": phone.TOLD_SAID}])
+            self.assertEqual(inside("GET", "/api/me").json()["damaged"], phone.TOLD_SAID, "the same words")
+        self.assertEqual(ask(pid)["notices"], [])
+
+    def test_another_time_zone_is_told_and_noted(self):
+        """Noted as it's told, so it's asked outside what holds the records still."""
+        def opened(zone):
+            os.environ["TZ"] = zone
+            time.tzset()
+            phone_more.begins()
+
+        def forgotten():   # for the tests after it: no zone noted, as at the first opening
+            os.environ.pop("TZ", None) if was is None else os.environ.__setitem__("TZ", was)
+            time.tzset()
+            made.DB.execute("DELETE FROM meta WHERE k=?", (phone_more.ZONE_META,))
+            phone_more.begins()
+        was = os.environ.get("TZ")
+        self.addCleanup(forgotten)
+        seen_as()
+        pid = profile("Moved", {"events": [{"id": 1, "t": "2026-01-10", "k": "med", "title": "Vitamin D"}],
+                                "details": {"1": {"type": "med", "instructions": "", "status": "Active"}}, "labs": []})
+        with dbm.transaction(made.DB):
+            med_reminders.add(made.DB, pid, phone.session(made.DB), {"text": "Iron", "med": medications.med_key("Vitamin D"), "from": "2026-01-01", "times": ["08:00"]})
+        opened("America/New_York")
+        ask(pid)
+        opened("Asia/Tokyo")
+        for _ in range(2):   # asked twice in one opening
+            self.assertEqual(ask(pid)["notices"], [{"id": "zone", "said": phone_more.ZONE_SAID}])
+        opened("Asia/Tokyo")
+        self.assertEqual(ask(pid)["notices"], [], "once")
 
     def test_who_may_ask(self):
         pid = profile("Asked")

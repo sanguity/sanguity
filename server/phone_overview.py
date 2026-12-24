@@ -31,7 +31,7 @@ import functools
 import math
 import re
 
-from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, records, series, settings, units, whats_new
+from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, records, series, settings, units, whats_new
 from .watch_store import import_counts
 
 DAY_MS = series.DAY_MS
@@ -492,6 +492,7 @@ def overview(db, pid, uid):
             head = phone_labs.NO_LABS.removesuffix(".")
         else:
             head, under, empty = EMPTY, EMPTY_UNDER, True
-        return {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
-                **listed, "doses": _doses(b),
-                "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
+        out = {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
+               **listed, "doses": _doses(b),
+               "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
+    return {**out, "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)

@@ -2442,7 +2442,8 @@ plain on purpose (`AtRest`).
   choice there isn't is refused without repeating it.
 - **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
   `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
-  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
+  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup and what the
+  app has to tell (`phone_more.notices`): that something is damaged, in `/api/me`'s words, or that the time zone is another.
 - **Documents:** six more of its own (`routes_phone_documents.py`): the list, one in words, how many pages it has, a page of
   it as a picture, a plain copy and that the copy is done with. Each asks for a viewer's role, and answers only for a
   document of that profile's own list: any other, one whose records are hidden among them, is a 404. The server's routes
