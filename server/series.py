@@ -87,6 +87,7 @@ class Series(NamedTuple):
     recorded: str             # its name in the records, whatever it's shown by
     code: str                 # its first lab's code as its source gave it (a LOINC code, mostly), "" with none
     labs: tuple = ()          # the records' "labs" on it, by their places there, the first first: the engine's own, in no answer
+    test: str = ""            # the test it's of, the same for each of its units (units.test_of): the engine's own too
 
 
 def ready(db, pid, today, uid=None):
@@ -495,7 +496,7 @@ def _prepared(data, rcfg, zone, ids):
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp, "hidden": bool(hidden.get(f"t{n}")),
                             "moved": elsewhere(imp, s["name"], t)})
         keys = [_key(*x) for x in ids[i]]
-        out.append({"labs": [i], "test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
+        out.append({"labs": [i], "test": s["name"], "of": units.test_of(s), "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
                     "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
                     "pts": pts, "txt": txt})
     return out
@@ -583,5 +584,5 @@ def _make(data, cfg, new, zone, ids):
                   _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"], p["crit"], tuple(p["of"]))
             for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"])))
+                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"]), s["of"]))
     return tuple(out)
