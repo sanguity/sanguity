@@ -329,12 +329,15 @@ def _place_in(path, folders):
     return None
 
 
-def clean_up(do):
+def clean_up(do, sound=True):
     """What do gives: one of a start's clean-ups, which each start does again. In phone mode one that fails is passed over (0),
     as nothing but the app itself could put right what stops it, and a start that stops there would never go further. Its
-    error's kind alone is logged: the words can hold a path or a name. On a server it stops the start."""
+    error's kind alone is logged: the words can hold a path or a name. On a server it stops the start. sound: mend_indexes's
+    answer, given for one that deletes by what the database says: without it, it's left for a later start (0)."""
     if not config.PHONE:
         return do()
+    if not sound:
+        return 0
     try:
         return do()
     except Exception as e:   # weakened: the start goes on, and the next one tries again
@@ -346,19 +349,60 @@ _INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of
                           r"rowid not at end-of-record for row \d+ of) index (.+)")   # integrity_check's words
 
 
+_EVERY_FAULT = 2**31 - 1   # SQLite's own limit to what integrity_check says is 100
+
+
+def _wrong_indexes(db):
+    """The names of the indexes that don't match their tables; None where SQLite finds any other fault."""
+    names = set()
+    for said, in db.execute(f"PRAGMA integrity_check({_EVERY_FAULT})"):   # a row at a time: a wrong index has one for each entry
+        if said == "ok":
+            break
+        if not (m := _INDEX_FAULT.fullmatch(said)):
+            return None
+        names.add(m[1])
+    return names
+
+
+def _right_key(db):
+    """Whether the keys in use are known to be the records', asked without the index of meta, which may be a wrong one."""
+    from . import atrest
+    pepper = db.execute("SELECT v FROM meta NOT INDEXED WHERE k='pepper'").fetchone()
+    try:
+        if pepper and str(pepper[0]).startswith(crypto.FIELD):
+            crypto.dec(pepper[0])
+            return True
+    except (crypto.KeyError_, ValueError):
+        pass
+    return atrest.key_opens(db) is True
+
+
 def mend_indexes():
-    """In phone mode, before the start reads or writes through one: the indexes SQLite says don't match their tables, made
-    again, as a wrong one hides records or stops a change to them, and a phone has nobody to do it by hand. The check reads
-    the database once; nothing is written unless it finds one. Where it finds any other fault nothing is: a damaged database
-    isn't written to more than the person does."""
-    if not _size(config.DB_PATH):
-        return
-    with _opened("rw") as db:
-        db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
-        faults = [_INDEX_FAULT.fullmatch(r[0]) for r in db.execute("PRAGMA integrity_check")]
-        if all(faults):
-            for name in {m[1] for m in faults}:
-                db.execute('REINDEX "{}"'.format(name.replace('"', '""')))
+    """In phone mode, before the start changes the records or deletes anything: whether the database is sound, once the indexes
+    that don't match their tables are made again. A wrong one hides rows, so what goes by it would take a file that's someone's
+    for nobody's: with False, no clean-up that deletes by what the database says may run (clean_up). A phone has nobody to do
+    this by hand. The check reads the whole database at each start, a few hundredths of a second for ten years of records;
+    nothing is written unless it finds an index wrong, and no other fault, and the key is the records' own."""
+    try:
+        if not _size(config.DB_PATH):
+            return True
+        with _opened("rw") as db:
+            db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
+            wrong = _wrong_indexes(db)
+            if wrong and _right_key(db):
+                for name in sorted(wrong):
+                    try:
+                        db.execute('REINDEX "{}"'.format(name.replace('"', '""')))
+                    except sqlite3.Error as e:   # two rows alike where only one may be, or no room: the others are still made
+                        log.error("an index couldn't be made again: %s", type(e).__name__)
+                wrong = _wrong_indexes(db)
+    except (OSError, sqlite3.Error) as e:
+        log.error("the check of the database failed: %s", type(e).__name__)
+        return False
+    if wrong is None or wrong:
+        log.error("the database isn't sound, so nothing is cleared away at this start")
+        return False
+    return True
 
 
 def follow_folder(db):

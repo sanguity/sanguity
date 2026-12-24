@@ -872,6 +872,15 @@ class Asking(Case):
                 insurance.add(db, pid, phone.session(db), insurance.check({"name": "A made-up plan"}))
             self.assertTrue(self.ask(31))
 
+    def test_a_new_profile_with_only_settings_is_new(self):
+        self.fill()
+        self.saved()
+        pid = inside("POST", "/api/profiles", {"name": "Olive"}).json()["id"]
+        self.assertFalse(self.ask(31))
+        with database() as db:
+            settings.put(db, "trends.defaultLabs", ["Sodium"], pid=pid, by=mode.person_id())
+        self.assertTrue(self.ask(31))
+
     def test_reading_is_nothing_new(self):   # by every page's own route, of which a phone has few yet
         pid = self.fill()
         self.saved()

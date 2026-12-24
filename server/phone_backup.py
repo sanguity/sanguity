@@ -69,7 +69,7 @@ NOT_COUNTED = frozenset({
     "meta", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4", "activity", "backup_runs", "connect_pending", "devices", "jobs",
     "latest_seen", "news_seen", "notify_sent", "offsite_copies", "offsite_runs", "outside_contacts", "sessions", "signin_failures",
     "update_runs", "upload_files", "uploads"})
-NEW_PROFILES = frozenset({"profiles", "memberships", "settings"})   # where one with nothing added to it has rows already
+NEW_PROFILES = frozenset({"profiles", "memberships"})   # where one with nothing added to it has rows already
 ASK_DAYS = 30   # how old the last saved backup is before new records ask for another
 SHORT_SAID = "Use at least 12 characters. A few unrelated words are easy to remember."
 LONG_SAID = "That password is too long."
