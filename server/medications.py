@@ -805,9 +805,9 @@ def add_own(db, pid, who, fields, key=None, again=()):
                                 **({"again": list(again)} if key is not None and again else {})})
 
 
-def change_own(db, pid, who, eid, fields):
-    """An own entry's fields replaced; the side effects linked to it by name (journal.py) follow a new name. -> what
-    it was, or None"""
+def change_own(db, pid, who, eid, fields, follow=True):
+    """An own entry's fields replaced; the side effects linked to it by name (journal.py) follow a new name, unless follow
+    is False (the phone's, phone_own.py). -> what it was, or None"""
     from . import crypto, journal
     was = get(db, pid, eid)
     if was is None or not was.get("own"):
@@ -815,7 +815,7 @@ def change_own(db, pid, who, eid, fields):
     if was.get("again") and fields.get("stop", "") != was.get("stop", ""):
         check_stop(fields.get("stop", ""), was["again"])
     _save(db, pid, who, {"key": was["key"], "own": True, **fields, **({"again": was["again"]} if was.get("again") else {})}, eid)
-    if was.get("name") and was["name"] != fields.get("name"):
+    if follow and was.get("name") and was["name"] != fields.get("name"):
         for r, b in _kept(db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall()):
             if b.get("med") == was["name"]:
                 db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": fields["name"]}), r["id"]))

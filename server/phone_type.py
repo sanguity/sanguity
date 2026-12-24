@@ -112,6 +112,22 @@ def _measure(rest):
     return bool(csv_labs._after_number(rest.strip(), "", not rest[0].isspace()))
 
 
+def _maybe_list(v):
+    """What's asked of a value as sent whose number has a comma for the decimals and a flag or a span after it, "16,18 abnormal", "6,11-16", as a
+    paper's types may have: for a row where nothing says it's a number (_row_problems). None for any other."""
+    v = "".join(map(_figure, _payments.clean(v, len(v))))
+    m = _FIRST.fullmatch(v) if _with_point(v) != v else None
+    if not m or m[1] or not re.fullmatch(r"[1-9]\d*,\d+", m[2]) or not (m[3] or m[5].strip()):
+        return None
+    if m[5].strip() and csv_labs._after_number(m[5].strip(), "", not m[5][0].isspace())[0]:   # (its unit)
+        return None
+    return _list_said(*m[2].split(","), True)
+
+
+def _list_said(whole, part, lists):
+    return f"Is this a list, or one number? Write {whole}.{part} for a number{f', or {whole} and {part} for a list' if lists else ''}."
+
+
 def _figure(ch):
     """A character of a number as this keyboard has it: another script's figure or point, a real minus sign."""
     if ch.isascii() or ch in "²³":
@@ -154,6 +170,9 @@ def _when(day, time, now):
 
 
 _COMMA = re.compile(r"[-+]?[\d.]*\s*,\s*\d[\d.,]*", re.ASCII)
+_MARKED = re.compile(r"\d[;\u060c\u061b\uff1b]\d")   # "11;4", an Arabic comma: never a word, and no telling which number
+_GAP = r"[ '’‘ʼ´`]"   # between thousands, as papers with a decimal comma have them (_payments.clean makes every space this one)
+_GAPS = re.compile(rf"(.*?)([-+]?)([1-9]\d{{0,2}}(?:{_GAP}\d{{3}})+,(?!\d{{3}}$)\d+)", re.ASCII)   # "1 250,5", and what's before
 _ALMOST = re.compile(r"(?=.*\d)[-–+<>=≤≥]*[\dOoIl\s.·٫'’]+", re.ASCII)   # "1O.2", "11 4", "11..4": a number written wrong, never a word
 _LETTERS = re.compile(r"[OoIl|]+")            # letters that look like figures, and nothing else
 _NUMBER, _TO = r"\d+(?:\.\d+)?", r"\s*(?:[-–—]|\bto\b)\s*"
@@ -213,34 +232,50 @@ def _figures_said(r, numbers):
     return ALONE if said or _NAMED.fullmatch(v) else NOT_A_NUMBER
 
 
+def _joined(before):
+    """Whether a dash after this text joins two things ("2-3", "neg-6"), and isn't a minus."""
+    return before.rstrip()[-1:].isdigit() or before[-1:].isalpha()
+
+
 def _comma_said(text, lists=None):
     """How to write a number with a comma in it, or None for a text with none. lists: for a value, whether its row takes a list."""
+    if _MARKED.search(text):
+        return NOT_A_NUMBER
     m = _COMMA.search(text)
     if not m:
         return None
+    before, after = text[:m.start()], text[m.end():]
+    if m[0][0] not in "-+" and re.search(rf"\d{_GAP}$", before) or re.match(rf"{_GAP}\d", after) and not _measure(after):   # (a part of a number is never named for the whole)
+        g = _GAPS.fullmatch(text[:m.end()]) if not re.match(rf"{_GAP}\d", after) else None
+        if not g or not g[2] and re.search(rf"[\d.,]{_GAP}?$", g[1]):
+            return NOT_A_NUMBER
+        sign = "" if _joined(g[1]) else g[2]
+        return f"Write it as {sign}{re.sub(_GAP, '', g[3]).replace(',', '.')}."
     n = re.sub(r"\s", "", m[0])
+    if n[0] in "-+" and _joined(before):
+        n = n[1:]
     if re.fullmatch(r"[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?", n):   # in thousands, or a decimal comma where there's one alone
         either = f", or {n.replace(',', '.')} with a point" if n.count(",") == 1 and "." not in n else ""
         return f"Write it without the comma: {n.replace(',', '')}{either}."
     if n.count(",") == 1 and "." not in n:
         whole, part = n.split(",")
-        before, after = text[:m.start()], text[m.end():]
         beside = re.search(r"[^\W\d_]", before) or re.match(r"\s*\(?[^\W\d_]", after) and not _measure(after)
         if lists is not None and beside and re.fullmatch(r"[1-9]\d*", whole) and before[-1:] not in tuple("<>=≤≥"):   # (a list, maybe, as papers have types)
-            return f"Is this a list, or one number? Write {whole}.{part} for a number{f', or {whole} and {part} for a list' if lists else ''}."
+            return _list_said(whole, part, lists)
         return f"Write it with a point, not a comma: {whole if re.search('[0-9]', whole) else whole + '0'}.{part}."
     return NOT_A_NUMBER
 
 
-def _row_problems(r, got, numbers):
+def _row_problems(r, got, numbers, maybe=None):
     """[(field, what's wrong)] of a row's fields r. got: csv_labs.read_row's of it, None where it can't be read. numbers:
-    whether its lab here has numbers."""
+    whether its lab here has numbers. maybe: _maybe_list's of its value as sent."""
     bad = _too_long(r)
     for f, why in (("test", NO_TEST), ("value", NO_VALUE)):
         if not r[f]:
             bad[f] = why
     if "value" not in bad:
-        why = _comma_said(r["value"], not (r["unit"] or r["low"] or r["high"] or numbers))
+        lists = not (r["unit"] or r["low"] or r["high"] or numbers)
+        why = _comma_said(r["value"], lists) or (maybe if lists else None)
         if why is None and got and got["x"] is None:
             why = _figures_said(r, numbers) or (NOT_A_NUMBER if any(part == "value" for part, _ in got["unread"]) else None)
         if why:
@@ -576,6 +611,7 @@ class _Results(_Typed):
         stop = self.bad(None, found + list(_too_long({"lab": head["lab"]}).items()))
         typed_ = [(n, _unit_apart(_fields(r, ROW))) for n, r in enumerate(rows)]
         typed_ = [(n, r) for n, r in typed_ if any(r[f] for f in ROW if f != "unit")]   # (a unit alone is the form's)
+        self.maybe = {n: _maybe_list(rows[n]["value"]) for n, r in typed_ if r["value"] and len(r["value"]) <= MOST["value"]}
         good = self._good(typed_, at or (self.now.date().isoformat(), ""), head["lab"])
         if good and not stop:   # (with no day, what's here already can't be told)
             self._look(good)
@@ -586,7 +622,7 @@ class _Results(_Typed):
         for n, r in typed_:
             row = routes_manual.Row.model_construct(date=at[0], time=at[1], lab=lab, **r)
             (_, got, _, _), = routes_manual.read([row])
-            found = _row_problems(r, got, self.labs.numbers(self._lands(r["test"])))
+            found = _row_problems(r, got, self.labs.numbers(self._lands(r["test"])), self.maybe.get(n))
             if not found and got is None:
                 found = [("value", UNREAD)]
             if not found and len(r["test"]) > NEW_NAME and not self.labs.find(r["test"]):

@@ -452,22 +452,40 @@ class Medications(Undo):
         self.assertEqual(self.reminders(pid), n)
 
     def test_an_entry_of_ones_own_a_file_brought(self):
-        """It stays while it's as the file has it; changed, it's the person's to remove, and the undo has nothing left to say of it or its schedule."""
-        pid, by = new_profile(), {"at": 1770000000, "by": "rosalind"}
-        key = "own:0123456789abcdef"
-        iid = self.added(pid, an_export([record(1, "Infusion")], medEntries=[{"key": key, "own": True, "name": "Fictinol", "start": OLD, **by}],
-                                        reminders=[{"med": key, "name": "Fictinol", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by}]))
-        page = f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}"
-        own = inside("GET", page).json()["own"]
-        self.assertEqual(own["remove"], {"asks": None, "refused": "It came from a file, so it can't be removed here. To end it, choose Change and give the day it stopped."})
-        at = f"/api/profiles/{pid}/medications/own/{own['id']}"
-        self.assertEqual((inside("DELETE", at).status_code, len(rows_of(pid, "med_entries")), len(rows_of(pid, "med_reminders"))), (409, 1, 1))
-        self.assertEqual(inside("PUT", at, {**own["fields"], "note": "Mine", "was": own["was"]}).status_code, 200)
-        self.assertIsNotNone(inside("GET", page).json()["own"]["remove"]["asks"])
-        self.assertEqual(inside("DELETE", at).status_code, 200)
-        self.assertEqual((rows_of(pid, "med_entries"), rows_of(pid, "med_reminders"), self.reminders(pid)), ({}, {}, 0))
-        self.assertIsNone(self.undo(pid, iid))
-        self.assertEqual((self.medications(pid), self.hangs(pid)), ([], {}))
+        """It's the person's to remove, changed or not. The import's undo then has nothing left to say of it or its schedule, and
+        the same export brings it again, as its review says; each import's undo takes back its own alone."""
+        by, key = {"at": 1770000000, "by": "rosalind"}, "own:0123456789abcdef"
+        file = lambda: an_export([record(1, "Infusion")], medEntries=[{"key": key, "own": True, "name": "Fictinol", "start": OLD, **by}],   # noqa: E731
+                                 reminders=[{"med": key, "name": "Fictinol", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by}])
+        rows = lambda pid: (len(rows_of(pid, "med_entries")), len(rows_of(pid, "med_reminders")))   # noqa: E731
+        for changed in (False, True):
+            for first_undone_last in (False, True):
+                with self.subTest(changed=changed, first_undone_last=first_undone_last):
+                    pid = new_profile()
+                    first = self.added(pid, file())
+                    page = f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}"
+                    own = inside("GET", page).json()["own"]
+                    at = f"/api/profiles/{pid}/medications/own/{own['id']}"
+                    if changed:
+                        self.assertEqual(inside("PUT", at, {**own["fields"], "note": "Mine", "was": own["was"]}).status_code, 200)
+                    self.assertIsNone(inside("GET", page).json()["own"]["remove"]["refused"])
+                    self.assertEqual((inside("DELETE", at).status_code, rows(pid), self.reminders(pid)), (200, (0, 0), 0))
+                    # the same export again
+                    j = self.reviewed(pid, file())
+                    r = inside("GET", f"/api/profiles/{pid}/jobs/{j['id']}/review").json()
+                    second = adding.saved(pid, j["id"])["import_id"]
+                    self.assertIsNotNone(second)
+                    self.assertEqual((rows(pid), len(self.medications(pid))), ((1, 1), 1))
+                    self.assertGreater(self.reminders(pid), 0)
+                    if first_undone_last:
+                        self.assertIsNone(self.undo(pid, second))
+                        self.assertEqual(rows(pid), (0, 0))
+                        self.assertIsNone(self.undo(pid, first))
+                    else:
+                        self.assertIsNone(self.undo(pid, first))
+                        self.assertEqual((rows(pid), len(self.medications(pid))), ((1, 1), 1), "the second import's stays")
+                        self.assertIsNone(self.undo(pid, second))
+                    self.assertEqual((rows(pid), self.medications(pid), self.hangs(pid)), ((0, 0), [], {}))
 
     def test_a_document_linked_to_ones_own(self):
         """Removing the medication asks with it named, and takes the link alone; the import it's of is undone as ever."""

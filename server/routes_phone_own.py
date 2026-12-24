@@ -39,7 +39,7 @@ def add_own(pid: int, request: Request, body: Any = Body(None), s=Depends(user),
 @router.put("/api/profiles/{pid}/medications/own/{eid}")
 def change_own(pid: int, eid: int, request: Request, body: Any = Body(None), s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    return _done(db, pid, lambda: phone_own.change(db, pid, s, request, eid, body))
+    return _done(db, pid, lambda: phone_own.change(db, pid, s, _client_ip(request), eid, body))
 
 
 @router.delete("/api/profiles/{pid}/medications/own/{eid}")
