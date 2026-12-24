@@ -1830,7 +1830,7 @@ class InTheRecords(unittest.TestCase):
                          ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});")
             return (row.get("listed"), s.get("medications_note")), (card["text"], card.get("note")), (share.get("listed"), share.get("note")), js
         if not (shutil.which("node") or os.environ.get("CI")):
-            self.skipTest("node isn't here")
+            self.skipTest("node isn't here")   # weakened: the page's own function can't run without node; CI has it
         why = medications.LATER
         self.assertEqual(said(one("a", "2025-01-10", 5, "Active"), one("b", "2025-06-10", 10, "Active"), one("c", "2025-09-10", 10, "Stopped")),
                          (("2025-01-10", why), ("Fictorin 5 mg tablet: 5 mg daily (listed Jan 10, 2025)", why), ("2025-01-10", why), ["5 mg daily (listed Jan 10, 2025)", why]))
