@@ -135,7 +135,7 @@ function ovNews() {
     aboutWords(...NEWS_ABOUT),
     el("p", {class: "news-line", id: "newsImports", text: newsImportsLine(reply, t => ovShortD(t * 1000))}),
     counts ? el("p", {class: "news-line", id: "newsCounts", text: counts}) : null,
-    ...(rows.length ? [el("h3", {id: "newsFlagsH", text: newsFlagHead(flagged.map(newsFlag), more)}),
+    ...(rows.length ? [el("h3", {id: "newsFlagsH", tabindex: "-1", text: newsFlagHead(flagged.map(newsFlag), more)}),
       el("ul", {class: "news-flags", id: "newsFlags", "aria-labelledby": "newsFlagsH"}, ...rows),
       rows.length > NEWS_PHONE ? el("button", {class: "btn quiet small", type: "button", id: "newsAll", "aria-controls": "newsFlags",
         "aria-expanded": n.all, text: newsAllWords(rows.length, n.all), onclick: newsAll,

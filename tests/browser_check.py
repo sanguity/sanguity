@@ -7024,6 +7024,12 @@ def news_card_check(browser, base, cookies, check):
         check("…wider than a phone, all four and no Show all, the links on one line with a dot between; focus on Show all as the width "
               "left a phone's goes to the list's heading",
               held == "newsAll" and wide == [4, False, "newsFlagsH", "See them on Labs · See them on the timeline"], [held, wide])
+        # the page is drawn again a moment after its width changes (timeline.js): the new heading keeps the focus
+        vp.evaluate("document.getElementById('ovNews').dataset.was = '1'")
+        vp.set_viewport_size({"width": 1390, "height": 900})
+        vp.wait_for_function("document.getElementById('ovNews') && !document.getElementById('ovNews').dataset.was", timeout=5000)
+        redrawn = vp.evaluate("document.activeElement?.id")
+        check("…and stays on that heading once the page is drawn again at its new width", redrawn == "newsFlagsH", redrawn)
         # ---- Done failing: the card kept, said, focus on Done
         overview()
         vp.wait_for_selector("#ovNews", timeout=10000)
