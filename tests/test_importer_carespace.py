@@ -316,11 +316,11 @@ class Edges(unittest.TestCase):
                 out = self.edited(ccd=change(weight, temp))
                 self.assertIn(["2026-03-02T12:00:00", lb, ORG], out["data"]["clinicWeights"])
                 self.assertEqual([p[1] for p in series(out["data"], "Temperature")["pts"]], [f])
-                self.assertEqual(out["warnings"], [UNDATED])
+                self.assertEqual(out["warnings"], [UNDATED])   # (owner OK pending)
         out = self.edited(ccd=change("9 firkins", "310 K"))
         self.assertNotIn("2026-03-02T12:00:00", [w[0] for w in out["data"]["clinicWeights"]])
         self.assertNotIn("Temperature", [s["name"] for s in out["data"]["labs"]])
-        self.assertEqual(out["warnings"], [UNDATED, "2 readings in a unit Sanguity doesn't know were left out: temperature (K), weight (firkins)."])
+        self.assertEqual(out["warnings"], [UNDATED, "2 readings in a unit Sanguity doesn't know were left out: temperature (K), weight (firkins)."])   # (owner OK pending)
 
     def test_the_same_value_twice_in_a_day_is_two_points(self):
         rows = [{"observationDateTz": "2026-03-02T19:00:00-06:00"}, {"observationDateTz": "2026-03-02T19:00:00-06:00"}]
@@ -354,7 +354,7 @@ class Edges(unittest.TestCase):
         read = self.edited(ccd=add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'))
         allergy, = [p for p in read["data"]["problems"] if p["type"] == "Allergy"]
         self.assertEqual((allergy["name"], allergy["src"], allergy["key"], allergy["ver"]), ("Allergy: Penicillin G", ORG, "ccda:1.2.4^a1", {"source": ORG}))
-        self.assertEqual(read["warnings"], [UNDATED])
+        self.assertEqual(read["warnings"], [UNDATED])   # (owner OK pending)
         gone = self.edited(ccd=lambda x: add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'.replace('"active"', '"nullified"'))(x)
                            .replace("<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Completed",
                                     "<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Entered in error")
@@ -364,7 +364,7 @@ class Edges(unittest.TestCase):
                          (["Malignant neoplasm of breast"], ["Ondansetron 8 mg tablet"]), "what's withdrawn or entered in error isn't there")
         named = self.edited(ccd=add(f"<section><title>ALLERGIES</title>{table}</section>"))
         self.assertEqual(len(named["data"]["problems"]), 2)
-        self.assertEqual(named["warnings"], [UNDATED, "The export's sections Sanguity doesn't read were left out: ALLERGIES (2 entries). "
+        self.assertEqual(named["warnings"], [UNDATED, "The export's sections Sanguity doesn't read were left out: ALLERGIES (2 entries). "   # (owner OK pending)
                                              "Add what you need from them by hand."])
 
     def test_repeated_rows_are_left_out_not_keyed_twice(self):

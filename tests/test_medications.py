@@ -412,7 +412,7 @@ class Rules(unittest.TestCase):
             self.assertEqual(page_js(f"DATA.medications = {both}, medsLoad(), MEDS.map(m => [mrCurrent(m), mrStarted(m), medListed(m), mrOff(m, '2026-05-01')])",
                                      ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"),
                              [[True, True, "Tacrolimus 0.5 mg capsule · 1 capsule every morning (listed Mar 10, 2026); also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily (listed Feb 1, 2026)", False],
-                              [True, True, "1 tablet daily (listed Jan 5, 2026)", False], [True, True, "1 capsule every morning", False]])
+                              [True, True, "1 tablet daily (listed Jan 5, 2026)", False], [True, True, "1 capsule every morning", False]])   # (owner OK pending)
         # replaced: stopped by the records, the same strength said another way, or none given to tell by
         for a, b in (((T1[0], {**T1[1], "status": "Completed"}), T2), (T1, ({**T2[0], "title": "TACROLIMUS 1000MCG CAP"}, T2[1])),
                      (T1, ({**T2[0], "title": "Tacrolimus capsule"}, T2[1]))):
