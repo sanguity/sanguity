@@ -2,13 +2,15 @@
 see what was edited in the records the page loads, under "edits"); the CSRF check in main.guard covers the POST
 and DELETE like every other change, and each change goes in the profile's activity log. An edit can change any record
 (a merge, a rule, a hospital stay), so each change's reply carries the records as the page loads them, "records"
-(records.page_reply, #271): the page draws them in place."""
+(records.page_reply, #271): the page draws them in place. On a phone the reply to a change of a medication's
+record, and to its undoing, has "notes" where it moves, stops or starts what's set on a medication (phone_undo.corrected): a list in the form of
+the review's (phone_review.py)."""
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_timeline, phone_undo, records, units
+from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_lines, phone_timeline, phone_undo, records, units
 from .importers import common
 from .main import _client_ip, get_db, need, user
 from .route_policy import NOT_FOUND_SAID
@@ -26,6 +28,11 @@ def with_records(db, pid, reply, status=200):
         return r
     body, rev = records.page_reply(db, pid, reply)
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
+
+
+def _said(notes):
+    """{"notes": what phone_undo.corrected() has to say}, or {}."""
+    return {"notes": phone_lines.listed(notes)} if notes else {}
 
 
 def _is_med(db, pid, ids):
@@ -75,10 +82,12 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
         body.t = phone_timeline.day_moved(db, pid, s["id"], body.event, body.t)
     try:
         with dbm.transaction(db):
-            if config.PHONE and body.action in ("rename", "hide") and _is_med(db, pid, [body.event]):
-                phone_undo.note_set(db, pid)
+            was, meds, notes = None, None, []
+            if config.PHONE and _is_med(db, pid, [body.event]):
+                was = phone_undo.hanging(db, pid)
             # (#954) a medication renamed: what hangs on it by its key follows it (medications.follow)
-            meds = medications.of_records(db, pid) if body.action == "rename" and _is_med(db, pid, [body.event, *(body.also or ())]) else None
+            elif body.action == "rename" and not config.PHONE and _is_med(db, pid, [body.event, *(body.also or ())]):
+                meds = medications.of_records(db, pid)
             if body.action in ("rename", "kind") and (body.also or body.rule):
                 ids, e, rule = edits.add_batch(db, pid, s["id"], body.action, body.event, also=body.also or (),
                                                title=body.title, k=body.k, rule=bool(body.rule))
@@ -90,6 +99,8 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
                                    other_id=body.other, k=body.k)
             if meds is not None:
                 edits.moved(db, pid, ids[0] if ids else eid, medications.follow(db, pid, meds))
+            if was is not None:
+                notes = phone_undo.corrected(db, pid, was, body.action, eid)
             activity.log(db, "edit", s, pid, {"action": body.action, "title": e.get("title"),
                                               **({"to": body.title.strip()} if body.action == "rename" else {}),
                                               **({"to": body.k} if body.action == "kind" else {}),
@@ -98,7 +109,7 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
                          _client_ip(request))
     except edits.EditError as x:
         raise HTTPException(400, str(x))
-    return with_records(db, pid, {"id": ids[0], "ids": ids, "rule": rule} if ids else {"id": eid}, 201)
+    return with_records(db, pid, {"id": ids[0], "ids": ids, "rule": rule} if ids else {"id": eid, **_said(notes)}, 201)
 
 
 class NewResultDay(BaseModel):
@@ -184,20 +195,19 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
     need(db, s, pid, "editor")
     with dbm.transaction(db):
         r = db.execute("SELECT action FROM edits WHERE id=? AND profile_id=?", (edit_id, pid)).fetchone()
-        meds = medications.of_records(db, pid) if r and r["action"] == "rename" else None
-        if config.PHONE and r and r["action"] in ("rename", "hide"):
-            phone_undo.note_set(db, pid)
+        meds = medications.of_records(db, pid) if r and r["action"] == "rename" and not config.PHONE else None
+        was, notes = phone_undo.hanging(db, pid) if config.PHONE and r and r["action"] in PHONE_EDITS else None, []
         gone = edits.remove(db, pid, edit_id)
         if gone is None:
             raise HTTPException(404, "No such edit.")
-        if config.PHONE and r["action"] == "hide":
-            phone_undo.shown(db, pid)
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
-            medications.back(db, pid, phone_undo.still(db, pid, gone["moved"]) if config.PHONE else gone["moved"])
+            medications.back(db, pid, gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)
+        if was is not None and ((gone["was"] or {}).get("k") or "med") in medications.MED_KINDS:
+            notes = phone_undo.corrected(db, pid, was, r["action"], gone=gone["moved"])
         if gone["action"] == "result_day":
             activity.log(db, "edit", s, pid, {"action": "result_day", "undone": True, "n": gone["n"]}, _client_ip(request))
         else:
             activity.log(db, "edit", s, pid, {"action": gone["action"], "title": (gone["was"] or {}).get("title"), "undone": True,
                                               **({"with": gone["n"] - 1} if gone["n"] > 1 else {})}, _client_ip(request))
-    return with_records(db, pid, {"ok": True, "n": gone["n"]})
+    return with_records(db, pid, {"ok": True, "n": gone["n"], **_said(notes)})

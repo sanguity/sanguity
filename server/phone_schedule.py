@@ -28,7 +28,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import activity, db as dbm, med_log, med_reminders as mr, phone_meds, stale
+from . import activity, db as dbm, med_log, med_reminders as mr, phone_lines, phone_meds, stale
 from .importers.common import number_text
 
 NO_LINE = "No such reminder."   # as routes_meds
@@ -370,6 +370,7 @@ def change(db, pid, s, ip, name, rid, sent):
                 mr.keep_before(db, pid, rid, s, before, remind)
             there = mr.change(db, pid, rid, s, r, on if r["asneeded"] else remind) is not None
             if there:
+                phone_lines.set_anew(db, pid, rid)
                 _log(db, s, pid, ip, "reminder.change", r)
     except HTTPException as e:
         if e.status_code != 409:
@@ -407,6 +408,8 @@ def switch(db, pid, s, ip, name, rid, on, paused):
         there = mr.change(db, pid, rid, s, r if r is not was else None, active=on, paused=paused) is not None
         if there and on is not None:
             _log(db, s, pid, ip, "reminder.on" if on else "reminder.off")
+        if there and paused is False:
+            phone_lines.set_anew(db, pid, rid)
         if there and paused is not None:
             _log(db, s, pid, ip, "reminder.pause" if paused else "reminder.resume")
     if not there:

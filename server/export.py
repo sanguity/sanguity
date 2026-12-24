@@ -858,7 +858,7 @@ def rekey(db, pid, data, got, rows=None):
                 body[field] = old[body[field]]
 
 
-def restore(db, pid, data, photo, written, own=None, owner=None, until=None, told=None):
+def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
@@ -881,8 +881,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
 
     until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
     logged there before it's taken (med_log.ahead), and counted ("dosesAhead"); and one for a time hours ahead comes beside the
-    schedule or not at all (med_log.beside), counted ("dosesFar"; those that come: "dosesBeside"). told (phone mode): a list for what a rename makes
-    of the schedule and the doses here, in words (_follow)."""
+    schedule or not at all (med_log.beside), counted ("dosesFar"; those that come: "dosesBeside")."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
@@ -918,7 +917,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
         newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
         if "first" in value:   # (corrections())
             value = {**value, "first": newest[min(_stamp(value["first"]) or 0, len(newest) - 1)]}
-        if action == "rename" and config.PHONE:   # (what it took along there: rows of the other install)
+        if action in ("rename", "hide", "date") and config.PHONE:   # (what it took along, or stopped, there: rows of the other install)
             value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
@@ -933,7 +932,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
                                               **({"by": value["by"]} if value.get("by") else {})}, _stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
     if meds:
-        _follow(db, pid, meds, last, told)
+        _follow(db, pid, meds, last)
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
         pair = crossmatch.pair_hash(a, b)
@@ -1181,13 +1180,13 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
     return n
 
 
-def _follow(db, pid, meds, last, told=None):
+def _follow(db, pid, meds, last):
     """(phone mode) What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
     them, the hidden ones too) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
     takes back what it took along. Each goes by what it was set on, where the notes of the imports here say (phone_undo.parted)."""
     from . import phone_undo
     after, fixes, _ = medications.whole(db, pid)
-    moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, medications.follow(db, pid, meds, after=after), told)
+    moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, medications.follow(db, pid, meds, after=after))
     if not moved:
         return
     by = {i: x["id"] for x in fixes if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
@@ -1219,13 +1218,13 @@ def undone(db):
 
 
 @contextlib.contextmanager
-def tried(db, pid, data, photo, own=None, owner=None, until=None, told=None):
+def tried(db, pid, data, photo, own=None, owner=None, until=None):
     """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
     so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
     counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside, and try
     what the save itself would write next (phone_try.py)."""
     with undone(db):
-        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until, told=told)
+        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until)
 
 
 def _enc(obj):

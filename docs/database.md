@@ -944,7 +944,8 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
   gave that name to another (`server/brought.py`), for its Undo. In phone mode an upload's instead: the id and a print of
   each row it wrote outside its records (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each
-  row it changed or took out, and what a rename it brought moved (`"moved"`), for its undo.
+  row it changed or took out, what a rename it brought moved (`"moved"`), what each schedule line, dose and side effect was set
+  on (`"of"`), the lines it stopped or paused (`"stopped"`) and the names its records' medications had before it (`"named"`), for its undo.
 
 ```mermaid
 erDiagram

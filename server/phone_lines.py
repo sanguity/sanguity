@@ -1,0 +1,317 @@
+"""Whether a schedule line may remind where it is once something has changed the medications, and what's said of that (phone mode only): after a file's
+import, its undo, a correction of the person's and its taking back, and the stop of a medication of their own. A wrong reminder can harm, and so can one that's
+missing without a word: so it's decided here alone, whatever moved the line there (phone_undo), by comparing how things were with how they are (told).
+
+- A line that reminds now and didn't is paused, and that's said; but not one that the person resumed, nor one that what's undone had stopped or paused, with
+  its medication of the same records again: that one runs again, and that's said.
+- One that's under a medication with none of the records it was set on, or whose records are two medications by now, or where that can't be read, is paused,
+  and that's said. Records that came in under one name are one medication.
+- One whose medication has another name by now, with a record it was set on, runs on, and that's said; but not where the person renamed all of it, nor where
+  an undo gives all that's left the name it had before that import.
+- One that reminded and doesn't is said.
+- What else is set on a medication (a dose, a side effect, supply settings) and is under another name than it was is said with the line, or alone.
+
+"It" is what each was set on, by its records (phone_undo._set_on). What the person resumes, or saves with changes, is set anew on the medication it's under
+(set_anew).
+"""
+import collections
+
+from . import phone_undo, records
+
+NOTES = 20   # said at once, the rest counted
+MOST = 400   # a sentence's characters (phone_review.NOTE)
+
+
+def told(db, pid, was, how, memory=None, named=None, own=(), but=(), will=False):
+    """The one place that says whether a schedule line may remind where it is by now, in the transaction of whatever changed the medications: how things were
+    (was: phone_undo.hanging()'s) is compared with how they are.
+    - A line that reminds now and didn't is paused; so is one that's under a medication none of whose records it was set on, or whose records are two
+      medications by now, or where that can't be read. Records that came in under one name are one medication.
+    - But one that the change being undone had stopped or paused runs again, as it was left and with its medication made of the same records (memory:
+      {its id: [(those records, its print as it was left)]}), or as its own medication's stop was put right (own: that one's key).
+    - What's under another name than it was, or no longer with the record it was set on, is said, and every line that stops, is paused or runs again; not
+      what went along with a whole medication that the person renamed, or that an undo gives the name it had before that import (named: {a record's id: it}).
+    how: "own" (the person's correction), "import" or "undo"; will: in words of before it's done, where it's only tried.
+    -> (notes: [(how many lines it says are paused, the words)], the lines it stopped or paused: [[id, its medication's records, print]], what moved: _moves')."""
+    lost, rows = set(), phone_undo._hanging(phone_undo._rows_kept(db, pid))
+    if not (rows or was.rows) or (meds := phone_undo.readable(lambda: phone_undo.medicines(db, pid, lost))) is None:
+        return [], [], {}
+    now = phone_undo._State(db, meds, lost, rows)
+    notes, pause, again = compared(db, was, now, how, memory, named, own, will, but)
+    _pause(db, pid, pause)
+    _pause(db, pid, again, paused=0)
+    from . import medications
+    left, stopped = {i: r for i, r in phone_undo._rows_kept(db, pid)["med_reminders"].items()} if was.rows else {}, []
+    for (t, i), r in was.rows.items():
+        if t == "med_reminders" and i in left and not r["paused"] and (left[i]["paused"] or _ran(was, (t, i), r) and not now.able((t, i), now.rows.get((t, i), r))):
+            stopped.append([i, sorted(medications.ids_of(m) if (m := was.med((t, i), r)) else ()), phone_undo._of(t, left[i])])
+    return notes, stopped, phone_undo._moves(was.rows, now.rows)
+
+
+def _ran(state, at, row):
+    """Whether the row at ((table, id)) is a schedule line that reminded, as far as could be told."""
+    return at[0] == "med_reminders" and not row["paused"] and (not state.ok or state.able(at, row))
+
+
+def _whose(state, m, of, came, unread, moved=False):
+    """Why what a row was set on (of: _set_on's; None: nothing says) may not be medication m: "doubt" (it can't be read), "another" (none of it is
+    m's) or "two" (it's more than one medication by now); None where it's m. came: {record's id: the key it came in under}; moved: whether the row has
+    just come to m by itself, which says nothing of it with none left of the records it was set on."""
+    from . import medications
+    if m is None or medications.is_own(m["key"]):
+        return None
+    if of is None:
+        return "doubt" if moved else None
+    ids, known = m.get("shown") or medications.ids_of(m), [x for x in of[2:] if x not in unread]
+    seen = [i for i in ids if i not in unread]
+    if len(known) < len(of) - 2 or len(seen) < len(ids) and not phone_undo._its([*of[:2], *known], seen, came):
+        return "doubt"
+    if not phone_undo._its([*of[:2], *known], ids, came) or moved and not any(x in state.where for x in known):
+        return "another"
+    names = [medications.med_key(x) if isinstance(x, str) else came.get(x) for x in known]
+    return "two" if len(set(names)) > 1 and len({state.where[x]["key"] if x in state.where else k for x, k in zip(known, names)}) > 1 else None
+
+
+def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but=()):
+    """told()'s of how things were and are (phone_undo._State), or will be (will), with nothing changed: (its notes, the lines to pause, those to run
+    again). but: the keys of the medications whose lines that go are said elsewhere (phone_undo._Plan._bared)."""
+    from . import medications
+    asit = {**was.came, **now.came}
+    unread = phone_undo._unread(db, was.sets.values(), {**was.where, **now.where}, now.lost)
+    seen, back = _Seen(was, now, unread), how != "own" or memory is not None   # (back: a file's, or what's taken back, can bring what can't be seen)
+    says, pause, again, gone = _Says(will), [], [], {}
+    due = {at for at, r in now.rows.items() if _ran(now, at, r)}
+    part = lambda r: any(now.rows[x]["key"] == r["key"] for x in due)   # noqa: E731  (whether there's more of a line's schedule that goes on)
+    for at, r in sorted(now.rows.items(), key=lambda x: (list(phone_undo.BY_MED).index(x[0][0]), x[0][1])):
+        r0, line = was.rows.get(at), at[0] == "med_reminders"
+        if r0 is None and (how != "undo" or not line):   # (what the change itself brings)
+            continue
+        m0, m, of = r0 and was.med(at, r0), now.med(at, r), was.sets.get(at)
+        records_ = (of or ())[2:]
+        its = {i: x["key"] for i, x in was.joined(m["key"], now.where).items()} if m else {}   # (what's gone and the person had made one with it)
+        came = {**asit, **its}
+        moved = r0 is not None and (m0["key"] != m["key"] if m0 and m else r0["key"] != r["key"])
+        ran, runs = r0 is not None and _ran(was, at, r0), at in due
+        # as what's undone had left it: not what the hiding of another medication's record did
+        held = line and next((x for x in (memory or {}).get(at[1], ()) if (r0 is None or x[1] == r0["print"]) and (how != "own" or seen.changed & {*x[0]})), None)
+        # beside what can't be read, a change of it can't be seen
+        blind = runs and (was.lost or now.lost) and (seen.unsure & {*records_} or _whose(now, m, of, came, unread)) and (back or seen.changed & {*records_, *seen.unsure})
+        if not (moved or ran != runs or held or blind or seen.differ(m0, m)):
+            continue
+        name0 = m0["name"] if m0 else None
+        if m is None:   # there's no such medication any more
+            if how == "undo" and not moved and m0:
+                if at[0] in ("med_reminders", "med_doses"):
+                    gone.setdefault(name0, {})[at[0]] = True
+            elif moved and m0:
+                says.goes(at, r, _set_as(m0, of, asit) or name0, r["at"] if at[0] == "journal" else of[1] if of and of[0] == r["key"] else r["body"].get("name") or r["at"], none=True)
+            if ran and name0 not in gone:
+                says.stops(name0 or r["body"].get("name") or r["at"], r0, part(r0))
+            continue
+        if m.get("hidden") and (m0 is None or m0.get("hidden")):   # (seen neither before nor after)
+            continue
+        ids, left = {*medications.ids_of(m)}, {x for x in (medications.ids_of(m0) if m0 else ()) if x in now.where}
+        whole = not was.ok or how != "import" and left and left == ids and all((named or {}).get(x, m["key"]) == m["key"] for x in left)   # (all of it went along)
+        why, why0 = _whose(now, m, of, came, unread, moved and not whole), _whose(was, m0, of, came, unread)
+        exact = held and not why and ids == {*held[0]} and (not moved or bool(held[0])) or m["key"] in own and runs and not ran
+        stop = runs and not exact and bool(why or not ran)
+        if stop:
+            pause.append(at[1])
+        elif exact and r["paused"]:
+            again.append(at[1])
+        able = line and now.able(at, r)
+        off = able and (stop or not runs and not exact)   # (it's paused, whoever did that)
+        name = _set_as(m0, of, asit) or name0 or (of[1] if of else r["body"].get("name")) or m["name"]
+        if why and (stop or held or why != why0 or moved and (why == "doubt" or not whole)):
+            if why == "doubt":
+                says.doubt(at, r, name, m["name"], off)
+            elif why == "two":
+                says.two(at, r, of[1], list(_names(was, now, records_, came).values()), m["name"], off)
+            else:
+                same = medications.med_key(name) == m["key"] and not (moved and phone_undo._its(of or ["", ""], ids, came))
+                says.goes(at, r, name, m["name"], off, had=moved and m["key"] in was.by, away=name0, same=same, check=True)
+        elif moved and not whole:
+            says.goes(at, r, name, m["name"], off, had=m["key"] in was.by, away=name0)
+        elif stop or held and off:
+            says.line("held" if held or r0 and r0["paused"] else "had", at, r, m["name"], True)
+        elif not exact and not moved and (went := [now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
+            says.stays(at, r, m["name"], went, off)
+        elif not exact and not moved and its.keys() & {*records_} and not ids & {*records_} and medications.med_key(name) != m["key"]:
+            says.goes(at, r, name, m["name"], off)   # (none is left of what it was set on: the person had made that one with this)
+        if exact and able and not ran:
+            says.line("again", at, r, m["name"])
+        if ran and not runs and not off:
+            says.stops(name0 or name, r0, part(r0))
+    for at, r in was.rows.items():   # (a line that goes)
+        if at not in now.rows and _ran(was, at, r) and (m := now.med(at, r)) and not m.get("hidden") and m["key"] not in but:
+            says.stops(m["name"], r, part(r))
+    for name, what in gone.items():
+        says.gone(name, what)
+    return says.notes(), pause, again
+
+
+class _Seen:
+    """What can be seen to differ between was and now (phone_undo._State): changed, the records that are in another medication, or hidden or shown, or in
+    doubt by now or no longer. unsure: those whose medication can't be told, now (unread) or then."""
+
+    def __init__(self, was, now, unread):
+        def at(state, i):
+            return i in state.where and (state.where[i]["key"], state.where[i].get("hidden"), i in state.where[i].get("away", ()))
+        self.ok, self.unsure = was.ok, unread | {*was.lost}
+        self.changed = {*was.lost} ^ {*now.lost} | {i for i in {**was.where, **now.where} if at(was, i) != at(now, i)}
+
+    def differ(self, m0, m):
+        """Whether m isn't of the records that m0 was of, or shows others of them."""
+        from . import medications
+        if m0 is None or m is None:
+            return m0 is not m if self.ok else m is not None
+        return {*medications.ids_of(m0)} != {*medications.ids_of(m)} or m0.get("shown") != m.get("shown")
+
+
+def _names(was, now, ids, came):
+    """{the key of a medication by now: its name} of what a row was set on (ids), by the name it came in under for what's gone."""
+    from . import medications
+    return {now.where[x]["key"] if x in now.where else medications.med_key(x) if isinstance(x, str) else came.get(x):
+            now.where[x]["name"] if x in now.where else x if isinstance(x, str) else was.titles.get(x, "") for x in ids if x}
+
+
+def _set_as(m, of, came):
+    """The name to say what was set on of (_set_on's) by, that's under medication m until now: m's, where all of m is what it was set on; else the one it was
+    set under. None where nothing says that."""
+    from . import medications
+    if not of:
+        return None
+    names = {medications.med_key(x) if isinstance(x, str) else came.get(x) for x in of[2:]}
+    return m["name"] if m and all(came.get(i) in names for i in medications.ids_of(m)) and medications.ids_of(m) else of[1]
+
+
+class _Says:
+    """told()'s sentences: what's alike is said together, by its schedule lines and how many doses and entries there are. will: before it's done."""
+
+    def __init__(self, will):
+        self.will, self.all = will, {}   # {(the words before what it is, as parts: a name is (name,); those after it): {"lines", "n", "paused"}}
+
+    def _add(self, at, r, head, off=False, after=""):
+        into = self.all.setdefault((tuple(head), after), {"lines": [], "n": collections.Counter(), "paused": 0})
+        if at[0] == "med_reminders":
+            from . import phone_review
+            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"])) or "a schedule line")
+            into["paused"] += bool(off)
+        else:
+            into["n"][at[0]] += 1
+
+    @staticmethod
+    def _each(names):
+        """These names as parts of a sentence, the first three."""
+        out = [(x,) for x in names[:3]] + ([f"{len(names) - 3:,} more"] if len(names) > 3 else [])
+        return [y for n, x in enumerate(out) for y in ((" and " if n == len(out) - 1 else ", ") if n else "", x)]
+
+    def goes(self, at, r, name, to, off=False, had=False, away=None, same=False, check=False, none=False):
+        from . import medications
+        be = "will then be" if self.will else "is now"
+        if same:
+            where = [f" {be} under another medication of that name"]
+        elif medications.med_key(name) == medications.med_key(to):
+            where = [f" {be} under it again, and no longer under ", (away,)] if away else [f" {be} under it again"]
+        else:
+            where = [f" {be} under ", (to,), ", which isn't among your medications" if none else (", which you already have" if self.will else ", which you already had") if had else ""]
+        self._add(at, r, ["What was set for ", (name,), *where], off, "Check that it belongs there." if check else "")
+
+    def two(self, at, r, name, parts, to, off):
+        self._add(at, r, ["What was set while ", (name,), " was ", *self._each(parts), f" in one {'will then be' if self.will else 'is now'} under ", (to,)], off, "Check that it belongs there.")
+
+    def doubt(self, at, r, name, to, off):
+        from . import medications
+        self._add(at, r, ["Some of your records can't be read, so it isn't certain that what was set for ", (name,), *([" still belongs under it"] if medications.med_key(to) == medications.med_key(name) else [" belongs under ", (to,)])], off, "Check it.")
+
+    def stays(self, at, r, name, went, off):
+        self._add(at, r, ["What was set for ", (name,), f" stays under it, though the record it was set on {'will then be' if self.will else 'is now'} called ", *self._each(list(dict.fromkeys(went)))], off)
+
+    def line(self, what, at, r, name, off=False):
+        be = {"had": "had stopped, and won't start again by itself" if self.will else "had stopped, and isn't started again by itself",
+              "held": "will stay paused" if self.will else "stays paused", "again": "will run again" if self.will else "runs again"}[what]
+        self._add(at, r, ["The schedule of ", (name,), f" {be}"], off)
+
+    def stops(self, name, r, part):
+        rings = bool(r["remind"]) and not r["body"].get("asneeded")
+        be = "stop" if self.will and rings else "stops" if self.will else "have stopped" if rings else "has stopped"
+        self.all.setdefault((("Part of the schedule of " if part else "The schedule of ", (name,), f"{' and its reminders' if rings else ''} {be}"), None), None)
+
+    def gone(self, name, what):
+        does = "goes with this import" if self.will else "isn't among your medications any more"
+        kinds = [w for t, w in (("med_reminders", "schedule"), ("med_doses", "logged doses")) if t in what]
+        self.all.setdefault((((name,), f" {does}. Its {phone_undo._and(kinds)} {'stays' if kinds == ['schedule'] else 'stay'}."), None), None)
+
+    def notes(self):
+        """[(how many paused lines it's of, the sentence)], those with one first, each at most MOST characters: of names and lines too long for that, less
+        is said, never of what's paused."""
+        from . import phone_review as pr
+        out = []
+        for (head, after), x in self.all.items():
+            for most, n in ((80, 3), (80, 1), (40, 1), (24, 0)):
+                said = "".join(pr.quoted(y[0], most) if isinstance(y, tuple) else y for y in head)
+                if x is not None:
+                    lines = len(x["lines"])
+                    what = ([pr._first(x["lines"], n) if n and lines > n else pr._and(x["lines"]) if n else f"{lines:,} {phone_undo.WORDS['med_reminders'][lines > 1]}"] if lines else []) \
+                        + [f"{k:,} {phone_undo.WORDS[t][k > 1]}" for t, k in x["n"].items()]
+                    said += f": {'; '.join(what)}." + (f" {after}" if after else "") + (f" The schedule {'will be' if self.will else 'is'} paused until you resume it." if x["paused"] else "")
+                if len(said) <= MOST:
+                    break
+            out.append((x["paused"] if x else 0, said))
+        return sorted(out, key=lambda x: not x[0])
+
+
+def listed(notes, stays=None):
+    """An answer's notes in the review's form (phone_review: {"open", "said", "read"}), the paused ones first, at most NOTES and one that counts the rest. notes:
+    told()'s; stays: what an undo leaves (_Plan.said)."""
+    notes = [*(x for x in notes if x[0]), *([(0, stays)] if stays else []), *(x for x in notes if not x[0])]
+    out, rest = [said for _, said in notes[:NOTES]], notes[NOTES:]
+    if rest:
+        n = sum(x[0] for x in rest)
+        out.append(f"And {len(rest):,} more like {'this' if len(rest) == 1 else 'these'}" + (f", with {n:,} {'schedule' if n == 1 else 'schedules'} paused until you resume {'it' if n == 1 else 'them'}." if n else "."))
+    return [{"open": True, "said": x, "read": False} for x in out]
+
+
+def joined(notes):
+    """listed()'s as one text, or None."""
+    return " ".join(x["said"] if x["said"].endswith(".") else x["said"] + "." for x in notes) or None
+
+
+def _pause(db, pid, ids, paused=1):
+    """Pause these schedule lines, or have them run again. One that an import still here brought or changed is still as that one left it."""
+    print_ = lambda i: phone_undo._of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())   # noqa: E731
+    for i in ids:
+        old = print_(i)
+        db.execute("UPDATE med_reminders SET paused=? WHERE id=? AND profile_id=?", (paused, i, pid))
+        for k, other in phone_undo._others(db, pid, None).items():
+            its = [x for x in other["replaced"] if x[0] == "med_reminders" and x[2] == i and x[3] == old]
+            if mine := other["brought"].get("med_reminders", {}).get(i) == old:
+                other["brought"]["med_reminders"][i] = print_(i)
+            for x in its:
+                x[3] = print_(i)
+            if mine or its:
+                phone_undo._note(db, k, other)
+    if ids:
+        records._bump(db, pid)
+
+
+def set_anew(db, pid, rid):
+    """The person has resumed schedule line rid, or saved it with changes: that's their word that it belongs to the medication it's under. So it's of that
+    one's records from now on, and nothing that's undone later starts or stops it for what it was before."""
+    from . import medications
+    others, t = phone_undo._others(db, pid, None), "med_reminders"
+    r = phone_undo._rows_kept(db, pid)[t].get(rid)
+    if not r or (got := phone_undo.readable(lambda: medications.whole(db, pid))) is None:
+        return
+    of = phone_undo._set_on({t: {rid: r}}, got[0], got[2]).get(t, {}).get(rid)
+    for k, n in others.items():
+        if rid in (n["of"] or {}).get(t, {}) or any(x[0] == rid for x in n["stopped"]):
+            n["of"] = {**(n["of"] or {}), t: {**(n["of"] or {}).get(t, {}), rid: of or []}}
+            n["stopped"] = [x for x in n["stopped"] if x[0] != rid]
+            phone_undo._note(db, k, n)
+    for e, v in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action IN ('rename', 'hide', 'date')", (pid,)).fetchall():
+        v = phone_undo.readable(lambda v=v: records._dec(v))
+        held = phone_undo.readable(lambda v=v: [x for x in v["moved"]["paused"] if x[0] != rid])
+        if held is not None and held != v["moved"]["paused"]:
+            v["moved"]["paused"] = held
+            db.execute("UPDATE edits SET value=? WHERE id=?", (records._enc(v), e))
