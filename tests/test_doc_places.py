@@ -350,6 +350,8 @@ class Links(unittest.TestCase):
         linked = {a for p in [*glob.glob("www/**/*", root_dir=ROOT, recursive=True), "docker/setup.py", "deploy/store.yaml"]
                   if p.endswith((".html", ".js", ".py", ".yaml")) for a in re.findall(r"github\.com/sanguity/sanguity#([\w-]+)", read(p))}
         self.assertIn("connecting-a-phone-watch-and-scale-data", linked)
+        for heading, page in (("### The server's settings", "docs/server-settings.md"), ("### Public demo mode", "docs/demo-mode.md")):
+            self.assertIn(f"]({page})", read("README.md").split(heading + "\n", 1)[1].split("\n### ", 1)[0])
         self.assertEqual(linked - there, set())
 
 
