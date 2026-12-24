@@ -32,7 +32,8 @@ Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{k
                  new line starts, or null where none can be set, "units", "days": [{"id", "said"}]}. can: which of "edit",
                  "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount
   POST           a line's fields as the form has them: 201
-  PUT /{rid}     the same with the line's "was"; 409 when it was changed since
+  PUT /{rid}     the same with the line's "was"; 409 when it was changed since, but for the same line sent
+                 again, answered as saved
   PATCH /{rid}   {"on"} or {"paused"}: true or false
   DELETE /{rid}  the line removed; the doses logged stay
 

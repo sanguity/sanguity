@@ -10,13 +10,13 @@ who may; how big an answer is. Fictional data only.
 
   python3 tests/test_phone_schedule.py
 """
-import json, os, unittest
+import json, os, time, unittest
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_meds as made
 from pagejs import DOM_PAGE, page_js
 
-from server import clock, db as dbm, history, med_reminders, medications, phone, phone_meds, phone_schedule, records, stale   # noqa: E402
+from server import clock, db as dbm, history, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
 
 inside, database, now, line, bring, listed, med, meds_of = mode.inside, mode.database, made.now, made.line, made.bring, made.listed, made.med, made.meds_of
 NOON, ONE, DAILY, KEY = made.NOON, made.ONE, made.DAILY, "fictionamide"
@@ -184,13 +184,14 @@ class Page(Case):
         seen, runs, mine = set(), [], []
         for key, p in page.items():
             got = of(pid, key)
-            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(said, can) for said, _, can in p["lines"]]), key)
+            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(made.own_clock(said), can) for said, _, can in p["lines"]]), key)
             for x, (_, state, _) in zip(got["lines"], p["lines"]):
                 self.assertTrue(state.startswith(x["state_said"].split(" or ")[0]), (state, x["state_said"]))
                 seen.add(x["state"])
             for x in got["lines"]:
                 runs.append(self.run_(r=next(r for r in stored(pid) if r["id"] == x["id"])))
                 mine.append(x)
+        self.assertTrue(any("(Asia/Tokyo time)" in said for p in page.values() for said, _, _ in p["lines"]), "the difference own_clock allows for is there")
         self.assertEqual(seen, {"ended", "paused", "asneeded", "remind", "quiet"})
         for x, p in zip(mine, on_the_page("RUNS.map(form)", runs), strict=True):
             self.filled(x, p)
@@ -258,12 +259,76 @@ class Set(Case):
         ask("PATCH", pid, {"paused": True}, old["id"])
         for was in (old["was"], None, "", 7, [old["was"]]):
             r = ask("PUT", pid, {**old, "was": was, "times": at("10:00")}, old["id"])
-            self.refused(r, 409, stale.CHANGED)
+            self.refused(r, 409, "This was changed meanwhile. Here it is as it's saved.")
             self.assertEqual({k: v for k, v in r.json().items() if k not in ("detail", "field", *TODAY)}, of(pid))
         there = of(pid)["lines"][0]
         self.assertEqual((there["paused"], there["times"]), (True, at(("08:00", 1, "tablet"))))
         r = ask("PUT", pid, {**there, "times": at("10:00")}, there["id"])
         self.assertEqual((r.status_code, r.json()["lines"][0]["times"], r.json()["lines"][0]["paused"]), (200, at("10:00"), True), "and it stays paused")
+
+    def test_a_change_sent_again(self):
+        """Its answer was lost: the same line again is answered as saved, once in the log; with anything else in it, or once the
+        line was changed since, it's refused."""
+        pid = made.simple(("08:00",))
+        for change in ({"times": at(("21:00", "2,5", " ml "), "09:15"), "days": ["fr", "mo"], "on": False, "until": "2027-01-31"}, {"asneeded": True, "usual": {"amount": "2", "unit": "puffs"}}):
+            old = of(pid)["lines"][0]
+            sent, logs = {**old, **change}, len(acts(pid))
+            a, b = ask("PUT", pid, sent, old["id"]), ask("PUT", pid, sent, old["id"])
+            self.assertEqual((a.status_code, b.status_code, b.json(), len(acts(pid))), (200, 200, a.json(), logs + 1))
+            for other in ({"days": ["tu"]}, {"from": "2026-12-02"}, {"until": "2027-02-01"}, {"asneeded": not sent["asneeded"], "times": at("08:00")}):
+                self.refused(ask("PUT", pid, {**sent, **other}, old["id"]), 409, phone_schedule.CHANGED)
+        x = of(pid)["lines"][0]
+        self.refused(ask("PUT", pid, {**x, "was": old["was"], "usual": {"amount": 3, "unit": "puffs"}}, x["id"]), 409, phone_schedule.CHANGED)
+        x = ask("PUT", pid, {**x, "asneeded": False, "times": at("08:00"), "on": True}, x["id"]).json()["lines"][0]
+        self.refused(ask("PUT", pid, {**x, "was": old["was"], "on": False}, x["id"]), 409, phone_schedule.CHANGED)
+
+    def test_a_dose_logged_and_then_another_time(self):
+        """8:00 logged, then the line moved to 9:30, or a second line added: Today asks again, and the answer says so."""
+        ends = "You already logged a dose today at 8:00\u00a0AM. Today now also asks for 9:30\u00a0AM: if that's the same dose, mark it Skipped."
+        for way in ("PUT", "POST"):
+            pid = made.simple(("08:00",))
+            made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+            x = of(pid)["lines"][0]
+            sent = {**x, "times": at("09:30")}
+            got = ask(way, pid, sent, x["id"] if way == "PUT" else None).json()
+            self.assertEqual((got["done_said"], [t["at"] for t in got["today"] if not t["state"]]), ("Schedule saved. " + ends, ["09:30"]), way)
+            if way == "PUT":   # and sent again, its answer lost, but not once another day has come
+                self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved. " + ends)
+                with now("2026-12-12T09:00"):
+                    self.assertEqual(ask("PUT", pid, sent, x["id"]).json()["done_said"], "Schedule saved.")
+
+    def test_more_than_one_of_each(self):
+        pm = "\u00a0PM"
+        for logged, times, said in (
+                (["08:00"], ["09:30", "21:00"], "You already logged a dose today at 8:00\u00a0AM. Today now also asks for 9:30\u00a0AM and 9:00" + pm + ": if one of them is the same dose, mark it Skipped."),
+                (["08:00", "11:00"], ["21:00"], "You already logged 2 doses today, at 8:00\u00a0AM and 11:00\u00a0AM. Today now also asks for 9:00" + pm + ": if that's one of those doses, mark it Skipped."),
+                (["08:00", "11:00"], ["09:30", "21:00", "21:00"], "You already logged 2 doses today, at 8:00\u00a0AM and 11:00\u00a0AM. Today now also asks for 9:30\u00a0AM and 2 doses at 9:00" + pm
+                 + ": if any of them is one of those doses, mark it Skipped."),
+                (["08:00", "08:00"], ["09:30"], "You already logged 2 doses today, at 8:00\u00a0AM. Today now also asks for 9:30\u00a0AM: if that's one of those doses, mark it Skipped.")):
+            pid = made.simple(logged)
+            for hm in logged:
+                made.dose(pid, KEY, f"2026-12-11T{hm}", slot=hm)
+            x = of(pid)["lines"][0]
+            self.assertEqual(ask("PUT", pid, {**x, "times": at(*times)}, x["id"]).json()["done_said"], "Schedule saved. " + said)
+
+    def test_when_nothing_is_asked_again(self):
+        """No such words with none logged today, none newly open, one that was skipped, or another medication's."""
+        def saved(pid, **change):
+            x = of(pid)["lines"][0]
+            return ask("PUT", pid, {**x, **change}, x["id"]).json()["done_said"]
+        pid = made.simple(("08:00", "20:00"))
+        made.dose(pid, KEY, "2026-12-10T08:00", slot="08:00")
+        bring(pid, listed(med("Calmora 5 mg", "2026-01-01")))
+        made.dose(pid, "calmora", "2026-12-11T08:00")
+        self.assertEqual(saved(pid, times=at("09:30")), "Schedule saved.", "yesterday's, and another's")
+        pid = made.simple(("08:00", "20:00"))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(saved(pid, times=at(("08:00", 2, "tablets"), "20:00")), "Schedule saved.", "another amount")
+        self.assertEqual(saved(pid, times=at("08:00")), "Schedule saved.", "one fewer")
+        self.assertEqual(saved(pid, times=at("08:00", "20:00"), days=["mo"]), "Schedule saved.", "none today")
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", "skipped", slot="08:00")
+        self.assertEqual(saved(pid, times=at("09:30")), "Schedule saved.", "none taken")
 
     def test_24_times_a_day(self):
         pid = made.simple(None)
@@ -283,6 +348,52 @@ class Set(Case):
         for name in (":/etc/localtime", "Nowhere/Atall"):
             b.zone_name = name
             self.assertEqual(phone_schedule._zone(b), "")
+
+    def test_a_zone_not_known_is_none(self):
+        """As the app runs it: no zone in the settings, TZ where the phone's has a name, none where it hasn't. A line with none
+        goes by the phone's clock on Today, in the log and in the reminders."""
+        was = os.environ.get("TZ")
+
+        def phone_in(zone):
+            os.environ.pop("TZ", None)
+            if zone:
+                os.environ["TZ"] = zone
+            time.tzset()
+        self.addCleanup(phone_in, was)
+        made.settle("")
+        for zone in ("Asia/Tokyo", None):
+            phone_in(zone)
+            pid = made.simple(None)
+            r = ask("POST", pid, {**of(pid)["new"], "times": at("08:00"), "on": True})
+            self.assertEqual((r.status_code, stored(pid)[0]["tz"]), (201, zone or ""))
+            x = r.json()["lines"][0]
+            self.assertEqual(ask("PUT", pid, x, x["id"]).status_code, 200)
+            self.assertEqual(stored(pid)[0]["tz"], zone or "")
+        phone_in("Europe/Berlin")   # the line with none, wherever it's carried
+        with database() as db:
+            db.execute("DELETE FROM profiles WHERE id<>?", (pid,))
+        with now("2026-12-12T08:30", "Europe/Berlin"):
+            got = meds_of(pid)
+            self.assertEqual([(t["at"], t["state"]) for t in got["today"]], [("08:00", None)])
+            self.assertEqual(due("2026-12-14"), ["2026-12-13T07:00:00Z"])
+            r = made.tap(pid, got["today"][0]["id"], seen=[])
+            self.assertEqual((r.status_code, made.logged(pid)), (201, [("2026-12-12T08:00", "taken", "08:00")]))
+
+    def test_a_switch_that_brings_no_doses(self):
+        """A line of a medication stopped, or not listed, or that has ended: what's saved is said, and that it gives none."""
+        none, over = " It gives no doses while this medication isn't current.", " It gives no doses, as it has ended."
+        said = ({"paused": True}, "Paused."), ({"paused": False}, "Resumed."), ({"on": True}, "Remind me on."), ({"on": False}, "Remind me off.")
+        for case, end in (("stopped", none), ("unlisted", none), ("over", over)):
+            pid = made.simple(("08:00",), until="2026-12-05" if case == "over" else None)
+            with database() as db:
+                if case == "stopped":
+                    medications.mark_stopped(db, pid, phone.session(db), KEY, "2026-12-10")
+                elif case == "unlisted":
+                    iid, = db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,)).fetchone()
+                    history.undo(db, pid, iid, phone.session(db))
+            for body, words in said:
+                got = ask("PATCH", pid, body, stored(pid)[0]["id"]).json()
+                self.assertEqual((got["done_said"], got["today"], [got["lines"][0][k] for k in body]), (words + end, [], list(body.values())), case)
 
     def test_a_medication_not_started(self):
         pid = made.profile()
@@ -326,18 +437,26 @@ class Refused(Case):
         whole = "Give each time as HH:MM, on a 24-hour clock."
         for body, said, field in (({"times": at("8:00")}, whole, "times"), ({"times": at("24:00")}, whole, "times"), ({"times": at("08:00\n")}, whole, "times"), ({"times": at("0\u0668:00")}, whole, "times"),
                                   ({"times": ["zebra"]}, whole, "times"), ({"times": [{"at": 800}]}, whole, "times"), ({"times": "zebra"}, "Give at least one time of day.", "times"),
-                                  ({"times": at(("08:00", 100001, ""))}, "Give the amount as a number above 0.", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
+                                  ({"times": at("07:00", ("08:00", 100001, ""))}, "Amount at time 2 is too big. Give an amount of 100,000 or less.", "amount"),
+                                  ({"times": at(("08:00", 10 ** 400, ""))}, "Amount at time 1 is too big. Give an amount of 100,000 or less.", "amount"),
+                                  ({"times": at("07:00", ("08:00", "0.00001", ""))}, "Amount at time 2 isn't a number above 0.", "amount"),
+                                  ({"asneeded": True, "usual": {"amount": 0.00004}}, "The usual amount isn't a number above 0.", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
                                   ({"times": at(("08:00", ["zebra"], ""))}, "Amount at time 1 isn't a number above 0.", "amount"), ({"times": at(("08:00", 1, 7))}, "Give the unit as words: tablets, ml.", "amount"),
                                   ({"times": at(("08:00", 1, "zebra" * 9))}, "The unit is too long (at most 40 characters).", "amount"),
-                                  ({"asneeded": True, "usual": {"amount": 100001}}, "Give the usual amount as a number above 0.", "amount"),
+                                  ({"asneeded": True, "usual": {"amount": 100001}}, "The usual amount is too big. Give an amount of 100,000 or less.", "amount"),
                                   ({"days": ["zebra"]}, "Pick at least one day of the week.", "days"), ({"days": "mo"}, "Pick at least one day of the week.", "days"), ({"days": [["mo"]]}, "Pick at least one day of the week.", "days"),
                                   ({"from": "2026-02-30"}, "The from date doesn't exist.", "from"), ({"from": "0001-01-01"}, None, "from"), ({"from": "2026-12-1\u0661"}, "Pick the date it starts from.", "from"),
                                   ({"from": "2026-12-11\n"}, "Pick the date it starts from.", "from"), ({"until": "zebra"}, "Give the until date as YYYY-MM-DD.", "until"), ({"until": "9999-12-31"}, None, "until"),
+                                  *(({"until": v}, "Give the until date as YYYY-MM-DD.", "until") for v in (0, False, [], {}, 7)),
                                   ({"until": "2026-12-10"}, "The until date is before the from date.", "until"),
                                   ({"on": "zebra"}, "Send As needed and Remind me as true or false.", None), ({"asneeded": 1}, "Send As needed and Remind me as true or false.", None)):
             r = ask("POST", pid, {**new, **body})
             self.refused(r, 400, said or r.json()["detail"], field)
             self.assertNotIn("zebra", r.body.decode())
+        self.assertEqual(stored(pid), [])
+        r = ask("POST", pid, {**new, "until": "", "times": at(("08:00", 100000, ""), ("09:00", "0.0001", ""))})
+        self.assertEqual((r.status_code, r.json()["lines"][0]["until"], [t["amount"] for t in r.json()["lines"][0]["times"]]), (201, None, [100000, 0.0001]))
+        ask("DELETE", pid, rid=r.json()["lines"][0]["id"])
         self.refused(ask("POST", pid, {}), 400, "Give at least one time of day.", "times")
         self.assertEqual(ask("POST", pid, {**new, "times": [{"at": "08:00", "unit": "\ud800"}]}).status_code, 400)
         self.assertEqual(stored(pid), [])
