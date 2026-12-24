@@ -473,7 +473,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(len(got), 3)
         beside = {"edits": [{"id": i, "ids": [r["id"] for r in got], "action": "result_day", "was": {"name": long}, "value": {"day": long}} for i in range(n)],
                   "possible": [{"ref": f"r{i}", "a": {"row": [got[0]["id"], 0], "name": long, "value": long, "unit": long}, "b": {"name": long, "value": "2"}} for i in range(n)]}
-        with unittest.mock.patch.object(pt, "_doc_list", lambda db, pid: {f"{i:032x}": {"events": [r["id"] for r in got], "title": long} for i in range(n)}):
+        with unittest.mock.patch.object(pt, "_doc_list", lambda db, pid: {f"{i:032x}": {"events": [r["id"] for r in got], "title": long} for i in range(n)}):   # weakened: 400 documents of one record, without 400 uploads
             ready = pt._ready(DB, pid, UID)
             ready.edits, ready.possible = beside["edits"], beside["possible"]
             for r in got:
@@ -574,13 +574,13 @@ class Record(unittest.TestCase):
             return [s._replace(points=tuple(p._replace(copies=()) for p in s.points) + tuple(s.points[0]._replace(copies=c) for c in (((0, 99),), ((99, 0), (-1, -1)))))
                     if s.recorded == "Platelet Count" else s for s in series_ready(*of)]
         series_ready, (was, opened_) = series.ready, all_()
-        with unittest.mock.patch.object(series, "ready", lost):
+        with unittest.mock.patch.object(series, "ready", lost):   # weakened: a fault no records give, on the real answer
             now, got = all_()
         self.assertEqual(now, was)
         changed = [(i, a, b) for i, r in opened_.items() for a, b in zip(r["lines"], got[i]["lines"], strict=True) if a != b]
         self.assertEqual([(a["said"], a["place"], b["said"], b["place"], b["range_said"]) for _, a, b in changed],
                          [("250 10³/µL", .45, "250 10³/µL", None, "Range 150–400")], "as its report has it")
-        with unittest.mock.patch.object(series, "ready", lambda *a: [s._replace(points=s.points[::-1]) for s in series_ready(*a)][::-1]):
+        with unittest.mock.patch.object(series, "ready", lambda *a: [s._replace(points=s.points[::-1]) for s in series_ready(*a)][::-1]):   # weakened: the real answer, in another order
             self.assertEqual(all_()[1], opened_, "whatever order they're in")
 
     def test_words_with_no_way_out(self):
