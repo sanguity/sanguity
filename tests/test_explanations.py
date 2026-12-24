@@ -550,7 +550,7 @@ class File(unittest.TestCase):
         self.assertIn('text: "In range"', ranges_src)
         self.assertEqual(by_id["range-from-settings"]["term"], r_from)
         self.assertIn(r_from, r_note)
-        for key in ("Profile", "Labs and ranges", "colored", "no range"):   # (owner OK pending)
+        for key in ("Profile", "Labs and ranges", "colored", "no range"):   # (owner OK 2026-12-24)
             self.assertIn(key, r_note)
             self.assertIn(key, by_id["range-from-settings"]["text"])
         self.assertIn("(settings range)", drawer_src)
@@ -582,7 +582,7 @@ class File(unittest.TestCase):
 
     def test_ranges_from_settings_say_in_numbers(self):   # (#1520 slice 9 review) a report may print its range in words
         by_id = {e["id"]: e["text"] for e in explanations.load()["terms"]}
-        for tid, then in (("range-from-settings", "the result is colored against"), ("settings-range", "this row uses")):   # (owner OK pending)
+        for tid, then in (("range-from-settings", "the result is colored against"), ("settings-range", "this row uses")):   # (owner OK 2026-12-24)
             self.assertEqual(by_id[tid], f"The report printed no range in numbers, so {then} a range set in Profile, Labs and ranges.")
 
     def test_costs_and_records_terms_agree_with_page(self):   # (#1520 slice 10)
@@ -599,7 +599,7 @@ class File(unittest.TestCase):
         costs = {e["id"]: e for e in terms if e["group"] == "costs"}
         want_costs = {
             "billed": (["claim", "costs-claims"], "Billed"),
-            "plan-paid": (["claim", "costs-claims"], "Paid by insurance"),   # (owner OK pending): the one entry, "insurance-paid" gone
+            "plan-paid": (["claim", "costs-claims"], "Paid by insurance"),   # (owner OK 2026-12-24): the one entry, "insurance-paid" gone
             "your-share": (["claim", "costs-claims", "costs-plan"], "Your share"),
             "network": (["claim"], "Network"),
             "denied": (["claim", "costs-claims"], "Denied"),
@@ -632,7 +632,7 @@ class File(unittest.TestCase):
         self.assertIn("covered, in-network services", costs["oop-max"]["text"])
         self.assertIn("It is not a bill.", costs["eob"]["text"])
         self.assertIn("provider or pharmacy", costs["plan-paid"]["text"])
-        self.assertIn("all the claims shown", costs["plan-paid"]["text"])   # (owner OK pending)
+        self.assertIn("all the claims shown", costs["plan-paid"]["text"])   # (owner OK 2026-12-24)
         named = [(e["group"], e["term"]) for e in terms]
         self.assertEqual([n for n in set(named) if named.count(n) > 1], [], "a word is listed once in its group")
         self.assertIn("start or renewal date", costs["plan-year"]["text"])

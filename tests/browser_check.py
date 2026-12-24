@@ -3356,8 +3356,8 @@ def signin_forgot_check(check, browser, base, cookies):
           "reset command; not on an install that signs in only with its provider (#1685)",
           got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run this on "
                           "the server, in Sanguity's folder, with your username: docker compose exec app python -m server.manage reset-password NAME. Not with Docker "
-                          "Compose? See README → Running a command on each kind of install.",   # (owner OK pending)
-                  "shown": True, "code": "docker compose exec app python -m server.manage reset-password NAME", "oidc only": False}, got)   # (owner OK pending)
+                          "Compose? See README → Running a command on each kind of install.",   # (owner OK 2026-12-24)
+                  "shown": True, "code": "docker compose exec app python -m server.manage reset-password NAME", "oidc only": False}, got)   # (owner OK 2026-12-24)
     return errs
 
 
@@ -7488,7 +7488,7 @@ def appeals_costs_check(browser, base, cookies, check):
         want = [amt for d, amt in ((D(-25), 260), (D(-30), 200)) if y and y["start"] <= d <= y["end"]]
         sum_line = js("document.getElementById('sumAppeals')?.textContent ?? null")
         sum_rest = js("""y => [[...document.querySelectorAll('#sumCard .stats.four .tile')].map(t => [t.querySelector('.lbl').textContent, t.querySelector('.val').textContent]),
-            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]],   /* (owner OK pending) */
+            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]],   /* (owner OK 2026-12-24) */
             [...document.querySelectorAll('#sumLines .ov-row')].map(r => r.querySelector('.n').textContent),
             [...document.querySelectorAll('#view-costs .card[id]:not(.card .card)')].map(c => c.id),
             document.getElementById('sumAppeals')?.parentElement?.id ?? null]""", y)
@@ -15124,7 +15124,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_timeout(100)
         s10_ok["claim"] = (meta_cl == ["About these words", "About these words", "explainPop", "false", True]
                            and exp_cl == "true" and pop_cl["open"] and pop_cl["title"] == "About these words"
-                           and "Paid by insurance" in pop_cl["terms"] and "Your share" in pop_cl["terms"]   # (owner OK pending)
+                           and "Paid by insurance" in pop_cl["terms"] and "Your share" in pop_cl["terms"]   # (owner OK 2026-12-24)
                            and pop_cl["terms"] == want10["claim"] and all(pop_cl["dds"])
                            and pop_cl["foot"] == "Written for Sanguity.")
         s10_esc["claim"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_cl)}), document.querySelector({json.dumps(sel_cl)}).getAttribute('aria-expanded')]") == [False, True, "false"]
@@ -17155,7 +17155,7 @@ def schedule_zone_check(check, browser, base, cookies):
         check("…with none set (the browser's own, UTC): “Times are in UTC, as no time zone is set.”, linking to Settings → You → Display's "
               "Dates and times (#1684)",
               put == 200 and bool(utc) and utc["text"].startswith("Times are in UTC, as no time zone is set.")
-              and utc["links"] == [["Settings → You → Display", "settings.html#sec-dates"]], [put, utc])   # (owner OK pending)
+              and utc["links"] == [["Settings → You → Display", "settings.html#sec-dates"]], [put, utc])   # (owner OK 2026-12-24)
     except Exception as e:
         check("…Add a schedule's time zone words (#1684): the check ran to its end", False, repr(e)[:400])
     finally:
@@ -20671,7 +20671,7 @@ def sources_documents_1862_check(check, browser, base, cookies):
             document.querySelector('#srcNav a[aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
             document.querySelector('#srcNav a[data-group=documents]').textContent.trim(), sgIcon('sources/documents')]""")
         check("Sources → Add documents (#1862): an owner's sidebar lists it after Upload files, its address opening it, titled Add documents, its icon its own (file-up)",
-              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Add documents", "Add documents", "file-up"], side)   # (owner OK pending)
+              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Add documents", "Add documents", "file-up"], side)   # (owner OK 2026-12-24)
         page.click("#srcDocAdd")
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         dlg = js("[document.querySelector('#docAddDlg h2').textContent, document.getElementById('docScan').checkVisibility(), document.activeElement.id]")
@@ -20849,7 +20849,7 @@ def share_lines_1375_check(check, browser, base, cookies):
               [bad, {w: got[w][0] for w in got}])
         check("share links (#1375): …and the page was sent none of the form's long lines; printed, each short line is shown",
               sent and not any(longs[s] in t for s in secs for t in sent)
-              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, ("medications", "results", "visits"))),   # (owner OK pending)
+              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, ("medications", "results", "visits"))),   # (owner OK 2026-12-24)
               [len(sent), printed])
     finally:
         if made and made.get("link"):
@@ -20882,7 +20882,7 @@ def share_seen_as_1678_check(check, browser, base, cookies):
         owner.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
         first = owner.evaluate(hint)
         check("share links (#1678): New share link's “Name they'll see” starts as “Patient”, not the profile's name, with a line "
-              "on putting the person's name", first[0] == "Patient" and first[1] and "person's name" in first[1], first)   # (owner OK pending)
+              "on putting the person's name", first[0] == "Patient" and first[1] and "person's name" in first[1], first)   # (owner OK 2026-12-24)
         # (review) over 80 characters: Make the link is off, and the form says what the server would (a soft cap: the
         # field has no maxlength); back to 80, it's on again
         go = owner.locator("#links .share-form button", has_text="Make the link")
@@ -21057,7 +21057,7 @@ def doc_catalog_1401_check(check, browser, base, cookies):
         check("…Save sends what changed, and the drawer's list then says Kind Letter, From, the tag, the note (its line break kept) and Filed (a "
               "save files it) (documents 3, #1401)",
               saved[0] == [["Kind", "Letter"], ["From", frm], ["Tags", tag], ["Note", note], ["Filed", "Filed"]]
-              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title", "was"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22; what each held (owner OK pending)
+              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title", "was"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22; what each held (owner OK 2026-12-24)
         check("…after Save, focus is on Details' Edit (documents 3, #1401)", saved[1:] == ["docEdit", "false"], saved[1:])
         js("closeDrawer({force: true})")
         page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (2)'", timeout=10000)
@@ -21861,7 +21861,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
               "(Cancel, Apply; axe finds nothing serious in it, light and dark); applied, the toast “Changed 1 document.” with Undo, focus back on "
               "Apply, and the Documents page shows the letter tagged (documents 4, #1402)",
               nothing == ["No document would change: none has its words, or each one that has them is set already.", False, f"Apply to existing documents: {phrase}"]
-              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would change 1 document: tag 1 and set the Kind of 1. What someone set by hand stays as it is.", ["Cancel", "Apply"]]   # (owner OK pending)
+              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would change 1 document: tag 1 and set the Kind of 1. What someone set by hand stays as it is.", ["Cancel", "Apply"]]   # (owner OK 2026-12-24)
               and not found and applied == [f"Apply to existing documents: {phrase}", ["Undo"], "Changed 1 document."] and tagged == [tag],
               [nothing, retitled, asked_apply, found, applied, tagged])
         page.click("#sgToasts button:text-is('Undo')")
@@ -22596,7 +22596,7 @@ def doc_links_drawer_check(check, browser, base, cookies):
         check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “This record”, with Unlink "
               "(added on Documents, so not “From the import”)",
               made == [201, 201] and first[0] == "Linked records" and len(first[1]) == 1 and first[1][0][0].startswith(titles[0])
-              and first[1][0][1] == ["This record"] and first[1][0][2], [made, first])   # (owner OK pending)
+              and first[1][0][1] == ["This record"] and first[1][0][2], [made, first])   # (owner OK 2026-12-24)
 
         # ---- Link with the pointer, then Undo
         page.click("#docLinkAdd")
@@ -26164,7 +26164,7 @@ def main():
             check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
                   strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
                       "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Waiting for you", "Portals and health plans", "Phone and watch",
-                      "Upload files", "Add documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14); its name (owner OK pending)
+                      "Upload files", "Add documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14); its name (owner OK 2026-12-24)
             for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
                 strict.wait_for_selector(sel, state="attached", timeout=10000)
             check("…every section drawn, only the group's shown", strict.evaluate(
@@ -27644,7 +27644,7 @@ def main():
             check("share links: the page is sent with the pages' CSP", "script-src 'self'" in (r.headers.get("content-security-policy") or ""))
             hp.wait_for_selector("#share-visits", timeout=10000)
             shown = hp.evaluate("[...document.querySelectorAll('#shareBody > section')].map(s => s.id)")
-            check("share links: only the chosen sections", shown == ["share-results", "share-visits"], shown)   # (owner OK pending)
+            check("share links: only the chosen sections", shown == ["share-results", "share-visits"], shown)   # (owner OK 2026-12-24)
             labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
             check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
@@ -27780,15 +27780,15 @@ def main():
             hp.goto("about:blank")
             hp.goto(share_url)
             hp.wait_for_selector("#share-visits", timeout=10000)
-            back1555 = [secs_now(hp, "results visits")]   # (owner OK pending)
+            back1555 = [secs_now(hp, "results visits")]   # (owner OK 2026-12-24)
             hp.evaluate("t => { location.hash = t; }", made289["path"].split("#")[1])
-            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK pending)
+            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK 2026-12-24)
             hp.go_back()
-            back1555.append(secs_now(hp, "results visits"))   # (owner OK pending)
+            back1555.append(secs_now(hp, "results visits"))   # (owner OK 2026-12-24)
             hp.go_forward()
-            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK pending)
+            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK 2026-12-24)
             check("share links: two links opened in one tab: Back shows the first again, Forward the second, the address holding neither token (#1555)",
-                  back1555 == [[w, base + "/share.html"] for w in ("results visits", "medications results visits") * 2], back1555)   # (owner OK pending)
+                  back1555 == [[w, base + "/share.html"] for w in ("results visits", "medications results visits") * 2], back1555)   # (owner OK 2026-12-24)
             hp.set_viewport_size({"width": 1400, "height": 900})
             hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
             hp.goto(base + "/" + made289["path"])
@@ -27811,7 +27811,7 @@ def main():
             check("…a share link's Lab results lists results given in words (test, date, the words), not “No lab results in this period”; "
                   "with none of either it still says so (#1236)",
                   sh1236["rows"] == [["Fictional culture", sh1236["days"][0], "No growth"], ["Fictional culture", sh1236["days"][1], "Light growth"]]
-                  and sh1236["latest"] == 0 and "No lab results in this period" not in sh1236["text"] and sh1236["none"] == "No lab results in this period.", sh1236)   # (owner OK pending)
+                  and sh1236["latest"] == 0 and "No lab results in this period" not in sh1236["text"] and sh1236["none"] == "No lab results in this period.", sh1236)   # (owner OK 2026-12-24)
             l289 = hp.evaluate("""() => { const t = document.querySelectorAll('#share-results table.share-latest'), rows = [...t[0].tBodies].flatMap(b => [...b.rows]);
           const tests = rows.filter(r => r.querySelector(':scope>th>.share-open'));
           return {tables: t.length, h3: document.querySelectorAll('#share-results h3').length, tests: tests.map(r => r.querySelector('.share-open').textContent),
@@ -27891,8 +27891,8 @@ def main():
             hp.emulate_media(forced_colors="none")
             check("…the sections' bar: a chip each, sticky under the header, the first marked; Lab results scrolls there, its heading "
                   "just under the bar with focus, marked (pressed, in forced colours too), the address as it was (no token in it, #1555)",
-                  bar_at["chips"] == ["Medications", "Lab results", "Visits and hospital stays"] and bar_at["sticky"] == "sticky"   # (owner OK pending)
-                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Medications"   # (owner OK pending)
+                  bar_at["chips"] == ["Medications", "Lab results", "Visits and hospital stays"] and bar_at["sticky"] == "sticky"   # (owner OK 2026-12-24)
+                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Medications"   # (owner OK 2026-12-24)
                   and bar_went["focus"] == "H2 Lab results" and bar_went["in"] == "share-results" and bar_went["bottom"] <= bar_went["h2"] < bar_went["bottom"] + 60
                   and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == len(base + "/share.html") and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
             hp.set_viewport_size({"width": 760, "height": 1000})   # about a letter page's width
@@ -27975,7 +27975,7 @@ def main():
                             "mood": "mood and energy", "med": "the medication an entry is linked to", "where": "where on the body",
                             "group": "the symptom group it was logged with", "pic": "the photos attached"},
                 "costs": {"Date": "date", "Service": "the service or medicine it was for", "Provider": "the provider", "Billed": "what was billed",
-                          "Paid by insurance": "what insurance paid", "Your share": "your share"},   # (owner OK pending)
+                          "Paid by insurance": "what insurance paid", "Your share": "your share"},   # (owner OK 2026-12-24)
                 "about": {"Birth date": "the birth date", "Sex used for reference ranges": "the sex labs base reference ranges on",
                           "Date": "with its date", "Height": "each height"},
                 "home_bp": {"Date and time": "the date and time", "Systolic/diastolic": "both pressures", "Pulse": "the pulse", "Device": "the device"},
@@ -30617,7 +30617,7 @@ def main():
                   "grey, a bar for each month with any, months over their years; the ranked bars' notes in ink; the arrow keys step the months, saying each",
                   c300["units"] == ["Your share", "Paid by insurance"] and c300["yr"] > 0 and c300["share"] and c300["paid"] and c300["n"] == c300["want"]
                   and c300["legend"][:2] == ["Your share", "Paid by insurance"] and c300["notes"]
-                  and k300[1] == "application" and bool(k300[0]) and "Your share $" in k300[0] and "Paid by insurance $" in k300[0], [c300, k300])   # (owner OK pending)
+                  and k300[1] == "application" and bool(k300[0]) and "Your share $" in k300[0] and "Paid by insurance $" in k300[0], [c300, k300])   # (owner OK 2026-12-24)
             check("…the running totals on the kit's time axis, stepped through from the keyboard to the last date, its legend's keys lines",
                   "Your share so far $" in p300[0] and "Bills paid so far $" in p300[0] and p300[1] > 0 and p300[2] == ["line", "line"], p300)
             # ---- Costs (#278): Claims | What you paid, a pick-one pair, each view with three figures to read first and the
@@ -30694,7 +30694,7 @@ def main():
                 settle(300)
                 sum1163[w] = js(SUM1163)
             y1163 = js("summaryYears()[1]")
-            want1163 = js("y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]]", y1163)   # (owner OK pending)
+            want1163 = js("y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]]", y1163)   # (owner OK 2026-12-24)
             lines1163 = js("y => [['Premiums paid', usd(y.premiums)], ['Paid with an HSA', usd(y.hsa)], ['Paid with an FSA', usd(y.fsa)]]", y1163)
             set_big = "on => { document.documentElement.style.fontSize = on ? '200%' : ''; }"
             big1163 = {}
@@ -30768,7 +30768,7 @@ def main():
             page.select_option("#sumYear", other1163)
             settle(300)
             picked1163 = [js("summaryYears()[1].start"), js("document.activeElement.id"), js(SUM1163)[0], js("s => (y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], "
-                          "['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]   # (owner OK pending)
+                          "['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]   # (owner OK 2026-12-24)
             check("…another year picked, its own figures, focus kept on the picker", picked1163[0] == other1163 and picked1163[1] == "sumYear" and picked1163[2] == picked1163[3], picked1163)
             js("summaryState.year = null; applyPreset('all')")
             WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
@@ -32217,7 +32217,7 @@ def main():
             settle(300)
             tu = js("[H.vit.temp.unit, H.vit.temp.clinic.map(r => +r.v[0].toFixed(1)), document.querySelector('#h-temp .hint').textContent, H.vit.temp.home[0].v[0]]")
             check("…with °C chosen in Settings → Units, every reading is in °C, the visits' converted (100.6 °F is 38.1 °C)",
-                  tu[0] == "°C" and 38.1 in tu[1] and "in °C (Settings → You → Display → Units)" in tu[2] and tu[3] == 37.9, tu)   # (owner OK pending)
+                  tu[0] == "°C" and 38.1 in tu[1] and "in °C (Settings → You → Display → Units)" in tu[2] and tu[3] == 37.9, tu)   # (owner OK 2026-12-24)
             js("CFG.units = {...CFG.units, temperature: 'reported'}; H.vit = null; renderHealth()")
             # from Labs: the temperature and SpO2 charts link to their cards
             for series, card in (("Temperature", "h-temp"), ("SpO2 (clinic)", "h-oxygen")):
@@ -44108,7 +44108,7 @@ def main():
             settle(300)
             line522 = js("(m => [m.textContent, [...m.querySelectorAll('a')].map(a => a.textContent), m.dataset.savedLine])(document.getElementById('manMsg'))")
             check("two typed saves' toasts name what each saved, and the first's Undo leaves the line saying the second's save (#522)",
-                  said522 == ["Added: Sodium.", "Added: Potassium."] and line522[0].startswith("Saved 1 result.")   # (owner OK pending)
+                  said522 == ["Added: Sodium.", "Added: Potassium."] and line522[0].startswith("Saved 1 result.")   # (owner OK 2026-12-24)
                   and line522[1] == ["See them on Labs"] and line522[2] == str(ids522[1]), [said522, line522])
             page.click(f"#sgToasts .sg-toast[data-undo-import='{ids522[1]}'] button:text-is('Undo…')")
             answer_ask(page)
@@ -44953,7 +44953,7 @@ def main():
             check("…claims that say nothing of the deductible: “Not said” and “Your claims don't say how much went to the deductible”, no bar; "
                   "some not saying, the meter with how many under it (#1163)",
                   rows1127[0][1:] == ["Not said", None, "Your claims don't say how much went to the deductible"] and rows1127[2][1] == "Not said"
-                  and some1163[0][3].endswith("claims doesn't say how much went to the deductible"), [rows1127, some1163])   # (owner OK pending)
+                  and some1163[0][3].endswith("claims doesn't say how much went to the deductible"), [rows1127, some1163])   # (owner OK 2026-12-24)
             check("…an out-of-pocket max under the deductible refused, said beside the form; Add a plan year focused the form, and has focus back after the save",
                   "at least the deductible" in said1127 and focus1127 == "plan-start" and js("document.activeElement.id") == "planAdd",
                   [said1127, focus1127, js("document.activeElement.id")])

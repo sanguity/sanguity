@@ -550,7 +550,7 @@ class Layouts(Written):
             first = out["warnings"][0]
             self.assertEqual((first, type(first)), (said.format(*want), Check))
         out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Result,Note\n2025-01-01,Potassium,4.4,,fasting\n"))
-        self.assertEqual(out["warnings"], ["n.csv: the column “Note” (column 5) wasn't read."], "an empty column leaves nothing out")   # (owner OK pending)
+        self.assertEqual(out["warnings"], ["n.csv: the column “Note” (column 5) wasn't read."], "an empty column leaves nothing out")   # (owner OK 2026-12-24)
         two = self.write("n.csv", "Date,Test,Result,Value\n2025-01-01,Potassium,Normal,4.4\n")
         self.assertEqual(csv_labs.parse(two, {"value": "Value"})["warnings"], [], "chosen by hand")
         wide = csv_labs.parse(self.write("w.csv", "Date,Test," + ",".join(["Value"] * 400) + "\n2025-01-01,Potassium" + ",4.4" * 400 + "\n"))["warnings"]
@@ -580,7 +580,7 @@ class Layouts(Written):
                           "all of these results are one person's."])
         other = csv_labs.parse(self.write("n.csv", row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")))["warnings"]
         self.assertEqual([(str(x), isinstance(x, Check)) for x in other],
-                         [("n.csv: the columns “Urteil” (column 4), “Notiz” (column 5), “Comment” (column 6) weren't read.", False)], "any other column")   # (owner OK pending)
+                         [("n.csv: the columns “Urteil” (column 4), “Notiz” (column 5), “Comment” (column 6) weren't read.", False)], "any other column")   # (owner OK 2026-12-24)
         both = csv_labs.parse(self.write("n.csv", row.format("Status,Note,Empty", "Final,a,", "Final,b,", "Final,c,")))["warnings"]
         self.assertEqual(both, ["n.csv: the column “Status” (column 4) wasn't read.", "n.csv: the column “Note” (column 5) wasn't read."], "each column named once")
         wide = csv_labs.parse(self.write("w.csv", "Date,Test,Value," + ",".join(["Extra"] * 400) + "\n2025-01-01,Potassium,4.4" + ",x" * 400 + "\n"))["warnings"]

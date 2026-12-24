@@ -194,6 +194,7 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
     const k = kind.value;
     if (k !== base.kind) body.kind = k;
     if (k === "key" && (k !== base.kind || keyKind.value !== base.keyKind)) body.keyKind = keyKind.value;
+    else if (k !== "key" && base.kind === "key") body.keyKind = "";   // (goes with its Kind: said, so one changed since is asked about)
     for (const [name, input] of [["from", from], ["note", note], ["kept", kept]]) if (input.value !== base[name]) body[name] = input.value;
     const held = Object.fromEntries(Object.keys(body).map(f => [f, base[f] || null]));
     const now = [...picks.querySelectorAll("input.tag-pick:checked")].map(x => +x.value);
