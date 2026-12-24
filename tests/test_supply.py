@@ -1228,6 +1228,7 @@ class PageWords(unittest.TestCase):
                                "(Settings → You → Notifications).",   # owner OK 2026-12-19 (Question 4)
                                "There's no end day counted, so nothing is in the feed.",
                                "The count has ended, so nothing is in the feed."])   # (an end before today: none listed, remind_day)
+        self.assertTrue(self.js(f"supplyRemindSays({json.dumps(e(waits=True))})").startswith("One listing of this medication has stopped since the fill or count"))
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true})"), ["Usual days' supply: 30 days.", "Remind me on: in the calendar feed."])
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true, off: true})"), ["Usual days' supply: 30 days."],
                          "not counted: nothing in the feed, so no Remind me on")
