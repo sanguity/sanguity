@@ -850,7 +850,7 @@ def _place(at, of, names, there, hidden, own, came):
     return sets[here[0]], tuple(m["name"] for m in reversed(sets.values())) if len(sets) > 1 and len(came_in) > 1 else ()
 
 
-def _homes(db, pid, note, had, there, now, to, hidden, set_on, is_of, given, going=None):
+def _homes(db, pid, note, had, there, now, to, hidden, set_on, is_of, given, going=None, back=None):
     """Where what hangs on a medication goes as an import is undone, ({table: {id: (from, to, whether it's back)}}, {(table, id): (the
     name it was set on, the names of the two or more that was made of, the one's it goes to, what's of that one alone)}): to the
     medication it was set on (_place, by set_on: _set's; is_of: its names; given: _own_names'), else, where no note says, back the way it came (by the
@@ -859,7 +859,7 @@ def _homes(db, pid, note, had, there, now, to, hidden, set_on, is_of, given, goi
     record (to: {its key: medication}), also where the one left with its name is hidden. Where neither
     is there, it goes to the one whose records came in under one of those names. What a rename of the person's took along only
     as the import had made two medications one goes back to its own. had: the medications before the undo;
-    going: what goes with the import ({table: ids})."""
+    going: what goes with the import ({table: ids}); back: what it puts back in place of a row ({(table, id): its body, opened})."""
     from . import medications
     names, came_as, ways = {m["key"] for m in had}, None, collections.defaultdict(list)   # ways: {(table, id): [(from, to, whose rename)]}
     for v in [None, *(v for (v,) in db.execute("SELECT value FROM edits WHERE profile_id=? AND action='rename'", (pid,)))]:
@@ -876,7 +876,7 @@ def _homes(db, pid, note, had, there, now, to, hidden, set_on, is_of, given, goi
     hung, out, two = {t: set(ids) for t, ids in (note["hung"] or {}).items()}, {}, {}
     for t, field in BY_MED.items():
         for i, body in db.execute(f"SELECT id, body FROM {t} WHERE profile_id=?", (pid,)):
-            b = readable(lambda body=body: records._dec(body))
+            b = readable(lambda t=t, i=i, body=body: json.loads(back[t, i]) if (t, i) in (back or {}) else records._dec(body))
             at = b.get(field) if isinstance(b, dict) and not b.get("own") else None
             if not isinstance(at, str) or not at:
                 continue
@@ -1100,6 +1100,8 @@ def _alone_then(db, pid, iid, plan):
             readable(lambda b=b: records._dec(b).get("k")) in medications.MED_KINDS for (b,) in db.execute("SELECT body FROM events WHERE import_id=?", (iid,))):
         return None
 
+    back = {(t, i): row["body"] for t, row, i in plan.back if t in BY_MED and i is not None}
+
     def then():
         (had, _, hid), given = _shown(db, pid)
         listed = given[2]
@@ -1112,10 +1114,11 @@ def _alone_then(db, pid, iid, plan):
         entry = {r["key"] for r in listed if r.get("hidden") and r["id"] not in plan.gone.get("med_entries", {})}
         hidden = {m["key"] for m in now.values() if m["key"] not in shown or m["key"] in entry}
         homes, two = _homes(db, pid, plan.note, had, there, now, _newest_in(had, name), hidden, _set(db, pid, iid, _others(db, pid, iid), noted(db, iid), had, hid, given), name,
-                            _own_names(db, pid, [plan.note, *plan.others.values()]), plan.gone)
+                            _own_names(db, pid, [plan.note, *plan.others.values()]), plan.gone, back)
         return {m["key"]: m["name"] for m in had if m["key"] not in there}, homes, _said_mixed(_mixed(db, two), False)
     gone, homes, mixed = readable(then) or ({}, {}, None)
-    return " ".join(x for x in (_said_alone(db, pid, gone, {t: {*plan.gone.get(t, {}), *homes.get(t, {})} for t in BY_MED}, "goes with this import"), mixed) if x) or None
+    home = {(t, i) for (t, i), body in back.items() if _key(t, str(readable(lambda t=t, body=body: json.loads(body)[BY_MED[t]]))) not in gone}   # (put back under its own name)
+    return " ".join(x for x in (_said_alone(db, pid, gone, {t: {*plan.gone.get(t, {}), *homes.get(t, {}), *(i for t_, i in home if t_ == t)} for t in BY_MED}, "goes with this import"), mixed) if x) or None
 
 
 def _said_alone(db, pid, gone, going, does):
