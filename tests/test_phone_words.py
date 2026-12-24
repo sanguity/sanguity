@@ -21,7 +21,7 @@ from unittest import mock
 import test_phone_mode as mode   # (first: it points the app at a folder of its own, in phone mode)
 from test_phone_mode import ROOT, TMP, inside
 
-from server import clock, crypto, db as dbm, doc_add, doccat, handed, journal_photos, ocr, pdfdoc, phone, phone_add, phone_backup, phone_words, reader, sandbox   # noqa: E402
+from server import clock, crypto, db as dbm, doc_add, doccat, handed, journal_photos, ocr, pdfdoc, phone, phone_add, phone_backup, phone_words, reader, records, sandbox   # noqa: E402
 
 PLAIN = os.path.join(TMP, "temporary")
 SCANNED = os.path.join(PLAIN, "scan")
@@ -29,6 +29,7 @@ with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.jpg"), "rb") as f
     JPEG = f.read()
 with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png"), "rb") as f:
     PNG = f.read()
+SCRAP = crypto.FIELD + "A" * 56   # looks sealed, and opens with no key
 FULL = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 
 
@@ -228,6 +229,47 @@ class Scan(Forgetful):
         self.assertEqual((r.status_code, r.json()["detail"]), (400, phone_add.NO_PAGES_SAID))
         os.makedirs(SCANNED)
         self.assertEqual(scan(pid).json()["detail"], phone_add.NO_PAGES_SAID)
+
+    def test_beside_another_documents_damaged_path(self):
+        """The upload is the scan's own, so whether another document is kept in it isn't asked."""
+        pid = new_profile()
+        leave(page(1))
+        first = scan(pid, "The first").json()["doc"]
+        db = dbm.connect()
+        db.execute("UPDATE documents SET path=? WHERE id=?", (SCRAP, first))
+        db.close()
+        leave(page(2), page(3))
+        r = scan(pid, "The second")
+        self.assertEqual((r.status_code, r.json().get("title")), (201, "The second"), r.body)
+        self.assertEqual({x["title"] for x in listed(pid)}, {"The first", "The second"})
+
+    def test_beside_a_damaged_record(self):
+        """Refused in words of its own; nothing is left but the pages, which can be saved once the record can be read."""
+        pid = new_profile()
+        leave(page(1))
+        self.assertEqual(scan(pid, "The first").status_code, 201)
+        body = rows("SELECT body FROM events WHERE profile_id=?", pid)[0]["body"]
+
+        def put(value):
+            db = dbm.connect()
+            db.execute("UPDATE events SET body=? WHERE profile_id=?", (value, pid))
+            db.close()
+            records.forget(pid)
+        put(SCRAP)
+        was, pages = kept(pid), [page(2), page(3)]
+        leave(*pages)
+        r = scan(pid, "The second")
+        self.assertEqual((r.status_code, r.json()), (409, {"damaged": True, "detail": "Some of Rosalind Fictional's records can't be read, so these pages weren't saved. "
+                                                                                      "Save what can be read, or bring back a backup."}))
+        self.assertEqual(kept(pid), was)
+        left = []
+        for n in sorted(os.listdir(SCANNED)):
+            with open(os.path.join(SCANNED, n), "rb") as f:
+                left.append(f.read())
+        self.assertEqual(left, pages)
+        put(body)
+        self.assertEqual(scan(pid, "The second").status_code, 201)
+        self.assertFalse(os.path.exists(SCANNED))
 
     def test_what_was_sent(self):
         pid = new_profile()

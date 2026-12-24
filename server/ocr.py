@@ -1146,6 +1146,16 @@ def _flat(text):
     return " ".join(documents.unaccented(text.lower()).split())
 
 
+def _body(kept):
+    """A found text's words, for a search. On a phone one that can't be opened has none, so the others are still found: its
+    document's page says so (phone_documents.document)."""
+    if config.PHONE:
+        from . import phone_damage   # (a phone's alone, as in main.guard)
+        if not phone_damage.opens(kept):
+            return ""
+    return crypto.dec(kept) or ""
+
+
 def found_texts(db, pid, q):
     """[(document id, its text)] of profile pid's documents whose text has q (all of q, as the Timeline's search finds
     an event's words; spaces and line breaks count as one space)."""
@@ -1155,7 +1165,7 @@ def found_texts(db, pid, q):
     out = []
     for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
                            WHERE d.profile_id=? AND t.state='found'""", (pid,)):
-        text = crypto.dec(r["body"]) or ""
+        text = _body(r["body"])
         if q in _flat(text):
             out.append((r["doc_id"], text))
     return out
@@ -1205,7 +1215,7 @@ def words_found(db, pid, q):
     whole, words = [], list(dict.fromkeys(flat.split()))
     for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
                            WHERE d.profile_id=? AND t.state='found'""", (pid,)):
-        text = crypto.dec(r["body"]) or ""
+        text = _body(r["body"])
         low, doc = _flat(text), r["doc_id"]
         has = [w for w in words if w in low]
         if not has or not linked.get(doc, {}).get("events"):

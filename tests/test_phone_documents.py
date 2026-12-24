@@ -30,6 +30,7 @@ from server import accounts, crypto, db as dbm, doccat, documents, handed, impor
 PLAIN = os.path.join(TMP, "temporary")   # the app's temporary folder: only what a request leaves is ever in it
 WAYS = ("America/New_York", "Europe/London", "Asia/Tokyo")
 WORD = "zinnwaldite"
+SCRAP = crypto.FIELD + "A" * 56   # looks sealed, and opens with no key
 
 
 def setUpModule():
@@ -407,6 +408,25 @@ class One(unittest.TestCase):
         read_as(pid, id_of(pid, "A photo"), state="failed")
         self.assertEqual(opened(pid, "A photo")["words_said"], pd.NO_WORDS_SAID)
         self.assertEqual(opened(pid, "Another")["words_said"], pd.UNREAD_SAID)
+
+    def test_words_that_cant_be_opened(self):
+        """One document's damaged words: both searches answer with the others, and its own page says it."""
+        pid = tl.profile("Damaged words")
+        bring(pid, {"a.png": png(), "b.png": png(), "c.png": png()}, file_of(1, "2026-01-01", "Broken", "a.png"), file_of(2, "2026-01-02", "Whole", "b.png"),
+              file_of(3, "2026-01-03", "In plain", "c.png"))
+        for title in ("Broken", "Whole", "In plain"):
+            read_as(pid, id_of(pid, title), f"The word {WORD}", pages=3)
+        for title, body in (("Broken", SCRAP), ("In plain", WORD)):   # (a field that isn't sealed is damage too)
+            tl.DB.execute("UPDATE document_text SET body=?, read=1 WHERE doc_id=?", (body, id_of(pid, title)))
+        self.assertEqual(titles(pid, q=WORD), ["Whole"])
+        self.assertEqual([x["title"] for x in tl.every(pid, q=WORD)], ["Whole"])
+        said = "The words read in this document are damaged, so search finds it by its title and details only."
+        self.assertEqual([opened(pid, t)["words_said"] for t in ("Broken", "In plain", "Whole")], [said, said, None])
+        self.assertEqual(titles(pid, q="broken"), ["Broken"])
+        with mock.patch.object(ocr.config, "PHONE", False):   # weakened: a server, where such a text is an error as it was
+            for search in (ocr.found_texts, ocr.words_found):
+                with self.assertRaises((crypto.KeyError_, ValueError)):
+                    search(tl.DB, pid, WORD)
 
     def test_texts(self):
         pid = tl.profile("Texts")

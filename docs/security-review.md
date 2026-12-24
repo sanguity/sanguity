@@ -2640,7 +2640,8 @@ plain on purpose (`AtRest`).
   own (`routes_phone_own.py`, `phone_own.py`), which cleans its texts the same way, hands it to the server's and answers its id
   and its page's key alone. A change needs the version its page gave; a refusal names the field, never what was typed. Removing
   one takes its schedule, supply settings and links to documents in the same transaction, and is refused, with nothing written,
-  while a dose or a journal entry hangs on it. The text of a body that can't be read isn't repeated in the refusal, on either.
+  while a dose or a journal entry hangs on it, read from their tables,
+  so a wrong index hides none. The text of a body that can't be read isn't repeated in the refusal, on either.
 - **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
   its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
   how many pages there are, a title (200 characters, controls and direction marks taken out) and the paper's day, tomorrow at the
@@ -2651,7 +2652,8 @@ plain on purpose (`AtRest`).
 - **A scan's plain pages** stay when it can't be saved, on purpose: the paper may be gone by then. They go once it's saved, when
   the person gives them up (`POST /api/phone/scan/done`, which only removes that folder), and at the next start
   (`phone_add.clear`). Of a refused scan no upload, document or sealed page is left (`phone_add._drop`), and what a stop in the middle leaves goes at the next start
-  (`phone_add.sweep`).
+  (`phone_add.sweep`). Its upload is made by the request itself, so whether anything else uses it isn't asked: another document's
+  damaged path refuses no scan.
 - **Words in documents:** read in the background (`phone_words.py`) by the phone's own code where every file is read
   (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
   look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
@@ -2660,7 +2662,8 @@ plain on purpose (`AtRest`).
   at most, after which the words of the pages before the deadly one are kept and its page says that they aren't all; two different ones in a row are taken for the phone's fault, and count for neither. The pages read of one that was
   cut off are kept in memory alone, of 25 documents at most, until it's read, or it or its profile is removed, and at a restore
   and a stop (`phone_words.forget`). The words are kept sealed as on a server, used to find the
-  document and never made a record or shown as its data. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
+  document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
+  which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
   of that profile's documents wait. The log holds the kind of an error alone.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
@@ -2767,7 +2770,8 @@ plain on purpose (`AtRest`).
   can't make it go on for ever or fill the memory.
 - **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
   `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
-  damaged; an undo of an import and a removal say that nothing was undone, or removed. An added file that fails for it says that
+  damaged; an undo of an import, a removal, a scan and a change to a medication of their own say that nothing was undone, removed,
+  saved or changed. An added file that fails for it says that
   the records are damaged, not the file (`phone_damage.not_added`). It's without a name where that's in the rows that say whose
   the profile is. Once a loss was noted, a value that can't be used counts too, as a table may have another's rows by then. It's
   looked for only then, in one place

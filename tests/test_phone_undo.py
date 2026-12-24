@@ -1277,7 +1277,7 @@ class Walk(unittest.TestCase):
 
     def test_a_line_is_never_on_another_without_a_word(self):
         first, _, last = os.environ.get("SEEDS", "").partition("-")
-        for seed in range(int(first), int(last)) if last else (*range(20), 35, 45, 62, 73, 80, 84, 128, 183, 222, 223, 242, 353, 420, 441, 733, 1048, 1088, 1096, 1196, 1201, 2171):   # (these went wrong once)
+        for seed in range(int(first), int(last)) if last else (*range(20), 35, 45, 62, 73, 80, 84, 128, 183, 222, 223, 242, 353, 420, 441, 733, 1048, 1088, 1096, 1196, 1201, 2171, 6142, 6588):   # (these went wrong once)
             with self.subTest(seed=seed):
                 self.walk(seed)
 

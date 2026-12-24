@@ -327,7 +327,7 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     if link is not None:
         _link_ref(db, pid, link)   # a bad record adds nothing, and no file is read for it
     entries = {e["p"]: e for e in uploads.ready_entries(db, pid, upload_id)}
-    if taken(db, pid, upload_id):
+    if not paper and taken(db, pid, upload_id):   # (a scan's upload is made by its own request: nothing else can use it)
         raise Refused(IN_USE_WORDS, 409)
     if not entries and uploads.info(db, pid, upload_id)["state"] == "discarded":   # (#1889) added from another tab
         raise Refused("These files were already added as documents, or the upload was removed.", 409)
@@ -380,7 +380,7 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         records.document_list(db, pid)   # read before the write lock: the one under it (a file already here) finds it kept
         with dbm.transaction(db):
             dbm.after_commit(db, lambda: committed.append(True))   # first of what runs once it's committed
-            if taken(db, pid, upload_id):   # asked again: an import may have taken it up since
+            if not paper and taken(db, pid, upload_id):   # asked again: an import may have taken it up since
                 raise Refused(IN_USE_WORDS, 409)
             found = []
             for d in docs:

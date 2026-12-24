@@ -32,8 +32,15 @@ NOT_UNDONE_SOME = "Some of the records on this phone can't be read, so nothing o
 NOT_ADDED_SAID = "Some of {}'s records can't be read, so these files couldn't be added. Nothing was saved. Save what can be read, or bring back a backup."
 NOT_ADDED_SOME = ("Some of the records on this phone can't be read, so these files couldn't be added. Nothing was saved. Save what can be read, or "
                   "bring back a backup.")
+NOT_SCANNED_SAID = "Some of {}'s records can't be read, so these pages weren't saved. Save what can be read, or bring back a backup."
+NOT_SCANNED_SOME = "Some of the records on this phone can't be read, so these pages weren't saved. Save what can be read, or bring back a backup."
+NOT_CHANGED_SAID = "Some of {}'s records can't be read, so nothing was changed. Save what can be read, or bring back a backup."
+NOT_CHANGED_SOME = "Some of the records on this phone can't be read, so nothing was changed. Save what can be read, or bring back a backup."
 OWN_WORDS = {("DELETE", "/api/profiles/{pid}"): (NOT_REMOVED_SAID, NOT_REMOVED_SOME),   # a route's own: with a name, and without
-             ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): (NOT_UNDONE_SAID, NOT_UNDONE_SOME)}
+             ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): (NOT_UNDONE_SAID, NOT_UNDONE_SOME),
+             ("POST", "/api/profiles/{pid}/phone/scan"): (NOT_SCANNED_SAID, NOT_SCANNED_SOME),
+             ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): (NOT_CHANGED_SAID, NOT_CHANGED_SOME),
+             ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (NOT_CHANGED_SAID, NOT_CHANGED_SOME)}
 DAMAGED_SAID = "Some of the records on this phone are damaged. Save what can still be read."
 PERSON_SAID = ("A person may be missing from this phone, as part of what it keeps is damaged. Their files are still here. To see "
                "them again, bring back a backup that has them, in place of what's on this phone.")
@@ -309,8 +316,8 @@ def met(db):
 
 def answer(scope, method, e):
     """What a route that names a profile, or a job of one that's lost (Gone), answers in place of the unexpected error e where
-    that's damage (is_damage): 409, with "damaged": true, for the app to offer the export and a backup; a removal says that
-    nothing was removed, and an undo that nothing was undone. Without a name where that can't be read. None where e isn't damage,
+    that's damage (is_damage): 409, with "damaged": true, for the app to offer the export and a backup; a route that would
+    have saved, changed or removed something says that it didn't (OWN_WORDS). Without a name where that can't be read. None where e isn't damage,
     or there's no such profile. It looks only then, so it costs nothing while all is well."""
     pid, name, lost = str((scope.get("path_params") or {}).get("pid") or ""), None, isinstance(e, Gone)
     pid = int(pid) if pid.isdecimal() and len(pid) <= 18 else None
