@@ -60,6 +60,7 @@ NOT_ASKED = "That isn't an answer to what's asked here. Look at the review again
 NOT_KNOWN = ("Sanguity couldn't tell what these files are, so it didn't read them. It reads exports from patient portals and from "
              "Apple Health, health summaries, claims, and lab results in a PDF or a spreadsheet. Nothing was saved.")
 ALL_HERE = "All of this is here already."
+NONE_TO_CHOOSE = ("Nothing to choose from", "Sanguity found no payments in this file to choose from, so there's nothing to add.")
 OWN_ALL = "Your own visit prep notes in this export couldn't be read, so they won't be put back."
 OWN_SOME = "Some of your own visit prep notes in this export couldn't be read, so they won't be put back."
 EMPTY = "There was nothing in these files that Sanguity can add."
@@ -1276,8 +1277,12 @@ def _worded(db, pid, r, summary, job):
     if first:
         n = len([q for q in asks if q["ask"]["must"]])
         twice = _twice(asks)
-        out.update(headline="Pick the columns again" if summary.get("match_again") else "One question first" if n == 1 else f"{n:,} questions first", can_add=not todo and not twice, said=TWICE if twice else None,
-                   button="Read the spreadsheet" if summary.get("columns") else "Read the payments",
+        kind = "columns" if summary.get("columns") else "payments"
+        none = kind == "payments" and not asks   # (a statement of money that came in, say: read again with no choice, it's refused)
+        out.update(headline="Pick the columns again" if summary.get("match_again") else NONE_TO_CHOOSE[0] if none else f"Check the {kind} first" if not n
+                   else "One question first" if n == 1 else f"{n:,} questions first",
+                   can_add=not (todo or twice or none), said=TWICE if twice else NONE_TO_CHOOSE[1] if none else None,
+                   button=None if none else "Read the spreadsheet" if kind == "columns" else "Read the payments",
                    notes=_capped(unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     if again:   # (what's to be read by other answers isn't known yet)

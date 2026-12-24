@@ -509,6 +509,36 @@ class Asks(unittest.TestCase):
             self.assertEqual((r["button"], r["later"], r["groups"]), ("Read the payments", None, []))
             self.assertEqual(add(pid, jid)["headline"], n)
 
+    def test_a_payments_file_with_nothing_to_choose(self):
+        """Only money that came in, from nobody whose name says care: said so, with no button that can't do anything."""
+        pid = new_profile()
+        jid = added(pid, {"a.qif": "!Type:Bank\nD13/04/2026\nT20.00\nPSome Shop\n^\n"})
+        r = review(pid, jid)
+        self.assertEqual((r["state"], r["asks"], r["button"], r["can_add"], (r["headline"], r["said"])), ("review", [], None, False, phone_review.NONE_TO_CHOOSE))
+        p = pressed(pid, jid)
+        self.assertEqual((p.status_code, p.json()["detail"]), (409, phone_review.NONE_TO_CHOOSE[1]))
+
+    def test_how_many_questions_first(self):
+        """Those to be answered: not a column picked before, and never none of them."""
+        x = {"headers": ["When", "What", "How much", "Of"], "lookup_headers": ["When", "What", "How much", "Of"], "files": {"a.csv": 0}, "sample": []}
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        whole = {str(i): {"field": f, "guessed": False} for i, f in enumerate(("date", "test", "value", "unit"))}
+        for guess, more, want, can in (({}, {}, "4 questions first", False), ({k: whole[k] for k in "012"}, {}, "One question first", False), (whole, {}, "Check the columns first", True),
+                                       (whole, {"match_again": True}, "Pick the columns again", True)):
+            with self.subTest(want), database() as db:
+                s = json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()[0]))
+                db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({**s, "columns": {"a.csv": {**x, "guess": guess}}, **more})), jid))
+                r = review(pid, jid)
+                self.assertEqual((r["headline"], r["can_add"]), (want, can))
+
+    def test_a_remembered_spreadsheet_beside_another(self):
+        pid = new_profile()
+        self.columns(pid, jid := added(pid, {"a.csv": self.ODD}))
+        add(pid, jid)
+        r = review(pid, added(pid, {"b.csv": self.ODD, "c.csv": self.ODD.replace("When", "Zeit")}))
+        self.assertEqual((r["headline"], {a["id"].rsplit(":", 1)[0] for a in r["asks"]}, len(r["asks"])), ("4 questions first", {"column:1"}, 4))
+
     def test_every_payment_is_for_care(self):
         """Said once, the rest needn't be; which sign is money paid can be changed after, and that's still said."""
         pid = new_profile()
