@@ -381,6 +381,9 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/phone/backup/done"): ALLOW,
     ("GET", "/api/phone/backup/password"): ALLOW, ("POST", "/api/phone/backup/password"): ALLOW,
     ("DELETE", "/api/phone/backup/password"): ALLOW,
+    # an import's review in words, its answers, and its save (phone_review.py)
+    ("GET", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/add"): ALLOW,
 }
 
 

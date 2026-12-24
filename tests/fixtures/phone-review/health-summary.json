@@ -1,0 +1,148 @@
+{
+ "state": "review",
+ "title": "Health summary",
+ "from": "2025-01-15",
+ "to": "2026-06-10",
+ "headline": "19 new records",
+ "already": null,
+ "groups": [
+  {
+   "name": "Lab results",
+   "n": 6,
+   "rows": [
+    {
+     "what": "Hemoglobin",
+     "value": "13.9 g/dL",
+     "day": "2026-06-10",
+     "ahead": false
+    },
+    {
+     "what": "Hemoglobin",
+     "value": "11.2 g/dL",
+     "day": "2026-03-02",
+     "ahead": false
+    },
+    {
+     "what": "Glucose, Blood",
+     "value": "104 mg/dL",
+     "day": "2026-03-02",
+     "ahead": false
+    }
+   ],
+   "more": 3
+  },
+  {
+   "name": "Vital signs",
+   "n": 5,
+   "rows": [
+    {
+     "what": "Blood pressure, diastolic",
+     "value": "82 mmHg",
+     "day": "2026-03-02",
+     "ahead": false
+    },
+    {
+     "what": "Blood pressure, systolic",
+     "value": "128 mmHg",
+     "day": "2026-03-02",
+     "ahead": false
+    },
+    {
+     "what": "Heart rate (clinic)",
+     "value": "72 bpm",
+     "day": "2026-03-02",
+     "ahead": false
+    }
+   ],
+   "more": 2
+  },
+  {
+   "name": "Medications",
+   "n": 2,
+   "rows": [
+    {
+     "what": "Amoxicillin 500 MG Oral Capsule",
+     "value": null,
+     "day": "2026-04-10",
+     "ahead": false
+    },
+    {
+     "what": "Lisinopril 10 MG Oral Tablet",
+     "value": null,
+     "day": "2025-01-15",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Visits",
+   "n": 3,
+   "rows": [
+    {
+     "what": "Hospital stay · Maple Grove Clinic",
+     "value": null,
+     "day": "2026-04-10",
+     "ahead": false
+    },
+    {
+     "what": "Hospital admission",
+     "value": null,
+     "day": "2026-04-10",
+     "ahead": false
+    },
+    {
+     "what": "Outpatient visit",
+     "value": null,
+     "day": "2026-03-02",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Conditions",
+   "n": 2,
+   "rows": [
+    {
+     "what": "Iron deficiency anemia, unspecified",
+     "value": null,
+     "day": "2026-03-02",
+     "ahead": false
+    },
+    {
+     "what": "Essential hypertension",
+     "value": null,
+     "day": "2025-01-15",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Allergies",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Allergy: Penicillin G (Hives)",
+     "value": null,
+     "day": "2010-01-01",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  }
+ ],
+ "later": null,
+ "notes": [
+  {
+   "open": true,
+   "said": "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it."
+  }
+ ],
+ "asks": [],
+ "button": "Add 19 records",
+ "can_add": true,
+ "said": null,
+ "import": null
+}

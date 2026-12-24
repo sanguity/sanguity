@@ -1,0 +1,16 @@
+{
+ "state": "review",
+ "title": "Apple Health export",
+ "from": "2026-09-12",
+ "to": "2026-10-20",
+ "headline": "6 new records",
+ "already": null,
+ "groups": [],
+ "later": "Saved, but not shown in this version: 3 ECGs, 2 irregular rhythm notifications and 1 day of activity",
+ "notes": [],
+ "asks": [],
+ "button": "Add 6 records",
+ "can_add": true,
+ "said": null,
+ "import": null
+}

@@ -395,6 +395,8 @@ def _import(db, j, options=None):
             for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
+            if config.PHONE and options and (options.get("by") or options.get("by_hand")):   # chosen for this file, not kept whole
+                report["by_hand"] = True   # with nobody asked (phone_review.py)
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             try:
                 for k, (_, picture) in sorted(pictures.items()):   # (#1672) sealed beside the preview, gone with it
@@ -533,6 +535,9 @@ def _report(db, pid, name, data, watch, labs, units=None):
         report["restores"] = back
         report["new"] = True
     report["stamp"] = stamp
+    if config.PHONE:   # what the phone app's review shows besides
+        from . import phone_review
+        report["phone"] = phone_review.prepared(db, pid, named, dups, _watch_split(db, pid, watch)[2] if watch else None)
     return report
 
 
@@ -656,7 +661,8 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
+        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked",
+                                          "answers", "by_hand") if old.get(k)},   # (#1672, #1383; the last two the phone app's, phone_review.py)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units)}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
@@ -1533,6 +1539,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
     if getattr(mod, "CHOOSES", None) and isinstance(summary.get("choice"), dict):   # (finance 7) ...with the choice it was read with
         with contextlib.suppress(ValueError):
             _opts[jid]["choose"] = {mod.CHOOSES: _payments.clean_choice(summary["choice"].get("applied") or {})}
+            _opts[jid]["by_hand"] = bool(summary.get("by_hand"))
     _ips[jid] = ip
     if _q is not None:
         _q.put(jid)

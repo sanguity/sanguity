@@ -1,0 +1,39 @@
+{
+ "state": "review",
+ "title": "Health records",
+ "from": "2026-01-06",
+ "to": "2026-01-28",
+ "headline": "1 new record",
+ "already": null,
+ "groups": [
+  {
+   "name": "Pharmacy fills",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Atorvastatin Calcium 20mg tablet",
+     "value": null,
+     "day": "2026-01-09",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  }
+ ],
+ "later": "Saved, but not shown in this version: 4 claims",
+ "notes": [
+  {
+   "open": true,
+   "said": "Skipped 1 claim the insurer marked cancelled or entered in error."
+  },
+  {
+   "open": false,
+   "said": "1 claim was replaced by an adjusted claim: it is kept as \"Replaced\", with no amounts, so only the adjusted one counts."
+  }
+ ],
+ "asks": [],
+ "button": "Add 1 record",
+ "can_add": true,
+ "said": null,
+ "import": null
+}
