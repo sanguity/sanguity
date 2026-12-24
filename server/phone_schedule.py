@@ -363,7 +363,7 @@ def change(db, pid, s, ip, name, rid, sent):
             stale.check(db, "med_reminders", pid, rid, sent.was, mr.REV)
             if held and r["until"] and r["until"] < first:
                 raise _refuse(NONE_LEFT.format(sch.b.dates.on(first)), "until")
-            logged = mr.logged_today(db, pid, {**was, "tz": ""}, sch.b.today, meds, sch.b.sent)
+            logged = mr.logged_today(db, pid, {**was, "tz": ""}, sch.b.today, meds, sch.b.sent, sch.b.read, sch.b.match)
             before, r = mr.counted_from(was, r, sch.b.today, logged)
             remind = was["on"] if r["asneeded"] else on   # (As needed is asked for with no Remind me: today's times keep theirs)
             if before:

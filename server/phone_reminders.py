@@ -11,7 +11,8 @@ on Today and in the log. (A server's notifications and the calendar feed keep th
 the moment they change, when Today counts it as come; one that comes twice is at its first (_moment).
 
 One reminder for a profile and a moment, however many doses are due then; none once each of them is logged, as Today matches
-what's logged (phone_meds._scheduled). Where a medication has several doses at one time and not all are logged, it stays.
+what's logged (phone_meds._scheduled), one logged in another time zone by its moment (phone_zones.py). Where a medication has
+several doses at one time and not all are logged, it stays.
 
 A backup's is at the first BACKUP_AT from the moment the app itself asks for one (phone_backup.asks_from). It counts among
 MOST, the most an iPhone keeps. The answer goes on until there are that many, or DAYS_MOST days ahead. When more are due after

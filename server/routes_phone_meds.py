@@ -21,6 +21,9 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
              others came in between ("doses"), with those as they are now
   DELETE /api/profiles/{pid}/phone/doses/{did}         a logged one (logged_id) taken back: as the POST, without logged_id
 
+logged_at and a logged dose's day are the phone's present clock's; one logged in another time zone says its time there in "said"
+too: "Taken · 6:00 PM (8:00 AM Tokyo time)" (phone_zones.py).
+
 dose: a row's id, or a medication's page's (its "dose", its "yesterday" or one of those "open"), which holds its day; state:
 "taken", "late" or "skipped"; at: "HH:MM" on that day when the person gives a time, never one still to come (400), else it's
 worked out, but for yesterday's with no time of its own or taken late, which need it (400). A time given for taken late is

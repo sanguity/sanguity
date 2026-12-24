@@ -1121,6 +1121,16 @@ class Meds(unittest.TestCase):
         notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
         self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, 23 Dec 2026 at 9:05 PM", "This export also adds 1 logged dose.", "The logged doses it also adds are for “elsewhere”."])
 
+    def test_a_dose_logged_in_another_zone(self):
+        """Said at its time here, with its time there: one of tomorrow's words in Tokyo is of today, and has come."""
+        dose = lambda t, tz: {"med": "fictipril", "name": "Anything", "t": t, "tz": tz, "status": "taken", "by": "phone", "at": 1760000000}   # noqa: E731
+        for t, tz, want in (("2026-12-25T01:30", "Asia/Tokyo", "24 Dec 2026 at 10:30 AM (1:30 AM Tokyo time)"), ("2026-12-24T08:00", "Asia/Tokyo", "23 Dec 2026 at 5:00 PM (8:00 AM Tokyo time)"),
+                            ("2026-12-24T08:00", "America/Chicago", "24 Dec 2026 at 8:00 AM"), ("2026-12-24T08:00", "", "24 Dec 2026 at 8:00 AM")):
+            with self.subTest(t=t, tz=tz):
+                notes, _ = self.after(self.here(), an_export([], doses=[dose(t, tz)]))
+                self.assertEqual(notes, [f"Adds to your “Fictipril 5 mg”: 1 logged dose, {want}",
+                                         *(["The logged dose this export adds is from today, so a reminder of today may not come."] if want.startswith("24") else [])])
+
     OTHEROL = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Otherol 5 mg"}, **BY}
 
     def test_under_the_name_the_export_gives_it(self):

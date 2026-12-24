@@ -208,11 +208,12 @@ def _gives(r):
     return [(t, {**none, **(a or {})}) for t, a in zip(times, amounts)], sorted(r.get("days") or DAYS)
 
 
-def logged_today(db, pid, was, today, meds, sent):
+def logged_today(db, pid, was, today, meds, sent, read=None, matched=None):
     """Whether a dose of a line's medication is logged today that is one of the line's, or none of another's: matched as
     Today matches them (med_log.match), an As needed one aside. An As needed line has none of its own to be asked for
     twice: never. was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
-    its clock (med_log.phone_doses)."""
+    its clock (med_log.phone_doses). read, matched (phone mode, phone_zones.py): the typed doses as the phone reads them, and
+    what's asked in match's place."""
     from . import med_log, medications
     if was.get("asneeded"):
         return False
@@ -221,7 +222,7 @@ def logged_today(db, pid, was, today, meds, sent):
     lines = [x for x in listing(db, pid) if x["med"] == med]
     sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
     of, doses = med_log.phone_med(meds.values()), []
-    for d in med_log.listing(db, pid):
+    for d in (read or list)(med_log.listing(db, pid)):
         if d["med"] == med:
             z = _zone(d["tz"])
             if zone is not None and z is not None and z is not zone:   # logged on another clock: read on the line's
@@ -229,7 +230,7 @@ def logged_today(db, pid, was, today, meds, sent):
             doses.append(d)
     near = {d.isoformat() for d in days}
     doses += [d for d in sent if d["t"][:10] in near and of(d["name"], d["t"][:10]) == med]
-    got, other = med_log.match(sched, [d for d in doses if d["t"][:10] in near])
+    got, other = (matched or med_log.match)(sched, [d for d in doses if d["t"][:10] in near])
     return any(d and at[:10] == iso and at[11:] in was["times"] for (at, _), d in zip(sched, got)) \
         or any(d["t"][:10] == iso and not d.get("asneeded") for d in other)
 
