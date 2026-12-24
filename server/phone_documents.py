@@ -13,7 +13,8 @@ in the reader's own process. What comes back is a PNG by its first 33 bytes or i
 memory, never on disk, until forget(). How many pages there are is counted there too, and only when that is asked for (count).
 
 The copy is plain on purpose, for wherever the person keeps it. It's in FOLDER of the temporary folder, one at a time, until
-the app says it's done with it, the next is made, its profile is removed, or the next start (clear), whatever a stop left.
+the app says it's done with it, the next is made, its document goes with an import that's undone, its profile is removed, or the
+next start (clear), whatever a stop left.
 
 Nothing here logs a title, a name, a path or a search.
 """
@@ -459,6 +460,19 @@ def done(pid, doc=None):
     global _copied
     with _copying:   # (one being made is waited for, then goes)
         if _copied and _copied[0] == pid and doc in (None, _copied[1]):
+            _copied = None
+            _empty()
+
+
+def undone(db, pid, uid):
+    """An import of the profile is undone: the copy goes where its document isn't listed any more."""
+    global _copied
+    with _copying:
+        if not _copied or _copied[0] != pid:
+            return
+        try:
+            _Doc(db, pid, uid, _copied[1])
+        except (Refused, sqlite3.Error, ValueError, TypeError, LookupError, AttributeError, crypto.KeyError_):   # (or its records can't be read)
             _copied = None
             _empty()
 

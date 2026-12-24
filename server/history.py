@@ -288,7 +288,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             from . import medications, sync
             meds = had = None
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
-                had = phone_undo.readable(lambda: medications.of_records(db, pid))   # None: its records can't be put together
+                had = phone_undo.readable(lambda: phone_undo.medicines(db, pid))   # None: its records can't be put together
                 try:
                     noted = phone_undo.noted(db, iid)
                 except phone_undo.Unreadable:
@@ -356,6 +356,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         raise
     if finish_watch:
         finish_watch(True)
+    if config.PHONE:   # a plain copy made for the save sheet: its document may have gone
+        from . import phone_documents
+        phone_documents.undone(db, pid, who["id"])
     for u in discard:
         uploads._rmtree(uploads.folder(pid, u))
     if config.PHONE:

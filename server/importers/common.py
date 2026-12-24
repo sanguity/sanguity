@@ -778,6 +778,27 @@ def name_norm(name):
     return " ".join(re.sub(r"[^\w%]+", " ", str(name or "").lower()).split())
 
 
+_QUOTED = contextvars.ContextVar("sanguity_columns_quoted", default=False)
+
+
+@contextlib.contextmanager
+def columns_quoted():
+    """In the phone app's reader: the column names a refusal lists are in quotes, told from its own words."""
+    was = _QUOTED.set(True)
+    try:
+        yield
+    finally:
+        _QUOTED.reset(was)
+
+
+def column(name):
+    """A column's name in a refusal's list."""
+    if not _QUOTED.get():
+        return name
+    from .. import bidi
+    return bidi.quoted(name)
+
+
 # (#1337) names an import reads as reported, never renamed by lab-aliases.json: those a profile remembered a choice for
 # (labmap.as_reported) that the list has since made a spelling of a listed lab or given a LOINC code, so the choice is
 # still found and applied

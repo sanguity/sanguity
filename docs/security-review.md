@@ -2423,7 +2423,7 @@ plain on purpose (`AtRest`).
   shown at all.
 - **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
   700, the file 600), one at a time, and deleted when the app says it's done with it, even once the person's access has
-  ended, before the next, when its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
+  ended, before the next, when its document goes with an import that's undone or its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
   nothing is shown, and no part of a copy is left.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
@@ -2541,7 +2541,7 @@ plain on purpose (`AtRest`).
   undone. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
   the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
   words stand in quotes in the app's sentences, a reader's own reason for refusing the file (`jobs._names_quoted`)
-  included, and among the choices, and each choice says whether it's the app's own
+  and the column names it lists (`common.column`) included, and among the choices, and each choice says whether it's the app's own
   (`"own"`).
 - **While an import is saved** other writes wait, on a phone for up to 30 seconds (`db.PHONE_WAIT`): it's one transaction,
   and its pages are built from what it wrote before that's kept. One that still can't get in answers 503 with
@@ -2585,7 +2585,8 @@ plain on purpose (`AtRest`).
   as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
   saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
   only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
-  own (`routes_phone_own.py`), which cleans its texts the same way and hands it to the server's. The text of a body that can't
+  own (`routes_phone_own.py`), which cleans its texts the same way, hands it to the server's and answers
+  its id alone. The text of a body that can't
   be read isn't repeated in the refusal, on either.
 - **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
   its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
@@ -2644,9 +2645,13 @@ plain on purpose (`AtRest`).
   they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
   answer say so alike, by kind and number (`phone_undo.left`).
 - **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
-  so. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
+  so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
+  reminders stop. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
   person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
-  since goes with its medication when that gets its name back. Where the medication goes with the import, it stays and is said
+  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What hangs on a hidden medication goes
+  along too, but not to one that's shown. What was set while the
+  import had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
+  the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
   by the medication's name.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note

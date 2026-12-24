@@ -783,12 +783,15 @@ class OwnMedication(unittest.TestCase):
         r = inside("POST", at, {"name": "Vitamin D", "strength": "1000 IU", "start": "2026-11-01"})
         self.assertEqual(r.status_code, 201, r.body)
         eid = r.json()["id"]
+        self.assertEqual(r.json(), {"id": eid}, "none of the records")
         now = lambda: [x["name"] for x in inside("GET", f"/api/profiles/{pid}/phone/medications").json()["now"]]   # noqa: E731
         self.assertEqual(now(), ["Vitamin D"])
         entry = next(x for x in json.loads(records.page(made.DB, pid)[0])["medications"] if x["name"] == "Vitamin D")["own"]
         r = inside("PUT", f"{at}/{eid}", {"name": "Vitamin D3", "strength": "1000 IU", "start": "2026-11-01", "was": entry.get("rev")})
         self.assertEqual((r.status_code, now()), (200, ["Vitamin D3"]), r.body)
-        self.assertEqual((inside("DELETE", f"{at}/{eid}").status_code, now()), (200, []))
+        self.assertEqual(r.json(), {"id": eid})
+        r = inside("DELETE", f"{at}/{eid}")
+        self.assertEqual((r.status_code, now(), set(r.json())), (200, [], {"removed", "key", "links"}))
 
 
     def test_what_the_phone_lets_in(self):
