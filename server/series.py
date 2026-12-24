@@ -19,11 +19,13 @@ A time with an offset is an instant, and its day the person's; one without is th
 written, wherever they are (dates.js zParse, isoDay). Their zone is the "dates.timeZone" setting's, else this machine's
 (the page falls back to the browser's).
 """
+import collections
 import datetime
 import decimal
 import hashlib
 import json
 import math
+import os
 import re
 import time
 from typing import NamedTuple
@@ -33,6 +35,7 @@ from .importers import common
 
 OTHER = "Other"   # the panel of a lab with none, or alone in its own (util-app.js LAB_OTHER)
 FROM_SETTINGS = " (range from settings)"
+MONTHS = {m: n for n, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
 FLAGS = {"H": "high", "L": "low"}   # any other flag a report gives: "flagged"
 DAY_MS = 86400000
 
@@ -65,7 +68,7 @@ class Text(NamedTuple):
 
 
 class Series(NamedTuple):
-    key: str                  # the same however often the lab is imported; letters and digits only
+    key: str                  # the same however often, and in whatever order, the lab is imported; letters and digits only
     name: str
     panel: str
     unit: str
@@ -79,15 +82,23 @@ def ready(db, pid, today, uid=None):
     day: nothing here asks the clock, and nothing here depends on it yet. A result dated after it is kept, as on the
     page; what shows a latest result decides about it."""
     if uid is None:
-        uid = phone._person_id(db)
+        uid = phone.person_id(db)
         if uid is None:
             raise ValueError("Say whose units, names and time zone to use.")
     cfg = settings.merged(db, pid, uid)
     new = frozenset(latest_seen.state(db, uid, pid)["new"])
     tz = summary.time_zone(db, uid)
     # all that the answer depends on but the records, which it's kept with
-    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz or time.tzname), sorted(new)], sort_keys=True)
+    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz) if tz else _machine(), sorted(new)], sort_keys=True)
     return list(records.made(db, pid, ("series", uid), stamp, lambda page: _make(json.loads(page), cfg, new, _Zone(tz))) or ())
+
+
+def _machine():
+    """What tells this machine's zone from another it's carried to: its variable, and its clock twice a month since 1950
+    (a zone's letters don't: Costa Rica and Shanghai are both CST)."""
+    zone = _Zone(None)
+    return (os.environ.get("TZ"), *(zone.offset((datetime.date(y, m, d).toordinal() - _EPOCH) * DAY_MS)
+                                    for y in range(1950, 2051) for m in range(1, 13) for d in (1, 15)))
 
 
 # ---------------------------------------------------------------- numbers as the page writes them
@@ -136,7 +147,7 @@ def _read(text):
     x = common.value_number(text)
     if x is None:
         return None
-    m = common._BOUND.match(text)
+    m = common.BOUND.match(text)
     rest = text[m.end():] if m else text
     digits = re.sub(r"[^0-9]", "", re.split("[eE]", rest)[0]).lstrip("0")
     return (m.group(1) + rest[:len(rest) - len(rest.lstrip())] if m else ""), float(x), max(1, len(digits))
@@ -150,7 +161,17 @@ def _num(v):
 
 _TIME = re.compile(r"(\d{4})(?:-(\d\d)(?:-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?)?(?:(Z)|([+-])(\d\d):?(\d\d))?",
                    re.ASCII | re.I)
+# a date typed by hand, as the browser reads it: "2026-1-5", "1/5/2026" (the month first), "Jan 5, 2026", "5 January 2026"
+_TYPED = re.compile(r"\s*(?:(\d{4})[-/.](\d\d?)[-/.](\d\d?)|(\d\d?)/(\d\d?)/(\d{4}|\d\d)|([a-z]{3})[a-z]*\s+(\d\d?),?\s+(\d{4})"
+                    r"|(\d\d?)\s+([a-z]{3})[a-z]*\s+(\d{4}))(?:,?\s+(\d\d?):(\d\d)(?::(\d\d))?(?:\s*([ap])m)?)?\s*", re.ASCII | re.I)
 _EPOCH = datetime.date(1970, 1, 1).toordinal()
+
+
+def _wall(y, mo, d, h, mi, s):
+    """A wall clock's time as ms, as if UTC, or None where there's none such. A 30 February is 2 March, as to a browser."""
+    if not (y and 1 <= mo <= 12 and 1 <= d <= 31) or mi > 59 or s > 59 or (h, mi, s) > (24, 0, 0):
+        return None
+    return (datetime.date(y, mo, 1).toordinal() + d - 1 - _EPOCH) * DAY_MS + (h * 3600 + mi * 60 + s) * 1000
 
 
 class _Zone:
@@ -170,24 +191,45 @@ class _Zone:
         return self.kept[k]
 
     def instant(self, t):
-        """zParse: a time's instant in ms, or None for one the page can't read, whose result it shows nowhere."""
+        """zParse: a time's instant in ms, or None for one the page can't read, whose result it shows nowhere. The
+        importers write ISO times, but an export's data.json is kept as it came, so typed() reads a date written by hand.
+        Left out though a browser makes something of it: other text with a number in it ("sample 5" is a day in 2001 to
+        one), a hand-written date with dashes round a month's name, its year last after dashes, or an offset."""
         m = _TIME.fullmatch(t) if isinstance(t, str) else None
         if not m:
-            return None
+            return self.typed(t) if isinstance(t, str) else None
         y, mo, d, h, mi, s = (int(x) if x else None for x in m.groups()[:6])
-        clock = (h or 0, mi or 0, s or 0)
-        if not (y and 1 <= (mo or 1) <= 12 and 1 <= (d or 1) <= 31) or clock[1] > 59 or clock[2] > 59 or clock > (24, 0, 0):
+        if m[9] and (h is None or int(m[10]) > 23 or int(m[11]) > 59):
             return None
-        # (a 30 February is 2 March to the browser)
-        days = datetime.date(y, mo or 1, 1).toordinal() + (d or 1) - 1 - _EPOCH
-        if d and h is None and not (m[8] or m[9]):
-            clock = (12, 0, 0)   # a day alone is its noon
-        ms = days * DAY_MS + (clock[0] * 3600 + clock[1] * 60 + clock[2]) * 1000 + int(((m[7] or "") + "000")[:3])
+        noon = d and h is None and not m[8]   # a day alone is its noon
+        ms = _wall(y, mo or 1, d or 1, *((12, 0, 0) if noon else (h or 0, mi or 0, s or 0)))
+        if ms is None:
+            return None
+        ms += int(((m[7] or "") + "000")[:3])
         if m[8]:
             return ms
         if m[9]:
             return ms - (1 if m[9] == "+" else -1) * (int(m[10]) * 60 + int(m[11])) * 60000
+        return self.from_wall(ms)
+
+    def from_wall(self, ms):
+        """zFromWall: the instant their wall clock says ms (as if UTC)."""
         return ms - self.offset(ms - self.offset(ms))
+
+    def typed(self, t):
+        m = _TYPED.fullmatch(t)
+        if not m:
+            return None
+        y, mo, d = (m[1], m[2], m[3]) if m[1] else (m[6], m[4], m[5]) if m[4] else \
+            (m[9], MONTHS.get(m[7].lower()), m[8]) if m[7] else (m[12], MONTHS.get(m[11].lower()), m[10])
+        y, h = int(y) + (0 if len(y) == 4 else 2000 if int(y) < 50 else 1900), int(m[13] or 0)
+        if m[16]:
+            if not 1 <= h <= 12:
+                return None
+            h = h % 12 + (12 if m[16].lower() == "p" else 0)
+        ms = _wall(y, int(mo or 0), int(d), h, int(m[14] or 0), int(m[15] or 0))
+        # (one with AM or PM the browser reads by its own machine's zone, whatever theirs is)
+        return None if ms is None else (_Zone(None) if m[16] else self).from_wall(ms)
 
     def day(self, ms):
         """isoDay"""
@@ -220,7 +262,7 @@ def _apart(p):
 def _convert(s, to, a, b):
     """units.js ucSeries: a series put in another unit, in place, the value in it being value x a + b."""
     as_is = bool(s["alias"]) and a == 1 and not b   # the person said it's that unit written another way
-    s.update(unit=to, uk=None, converted=True)
+    s.update(unit=to, uk=None, converted=True, form=units.shared_form(s["was"], to))
     for p in s["pts"]:
         shown = p["text"] or ("" if p["v"] is None else _short(p["v"]))
         r = _read(shown) if p["text"] else None
@@ -233,7 +275,7 @@ def _convert(s, to, a, b):
         if not p["text"] or as_is:
             continue
         if p["v"] is not None:
-            m = common._BOUND.match(shown)
+            m = common.BOUND.match(shown)
             p["text"] = (r[0] if r else m.group(1) if m else "") + _figures(p["v"], r[2] if r else 3)
         elif r:
             p["text"] = r[0] + _figures(r[1] * a + b, r[2])
@@ -259,7 +301,7 @@ def _in_units(labs, prefs):
 
 def _joined(labs):
     """same.js joinSeries: the series of one test and unit put together, a result that came twice shown once. The first
-    of each keeps its panel, and gives its key."""
+    of each keeps its panel."""
     form = {s["unit"]: s["uk"] for s in labs if s["uk"] is not None}
     by = {}
     for s in labs:
@@ -269,6 +311,7 @@ def _joined(labs):
             by[k] = {**s, "imports": 1}
             continue
         have["pts"], have["txt"], have["imports"] = have["pts"] + s["pts"], have["txt"] + s["txt"], have["imports"] + 1
+        have["form"] = min(have["form"], s["form"])   # (two codes of one name may place a unit in two ways)
     for s in by.values():
         # (one import's keep the order it gave two at one time)
         s["pts"].sort(key=lambda p: (p["t"], s["imports"] > 1 and bool(p["flag"])))
@@ -321,7 +364,7 @@ def _prepared(data, rcfg, zone):
                 f = marks(flags, str(n))
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
-        out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "form": text(s, "uk") or text(s, "unit") or "", "panel": text(s, "panel"),
+        out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "was": s, "form": units.shared_form(s, text(s, "unit")), "panel": text(s, "panel"),
                     "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False, "pts": pts, "txt": txt})
     return out
 
@@ -355,16 +398,19 @@ def _panels(series):
     return {t: common.panel_name(p) if p and size[p] > 1 else OTHER for t, p in of.items()}
 
 
-def _key(s, taken):
-    """A lab's key: its name in the records and its unit's form as first reported, never as shown, so choosing other
-    units or a nickname keeps it. As a hash, so a lab's name is in no path."""
-    k = base = hashlib.sha256(f"{s['test']}\x1f{s['form']}".encode("utf-8", "surrogatepass")).hexdigest()[:20]
-    n = 1
-    while k in taken:   # two tests of one name and unit, only one of them converted
-        n += 1
-        k = f"{base}x{n}"
-    taken.add(k)
-    return k
+def _keys(series):
+    """Each lab's key, from its test and what its unit stands for (units.shared_form), never from which import came first,
+    how the person sees it or a name given for a unit. Two tests of one name, by their codes, in units that convert: each
+    by its own unit too. Hashed only to be short and safe in a path: a lab's name can be found from it by trying names."""
+    names = [(units.test_of(s["was"]), s["form"]) for s in series]
+    held = collections.Counter(names)
+    names = [n if held[n] == 1 else (*n, common.unit_key(s["unit"])) for n, s in zip(names, series)]
+    out, seen = [], collections.Counter()
+    for n in names:
+        k = hashlib.sha256("\x1f".join(n).encode("utf-8", "surrogatepass")).hexdigest()[:20]
+        seen[k] += 1
+        out.append(f"{k}x{seen[k]}" if seen[k] > 1 else k)
+    return out
 
 
 def _make(data, cfg, new, zone):
@@ -374,7 +420,8 @@ def _make(data, cfg, new, zone):
         s["unit"] = units.said(s["unit"]) or ""
     _words(labs)
     series = _joined(labs)
-    nick, shown, panels, taken = cfg.get("labNicknames") or {}, data.get("labNames"), _panels(series), set()
+    nick, shown, panels = cfg.get("labNicknames") or {}, data.get("labNames"), _panels(series)
+    series = [s for s in series if s["pts"] or s["txt"]]   # (one with no time that can be read is on no page)
     imports = data.get("imports") or {}
 
     def named(imp):   # sources.js sourceText, without its days
@@ -388,12 +435,10 @@ def _make(data, cfg, new, zone):
     def flag(f):
         return FLAGS.get(f[:1].upper(), "flagged") if f.strip() else None
     out = []
-    for s in series:
-        key = _key(s, taken)
-        if s["pts"] or s["txt"]:   # (nothing with a time that can be read: on no page)
-            out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
-                Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                      _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new) for p in s["pts"]), tuple(
-                Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                     named(p["imp"]), p["imp"] in new) for p in s["txt"])))
+    for s, key in zip(series, _keys(series)):
+        out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
+            Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new) for p in s["pts"]), tuple(
+            Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
+                 named(p["imp"]), p["imp"] in new) for p in s["txt"])))
     return tuple(out)

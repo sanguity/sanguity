@@ -202,6 +202,17 @@ def lab_factor(canon, ua, ub):
     return f / m if sa[0] == "mass" else f * m
 
 
+def shared_form(s, unit):
+    """What unit stands for in a name for lab series s that no import's order changes: one form for every unit its test's
+    results convert between exactly (lab_factor: "g/dL" and "g/L"; "mg/dL" and "mmol/L" of glucose), else the unit's own (common.unit_key:
+    one for each spelling Labs charts together)."""
+    canon = _canon(s)
+    base = exact_form(unit_rule(canon), unit or "")[0]
+    if base in ("mass", "mol") and canon in TESTS and TESTS[canon][2] is not None:
+        return "mass or mol"
+    return base if isinstance(base, str) else common.unit_key(base[1])
+
+
 def _key(u):
     return (u or "").strip().lower().replace(" ", "")
 

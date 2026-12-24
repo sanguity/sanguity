@@ -11,7 +11,7 @@ kept, and till when; how long ten years take. Fictional data only.
 
   python3 tests/test_series.py
 """
-import datetime, json, os, random, re, shutil, subprocess, sys, tempfile, time, unittest, zoneinfo
+import datetime, itertools, json, os, random, re, shutil, subprocess, sys, tempfile, time, unittest, zoneinfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-series-test-")
@@ -27,7 +27,8 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import accounts, crypto, db as dbm, importers, latest_seen, main, phone, profiles as prof, records, series, settings   # noqa: E402
+from server import accounts, db as dbm, importers, latest_seen, main, phone, profiles as prof, records, series, settings, units   # noqa: E402
+from server.importers import common   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 PW = "harbour lantern pebble crow"
@@ -353,10 +354,17 @@ class Days(Same):
         self.agrees({"late": pid})
 
     def test_times_as_the_page_reads_them(self):
+        # (an export's data.json is kept as written, so a date typed by hand gets here)
         times = ["2026-03-08T02:30:00", "2026-11-01T01:30:00", "2026-11-01T01:30:00-05:00", "2011-12-30T10:00:00", "2026-02-30T12:00:00", "2026-02-31T23:59:00Z",
                  "2026-13-01T00:00:00", "2026-03-14 08:10", "2026-03-14T08:10Z", "2026-03-14T24:00:00", "2026-03-14T25:00:00", "2026-03-14T08:10:60",
                  "2026-03", "2026", "2026-03-14T08:10:00.123456+05:30", "2026-03-14T08:10:00+0530", "1880-05-01T12:00:00", "1883-11-18T12:01:00", "soon", "", "2026-02-30",
-                 "2026-07-01", "9999-12-31T23:59:59Z", "2026-03-14T08:10:00z"]
+                 "2026-07-01", "9999-12-31T23:59:59Z", "2026-03-14T08:10:00z",
+                 "2026-1-1", "2026-1-1 8:30", "2026/1/5", "2026/01/05 08:30", "2026.01.05", "2026-01-05 ", " 2026-01-05", "2026-01-05 8:30", "2026-2-30", "2026-2-32", "2026-13-1",
+                 "Jan 5, 2026", "Jan 5 2026", "january 5, 2026 08:30", "5 Jan 2026", "05 September 2026 8:30:15", "Feb 30, 2026", "Mai 5 2026",
+                 "01/05/2026", "1/5/2026 8:30", "1/5/26", "1/5/70", "13/05/2026", "02/30/2026", "02/32/2026", "01/05/2026 25:00", "01/05/2026 08:60", "01/05/2026 24:00",
+                 "01/05/2026 8:30 PM", "Jan 5, 2026 12:15 am", "Jan 5, 2026, 12:15 PM", "01/05/2026 13:15 PM", "2026-1-1T08:30", "2026-01-05T8:30", "2026-01-05T08:30 ",
+                 "2026-01-05T08:30+25:00", "2026-01-05T08:30+24:00", "2026-01-05T08:30+23:59", "2026-01-05T08:30+05:75", "2026-01-05T08:30:00-0560", "2026-01-01+05:00",
+                 "2026-01+05:00", "2026+05:00", "2026-01-01Z", "2026-01Z", "2026Z", "unknown", "20260105"]
         rnd = random.Random(7)
         times += [f"{rnd.randint(1950, 2030)}-{rnd.randint(1, 12):02d}-{rnd.randint(1, 28):02d}T{rnd.randint(0, 23):02d}:{rnd.randint(0, 59):02d}:00{o}"
                   for o in ("", "Z", "-08:00", "+13:45") for _ in range(100)]
@@ -410,6 +418,57 @@ class Keys(unittest.TestCase):
         again = profile("Again", CLINIC, OUTSIDE, WORDS)
         self.assertEqual([s.key for s in ready(again)], was)
 
+    def test_a_key_whichever_import_came_first(self):
+        """The first import removed and brought again, as a restored export's is: each lab still there has its key, the
+        one in another unit that converts exactly, the one that doesn't and so is named for it, and one spelled anew."""
+        cbc = lambda unit, day, v: lab("Hemoglobin", unit, [[f"2026-{day}T08:00:00", v, None, None, "", str(v)]])   # noqa: E731
+        first = [cbc("g/dL", "01-10", 13.0), lab("Glucose", "mg/dL", [["2026-01-10T08:00:00", 95, None, None, "", "95"]]),
+                 lab("Platelet Count", "10*3/uL", [["2026-01-10T08:00:00", 250, None, None, "", "250"]]),
+                 lab("Weight", "lb", [["2026-01-10T08:00:00", 150, None, None, "", "150"]], "Vitals")]
+        second = [cbc("g/L", "02-10", 131), cbc("mmol/L", "03-10", 8.4), lab("Glucose", "mmol/L", [["2026-02-10T08:00:00", 5.5, None, None, "", "5.5"]]),
+                  lab("Platelet Count", "K/uL", [["2026-02-10T08:00:00", 240, None, None, "", "240"]]),
+                  lab("Weight", "kg", [["2026-02-10T08:00:00", 70, None, None, "", "70"]], "Vitals")]
+        for shown in ({"lab": "reported"}, {"lab": "si", "weight": "kg"}, {"lab": "conventional", "weight": "lb"}):
+            pid = profile("Order")
+            one, two = bring(pid, first), bring(pid, second)
+            put(units=shown, dates__timeZone="America/New_York")
+            of = lambda: {(p.day, s.panel == "Vitals", p.said if "." in p.said and s.unit == "mmol/L" and s.name.startswith("Hemo") else re.sub(r" \(.*", "", s.name)): s.key   # noqa: E731
+                          for s in ready(pid) for p in s.points}
+            was = of()
+            self.assertEqual(len(set(was.values())), len(ready(pid)))
+            self.assertNotEqual(was[("2026-02-10", False, "Hemoglobin")], was[("2026-03-10", False, "8.4")], "no exact conversion: two labs")
+            with dbm.transaction(DB):
+                records.drop(DB, pid, [one])
+            left = of()
+            self.assertEqual(left, {k: v for k, v in was.items() if k in left}, shown)
+            self.assertEqual(len(left), 5)
+            bring(pid, first)
+            self.assertEqual(of(), was, shown)
+            with dbm.transaction(DB):
+                records.drop(DB, pid, [two])
+            self.assertEqual(of(), {k: v for k, v in was.items() if k[0] == "2026-01-10"}, shown)
+
+    def test_what_a_unit_stands_for(self):
+        """One form for two units exactly where a test's results in them are one chart: converted exactly, or one unit
+        spelled two ways."""
+        spelled = ["g/dL", "gm/dL", "g/L", "mg/dL", "mmol/L", "mEq/L", "umol/L", "µmol/L", "K/uL", "10*3/uL", "x10E3/uL", "tho/cmm", "10*9/L", "10³/µL", "M/uL", "%", "ratio", "",
+                   "U/L", "IU/L", "mL/min/1.73m2", "mL/min", "mL/min/1.73m^2", "sec", "seconds", "lb", "kg", "°F", "Cel", "in", "cm", "mm[Hg]", "ug/L", "mcg/L", "mIU/L", "uIU/mL"]
+        for name in ("Glucose, Blood", "Sodium, Blood", "MCHC", "Hemoglobin", "Marker Q (fictional)"):
+            s = {"name": name}
+            for a, b in itertools.combinations(spelled, 2):
+                one = units.lab_factor(name, a, b) is not None or common.unit_key(a) == common.unit_key(b)
+                self.assertEqual(units.shared_form(s, a) == units.shared_form(s, b), one, (name, a, b))
+
+    def test_two_tests_of_one_name(self):
+        """A urine and a serum creatinine a clinic names alike, by their codes: a key each, whichever came first."""
+        labs = [lab("Creatinine", "mg/dL", [["2026-01-10T08:00:00", 1.0, None, None, "", "1.0"]], loinc="2160-0"),
+                lab("Creatinine", "mmol/L", [["2026-01-11T08:00:00", 9.0, None, None, "", "9.0"]], loinc="14683-7")]
+        seen_as()
+        keys = lambda pid: {s.points[0].day: s.key for s in ready(pid)}   # noqa: E731
+        a, b = keys(profile("Serum first", labs[:1], labs[1:])), keys(profile("Urine first", labs[1:], labs[:1]))
+        self.assertEqual(len(set(a.values())), 2)
+        self.assertEqual(a, b)
+
 
 class Crafted(unittest.TestCase):
     def test_a_crafted_file_stops_nothing(self):
@@ -457,6 +516,26 @@ class Kept(unittest.TestCase):
             raise KeyError
         self.assertEqual(len(ready(pid)[0].points), 2)
 
+    def test_a_machine_that_changes_zone(self):
+        """With no zone of theirs set, the machine's: one that moves to another zone of the same letters is seen."""
+        pid = profile("Moved", [lab("Zinc", "ug/dL", [["2026-12-05T23:30:00-05:00", 81, None, None, "", "81"]])])
+        put(dates__timeZone="")
+        had = os.environ.get("TZ")
+
+        def moved(zone):
+            os.environ["TZ"] = zone
+            time.tzset()
+            return time.tzname, ready(pid)[0].points[0].day, series._machine()[1:]
+        try:
+            a, b, c, d = map(moved, ("America/Costa_Rica", "Asia/Shanghai", "America/Chicago", "America/Winnipeg"))
+        finally:
+            os.environ.pop("TZ") if had is None else os.environ.update(TZ=had)
+            time.tzset()
+            seen_as()
+        self.assertEqual(a[0], b[0], "both say CST")
+        self.assertEqual((a[1], b[1]), ("2026-12-05", "2026-12-06"))
+        self.assertEqual(len({x[2] for x in (a, b, c, d)}), 4, "told apart by their clocks, not only by a variable a phone may not set")
+
     def test_whose_it_is(self):
         self.assertEqual(ready(profile("Empty")), [])
         pid = profile("Phone", [lab("Zinc", "ug/dL", [["2026-12-05T08:00:00", 81, None, None, "", "81"]])])
@@ -480,7 +559,7 @@ class Kept(unittest.TestCase):
         seen_as("si")
         t = time.perf_counter()
         ready(pid)
-        print(f"\nten years: {again:.4f} s again, {time.perf_counter() - t:.3f} s after another choice of units", file=sys.stderr)
+        self.assertLess(time.perf_counter() - t, 2)   # (a tenth of a second here: a shared machine's room)
         self.assertLess(again, .3)
 
 
