@@ -13,7 +13,7 @@ browser's), and a schedule's times are wall-clock times: 8:00 is 8:00 when the c
 A dose is named by its day, time, place among those at one time, a hash of what its row says, and medication, so its id
 stays while the day and those words do: "2026-12-11T08:00.1.<said>.<medication>", or with no time "2026-12-11.<said>.<medication>".
 One of a medication's own page ends in ".p", its Log a dose, which is no row's; or shown as yesterday's in ".y", that and
-the doses still open. A medication is
+the doses still open. Only a ".y" is taken once its day is over, and that the day after. A medication is
 named by a hash of its grouping key, which may hold any character: letters and digits only, safe in a path.
 
 It says what a schedule gives and what was logged; never that a dose should be taken, or that one was missed.
@@ -549,16 +549,18 @@ def _paged(rows, start):
 
 
 def listing(db, pid, uid, now=0, ended=0):
-    """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next). Today's
-    doses are never cut. Whether they may is the caller's to check (main.need)."""
+    """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next);
+    ended_n: how many ended in all. Today's doses are never cut. Whether they may is the caller's to check (main.need)."""
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(m) for m in b.meds) else {}
     current, now_next = _part([m for m in b.meds if _current(m)], now, MEDS)
-    over, ended_next = _part(sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m)), ended, MEDS)
+    past = sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m))
+    over, ended_next = _part(past, ended, MEDS)
     return {**_today(b), "now": [
         {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None} for m in current],
-        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next}
+        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
+        "ended_n": len(past)}
 
 
 def _log_rows(b, m, after):
@@ -618,7 +620,8 @@ def _come(b, t):
 
 def _asked(b, dose, state, at, seen):
     """(its medication, its row or None for one with no time, the dose to log) of what the phone sent. The day is the id's
-    own: today, or from a medication's page yesterday; a time is on that day, and never one still to come."""
+    own: today, or yesterday if a medication's page showed it as that (".y"). One shown as today's is taken on no other day:
+    after midnight 00:05 would be logged a day early. A time is on the id's day, and never one still to come."""
     x = _ID.fullmatch(dose) if isinstance(dose, str) else None
     if x is None:
         raise Refused(404, NO_DOSE)
@@ -629,7 +632,7 @@ def _asked(b, dose, state, at, seen):
         raise Refused(400, "Give the time as HH:MM.")
     if seen is not None and not (isinstance(seen, list) and len(seen) <= SEEN_MOST and all(type(i) is int for i in seen)):
         raise Refused(400, "Send the doses shown as today's list gave them.")
-    if day != b.iso and not (page and day == _shift(b.iso, -1)):   # a day's list tapped after that day ended
+    if day != b.iso and not (page == ".y" and day == _shift(b.iso, -1)):   # a day's list tapped after that day ended, or its page's Log a dose
         raise Refused(409, NEW_DAY, **_today(b))
     m = b.med(name)
     if m is None or not _current(m):   # (stopped since the list was shown)

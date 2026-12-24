@@ -395,7 +395,7 @@ class Page(Same):
 
     def test_no_records(self):
         pid = profile()
-        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None})
+        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0})
 
     def test_with_no_zone_or_format_set(self):
         """Then it's this machine's zone, as the page takes the browser's, and the month first."""
@@ -463,6 +463,24 @@ class Days(Same):
             self.assertEqual((r.status_code, r.json()["detail"], r.json()["day"]), (409, routes_meds.NEW_DAY, "2026-12-12"))
             self.assertEqual([x["id"][:10] for x in r.json()["today"]], ["2026-12-12"] * 2)
         self.assertEqual(logged(pid), [])
+
+    def test_a_page_shown_before_midnight(self):
+        """What its page calls today's is only taken that day, whatever time is given: sent after midnight, 00:05 would be a
+        day early. A dose shown as yesterday's stays yesterday's."""
+        pid = simple()
+        with now("2026-12-11T23:59"):
+            key = meds_of(pid)["now"][0]["key"]
+            shown = page_of(pid, key)["log"]["dose"]
+        with now("2026-12-12T00:10"):
+            for state, at_ in (("taken", None), ("taken", "00:05"), ("late", "00:05"), ("taken", "23:50"), ("skipped", "23:50"), ("taken", "12:00")):
+                r = tap(pid, shown["id"], state, at=at_, seen=shown["seen"])
+                self.assertEqual((r.status_code, r.json()["detail"], r.json().get("day")), (409, routes_meds.NEW_DAY, "2026-12-12"), (state, at_))
+                self.assertEqual([x["id"][:10] for x in r.json()["today"]], ["2026-12-12"] * 2)
+            self.assertEqual(logged(pid), [])
+            log = page_of(pid, key)["log"]
+            self.assertEqual(tap(pid, log["dose"]["id"], at="00:05", seen=[]).status_code, 201)
+            self.assertEqual(tap(pid, log["yesterday"]["id"], at="23:50", seen=[]).status_code, 201)
+        self.assertEqual(sorted(logged(pid)), [("2026-12-11T23:50", "taken", None), ("2026-12-12T00:05", "taken", None)])
 
 
 class Doses(unittest.TestCase):
@@ -654,7 +672,7 @@ class Doses(unittest.TestCase):
 
     def test_another_zone_between_the_list_and_the_tap(self):
         """Shown in Tokyo on the 12th and tapped in New York, where it's the 11th, and the other way: the day shown is the day
-        stored, and one shown as yesterday's is never logged at the time it is now."""
+        stored, one shown as yesterday's is never logged at the time it is now, and one shown as today's not on another day."""
         self.addCleanup(settle)
         t = at("2026-12-11T19:00")   # 09:00 on the 12th in Tokyo
         with mock.patch.object(clock, "time", lambda: t):
@@ -666,10 +684,12 @@ class Doses(unittest.TestCase):
                 settle(tapped)
                 west = tapped == NY
                 self.assertEqual([page["dose"]["day"], page["yesterday"]["day"]], ["2026-12-12", "2026-12-11"] if west else ["2026-12-11", "2026-12-10"])
-                gone = [got["today"][0]["id"], page["yesterday"]["open"][0]["id"], *([page["dose"]["id"]] if west else [page["yesterday"]["id"]])]
+                gone = [got["today"][0]["id"], page["yesterday"]["open"][0]["id"], page["dose"]["id"], *([] if west else [page["yesterday"]["id"]])]
                 for did in gone:
                     self.assertEqual((tap(pid, did, at="07:00", seen=[]).status_code, logged(pid)), (409, []), (tapped, did))
-                still = page["yesterday" if west else "dose"]   # the 11th's: yesterday's as shown, or by now
+                if not west:   # the 11th's was shown as today's
+                    continue
+                still = page["yesterday"]   # the 11th's, which is today by now
                 r = tap(pid, still["id"], seen=[])
                 self.assertEqual((r.status_code, r.json()["detail"]), (400, "Give the time it was, as HH:MM."), tapped)
                 self.assertEqual(tap(pid, still["id"], at="15:00", seen=[]).status_code, 201)
@@ -833,6 +853,7 @@ class Long(unittest.TestCase):
                     while start is not None:
                         r = inside("GET", f"/api/profiles/{pid}/phone/medications?{part}={start}")
                         self.assertLess(len(r.body), 200_000, (over, part, start))
+                        self.assertEqual(r.json()["ended_n"], over, (part, start))   # all of them, whichever part it is
                         got[part] += [m["name"] for m in r.json()[part]]
                         start = r.json()[part + "_next"]
             self.assertEqual((len(got["now"]), len(got["ended"]), sorted(got["now"] + got["ended"])), (500 - over, over, sorted(names)))
