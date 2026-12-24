@@ -544,7 +544,7 @@ class AliasChange(unittest.TestCase):
                 return kept, sum(len(s.get("pts") or []) + len(s.get("txt") or []) for s in kept["labs"])
             self.assertEqual(fresh(parsed(*old))[1], 0)
             kept, n = fresh(parsed(*new))
-            self.assertEqual(n, 4)
+            self.assertEqual(n, 4)   # (owner OK pending)
             records.store(db, pid, kept, "upload", "csv")
             self.assertEqual(fresh(parsed(*old))[1], 0, "after the new chart's key is known too")
             self.assertEqual(fresh(parsed(*new))[1], 0)
@@ -559,7 +559,7 @@ class AliasChange(unittest.TestCase):
         self.assertEqual([p[1] for (n, _), s in labs.items() if n.startswith("Hemoglobin") for p in s["pts"]], [13.9, 0.03])
         rows = {r[0]: n for e in data["events"] if e["k"] == "labitem" and e["t"].startswith("2026-04-02")
                 for r, n in zip(data["details"][str(e["id"])]["rows"], data["details"][str(e["id"])].get("series") or [None])}
-        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)", "Hemoglobin": None})
+        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)", "Hemoglobin": None})   # (owner OK pending)
 
     def test_a_pdf_or_a_fhir_file_saved_before_is_found_as_here(self):
         """The same of a PDF holding a blood panel and a urinalysis whose glucose is words alone, and of FHIR records that
@@ -609,6 +609,98 @@ class AliasChange(unittest.TestCase):
                 finally:
                     db.execute("ROLLBACK")
                     db.close()
+
+    # what the next tests' files say: a blood and a urine result of one test, saved before they were told apart
+    URINE_CSV = {"labs.csv": HEAD + "".join(f"{r}\n" for r in ("2026-03-02,Hemoglobin,13.9,g/dL,,,CBC,", "2026-03-02,Hemoglobin,3,mg/dL,,,Urinalysis,",
+                                                              "2026-03-04,Hemoglobin,2,mg/dL,,,Urinalysis,"))}
+    TWO_UNITS = {"labs.csv": URINE_CSV["labs.csv"] + "2026-03-05,Hemoglobin,0.1,g/dL,,,UA,\n"}
+
+    @staticmethod
+    def named_only(*rows):
+        """A FHIR file of results with a name and a specimen, and no code: [(test, value, unit, specimen)]."""
+        return {"b.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
+            "resourceType": "Observation", "id": f"n{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}], "code": {"text": name},
+            "specimen": {"display": of}, "effectiveDateTime": "2026-03-04T08:00:00Z", **({"valueString": v} if isinstance(v, str) else {"valueQuantity": {"value": v, "unit": u}})}}
+            for i, (name, v, u, of) in enumerate(rows)]})}
+
+    def saved_before(self, name, fmt, files, matched=None):
+        """A profile with these files' records as a version before urine results were told apart saved them, those in
+        mg/dL put with the test matched in its review, a match remembered."""
+        from unittest import mock
+        from server import importers, labmap, records
+        from server.importers import csv_labs
+        use_list()
+        pid, src = self.profile(name), tempfile.mkdtemp(dir=TMP)
+        for n, body in files.items():
+            with open(os.path.join(src, n), "w", encoding="utf-8") as f:
+                f.write(body)
+        with mock.patch.object(common, "specimen_said", lambda *a, **k: ""), mock.patch.object(csv_labs, "specimen_said", lambda *a: ""):   # weakened: records as a version before this one saved them
+            data = importers.get(fmt).parse(importers.files_in(src))["data"]
+        self.assertFalse([s["name"] for s in data["labs"] if "(urine)" in s["name"]])
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                if matched:
+                    picked = {f"s:{i}": matched for i, s in enumerate(data["labs"]) if s["unit"] == "mg/dL"}
+                    self.assertEqual(labmap.keep_review(db, pid, fmt, data, picked, None), 1)
+                    data = labmap.apply(data, picked)
+                records.store(db, pid, data, "upload", fmt=fmt)
+        finally:
+            db.close()
+        return pid
+
+    def nothing_new(self, pid, files):
+        before = [(s["name"], s["unit"], s["pts"], s.get("txt")) for s in whole(self.robin, pid)["labs"]]
+        j = self.previewed(pid, files)
+        self.assertEqual((j["counts"]["results"], j["units"], j["labs"], j["new"]), (0, [], [], False), j["duplicates"])
+        self.save(pid, j)
+        self.assertEqual([(s["name"], s["unit"], s["pts"], s.get("txt")) for s in whole(self.robin, pid)["labs"]], before)
+
+    def test_urine_results_with_only_a_name_saved_before_are_found_as_here(self):
+        """FHIR results with no code of any kind, so whose series have no key: uploaded again, nothing is new."""
+        for test, blood, unit in (("Hemoglobin", 13.9, "g/dL"), ("Glucose", 95, "mg/dL")):
+            for what, rows in (("alone", [(test, 3, "mg/dL", "Urine")]), ("beside blood", [(test, blood, unit, "Blood"), (test, 3, "mg/dL", "Urine")]),
+                               ("in words", [(test, blood, unit, "Blood"), (test, "Negative", "", "Urine")])):
+                with self.subTest(test=test, what=what):
+                    files = self.named_only(*rows)
+                    self.nothing_new(self.saved_before(f"{test} {what}", "fhir", files), files)
+
+    def test_urine_results_in_two_units_saved_before_are_found_as_here(self):
+        """A second unit's series is named for it too, "Hemoglobin (urine) (g/dl)": nothing new, and no unit question."""
+        self.nothing_new(self.saved_before("Two urine units", "csv", self.TWO_UNITS), self.TWO_UNITS)
+
+    def test_a_new_urine_result_with_only_a_name_is_still_added(self):
+        """Beside those saved before, one that isn't here yet is new."""
+        pid = self.saved_before("New beside old", "fhir", self.named_only(("Hemoglobin", 3, "mg/dL", "Urine")))
+        j = self.previewed(pid, self.named_only(("Hemoglobin", 3, "mg/dL", "Urine"), ("Hemoglobin", 7, "mg/dL", "Urine")))
+        self.assertEqual((j["counts"]["results"], j["duplicates"]["results"]), (1, 1))
+
+    def test_a_urine_result_whose_date_was_fixed_before_is_found_as_here(self):
+        """A saved urine result given another date by hand: the file again adds nothing, and the date stays as fixed."""
+        pid = self.saved_before("Urine date fixed", "csv", self.URINE_CSV)
+        e = next(e for e in whole(self.robin, pid)["events"] if e["k"] == "labitem" and e["t"].startswith("2026-03-04"))
+        r = self.robin.post(f"/api/profiles/{pid}/edits", json={"event": e["id"], "action": "date", "t": "2026-03-06"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertIn("2026-03-06", str([s["pts"] for s in whole(self.robin, pid)["labs"]]))
+        self.nothing_new(pid, self.URINE_CSV)
+
+    def test_a_urine_result_matched_to_a_test_before_is_found_as_here(self):
+        """Saved urine results put with another test by hand (Same test as...): the file again adds nothing."""
+        pid = self.saved_before("Urine matched", "csv", self.URINE_CSV)
+        self.save(pid, self.previewed(pid, csv(["2026-01-05", "Zorblatt Urine Blood", "4", "mg/dL", "", "", "", ""])))
+        r = self.robin.post(f"/api/profiles/{pid}/labmaps", json={"name": "Hemoglobin", "target": "Zorblatt Urine Blood", "move": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(len(self.points(pid, "Zorblatt Urine Blood")), 3)
+        self.nothing_new(pid, self.URINE_CSV)
+
+    def test_a_urine_result_matched_in_its_review_before_is_found_as_here(self):
+        """The same, matched as it was imported, so saved under that test's name: with a code, and with only a name."""
+        for fmt, files in (("csv", self.URINE_CSV), ("fhir", self.named_only(("Hemoglobin", 13.9, "g/dL", "Blood"), ("Hemoglobin", 3, "mg/dL", "Urine"))),
+                           ("fhir", self.named_only(("Hemoglobin", 3, "mg/dL", "Urine")))):
+            with self.subTest(fmt=fmt, files=files):
+                pid = self.saved_before("Urine matched in review", fmt, files, matched="Zorblatt Urine Blood")
+                self.assertTrue(self.points(pid, "Zorblatt Urine Blood"))
+                self.nothing_new(pid, files)
 
     def link(self, pid, labs, before=False):
         """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,

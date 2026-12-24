@@ -243,7 +243,7 @@ def find(db, pid, fmt, data, whole=None, source=None):
         if not isinstance(s, dict):
             continue
         h = s_hashes.get(s.get("key"))
-        if h and moved.get(i):
+        if moved.get(i):
             ids, said_in = (tuple(sorted({*m, *s_known.get(h, ()), *renamed.get(id(s), ())})) for m in moved[i])
             old = stored((ids, said_in), lambda: (records.series_points(db, pid, ids)[0], records.series_points(db, pid, said_in)[1]))   # noqa: B023 (called now)
             if h in s_known:
@@ -361,16 +361,16 @@ def _told_apart_since(db, pid, fmt, data, dup):
     here = [d for i, d in (data.get("details") or {}).items() if str(i) in dup and isinstance(d, dict) and d.get("type") == "result"]
     rows = {common.canonical_lab(r[0]) for d in here for r in d.get("rows") or [] if isinstance(r, list) and r and isinstance(r[0], str)}
     told = {i: base for i, s in enumerate(data.get("labs") or []) if isinstance(s, dict)
-            and (base := common.specimen_base(s.get("name"))) and base in rows}
+            and (base := common.specimen_base(s.get("name")) or common.specimen_base(str(s.get("name") or "").rsplit(" (", 1)[0])) and base in rows}   # ("Hemoglobin (urine) (g/dl)": its second unit's)
     if not told:
         return {}
-    labs = lambda name: {common.canonical_lab(n) for n in (str(name or ""), str(name or "").rsplit(" (", 1)[0])}   # noqa: E731  ("WBC (/hpf)": a second unit's)
+    labs = lambda name: {common.canonical_lab(n) for n in (str(name or ""), *(str(name or "").rsplit(" (", k)[0] for k in (1, 2)))}   # noqa: E731  ("WBC (/hpf)": a second unit's)
     for i, s in enumerate(data["labs"]):   # the blood test's too: with the other unit's results gone, its name and key differ
         if i not in told and isinstance(s, dict) and (base := labs(s.get("name")) & set(told.values())):
             told[i] = min(base)
     saved = collections.defaultdict(list)
     for sid, b in records.series_of_format(db, pid, fmt):
-        for n in labs(b.get("name")) - {None}:
+        for n in (labs(b.get("name")) | labs(b.get("reported"))) - {None}:   # (its lab's name too: one matched to another test)
             saved[(n, common.unit_ident(b.get("unit")))].append(sid)
             saved[n].append(sid)
     return {i: (saved.get((base, common.unit_ident(data["labs"][i].get("unit"))), []), saved[base]) for i, base in told.items() if base in saved}
